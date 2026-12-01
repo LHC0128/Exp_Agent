@@ -1,0 +1,6 @@
+run_dir,x_bias_mv,y_bias_mv,k0_v_per_rad,quality_passed,result_status,phase_asd_3_10_hz_urad,phase_asd_10_50_hz_urad,phase_asd_3_50_hz_urad,phase_asd_50_100_hz_urad,phase_asd_10_100_hz_urad,phase_asd_100_203_hz_urad,phase_asd_3_203_hz_urad
+D:\Code\exp_agent_run\data\rf_phase_sensitivity\1201_224237_phase_sensitivity,-50,100,1.11654,True,complete,28.2638,12.8247,13.3552,7.92074,9.72426,7.97122,8.61851
+D:\Code\exp_agent_run\data\rf_phase_sensitivity\1201_225409_phase_sensitivity,-25,100,1.11347,True,complete,29.437,13.0254,13.8582,8.37953,10.1343,7.97716,8.79192
+D:\Code\exp_agent_run\data\rf_phase_sensitivity\1201_230541_phase_sensitivity,0,100,1.19129,True,complete,28.7958,7.78929,8.22144,6.35204,6.82039,7.14284,7.14106
+D:\Code\exp_agent_run\data\rf_phase_sensitivity\1201_231748_phase_sensitivity,25,100,1.12111,True,complete,25.356,11.9956,12.64,8.32174,9.51658,8.09612,8.7547
+D:\Code\exp_agent_run\data\rf_phase_sensitivity\1201_233002_phase_sensitivity,50,100,1.11632,True,complete,37.8038,11.8238,12.9886,8.16451,9.61242,7.98463,8.53818
