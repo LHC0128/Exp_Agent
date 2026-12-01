@@ -1,0 +1,72 @@
+{
+  "-50.0": {
+    "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1201_184628_phase_sensitivity",
+    "y_bias_mv": -50.0,
+    "k0_v_per_rad": 1.163222934355148,
+    "quality_passed": true,
+    "result_status": "complete",
+    "phase_asd_3_10_hz_urad": 142.20107949692397,
+    "phase_asd_10_50_hz_urad": 79.98966854532972,
+    "phase_asd_3_50_hz_urad": 84.17140959365575,
+    "phase_asd_50_100_hz_urad": 42.14390171882529,
+    "phase_asd_10_100_hz_urad": 54.64220013591574,
+    "phase_asd_100_203_hz_urad": 21.522560583509968,
+    "phase_asd_3_203_hz_urad": 31.87763767499186
+  },
+  "-25.0": {
+    "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1201_185800_phase_sensitivity",
+    "y_bias_mv": -25.0,
+    "k0_v_per_rad": 1.1907723378918675,
+    "quality_passed": true,
+    "result_status": "complete",
+    "phase_asd_3_10_hz_urad": 112.17147013553556,
+    "phase_asd_10_50_hz_urad": 63.531544866713986,
+    "phase_asd_3_50_hz_urad": 67.44182711596963,
+    "phase_asd_50_100_hz_urad": 33.06979027219018,
+    "phase_asd_10_100_hz_urad": 42.96679896267192,
+    "phase_asd_100_203_hz_urad": 18.007492944365268,
+    "phase_asd_3_203_hz_urad": 25.11297261255868
+  },
+  "0.0": {
+    "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1201_191001_phase_sensitivity",
+    "y_bias_mv": 0.0,
+    "k0_v_per_rad": 1.1996633783656232,
+    "quality_passed": true,
+    "result_status": "complete",
+    "phase_asd_3_10_hz_urad": 98.0902261067013,
+    "phase_asd_10_50_hz_urad": 47.67184148440863,
+    "phase_asd_3_50_hz_urad": 50.9935269529306,
+    "phase_asd_50_100_hz_urad": 25.900916419523597,
+    "phase_asd_10_100_hz_urad": 34.29127530533748,
+    "phase_asd_100_203_hz_urad": 15.048278494827636,
+    "phase_asd_3_203_hz_urad": 20.425761423374873
+  },
+  "25.0": {
+    "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1201_192710_phase_sensitivity",
+    "y_bias_mv": 25.0,
+    "k0_v_per_rad": 1.210787831365853,
+    "quality_passed": true,
+    "result_status": "complete",
+    "phase_asd_3_10_hz_urad": 71.00266893560934,
+    "phase_asd_10_50_hz_urad": 35.067670427651336,
+    "phase_asd_3_50_hz_urad": 37.437380531040986,
+    "phase_asd_50_100_hz_urad": 19.085178834776784,
+    "phase_asd_10_100_hz_urad": 24.43129203809882,
+    "phase_asd_100_203_hz_urad": 11.649839514077016,
+    "phase_asd_3_203_hz_urad": 16.078137876926718
+  },
+  "50.0": {
+    "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1201_193850_phase_sensitivity",
+    "y_bias_mv": 50.0,
+    "k0_v_per_rad": 1.21793023781622,
+    "quality_passed": true,
+    "result_status": "complete",
+    "phase_asd_3_10_hz_urad": 55.061621328305705,
+    "phase_asd_10_50_hz_urad": 26.142178349079337,
+    "phase_asd_3_50_hz_urad": 27.880934233602822,
+    "phase_asd_50_100_hz_urad": 14.445617664605788,
+    "phase_asd_10_100_hz_urad": 18.071987226986167,
+    "phase_asd_100_203_hz_urad": 9.05327108301228,
+    "phase_asd_3_203_hz_urad": 11.840822979887331
+  }
+}
