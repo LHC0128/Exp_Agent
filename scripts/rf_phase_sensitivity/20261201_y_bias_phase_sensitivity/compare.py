@@ -38,7 +38,7 @@ from lab_workflows.plotting import (  # noqa: E402
 
 DATA_TYPE = "rf_phase_sensitivity"
 DEFAULT_DATA_ROOT = Path(os.environ.get("LAB_DATA_ROOT", r"D:/Code/exp_agent_run/data"))
-TARGET_BIASES_V = (-0.05, -0.025, 0.0, 0.025, 0.05)
+# 不预设偏置列表：按 experiment_config.yaml 里的 Y_BIAS_V 自动分组，每个偏置取最新一轮。
 BANDS_HZ = {"3_10_hz": (3.0, 10.0), "10_50_hz": (10.0, 50.0), "3_50_hz": (3.0, 50.0), "50_100_hz": (50.0, 100.0),
             "10_100_hz": (10.0, 100.0), "100_203_hz": (100.0, 203.0), "3_203_hz": (3.0, 203.0)}
 
@@ -67,24 +67,23 @@ def _run_completed(run_dir: Path) -> bool:
 
 
 def _discover_runs(data_root: Path, since: datetime | None) -> dict[float, Path]:
-    """每个目标 Y 偏置取 since 之后最新的一轮完整运行。"""
-    candidates: dict[float, list[Path]] = {bias: [] for bias in TARGET_BIASES_V}
+    """按 Y_BIAS_V 分组，每个偏置取 since 之后最新的一轮完整运行。"""
     base = Path(data_root) / DATA_TYPE
     if not base.is_dir():
         raise FileNotFoundError(f"找不到数据目录：{base}")
-    for run_dir in sorted(base.iterdir(), reverse=True):
+    latest: dict[float, Path] = {}
+    for run_dir in sorted(base.iterdir()):
         if not run_dir.is_dir() or not (run_dir / "results" / "phase_noise.csv").is_file():
             continue
         bias = _run_bias_v(run_dir)
-        if bias is None:
-            continue
-        match = min(TARGET_BIASES_V, key=lambda target: abs(target - bias))
-        if abs(match - bias) > 1e-6 or not _run_completed(run_dir):
+        if bias is None or not _run_completed(run_dir):
             continue
         if since is not None and datetime.fromtimestamp(run_dir.stat().st_mtime) < since:
             continue
-        candidates[match].append(run_dir)
-    return {bias: sorted(paths)[-1] for bias, paths in candidates.items() if paths}
+        key = round(bias, 6)
+        if key not in latest or run_dir > latest[key]:
+            latest[key] = run_dir
+    return latest
 
 
 def _load_spectrum(run_dir: Path) -> dict[str, Any]:
@@ -119,12 +118,12 @@ def _band_median(freq: np.ndarray, asd: np.ndarray, f_lo: float, f_hi: float) ->
     return float(np.median(asd[mask]))
 
 
-def _bias_color(bias_v: float):
+def _bias_color(bias_v: float, scale_v: float = 0.05):
     import matplotlib.pyplot as plt
 
     if abs(bias_v) < 1e-9:
         return (0.2, 0.2, 0.2, 1.0)
-    t = 0.5 + 0.5 * max(-1.0, min(1.0, bias_v / 0.05))
+    t = 0.5 + 0.5 * max(-1.0, min(1.0, bias_v / max(float(scale_v), 1e-6)))
     return plt.get_cmap("coolwarm")(t)
 
 
@@ -176,9 +175,10 @@ def main(argv: list[str] | None = None) -> int:
     with plot_style_context("paper"):
         fig, (ax_spec, ax_band) = new_figure(figsize=(7.6, 7.4), nrows=2, ncols=1,
                                              constrained_layout=True)
+        color_scale = max(0.05, max(abs(item["bias_v"]) for item in spectra))
         for item in spectra:
             bias_mv = item["bias_v"] * 1e3
-            color = _bias_color(item["bias_v"])
+            color = _bias_color(item["bias_v"], color_scale)
             freq, asd = item["freq"], item["asd"]
             keep = (freq >= 1.5) & (freq <= 1000.0)
             ax_spec.loglog(freq[keep], asd[keep], "-", color=color, lw=1.2,
@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         style_legend(ax_spec, loc="upper right", fontsize=6.8, framealpha=0.92)
 
         bias_mv = [item["bias_v"] * 1e3 for item in spectra]
-        colors = [_bias_color(item["bias_v"]) for item in spectra]
+        colors = [_bias_color(item["bias_v"], color_scale) for item in spectra]
         for key, label, marker in (("phase_asd_3_50_hz_urad", "3-50 Hz", "o"),
                                    ("phase_asd_10_100_hz_urad", "10-100 Hz", "s"),
                                    ("phase_asd_100_203_hz_urad", "100-203 Hz", "^")):
