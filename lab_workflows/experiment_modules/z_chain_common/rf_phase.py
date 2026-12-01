@@ -315,8 +315,18 @@ def _daq(ctx, duration_s, lockin, *, requested_rate):
 
 
 def _xy(ctx, label, duration_s, *, save_frame, write_temperature, wait=sleep, lockin=None,
-        dynamic=False, recovery_wait_s=None, **record):
-    """仪器设置在关温控前，缓冲数据仅在开温控后保存。"""
+        dynamic=False, recovery_wait_s=None, off_settle_s=None, **record):
+    """仪器设置在关温控前，缓冲数据仅在开温控后保存。
+
+    off_settle_s 覆盖关温控后的系统稳定等待（默认取 SYSTEM_SETTLE_S）；
+    只影响本帧，调用方可对噪声分段单独放宽等待而不改变 A03/A04 静态点。
+    """
+    if off_settle_s is None:
+        settle_s = float(ctx.params.system_settle_s)
+    else:
+        settle_s = float(off_settle_s)
+        if not math.isfinite(settle_s) or settle_s < 0:
+            raise ValueError("关温控后的稳定等待必须是非负有限秒数")
     before = lockin_readback(ctx, dynamic=dynamic)
     if lockin is not None and before != lockin:
         raise SafetyAbort("MFLI 配置发生变化，拒绝并入同轮标定")
@@ -343,9 +353,9 @@ def _xy(ctx, label, duration_s, *, save_frame, write_temperature, wait=sleep, lo
         ctx.state["data_files"].append(path)
 
     with DeferredAcquisitionWrites(restore=retry_restore) as pending:
-        with acquisition_window(set_enabled, wait, ctx.params.system_settle_s):
+        with acquisition_window(set_enabled, wait, settle_s):
             metadata, arrays = _daq(ctx, duration_s, before, requested_rate=requested_rate)
-            pending.add(write_record, dict(metadata, **record), **arrays)
+            pending.add(write_record, dict(metadata, off_settle_s=settle_s, **record), **arrays)
         if wait_lag_s > 0:
             wait(wait_lag_s)
         if lockin_readback(ctx, dynamic=dynamic) != before:

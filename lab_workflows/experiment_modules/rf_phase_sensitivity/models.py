@@ -15,9 +15,11 @@ from ..z_chain_common import params as chain_params
 from ..z_chain_common.rf_phase import (MFLI_MAX_SIGOUT_V, MOD_IDX, PM_DEPTH_DEG, PM_TONE_DURATION_S,
                                        default_pm_frequencies_hz)
 
-# 统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，边带用 Osc 2 / Osc 3，读出 Demod 4 / Osc 4。
+# 统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，读出 Demod 4 / Osc 4。
+# MF-MOD 上下两个边带共用同一个振荡器：真机上写 (1, 2) 后回读恒为 (2, 2)，
+# 两个边带的频率也都等于该振荡器频率。这里按真机取值，调频只改 Osc 3（索引 2）一处。
 MOD_CARRIER_OSC_IDX = 0
-MOD_SIDEBAND_OSC_IDXS = (1, 2)
+MOD_SIDEBAND_OSC_IDXS = (2, 2)
 READOUT_OSC_IDX = 3
 
 CARRIER_HZ = 5000.0

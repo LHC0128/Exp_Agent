@@ -1,29 +1,35 @@
-"""完成 A03/A04 工作点对齐后，按六态（含 Z 常数控制对照）分段测量解调 Y 噪声功率谱（V^2/Hz）并出图。
+"""新链路六态解调 Y 噪声功率谱对照与噪声构成分析（Y 射频由 MFLI Out1 产生，Z 控制场由 DG4000 直驱）。
+
+回答的问题：在 A03/A04 把 Demod 4 解调相位对齐到最大切线、并切到 A05/A06 宽带档之后，
+解调 Y 的基带噪声由哪些源主导——泵浦光、Y 方向 5 kHz 射频载波、Z 方向脉冲控制场
+（DG4000 直驱 Z 线圈，1200B 已物理旁路），以及 GS200 常数 Z 控制。本脚本只测探测器
+Y 的原始 PSD 并做态间差分，不把非工作点的谱折算成相位灵敏度。
 
 流程概要：
-1. 读取并校验 ``rf-phase-sensitivity`` 运行参数（``--vpp`` / ``--duration`` / ``--n-avg`` /
-   ``--temp-lag`` / ``--welch-segment`` 可覆盖，默认每段 ``4 s × 6 段``、段间恢复温控 ``4 s``）
-   以及 Z 常数控制目标电流 ``--const-z-ma``（默认 ``0.3893`` mA，可用 ``--skip-const-z`` 仅测前四态）。
-2. 在运行目录门控（``.lab_runtime``）通过后连接设备与 ``王湾pump``（``TCPIP0::192.168.124.32::5025::SOCKET`` CH1），
-   记录并要求 Pump 初始为 ON；经时钟同步与激励准备后依次执行 ``A03 phase_response``、
-   ``A04 local_calibration`` 与宽带解调配置（``1e-6 s / 50000 Sa/s``）。
-3. 保持 ``Demod 4`` 在对齐工作点与宽带参数下，依次切换并按独立温控窗口分段采集各态无调制噪声
-   （每段均严格受 6 步 ``Temp_Switch`` 门控保护，窗口恢复并等待 ``--temp-lag`` 后才写盘及进下一段；
-   状态间按安全顺序切换并回读确认）：
-   - ``all_on``: 全部开启（Pump ON + RF ON + Z 脉冲控制 ON + GS200 脉冲工作点）
-   - ``rf_only``: 只开射频场、关闭 Z 控制（Pump ON + RF ON + 1200B OFF & Z 信号源 OFF）
-   - ``ctrl_only``: 只开 Z 控制、关闭射频场（Pump ON + MFLI Out1 OFF 保留载波相移 + Z 脉冲控制 ON）
-   - ``pump_off``: 关闭泵浦光（``192.168.124.32`` CH1 OFF + RF ON + Z 脉冲控制 ON）
-   - ``const_z_rf_on``: Z 常数控制 + 射频 ON（GS200 设 ``0.3893 mA``，关 1200B & Z 信号源，Pump ON + RF ON）
-   - ``const_z_rf_off``: Z 常数控制 + 射频 OFF（GS200 设 ``0.3893 mA``，关 1200B & Z 信号源，Pump ON + RF OFF）
-4. ``finally`` 中优先恢复 ``王湾pump`` CH1 到原始状态并回读确认，随后执行 ``preparation.park(ctx)``
-   安全关断与设备断开（并将 GS200 恢复至运行前状态）。
-5. 复用 ``analysis_steps.welch_segmented`` 对各态独立温控分段分别计算 Welch 单边 PSD 后等权平均
-   （``V^2/Hz``，不跨恢复温控间隔拼接波形，不做 √Lorentzian 频响回补），并复用
-   ``analysis_steps.coarse_figure`` / ``local_figure`` 补画 A03 整周相位响应与 A04 局部标定图
-   （``a03_phase_response.png`` / ``a04_local_calibration.png``），输出至
-   ``data/rf_phase_sensitivity/_studies/<MMDD_HHMMSS>_<tag>/results/``，同时支持
-   ``--analyze <study_dir>`` 对历史单段（4/6 态）与新版分段目录纯离线重算与重绘。
+1. 读取并校验 `rf-phase-sensitivity` 运行参数（`--vpp` / `--duration` / `--n-avg` /
+   `--duration` / `--n-avg` / `--temp-lag` / `--welch-segment` 可覆盖，默认每段 `2 s × 4 段`、
+   关温控期间连续采集、恢复温控后等 `2 s`）
+   以及 Z 常数控制目标电流 `--const-z-ma`（默认 `0.3893` mA，可用 `--skip-const-z` 只测前四态）。
+2. 在运行目录门控（`.lab_runtime`）通过后连接设备与 `王湾pump`（`TCPIP0::192.168.124.32::5025::SOCKET` CH1），
+   记录并要求 Pump 初始为 ON；经时钟同步与激励准备后依次执行 `A03 phase_response`、
+   `A04 local_calibration` 与宽带解调配置（`1e-6 s / 50000 Sa/s`）。
+   射频链与正式实验一致：MFLI Signal Output 1 的 MF-MOD 连续 5 kHz 载波，Demod 4 读出；
+   Z 控制链与正式实验一致：DG4000 直驱 Z 线圈（20 Vpp 高阻档、外触发无限 burst），不连接也不开关 1200B。
+3. 保持 `Demod 4` 在对齐工作点与宽带参数下，依次切换并按独立温控窗口分段采集各态无调制噪声
+   （每段均严格受 `Temp_Switch` 门控保护：关温控期间连续采集，恢复后等 `--temp-lag`
+   才写盘及进下一段；
+   状态间按安全顺序切换并回读确认——先断 Z 脉冲再改 GS200 电流，回读通过后才开射频/泵浦）：
+   各态定义见 `FOUR_STATES` / `CONST_Z_STATES`：全开、仅射频、仅控制、关泵浦、GS200 常数 Z 射频开/关。
+4. `finally` 中先恢复 `王湾pump` CH1 到原始状态并回读确认，随后执行 `preparation.park(ctx)`
+   安全关断与设备断开（GS200 恢复至运行前状态；DG 直驱下 Z 通道归零并关输出）。
+5. 对各态独立温控分段逐帧计算 Welch 单边 PSD 后按频率点取中位（中位统计，单帧大瞬态不会
+   把整段 PSD 抬起来；`V^2/Hz`，不跨恢复温控间隔拼接波形，不做 √Lorentzian 频响回补）；
+   信号相量取「先去 5 kHz 解调镜像、再取中位」的稳健估计，同时保留均值对照。并复用
+   `analysis_steps.coarse_figure` / `local_figure` 补画 A03 整周相位响应与 A04 局部标定图；
+   另按态间差分输出噪声构成（控制场 / 射频载波 / 泵浦光 / 常数 Z 的扣除量），
+   只有 `all_on` 态按本轮 K0 折算成相位噪声。
+   输出至 `data/rf_phase_sensitivity/_studies/<MMDD_HHMMSS>_<tag>/results/`，
+   同时支持 `--analyze <study_dir>` 对历史单段（4/6 态）与新版分段目录纯离线重算与重绘。
 """
 from __future__ import annotations
 
@@ -39,7 +45,6 @@ import time
 from typing import Any
 
 import numpy as np
-from pyvisa.errors import VisaIOError
 import yaml
 
 try:
@@ -61,7 +66,6 @@ from lab_workflows.experiment_modules.rf_phase_sensitivity import (
     run_format,
 )
 from lab_workflows.experiment_modules.rf_phase_sensitivity.models import RfPhaseSensitivityParams
-from lab_workflows.experiment_modules.z_chain_common import prep as z_prep
 from lab_workflows.experiment_modules.z_chain_common.keys import MAIN_FIELD_KEY
 from lab_workflows.instrument_config import load_device_definitions
 from lab_workflows.plotting import (
@@ -84,8 +88,15 @@ PUMP_RESOURCE = "TCPIP0::192.168.124.32::5025::SOCKET"
 PUMP_DEVICE_ID = "dg9q275000733"
 PUMP_CHANNEL = 1
 CONST_Z_MA_DEFAULT = 0.3893
-MIN_FREQ_HZ = analysis_steps.MIN_NOISE_HZ
 MAINS_HARMONICS_HZ = analysis_steps.MAINS_HARMONICS_HZ
+SHORT_LABELS = {
+    "all_on": "All ON",
+    "rf_only": "Y RF only",
+    "ctrl_only": "Z ctrl only",
+    "pump_off": "Pump OFF",
+    "const_z_rf_on": "Const-Z + RF",
+    "const_z_rf_off": "Const-Z, RF OFF",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,8 +119,8 @@ class StateSpec:
 FOUR_STATES: tuple[StateSpec, ...] = (
     StateSpec(
         state_id="all_on",
-        label_zh="全开（Pump + RF + Z 控制）",
-        label_en="All ON (Pump + RF + Z ctrl)",
+        label_zh="全开（Pump + Y 射频 + Z 脉冲控制）",
+        label_en="All ON (Pump + Y RF + Z ctrl)",
         xy_label="noise_all_on_xy",
         pump_on=True,
         rf_on=True,
@@ -123,8 +134,8 @@ FOUR_STATES: tuple[StateSpec, ...] = (
     ),
     StateSpec(
         state_id="rf_only",
-        label_zh="仅开射频场（Z 控制关闭）",
-        label_en="RF ON, Z ctrl OFF",
+        label_zh="仅开 Y 射频场（Z 脉冲控制关闭）",
+        label_en="Y RF ON, Z ctrl OFF",
         xy_label="noise_rf_only_xy",
         pump_on=True,
         rf_on=True,
@@ -138,8 +149,8 @@ FOUR_STATES: tuple[StateSpec, ...] = (
     ),
     StateSpec(
         state_id="ctrl_only",
-        label_zh="仅开控制（RF 关闭）",
-        label_en="Z ctrl ON, RF OFF",
+        label_zh="仅开 Z 脉冲控制（Y 射频关闭）",
+        label_en="Z ctrl ON, Y RF OFF",
         xy_label="noise_ctrl_only_xy",
         pump_on=True,
         rf_on=False,
@@ -154,7 +165,7 @@ FOUR_STATES: tuple[StateSpec, ...] = (
     StateSpec(
         state_id="pump_off",
         label_zh="关闭泵浦光（192.168.124.32 CH1 OFF）",
-        label_en="Pump OFF (RF + Z ctrl ON)",
+        label_en="Pump OFF (Y RF + Z ctrl ON)",
         xy_label="noise_pump_off_xy",
         pump_on=False,
         rf_on=True,
@@ -171,8 +182,8 @@ FOUR_STATES: tuple[StateSpec, ...] = (
 CONST_Z_STATES: tuple[StateSpec, ...] = (
     StateSpec(
         state_id="const_z_rf_on",
-        label_zh="Z 常数控制（GS200={ma:g} mA，1200B OFF）+ 射频 ON",
-        label_en="Const Z (GS200 {ma:g} mA, amp OFF) + RF ON",
+        label_zh="GS200 常数 Z（{ma:g} mA，Z 脉冲关）+ Y 射频 ON",
+        label_en="Const Z (GS200 {ma:g} mA, Z pulses OFF) + Y RF ON",
         xy_label="noise_const_z_rf_on_xy",
         pump_on=True,
         rf_on=True,
@@ -186,8 +197,8 @@ CONST_Z_STATES: tuple[StateSpec, ...] = (
     ),
     StateSpec(
         state_id="const_z_rf_off",
-        label_zh="Z 常数控制（GS200={ma:g} mA，1200B OFF）+ 射频 OFF",
-        label_en="Const Z (GS200 {ma:g} mA, amp OFF) + RF OFF",
+        label_zh="GS200 常数 Z（{ma:g} mA，Z 脉冲关）+ Y 射频 OFF",
+        label_en="Const Z (GS200 {ma:g} mA, Z pulses OFF) + Y RF OFF",
         xy_label="noise_const_z_rf_off_xy",
         pump_on=True,
         rf_on=False,
@@ -235,7 +246,7 @@ class StudyContext:
         self.active = False
         self.main_field_state = None
         self.state = run_format.initial_metadata(self.params)
-        self.state["study_type"] = "rf_phase_noise_breakdown_4states"
+        self.state["study_type"] = "rf_phase_noise_breakdown_6states"
         self.state["study_root"] = str(directory.root)
 
     def save(self) -> None:
@@ -251,7 +262,7 @@ def _create_study_directory(root: Path, tag: str) -> StudyDirectory:
     if not parent_readme.exists():
         parent_readme.write_text(
             "# rf_phase_sensitivity 探索研究目录\n\n"
-            "本目录存放射频相位灵敏度探索脚本生成的原始 `.npz` 帧、配置快照与结果图表（不进 git）。\n",
+            "本目录存放射频相位灵敏度探索脚本生成的原始 .npz 帧、配置快照与结果图表（不进 git）。\n",
             encoding="utf-8",
         )
     timestamp = datetime.now().strftime("%m%d_%H%M%S")
@@ -295,6 +306,9 @@ def _load_params(root: Path, args: argparse.Namespace) -> RfPhaseSensitivityPara
         merged["DYNAMIC_TEMP_SWITCH_ON_LAG_S"] = float(args.temp_lag)
     if args.welch_segment is not None:
         merged["WELCH_SEGMENT_S"] = float(args.welch_segment)
+    elif args.duration is not None and float(args.duration) < float(merged.get("WELCH_SEGMENT_S", 4.0)):
+        # 段长小于原 Welch 分段时自动把 Welch 窗缩到段长，保证每段仍有 1 个 PSD 窗。
+        merged["WELCH_SEGMENT_S"] = float(args.duration)
     params = RfPhaseSensitivityParams.from_external(merged, schema_version=schema_ver)
     errors = params.validate(root)
     if errors:
@@ -341,7 +355,7 @@ def _connect_or_reuse_pump(ctx: StudyContext) -> DG900Instrument | Any:
 
 
 def _set_pump_output(pump_dev: Any, enabled: bool) -> bool:
-    last_exc: VisaIOError | None = None
+    last_exc: Exception | None = None
     can_reconnect = callable(getattr(pump_dev, "disconnect", None)) and callable(getattr(pump_dev, "connect", None))
     for attempt in range(3):
         if attempt > 0:
@@ -364,7 +378,7 @@ def _set_pump_output(pump_dev: Any, enabled: bool) -> bool:
                     f"与目标 {'ON' if enabled else 'OFF'} 不符"
                 )
             return actual
-        except VisaIOError as exc:
+        except Exception as exc:
             last_exc = exc
             if attempt == 2 or not can_reconnect:
                 raise
@@ -372,6 +386,7 @@ def _set_pump_output(pump_dev: Any, enabled: bool) -> bool:
 
 
 def _set_main_field_ma(ctx: StudyContext, target_ma: float) -> dict[str, Any]:
+    """只改 GS200 输出电流并回读；不改写 ctx.main_field_state，收尾仍恢复运行前原状态。"""
     limits = load_safety_limits(ctx.root)
     target_ma = float(target_ma)
     validate_safety_limit(MAIN_FIELD_KEY, target_ma, limits)
@@ -404,80 +419,123 @@ def _set_main_field_ma(ctx: StudyContext, target_ma: float) -> dict[str, Any]:
     return dict(output_on=actual_on, current_ma=float(actual_a * 1000.0))
 
 
+def _set_z_control(ctx: StudyContext, enabled: bool) -> dict[str, Any]:
+    """按需开/关 DG4000 直驱的 Z 脉冲控制场，并回读输出与波形配置。
+
+    1200B 已物理旁路，没有功放可开关：DG 输出 OFF 即切断 Z 线圈电流。开输出前复核
+    Z 通道仍停在外触发无限 burst 的任意波上，避免把误配置的 DC/正弦送上线圈。
+    """
+    source, channel = preparation._route(ctx, "z")
+    actual = bool(preparation.dg_output(source, channel))
+    if actual is not enabled:
+        source.set_output(bool(enabled), channel=channel)
+        source.wait_for_operation_complete()
+        source.raise_for_errors()
+        actual = bool(preparation.dg_output(source, channel))
+    if actual is not enabled:
+        raise SafetyAbort(f"Z 控制场输出未回读为 {'ON' if enabled else 'OFF'}（DG 直驱）")
+    record = dict(
+        output_on=actual,
+        channel=int(channel),
+        drive_mode="dg_direct",
+        pulse_vpp=float(ctx.params.z_pulse_vpp),
+        pulse_width_us=float(ctx.params.z_pulse_width_us),
+        estimated_peak_current_ma=float(ctx.params.estimated_peak_current_ma),
+        source_impedance_ohm=float(ctx.params.z_drive_source_impedance_ohm),
+    )
+    if enabled:
+        shape = source.get_shape(channel=channel).strip().upper()
+        burst = bool(source.get_burst_state(channel=channel))
+        trigger = source.get_burst_trigger_source(channel=channel).strip().upper()
+        if (shape not in {"USER", "ARB", "ARBITRARY", "CUSTOM"} or not burst
+                or trigger not in {"EXT", "EXTERNAL"}):
+            raise SafetyAbort(f"Z 通道未停在任意波 + 外触发 burst：shape={shape}, burst={burst}, trigger={trigger}")
+        record.update(shape=shape, burst=burst, trigger=trigger)
+    return record
+
+
+def _set_rf_output(carrier: Any, enabled: bool) -> dict[str, Any]:
+    """只切 MFLI Signal Output 1 的 on，保留 MF-MOD 载波相位/幅值与 Demod 4 相位。"""
+    mfli = carrier.device
+    dev = mfli.device_id
+    now = bool(int(mfli.get_int(f"/{dev}/sigouts/0/on")))
+    if now is not enabled:
+        mfli.set_int(f"/{dev}/sigouts/0/on", 1 if enabled else 0)
+        mfli.sync()
+    got = carrier._verify(output=bool(enabled), sidebands=False)
+    return dict(
+        output_on=bool(got["output"]),
+        command_deg=float(got["command_deg"]),
+        carrier_osc=int(got["carrier_osc"]),
+        carrier_hz=float(got["carrier_hz"]),
+        carrier_vpk=float(got["carrier_vpk"]),
+        output_range_v=float(got["range_v"]),
+    )
+
+
 def _apply_noise_state(
     ctx: StudyContext,
     pump_dev: Any,
-    carrier: acquisition.Carrier,
+    carrier: Any,
     spec: StateSpec,
     *,
     const_z_ma: float,
     settle_s: float,
 ) -> dict[str, Any]:
-    # 1) 若目标态关闭 Z 控制，先关 1200B 与 Z 信号源，避免切 GS200 时仍有脉冲叠加。
-    z_dev, z_ch = preparation._route(ctx, "z")
-    z_dg_on = preparation.dg_output(z_dev, z_ch)
-    amp_on = bool(ctx.state.get("amp_output_on"))
+    # 1) 目标态关闭控制场时先断 Z 脉冲：DG 直驱无放大器，关输出即断线圈电流。
     if not spec.z_on:
-        if amp_on:
-            z_prep.set_amp_output(ctx, False)
-        if z_dg_on:
-            z_dev.set_output(False, channel=z_ch)
-            z_dev.wait_for_operation_complete()
-            if preparation.dg_output(z_dev, z_ch):
-                raise SafetyAbort("Z 信号源输出未回读为 OFF")
+        _set_z_control(ctx, False)
 
     # 2) 按状态设定 GS200 主磁场电流（不改写 ctx.main_field_state，收尾仍恢复运行前原状态）。
     target_ma = float(const_z_ma) if spec.main_field_mode == "const_z" else float(ctx.params.main_field_current_ma)
     gs200_readback = _set_main_field_ma(ctx, target_ma)
 
-    # 3) 若目标态开启 Z 控制，先开 DG 并回读 ON 再开 1200B。
-    if spec.z_on:
-        if not z_dg_on:
-            z_dev.set_output(True, channel=z_ch)
-            z_dev.wait_for_operation_complete()
-            if not preparation.dg_output(z_dev, z_ch):
-                raise SafetyAbort("Z 信号源输出未回读为 ON，拒绝开启 1200B")
-        if not amp_on:
-            z_prep.set_amp_output(ctx, True)
+    # 3) 目标态开启控制场时，确认波形/触发配置仍在后再开 DG 输出并回读。
+    z_readback = _set_z_control(ctx, True) if spec.z_on else _set_z_control(ctx, False)
 
-    # 4) MFLI Y 射频：仅切 sigouts/0/on，完整保留 carrier/phaseshift 与 Demod 4 相位。
-    mfli = ctx.devices["hf2"]
-    dev = mfli.device_id
-    rf_now = bool(int(mfli.get_int(f"/{dev}/sigouts/0/on")))
-    if rf_now != spec.rf_on:
-        mfli.set_int(f"/{dev}/sigouts/0/on", 1 if spec.rf_on else 0)
-        mfli.sync()
-    rf_readback = carrier._verify(output=spec.rf_on, sidebands=False)
+    # 4) MFLI Y 射频：只切 Out1 开关，完整保留 carrier/phaseshift 与 Demod 4 相位。
+    rf_readback = _set_rf_output(carrier, spec.rf_on)
 
     # 5) 王湾pump (192.168.124.32 CH1)
     pump_now = bool(pump_dev.get_output(channel=PUMP_CHANNEL))
     if pump_now != spec.pump_on:
         _set_pump_output(pump_dev, spec.pump_on)
-    elif pump_now is not spec.pump_on:
-        raise SafetyAbort(f"王湾pump CH{PUMP_CHANNEL} 状态回读不符")
+    pump_verified = bool(pump_dev.get_output(channel=PUMP_CHANNEL))
+    if pump_verified is not spec.pump_on:
+        raise SafetyAbort(f"{spec.state_id} Pump 状态回读不符：expected={spec.pump_on}, actual={pump_verified}")
 
     if settle_s > 0:
         sleep(settle_s)
 
-    # 再核对所有通道都处于目标稳态后再进 Temp_Switch 采集窗口
-    z_verified = bool(preparation.dg_output(z_dev, z_ch)) and bool(ctx.state.get("amp_output_on"))
-    pump_verified = bool(pump_dev.get_output(channel=PUMP_CHANNEL))
+    # 再核对所有通道都处于目标稳态后才进 Temp_Switch 采集窗口。
+    z_verified = _set_z_control(ctx, spec.z_on)
     gs200_verified = _set_main_field_ma(ctx, target_ma)
-    if z_verified is not spec.z_on:
-        raise SafetyAbort(f"{spec.state_id} 采集前 Z 控制状态回读不符：expected={spec.z_on}, actual={z_verified}")
+    rf_verified = _set_rf_output(carrier, spec.rf_on)
+    pump_verified = bool(pump_dev.get_output(channel=PUMP_CHANNEL))
+    if z_verified["output_on"] is not spec.z_on:
+        raise SafetyAbort(f"{spec.state_id} 采集前 Z 控制状态回读不符：expected={spec.z_on}")
+    if rf_verified["output_on"] is not spec.rf_on:
+        raise SafetyAbort(f"{spec.state_id} 采集前 Y 射频状态回读不符：expected={spec.rf_on}")
     if pump_verified is not spec.pump_on:
-        raise SafetyAbort(f"{spec.state_id} 采集前 Pump 状态回读不符：expected={spec.pump_on}, actual={pump_verified}")
-    carrier._verify(output=spec.rf_on, sidebands=False)
+        raise SafetyAbort(f"{spec.state_id} 采集前 Pump 状态回读不符：expected={spec.pump_on}")
     return dict(
-        z_dg_on=preparation.dg_output(z_dev, z_ch),
-        amp_output_on=bool(ctx.state.get("amp_output_on")),
-        rf_output_on=bool(rf_readback["output"]),
-        carrier_command_deg=float(rf_readback["command_deg"]),
+        z_control_on=bool(z_verified["output_on"]),
+        z_drive_mode="dg_direct",
+        z_pulse_vpp=float(ctx.params.z_pulse_vpp),
+        z_estimated_peak_current_ma=float(ctx.params.estimated_peak_current_ma),
+        rf_output_on=bool(rf_verified["output_on"]),
+        carrier_command_deg=float(rf_verified["command_deg"]),
+        carrier_vpk=float(rf_verified["carrier_vpk"]),
         pump_output_on=pump_verified,
         gs200_output_on=bool(gs200_verified["output_on"]),
         gs200_current_ma=float(gs200_verified["current_ma"]),
-        gs200_target_ma=float(gs200_readback["current_ma"]),
+        gs200_target_ma=float(target_ma),
+        readbacks=dict(z=z_readback, rf=rf_readback, gs200=gs200_readback),
     )
+
+def _trapz(values: np.ndarray, grid: np.ndarray) -> float:
+    trapz = getattr(np, "trapezoid", None) or np.trapz
+    return float(trapz(values, grid)) if grid.size >= 2 else 0.0
 
 
 def _band_metrics(freq: np.ndarray, psd: np.ndarray, f_lo: float, f_hi: float) -> dict[str, Any]:
@@ -486,14 +544,84 @@ def _band_metrics(freq: np.ndarray, psd: np.ndarray, f_lo: float, f_hi: float) -
         return dict(bins=0, median_v2_per_hz=None, mean_v2_per_hz=None, rms_v=None)
     f_sub = freq[mask]
     p_sub = psd[mask]
-    trapz = getattr(np, "trapezoid", None) or np.trapz
-    integrated = float(trapz(p_sub, f_sub)) if f_sub.size >= 2 else float(p_sub[0] * (f_sub[0] if f_sub.size == 1 else 0.0))
+    integrated = _trapz(p_sub, f_sub) if f_sub.size >= 2 else float(p_sub[0] * (f_sub[0] if f_sub.size == 1 else 0.0))
     return dict(
         bins=int(f_sub.size),
         median_v2_per_hz=float(np.median(p_sub)),
         mean_v2_per_hz=float(np.mean(p_sub)),
         rms_v=float(math.sqrt(max(0.0, integrated))),
     )
+
+
+def _phase_band_metrics(freq: np.ndarray, psd: np.ndarray, k0_v_per_rad: float | None,
+                        f_lo: float, f_hi: float) -> dict[str, Any]:
+    """把工作点的探测器 PSD 折算成相位 ASD；K0 无效时如实返回空项。"""
+    mask = (freq >= f_lo) & (freq <= f_hi)
+    if (not mask.any() or not isinstance(k0_v_per_rad, (int, float))
+            or not math.isfinite(k0_v_per_rad) or abs(k0_v_per_rad) <= 0):
+        return dict(bins=0, median_urad_per_sqrt_hz=None, rms_mrad=None)
+    f_sub = freq[mask]
+    p_sub = np.clip(psd[mask], 0.0, None)
+    asd = np.sqrt(p_sub) / abs(float(k0_v_per_rad))
+    variance = _trapz(p_sub, f_sub) / float(k0_v_per_rad) ** 2
+    return dict(
+        bins=int(f_sub.size),
+        median_urad_per_sqrt_hz=float(np.median(asd) * 1e6),
+        rms_mrad=float(math.sqrt(max(0.0, variance)) * 1e3),
+    )
+
+
+def _smooth(values, window_samples: int):
+    """居中移动平均；窗长取 5 kHz 解调镜像周期的整数倍时会把该镜像压掉。"""
+    v = np.asarray(values, float)
+    n = int(window_samples)
+    if n <= 1 or n >= v.size:
+        return v
+    cumulative = np.cumsum(np.concatenate(([0.0], v)))
+    return (cumulative[n:] - cumulative[:-n]) / n
+
+
+def _spur_window(rate_sa_s: float, carrier_hz: float = 5000.0, cycles: int = 7) -> int:
+    """去 5 kHz 解调镜像的移动平均窗：正好覆盖整数个镜像周期（53571.4 Sa/s 时为 75 点）。"""
+    return max(1, int(round(cycles * float(rate_sa_s) / float(carrier_hz))))
+
+
+def _frame_signal_estimates(frames):
+    """每帧的中位信号相量与均值相量。
+
+    宽带 Demod 4 输出含约 0.8 V、5 kHz 的解调镜像（输入直流偏置经解调混频）。
+    原始样本分布是反正弦形，直接取中位数会被镜像的相位覆盖偏差带偏（实测 +13.7 mV，
+    而真值约 +0.2 mV）；先用覆盖整数个镜像周期的移动平均把镜像压掉，再取中位才是
+    稳健信号估计。均值相量保留作对照。
+    """
+    median_phasors, mean_phasors = [], []
+    for _time_s, x, y, rate in frames:
+        window = _spur_window(rate)
+        med_phasors_x = _smooth(x, window)
+        med_phasors_y = _smooth(y, window)
+        median_phasors.append(complex(float(np.median(med_phasors_x)), float(np.median(med_phasors_y))))
+        mean_phasors.append(complex(float(np.mean(x)), float(np.mean(y))))
+    return np.asarray(median_phasors, dtype=complex), np.asarray(mean_phasors, dtype=complex)
+
+
+def _median_phasor(phasors) -> complex:
+    return complex(float(np.median(phasors.real)), float(np.median(phasors.imag)))
+
+
+def _median_spectrum(frames, segment_s: float):
+    """逐帧算 Welch PSD 后按频率点取中位；单帧大瞬态不会把整段 PSD 抬起来。"""
+    frequency = None
+    stacked = []
+    first_details: dict[str, Any] = {}
+    for frame in frames:
+        freq, psd, details = analysis_steps.welch_segmented([frame], segment_s)
+        if frequency is None:
+            frequency, first_details = freq, details
+        elif freq.shape != frequency.shape or not np.allclose(freq, frequency, rtol=1e-9, atol=1e-9):
+            raise ValueError("各噪声帧的 Welch 频率网格不一致")
+        stacked.append(np.asarray(psd, float))
+    combined = dict(first_details, aggregation="median_across_frames", frames=len(stacked))
+    return frequency, np.median(np.vstack(stacked), axis=0), combined
 
 
 def _resolve_state_frame_labels(
@@ -519,9 +647,18 @@ def _resolve_state_frame_labels(
     return []
 
 
+def _noise_config(config: dict[str, Any]) -> dict[str, Any]:
+    """读取本轮噪声分段配置；兼容历史 four_state_noise 键与更新后的 noise_breakdown 键。"""
+    for key in ("noise_breakdown", "six_state_noise", "four_state_noise"):
+        block = config.get(key)
+        if isinstance(block, dict):
+            return block
+    return {}
+
+
 def _selected_specs_from_config(study_dir: Path, config: dict[str, Any]) -> tuple[StateSpec, ...]:
     by_id = {spec.state_id: spec for spec in ALL_STATES}
-    noise_cfg = config.get("four_state_noise") or {}
+    noise_cfg = _noise_config(config)
     state_records = noise_cfg.get("states") or {}
     order = noise_cfg.get("order") or [spec.state_id for spec in ALL_STATES]
     selected: list[StateSpec] = []
@@ -537,6 +674,61 @@ def _selected_specs_from_config(study_dir: Path, config: dict[str, Any]) -> tupl
     return tuple(selected)
 
 
+def _noise_budget(spectra: dict[str, dict[str, Any]], ref_id: str) -> dict[str, Any]:
+    """按态间差分拆噪声构成：参考态减对照态即该源在参考态 PSD 中的扣除量。"""
+    ref = spectra[ref_id]
+    freq = ref["freq"]
+    band_defs = {"1_250_hz": (1.0, 250.0), "3_203_hz": (3.0, 203.0), "3_50_hz": (3.0, 50.0)}
+    bands: dict[str, Any] = {}
+    for name, (f_lo, f_hi) in band_defs.items():
+        mask = (freq >= f_lo) & (freq <= f_hi)
+        if not mask.any():
+            continue
+        base = float(np.median(ref["psd"][mask]))
+        states: dict[str, Any] = {}
+        for state_id, item in spectra.items():
+            if state_id == ref_id:
+                continue
+            med = float(np.median(item["psd"][mask]))
+            states[state_id] = dict(
+                median_v2_per_hz=med,
+                ratio_vs_reference=(med / base) if base > 0 else None,
+                reference_minus_state_v2_per_hz=base - med,
+                removed_fraction_of_reference=((base - med) / base) if base > 0 else None,
+            )
+        bands[name] = dict(bins=int(mask.sum()), reference_state=ref_id,
+                           reference_median_v2_per_hz=base, states=states)
+
+    contributions: dict[str, Any] = {}
+    for name, (high_id, low_id) in (
+        ("control_field", (ref_id, "rf_only")),
+        ("rf_carrier", (ref_id, "ctrl_only")),
+        ("pump_light", (ref_id, "pump_off")),
+        ("const_z_rf", ("const_z_rf_on", "const_z_rf_off")),
+    ):
+        if high_id not in spectra or low_id not in spectra:
+            continue
+        high = spectra[high_id]
+        diff = high["psd"] - spectra[low_id]["psd"]
+        item: dict[str, Any] = dict(high_state=high_id, low_state=low_id)
+        for name_band, (f_lo, f_hi) in band_defs.items():
+            mask = (freq >= f_lo) & (freq <= f_hi)
+            if not mask.any():
+                continue
+            h = high["psd"][mask]
+            d = diff[mask]
+            frac = np.divide(d, h, out=np.full(d.shape, np.nan), where=h > 0)
+            item[name_band] = dict(
+                bins=int(mask.sum()),
+                median_difference_v2_per_hz=float(np.median(d)),
+                median_fraction=(None if np.all(np.isnan(frac)) else float(np.nanmedian(frac))),
+                positive_bin_fraction=float(np.mean(d > 0)),
+                integrated_difference_rms_v=float(math.sqrt(max(0.0, _trapz(np.clip(d, 0.0, None), freq[mask])))),
+            )
+        contributions[name] = item
+    return dict(reference_state=ref_id, bands=bands, contributions=contributions)
+
+
 def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> dict[str, Any]:
     study_dir = Path(study_dir).resolve()
     cfg_path = study_dir / "study_config.yaml"
@@ -546,28 +738,43 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
     params_dict = config.get("parameters") or {}
     segment_s = float(welch_segment_s if welch_segment_s is not None else params_dict.get("WELCH_SEGMENT_S", 4.0))
 
-    spectra: dict[str, dict[str, Any]] = {}
-    ref_freq: np.ndarray | None = None
-    noise_cfg = config.get("four_state_noise") or {}
+    cal = config.get("calibration") or {}
+    dyn = config.get("dynamic_lockin") or {}
+    phase_resp = config.get("phase_response") or {}
+    noise_cfg = _noise_config(config)
     state_records = noise_cfg.get("states") or {}
     const_z_ma = noise_cfg.get("const_z_ma", CONST_Z_MA_DEFAULT)
-    pulse_z_ma = float(params_dict.get("MAIN_FIELD_CURRENT_MA", -0.0655))
+    pulse_z_ma = float(params_dict.get("MAIN_FIELD_CURRENT_MA", -0.028))
     active_specs = _selected_specs_from_config(study_dir, config)
+    k0_raw = cal.get("k0_v_per_rad")
+    k0_valid = isinstance(k0_raw, (int, float)) and math.isfinite(float(k0_raw)) and abs(float(k0_raw)) > 0
+    k0 = float(k0_raw) if k0_valid else None
 
+    spectra: dict[str, dict[str, Any]] = {}
+    ref_freq: np.ndarray | None = None
     for spec in active_specs:
         state_rec = state_records.get(spec.state_id) or {}
         frame_labels = _resolve_state_frame_labels(study_dir, spec, state_rec)
-        frames = []
+        y_frames = []
+        complex_frames = []
         first_meta: dict[str, Any] = {}
         x_means, y_means = [], []
         for idx, label in enumerate(frame_labels):
             meta, arr = run_format.read_frame(study_dir, label, "xy")
             if idx == 0:
                 first_meta = meta
-            frames.append((arr["time_s"], arr["y_v"], meta["rate_sa_s"]))
-            x_means.append(float(np.mean(arr["x_v"])))
-            y_means.append(float(np.mean(arr["y_v"])))
-        freq, psd, details = analysis_steps.welch_segmented(frames, segment_s)
+            time_s = np.asarray(arr["time_s"], float)
+            x_v = np.asarray(arr["x_v"], float)
+            y_v = np.asarray(arr["y_v"], float)
+            rate = float(meta["rate_sa_s"])
+            y_frames.append((time_s, y_v, rate))
+            complex_frames.append((time_s, x_v, y_v, rate))
+            x_means.append(float(np.mean(x_v)))
+            y_means.append(float(np.mean(y_v)))
+        median_phasors, mean_phasors = _frame_signal_estimates(complex_frames)
+        median_signal = _median_phasor(median_phasors)
+        mean_signal = _median_phasor(mean_phasors)
+        freq, psd, details = _median_spectrum(y_frames, segment_s)
         details["unit"] = "V^2/Hz"
         if ref_freq is None:
             ref_freq = freq
@@ -582,10 +789,19 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
         for hz in MAINS_HARMONICS_HZ:
             if hz <= freq[-1]:
                 idx = int(np.argmin(np.abs(freq - hz)))
-                mains[f"{int(hz)}Hz"] = dict(
-                    bin_hz=float(freq[idx]),
-                    psd_v2_per_hz=float(psd[idx]),
-                )
+                mains[f"{int(hz)}Hz"] = dict(bin_hz=float(freq[idx]), psd_v2_per_hz=float(psd[idx]))
+        phase_noise = None
+        if spec.state_id == "all_on" and k0 is not None:
+            phase_noise = dict(
+                k0_v_per_rad=k0,
+                reference_note="仅 all_on 态用本轮局部 K0 折算；其余态没有同一工作点的原子斜率，故作原始 PSD 对照。",
+                band_1_250=_phase_band_metrics(freq, psd, k0, 1.0, 250.0),
+                band_3_203=_phase_band_metrics(freq, psd, k0, 3.0, 203.0),
+                band_3_50=_phase_band_metrics(freq, psd, k0, 3.0, 50.0),
+                # 全频段积分含 5 kHz 载波泄漏及其谐波（已知寄生项，不属于原子相位噪声），
+                # 因此只在 100–203 Hz 这个纯底噪带上再给一个对照，不给全频段相位 RMS。
+                band_100_203=_phase_band_metrics(freq, psd, k0, 100.0, 203.0),
+            )
         spectra[spec.state_id] = dict(
             spec=spec,
             label_zh=label_zh,
@@ -597,11 +813,17 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
             welch=details,
             mean_x_v=float(state_rec.get("mean_x_v", float(np.mean(x_means)))),
             mean_y_v=float(state_rec.get("mean_y_v", float(np.mean(y_means)))),
+            median_signal_mv=float(abs(median_signal) * 1e3),
+            median_signal_angle_deg=float(math.degrees(math.atan2(median_signal.imag, median_signal.real))),
+            mean_signal_mv=float(abs(mean_signal) * 1e3),
+            mean_signal_angle_deg=float(math.degrees(math.atan2(mean_signal.imag, mean_signal.real))),
             band_1_250=_band_metrics(freq, psd, 1.0, 250.0),
             band_3_203=_band_metrics(freq, psd, 3.0, 203.0),
+            band_3_50=_band_metrics(freq, psd, 3.0, 50.0),
             band_250_5k=_band_metrics(freq, psd, 250.0, 5000.0),
             band_full=_band_metrics(freq, psd, float(freq[0]), float(freq[-1])),
             mains_peaks=mains,
+            phase_noise=phase_noise,
         )
 
     assert ref_freq is not None
@@ -610,32 +832,54 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
     is_legacy_four = len(active_specs) == 4 and {s.state_id for s in active_specs} == {s.state_id for s in FOUR_STATES}
     prefix = "noise_4states" if is_legacy_four else "noise_breakdown"
     csv_path = results_dir / f"{prefix}_psd.csv"
+    phase_column = "phase_asd_all_on_urad_per_sqrt_hz" if k0 is not None and "all_on" in spectra else None
     header = ["frequency_hz", *[f"psd_{spec.state_id}_v2_per_hz" for spec in active_specs]]
+    if phase_column:
+        header.append(phase_column)
     with csv_path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(header)
         for i, f_val in enumerate(ref_freq):
-            writer.writerow([f"{float(f_val):.10g}", *[f"{float(spectra[s.state_id]['psd'][i]):.10e}" for s in active_specs]])
+            row = [f"{float(f_val):.10g}", *[f"{float(spectra[s.state_id]['psd'][i]):.10e}" for s in active_specs]]
+            if phase_column:
+                row.append(f"{float(np.sqrt(max(spectra['all_on']['psd'][i], 0.0)) / abs(k0) * 1e6):.10e}")
+            writer.writerow(row)
 
     ref_id = "all_on" if "all_on" in spectra else active_specs[0].state_id
     base_med_1_250 = spectra[ref_id]["band_1_250"]["median_v2_per_hz"]
     base_med_3_203 = spectra[ref_id]["band_3_203"]["median_v2_per_hz"]
+    base_med_3_50 = spectra[ref_id]["band_3_50"]["median_v2_per_hz"]
+    budget = _noise_budget(spectra, ref_id)
+    z_drive_cfg = noise_cfg.get("z_drive") if isinstance(noise_cfg.get("z_drive"), dict) else {}
+    legacy_z_chain = not bool(z_drive_cfg)
+    z_drive_mode = str(z_drive_cfg.get("mode") or ("legacy_1200b" if legacy_z_chain else "dg_direct"))
+    z_drive_note = ("DG4000 direct drive, 1200B bypassed" if z_drive_mode == "dg_direct"
+                    else "历史 1200B 功放链（按旧配置快照读取，不是本轮新链路）")
 
-    cal = config.get("calibration") or {}
-    dyn = config.get("dynamic_lockin") or {}
-    phase_resp = config.get("phase_response") or {}
     summary: dict[str, Any] = dict(
         study_dir=str(study_dir),
         state_count=len(active_specs),
         reference_state=ref_id,
         psd_unit="V^2/Hz",
         lorentzian_backfill=False,
+        psd_aggregation="median_across_frames",
+        signal_aggregation="median_after_5kHz_image_removal",
         welch_segment_s=segment_s,
+        z_drive=dict(
+            mode=z_drive_mode,
+            legacy_config=legacy_z_chain,
+            pulse_vpp=(z_drive_cfg.get("pulse_vpp") if z_drive_cfg else params_dict.get("Z_PULSE_VPP")),
+            pulse_width_us=(z_drive_cfg.get("pulse_width_us") if z_drive_cfg
+                            else params_dict.get("Z_PULSE_WIDTH_US")),
+            estimated_peak_current_ma=(z_drive_cfg.get("estimated_peak_current_ma") if z_drive_cfg
+                                       else params_dict.get("Z_PEAK_CURRENT_MA")),
+            driver=z_drive_note,
+        ),
         calibration=dict(
             coarse_work_point_deg=phase_resp.get("burst_command_deg"),
             lockin_phase_deg=cal.get("lockin_phase_deg"),
             refined_carrier_center_deg=cal.get("carrier_center_deg"),
-            k0_v_per_rad=cal.get("k0_v_per_rad"),
+            k0_v_per_rad=k0,
             slope_x_v_per_rad=cal.get("slope_x_v_per_rad"),
         ),
         dynamic_lockin=dict(
@@ -644,12 +888,14 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
             order=dyn.get("order"),
             signal_range_v=dyn.get("signal_range_v"),
         ),
+        noise_budget=budget,
         states={},
     )
     for spec in active_specs:
         item = spectra[spec.state_id]
         med1 = item["band_1_250"]["median_v2_per_hz"]
         med3 = item["band_3_203"]["median_v2_per_hz"]
+        med3_50 = item["band_3_50"]["median_v2_per_hz"]
         summary["states"][spec.state_id] = dict(
             label_zh=item["label_zh"],
             label_en=item["label_en"],
@@ -657,24 +903,32 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
             pump_on=spec.pump_on,
             rf_on=spec.rf_on,
             z_control_on=spec.z_on,
+            z_drive_mode="dg_direct",
             main_field_mode=spec.main_field_mode,
             main_field_ma=item["main_field_ma"],
             mean_x_v=item["mean_x_v"],
             mean_y_v=item["mean_y_v"],
+            median_signal_mv=item["median_signal_mv"],
+            median_signal_angle_deg=item["median_signal_angle_deg"],
+            mean_signal_mv=item["mean_signal_mv"],
+            mean_signal_angle_deg=item["mean_signal_angle_deg"],
             welch=item["welch"],
             band_1_250hz=item["band_1_250"],
             band_3_203hz=item["band_3_203"],
+            band_3_50hz=item["band_3_50"],
             band_250_5000hz=item["band_250_5k"],
             band_full=item["band_full"],
             mains_peaks=item["mains_peaks"],
+            phase_noise=item["phase_noise"],
             ratio_vs_all_on_median_1_250hz=(med1 / base_med_1_250) if (med1 is not None and base_med_1_250) else None,
             ratio_vs_all_on_median_3_203hz=(med3 / base_med_3_203) if (med3 is not None and base_med_3_203) else None,
+            ratio_vs_all_on_median_3_50hz=(med3_50 / base_med_3_50) if (med3_50 is not None and base_med_3_50) else None,
         )
 
     summary_path = results_dir / f"{prefix}_summary.json"
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 复用相位灵敏度实验的 A03/A04 绘图逻辑，补出工作点对齐的两张图
+    # 复用相位灵敏度实验的 A03/A04 绘图逻辑，补出工作点对齐的两张图。
     coarse_data = analysis_steps.coarse_plot_data(study_dir, config)
     local_data = analysis_steps.local_plot_data(study_dir, config, cal)
     a03_png = results_dir / "a03_phase_response.png"
@@ -683,7 +937,6 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
         analysis_steps.coarse_figure(coarse_data).savefig(a03_png, dpi=240)
         analysis_steps.local_figure(local_data).savefig(a04_png, dpi=240)
 
-    # 绘制全英文对照图（V^2/Hz，上：1-300 Hz 基带局部；下：1 Hz - Nyquist 全频段）
     png_path = results_dir / f"{prefix}_psd.png"
     with plot_style_context("paper"):
         fig, (ax_bb, ax_wide) = new_figure(figsize=(7.8, 6.2), nrows=2, ncols=1, constrained_layout=True)
@@ -697,24 +950,19 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
                 if not pos.any():
                     continue
                 med3 = item["band_3_203"]["median_v2_per_hz"]
-                lbl = f"{item['label_en']} (3-203 Hz med: {med3:.2e} V^2/Hz)" if med3 is not None else item["label_en"]
+                lbl = (f"{SHORT_LABELS.get(spec.state_id, spec.state_id)} "
+                       f"(3-203 Hz med: {med3:.2e} V^2/Hz)" if med3 is not None else SHORT_LABELS.get(spec.state_id, spec.state_id))
                 ax.loglog(
-                    f_plot[pos],
-                    p_plot[pos],
-                    color=spec.color,
-                    ls=spec.linestyle,
-                    lw=spec.linewidth,
-                    alpha=spec.alpha,
-                    zorder=spec.zorder,
-                    label=lbl if ax is ax_bb else None,
+                    f_plot[pos], p_plot[pos], color=spec.color, ls=spec.linestyle, lw=spec.linewidth,
+                    alpha=spec.alpha, zorder=spec.zorder, label=lbl if ax is ax_bb else None,
                 )
             ax.grid(True, which="both", alpha=0.22)
-            ax.set_ylabel(r"Demod 4 Y PSD ($\mathrm{V}^2/\mathrm{Hz}$)")
+            ax.set_ylabel("Demod 4 Y PSD (V$^2$/Hz)")
 
         ax_bb.set(
             xlim=(1.0, 300.0),
             xlabel="Frequency (Hz)",
-            title="Baseband noise breakdown (1-300 Hz, uncompensated detector PSD)",
+            title="Baseband noise by source state (1-300 Hz, detector PSD)",
         )
         for mains in (50.0, 100.0, 150.0, 200.0, 250.0):
             ax_bb.axvline(mains, color="#BBBBBB", ls=":", lw=0.7, zorder=1)
@@ -737,15 +985,63 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
         acq_segs = spectra[ref_id]["welch"].get("acquisition_segments", 1)
         seg_dur = spectra[ref_id]["welch"].get("segment_duration_s", spectra[ref_id]["welch"].get("duration_s"))
         seg_txt = f", {acq_segs}x{seg_dur:.2g}s" if isinstance(seg_dur, (int, float)) and acq_segs > 1 else ""
+        all_on_phase = summary["states"].get("all_on", {}).get("phase_noise") or {}
+        phi3 = (all_on_phase.get("band_3_203") or {}).get("median_urad_per_sqrt_hz")
+        phi_txt = f" | all-ON phase ASD 3-203 Hz {phi3:.3g} urad/rtHz" if isinstance(phi3, (int, float)) else ""
         fig.suptitle(
             f"{study_dir.name}: {len(active_specs)}-State Demod 4 Y Noise PSD (V^2/Hz)\n"
-            f"{k0_txt}, {wp_txt} | Demod4 tc={tc_txt} s, fs={rate_txt} Sa/s, df={df_hz:.2g} Hz{seg_txt}",
+            f"{k0_txt}, {wp_txt} | Demod4 tc={tc_txt} s, fs={rate_txt} Sa/s, df={df_hz:.2g} Hz{seg_txt}{phi_txt}",
             fontsize=8.8,
         )
         fig.savefig(png_path, dpi=240)
 
-    _write_study_readme(study_dir, summary, csv_path=csv_path, summary_path=summary_path, png_path=png_path,
-                        extra_plots=(a03_png, a04_png))
+    budget_png = results_dir / f"{prefix}_budget.png"
+    with plot_style_context("paper"):
+        fig, (ax_med, ax_rms, ax_frac) = new_figure(figsize=(7.8, 7.4), nrows=3, ncols=1, constrained_layout=True)
+        ids = [spec.state_id for spec in active_specs]
+        labels = [SHORT_LABELS.get(state_id, state_id) for state_id in ids]
+        color_by_id = {spec.state_id: spec.color for spec in active_specs}
+        colors = [color_by_id[state_id] for state_id in ids]
+        positions = np.arange(len(ids))
+        med = [spectra[state_id]["band_3_203"]["median_v2_per_hz"] or np.nan for state_id in ids]
+        rms_mv = [(spectra[state_id]["band_3_203"]["rms_v"] or np.nan) * 1e3 for state_id in ids]
+        ax_med.bar(positions, med, color=colors, alpha=0.85)
+        ax_med.set_yscale("log")
+        ax_med.set(xticks=positions, xticklabels=labels, ylabel="Median PSD 3-203 Hz (V$^2$/Hz)",
+                   title="Detector Y noise by state")
+        ax_med.grid(True, axis="y", which="both", alpha=0.22)
+        ax_rms.bar(positions, rms_mv, color=colors, alpha=0.85)
+        ax_rms.set(xticks=positions, xticklabels=labels, ylabel="Integrated RMS 3-203 Hz (mV)",
+                   title="Band-integrated detector noise")
+        ax_rms.grid(True, axis="y", alpha=0.22)
+        contributions = budget["contributions"]
+        names = [("control_field", "Z control field"), ("rf_carrier", "Y RF carrier"),
+                 ("pump_light", "Pump light"), ("const_z_rf", "Y RF at const Z")]
+        frac_vals, frac_labels, frac_colors = [], [], []
+        palette = [COLOR_OPTIMAL, COLOR_ORANGE, COLOR_GRAY, COLOR_PURPLE]
+        for index, (key, label) in enumerate(names):
+            entry = (contributions.get(key) or {}).get("3_203_hz")
+            if not entry:
+                continue
+            frac_vals.append(entry["median_fraction"])
+            frac_labels.append(label)
+            frac_colors.append(palette[index % len(palette)])
+        frac_positions = np.arange(len(frac_vals))
+        ax_frac.bar(frac_positions, frac_vals, color=frac_colors, alpha=0.85)
+        ax_frac.axhline(0.0, color="#666666", lw=0.8)
+        ax_frac.set(xticks=frac_positions, xticklabels=frac_labels,
+                    ylabel="Median (all-ON - comparison) / all-ON",
+                    title="Fractional PSD reduction when each source is removed (3-203 Hz, not additive)")
+        ax_frac.grid(True, axis="y", alpha=0.22)
+        fig.suptitle(
+            f"{study_dir.name}: 6-state noise budget | reference = {ref_id} | "
+            f"all-ON 3-203 Hz med {spectra[ref_id]['band_3_203']['median_v2_per_hz']:.3e} V^2/Hz",
+            fontsize=8.8,
+        )
+        fig.savefig(budget_png, dpi=240)
+
+    _write_study_readme(study_dir, summary, csv_path=csv_path, summary_path=summary_path,
+                        png_path=png_path, budget_png=budget_png, extra_plots=(a03_png, a04_png))
     return summary
 
 
@@ -756,15 +1052,27 @@ def _write_study_readme(
     csv_path: Path,
     summary_path: Path,
     png_path: Path,
+    budget_png: Path,
     extra_plots: tuple[Path, ...] = (),
 ) -> None:
     n_states = summary.get("state_count", len(summary["states"]))
     ref_state = next(iter(summary["states"].values())) if summary["states"] else {}
     welch_ref = ref_state.get("welch") or {}
+    z_drive = summary.get("z_drive") or {}
+    all_on_phase = (summary["states"].get("all_on") or {}).get("phase_noise") or {}
+    phi_band = all_on_phase.get("band_3_203") or {}
+    contributions = (summary.get("noise_budget") or {}).get("contributions") or {}
+    z_numbers = tuple(z_drive.get(key) for key in ("pulse_vpp", "pulse_width_us", "estimated_peak_current_ma"))
+    if all(isinstance(value, (int, float)) for value in z_numbers):
+        z_chain_txt = (f"（{z_numbers[0]:g} Vpp、脉宽 {z_numbers[1]:g} µs、估算峰值 {z_numbers[2]:g} mA；"
+                       f"1200B 已物理旁路）")
+    else:
+        z_chain_txt = f"（{z_drive.get('driver')}）"
     lines = [
-        f"# {study_dir.name}: {n_states} 态解调 Y 噪声谱对照（V^2/Hz）",
+        f"# {study_dir.name}: {n_states} 态解调 Y 噪声谱对照与噪声构成（V^2/Hz）",
         "",
-        "- 脚本：`scripts/rf_phase_sensitivity/noise_breakdown_4states.py`",
+        "- 脚本：`scripts/rf_phase_sensitivity/noise_breakdown_6states.py`",
+        "- 链路：Y 射频 = MFLI Out1 MF-MOD 连续 5 kHz 载波；Z 控制场 = DG4000 直驱 Z 线圈" + z_chain_txt,
         f"- 工作点：`refined_carrier_center_deg = {summary['calibration']['refined_carrier_center_deg']}`°，"
         f"`K0 = {summary['calibration']['k0_v_per_rad']}` V/rad，"
         f"`slope_X = {summary['calibration']['slope_x_v_per_rad']}` V/rad",
@@ -774,13 +1082,16 @@ def _write_study_readme(
         f"- 分段 Welch：`acquisition_segments = {welch_ref.get('acquisition_segments', 1)}`，"
         f"`segment_duration_s = {welch_ref.get('segment_duration_s', welch_ref.get('duration_s'))}` s，"
         f"`welch_segments = {welch_ref.get('segments')}`，`df = {welch_ref.get('resolution_hz')}` Hz",
+        f"- all_on 相位噪声（3–203 Hz）：中位 `{phi_band.get('median_urad_per_sqrt_hz')}` µrad/√Hz，"
+        f"积分 RMS `{phi_band.get('rms_mrad')}` mrad（只有 all_on 有同一工作点的原子斜率）",
         "- 产物：",
         f"  - 噪声谱图：`{png_path.relative_to(study_dir).as_posix()}`",
+        f"  - 噪声构成图：`{budget_png.relative_to(study_dir).as_posix()}`",
         *[f"  - 对齐图：`{path.relative_to(study_dir).as_posix()}`" for path in extra_plots],
         f"  - 数据：`{csv_path.relative_to(study_dir).as_posix()}`",
         f"  - 摘要：`{summary_path.relative_to(study_dir).as_posix()}`",
         "",
-        "| 状态 | Pump | RF | Z 脉冲控制 | GS200 (mA) | 1–250 Hz 中位 PSD (V^2/Hz) | 3–203 Hz 中位 PSD (V^2/Hz) | vs all_on (3–203 Hz) |",
+        "| 状态 | Pump | Y 射频 | Z 脉冲控制 | GS200 (mA) | 1–250 Hz 中位 PSD (V^2/Hz) | 3–203 Hz 中位 PSD (V^2/Hz) | vs all_on (3–203 Hz) |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for state_id, item in summary["states"].items():
@@ -796,11 +1107,44 @@ def _write_study_readme(
             f"| `{state_id}` | {'ON' if item['pump_on'] else 'OFF'} | {'ON' if item['rf_on'] else 'OFF'} | "
             f"{'ON' if item['z_control_on'] else 'OFF'} | {ma_s} | {med1_s} | {med3_s} | {ratio_s} |"
         )
+    if contributions:
+        lines.extend(("", "构成拆分（3–203 Hz，`all_on` 减对照态的中位 PSD 差 / `all_on` PSD；"
+                          "各项不可相加——去掉任一驱动都会同时消掉同一份被驱动原子信号）：", ""))
+        for key, label in (("control_field", "Z 脉冲控制场"), ("rf_carrier", "Y 射频载波"),
+                           ("pump_light", "泵浦光"), ("const_z_rf", "常数 Z 下的 Y 射频")):
+            parent = contributions.get(key) or {}
+            entry = parent.get("3_203_hz")
+            if not entry:
+                continue
+            frac = entry.get("median_fraction")
+            frac_s = f"{frac:.3f}" if isinstance(frac, (int, float)) else "N/A"
+            lines.append(f"- {label}：`{parent.get('high_state')} − {parent.get('low_state')}`，"
+                         f"中位扣除比例 {frac_s}，正差频点占比 {entry['positive_bin_fraction']:.2f}")
     (study_dir / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _dry_run(args: argparse.Namespace) -> int:
+    """只校验参数与激励计划，不连接任何仪器、不创建目录。"""
+    root = runtime_root()
+    params = _load_params(root, args)
+    const_z_ma = float(args.const_z_ma)
+    if not math.isfinite(const_z_ma):
+        raise ValueError(f"非法 Z 常数控制电流：{const_z_ma}")
+    if not args.skip_const_z:
+        validate_safety_limit(MAIN_FIELD_KEY, const_z_ma, load_safety_limits(root))
+    active_specs = FOUR_STATES if args.skip_const_z else ALL_STATES
+    print(f"[dry-run] 运行目录：{root}")
+    print(f"[dry-run] Y 射频 {params.y_rf_freq_hz:g} Hz / {params.y_rf_vpp:g} Vpp（MFLI Out1 MF-MOD）")
+    print(f"[dry-run] Z 控制 DG 直驱 {params.z_pulse_vpp:g} Vpp / {params.z_pulse_width_us:g} us，"
+          f"估算峰值 {params.estimated_peak_current_ma:.1f} mA；主磁场 {params.main_field_current_ma:g} mA")
+    print(f"[dry-run] 分段 {params.noise_n_avg} × {params.noise_duration_s:g} s，"
+          f"温控恢复等待 {params.dynamic_temp_switch_on_lag_s:g} s，Welch {params.welch_segment_s:g} s")
+    print(f"[dry-run] 状态数 {len(active_specs)}：{', '.join(spec.state_id for spec in active_specs)}")
+    return 0
+
+
 def run_capture(args: argparse.Namespace) -> int:
-    require_hardware_access("四/六态射频相位噪声分解脚本")
+    require_hardware_access("六态射频相位噪声分解脚本")
     root = runtime_root()
     params = _load_params(root, args)
     const_z_ma = float(args.const_z_ma)
@@ -832,17 +1176,17 @@ def run_capture(args: argparse.Namespace) -> int:
         if not pump_initial_on:
             raise SafetyAbort(
                 f"王湾pump ({PUMP_RESOURCE}) CH{PUMP_CHANNEL} 当前为 OFF；"
-                "请先开启泵浦光再启动四态噪声分解测量"
+                "请先开启泵浦光再启动六态噪声分解测量"
             )
 
         carrier = preparation.prepare_measurement(ctx)
         ctx.save()
 
-        # A03 整周粗扫 + A04 局部 Eq.(2.2.2) 细化并更新工作点与解调相位
+        # A03 整周粗扫 + A04 局部 Eq.(2.2.2) 细化并更新工作点与解调相位。
         acquisition.phase_response(ctx, carrier)
         cal = acquisition.local_calibration(ctx, carrier)
 
-        # 切换到 A05/A06 宽带 Demod 4 设置并回读核验
+        # 切换到 A05/A06 宽带 Demod 4 设置并回读核验。
         preparation.configure_dynamic_lockin(ctx, phase_deg=float(cal["lockin_phase_deg"]))
         dyn_lockin = acquisition.lockin_readback(ctx, dynamic=True)
         ctx.save()
@@ -852,14 +1196,24 @@ def run_capture(args: argparse.Namespace) -> int:
         n_avg = int(ctx.params.noise_n_avg)
         seg_duration_s = float(ctx.params.noise_duration_s)
         temp_lag_s = float(ctx.params.dynamic_temp_switch_on_lag_s)
-        ctx.state["four_state_noise"] = dict(
+        ctx.state["noise_breakdown"] = dict(
+            study_question="新链路（MFLI Y 射频 + DG 直驱 Z 控制场）下解调 Y 基带噪声的构成",
             order=[s.state_id for s in active_specs],
             const_z_ma=None if args.skip_const_z else const_z_ma,
             segment_duration_s=seg_duration_s,
             segments_per_state=n_avg,
             duration_s=seg_duration_s * n_avg,
+            temp_switch_off_settle_s=float(ctx.params.system_settle_s),
             temp_switch_on_lag_s=temp_lag_s,
             settle_after_switch_s=float(args.settle_after_switch),
+            z_drive=dict(
+                mode="dg_direct",
+                pulse_vpp=float(ctx.params.z_pulse_vpp),
+                pulse_width_us=float(ctx.params.z_pulse_width_us),
+                estimated_peak_current_ma=float(ctx.params.estimated_peak_current_ma),
+                source_impedance_ohm=float(ctx.params.z_drive_source_impedance_ohm),
+                amplifier_bypassed=True,
+            ),
             states={},
         )
         for idx, spec in enumerate(active_specs, 1):
@@ -867,7 +1221,7 @@ def run_capture(args: argparse.Namespace) -> int:
             target_ma = const_z_ma if spec.main_field_mode == "const_z" else float(ctx.params.main_field_current_ma)
             print(
                 f"[{idx}/{len(active_specs)}] 切换状态 {spec.state_id}: {label_zh} "
-                f"({n_avg} 段 × {seg_duration_s:g} s，段间开温控 {temp_lag_s:g} s)",
+                f"({n_avg} 段 × {seg_duration_s:g} s（关温控期间采集），恢复温控后等 {temp_lag_s:g} s)",
                 flush=True,
             )
             readbacks = _apply_noise_state(
@@ -888,6 +1242,7 @@ def run_capture(args: argparse.Namespace) -> int:
                 pump_on=spec.pump_on,
                 rf_on=spec.rf_on,
                 z_control_on=spec.z_on,
+                z_drive_mode="dg_direct",
                 main_field_mode=spec.main_field_mode,
                 main_field_target_ma=target_ma,
                 main_field_ma=float(readbacks["gs200_current_ma"]),
@@ -895,7 +1250,7 @@ def run_capture(args: argparse.Namespace) -> int:
                 mean_y_v=None,
                 verified_readbacks=readbacks,
             )
-            ctx.state["four_state_noise"]["states"][spec.state_id] = state_record
+            ctx.state["noise_breakdown"]["states"][spec.state_id] = state_record
             ctx.save()
 
             def _on_seg(done: int, total: int, _label: str, _mean_z: complex, labels: list[str], means: list[complex],
@@ -918,11 +1273,12 @@ def run_capture(args: argparse.Namespace) -> int:
                 recovery_wait_s=temp_lag_s,
                 single_label=spec.xy_label,
                 on_segment=_on_seg,
-                source_mode=f"noise_{spec.state_id}",
+                source_mode=f"noise_breakdown_{spec.state_id}",
                 state_id=spec.state_id,
                 pump_on=spec.pump_on,
                 rf_on=spec.rf_on,
                 z_control_on=spec.z_on,
+                z_drive_mode="dg_direct",
                 main_field_mode=spec.main_field_mode,
                 main_field_ma=float(readbacks["gs200_current_ma"]),
                 carrier_command_deg=readbacks["carrier_command_deg"],
@@ -984,23 +1340,27 @@ def run_capture(args: argparse.Namespace) -> int:
     prefix = "noise_4states" if args.skip_const_z else "noise_breakdown"
     print(f"完成采集与 PSD 分析：{study_dir.root}")
     print(f"对照图：{study_dir.results / f'{prefix}_psd.png'}")
+    print(f"构成图：{study_dir.results / f'{prefix}_budget.png'}")
     print(f"汇总：{json.dumps(summary['states'], ensure_ascii=False, indent=2)}")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="完成 A03/A04 后按独立温控分段测量六态（含 GS200 常数 Z 控制 RF 开/关对照）Demod 4 Y 噪声谱（V^2/Hz）"
+        description="新链路六态解调 Y 噪声谱对照与噪声构成：MFLI Out1 Y 射频 + DG4000 直驱 Z 控制场"
+                    "（1200B 旁路），含 GS200 常数 Z 对照"
     )
     parser.add_argument("--analyze", type=Path, default=None, help="离线重算并重绘已有 _studies 目录，不连接硬件")
+    parser.add_argument("--dry-run", action="store_true", help="只校验参数与激励计划，不连接硬件、不建目录")
     parser.add_argument("--tag", default=None, help="研究目录名后缀（默认 noise_6states；--skip-const-z 时 noise_4states）")
     parser.add_argument("--vpp", type=float, default=None, help="覆盖 Y_RF_VPP（Vpp）")
-    parser.add_argument("--duration", type=float, default=None, help="覆盖单段噪声采样时长（s，默认沿用 NOISE_DURATION_S=4 s）")
-    parser.add_argument("--n-avg", type=int, default=None, help="覆盖每态噪声分段次数（默认沿用 NOISE_N_AVG=6）")
-    parser.add_argument("--temp-lag", type=float, default=None, help="覆盖每段恢复温控后的等待时长（s，默认沿用 DYNAMIC_TEMP_SWITCH_ON_LAG_S=4 s）")
+    parser.add_argument("--duration", type=float, default=2.0, help="覆盖单段噪声采样时长（s，默认 2 s）")
+    parser.add_argument("--n-avg", type=int, default=4, help="覆盖每态噪声分段次数（默认 4）")
+    parser.add_argument("--temp-lag", type=float, default=2.0,
+                        help="覆盖每段恢复温控后的等待时长（s，默认 2 s）")
     parser.add_argument("--welch-segment", type=float, default=None, help="覆盖 Welch 分段时长（s，默认 4 s）")
     parser.add_argument("--const-z-ma", type=float, default=CONST_Z_MA_DEFAULT, help="Z 常数控制 GS200 电流（mA，默认 0.3893）")
-    parser.add_argument("--skip-const-z", action="store_true", help="跳过 GS200 常数控制对照，仅测原四态")
+    parser.add_argument("--skip-const-z", action="store_true", help="跳过 GS200 常数控制对照，仅测原四态（快速调试）")
     parser.add_argument("--settle-after-switch", type=float, default=0.5, help="每次切态后进温控窗前的稳定等待（s）")
     return parser
 
@@ -1014,8 +1374,12 @@ def main(argv: list[str] | None = None) -> int:
         for state_id, item in summary["states"].items():
             med3 = item["band_3_203hz"]["median_v2_per_hz"]
             med1 = item["band_1_250hz"]["median_v2_per_hz"]
-            print(f"  {state_id:10s} | med(1-250 Hz)={med1:.3e} V^2/Hz | med(3-203 Hz)={med3:.3e} V^2/Hz")
+            phi3 = ((item.get("phase_noise") or {}).get("band_3_203") or {}).get("median_urad_per_sqrt_hz")
+            phi_txt = f" | phi(3-203 Hz)={phi3:.3e} urad/rtHz" if isinstance(phi3, (int, float)) else ""
+            print(f"  {state_id:16s} | med(1-250 Hz)={med1:.3e} V^2/Hz | med(3-203 Hz)={med3:.3e} V^2/Hz{phi_txt}")
         return 0
+    if args.dry_run:
+        return _dry_run(args)
     return run_capture(args)
 
 
