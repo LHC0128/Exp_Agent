@@ -1,0 +1,382 @@
+{
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": "[10,103,203]",
+  "pm_tone_duration_s": "1.2",
+  "x_mv": [
+    -20,
+    -10,
+    0,
+    10,
+    20
+  ],
+  "y_mv": [
+    80,
+    90,
+    100,
+    110,
+    120
+  ],
+  "runs": [
+    {
+      "x_mv": -20.0,
+      "y_mv": 80.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_000656_phase_sensitivity\"\n}\n\n已建立会话 ad9a024b73aa4ec58e5b9210d93edc67（任务 5bab28ae5aa44428a921b300947be3ee）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[5bab28ae5aa44428a921b300947be3ee] running waiting 95.0% 命令已完成\n[5bab28ae5aa44428a921b300947be3ee] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 80.0,
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_021545_phase_sensitivity",
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 1,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "\n      \"artifacts\": []\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence\",\n      \"Time_sequence_2\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_001233_phase_sensitivity\"\n}\n\n已建立会话 10d1979eb6a1472e988363b01ea437f5（任务 35383c099c604daaa1f116cb40693e78）\n运行步骤：A01、A02、A03、A04、A05、A06\n[35383c099c604daaa1f116cb40693e78] failed running 100.0% 模块 lab_workflows.experiment_modules.rf_phase_sensitivity.session 异常结束，退出码 1\n\nretry_run_dir: D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_021545_phase_sensitivity",
+      "retry_attempt": 1
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 80.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_001238_phase_sensitivity\"\n}\n\n已建立会话 3affb921cff5489aae02efccf413d54e（任务 e5526dd1c6fe43d089ae21032cd271fc）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[e5526dd1c6fe43d089ae21032cd271fc] running waiting 95.0% 命令已完成\n[e5526dd1c6fe43d089ae21032cd271fc] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 80.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_001815_phase_sensitivity\"\n}\n\n已建立会话 feb72f5d15454f3bbf98f3987f91ff0f（任务 2add5c84a10e4dd4bbde4d6fdda1c0f3）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[2add5c84a10e4dd4bbde4d6fdda1c0f3] running waiting 95.0% 命令已完成\n[2add5c84a10e4dd4bbde4d6fdda1c0f3] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 80.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_002353_phase_sensitivity\"\n}\n\n已建立会话 fa6b808ab717432280e60df9df3d77a8（任务 589d38d6c8c848839573fde9e2b499d2）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[589d38d6c8c848839573fde9e2b499d2] running waiting 95.0% 命令已完成\n[589d38d6c8c848839573fde9e2b499d2] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 90.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_002930_phase_sensitivity\"\n}\n\n已建立会话 86f738f9a02047b68c312864259eb2d1（任务 85511679c7a74c178266fd564d990b23）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[85511679c7a74c178266fd564d990b23] running waiting 95.0% 命令已完成\n[85511679c7a74c178266fd564d990b23] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 90.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_003510_phase_sensitivity\"\n}\n\n已建立会话 8ea0dba2658b4796beed4051f6016662（任务 46fc5b44241342b1bc15445654df8038）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[46fc5b44241342b1bc15445654df8038] running waiting 95.0% 命令已完成\n[46fc5b44241342b1bc15445654df8038] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 90.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_004047_phase_sensitivity\"\n}\n\n已建立会话 a53d2b45789544649704ddc3f15111da（任务 10a06e48c7b9400db158f08875e58055）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[10a06e48c7b9400db158f08875e58055] running waiting 95.0% 命令已完成\n[10a06e48c7b9400db158f08875e58055] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 90.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_004627_phase_sensitivity\"\n}\n\n已建立会话 418a7ce22691486c8205619082783b97（任务 d7394349414e43638feb3ec764f94c9d）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[d7394349414e43638feb3ec764f94c9d] running waiting 95.0% 命令已完成\n[d7394349414e43638feb3ec764f94c9d] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 90.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_005204_phase_sensitivity\"\n}\n\n已建立会话 6f06fcec2978441a9cf38e766fbc546e（任务 dba38b55afd4447f80eb3edb194a4b06）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[dba38b55afd4447f80eb3edb194a4b06] running waiting 95.0% 命令已完成\n[dba38b55afd4447f80eb3edb194a4b06] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 100.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_005743_phase_sensitivity\"\n}\n\n已建立会话 7dabd64c3a284403924c5ac847057d77（任务 4ddb3d30dfbd46268738b761318f07d8）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[4ddb3d30dfbd46268738b761318f07d8] running waiting 95.0% 命令已完成\n[4ddb3d30dfbd46268738b761318f07d8] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 100.0,
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022123_phase_sensitivity",
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 1,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "\n      \"artifacts\": []\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence\",\n      \"Time_sequence_2\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_010321_phase_sensitivity\"\n}\n\n已建立会话 14461f6884e84da08a79b962b470e995（任务 99cab55dc49d410da5cf9be534e9a721）\n运行步骤：A01、A02、A03、A04、A05、A06\n[99cab55dc49d410da5cf9be534e9a721] failed running 100.0% 模块 lab_workflows.experiment_modules.rf_phase_sensitivity.session 异常结束，退出码 1\n\nretry_run_dir: D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022123_phase_sensitivity",
+      "retry_attempt": 1
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 100.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_010326_phase_sensitivity\"\n}\n\n已建立会话 fc450ffc743947988e96350df664a8d3（任务 973889e702d94929a4f3aa3cae6a6baa）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[973889e702d94929a4f3aa3cae6a6baa] running waiting 95.0% 命令已完成\n[973889e702d94929a4f3aa3cae6a6baa] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 100.0,
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022700_phase_sensitivity",
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 1,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "\n      \"artifacts\": []\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence\",\n      \"Time_sequence_2\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_010903_phase_sensitivity\"\n}\n\n已建立会话 f289f8d553aa43b0b67918d291ff595b（任务 13162be1689442ad97df1464db1ea95a）\n运行步骤：A01、A02、A03、A04、A05、A06\n[13162be1689442ad97df1464db1ea95a] failed running 100.0% 模块 lab_workflows.experiment_modules.rf_phase_sensitivity.session 异常结束，退出码 1\n\nretry_run_dir: D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022700_phase_sensitivity",
+      "retry_attempt": 1
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 100.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_010908_phase_sensitivity\"\n}\n\n已建立会话 60ace673956741a1810a80dbf35a6722（任务 b233c38626684d4cb8ddf641821004b7）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[b233c38626684d4cb8ddf641821004b7] running waiting 95.0% 命令已完成\n[b233c38626684d4cb8ddf641821004b7] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 110.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_011445_phase_sensitivity\"\n}\n\n已建立会话 8fddc2b6c08740988e56a1feacff8a45（任务 ba5893a388f644e6bc6b5764a7ec34d3）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[ba5893a388f644e6bc6b5764a7ec34d3] running waiting 95.0% 命令已完成\n[ba5893a388f644e6bc6b5764a7ec34d3] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 110.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_012023_phase_sensitivity\"\n}\n\n已建立会话 2eb7e7e90fcf440291347583b57d00ea（任务 c6bd76dbd15f4eb6b7597e7543db0f67）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[c6bd76dbd15f4eb6b7597e7543db0f67] running waiting 95.0% 命令已完成\n[c6bd76dbd15f4eb6b7597e7543db0f67] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 110.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_012600_phase_sensitivity\"\n}\n\n已建立会话 ce9fba87b6be4c559fa939302f59a024（任务 5905afd489bc48dfa35143202255ae33）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[5905afd489bc48dfa35143202255ae33] running waiting 95.0% 命令已完成\n[5905afd489bc48dfa35143202255ae33] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 110.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_013137_phase_sensitivity\"\n}\n\n已建立会话 5244e2e79cbb46d09641d52a05890399（任务 6706977764f74b20b0fb802cc0ade4cc）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[6706977764f74b20b0fb802cc0ade4cc] running waiting 95.0% 命令已完成\n[6706977764f74b20b0fb802cc0ade4cc] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 110.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_013715_phase_sensitivity\"\n}\n\n已建立会话 a54664ec81c243d5b9e652a054ec20c7（任务 8b9939fedf474fec9830dcb9df786d7a）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[8b9939fedf474fec9830dcb9df786d7a] running waiting 95.0% 命令已完成\n[8b9939fedf474fec9830dcb9df786d7a] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 120.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_014252_phase_sensitivity\"\n}\n\n已建立会话 59c0f7f3bd114dfbae4d625462d9aade（任务 41c1363e63ad4f77a075611a830c15a5）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[41c1363e63ad4f77a075611a830c15a5] running waiting 95.0% 命令已完成\n[41c1363e63ad4f77a075611a830c15a5] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 120.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_014830_phase_sensitivity\"\n}\n\n已建立会话 0e168cba15774ec4bf781f3a60cdb21e（任务 69af88f6e1dd44e4b6de0f8f07aa30ab）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[69af88f6e1dd44e4b6de0f8f07aa30ab] running waiting 95.0% 命令已完成\n[69af88f6e1dd44e4b6de0f8f07aa30ab] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 120.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_015407_phase_sensitivity\"\n}\n\n已建立会话 4885e55505ad46d9b8a856cb6a52499f（任务 96fa22221c2540e98d80e8e080e2d587）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[96fa22221c2540e98d80e8e080e2d587] running waiting 95.0% 命令已完成\n[96fa22221c2540e98d80e8e080e2d587] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 120.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_015944_phase_sensitivity\"\n}\n\n已建立会话 ac1675c756624667a1a9f1477697903c（任务 5ad4671cf627412ba3566c2cd448907f）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[5ad4671cf627412ba3566c2cd448907f] running waiting 95.0% 命令已完成\n[5ad4671cf627412ba3566c2cd448907f] completed complete 100% 任务完成\n"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 120.0,
+      "exit_code": 0,
+      "run_dir": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_020522_phase_sensitivity\"\n}\n\n已建立会话 12c93161933d49a09cba810bc7ea050f（任务 10601dcc7e1a494db014e3f81173cf67）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[10601dcc7e1a494db014e3f81173cf67] running waiting 95.0% 命令已完成\n[10601dcc7e1a494db014e3f81173cf67] completed complete 100% 任务完成\n"
+    }
+  ],
+  "started_at": "2026-12-02 00:06:52",
+  "updated_at": "2026-12-02 02:10:54",
+  "finished_at": "2026-12-02 02:10:54",
+  "retry_points": {
+    "-10,+80": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_021545_phase_sensitivity",
+    "-10,+100": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022123_phase_sensitivity",
+    "+10,+100": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_022700_phase_sensitivity"
+  }
+}
