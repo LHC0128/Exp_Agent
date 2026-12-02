@@ -192,20 +192,17 @@ def main(argv: list[str] | None = None) -> int:
 
     vpps_mv = np.array([row["vpp_mv"] for row in table])
     k0 = np.array([row["k0_mv_per_rad"] for row in table])
-    # 过原点线性拟合 K0 = a · Vpp：斜率即每 mV 射频幅度的相位斜率增益。
-    slope = float(np.sum(vpps_mv * k0) / np.sum(vpps_mv ** 2))
-    residual = k0 - slope * vpps_mv
-    print(f"K0 ≈ {slope:.4f} mV/rad per mV Vpp；残差 rms {float(np.sqrt(np.mean(residual ** 2))):.2f} mV/rad", flush=True)
+    peak_index = int(np.argmax(k0))
+    print(f"K0 峰值 {k0[peak_index]:.2f} mV/rad 出现在 {vpps_mv[peak_index]:.0f} mVpp；"
+          f"越过后单调下降，与射频幅度不成正比", flush=True)
 
     with plot_style_context():
         fig, axes = new_figure(nrows=1, ncols=2, kind="wide")
         left, right = axes
-        left.plot(vpps_mv, k0, "o", color=COLOR_OPTIMAL, label="Measured K0")
-        left.plot(vpps_mv, slope * vpps_mv, "-", color=COLOR_GRAY,
-                  label=f"Fit through origin: {slope:.2f} mV/rad per mV")
+        left.plot(vpps_mv, k0, "o-", color=COLOR_OPTIMAL, label="K0 (circle radius)")
         left.set_xlabel("RF amplitude (mVpp)")
         left.set_ylabel("K0 (mV/rad)")
-        style_legend(left, loc="upper left")
+        style_legend(left, loc="upper right")
 
         styles = [("-", "o"), ("--", "s"), ("-.", "^"), (":", "d")]
         for (linestyle, marker), name in zip(styles, BAND_ORDER):
