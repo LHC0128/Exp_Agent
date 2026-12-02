@@ -36,7 +36,7 @@ def _run_point(x_mv: float, y_mv: float, timeout_s: int, rf_vpp: float) -> dict:
         "--allow", EXPERIMENT,
         "--allow-param", "X_BIAS_V=-0.025:0.025",
         "--allow-param", "Y_BIAS_V=0.075:0.125",
-        "--allow-param", "Y_RF_VPP=0.05:0.55",
+        "--allow-param", "Y_RF_VPP=0.05:1.2",
         "--param", f"X_BIAS_V={x_mv / 1000.0}",
         "--param", f"Y_BIAS_V={y_mv / 1000.0}",
         "--param", f"Y_RF_VPP={rf_vpp:g}",

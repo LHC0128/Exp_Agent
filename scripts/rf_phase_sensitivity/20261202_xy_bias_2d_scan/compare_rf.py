@@ -14,6 +14,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 VARIANTS = (
     ("0.5 Vpp", _SCRIPT_DIR / "figures" / "xy2d_metrics.csv"),
     ("0.1 Vpp", _SCRIPT_DIR / "figures" / "xy2d_metrics_rf0p1.csv"),
+    ("1.0 Vpp", _SCRIPT_DIR / "figures" / "xy2d_metrics_rf1p0.csv"),
 )
 KEYS = (("10_100", "10-100 Hz"), ("3_203", "3-203 Hz"))
 
@@ -83,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
                     txt = "n/a" if math.isnan(value) else f"{value:.1f}"
                     axis.text(jj, ii, txt, ha="center", va="center", color="black", fontsize=7)
             fig.colorbar(image, ax=axis, shrink=0.85)
-    fig.suptitle("X/Y static-bias scan at two RF amplitudes (proxy: A06 noise / A04 K0)")
+    fig.suptitle("X/Y static-bias scan at three RF amplitudes (proxy: A06 noise / A04 K0)")
     out = _SCRIPT_DIR / "figures" / "xy2d_rf_compare.png"
     fig.savefig(out, dpi=220)
     plt.close(fig)
