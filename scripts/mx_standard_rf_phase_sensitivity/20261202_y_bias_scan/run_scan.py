@@ -105,15 +105,24 @@ def _run_point(y_mv: int, timeout_s: int) -> dict:
                   run_dir=payload.get("run_dir"), attempts=[])
     run_dir = payload.get("run_dir")
     if run_dir:
-        path = Path(run_dir)
-        record["run_name"] = path.name
-        record["cal_b_hz"] = _read_config_value(path, "CAL_B_HZ")
-        shutdown = payload.get("safety_shutdown") or {}
-        record["safety_shutdown_completed"] = shutdown.get("completed")
-        record["safety_errors"] = (shutdown.get("errors") or []) + (shutdown.get("action_errors") or [])
-        steps = payload.get("steps") or {}
-        record["steps"] = {key: (value or {}).get("status") for key, value in steps.items()}
-        record["status"] = payload.get("completion_status")
+        # 采集已经跑完，解析失败不能吞掉这一点的结果：逐项取，出错只记 parse_error。
+        try:
+            path = Path(run_dir)
+            record["run_name"] = path.name
+            record["cal_b_hz"] = _read_config_value(path, "CAL_B_HZ")
+            shutdown = payload.get("safety_shutdown") or {}
+            record["safety_shutdown_completed"] = shutdown.get("completed")
+            record["safety_errors"] = (shutdown.get("errors") or []) + (shutdown.get("action_errors") or [])
+            # lab_client 的会话报告里 step_states 是 {步骤: {status, ...}} 字典，job 的 steps 是列表。
+            step_states = payload.get("step_states")
+            if not isinstance(step_states, dict):
+                raw_steps = payload.get("steps")
+                step_states = raw_steps if isinstance(raw_steps, dict) else {}
+            record["steps"] = {key: (value.get("status") if isinstance(value, dict) else None)
+                               for key, value in step_states.items()}
+            record["status"] = payload.get("completion_status") or payload.get("status")
+        except Exception as exc:  # noqa: BLE001 - 解析异常不得掩盖已完成的采集
+            record["parse_error"] = f"{type(exc).__name__}: {exc}"
     record["raw_tail"] = text[-1500:]
     return record
 

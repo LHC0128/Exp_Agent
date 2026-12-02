@@ -1,0 +1,282 @@
+{
+  "experiment": "mx-standard-rf-phase-sensitivity",
+  "cal_b_hz": 279.7,
+  "y_mv": [
+    -50,
+    -30,
+    -10,
+    0,
+    10,
+    30,
+    50
+  ],
+  "runs": [
+    {
+      "y_mv": -50,
+      "tag": "yb_m050",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_180754_yb_m050",
+      "run_name": "1202_180754_yb_m050",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "1202_180754_yb_m050"
+        }
+      ],
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.8840544665535105e-05,
+        "lorentzian_chi2_red": 41.541960399427076
+      }
+    },
+    {
+      "y_mv": -30,
+      "tag": "yb_m030",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_182146_yb_m030",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_182146_yb_m030"
+        }
+      ],
+      "run_name": "1202_182146_yb_m030",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "       \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_182146_yb_m030\"\n}\n\n已建立会话 70ac5860e3734588bbda0f850f11e3bc（任务 7d09be74c2de4838a4794a44150d8802）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[7d09be74c2de4838a4794a44150d8802] running waiting 95.0% 命令已完成\n[7d09be74c2de4838a4794a44150d8802] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.8671643770151805e-05,
+        "lorentzian_chi2_red": 38.65813898135707
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    },
+    {
+      "y_mv": -10,
+      "tag": "yb_m010",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_183412_yb_m010",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_183412_yb_m010"
+        }
+      ],
+      "run_name": "1202_183412_yb_m010",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "       \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_183412_yb_m010\"\n}\n\n已建立会话 50d65ac6d1614a40aeb206848d44f0f9（任务 c84507e4134648e0883bdf1d88f81bd8）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[c84507e4134648e0883bdf1d88f81bd8] running waiting 95.0% 命令已完成\n[c84507e4134648e0883bdf1d88f81bd8] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.789089877920796e-05,
+        "lorentzian_chi2_red": 40.97859737113493
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n  -10.0       92.263     57.9     56.1     56.3     56.2   0.951   139.0     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    },
+    {
+      "y_mv": 0,
+      "tag": "yb_000",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_184631_yb_000",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_184631_yb_000"
+        }
+      ],
+      "run_name": "1202_184631_yb_000",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "        \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_184631_yb_000\"\n}\n\n已建立会话 54a180fcf33444b88878a79c171617f4（任务 9c2bf2d1fbd144309fff9d371cd078ba）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[9c2bf2d1fbd144309fff9d371cd078ba] running waiting 95.0% 命令已完成\n[9c2bf2d1fbd144309fff9d371cd078ba] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.663819169039664e-05,
+        "lorentzian_chi2_red": 36.791959454164
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n  -10.0       92.263     57.9     56.1     56.3     56.2   0.951   139.0     True\n   +0.0       92.801     56.6     57.9     56.6     54.6   0.954   137.4     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    },
+    {
+      "y_mv": 10,
+      "tag": "yb_p010",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_185930_yb_p010",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_185930_yb_p010"
+        }
+      ],
+      "run_name": "1202_185930_yb_p010",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "       \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_185930_yb_p010\"\n}\n\n已建立会话 5fbe4c622faf486eb4cc5820dc36f9de（任务 026ab4e162984dc4ac24f2fbb59c1ace）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[026ab4e162984dc4ac24f2fbb59c1ace] running waiting 95.0% 命令已完成\n[026ab4e162984dc4ac24f2fbb59c1ace] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.720436613863285e-05,
+        "lorentzian_chi2_red": 38.83204403322773
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n  -10.0       92.263     57.9     56.1     56.3     56.2   0.951   139.0     True\n   +0.0       92.801     56.6     57.9     56.6     54.6   0.954   137.4     True\n  +10.0       93.217     57.2     54.4     55.2     55.3   0.953   138.3     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    },
+    {
+      "y_mv": 30,
+      "tag": "yb_p030",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_191234_yb_p030",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_191234_yb_p030"
+        }
+      ],
+      "run_name": "1202_191234_yb_p030",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "       \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_191234_yb_p030\"\n}\n\n已建立会话 03a5fcff78fc4dfe84d3633e907d49ca（任务 2308a85d3219408bb6d1be4152407ee4）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[2308a85d3219408bb6d1be4152407ee4] running waiting 95.0% 命令已完成\n[2308a85d3219408bb6d1be4152407ee4] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.867619578796395e-05,
+        "lorentzian_chi2_red": 44.286402505399664
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n  -10.0       92.263     57.9     56.1     56.3     56.2   0.951   139.0     True\n   +0.0       92.801     56.6     57.9     56.6     54.6   0.954   137.4     True\n  +10.0       93.217     57.2     54.4     55.2     55.3   0.953   138.3     True\n  +30.0       92.996     58.7     56.3     56.6     57.0   0.957   137.8     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    },
+    {
+      "y_mv": 50,
+      "tag": "yb_p050",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_192402_yb_p050",
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1202_192402_yb_p050"
+        }
+      ],
+      "run_name": "1202_192402_yb_p050",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "completed",
+        "A04": "completed",
+        "A05": "completed",
+        "A06": "completed",
+        "A07": "completed"
+      },
+      "status": "completed",
+      "raw_tail": "       \"raw/mx_std_pm_21_xy.npz\",\n        \"raw/mx_std_pm_22_xy.npz\",\n        \"raw/mx_std_pm_23_xy.npz\",\n        \"raw/mx_std_pm_24_xy.npz\",\n        \"raw/mx_std_pm_25_xy.npz\",\n        \"raw/mx_std_pm_26_xy.npz\",\n        \"raw/mx_std_pm_27_xy.npz\",\n        \"raw/mx_std_pm_28_xy.npz\",\n        \"raw/mx_std_pm_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_192402_yb_p050\"\n}\n\n已建立会话 80f9f1ed7f7b43fc8a40dadab1ab3f36（任务 2934c942aa2841b5a173c6ae3a224189）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[2934c942aa2841b5a173c6ae3a224189] running waiting 95.0% 命令已完成\n[2934c942aa2841b5a173c6ae3a224189] completed complete 100% 任务完成\n",
+      "analysis": {
+        "exit_code": 0,
+        "tail": "[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n[analysis] 标准 Mx 相图与噪声路径分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "band_3_50_urad": 5.5997468661064275e-05,
+        "lorentzian_chi2_red": 50.48066921953753
+      },
+      "compare": {
+        "exit_code": 0,
+        "table": "   Y/mV  K0/mV·rad⁻¹     3–50   10–100    3–203  100–203   H0/K0   fc/Hz  quality\n  -50.0       92.811     58.8     57.6     55.2     53.5   0.954   137.0     True\n  -30.0       92.843     58.7     54.6     54.7     54.5   0.956   135.7     True\n  -10.0       92.263     57.9     56.1     56.3     56.2   0.951   139.0     True\n   +0.0       92.801     56.6     57.9     56.6     54.6   0.954   137.4     True\n  +10.0       93.217     57.2     54.4     55.2     55.3   0.953   138.3     True\n  +30.0       92.996     58.7     56.3     56.6     57.0   0.957   137.8     True\n  +50.0       93.025     56.0     56.4     56.4     56.2   0.958   138.2     True\n\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\tables\\y_bias_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_sensitivity.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_y_bias_scan\\figures\\y_bias_spectra.png\n"
+      }
+    }
+  ],
+  "started_at": "2026-12-02 18:21:43",
+  "updated_at": "2026-12-02 19:35:46",
+  "finished_at": "2026-12-02 19:35:46"
+}
