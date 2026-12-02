@@ -103,9 +103,11 @@ def _analyze(record: dict) -> dict:
         return dict(exit_code=None, error="没有运行目录名，跳过分析")
     python = RUN_DIR / "agent_exp_env" / "Scripts" / "python.exe"
     target = DATA_SUBDIR / name
-    args = [str(python), ANALYSIS_ENTRY, str(target)]
+    # 本实验的离线入口按共享分析子进程协议运行：目标运行目录只从 LAB_RUN_DIR 读，不看命令行参数。
+    env = dict(os.environ, LAB_RUN_DIR=str((RUN_DIR / target).resolve()))
+    args = [str(python), ANALYSIS_ENTRY]
     proc = subprocess.run(args, cwd=str(RUN_DIR), capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=env)
     result = dict(exit_code=proc.returncode,
                   tail=((proc.stdout or "") + (proc.stderr or ""))[-800:])
     summary = RUN_DIR / target / "results" / "phase_sensitivity_summary.json"
