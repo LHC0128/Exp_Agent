@@ -1,0 +1,46 @@
+{
+  "experiment": "mx-standard-rf-phase-sensitivity",
+  "y_mv": [
+    -50,
+    -30,
+    -10,
+    0,
+    10,
+    30,
+    50
+  ],
+  "runs": [
+    {
+      "y_mv": -50,
+      "tag": "yb_m050",
+      "exit_code": 0,
+      "run_dir": null,
+      "status": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "m_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_172017_yb_m050\"\n}\n\n已建立会话 8c7d2af10149410cbb93570b4f8636db（任务 02aca8324414422cbebb84a30abfa42f）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[02aca8324414422cbebb84a30abfa42f] running waiting 95.0% 命令已完成\n[02aca8324414422cbebb84a30abfa42f] completed complete 100% 任务完成\n"
+    },
+    {
+      "y_mv": -30,
+      "tag": "yb_m030",
+      "exit_code": 0,
+      "run_dir": null,
+      "status": null,
+      "message": null,
+      "attempts": [
+        {
+          "exit_code": 0,
+          "run_dir": null
+        }
+      ],
+      "raw_tail": "m_29_xy.npz\",\n        \"raw/mx_std_pm_30_xy.npz\",\n        \"raw/mx_std_pm_31_xy.npz\",\n        \"raw/mx_std_pm_32_xy.npz\",\n        \"raw/mx_std_pm_33_xy.npz\",\n        \"raw/mx_std_pm_34_xy.npz\",\n        \"raw/mx_std_pm_35_xy.npz\",\n        \"raw/mx_std_pm_36_xy.npz\",\n        \"raw/mx_std_noise_00_xy.npz\",\n        \"raw/mx_std_noise_01_xy.npz\",\n        \"raw/mx_std_noise_02_xy.npz\",\n        \"raw/mx_std_noise_03_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1202_173152_yb_m030\"\n}\n\n已建立会话 7cb4b6d1dbfa4cb5a2e1a7fc4763bd1f（任务 b26dcee37f5a453191bfb786e6c605a8）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[b26dcee37f5a453191bfb786e6c605a8] running waiting 95.0% 命令已完成\n[b26dcee37f5a453191bfb786e6c605a8] completed complete 100% 任务完成\n"
+    }
+  ],
+  "started_at": "2026-12-02 17:20:13",
+  "updated_at": "2026-12-02 17:42:48"
+}
