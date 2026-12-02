@@ -34,8 +34,8 @@ def main(argv: list[str] | None = None) -> int:
 
     for name, study in TARGETS:
         script = study / "run_scan.py"
-        command = [str(PYTHON), str(script), "--points-mv", SUPPLEMENTARY_MV,
-                   "--out", str(study / "manifest_supp.json")]
+        # 用各驱动自己的 manifest.json 做 resume：已经采过的幅度（标准构型 10–70 mVpp）不会重跑。
+        command = [str(PYTHON), str(script), "--points-mv", SUPPLEMENTARY_MV, "--resume"]
         print(f"\n===== {name}：{SUPPLEMENTARY_MV} mVpp =====", flush=True)
         if args.dry_run:
             command.append("--dry-run")

@@ -150,6 +150,37 @@ def _analyze(record: dict) -> dict:
     return result
 
 
+def _done_from_run_dirs() -> set[float]:
+    """从运行目录反查已完成的强度点（completed + 有 results/summary.json）。
+
+    不依赖 manifest：中途换过 --out、或驱动被中断后重跑，manifest 都可能丢条目；
+    磁盘上的运行目录才是依据，compare.py 也按它取数。
+    """
+    base = RUN_DIR / DATA_SUBDIR
+    done: set[float] = set()
+    if not base.is_dir():
+        return done
+    for run_dir in base.iterdir():
+        if not run_dir.is_dir() or not (run_dir / "results" / "summary.json").is_file():
+            continue
+        values: dict[str, str] = {}
+        config = run_dir / "experiment_config.yaml"
+        if not config.exists():
+            continue
+        for line in config.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, _, value = line.partition(":")
+            values[key.strip()] = value.strip()
+        if values.get("completion_status") != "completed":
+            continue
+        if not values.get("run_tag", "").startswith("vpp_"):
+            continue
+        try:
+            done.add(round(float(values["Y_RF_VPP"]), 4))
+        except (KeyError, ValueError):
+            continue
+    return done
+
+
 def _refresh_compare() -> dict:
     """每点结束后刷新跨点对照表与两张图，便于中途查看当前趋势。"""
     args = [str(PYTHON), str(Path(__file__).with_name("compare.py")),
@@ -181,13 +212,9 @@ def main(argv: list[str] | None = None) -> int:
     done: set[float] = set()
     manifest = dict(experiment=EXPERIMENT, cal_b_hz=EXPECTED_CAL_B_HZ, vpp=list(points),
                     runs=[], started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-    if args.resume and out.exists():
-        previous = json.loads(out.read_text(encoding="utf-8"))
-        for item in previous.get("runs") or []:
-            if item.get("exit_code") == 0 and (item.get("analysis") or {}).get("summary_exists"):
-                done.add(round(float(item["vpp"]), 4))
-        manifest["runs"] = [item for item in previous.get("runs") or []
-                            if round(float(item["vpp"]), 4) in done]
+    if args.resume:
+        done = {value for value in _done_from_run_dirs() if round(value, 4) in
+                {round(point, 4) for point in points}}
         print(f"[resume] 已完成 {sorted(done)}，跳过这些点", flush=True)
 
     pending = [v for v in points if round(v, 4) not in done]

@@ -127,6 +127,36 @@ def _analyze(record: dict) -> dict:
     return result
 
 
+def _done_from_run_dirs() -> set[float]:
+    """从运行目录反查已完成的强度点（Vpp，单位 V；completed + 有 phase_sensitivity_summary.json）。
+
+    不依赖 manifest：驱动换过 --out 或中断后重跑都会丢条目，磁盘上的运行目录才是依据。
+    """
+    base = RUN_DIR / DATA_SUBDIR
+    done: set[float] = set()
+    if not base.is_dir():
+        return done
+    for run_dir in base.iterdir():
+        if not run_dir.is_dir() or not (run_dir / "results" / "phase_sensitivity_summary.json").is_file():
+            continue
+        values: dict[str, str] = {}
+        config = run_dir / "experiment_config.yaml"
+        if not config.exists():
+            continue
+        for line in config.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, _, value = line.partition(":")
+            values[key.strip()] = value.strip()
+        if values.get("completion_status") != "completed":
+            continue
+        if not values.get("run_tag", "").startswith("vpp_"):
+            continue
+        try:
+            done.add(round(float(values["Y_RF_VPP"]), 6))
+        except (KeyError, ValueError):
+            continue
+    return done
+
+
 def _points_from_argument(text: str) -> tuple[int, ...]:
     """把 --points-mv 的 "10,20,30" 解析成整数 mVpp 元组；空串返回空元组。"""
     values = [chunk for chunk in text.replace(";", ",").replace(" ", ",").split(",") if chunk]
@@ -148,14 +178,10 @@ def main(argv: list[str] | None = None) -> int:
     done: set[int] = set()
     manifest = dict(experiment=EXPERIMENT, vpp_mv=list(points), runs=[],
                     started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-    if args.resume and out.exists():
-        previous = json.loads(out.read_text(encoding="utf-8"))
-        for item in previous.get("runs") or []:
-            if item.get("exit_code") == 0 and (item.get("analysis") or {}).get("summary_exists"):
-                done.add(int(item["vpp_mv"]))
-        manifest["runs"] = [item for item in previous.get("runs") or []
-                            if int(item["vpp_mv"]) in done]
-        print(f"[resume] 已完成 {sorted(done)}，跳过这些点", flush=True)
+    if args.resume:
+        done = {int(round(value * 1e3)) for value in _done_from_run_dirs()
+                if int(round(value * 1e3)) in set(points)}
+        print(f"[resume] 已完成 {sorted(done)} mVpp，跳过这些点", flush=True)
 
     pending = [v for v in points if v not in done]
     if args.dry_run:
