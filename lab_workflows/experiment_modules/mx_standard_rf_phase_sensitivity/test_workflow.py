@@ -517,9 +517,9 @@ def test_preflight_and_defaults():
     assert p.demod_idx == READOUT_DEMOD_IDX and p.phase_grid_step_deg == pytest.approx(15.0)
     assert p.noise_segments == 4 and p.noise_duration_s == pytest.approx(4.0)
     assert p.welch_segment_s == pytest.approx(4.0) and p.system_settle_s == pytest.approx(0.5)
-    assert p.cal_k_hz_per_ma == pytest.approx(11089.0) and p.cal_b_hz == pytest.approx(219.7)
-    # 默认 K/b 下 5 kHz 对应 0.4311 mA，落在 main_magnetic_field 限值内。
-    assert p.main_field_current_ma == pytest.approx((5000.0 - 219.7) / 11089.0)
+    assert p.cal_k_hz_per_ma == pytest.approx(11089.0) and p.cal_b_hz == pytest.approx(279.7)
+    # 默认 K/b 下 5 kHz 对应 0.4257 mA（−60 Hz 工作点），落在 main_magnetic_field 限值内。
+    assert p.main_field_current_ma == pytest.approx((5000.0 - 279.7) / 11089.0)
     assert len(p.phase_grid_deg) == 24 and p.phase_grid_deg[-1] == pytest.approx(345.0)
     assert ADAPTER.preflight({}) == []
     # 参数语义与安全边界

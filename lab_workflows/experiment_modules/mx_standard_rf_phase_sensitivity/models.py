@@ -37,8 +37,11 @@ CARRIER_VPP = 0.5
 DYNAMIC_TC_S = 1.0e-6
 DYNAMIC_RATE_SA_S = 50000.0
 # 主磁场标定：11-27 实测 K_f = 11089.0 ± 9.8 Hz/mA（R² = 0.999996）、f0 = 219.7 Hz。
+# 默认 b 取 279.7 Hz = 标定截距 + 60 Hz，即 Larmor 比载波低 60 Hz：零失谐处 A05 基带频响呈双极点
+# （11-30 实测 √Lorentzian 拟合 chi2_red ≈ 80），−60 Hz 处拟合成单极点（chi2_red ≈ 0.58、fc ≈ 55 Hz），
+# √Lorentzian 回补才成立。
 CAL_K_HZ_PER_MA = 11089.0
-CAL_B_HZ = 219.7
+CAL_B_HZ = 279.7
 # 整周相位网格步长（度）：360 / 步长必须取整。
 PHASE_GRID_STEP_DEG = 15.0
 # 工作点局部细扫半宽与步长（度）：量 |dy/dphi|，与圆模型 R|cos phi| 互校。

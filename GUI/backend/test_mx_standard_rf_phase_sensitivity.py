@@ -121,7 +121,7 @@ def test_gs200_current_follows_ui_calibration_parameters(client):
         assert params.phase_grid_deg[1] - params.phase_grid_deg[0] == pytest.approx(
             params.phase_grid_step_deg)
     assert fields["CAL_K_HZ_PER_MA"]["default"] == pytest.approx(11089.0)
-    assert fields["CAL_B_HZ"]["default"] == pytest.approx(219.7)
+    assert fields["CAL_B_HZ"]["default"] == pytest.approx(279.7)
 
 
 def _history_run(name, *, patch=None):
