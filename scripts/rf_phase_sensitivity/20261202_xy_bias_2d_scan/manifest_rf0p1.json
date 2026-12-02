@@ -1,0 +1,144 @@
+{
+  "rf_vpp": 0.1,
+  "x_mv": [
+    -20.0,
+    -10.0,
+    0.0,
+    10.0,
+    20.0
+  ],
+  "y_mv": [
+    80.0,
+    90.0,
+    100.0,
+    110.0,
+    120.0
+  ],
+  "runs": [
+    {
+      "x_mv": -20.0,
+      "y_mv": 80.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_081200_phase_sensitivity"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 80.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_100211_phase_sensitivity"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 80.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_081740_phase_sensitivity"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 80.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_082330_phase_sensitivity"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 80.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_083002_phase_sensitivity"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 90.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_100759_phase_sensitivity"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 90.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_083540_phase_sensitivity"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 90.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_101428_phase_sensitivity"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 90.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_084117_phase_sensitivity"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 90.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_084648_phase_sensitivity"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 100.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_085228_phase_sensitivity"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 100.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_085826_phase_sensitivity"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 100.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_102100_phase_sensitivity"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 100.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_090503_phase_sensitivity"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 100.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_091104_phase_sensitivity"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 110.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_091638_phase_sensitivity"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 110.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_092207_phase_sensitivity"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 110.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_092748_phase_sensitivity"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 110.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_093327_phase_sensitivity"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 110.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_102656_phase_sensitivity"
+    },
+    {
+      "x_mv": -20.0,
+      "y_mv": 120.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_093903_phase_sensitivity"
+    },
+    {
+      "x_mv": -10.0,
+      "y_mv": 120.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_094428_phase_sensitivity"
+    },
+    {
+      "x_mv": 0.0,
+      "y_mv": 120.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_103226_phase_sensitivity"
+    },
+    {
+      "x_mv": 10.0,
+      "y_mv": 120.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_095000_phase_sensitivity"
+    },
+    {
+      "x_mv": 20.0,
+      "y_mv": 120.0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_095529_phase_sensitivity"
+    }
+  ]
+}

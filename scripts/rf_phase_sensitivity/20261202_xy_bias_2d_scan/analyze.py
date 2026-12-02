@@ -32,8 +32,8 @@ BANDS = {"3_203": (3.0, 203.0), "3_50": (3.0, 50.0), "10_100": (10.0, 100.0),
 RUN_DIR_PATTERN = re.compile(r'"run_dir":\s*"([^"]+)"')
 
 
-def _load_manifest(script_dir: Path) -> dict:
-    return json.loads((script_dir / "manifest.json").read_text(encoding="utf-8"))
+def _load_manifest(path: Path) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _run_dir(entry: dict) -> Path | None:
@@ -61,8 +61,8 @@ def _phase_bands(csv_path: Path) -> dict[str, float | None]:
             for name, (lo, hi) in BANDS.items()}
 
 
-def analyze_points(script_dir: Path) -> tuple[dict, list[dict]]:
-    manifest = _load_manifest(script_dir)
+def analyze_points(manifest_path: Path) -> tuple[dict, list[dict]]:
+    manifest = _load_manifest(manifest_path)
     rows: list[dict] = []
     for entry in manifest["runs"]:
         run_dir = _run_dir(entry)
@@ -85,13 +85,13 @@ def analyze_points(script_dir: Path) -> tuple[dict, list[dict]]:
     return manifest, rows
 
 
-def write_outputs(script_dir: Path, manifest: dict, rows: list[dict]) -> dict:
+def write_outputs(script_dir: Path, manifest: dict, rows: list[dict], suffix: str = "") -> dict:
     fig_dir = script_dir / "figures"
     fig_dir.mkdir(exist_ok=True)
     xs = sorted({float(v) for v in manifest["x_mv"]})
     ys = sorted({float(v) for v in manifest["y_mv"]})
     metrics = ("3_203", "10_100", "3_50", "100_203")
-    with (fig_dir / "xy2d_metrics.csv").open("w", encoding="utf-8", newline="") as stream:
+    with (fig_dir / f"xy2d_metrics{suffix}.csv").open("w", encoding="utf-8", newline="") as stream:
         fields = ["x_mv", "y_mv", "run_dir", "status", "k0", "quality", *metrics]
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
@@ -143,23 +143,25 @@ def write_outputs(script_dir: Path, manifest: dict, rows: list[dict]) -> dict:
         fig.colorbar(image, ax=axis, shrink=0.85)
     fig.suptitle("Mx pulse RF phase sensitivity vs static X/Y bias "
                  "(phase ASD from A06, median 10-100 Hz)")
-    fig.savefig(fig_dir / "xy2d_heatmap.png", dpi=220)
+    fig.savefig(fig_dir / f"xy2d_heatmap{suffix}.png", dpi=220)
     plt.close(fig)
 
     summary = dict(points=len(rows), valid=sum(1 for r in rows if r.get("10_100") is not None),
                    x_mv=xs, y_mv=ys,
                    best=(None if best is None else {k: best[k] for k in
                          ("x_mv", "y_mv", "run_dir", "k0", "3_203", "10_100", "3_50", "100_203")}))
-    (fig_dir / "xy2d_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
+    (fig_dir / f"xy2d_summary{suffix}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                                                encoding="utf-8")
     return summary
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="二维偏置扫描离线分析（A06 相位灵敏度 + A04 K0）")
-    parser.parse_args(argv)
-    manifest, rows = analyze_points(_SCRIPT_DIR)
-    summary = write_outputs(_SCRIPT_DIR, manifest, rows)
+    parser.add_argument("--manifest", default=str(_SCRIPT_DIR / "manifest.json"))
+    parser.add_argument("--suffix", default="", help="输出文件名后缀，如 _rf0p1")
+    args = parser.parse_args(argv)
+    manifest, rows = analyze_points(Path(args.manifest))
+    summary = write_outputs(_SCRIPT_DIR, manifest, rows, suffix=args.suffix)
     print(f"点数 {summary['points']}，有效 {summary['valid']}")
     for row in sorted(rows, key=lambda r: (r["y_mv"], r["x_mv"])):
         print(f"  X={row['x_mv']:+5.0f} Y={row['y_mv']:+5.0f} {row['status']:14s} "

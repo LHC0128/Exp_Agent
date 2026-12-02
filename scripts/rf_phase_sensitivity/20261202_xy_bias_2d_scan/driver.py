@@ -1,9 +1,8 @@
 """X/Y 二维静态偏置扫描驱动：在 X≈0、Y≈+100 mV 附近逐点跑 rf-phase-sensitivity 采集步骤。
 
-快速口径：只跑 A01/A02/A03/A04/A06（跳过 A05 频响），每点约 4–5 分钟；分析用
-A04 的 K0 与 A06 噪声帧算 3–203/10–100 Hz 相位 ASD 代理值（sqrt(median PSD)/K0），
-与完整 A01–A06 结果的比值在 1.34–1.39 之间近似恒定（已在 5 个 X 偏置点上验证）。
-扫完用完整 A01–A06 复核最优点。
+快速口径：A05 缩到 10/103/203 Hz 三个频点（每点 1.2 s，仅作 A06 前置），A06 保持默认；
+每点约 5–6 分钟。分析用 A04 的 K0 与 A06 噪声帧算 3–203/10–100 Hz 相位 ASD 代理值。
+扫完用完整 A01–A06 复核最优点；--rf-vpp 可换射频幅度（默认 0.5 Vpp）。
 
 用法（开发目录）：
     python scripts/rf_phase_sensitivity/20261202_xy_bias_2d_scan/driver.py
@@ -31,14 +30,16 @@ PM_FREQUENCIES = "[10,103,203]"
 PM_TONE_DURATION_S = "1.2"
 
 
-def _run_point(x_mv: float, y_mv: float, timeout_s: int) -> dict:
+def _run_point(x_mv: float, y_mv: float, timeout_s: int, rf_vpp: float) -> dict:
     args = [
         str(PYTHON), str(LAB_CLIENT), "run",
         "--allow", EXPERIMENT,
         "--allow-param", "X_BIAS_V=-0.025:0.025",
         "--allow-param", "Y_BIAS_V=0.075:0.125",
+        "--allow-param", "Y_RF_VPP=0.05:0.55",
         "--param", f"X_BIAS_V={x_mv / 1000.0}",
         "--param", f"Y_BIAS_V={y_mv / 1000.0}",
+        "--param", f"Y_RF_VPP={rf_vpp:g}",
         "--allow-param", "PM_FREQUENCIES_HZ=" + PM_FREQUENCIES,
         "--allow-param", "PM_TONE_DURATION_S=0.5:12",
         "--param", "PM_FREQUENCIES_HZ=" + PM_FREQUENCIES,
@@ -71,17 +72,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="X/Y 二维偏置扫描（快速口径）")
     parser.add_argument("--timeout", type=int, default=900, help="单点运行时限（s）")
     parser.add_argument("--out", default=str(REPO / "scripts/rf_phase_sensitivity/20261202_xy_bias_2d_scan/manifest.json"))
+    parser.add_argument("--rf-vpp", type=float, default=0.5, help="Y 射频幅度（Vpp），默认 0.5")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     out = Path(args.out)
-    manifest = dict(experiment=EXPERIMENT, pm_frequencies=PM_FREQUENCIES, pm_tone_duration_s=PM_TONE_DURATION_S,
+    manifest = dict(experiment=EXPERIMENT, rf_vpp_float=float(args.rf_vpp),
+                    pm_frequencies=PM_FREQUENCIES, pm_tone_duration_s=PM_TONE_DURATION_S,
                     x_mv=list(X_MV), y_mv=list(Y_MV),
                     runs=[], started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
     if args.dry_run:
         for y in Y_MV:
             for x in X_MV:
-                print(f"[dry-run] X={x:+g} mV, Y={y:+g} mV, PM={PM_FREQUENCIES} @ {PM_TONE_DURATION_S} s")
+                print(f"[dry-run] X={x:+g} mV, Y={y:+g} mV, Y_RF_VPP={args.rf_vpp:g} Vpp, PM={PM_FREQUENCIES} @ {PM_TONE_DURATION_S} s")
         print(f"[dry-run] 共 {len(X_MV) * len(Y_MV)} 点，预计 {len(X_MV) * len(Y_MV) * 4.5:.0f} 分钟")
         return 0
 
@@ -96,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
             record = None
             for attempt in range(1, 4):
                 print(f"=== X={x:+g} mV Y={y:+g} mV attempt={attempt} ===", flush=True)
-                record = _run_point(x, y, args.timeout)
+                record = _run_point(x, y, args.timeout, float(args.rf_vpp))
                 record["attempts"].append(dict(exit_code=record["exit_code"], run_dir=record["run_dir"]))
                 if record["exit_code"] == 0 and record.get("status") in (None, "completed"):
                     consecutive_failures = 0
