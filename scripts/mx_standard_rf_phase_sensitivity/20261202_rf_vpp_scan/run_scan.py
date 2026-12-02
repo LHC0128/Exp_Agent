@@ -40,7 +40,7 @@ DATA_SUBDIR = Path("data") / "mx_standard_rf_phase_sensitivity"
 EXPERIMENT = "mx-standard-rf-phase-sensitivity"
 # 射频场强度（Vpp）：50–200 mV 步进 50，之后 300–1000 mV 步进 100。
 VPP = (0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00)
-ALLOW_PARAM_VPP = "Y_RF_VPP=0.045:1.05"
+ALLOW_PARAM_VPP = "Y_RF_VPP=0.009:1.05"
 # 只认 −60 Hz 工作点的数据。
 EXPECTED_CAL_B_HZ = 279.7
 
@@ -160,17 +160,26 @@ def _refresh_compare() -> dict:
     return dict(exit_code=proc.returncode, tail=text[-900:])
 
 
+def _points_from_argument(text: str) -> tuple[float, ...]:
+    """把 --points-mv 的 "10,20,30" 解析成 Vpp 小数元组；空串返回空元组。"""
+    values = [chunk for chunk in text.replace(";", ",").replace(" ", ",").split(",") if chunk]
+    return tuple(float(value) / 1e3 for value in values)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="射频场强度扫描（完整 A01–A06 口径）")
     parser.add_argument("--timeout", type=int, default=1800, help="单点采集时限（s）")
     parser.add_argument("--out", default=str(Path(__file__).with_name("manifest.json")))
     parser.add_argument("--resume", action="store_true", help="跳过 manifest 里已成功的强度点")
+    parser.add_argument("--points-mv", default="",
+                        help="覆盖扫描点（mVpp，逗号分隔）；缺省用 VPP 网格")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
+    points = _points_from_argument(args.points_mv) or VPP
     out = Path(args.out)
     done: set[float] = set()
-    manifest = dict(experiment=EXPERIMENT, cal_b_hz=EXPECTED_CAL_B_HZ, vpp=list(VPP),
+    manifest = dict(experiment=EXPERIMENT, cal_b_hz=EXPECTED_CAL_B_HZ, vpp=list(points),
                     runs=[], started_at=time.strftime("%Y-%m-%d %H:%M:%S"))
     if args.resume and out.exists():
         previous = json.loads(out.read_text(encoding="utf-8"))
@@ -181,13 +190,13 @@ def main(argv: list[str] | None = None) -> int:
                             if round(float(item["vpp"]), 4) in done]
         print(f"[resume] 已完成 {sorted(done)}，跳过这些点", flush=True)
 
-    pending = [v for v in VPP if round(v, 4) not in done]
+    pending = [v for v in points if round(v, 4) not in done]
     if args.dry_run:
-        for vpp in VPP:
+        for vpp in points:
             mark = "skip" if round(vpp, 4) in done else "run "
             print(f"[dry-run] {mark} Y_RF_VPP={vpp:g} Vpp，RUN_TAG={_tag(vpp)}，"
                   f"CAL_B_HZ={EXPECTED_CAL_B_HZ}，完整 A01–A06 默认口径", flush=True)
-        print(f"[dry-run] 共 {len(VPP)} 点、待跑 {len(pending)} 点，"
+        print(f"[dry-run] 共 {len(points)} 点、待跑 {len(pending)} 点，"
               f"预计 {len(pending) * 12 // 60}h{len(pending) * 12 % 60:02d}m–"
               f"{len(pending) * 14 // 60}h{len(pending) * 14 % 60:02d}m", flush=True)
         return 0
