@@ -60,12 +60,23 @@ def main(argv: list[str] | None = None) -> int:
 
     standard = _read(STANDARD_TABLE)
     pulsed = _read(PULSED_TABLE)
+    by_std = {row["vpp_mv"]: row for row in standard}
+    by_pls = {row["vpp_mv"]: row for row in pulsed}
     print(f"{'Vpp/mV':>7s} | {'标准 K0':>9s} {'脉冲 K0':>9s} | {'标准 3–50':>10s} {'脉冲 3–50':>10s} "
           f"| {'标准 ASD·K0':>12s} {'脉冲 ASD·K0':>12s}")
-    for std, pls in zip(standard, pulsed):
-        print(f"{std['vpp_mv']:7.0f} | {std['k0_mv']:9.1f} {pls['k0_mv']:9.1f} | "
-              f"{std['bands']['3_50_hz']:10.1f} {pls['bands']['3_50_hz']:10.1f} | "
-              f"{std['asd_x_k0']:12.1f} {pls['asd_x_k0']:12.1f}")
+    for vpp in sorted(set(by_std) | set(by_pls)):
+        std, pls = by_std.get(vpp), by_pls.get(vpp)
+
+        def cell(row, key, spec):
+            return format(row[key], spec) if row else "-".rjust(int(spec.split(".")[0]))
+
+        k0_std = f"{std['k0_mv']:9.1f}" if std else " " * 9
+        k0_pls = f"{pls['k0_mv']:9.1f}" if pls else " " * 9
+        s_std = f"{std['bands']['3_50_hz']:10.1f}" if std else " " * 10
+        s_pls = f"{pls['bands']['3_50_hz']:10.1f}" if pls else " " * 10
+        n_std = f"{std['asd_x_k0']:12.1f}" if std else " " * 12
+        n_pls = f"{pls['asd_x_k0']:12.1f}" if pls else " " * 12
+        print(f"{vpp:7.0f} | {k0_std} {k0_pls} | {s_std} {s_pls} | {n_std} {n_pls}")
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

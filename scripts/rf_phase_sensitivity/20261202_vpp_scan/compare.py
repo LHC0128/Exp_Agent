@@ -113,8 +113,8 @@ def _load(run_dir: Path) -> dict[str, Any]:
         bands=bands,
         k0_v_per_rad=k0_v_per_rad,
         k0_mv_per_rad=k0_v_per_rad * 1e3,
-        # 诊断：相位 ASD × K0 即解调噪声底（µrad/√Hz × mV/rad = nV/√Hz）。
-        asd_x_k0=bands["3_50_hz"] * k0_v_per_rad * 1e3,
+        # 诊断：相位 ASD × K0 即解调噪声底（µrad/√Hz × V/rad = µV/√Hz）。
+        asd_x_k0=bands["3_50_hz"] * k0_v_per_rad,
         h0_over_k0=(h0_v / k0_v_per_rad) if k0_v_per_rad else float("nan"),
         fc_hz=float(fit.get("fc_hz", float("nan"))),
         chi2_red=float(fit.get("chi2_red", float("nan"))),
