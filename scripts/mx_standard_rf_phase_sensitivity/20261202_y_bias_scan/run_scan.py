@@ -147,6 +147,16 @@ def _analyze(record: dict) -> dict:
     return result
 
 
+def _compare() -> dict:
+    """每点之后刷新一次跨点对照（表 + 两张图），让已完成偏置的趋势立刻可见。"""
+    args = [str(PYTHON), str(Path(__file__).with_name("compare.py")),
+            "--data-root", str(RUN_DIR / "data")]
+    proc = subprocess.run(args, cwd=str(REPO), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    text = (proc.stdout or "") + (proc.stderr or "")
+    return dict(exit_code=proc.returncode, table=text[-1200:])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Y 静态偏置扫描（完整 A01–A06 口径）")
     parser.add_argument("--timeout", type=int, default=1800, help="单点采集时限（s）")
@@ -191,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
             if record["exit_code"] == 0 and record.get("run_name"):
                 break
         record["analysis"] = _analyze(record)
+        record["compare"] = _compare()
         manifest["runs"].append(record)
         manifest["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -199,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
               f"cal_b={record.get('cal_b_hz')} safety={record.get('safety_shutdown_completed')} "
               f"summary={analysis.get('summary_exists')} quality={analysis.get('quality_passed')} "
               f"3-50Hz={analysis.get('band_3_50_urad')}", flush=True)
+        print("    --- 已完成点的对照 ---", flush=True)
+        print(record["compare"].get("table") or "", flush=True)
 
         if record["exit_code"] in (2, 3):
             manifest["aborted"] = f"Y={y:+d} mV 退出码 {record['exit_code']}，失败即停"
