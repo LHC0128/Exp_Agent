@@ -939,40 +939,34 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
 
     png_path = results_dir / f"{prefix}_psd.png"
     with plot_style_context("paper"):
-        fig, (ax_bb, ax_wide) = new_figure(figsize=(7.8, 6.2), nrows=2, ncols=1, constrained_layout=True)
-        for ax, f_max in ((ax_bb, 300.0), (ax_wide, float(ref_freq[-1]))):
-            mask = ref_freq <= f_max
-            f_plot = ref_freq[mask]
-            for spec in active_specs:
-                item = spectra[spec.state_id]
-                p_plot = item["psd"][mask]
-                pos = p_plot > 0
-                if not pos.any():
-                    continue
-                med3 = item["band_3_203"]["median_v2_per_hz"]
-                lbl = (f"{SHORT_LABELS.get(spec.state_id, spec.state_id)} "
-                       f"(3-203 Hz med: {med3:.2e} V^2/Hz)" if med3 is not None else SHORT_LABELS.get(spec.state_id, spec.state_id))
-                ax.loglog(
-                    f_plot[pos], p_plot[pos], color=spec.color, ls=spec.linestyle, lw=spec.linewidth,
-                    alpha=spec.alpha, zorder=spec.zorder, label=lbl if ax is ax_bb else None,
-                )
-            ax.grid(True, which="both", alpha=0.22)
-            ax.set_ylabel("Demod 4 Y PSD (V$^2$/Hz)")
+        fig, ax_bb = new_figure(figsize=(7.8, 4.6))
+        f_max = 1000.0
+        mask = ref_freq <= f_max
+        f_plot = ref_freq[mask]
+        for spec in active_specs:
+            item = spectra[spec.state_id]
+            p_plot = item["psd"][mask]
+            pos = p_plot > 0
+            if not pos.any():
+                continue
+            med3 = item["band_3_203"]["median_v2_per_hz"]
+            lbl = (f"{SHORT_LABELS.get(spec.state_id, spec.state_id)} "
+                   f"(3-203 Hz med: {med3:.2e} V^2/Hz)" if med3 is not None else SHORT_LABELS.get(spec.state_id, spec.state_id))
+            ax_bb.loglog(
+                f_plot[pos], p_plot[pos], color=spec.color, ls=spec.linestyle, lw=spec.linewidth,
+                alpha=spec.alpha, zorder=spec.zorder, label=lbl,
+            )
+        ax_bb.grid(True, which="both", alpha=0.22)
+        ax_bb.set_ylabel("Demod 4 Y PSD (V$^2$/Hz)")
 
         ax_bb.set(
-            xlim=(1.0, 300.0),
+            xlim=(1.0, f_max),
             xlabel="Frequency (Hz)",
-            title="Baseband noise by source state (1-300 Hz, detector PSD)",
+            title="Detector Y noise by source state (1-1000 Hz)",
         )
         for mains in (50.0, 100.0, 150.0, 200.0, 250.0):
             ax_bb.axvline(mains, color="#BBBBBB", ls=":", lw=0.7, zorder=1)
         style_legend(ax_bb, loc="upper right", fontsize=6.4, framealpha=0.92)
-
-        ax_wide.set(
-            xlim=(1.0, float(ref_freq[-1])),
-            xlabel="Frequency (Hz)",
-            title="Full Demod 4 bandwidth PSD (1 Hz to Nyquist)",
-        )
         k0_val = summary["calibration"]["k0_v_per_rad"]
         wp_deg = summary["calibration"]["refined_carrier_center_deg"]
         df_hz = spectra[ref_id]["welch"]["resolution_hz"]
@@ -997,42 +991,18 @@ def analyze_study(study_dir: Path, *, welch_segment_s: float | None = None) -> d
 
     budget_png = results_dir / f"{prefix}_budget.png"
     with plot_style_context("paper"):
-        fig, (ax_med, ax_rms, ax_frac) = new_figure(figsize=(7.8, 7.4), nrows=3, ncols=1, constrained_layout=True)
+        fig, ax_med = new_figure(figsize=(7.8, 4.0))
         ids = [spec.state_id for spec in active_specs]
         labels = [SHORT_LABELS.get(state_id, state_id) for state_id in ids]
         color_by_id = {spec.state_id: spec.color for spec in active_specs}
         colors = [color_by_id[state_id] for state_id in ids]
         positions = np.arange(len(ids))
         med = [spectra[state_id]["band_3_203"]["median_v2_per_hz"] or np.nan for state_id in ids]
-        rms_mv = [(spectra[state_id]["band_3_203"]["rms_v"] or np.nan) * 1e3 for state_id in ids]
         ax_med.bar(positions, med, color=colors, alpha=0.85)
         ax_med.set_yscale("log")
         ax_med.set(xticks=positions, xticklabels=labels, ylabel="Median PSD 3-203 Hz (V$^2$/Hz)",
                    title="Detector Y noise by state")
         ax_med.grid(True, axis="y", which="both", alpha=0.22)
-        ax_rms.bar(positions, rms_mv, color=colors, alpha=0.85)
-        ax_rms.set(xticks=positions, xticklabels=labels, ylabel="Integrated RMS 3-203 Hz (mV)",
-                   title="Band-integrated detector noise")
-        ax_rms.grid(True, axis="y", alpha=0.22)
-        contributions = budget["contributions"]
-        names = [("control_field", "Z control field"), ("rf_carrier", "Y RF carrier"),
-                 ("pump_light", "Pump light"), ("const_z_rf", "Y RF at const Z")]
-        frac_vals, frac_labels, frac_colors = [], [], []
-        palette = [COLOR_OPTIMAL, COLOR_ORANGE, COLOR_GRAY, COLOR_PURPLE]
-        for index, (key, label) in enumerate(names):
-            entry = (contributions.get(key) or {}).get("3_203_hz")
-            if not entry:
-                continue
-            frac_vals.append(entry["median_fraction"])
-            frac_labels.append(label)
-            frac_colors.append(palette[index % len(palette)])
-        frac_positions = np.arange(len(frac_vals))
-        ax_frac.bar(frac_positions, frac_vals, color=frac_colors, alpha=0.85)
-        ax_frac.axhline(0.0, color="#666666", lw=0.8)
-        ax_frac.set(xticks=frac_positions, xticklabels=frac_labels,
-                    ylabel="Median (all-ON - comparison) / all-ON",
-                    title="Fractional PSD reduction when each source is removed (3-203 Hz, not additive)")
-        ax_frac.grid(True, axis="y", alpha=0.22)
         fig.suptitle(
             f"{study_dir.name}: 6-state noise budget | reference = {ref_id} | "
             f"all-ON 3-203 Hz med {spectra[ref_id]['band_3_203']['median_v2_per_hz']:.3e} V^2/Hz",
