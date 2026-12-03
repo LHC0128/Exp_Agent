@@ -42,9 +42,9 @@ A06 折算的相位灵敏度（µrad/√Hz）如何随射频场强度变化；�
   Z 脉冲 190 mA / 20 Vpp / 9 µs。
 - 灵敏度取 `results/phase_noise.csv` 的 `phase_asd_lorentzian_urad_per_sqrt_hz`（√Lorentzian 回补后，
   与 12-01 Y 偏置研究同一口径），K0 取 `phase_sensitivity_summary.json` 的 `calibration.k0_v_per_rad`。
-- 驱动 `run_scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑离线分析
-  （`experiments/RfPhaseSensitivity_plot.py`，需 `LAB_RUN_DIR`），再刷新 `compare.py` 与
-  `compare_experiments.py` 的表和图。
+- 驱动 `scripts/rf_amplitude_scan/scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑
+  离线分析（`experiments/RfPhaseSensitivity_plot.py`，子进程需带 `LAB_RUN_DIR`），再刷新表与图。
+  驱动与对照脚本已合并到 `scripts/rf_amplitude_scan/`（两个构型共用），本目录只留数据与结论。
 
 ## 结果
 
@@ -52,7 +52,7 @@ A06 折算的相位灵敏度（µrad/√Hz）如何随射频场强度变化；�
 
 ![20 条相位灵敏度谱叠图](figures/vpp_spectra.png)
 
-![标准 vs 脉冲：灵敏度与 K0](figures/vpp_compare_experiments.png)
+![标准 vs 脉冲：灵敏度与 K0](figures/vpp_compare_configurations.png)
 
 | Vpp (mV) | K0 (mV/rad) | 3–50 | 10–100 | 3–203 | 100–203 | ASD·K0 (µV/√Hz) | H0/K0 | fc (Hz) | chi²_red |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

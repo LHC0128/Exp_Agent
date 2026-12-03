@@ -40,8 +40,9 @@ data:
 - 工作点：默认参数文件 `CAL_B_HZ = 279.7`（标定截距 + 60 Hz，Larmor 比 5 kHz 载波低 60 Hz），
   对应 GS200 0.4257 mA；`Y_BIAS_V = 0`、`X_BIAS_V = 0`。
 - 只改 `Y_RF_VPP` 与 `RUN_TAG`；窄带读出 TC 1 ms / 5 kSa/s、宽带档 TC 1 µs / 50 kSa/s 保持默认。
-- 驱动 `run_scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑离线分析
-  （`experiments/MxStandardRfPhaseSensitivity_plot.py`），再刷新 `compare.py` 的对照表与图。
+- 驱动 `scripts/rf_amplitude_scan/scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑
+  离线分析（`experiments/MxStandardRfPhaseSensitivity_plot.py`），再刷新对照表与图。
+  本轮用过的驱动与对照脚本已合并到 `scripts/rf_amplitude_scan/`（两个构型共用），本目录只留数据与结论。
 
 ## 结果
 
