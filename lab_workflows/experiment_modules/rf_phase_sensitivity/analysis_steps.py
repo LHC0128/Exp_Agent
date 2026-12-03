@@ -8,7 +8,8 @@ import json
 import math
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
+import shutil
+from uuid import uuid4
 from zipfile import BadZipFile
 
 import numpy as np
@@ -68,6 +69,18 @@ NOISE_COLUMNS = (
     "transfer_band", "h_v_per_rad", "phase_asd_rad_per_sqrt_hz", "phase_asd_deg_per_sqrt_hz",
     "phase_asd_urad_per_sqrt_hz", "h_lorentzian_v_per_rad", "phase_asd_lorentzian_urad_per_sqrt_hz",
 )
+
+
+def _staging_directory(results: Path) -> Path:
+    """在 results 下建私有发布目录，产物写完再逐个原子替换到位。
+
+    不能用 tempfile.mkdtemp：Windows 上它建出的目录带受保护 ACL，只授予
+    OWNER RIGHTS/SYSTEM/Administrators；产物 replace 到 results 后普通用户
+    打不开（照片查看器报“无权查看”）。普通 mkdir 继承父目录权限。
+    """
+    staging = results / f".phase-analysis-{uuid4().hex[:8]}"
+    staging.mkdir()
+    return staging
 
 
 def output_path(run_dir, name):
@@ -779,16 +792,18 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
     coarse_data = _coarse_plot_data(run_dir, config)
     local_data = _local_plot_data(run_dir, config, calibration)
     results = output_path(run_dir, "results")
-    with TemporaryDirectory(dir=results, prefix=".phase-analysis-") as temporary:
-        temp = Path(temporary)
-        write_state(temp / SUMMARY, summary)
-        _save_csv(temp / TRANSFER_CSV, TRANSFER_COLUMNS, ([row.get(key) for key in TRANSFER_COLUMNS] for row in rows))
-        _save_csv(temp / NOISE_CSV, NOISE_COLUMNS, noise_rows())
-        _plots(temp, rows, accepted, summary, frequency, phase, band_ids, phase_lor,
+    temporary = _staging_directory(results)
+    try:
+        write_state(temporary / SUMMARY, summary)
+        _save_csv(temporary / TRANSFER_CSV, TRANSFER_COLUMNS, ([row.get(key) for key in TRANSFER_COLUMNS] for row in rows))
+        _save_csv(temporary / NOISE_CSV, NOISE_COLUMNS, noise_rows())
+        _plots(temporary, rows, accepted, summary, frequency, phase, band_ids, phase_lor,
                coarse_data=coarse_data, local_data=local_data)
         check_cancelled()
         if fingerprint(run_dir) != expected_fingerprint:
             raise ValueError("离线分析期间输入发生变化，请重新执行 B01")
         for name in ARTIFACTS:
-            (temp / name).replace(output_path(run_dir, f"results/{name}"))
+            (temporary / name).replace(output_path(run_dir, f"results/{name}"))
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
     return {key: value for key, value in summary.items() if key != "input_fingerprint"}
