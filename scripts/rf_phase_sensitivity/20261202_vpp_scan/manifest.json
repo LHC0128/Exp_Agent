@@ -1,322 +1,250 @@
 {
   "experiment": "rf-phase-sensitivity",
   "vpp_mv": [
-    50,
-    100,
-    150,
-    200,
-    300,
-    400,
-    500,
-    600,
-    700,
-    800,
-    900,
-    1000
+    10,
+    20,
+    30,
+    40,
+    60,
+    70,
+    80,
+    90
   ],
   "runs": [
     {
-      "vpp_mv": 50,
-      "tag": "vpp_0050",
+      "vpp_mv": 10,
+      "tag": "vpp_0010",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_225204_vpp_0050",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_083641_vpp_0010",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_225204_vpp_0050"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_083641_vpp_0010"
         }
       ],
-      "run_name": "1202_225204_vpp_0050",
+      "run_name": "1203_083641_vpp_0010",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_225204_vpp_0050\"\n}\n\n已建立会话 645e52a77ae549f0ac10f2699d716b3f（任务 c42b2810755d4ce5aed97d9916e2677e）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[c42b2810755d4ce5aed97d9916e2677e] running waiting 95.0% 命令已完成\n[c42b2810755d4ce5aed97d9916e2677e] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_083641_vpp_0010\"\n}\n\n已建立会话 04883cfe187249a19c9f9b0fa4a09a1d（任务 c0f713daa4ed4a9ca3e0ac8656a341c7）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[c0f713daa4ed4a9ca3e0ac8656a341c7] running waiting 95.0% 命令已完成\n[c0f713daa4ed4a9ca3e0ac8656a341c7] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.02309647653598222,
+        "lorentzian_chi2_red": 0.8899389711587161
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 100,
-      "tag": "vpp_0100",
+      "vpp_mv": 20,
+      "tag": "vpp_0020",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_230359_vpp_0100",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_084851_vpp_0020",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_230359_vpp_0100"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_084851_vpp_0020"
         }
       ],
-      "run_name": "1202_230359_vpp_0100",
+      "run_name": "1203_084851_vpp_0020",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_230359_vpp_0100\"\n}\n\n已建立会话 fcfd47c0851c411789537c19a282486a（任务 9886cceb4c574aa1b7a586b6c8732d29）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[9886cceb4c574aa1b7a586b6c8732d29] running waiting 95.0% 命令已完成\n[9886cceb4c574aa1b7a586b6c8732d29] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_084851_vpp_0020\"\n}\n\n已建立会话 9d85aebcb15c4be69081fda0776afab8（任务 aa4535b49c1e4123bc42a6d30653c682）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[aa4535b49c1e4123bc42a6d30653c682] running waiting 95.0% 命令已完成\n[aa4535b49c1e4123bc42a6d30653c682] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.04461468995029065,
+        "lorentzian_chi2_red": 2.765736593261497
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 150,
-      "tag": "vpp_0150",
+      "vpp_mv": 30,
+      "tag": "vpp_0030",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_231555_vpp_0150",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_090119_vpp_0030",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_231555_vpp_0150"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_090119_vpp_0030"
         }
       ],
-      "run_name": "1202_231555_vpp_0150",
+      "run_name": "1203_090119_vpp_0030",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_231555_vpp_0150\"\n}\n\n已建立会话 6dae2b5f0a7c492da4a8a2d085184d05（任务 a62b348c3c164a63912d1966a26ca7e0）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[a62b348c3c164a63912d1966a26ca7e0] running waiting 95.0% 命令已完成\n[a62b348c3c164a63912d1966a26ca7e0] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_090119_vpp_0030\"\n}\n\n已建立会话 23a33be3306244ae810302fec4e12d17（任务 f6a4870cf32c4642801da1590e7214e4）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[f6a4870cf32c4642801da1590e7214e4] running waiting 95.0% 命令已完成\n[f6a4870cf32c4642801da1590e7214e4] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.06646893280398916,
+        "lorentzian_chi2_red": 4.245857829294637
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 200,
-      "tag": "vpp_0200",
+      "vpp_mv": 40,
+      "tag": "vpp_0040",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_232752_vpp_0200",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_091331_vpp_0040",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_232752_vpp_0200"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_091331_vpp_0040"
         }
       ],
-      "run_name": "1202_232752_vpp_0200",
+      "run_name": "1203_091331_vpp_0040",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_232752_vpp_0200\"\n}\n\n已建立会话 4536ee7e48884f8696707f8b9abbfd24（任务 fa16d89fa6554497b3bf7ce8d403896e）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[fa16d89fa6554497b3bf7ce8d403896e] running waiting 95.0% 命令已完成\n[fa16d89fa6554497b3bf7ce8d403896e] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_091331_vpp_0040\"\n}\n\n已建立会话 dedc0f1ab8b84afab53d6ab4615a88ff（任务 882f848c19f24854be046b4db109b19b）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[882f848c19f24854be046b4db109b19b] running waiting 95.0% 命令已完成\n[882f848c19f24854be046b4db109b19b] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.09146816578396455,
+        "lorentzian_chi2_red": 9.6496745671712
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 300,
-      "tag": "vpp_0300",
+      "vpp_mv": 60,
+      "tag": "vpp_0060",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_233950_vpp_0300",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_092536_vpp_0060",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_233950_vpp_0300"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_092536_vpp_0060"
         }
       ],
-      "run_name": "1202_233950_vpp_0300",
+      "run_name": "1203_092536_vpp_0060",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_233950_vpp_0300\"\n}\n\n已建立会话 f30ba349459c45aface70e2b947e459b（任务 b3785992237e415ea6fba4557811f2c4）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[b3785992237e415ea6fba4557811f2c4] running waiting 95.0% 命令已完成\n[b3785992237e415ea6fba4557811f2c4] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_092536_vpp_0060\"\n}\n\n已建立会话 43d1fc527a374a5aaa910a6e9da34862（任务 8ddada24835d4bbe91bb2aa3162fe04b）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[8ddada24835d4bbe91bb2aa3162fe04b] running waiting 95.0% 命令已完成\n[8ddada24835d4bbe91bb2aa3162fe04b] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.1396030712936142,
+        "lorentzian_chi2_red": 25.32466419636021
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 400,
-      "tag": "vpp_0400",
+      "vpp_mv": 70,
+      "tag": "vpp_0070",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_235150_vpp_0400",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_093811_vpp_0070",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1202_235150_vpp_0400"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_093811_vpp_0070"
         }
       ],
-      "run_name": "1202_235150_vpp_0400",
+      "run_name": "1203_093811_vpp_0070",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1202_235150_vpp_0400\"\n}\n\n已建立会话 a4794f23ccfa4ba5bdb38c72e3c91051（任务 e5adc74c253b4924a084012db09ef54b）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[e5adc74c253b4924a084012db09ef54b] running waiting 95.0% 命令已完成\n[e5adc74c253b4924a084012db09ef54b] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_093811_vpp_0070\"\n}\n\n已建立会话 d9afee3900904e9aa4024373d2e10175（任务 cc02ad0779734c9bafe380567078ccbf）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[cc02ad0779734c9bafe380567078ccbf] running waiting 95.0% 命令已完成\n[cc02ad0779734c9bafe380567078ccbf] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.1651541718988127,
+        "lorentzian_chi2_red": 34.93032543759335
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 500,
-      "tag": "vpp_0500",
+      "vpp_mv": 80,
+      "tag": "vpp_0080",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_000347_vpp_0500",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_095026_vpp_0080",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_000347_vpp_0500"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_095026_vpp_0080"
         }
       ],
-      "run_name": "1203_000347_vpp_0500",
+      "run_name": "1203_095026_vpp_0080",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_000347_vpp_0500\"\n}\n\n已建立会话 fee8b4bc88654ac39d03620da3ca5f3b（任务 67137bfe3b604351947ee6fd35c9c9dc）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[67137bfe3b604351947ee6fd35c9c9dc] running waiting 95.0% 命令已完成\n[67137bfe3b604351947ee6fd35c9c9dc] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_095026_vpp_0080\"\n}\n\n已建立会话 ffc5d54a2cbd47b3bc57eae9f9fa5ca3（任务 382a1ed742f94af3bc16f0ef5cced259）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[382a1ed742f94af3bc16f0ef5cced259] running waiting 95.0% 命令已完成\n[382a1ed742f94af3bc16f0ef5cced259] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.18836179719552215,
+        "lorentzian_chi2_red": 54.94357498054448
       },
       "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     },
     {
-      "vpp_mv": 600,
-      "tag": "vpp_0600",
+      "vpp_mv": 90,
+      "tag": "vpp_0090",
       "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_001542_vpp_0600",
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_100232_vpp_0090",
       "attempts": [
         {
           "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_001542_vpp_0600"
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_100232_vpp_0090"
         }
       ],
-      "run_name": "1203_001542_vpp_0600",
+      "run_name": "1203_100232_vpp_0090",
       "safety_shutdown_completed": true,
       "safety_errors": [],
       "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_001542_vpp_0600\"\n}\n\n已建立会话 cbd1db5ea2114cbeb696718bb26c5af1（任务 82c52ff937e14af59f84206f0f247787）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[82c52ff937e14af59f84206f0f247787] running waiting 95.0% 命令已完成\n[82c52ff937e14af59f84206f0f247787] completed complete 100% 任务完成\n",
+      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_100232_vpp_0090\"\n}\n\n已建立会话 308290440a3e4abfb9f007fe44a95a37（任务 1d60dca8ab004379bf897b283824e3fe）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[1d60dca8ab004379bf897b283824e3fe] running waiting 95.0% 命令已完成\n[1d60dca8ab004379bf897b283824e3fe] completed complete 100% 任务完成\n",
       "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
+        "exit_code": 0,
+        "tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+        "summary_exists": true,
+        "quality_passed": true,
+        "referral_quality": "ok",
+        "k0_v_per_rad": 0.21627962948811472,
+        "lorentzian_chi2_red": 67.0066457191961
       },
       "compare": {
-        "exit_code": 1
-      }
-    },
-    {
-      "vpp_mv": 700,
-      "tag": "vpp_0700",
-      "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_002737_vpp_0700",
-      "attempts": [
-        {
-          "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_002737_vpp_0700"
-        }
-      ],
-      "run_name": "1203_002737_vpp_0700",
-      "safety_shutdown_completed": true,
-      "safety_errors": [],
-      "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_002737_vpp_0700\"\n}\n\n已建立会话 e0864b74659946a7a28b137103e0f5a7（任务 d84a624de31d415ab4bf4fb55d5b540a）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[d84a624de31d415ab4bf4fb55d5b540a] running waiting 95.0% 命令已完成\n[d84a624de31d415ab4bf4fb55d5b540a] completed complete 100% 任务完成\n",
-      "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
-      },
-      "compare": {
-        "exit_code": 1
-      }
-    },
-    {
-      "vpp_mv": 800,
-      "tag": "vpp_0800",
-      "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_003934_vpp_0800",
-      "attempts": [
-        {
-          "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_003934_vpp_0800"
-        }
-      ],
-      "run_name": "1203_003934_vpp_0800",
-      "safety_shutdown_completed": true,
-      "safety_errors": [],
-      "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_003934_vpp_0800\"\n}\n\n已建立会话 4cad74ad2ed1494bae09452ee42f7bfa（任务 0fc51a7ea021424e9d6e2094268344d6）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[0fc51a7ea021424e9d6e2094268344d6] running waiting 95.0% 命令已完成\n[0fc51a7ea021424e9d6e2094268344d6] completed complete 100% 任务完成\n",
-      "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
-      },
-      "compare": {
-        "exit_code": 1
-      }
-    },
-    {
-      "vpp_mv": 900,
-      "tag": "vpp_0900",
-      "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_005129_vpp_0900",
-      "attempts": [
-        {
-          "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_005129_vpp_0900"
-        }
-      ],
-      "run_name": "1203_005129_vpp_0900",
-      "safety_shutdown_completed": true,
-      "safety_errors": [],
-      "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_005129_vpp_0900\"\n}\n\n已建立会话 5782489397bf4469956d6094ed3018ce（任务 a2a32613135a40ff9c86a55aa0687769）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[a2a32613135a40ff9c86a55aa0687769] running waiting 95.0% 命令已完成\n[a2a32613135a40ff9c86a55aa0687769] completed complete 100% 任务完成\n",
-      "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
-      },
-      "compare": {
-        "exit_code": 1
-      }
-    },
-    {
-      "vpp_mv": 1000,
-      "tag": "vpp_1000",
-      "exit_code": 0,
-      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_010326_vpp_1000",
-      "attempts": [
-        {
-          "exit_code": 0,
-          "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1203_010326_vpp_1000"
-        }
-      ],
-      "run_name": "1203_010326_vpp_1000",
-      "safety_shutdown_completed": true,
-      "safety_errors": [],
-      "status": null,
-      "raw_tail": "    \"raw/pm_22_xy.npz\",\n        \"raw/pm_23_xy.npz\",\n        \"raw/pm_24_xy.npz\",\n        \"raw/pm_25_xy.npz\",\n        \"raw/pm_26_xy.npz\",\n        \"raw/pm_27_xy.npz\",\n        \"raw/pm_28_xy.npz\",\n        \"raw/pm_29_xy.npz\",\n        \"raw/pm_30_xy.npz\",\n        \"raw/pm_31_xy.npz\",\n        \"raw/pm_32_xy.npz\",\n        \"raw/pm_33_xy.npz\",\n        \"raw/pm_34_xy.npz\",\n        \"raw/pm_35_xy.npz\",\n        \"raw/pm_36_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1203_010326_vpp_1000\"\n}\n\n已建立会话 0199ff760df9499cb2d8f2856ae46718（任务 a669a4bffa034ae284d3a95efc3288d8）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[a669a4bffa034ae284d3a95efc3288d8] running waiting 95.0% 命令已完成\n[a669a4bffa034ae284d3a95efc3288d8] completed complete 100% 任务完成\n",
-      "analysis": {
-        "exit_code": 1,
-        "tail": "Traceback (most recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\RfPhaseSensitivity_plot.py\", line 5, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_modules\\rf_phase_sensitivity\\analysis.py\", line 46, in main\n    return AnalysisWorkflow.main()\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\staged_workflow.py\", line 445, in main\n    cls.analyze(runtime_run_dir(), step_ids=payload.get(\"step_ids\"),\n                ^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiment_runtime.py\", line 90, in runtime_run_dir\n    raise RuntimeError(\"缺少 LAB_RUN_DIR；离线分析必须指定运行目录\")\nRuntimeError: 缺少 LAB_RUN_DIR；离线分析必须指定运行目录\n",
-        "summary_exists": false
-      },
-      "compare": {
-        "exit_code": 1
+        "exit_code": 0
       }
     }
   ],
-  "started_at": "2026-12-02 22:51:59",
-  "updated_at": "2026-12-03 01:15:20",
-  "finished_at": "2026-12-03 01:15:20"
+  "started_at": "2026-12-03 08:36:33",
+  "updated_at": "2026-12-03 10:14:39",
+  "finished_at": "2026-12-03 10:14:39"
 }

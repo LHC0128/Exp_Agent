@@ -1,0 +1,54 @@
+{
+  "experiment": "mx-standard-rf-phase-sensitivity",
+  "cal_b_hz": 279.7,
+  "vpp": [
+    0.01,
+    0.02,
+    0.03,
+    0.04,
+    0.06,
+    0.07,
+    0.08,
+    0.09
+  ],
+  "runs": [
+    {
+      "vpp": 0.01,
+      "tag": "vpp_0010",
+      "exit_code": 1,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1203_074618_vpp_0010",
+      "attempts": [
+        {
+          "exit_code": 1,
+          "run_dir": "D:\\Code\\exp_agent_run\\data\\mx_standard_rf_phase_sensitivity\\1203_074618_vpp_0010"
+        }
+      ],
+      "run_name": "1203_074618_vpp_0010",
+      "cal_b_hz": 279.7,
+      "safety_shutdown_completed": true,
+      "safety_errors": [],
+      "steps": {
+        "A01": "completed",
+        "A02": "completed",
+        "A03": "failed",
+        "A04": "pending",
+        "A05": "pending",
+        "A06": "pending",
+        "A07": "completed"
+      },
+      "status": null,
+      "raw_tail": "s.experiment_modules.mx_standard_rf_phase_sensitivity.session 异常结束，退出码 1\",\n  \"run_id\": \"1203_074618_vpp_0010\",\n  \"step_states\": {\n    \"A01\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    },\n    \"A02\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    },\n    \"A03\": {\n      \"status\": \"failed\",\n      \"error\": \"DAQ 采集超时 (15s)，进度 0%。可能原因：触发信号未到达、触发电平不匹配、或 aux 输入未配置。\",\n      \"artifacts\": []\n    },\n    \"A04\": {\n      \"status\": \"pending\",\n      \"error\": \"\",\n      \"artifacts\": []\n    },\n    \"A05\": {\n      \"status\": \"pending\",\n      \"error\": \"\",\n      \"artifacts\": []\n    },\n    \"A06\": {\n      \"status\": \"pending\",\n      \"error\": \"\",\n      \"artifacts\": []\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\mx_standard_rf_phase_sensitivity\\\\1203_074618_vpp_0010\"\n}\n\n已建立会话 6621e599ecc043bbb1faaee4c914fd7a（任务 75a9ddb000834d688b1fe4153909a1b7）\n运行步骤：A01、A02、A03、A04、A05、A06\n[75a9ddb000834d688b1fe4153909a1b7] failed running 100.0% 模块 lab_workflows.experiment_modules.mx_standard_rf_phase_sensitivity.session 异常结束，退出码 1\n",
+      "analysis": {
+        "exit_code": 1,
+        "tail": " recent call last):\n  File \"D:\\Code\\exp_agent_run\\experiments\\MxStandardRfPhaseSensitivity_plot.py\", line 16, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File \"D:\\Code\\exp_agent_run\\experiments\\MxStandardRfPhaseSensitivity_plot.py\", line 12, in main\n    return ADAPTER.analyze_cli(parser.parse_args().run_dir)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiments\\typed.py\", line 426, in analyze_cli\n    self._execute(self.analysis_module, run_dir=run_dir)\n  File \"D:\\Code\\exp_agent_run\\lab_workflows\\experiments\\typed.py\", line 259, in _execute\n    raise RuntimeError(f\"模块 {module} 异常结束，退出码 {return_code}\")\nRuntimeError: 模块 lab_workflows.experiment_modules.mx_standard_rf_phase_sensitivity.analysis 异常结束，退出码 1\n",
+        "summary_exists": false
+      },
+      "compare": {
+        "exit_code": 0,
+        "tail": "e\n    500        94.17     54.8     55.5     55.8     55.7    5.161   0.957    36.2   True\n    600        82.22     63.9     64.6     63.7     61.8    5.252   0.956    32.0   True\n    700        72.87     72.4     73.9     72.7     72.0    5.276   0.950    30.1   True\n    800        65.32     75.2     76.2     77.0     76.7    4.912   0.949    24.8   True\n    900        59.18     93.1     90.5     87.0     83.6    5.511   0.954    22.1   True\n   1000        54.03     99.1     98.5     98.7     98.3    5.356   0.947    20.5   True\nK0 峰值 158.73 mV/rad 出现在 150 mVpp；越过后单调下降，与射频幅度不成正比\n表：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_rf_vpp_scan\\tables\\vpp_bands.csv\n图：D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_rf_vpp_scan\\figures\\vpp_scaling.png、D:\\Code\\exp_agent\\scripts\\mx_standard_rf_phase_sensitivity\\20261202_rf_vpp_scan\\figures\\vpp_spectra.png\n"
+      }
+    }
+  ],
+  "started_at": "2026-12-03 07:45:43",
+  "updated_at": "2026-12-03 07:47:01"
+}
