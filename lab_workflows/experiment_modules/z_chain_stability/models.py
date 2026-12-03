@@ -133,7 +133,7 @@ class ZChainStabilityParams(ExperimentParams):
         description="从脉冲起点到积分结束；须覆盖 RL 衰减尾与退出沿")
     coil_constant_hz_per_ma: float = parameter(default=653.79, external_name="COIL_CONSTANT_HZ_PER_MA",
         label="Z 线圈常数", unit="Hz/mA", minimum=1e-6,
-        description="由 Z 线圈常数标定给出；脉冲角 θ = 2π·K·∫I dt")
+        description="由 Z 小线圈线圈常数（Aigtek）标定给出；脉冲角 θ = 2π·K·∫I dt")
 
     @property
     def gain(self) -> float:

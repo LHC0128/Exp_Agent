@@ -551,7 +551,7 @@ def report(run_dir, params, config):
              I0_ma=np.float64(payload["I0_ma"]),
              linear_r_squared=np.float64(payload["linearity_current"]["r_squared"]),
              S_f_Hz_per_V=np.float64(payload["S_f_Hz_per_V"]))
-    print(f"Z 线圈常数标定分析完成: success={payload['success']}, "
+    print(f"Z 小线圈线圈常数（Aigtek）标定分析完成: success={payload['success']}, "
           f"K={payload['K_Hz_per_mA']:.6g} Hz/mA ({payload['K_B_nT_per_mA']:.6g} nT/mA), "
           f"I0={payload['I0_ma']:.6g} mA, R²={payload['linearity_current']['r_squared']:.6g}")
     if payload["rejection_reasons"]:

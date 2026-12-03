@@ -1,4 +1,4 @@
-"""Z 线圈常数标定实验。"""
+"""Z 小线圈线圈常数（Aigtek）标定实验。"""
 
 from .models import CoilConstantCalibrationParams
 

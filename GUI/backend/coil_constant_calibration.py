@@ -1,4 +1,4 @@
-"""Z 线圈常数标定的薄会话接线；历史读取复用同一格式资格。"""
+"""Z 小线圈线圈常数（Aigtek）标定的薄会话接线；历史读取复用同一格式资格。"""
 from fastapi import HTTPException, Query
 
 from lab_workflows.common import data_root

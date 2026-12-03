@@ -1,4 +1,4 @@
-"""Z 线圈常数标定的论文图；一张图只画一个物理量，PNG/PDF 成对保存。"""
+"""Z 小线圈线圈常数（Aigtek）标定的论文图；一张图只画一个物理量，PNG/PDF 成对保存。"""
 from __future__ import annotations
 
 import os

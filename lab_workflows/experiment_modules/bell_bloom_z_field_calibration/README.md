@@ -1,6 +1,6 @@
 <!-- 由 python -m tools.gen_module_readme 生成，勿手改 -->
 
-# Bell Bloom Z 磁场频率标定
+# Bell-Bloom 小线圈 Z 场（Z DC）频率标定
 
 实验 ID：`bell-bloom-z-field-calibration`
 

@@ -1,4 +1,4 @@
-# %% Bell Bloom Z 磁场频率标定：显式指定目录进行离线分析
+# %% Bell-Bloom 小线圈 Z 场（Z DC）频率标定：显式指定目录进行离线分析
 import argparse
 from pathlib import Path
 

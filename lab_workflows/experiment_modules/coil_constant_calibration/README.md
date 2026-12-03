@@ -1,6 +1,6 @@
 <!-- 由 python -m tools.gen_module_readme 生成，勿手改 -->
 
-# Z 线圈常数标定
+# Z 小线圈线圈常数（Aigtek）标定
 
 实验 ID：`coil-constant-calibration`
 

@@ -1,4 +1,4 @@
-"""Z 线圈常数标定的正式强类型定义；schema 和预检均无硬件副作用。"""
+"""Z 小线圈线圈常数（Aigtek）标定的正式强类型定义；schema 和预检均无硬件副作用。"""
 from ...common import WorkflowCancelled, emit
 from ...experiments.contracts import ExperimentDefinition, RunHistory
 from ...experiments.typed import TypedWorkflowAdapter
@@ -45,7 +45,7 @@ ADAPTER = CoilConstantAdapter(
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/coil_constant_calibration.md",
     id=run_format.EXPERIMENT_ID,
-    title="Z 线圈常数标定",
+    title="Z 小线圈线圈常数（Aigtek）标定",
     category="calibration",
     family="coil-drive",
     variant="atomic-field-calibration",

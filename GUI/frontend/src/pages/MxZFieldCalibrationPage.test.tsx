@@ -55,7 +55,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (url, options) => {
     const body = options?.body ? JSON.parse(String(options.body)) : {};
-    if (url === BASE) return { id: ID, title: "Mx 高主场 Z 磁场频率标定", description: "R-only", wiring_notes: [] } as never;
+    if (url === BASE) return { id: ID, title: "Mx 小线圈 Z 场（Z DC）频率标定", description: "R-only", wiring_notes: [] } as never;
     if (url === `${BASE}/schema`) return { fields: fields.map(field => ({ ...field, default: storedValues[field.name] })),
       parameter_layout_saved: true, parameter_layout: storedLayout } as never;
     if (url === "/api/jobs") return [] as never;

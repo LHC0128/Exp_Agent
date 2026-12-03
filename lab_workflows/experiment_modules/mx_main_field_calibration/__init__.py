@@ -1,4 +1,4 @@
-"""Mx 主磁场频率标定实验。"""
+"""Mx 主磁场（GS200）频率标定实验。"""
 
 from .models import MxMainFieldCalibrationParams
 

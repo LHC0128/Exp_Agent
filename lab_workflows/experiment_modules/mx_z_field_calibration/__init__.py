@@ -1,4 +1,4 @@
-"""Mx 高主场 Z 磁场频率标定实验。"""
+"""Mx 小线圈 Z 场（Z DC）频率标定实验。"""
 
 from .models import MxZFieldCalibrationParams
 

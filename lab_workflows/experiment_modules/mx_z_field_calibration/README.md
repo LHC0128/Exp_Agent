@@ -1,6 +1,6 @@
 <!-- 由 python -m tools.gen_module_readme 生成，勿手改 -->
 
-# Mx 高主场 Z 磁场频率标定
+# Mx 小线圈 Z 场（Z DC）频率标定
 
 实验 ID：`mx-z-field-calibration`
 

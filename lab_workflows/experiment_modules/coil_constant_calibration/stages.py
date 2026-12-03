@@ -1,4 +1,4 @@
-"""Z 线圈常数标定的唯一执行、编辑归属和失效清单。"""
+"""Z 小线圈线圈常数（Aigtek）标定的唯一执行、编辑归属和失效清单。"""
 from dataclasses import asdict
 
 from lab_workflows.workflow_stages import DependencyRules, Stage

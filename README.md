@@ -519,7 +519,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 
 | 方向 | 主要入口 | 相关文档 |
 |---|---|---|
-| Bell Bloom Z 磁场频率标定 | `experiments/Bell_Bloom_Z_Field_Calibration.py`、`experiments/Bell_Bloom_Z_Field_Calibration_plot.py` | [实验说明](docs/experiments/bell_bloom_z_field_calibration.md) |
+| Bell-Bloom 小线圈 Z 场（Z DC）频率标定 | `experiments/Bell_Bloom_Z_Field_Calibration.py`、`experiments/Bell_Bloom_Z_Field_Calibration_plot.py` | [实验说明](docs/experiments/bell_bloom_z_field_calibration.md) |
 | 探测链路频率响应标定 | `experiments/Detection_Chain_Frequency_Response.py`、`experiments/Detection_Chain_Frequency_Response_plot.py` | [实验说明](docs/experiments/detection_chain_frequency_response.md) |
 | 示波器采集 | `experiments/Scope_Capture.py`、`experiments/Scope_Capture_plot.py` | [实验说明](docs/experiments/scope_capture.md) |
 | 静磁场灵敏度 | `experiments/Static_Magnetic_Field_Sensitivity.py`、`experiments/Static_Magnetic_Field_Sensitivity_plot.py` | [实验说明](docs/experiments/static_mag_sens_v2.md) |
@@ -532,7 +532,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 | Mx Y RF Probe 光功率与失谐灵敏度优化 | `experiments/Mx_Y_RF_Probe_Detuning_Optimization.py`、`experiments/Mx_Y_RF_Probe_Detuning_Optimization_plot.py` | [实验说明](docs/experiments/mx_y_rf_probe_detuning_optimization.md) |
 | Mx 主磁场（GS200）频率标定 | `experiments/Mx_Main_Field_Calibration.py`、`experiments/Mx_Main_Field_Calibration_plot.py` | [实验说明](docs/experiments/mx_main_field_calibration.md) |
 | Mx 主磁场示波器噪声谱 | `experiments/Mx_Main_Field_Scope_Noise_Spectrum.py`、`experiments/Mx_Main_Field_Scope_Noise_Spectrum_plot.py` | [实验说明](docs/experiments/mx_main_field_scope_noise_spectrum.md) |
-| Mx 高主场 Z 磁场频率标定 | `experiments/Mx_Z_Field_Calibration.py`、`experiments/Mx_Z_Field_Calibration_plot.py` | [实验说明](docs/experiments/mx_z_field_calibration.md) |
+| Mx 小线圈 Z 场（Z DC）频率标定 | `experiments/Mx_Z_Field_Calibration.py`、`experiments/Mx_Z_Field_Calibration_plot.py` | [实验说明](docs/experiments/mx_z_field_calibration.md) |
 | XY 控制噪声谱 | `experiments/Noise_Spectrum_XY_Ctrl.py`、`experiments/Noise_Spectrum_XY_Ctrl_plot.py` | [实验说明](docs/experiments/noise_spectrum_xy_ctrl.md) |
 | XY 控制测量已知可控噪声谱 | `experiments/Noise_Spectrum_XY_Ctrl_Known_Noise.py`、`experiments/Noise_Spectrum_XY_Ctrl_Known_Noise_plot.py` | [实验说明](docs/experiments/noise_spectrum_xy_ctrl_known_noise.md) |
 | XY 控制测量已知不可控 Probe AM 噪声谱 | `experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM.py`、`experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM_plot.py` | [实验说明](docs/experiments/noise_spectrum_xy_ctrl_uncontrolled_probe_am.md) |
@@ -550,7 +550,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 | T1 标定 | `experiments/T1_Calibration.py`、`experiments/T1_Calibration_plot.py` | [实验说明](docs/experiments/T1_calibration.md) |
 | T2 标定 | `experiments/T2_Calibration.py`、`experiments/T2_Calibration_plot.py` | [实验说明](docs/experiments/T2_relaxation.md) |
 | XY DirectAW DC 标定 | `experiments/XY_DirectAW_DC_Calibration.py`、`experiments/XY_DirectAW_DC_Calibration_plot.py` | [实验说明](docs/experiments/xy_direct_aw_dc_calibration.md) |
-| Z 线圈常数标定 | `experiments/Coil_Constant_Calibration.py`、`experiments/Coil_Constant_Calibration_plot.py` | [实验说明](docs/experiments/coil_constant_calibration.md) |
+| Z 小线圈线圈常数（Aigtek）标定 | `experiments/Coil_Constant_Calibration.py`、`experiments/Coil_Constant_Calibration_plot.py` | [实验说明](docs/experiments/coil_constant_calibration.md) |
 | Z 链路零点与脉冲角稳定性 | `experiments/ZChainStability.py`、`experiments/ZChainStability_plot.py` | [实验说明](docs/experiments/z_chain_stability.md) |
 | π 脉冲面积标定 | `experiments/PiPulseCalibration.py`、`experiments/PiPulseCalibration_plot.py` | [实验说明](docs/experiments/pi_pulse_calibration.md) |
 | π 脉冲宽度原子域定标 | `experiments/PiWidthScan.py`、`experiments/PiWidthScan_plot.py` | [实验说明](docs/experiments/pi_width_scan.md) |

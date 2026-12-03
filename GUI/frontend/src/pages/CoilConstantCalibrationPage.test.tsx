@@ -25,7 +25,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (url, options) => {
     const body = options?.body ? JSON.parse(String(options.body)) : {};
-    if (url === BASE) return { id: ID, title: "Z 线圈常数标定", description: "电流→场常数与过零标定", wiring_notes: [] } as never;
+    if (url === BASE) return { id: ID, title: "Z 小线圈线圈常数（Aigtek）标定", description: "电流→场常数与过零标定", wiring_notes: [] } as never;
     if (url === `${BASE}/schema`) return { fields, parameter_layout_saved: true, parameter_layout: layout() } as never;
     if (url === "/api/jobs") return [] as never;
     if (url === "/api/jobs/coil-const-job") return { id: "coil-const-job", kind: `session:${ID}`, status: "running", events: [] } as never;

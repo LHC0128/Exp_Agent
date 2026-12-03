@@ -1,5 +1,5 @@
 ---
-title: Bell Bloom Z 磁场频率标定
+title: Bell-Bloom 小线圈 Z 场（Z DC）频率标定
 experiment_id: bell-bloom-z-field-calibration
 type: Bell_Bloom_Z_Field_Calibration
 scan_mode: nested_scan
@@ -38,7 +38,9 @@ learned_notes:
   - Time_sequence_2 沿用原输出策略归零关闭，不作为本实验保持输出。
 ---
 
-# Bell Bloom Z 磁场频率标定
+# Bell-Bloom 小线圈 Z 场（Z DC）频率标定
+
+本实验在 Bell-Bloom 门控构型下标定 Z 小线圈产生的 Z 方向磁场：主场由 GS200 固定，逐点写 DG4000 的 `Z_magnetic_field` 并寻找共振频率，离线给出带符号 Hz/V。
 
 ## 采集时序与系统稳定
 

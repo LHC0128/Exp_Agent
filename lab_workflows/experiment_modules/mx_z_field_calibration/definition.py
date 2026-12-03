@@ -1,4 +1,4 @@
-"""Mx 高主场 Z 磁场频率标定实验定义。"""
+"""Mx 小线圈 Z 场（Z DC）频率标定实验定义。"""
 
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.typed import TypedWorkflowAdapter
@@ -17,7 +17,7 @@ ADAPTER = TypedWorkflowAdapter(
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_z_field_calibration.md",
     id="mx-z-field-calibration",
-    title="Mx 高主场 Z 磁场频率标定",
+    title="Mx 小线圈 Z 场（Z DC）频率标定",
     category="calibration",
     family="z-field-calibration",
     variant="mx-y-rf",

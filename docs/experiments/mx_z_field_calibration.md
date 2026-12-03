@@ -1,5 +1,5 @@
 ---
-title: Mx 高主场 Z 磁场频率标定
+title: Mx 小线圈 Z 场（Z DC）频率标定
 type: Mx_Z_Field_Calibration
 scan_mode: nested_scan
 mapping_keys:
@@ -37,7 +37,9 @@ experiment_id: mx-z-field-calibration
 defaults_file: params/experiments/mx-z-field-calibration.yaml
 ---
 
-# Mx 高主场 Z 磁场频率标定
+# Mx 小线圈 Z 场（Z DC）频率标定
+
+本实验标定 Z 小线圈产生的 Z 方向磁场：主场由 GS200 固定在本轮工作点，逐点写 DG4000 的 `Z_magnetic_field`（Z 小线圈直流偏置）电压并扫描局部 Y RF 共振中心，离线给出带符号 Hz/V。
 
 ## 采集时序与系统稳定
 

@@ -1,5 +1,5 @@
 ---
-title: Z 线圈常数标定
+title: Z 小线圈线圈常数（Aigtek）标定
 type: Coil_Constant_Calibration
 scan_mode: nested_scan
 experiment_id: coil-constant-calibration
@@ -47,7 +47,7 @@ learned_notes:
   - 本实验只交付电流—场常数；π 工作点由测得的 K 离线换算，不再在本实验里预览。
 ---
 
-# Z 线圈常数标定
+# Z 小线圈线圈常数（Aigtek）标定
 
 当前默认参数：[参数文件](../../params/experiments/coil-constant-calibration.yaml)。GUI「保存为默认」会更新该文件；本文不重复记录可变默认值，单次运行参数以运行目录的 `experiment_config.yaml` 为准。
 

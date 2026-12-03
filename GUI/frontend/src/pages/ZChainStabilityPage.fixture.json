@@ -467,7 +467,7 @@
       "group": "advanced",
       "minimum": 1e-06,
       "maximum": null,
-      "description": "由 Z 线圈常数标定给出；脉冲角 θ = 2π·K·∫I dt",
+      "description": "由 Z 小线圈线圈常数（Aigtek）标定给出；脉冲角 θ = 2π·K·∫I dt",
       "read_only": false
     }
   ],

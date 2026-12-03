@@ -1,4 +1,4 @@
-"""Mx 主磁场频率标定离线分析薄入口。"""
+"""Mx 主磁场（GS200）频率标定离线分析薄入口。"""
 
 # %% Cell 1
 from lab_workflows.experiment_modules.mx_main_field_calibration import ADAPTER

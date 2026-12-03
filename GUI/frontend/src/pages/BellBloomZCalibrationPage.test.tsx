@@ -37,7 +37,7 @@ beforeEach(() => {
     artifacts: { "z_frequency_calibration.png": "/plot.png?v=1" }, analysis: { success: true, K_Z_Hz_per_V: -26000, f_0V_Hz: 90000, linear_fit: { uncertainties: [2, 1], r_squared: 0.999 }, rejection_reasons: [] } };
   mockApi.mockReset();
   mockApi.mockImplementation(async (url: string, options?: RequestInit) => {
-    if (url === BASE) return { title: "Bell Bloom Z 磁场频率标定", description: "Z 标定", wiring_notes: [] };
+    if (url === BASE) return { title: "Bell-Bloom 小线圈 Z 场（Z DC）频率标定", description: "Z 标定", wiring_notes: [] };
     if (url === `${BASE}/schema`) return { fields, parameter_layout: { basic: fields.map(field => field.name), advanced: [] } };
     if (url === "/api/jobs") return [];
     if (url === `${BASE}/workflow`) return flow;

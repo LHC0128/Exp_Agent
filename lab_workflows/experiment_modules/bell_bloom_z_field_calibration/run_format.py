@@ -16,7 +16,7 @@ def analysis_block_reason(config):
     if not isinstance(config, dict) or not isinstance(config.get("parameters"), dict):
         return "缺少有效运行参数快照"
     if config.get("experiment_id") != EXPERIMENT_ID:
-        return "运行目录不是 Bell Bloom Z 磁场频率标定"
+        return "运行目录不是 Bell-Bloom 小线圈 Z 场（Z DC）频率标定"
     if config.get("data_type") not in (None, DATA_TYPE):
         return "运行目录的数据类型与本实验不匹配"
     version = config.get("raw_format_version")
