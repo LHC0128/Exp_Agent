@@ -18,6 +18,8 @@ GUI/AGENTS.md
 .codex/
 .vscode/
 .mcp.json
+# Deep PTC 项目卡片：个人跨会话记忆与任务记录，不上传 GitHub
+PROJECT-CARDS.md
 GUI/frontend/node_modules/
 GUI/frontend/dist/
 GUI/frontend/*.tsbuildinfo
