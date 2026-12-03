@@ -25,7 +25,7 @@ vi.mock("./RFSensitivityDirectAWPage", async () => {
 vi.mock("../api", () => ({ api: vi.fn() }));
 
 // 稳定实验 ID 清单：原分发链 44 行 if 覆盖的 45 个 ID，顺序与 ExperimentPage 历史顺序一致；
-// T14 归档 10 个实验后剩 35 个，T15 再归档 4 个后剩 31 个，新增 Z 线圈常数标定后剩 32 个，
+// T14 归档 10 个实验后剩 35 个，T15 再归档 4 个后剩 31 个，新增 Z 小线圈线圈常数（Aigtek）标定后剩 32 个，
 // 之后陆续新增 π 脉冲面积标定、π 脉冲宽度原子域定标与射频相位响应。
 const STABLE_EXPERIMENT_IDS: readonly string[] = [
   "mx-z-optimal-control-rf-sensitivity",
@@ -36,6 +36,7 @@ const STABLE_EXPERIMENT_IDS: readonly string[] = [
   "mx-main-field-calibration",
   "mx-main-field-scope-noise-spectrum",
   "mx-z-field-calibration",
+  "mx-standard-rf-phase-sensitivity",
   "scope-capture",
   "mx-y-optimal-control-rf-frequency-response",
   "static-sensitivity",
