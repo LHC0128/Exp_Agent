@@ -1,3 +1,6 @@
+// @ts-expect-error 前端类型配置不含 Node 内置模块；此导入仅用于 Vitest 读取仓库注册顺序文件。
+import { readFileSync } from "node:fs";
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -24,50 +27,15 @@ vi.mock("./RFSensitivityDirectAWPage", async () => {
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 
-// 稳定实验 ID 清单：原分发链 44 行 if 覆盖的 45 个 ID，顺序与 ExperimentPage 历史顺序一致；
-// T14 归档 10 个实验后剩 35 个，T15 再归档 4 个后剩 31 个，新增 Z 小线圈线圈常数（Aigtek）标定后剩 32 个，
-// 之后陆续新增 π 脉冲面积标定、π 脉冲宽度原子域定标与射频相位响应。
-const STABLE_EXPERIMENT_IDS: readonly string[] = [
-  "mx-z-optimal-control-rf-sensitivity",
-  "mx-y-rf-sensitivity",
-  "mx-y-rf-probe-detuning-optimization",
-  "mx-y-rf-power-optimization",
-  "mx-y-rf-frequency-response",
-  "mx-main-field-calibration",
-  "mx-main-field-scope-noise-spectrum",
-  "mx-z-field-calibration",
-  "mx-standard-rf-phase-sensitivity",
-  "scope-capture",
-  "mx-y-optimal-control-rf-frequency-response",
-  "static-sensitivity",
-  "bell-bloom-z-field-calibration",
-  "noise-spectrum-xy",
-  "noise-spectrum-xy-demod3-r",
-  "projection-noise",
-  "photon-shot-noise",
-  "rf-sensitivity-constxy-frequency",
-  "t1-calibration",
-  "t2-calibration",
-  "rf-sensitivity-direct-aw-frequency",
-  "xy-direct-aw-dc-calibration",
-  "bb-power-scan-burst",
-  "bb-duty-scan-burst",
-  "coil-drive-characterization",
-  "coil-constant-calibration",
-  "z-field-bandwidth",
-  "noise-spectrum-xy-known-noise",
-  "noise-spectrum-xy-uncontrolled-probe-am",
-  "detection-chain-frequency-response",
-  "rf-control-scale-sensitivity",
-  "rf-sensitivity-aw",
-  "rf-sensitivity-aw-known-noise",
-  "z-chain-stability",
-  "pi-pulse-calibration",
-  "pi-width-scan",
-  "bperp-null",
-  "rf-phase-response",
-  "rf-phase-sensitivity",
-];
+// 注册顺序文件是活动实验 ID 的唯一来源；前端路由必须完整覆盖它。
+const frontendRoot = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
+const registryOrder = readFileSync(
+  frontendRoot + "/../../lab_workflows/experiments/registry_order.txt", "utf8",
+) as string;
+const STABLE_EXPERIMENT_IDS: readonly string[] = registryOrder
+  .split(/\r?\n/)
+  .map((id) => id.trim())
+  .filter(Boolean);
 
 function RouteSwitcher() {
   const navigate = useNavigate();

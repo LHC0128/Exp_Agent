@@ -9,6 +9,8 @@ from unittest.mock import Mock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from lab_workflows.experiments import list_experiments
+
 from . import main
 from .jobs import JobManager, ShutdownInProgressError
 from .workflow_sessions import WorkflowSessionService, XYSession, XYStageState
@@ -40,8 +42,27 @@ def test_workflow_quality_metadata_reaches_registered_routes_without_hardware():
         for stage in [*flow["acquisition"], *flow["analysis"]]:
             assert isinstance(stage["quality_gates"], list)
             assert all(isinstance(gate, str) and gate.strip() for gate in stage["quality_gates"])
-    response = client.get("/api/experiments/z-coil-inductance-frequency-response/workflow").json()
-    assert "不足四个有效频率点" in response["analysis"][1]["quality_gates"][0]
+    response = client.get("/api/experiments/z-coil-inductance-frequency-response/workflow")
+    assert response.status_code == 410
+
+
+def test_active_registry_is_fully_wired_to_sessions_routes_and_shutdown():
+    services = main._workflow_session_services()
+    service_ids = [service.adapter.id for service in services]
+    active_ids = {definition.id for definition in list_experiments()}
+
+    assert len(service_ids) == len(set(service_ids)), "会话服务存在重复稳定 ID"
+    assert set(service_ids) == active_ids, "活动注册表与会话服务接线不一致"
+
+    instantiated = tuple(
+        value for value in vars(main).values() if isinstance(value, WorkflowSessionService)
+    )
+    assert set(services) == set(instantiated), "退出收尾清单遗漏已实例化会话服务"
+
+    client = TestClient(main.app)
+    for experiment_id in sorted(active_ids):
+        response = client.get(f"/api/experiments/{experiment_id}/workflow")
+        assert response.status_code == 200, experiment_id
 
 
 @pytest.mark.parametrize("body_fails", [False, True])
