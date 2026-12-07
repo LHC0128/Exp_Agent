@@ -7,6 +7,7 @@ from sds_acquisition.config import AcquisitionConfig
 from sds_acquisition.instrument import SDSInstrument
 from sds_acquisition.acquire import SDSAcquisition
 from sds_acquisition.save import save_to_csv, save_to_npz, save_to_mat, save_to_h5, save_to_bin
+from sds_acquisition.plotting import quick_plot
 
 logger = logging.getLogger(__name__)
 
@@ -41,34 +42,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--verbose", "-v", action="store_true",
                         help="显示调试日志")
     return parser
-
-
-def _quick_plot(results, output_dir: str) -> None:
-    """生成采集数据的快速预览图。"""
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        from lab_workflows.plotting import new_figure, save_figure, set_plot_style
-        set_plot_style("paper")
-    except ImportError:
-        logger.warning("matplotlib 未安装，跳过绘图")
-        return
-
-    fig, ax = new_figure(kind="wide", height_mm=65)
-    for r in results:
-        ax.plot(r.time * 1e3, r.voltage, label=f"CH{r.channel}", lw=0.8)
-    ax.set_xlabel("Time (ms)")
-    ax.set_ylabel("Voltage (V)")
-    ax.legend()
-    ax.grid(False)
-
-    out_dir = Path(output_dir) if Path(output_dir).is_dir() else Path(output_dir).parent
-    out_dir.mkdir(parents=True, exist_ok=True)
-    plot_path = out_dir / "acquisition_preview.png"
-    save_figure(fig, str(plot_path), close=False)
-    plt.close(fig)
-    logger.info("预览图已保存: %s", plot_path)
 
 
 def setup_logging(verbose: bool) -> None:
@@ -131,7 +104,7 @@ def main() -> None:
 
         # 快速预览图
         if args.plot:
-            _quick_plot(results, args.output)
+            quick_plot(results, args.output)
 
     except Exception as e:
         logger.error("采集失败: %s", e, exc_info=True)

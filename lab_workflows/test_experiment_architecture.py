@@ -6,6 +6,8 @@
 注册表顺序守卫同样只读文本与 `glob`：`_DEFINITIONS` 的稳定 ID 尾注顺序必须与
 `experiments/registry_order.txt` 逐项相同，且顺序文件覆盖的模块目录集合必须等于磁盘上
 带 `definition.py` 的目录集合。生成与改写由 `python -m tools.gen_experiment_registry` 负责。
+
+依赖方向守卫扫描 `src/` 生产代码，禁止驱动层反向导入 `lab_workflows`。
 """
 from __future__ import annotations
 
@@ -36,6 +38,12 @@ def _imports(tree: ast.Module, package: str) -> dict[str, str]:
                 key = alias.asname or alias.name.split(".")[0]
                 result[key] = alias.name if alias.asname else key
     return result
+
+
+def _imported_modules(tree: ast.Module, package: str) -> set[str]:
+    imports = ast.Module(body=[node for node in ast.walk(tree)
+        if isinstance(node, (ast.ImportFrom, ast.Import))], type_ignores=[])
+    return set(_imports(imports, package).values())
 
 
 def _name(node: ast.AST, names: dict[str, str]) -> str:
@@ -336,6 +344,30 @@ def test_shared_execution_capabilities_do_not_import_experiments(filename):
     imports = ast.Module(body=[node for node in ast.walk(tree)
         if isinstance(node, (ast.ImportFrom, ast.Import))], type_ignores=[])
     assert not {name for name in _imports(imports, package).values() if name.startswith(PREFIX)}
+
+
+@pytest.mark.parametrize("source", [
+    "import lab_workflows",
+    "import lab_workflows.plotting as plotting",
+    "from lab_workflows.plotting import new_figure",
+    "def build():\n    from lab_workflows import plotting",
+])
+def test_src_dependency_guard_detects_workflow_imports(source):
+    modules = _imported_modules(ast.parse(source), "sds_acquisition.cli")
+    assert any(module == "lab_workflows" or module.startswith("lab_workflows.") for module in modules)
+
+
+def test_src_production_code_does_not_import_lab_workflows():
+    violations = []
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        if path.name.startswith("test_"):
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        package = ".".join(path.relative_to(ROOT / "src").parent.parts)
+        for module in sorted(_imported_modules(tree, package)):
+            if module == "lab_workflows" or module.startswith("lab_workflows."):
+                violations.append(f"{path.relative_to(ROOT).as_posix()} -> {module}")
+    assert not violations, "src 驱动层不得反向依赖 lab_workflows：" + "；".join(violations)
 
 
 def test_registry_definitions_follow_order_file():
