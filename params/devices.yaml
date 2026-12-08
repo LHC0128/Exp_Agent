@@ -209,9 +209,9 @@ devices:
     reference_clock: EXT
     connection:
       device_id: dev30661
-      host: 127.0.0.1
+      host: 192.168.124.109
       port: 8004
-      interface: 1GbE
+      interface: PCIe
     capabilities:
       channels:
       - 0
