@@ -289,15 +289,23 @@ function Restore-RunParamsIntoDev([string]$DevDirPath, [string]$RunDirPath, [int
     }
     Invoke-Git $DevDirPath @('add', '-A', '--', 'params/') | Out-Null
 
-    # 逐文件搬运可能漏删除或空目录，提交前用 params 子树哈希确认两侧完全一致。
-    $runTree = (Invoke-Git $RunDirPath @('write-tree')).Text.Trim()
-    $devTree = (Invoke-Git $DevDirPath @('write-tree')).Text.Trim()
-    $runParamsTree = (Invoke-Git $RunDirPath @('rev-parse', ($runTree + ':params'))).Text.Trim()
-    $devParamsTree = (Invoke-Git $DevDirPath @('rev-parse', ($devTree + ':params'))).Text.Trim()
-    if ($runParamsTree -ne $devParamsTree) {
+    # 逐文件搬运可能漏删除或内容走样，提交前逐个核对搬运的文件：两侧暂存区 blob 相同，删除项两侧都不存在。
+    # 开发分支自运行目录版本以来改过的其他参数文件（上面已排除重叠）不参与比对，照常随发布带到运行目录。
+    $mismatch = @()
+    foreach ($item in $changed) {
+        $spec = ':' + $item.Path
+        $runBlob = Invoke-Git $RunDirPath @('rev-parse', '-q', '--verify', $spec) -AllowFail
+        $devBlob = Invoke-Git $DevDirPath @('rev-parse', '-q', '--verify', $spec) -AllowFail
+        $runId = if ($runBlob.Code -eq 0) { $runBlob.Text.Trim() } else { '' }
+        $devId = if ($devBlob.Code -eq 0) { $devBlob.Text.Trim() } else { '' }
+        if ($runId -ne $devId) { $mismatch += $item.Path }
+    }
+    if ($mismatch.Count -gt 0) {
         Invoke-Git $DevDirPath @('reset', '-q', 'HEAD', '--', 'params/') -AllowFail | Out-Null
         Invoke-Git $DevDirPath @('checkout', '--', 'params/') -AllowFail | Out-Null
-        Stop-Release '参数回存校验失败：开发目录与运行目录的 params/ 内容不一致，已还原开发目录；请人工比对。'
+        Invoke-Git $DevDirPath @('clean', '-fdq', '-e', '*.local.yaml', '--', 'params/') -AllowFail | Out-Null
+        Invoke-Git $RunDirPath @('reset', '-q', 'HEAD', '--', 'params/') -AllowFail | Out-Null
+        Stop-Release ("参数回存校验失败：以下参数文件搬运后两侧不一致，已还原开发目录、运行目录改动放回未暂存；请人工比对：`n" + ($mismatch -join "`n"))
     }
 
     Invoke-Git $DevDirPath @('commit', '-m', "运行参数回存 $today") | Out-Null

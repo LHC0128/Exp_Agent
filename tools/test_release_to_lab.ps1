@@ -1074,6 +1074,25 @@ try {
     Assert ((Get-FixtureHead $f.Run) -eq (Get-FixtureHead $f.Dev)) '混合改动：运行目录未更新'
     $Passed += 1; Write-Host '通过：迭代混合改动照旧完整发布'
 
+    # 46 迭代参数回存：开发分支自运行目录版本以来改过另一参数文件 → 只核对搬运的文件，回存后继续发布
+    $TestState.Case = @{}
+    $TestState.HealthDown = $false
+    $TestState.Health = New-HealthObject 'pre-46'
+    $f = New-IterateFixture 'iter-params-drift'
+    Write-FixtureFile (Join-Path $f.Dev 'params\wiring.yaml') "wiring: dev`n"
+    Invoke-FixtureGit $f.Dev @('add', '-A') | Out-Null
+    Invoke-FixtureGit $f.Dev @('commit', '-m', '开发改接线') | Out-Null
+    Write-FixtureFile (Join-Path $f.Run 'params\mapping.yaml') "base: run`n"
+    $r = Invoke-ReleaseCase $f -Options @{ Iterate = $true }
+    Assert-CaseOk $r '参数回存（开发另改接线）'
+    $committed = Invoke-FixtureGit $f.Dev @('show', '--name-only', '--format=', 'HEAD~0')
+    Assert ((Invoke-FixtureGit $f.Dev @('log', '-1', '--format=%s')) -match '^运行参数回存') '参数回存（开发另改接线）：未提交回存'
+    Assert ($committed.Trim() -eq 'params/mapping.yaml') "参数回存（开发另改接线）：回存提交应只含 mapping.yaml：$committed"
+    Assert ((Get-Content -LiteralPath (Join-Path $f.Run 'params\wiring.yaml') -Raw).Trim() -eq 'wiring: dev') '参数回存（开发另改接线）：开发的接线改动丢失'
+    Assert ((Get-Content -LiteralPath (Join-Path $f.Run 'params\mapping.yaml') -Raw).Trim() -eq 'base: run') '参数回存（开发另改接线）：运行目录参数不是回存后版本'
+    Assert ((Get-FixtureHead $f.Run) -eq (Get-FixtureHead $f.Dev)) '参数回存（开发另改接线）：未继续完成发布'
+    $Passed += 1; Write-Host '通过：开发另改参数文件时仍能回存并发布'
+
     Write-Host "全部 $Passed 项发布演练通过；未连接真实 8000、未启动 GUI、未触碰真实运行目录。"
     Remove-Item -LiteralPath $TestRoot -Recurse -Force
 } catch {
