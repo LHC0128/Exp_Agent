@@ -84,6 +84,11 @@
 .wiring-checklist-item:has(input:checked) span { color: var(--muted, #657486); text-decoration: line-through; }
 .wiring-checklist-apply { display: grid; gap: 6px; margin-top: 10px; }
 .wiring-danger { color: #9f3737 !important; }
+.wiring-fragments { margin-bottom: 10px; }
+.wiring-fragment-options { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.wiring-fragment-options small { margin-left: 4px; color: var(--muted, #657486); }
+.wiring-origin { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #eef1f8; color: #4a5a85; font-size: .72rem; }
+.wiring-readonly-list { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-size: .8rem; overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
   .wiring-workspace { grid-template-columns: minmax(0, 1fr); }
   .wiring-setting-row { grid-template-columns: minmax(0, 1fr); }

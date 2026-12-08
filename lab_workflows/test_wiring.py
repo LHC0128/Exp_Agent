@@ -1,4 +1,4 @@
-"""接线清单 v3 的模型、解析、差异与存储回归。"""
+"""接线清单 v4（片段 + 目标）与 v3 兼容读取的模型、解析、差异与存储回归。"""
 
 import hashlib
 from pathlib import Path
@@ -9,7 +9,7 @@ from pydantic import ValidationError
 import yaml
 
 from lab_workflows.wiring import (
-    RevisionConflict, WiringBody, WiringEndpoint, WiringLink, WiringObject, WiringPlan, WiringSetting,
+    RevisionConflict, WiringBody, WiringEndpoint, WiringLink, WiringObject, WiringPlan, WiringSetting, WiringTarget,
     WiringObject, WiringSettingSpec, WiringStorageError, compare_wiring, describe_chain, diff_wiring, read_wiring,
     read_wiring_revision, read_wiring_snapshot, render_checklist, save_wiring,
 )
@@ -56,6 +56,11 @@ def document_data(**overrides) -> dict:
     }
     data.update(overrides)
     return data
+
+
+def v4(data: dict) -> dict:
+    """把 v3 形式的测试数据改成 v4 保存请求：没有片段，目标的连线都算本实验独有。"""
+    return {**data, "schema_version": 4, "fragments": data.get("fragments", {})}
 
 
 class WiringRoot:
@@ -215,7 +220,7 @@ class WiringStorageTests(unittest.TestCase):
         root = WiringRoot(document_data(), profiles=PROFILES)
         try:
             with self.assertRaises(RevisionConflict):
-                save_wiring(root.root, WiringBody(base_revision="stale", **document_data()))
+                save_wiring(root.root, WiringBody(base_revision="stale", **v4(document_data())))
         finally:
             root.close()
 
@@ -225,7 +230,7 @@ class WiringStorageTests(unittest.TestCase):
             before = (root.root / "params" / "wiring.yaml").read_bytes()
             body = document_data(targets={"demo": {"links": [link("信号源", "ch1 / CH1 Output", "线圈", "未知端口")], "settings": []}})
             with self.assertRaises(WiringStorageError):
-                save_wiring(root.root, WiringBody(base_revision=read_wiring_revision(root.root).revision, **body))
+                save_wiring(root.root, WiringBody(base_revision=read_wiring_revision(root.root).revision, **v4(body)))
             self.assertEqual((root.root / "params" / "wiring.yaml").read_bytes(), before)
         finally:
             root.close()
@@ -235,7 +240,7 @@ class WiringStorageTests(unittest.TestCase):
         try:
             revision = read_wiring_revision(root.root).revision
             body = document_data(current={"links": [link("信号源", "CH1 Output", "线圈", "驱动输入")], "settings": []})
-            response = save_wiring(root.root, WiringBody(base_revision=revision, **body))
+            response = save_wiring(root.root, WiringBody(base_revision=revision, **v4(body)))
             self.assertNotEqual(response.revision, revision)
             self.assertEqual(response.issues, [])
             self.assertEqual(response.current.links[0].a.port, "ch1 / CH1 Output")
@@ -252,6 +257,81 @@ class WiringStorageTests(unittest.TestCase):
             self.assertEqual(list(snapshot.targets), ["demo"])
         finally:
             root.close()
+
+
+class WiringFragmentTests(unittest.TestCase):
+    """片段按 use 顺序展开；问题在展开后检查，快照记录展开结果。"""
+
+    CLOCK = link("信号源", "参考时钟 / 10 MHz", "线圈", "驱动输入", label="时钟")
+    DRIVE = link("信号源", "ch1 / CH1 Output", "线圈", "驱动输入", label="驱动")
+
+    def document(self, **overrides) -> dict:
+        data = {
+            "schema_version": 4,
+            "objects": OBJECTS,
+            "fragments": {"时钟": {"links": [self.CLOCK], "settings": [
+                {"device": "信号源", "item": "参考时钟 / 10 MHz", "value": "外部参考时钟"}]}},
+            "current": {"links": [], "settings": []},
+            "targets": {"demo": {"use": ["时钟"], "links": [self.DRIVE], "settings": []}},
+        }
+        data.update(overrides)
+        return data
+
+    def root(self, document: dict) -> WiringRoot:
+        root = WiringRoot(document, profiles=PROFILES)
+        self.addCleanup(root.close)
+        return root
+
+    def test_target_expands_fragments_in_order_then_own_part(self):
+        response = read_wiring(self.root(self.document()).root)
+        self.assertEqual(response.issues, [])
+        self.assertEqual(response.targets["demo"].use, ["时钟"])
+        self.assertEqual([item.label for item in response.targets["demo"].links], ["驱动"])
+        self.assertEqual([item.label for item in response.expanded["demo"].links], ["时钟", "驱动"])
+        self.assertEqual(len(response.expanded["demo"].settings), 1)
+
+    def test_snapshot_records_expanded_targets_in_flat_shape(self):
+        snapshot = read_wiring_snapshot(self.root(self.document()).root)
+        self.assertEqual(snapshot.schema_version, 3)
+        self.assertEqual([item.label for item in snapshot.targets["demo"].links], ["时钟", "驱动"])
+
+    def test_missing_fragment_is_reported_and_blocks_save(self):
+        data = self.document(targets={"demo": {"use": ["时钟", "温控"], "links": [], "settings": []}})
+        root = self.root(self.document())
+        self.assertIn("目标 demo：使用的片段「温控」不存在。", read_wiring(self.root(data).root).issues)
+        with self.assertRaises(WiringStorageError):
+            save_wiring(root.root, WiringBody(base_revision=read_wiring_revision(root.root).revision, **data))
+
+    def test_duplicates_are_checked_after_expansion(self):
+        data = self.document(targets={"demo": {"use": ["时钟"], "links": [self.CLOCK], "settings": []}})
+        issues = read_wiring(self.root(data).root).issues
+        self.assertEqual(len(issues), 1)
+        self.assertTrue(issues[0].startswith("目标 demo（展开）：连线重复"))
+
+    def test_unused_fragment_is_checked_on_its_own(self):
+        data = self.document(fragments={
+            "时钟": {"links": [self.CLOCK], "settings": []},
+            "备用": {"links": [self.DRIVE, self.DRIVE], "settings": []},
+        })
+        issues = read_wiring(self.root(data).root).issues
+        self.assertEqual(len(issues), 1)
+        self.assertTrue(issues[0].startswith("片段 备用：连线重复"))
+
+    def test_v3_file_reads_without_fragments_and_saves_as_v4(self):
+        root = self.root(document_data())
+        before = read_wiring(root.root)
+        self.assertEqual((before.schema_version, before.fragments, before.targets["demo"].use), (4, {}, []))
+        body = WiringBody(base_revision=before.revision, schema_version=4, objects=before.objects,
+                          fragments={}, current=before.current, targets=before.targets)
+        after = save_wiring(root.root, body)
+        written = yaml.safe_load((root.root / "params" / "wiring.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(written["schema_version"], 4)
+        self.assertEqual(list(written["targets"]["demo"]), ["use", "links", "settings"])
+        self.assertEqual(after.expanded, before.expanded)
+
+    def test_target_rejects_repeated_fragment(self):
+        with self.assertRaises(ValidationError):
+            WiringTarget(use=["时钟", "时钟"])
 
 
 class WiringDiffTests(unittest.TestCase):

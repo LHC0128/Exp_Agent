@@ -10984,19 +10984,23 @@ export interface components {
         };
         /**
          * WiringBody
-         * @description 保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。
+         * @description 保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。
          */
         WiringBody: {
             /** Base Revision */
             base_revision: string;
             /** Schema Version */
-            schema_version?: 3 | null;
+            schema_version?: 4 | null;
             /** Objects */
             objects?: components["schemas"]["WiringObject"][];
+            /** Fragments */
+            fragments?: {
+                [key: string]: components["schemas"]["WiringPlan"];
+            };
             current: components["schemas"]["WiringPlan"];
             /** Targets */
             targets?: {
-                [key: string]: components["schemas"]["WiringPlan"];
+                [key: string]: components["schemas"]["WiringTarget"];
             };
         };
         /**
@@ -11122,24 +11126,35 @@ export interface components {
             /** Settings */
             settings?: components["schemas"]["WiringSetting"][];
         };
-        /** WiringResponse */
+        /**
+         * WiringResponse
+         * @description 清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。
+         */
         WiringResponse: {
             /**
              * Schema Version
              * @constant
              */
-            schema_version: 3;
+            schema_version: 4;
             /** Objects */
             objects?: components["schemas"]["WiringObject"][];
+            /** Fragments */
+            fragments?: {
+                [key: string]: components["schemas"]["WiringPlan"];
+            };
             current: components["schemas"]["WiringPlan"];
             /** Targets */
             targets?: {
-                [key: string]: components["schemas"]["WiringPlan"];
+                [key: string]: components["schemas"]["WiringTarget"];
             };
             /** Revision */
             revision: string;
             /** Issues */
             issues?: string[];
+            /** Expanded */
+            expanded?: {
+                [key: string]: components["schemas"]["WiringPlan"];
+            };
         };
         /** WiringRevision */
         WiringRevision: {
@@ -11178,6 +11193,18 @@ export interface components {
             name: string;
             /** Options */
             options: string[];
+        };
+        /**
+         * WiringTarget
+         * @description 实验目标：按顺序使用的片段，加本实验独有的连线与设置。
+         */
+        WiringTarget: {
+            /** Use */
+            use?: string[];
+            /** Links */
+            links?: components["schemas"]["WiringLink"][];
+            /** Settings */
+            settings?: components["schemas"]["WiringSetting"][];
         };
         /** WorkflowRunItem */
         WorkflowRunItem: {

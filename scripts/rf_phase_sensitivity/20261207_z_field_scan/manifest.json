@@ -1,0 +1,317 @@
+{
+  "experiment": "rf-phase-sensitivity",
+  "vpp_mv": 150,
+  "x_mv": 0,
+  "y_mv": 105,
+  "pm_frequencies": "[10,103,203]",
+  "pm_tone_duration_s": "1.2",
+  "runs": [
+    {
+      "current_ma": -0.068,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m068",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_085826_zf_m068",
+      "elapsed_s": 336.1,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_085826_zf_m068\"\n}\n\n已建立会话 bdd71a29500e4dfe94fde8a741b547e7（任务 183042051d254798970facb37f1ac43c）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[183042051d254798970facb37f1ac43c] running waiting 95.0% 命令已完成\n[183042051d254798970facb37f1ac43c] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 6.0121468426315205,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": -0.058,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m058",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_090407_zf_m058",
+      "elapsed_s": 341.5,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_090407_zf_m058\"\n}\n\n已建立会话 0250a870a7a947dabf70ae387be575d2（任务 e7badc4b08374d96b423353d712a4ce9）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[e7badc4b08374d96b423353d712a4ce9] running waiting 95.0% 命令已完成\n[e7badc4b08374d96b423353d712a4ce9] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 9.52914931723082,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": -0.048,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m048",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_090956_zf_m048",
+      "elapsed_s": 339.6,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_090956_zf_m048\"\n}\n\n已建立会话 eeff1b6ffe4c4497bcd388f5576ee7a7（任务 0725e86e85174cd1bac7574d4aff9509）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[0725e86e85174cd1bac7574d4aff9509] running waiting 95.0% 命令已完成\n[0725e86e85174cd1bac7574d4aff9509] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 17.997670605068986,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": -0.038,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m038",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_091542_zf_m038",
+      "elapsed_s": 339.6,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_091542_zf_m038\"\n}\n\n已建立会话 4b2b37901dcc4e6ca4a1e1b688cff1f3（任务 08b5df804c99477b881ecbcd2f7a9f6e）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[08b5df804c99477b881ecbcd2f7a9f6e] running waiting 95.0% 命令已完成\n[08b5df804c99477b881ecbcd2f7a9f6e] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 48.202832238051485,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": -0.028,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m028",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_092127_zf_m028",
+      "elapsed_s": 343.5,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_092127_zf_m028\"\n}\n\n已建立会话 712d6486fbbd42848551361a4c70f6ea（任务 bef8c2cb155349d3b6fa02fb970256af）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[bef8c2cb155349d3b6fa02fb970256af] running waiting 95.0% 命令已完成\n[bef8c2cb155349d3b6fa02fb970256af] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": 59.41020670861831,
+        "floor_se": 1.0340945130440398,
+        "k0_mv_per_rad": 161.49401090744323,
+        "h0_over_k0": 0.9963462108465818,
+        "chi2_red": 7.254234408217523,
+        "quality": true,
+        "bands": {
+          "3_50_hz": 99.77985761405219,
+          "10_100_hz": 66.8063442257445,
+          "3_203_hz": 69.3241716635956,
+          "100_203_hz": 69.59516458812865
+        }
+      }
+    },
+    {
+      "current_ma": -0.018,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m018",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_092716_zf_m018",
+      "elapsed_s": 337.4,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_092716_zf_m018\"\n}\n\n已建立会话 e4b156bb1df3418998335a63824a9ca7（任务 55d55171950c411cab7f9c10b7cf0346）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[55d55171950c411cab7f9c10b7cf0346] running waiting 95.0% 命令已完成\n[55d55171950c411cab7f9c10b7cf0346] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 56.41747662807869,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": -0.008,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m008",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_093300_zf_m008",
+      "elapsed_s": 335.4,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_093300_zf_m008\"\n}\n\n已建立会话 04f2366c2ff541b9a076ebb9cde70d1c（任务 458ea38fa1a848278df9e663451eb793）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[458ea38fa1a848278df9e663451eb793] running waiting 95.0% 命令已完成\n[458ea38fa1a848278df9e663451eb793] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 16.085006455384576,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": 0.002,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_p002",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_093841_zf_p002",
+      "elapsed_s": 335.4,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_093841_zf_p002\"\n}\n\n已建立会话 bf78048487cc4c80b589326c6cd3847a（任务 624931bbc8ff440bbadebf7893edad85）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[624931bbc8ff440bbadebf7893edad85] running waiting 95.0% 命令已完成\n[624931bbc8ff440bbadebf7893edad85] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 7.344983323795067,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    },
+    {
+      "current_ma": 0.012,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_p012",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_094423_zf_p012",
+      "elapsed_s": 361.6,
+      "status": "completed",
+      "message": "任务完成",
+      "safety_shutdown_completed": true,
+      "run_status": "completed",
+      "raw_tail": "action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_094423_zf_p012\"\n}\n\n已建立会话 d8762749a3ab4a30a82df5c8d89529ce（任务 c232b8c8eb73481ba538431d201f6349）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[c232b8c8eb73481ba538431d201f6349] running waiting 95.0% 命令已完成\n[c232b8c8eb73481ba538431d201f6349] completed complete 100% 任务完成\n",
+      "attempts": 1,
+      "analysis": {
+        "exit_code": 0,
+        "summary_written": true
+      },
+      "metrics": {
+        "floor_urad": NaN,
+        "floor_se": NaN,
+        "k0_mv_per_rad": 3.932742852472749,
+        "h0_over_k0": NaN,
+        "chi2_red": NaN,
+        "quality": true,
+        "bands": {
+          "3_50_hz": NaN,
+          "10_100_hz": NaN,
+          "3_203_hz": NaN,
+          "100_203_hz": NaN
+        }
+      }
+    }
+  ],
+  "started_at": "2026-12-07 08:58:22"
+}

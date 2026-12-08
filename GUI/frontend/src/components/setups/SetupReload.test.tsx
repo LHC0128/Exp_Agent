@@ -16,7 +16,8 @@ let registry: SetupRegistry;
 const response = (data: unknown) => new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
 const requests: Array<{ path: string; method: string; body?: unknown }> = [];
 const wiringDocument = (): WiringResponse => ({
-  schema_version: 3,
+  schema_version: 4,
+  fragments: {},
   revision: "wiring-r1",
   objects: [],
   current: {
@@ -54,7 +55,7 @@ beforeEach(() => {
     if (path === "/api/wiring" && method === "GET") return response(wiringDocument());
     if (path === "/api/wiring" && method === "PUT") {
       const sent = body as WiringBody;
-      return response({ ...wiringDocument(), objects: sent.objects, current: sent.current, targets: sent.targets, revision: "wiring-r2" });
+      return response({ ...wiringDocument(), objects: sent.objects, current: sent.current, fragments: sent.fragments, targets: sent.targets, revision: "wiring-r2" });
     }
     if (path === "/api/device-library") return response({ schema_version: 1, revision: "library", network_resources: [], devices: {} });
     if (path === "/api/physical-mappings") return response({ schema_version: 2, revision: "mapping", mapping: {}, constraints: { colocation_groups: {}, shared_channel_groups: {} }, setup_id: registry.active, setup_label: registry.setups.find(setup => setup.id === registry.active)!.label });
@@ -108,7 +109,7 @@ it("装置切换保留接线草稿并可继续保存，保存体不含装置身�
   await screen.findByText("接线清单已保存。");
   expect(wiringWrites()).toHaveLength(1);
   const body = wiringWrites()[0].body as WiringBody;
-  expect(Object.keys(body).sort()).toEqual(["base_revision", "current", "objects", "schema_version", "targets"]);
+  expect(Object.keys(body).sort()).toEqual(["base_revision", "current", "fragments", "objects", "schema_version", "targets"]);
   expect(body.base_revision).toBe("wiring-r1");
   expect(body.current.links).toEqual([]);
 });

@@ -32,10 +32,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.experiment_id is None:
         print(f"已有目标：{'、'.join(sorted(document.targets)) or '无'}")
         return 0
-    target = document.targets.get(args.experiment_id)
+    target = document.expanded.get(args.experiment_id)
     if target is None:
         print(f"实验 {args.experiment_id} 没有目标接线。已有目标：{'、'.join(sorted(document.targets)) or '无'}", file=sys.stderr)
         return 1
+    use = document.targets[args.experiment_id].use
+    print(f"使用片段：{'、'.join(use) if use else '无'}")
     print(describe_chain(target, title=args.experiment_id))
     if args.diff:
         print()

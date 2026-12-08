@@ -37,10 +37,11 @@ def link(device_a: str, port_a: str, device_b: str, port_b: str, **extra) -> dic
 
 def document(**overrides) -> dict:
     data = {
-        "schema_version": 3,
+        "schema_version": 4,
         "objects": OBJECTS,
+        "fragments": {},
         "current": {"links": [link("信号源", "ch1 / CH1 Output", "线圈", "驱动输入", label="驱动")], "settings": []},
-        "targets": {"demo": {"links": [link("信号源", "CH1 Output", "线圈", "驱动输入")], "settings": []}},
+        "targets": {"demo": {"use": [], "links": [link("信号源", "CH1 Output", "线圈", "驱动输入")], "settings": []}},
     }
     data.update(overrides)
     return data
@@ -87,8 +88,10 @@ class WiringAPITests(unittest.TestCase):
         response = self.client.get("/api/wiring")
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
-        self.assertEqual(set(body), {"schema_version", "revision", "objects", "current", "targets", "issues"})
-        self.assertEqual(body["schema_version"], 3)
+        self.assertEqual(set(body), {
+            "schema_version", "revision", "objects", "fragments", "current", "targets", "issues", "expanded",
+        })
+        self.assertEqual(body["schema_version"], 4)
         self.assertEqual(body["current"], {"links": [], "settings": []})
         self.assertEqual(body["targets"], {})
         diff = self.client.post("/api/wiring/diff", json={
@@ -164,6 +167,19 @@ class WiringAPITests(unittest.TestCase):
         self.assertEqual(body["diff"]["add"], [])
         self.assertEqual(body["diff"]["remove"], [])
         self.assertEqual(body["checklist"], {"groups": []})
+
+    def test_experiment_diff_compares_expanded_target(self):
+        fragment = {"links": [link("信号源", "ch1 / CH1 Output", "线圈", "驱动输入")], "settings": []}
+        self.write_params(document(
+            fragments={"驱动": fragment}, current={"links": [], "settings": []},
+            targets={"demo": {"use": ["驱动"], "links": [], "settings": []}},
+        ))
+        with patch.object(main, "get_experiment", lambda experiment_id: SimpleNamespace(
+            id=experiment_id, wiring_target="demo",
+        )):
+            body = self.client.get("/api/experiments/demo/wiring-diff").json()
+        self.assertTrue(body["available"])
+        self.assertEqual([item["b"]["device"] for item in body["diff"]["add"]], ["线圈"])
 
     def test_experiment_diff_carries_checklist_grouped_by_instrument(self):
         self.write_params(document(current={"links": [], "settings": []}))

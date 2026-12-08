@@ -32,7 +32,7 @@ from lab_workflows.device_ports import (
 )
 from lab_workflows.wiring import (
     WiringComparison,
-    WiringDocument,
+    WiringFlatDocument,
     WiringObject,
     WiringPlan,
     WiringRevision,
@@ -1199,7 +1199,7 @@ def experiment_wiring_diff(experiment_id: str) -> ExperimentWiringDiff:
         document = read_wiring(ROOT)
     except WiringStorageError as exc:
         return ExperimentWiringDiff(target_id=target_id, available=False, reason=str(exc))
-    target = document.targets.get(target_id)
+    target = document.expanded.get(target_id)
     if target is None:
         return ExperimentWiringDiff(
             target_id=target_id, available=False, reason=f"接线清单中没有目标 {target_id}",
@@ -1537,7 +1537,7 @@ _RUN_WIRING_NOTE = "运行记录中的接线快照，不代表当时硬件实际
 _OLD_RUN_WIRING_REASON = "该运行早于接线快照记录，未保存当时的接线图"
 
 
-def _recorded_wiring(config: dict[str, Any]) -> tuple[WiringDocument | None, str | None]:
+def _recorded_wiring(config: dict[str, Any]) -> tuple[WiringFlatDocument | None, str | None]:
     """只解析运行配置中的记录快照；缺失、失败与损坏分别说明原因。"""
     if "wiring_snapshot" not in config:
         return None, _OLD_RUN_WIRING_REASON
@@ -1551,7 +1551,7 @@ def _recorded_wiring(config: dict[str, Any]) -> tuple[WiringDocument | None, str
             raise ValueError("接线快照必须是映射")
         if stored.get("schema_version") != 3:
             return None, f"该运行记录的是旧版接线图（schema_version {stored.get('schema_version')!r}），新版不再解析"
-        return WiringDocument.model_validate(stored), None
+        return WiringFlatDocument.model_validate(stored), None
     except (ValidationError, ValueError, TypeError) as exc:
         return None, f"运行记录中的接线快照无法解析：{exc}"
 

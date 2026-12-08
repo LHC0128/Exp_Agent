@@ -28082,7 +28082,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "const": 3
+                "const": 4
               },
               {
                 "type": "null"
@@ -28097,13 +28097,25 @@
             "type": "array",
             "title": "Objects"
           },
+          "fragments": {
+            "patternProperties": {
+              "\\S": {
+                "$ref": "#/components/schemas/WiringPlan"
+              }
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Fragments"
+          },
           "current": {
             "$ref": "#/components/schemas/WiringPlan"
           },
           "targets": {
             "patternProperties": {
               "\\S": {
-                "$ref": "#/components/schemas/WiringPlan"
+                "$ref": "#/components/schemas/WiringTarget"
               }
             },
             "propertyNames": {
@@ -28120,7 +28132,7 @@
           "current"
         ],
         "title": "WiringBody",
-        "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。"
+        "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。"
       },
       "WiringChecklist": {
         "properties": {
@@ -28448,7 +28460,7 @@
         "properties": {
           "schema_version": {
             "type": "integer",
-            "const": 3,
+            "const": 4,
             "title": "Schema Version"
           },
           "objects": {
@@ -28458,13 +28470,25 @@
             "type": "array",
             "title": "Objects"
           },
+          "fragments": {
+            "patternProperties": {
+              "\\S": {
+                "$ref": "#/components/schemas/WiringPlan"
+              }
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Fragments"
+          },
           "current": {
             "$ref": "#/components/schemas/WiringPlan"
           },
           "targets": {
             "patternProperties": {
               "\\S": {
-                "$ref": "#/components/schemas/WiringPlan"
+                "$ref": "#/components/schemas/WiringTarget"
               }
             },
             "propertyNames": {
@@ -28485,6 +28509,18 @@
             },
             "type": "array",
             "title": "Issues"
+          },
+          "expanded": {
+            "patternProperties": {
+              "\\S": {
+                "$ref": "#/components/schemas/WiringPlan"
+              }
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Expanded"
           }
         },
         "additionalProperties": false,
@@ -28494,7 +28530,8 @@
           "current",
           "revision"
         ],
-        "title": "WiringResponse"
+        "title": "WiringResponse",
+        "description": "清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。"
       },
       "WiringRevision": {
         "properties": {
@@ -28617,6 +28654,37 @@
         ],
         "title": "WiringSettingSpec",
         "description": "未建档器件上需要人工设置的项目及其可选值。"
+      },
+      "WiringTarget": {
+        "properties": {
+          "use": {
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "title": "Use"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/WiringSetting"
+            },
+            "type": "array",
+            "title": "Settings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WiringTarget",
+        "description": "实验目标：按顺序使用的片段，加本实验独有的连线与设置。"
       },
       "WorkflowRunItem": {
         "properties": {

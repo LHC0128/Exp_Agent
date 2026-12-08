@@ -29,7 +29,8 @@ const objects = [{ name: "测试线圈", ports: ["驱动输入"], settings: [] }
 const link = (a: [string, string], b: [string, string], extra: Partial<WiringLink> = {}): WiringLink =>
   ({ a: { device: a[0], port: a[1] }, b: { device: b[0], port: b[1] }, kind: "cable", label: "", ...extra });
 const storedDocument = (): WiringResponse => ({
-  schema_version: 3,
+  schema_version: 4,
+  fragments: {},
   revision: "wiring-r1",
   objects,
   current: { links: [link(["测试信号源", "ch1 / CH1 Output"], ["测试线圈", "驱动输入"], { label: "驱动" })], settings: [] },
@@ -113,7 +114,7 @@ beforeEach(() => {
     if (path === "/api/wiring" && method === "GET") return response(stored);
     if (path === "/api/wiring" && method === "PUT") {
       const sent = body as WiringBody;
-      stored = { ...stored, revision: "wiring-r2", objects: sent.objects, current: sent.current, targets: sent.targets, issues: [] };
+      stored = { ...stored, revision: "wiring-r2", objects: sent.objects, current: sent.current, fragments: sent.fragments, targets: sent.targets, issues: [] };
       return response(stored);
     }
     if (path === `/api/experiments/${RF}/wiring-diff` && method === "GET") {
@@ -234,6 +235,20 @@ it("取消确认时不写入当前接线", async () => {
   fireEvent.click(within(panel).getByRole("button", { name: "把已勾选的 1 项写入当前接线" }));
   expect(window.confirm).toHaveBeenCalled();
   expect(puts()).toEqual([]);
+});
+
+it("实验 Tab 可勾选使用的片段，草稿差异按展开后的目标比较", async () => {
+  const clock = link(["测试信号源", "参考时钟 / 10 MHz"], ["测试线圈", "驱动输入"], { label: "时钟" });
+  stored = { ...storedDocument(), fragments: { 时钟: { links: [clock], settings: [] } } };
+  await renderEditor();
+  await readyCanvas();
+  const panel = screen.getByRole("group", { name: "使用的片段" });
+  expect(within(panel).getByRole("link", { name: "全局接线清单" })).toHaveAttribute("href", "/instruments/wiring");
+  fireEvent.click(within(panel).getByRole("checkbox", { name: /时钟/ }));
+  await waitFor(() => expect(canvasLink("测试信号源 / 参考时钟 / 10 MHz ↔ 测试线圈 / 驱动输入 · 时钟")).toBeInTheDocument());
+  await waitFor(() => expect(diffs().length).toBeGreaterThan(0));
+  const sent = diffs().at(-1)!.body as { target: WiringPlan };
+  expect(sent.target.links?.map(item => item.label)).toEqual(["时钟", "探测"]);
 });
 
 it("实验未声明目标接线时如实说明原因，不显示画布", async () => {

@@ -1,0 +1,27 @@
+{
+  "experiment": "rf-phase-sensitivity",
+  "vpp_mv": 150,
+  "x_mv": 0,
+  "y_mv": 105,
+  "pm_frequencies": "[10,103,203]",
+  "pm_tone_duration_s": "1.2",
+  "runs": [
+    {
+      "current_ma": -0.036,
+      "vpp_mv": 150,
+      "x_mv": 0,
+      "y_mv": 105,
+      "tag": "zf_m036",
+      "exit_code": 1,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1207_100206_zf_m036",
+      "elapsed_s": 26.9,
+      "status": "failed",
+      "message": "模块 lab_workflows.experiment_modules.rf_phase_sensitivity.session 异常结束，退出码 1",
+      "safety_shutdown_completed": true,
+      "run_status": "failed",
+      "raw_tail": "  \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1207_100206_zf_m036\"\n}\n\n已建立会话 0399c769316847d0a4bf7973c8e656ee（任务 affde1693043414195932d55f29f7a30）\n运行步骤：A01、A02、A03、A04、A05、A06\n[affde1693043414195932d55f29f7a30] failed running 100.0% 模块 lab_workflows.experiment_modules.rf_phase_sensitivity.session 异常结束，退出码 1\n",
+      "attempts": 3
+    }
+  ],
+  "started_at": "2026-12-07 09:58:07"
+}

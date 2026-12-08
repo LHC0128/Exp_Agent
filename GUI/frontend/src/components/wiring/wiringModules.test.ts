@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { buildCatalog, portDirection, portLabel, resolvePort, settingItems, settingOptions } from "./wiringCatalog";
 import { describeChain } from "./wiringChain";
 import { applyChecklistItems, checklistItems, loadTicked, saveTicked } from "./wiringChecklist";
+import { expandTarget, fragmentUsers, toggleFragment } from "./wiringFragments";
 import { MAX_PER_ROW, channelOf, layoutPlan, toneOf } from "./wiringLayout";
 import {
-  emptyPlan, linkKey, linkText, normalizeDraft, normalizePlan, optionalText,
+  emptyPlan, emptyTarget, linkKey, linkText, normalizeDraft, normalizePlan, optionalText,
   type DevicePortProfile, type Link, type PhysicalPort, type WiringObject,
 } from "./wiringTypes";
 
@@ -373,9 +374,35 @@ describe("链路文本与模型工具", () => {
   it("草稿与已保存清单按同一结构比较", () => {
     const draft = normalizeDraft({
       current: { links: [], settings: [] },
+      fragments: { 时钟: { links: [], settings: [] } },
       targets: { demo: { links: [], settings: [] } },
     });
-    expect(draft).toEqual({ current: emptyPlan(), targets: { demo: emptyPlan() } });
+    expect(draft).toEqual({ current: emptyPlan(), fragments: { 时钟: emptyPlan() }, targets: { demo: emptyTarget() } });
+  });
+});
+
+describe("片段", () => {
+  const clock = link(["信号源", "参考时钟 / 10 MHz"], ["时钟源", "10 MHz 输出"], { label: "时钟" });
+  const drive = link(["信号源", "ch1 / CH1 Output"], ["线圈", "驱动输入"], { label: "驱动" });
+  const pump = link(["光功率", "ch1 / CH1 Output"], ["Noise Eater", "功率设定输入"]);
+  const fragments = {
+    时钟: { links: [clock], settings: [{ device: "信号源", item: "参考时钟 / 10 MHz", value: "外部参考时钟" }] },
+    光功率: { links: [pump], settings: [] },
+  };
+
+  it("按 use 顺序展开片段，独有部分在后并记录来源", () => {
+    const expanded = expandTarget(fragments, { use: ["光功率", "时钟", "已删除"], links: [drive], settings: [] });
+    expect(expanded.plan.links).toEqual([pump, clock, drive]);
+    expect(expanded.linkOrigins).toEqual(["光功率", "时钟", null]);
+    expect(expanded.settingOrigins).toEqual(["时钟"]);
+    expect([expanded.ownLinkOffset, expanded.ownSettingOffset]).toEqual([2, 1]);
+  });
+
+  it("勾选片段时 use 跟随片段顺序，不存在的片段名保留给服务端报告", () => {
+    const target = { use: ["光功率", "已删除"], links: [], settings: [] };
+    expect(toggleFragment(fragments, target, "时钟", true).use).toEqual(["时钟", "光功率", "已删除"]);
+    expect(toggleFragment(fragments, target, "光功率", false).use).toEqual(["已删除"]);
+    expect(fragmentUsers({ a: target, b: { use: ["时钟"], links: [], settings: [] } }, "光功率")).toEqual(["a"]);
   });
 });
 

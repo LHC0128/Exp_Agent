@@ -1,7 +1,9 @@
-"""实验接线清单：手工维护的当前接线、各实验目标接线，以及两者的差异与链路文本。
+"""实验接线清单：手工维护的当前接线、具名片段与各实验目标接线，以及差异与链路文本。
 
 接线只记录「哪两个具名端口相连」和「哪些具名设置取什么值」。器件端口来自
 ``params/device_ports.yaml`` 的端口档案；未建档的器件在 ``objects`` 里声明一次。
+片段是可复用的一组连线与设置（一个子系统），实验目标按顺序使用若干片段，再加本实验
+独有的连线与设置；展开后与当前接线比较。v3 文件按无片段读取，保存时写为 v4。
 本模块不连接仪器，记录也不代表硬件实际状态。
 """
 
@@ -128,26 +130,57 @@ class WiringPlan(_WiringModel):
     settings: list[WiringSetting] = Field(default_factory=list)
 
 
-class WiringDocument(_WiringModel):
+class WiringTarget(_WiringModel):
+    """实验目标：按顺序使用的片段，加本实验独有的连线与设置。"""
+
+    use: list[NonEmptyString] = Field(default_factory=list)
+    links: list[WiringLink] = Field(default_factory=list)
+    settings: list[WiringSetting] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_use(self) -> WiringTarget:
+        if len(self.use) != len(set(self.use)):
+            raise ValueError("同一目标不得重复使用片段")
+        return self
+
+    def own(self) -> WiringPlan:
+        return WiringPlan(links=self.links, settings=self.settings)
+
+
+class WiringFlatDocument(_WiringModel):
+    """扁平接线：v3 文件与运行快照的结构，每个目标直接列出全部连线与设置。"""
+
     schema_version: Literal[3]
     objects: list[WiringObject] = Field(default_factory=list)
     current: WiringPlan
     targets: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
 
 
+class WiringDocument(_WiringModel):
+    schema_version: Literal[4]
+    objects: list[WiringObject] = Field(default_factory=list)
+    fragments: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
+    current: WiringPlan
+    targets: dict[NonEmptyString, WiringTarget] = Field(default_factory=dict)
+
+
 class WiringBody(_WiringModel):
-    """保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。"""
+    """保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。"""
 
     base_revision: NonEmptyString
-    schema_version: Literal[3] | None = None
+    schema_version: Literal[4] | None = None
     objects: list[WiringObject] = Field(default_factory=list)
+    fragments: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
     current: WiringPlan
-    targets: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
+    targets: dict[NonEmptyString, WiringTarget] = Field(default_factory=dict)
 
 
 class WiringResponse(WiringDocument):
+    """清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。"""
+
     revision: NonEmptyString
     issues: list[str] = Field(default_factory=list)
+    expanded: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
 
 
 class WiringRevision(_WiringModel):
@@ -155,7 +188,7 @@ class WiringRevision(_WiringModel):
 
 
 class WiringSnapshot(_WiringModel):
-    """运行记录用的只读接线快照；清单与修订来自同一次加锁读取。"""
+    """运行记录用的只读接线快照：目标为展开后的扁平接线，结构与 v3 相同；清单与修订来自同一次加锁读取。"""
 
     schema_version: Literal[3] = 3
     revision: NonEmptyString
@@ -333,27 +366,32 @@ def _resolve_setting(
     return setting
 
 
-def _canonical_plan(
+def _duplicate_issues(plan: WiringPlan, where: str) -> list[str]:
+    issues: list[str] = []
+    seen: set[tuple[str, frozenset[tuple[str, str]]]] = set()
+    for link in plan.links:
+        if link.key() in seen:
+            issues.append(f"{where}：连线重复：{link.text()}。")
+        seen.add(link.key())
+    seen_settings: set[tuple[str, str]] = set()
+    for setting in plan.settings:
+        key = (setting.device, setting.item)
+        if key in seen_settings:
+            issues.append(f"{where}：设置重复：{setting.device} / {setting.item}。")
+        seen_settings.add(key)
+    return issues
+
+
+def _resolve_plan(
     plan: WiringPlan, catalog: Mapping[str, _CatalogDevice], where: str,
 ) -> tuple[WiringPlan, list[str]]:
-    """把端口与设置项改写成规范写法，并报告无法解析或自相矛盾的条目。"""
+    """把端口与设置项改写成规范写法，并报告无法解析的条目；不检查重复。"""
     issues: list[str] = []
     links = [link.model_copy(update={
         "a": _resolve_endpoint(link.a, catalog, where, issues),
         "b": _resolve_endpoint(link.b, catalog, where, issues),
     }) for link in plan.links]
-    seen: dict[tuple[str, frozenset[tuple[str, str]]], WiringLink] = {}
-    for link in links:
-        previous = seen.setdefault(link.key(), link)
-        if previous is not link:
-            issues.append(f"{where}：连线重复：{link.text()}。")
     settings = [_resolve_setting(setting, catalog, where, issues) for setting in plan.settings]
-    seen_settings: dict[tuple[str, str], WiringSetting] = {}
-    for setting in settings:
-        key = (setting.device, setting.item)
-        previous = seen_settings.setdefault(key, setting)
-        if previous is not setting:
-            issues.append(f"{where}：设置重复：{setting.device} / {setting.item}。")
     try:
         return WiringPlan(links=links, settings=settings), issues
     except ValidationError as exc:
@@ -361,15 +399,36 @@ def _canonical_plan(
         return plan, issues
 
 
+def _expand(fragments: Mapping[str, WiringPlan], target: WiringTarget) -> WiringPlan:
+    """按 use 顺序拼接片段，再接本实验独有的部分；缺失的片段跳过（由调用方报告）。"""
+    parts = [fragments[name] for name in target.use if name in fragments]
+    return WiringPlan(
+        links=[link for part in parts for link in part.links] + list(target.links),
+        settings=[setting for part in parts for setting in part.settings] + list(target.settings),
+    )
+
+
+def _from_flat(document: WiringFlatDocument) -> WiringDocument:
+    """v3 扁平清单按无片段的 v4 读取；每个目标的连线与设置都算本实验独有。"""
+    return WiringDocument(
+        schema_version=4, objects=document.objects, current=document.current,
+        targets={key: WiringTarget(links=plan.links, settings=plan.settings) for key, plan in document.targets.items()},
+    )
+
+
 def _read_document(path: Path) -> tuple[WiringDocument, str]:
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
-        return WiringDocument(schema_version=3, current=WiringPlan()), hashlib.sha256(b"").hexdigest()
+        return WiringDocument(schema_version=4, current=WiringPlan()), hashlib.sha256(b"").hexdigest()
     except OSError as exc:
         raise WiringStorageError(f"接线清单读取失败：{exc}") from exc
     try:
-        document = WiringDocument.model_validate(yaml.safe_load(raw.decode("utf-8")))
+        data = yaml.safe_load(raw.decode("utf-8"))
+        if isinstance(data, dict) and data.get("schema_version") == 3:
+            document = _from_flat(WiringFlatDocument.model_validate(data))
+        else:
+            document = WiringDocument.model_validate(data)
     except (UnicodeError, yaml.YAMLError, ValidationError, AttributeError, TypeError) as exc:
         raise WiringStorageError(f"接线清单损坏或结构非法：{exc}") from exc
     return document, hashlib.sha256(raw).hexdigest()
@@ -386,15 +445,41 @@ def _catalog(root: Path, objects: list[WiringObject]) -> tuple[dict[str, _Catalo
 
 def _resolve_document(
     document: WiringDocument, root: Path,
-) -> tuple[WiringDocument, list[str]]:
+) -> tuple[WiringDocument, dict[str, WiringPlan], list[str]]:
+    """规范化各部分并展开全部目标；重复只在展开后的目标与未被使用的片段里检查一次。"""
     catalog, issues = _catalog(root, document.objects)
-    current, current_issues = _canonical_plan(document.current, catalog, "当前接线")
-    targets: dict[str, WiringPlan] = {}
-    for key, plan in document.targets.items():
-        targets[key], found = _canonical_plan(plan, catalog, f"目标 {key}")
+    current, current_issues = _resolve_plan(document.current, catalog, "当前接线")
+    current_issues.extend(_duplicate_issues(current, "当前接线"))
+    fragments: dict[str, WiringPlan] = {}
+    for name, plan in document.fragments.items():
+        fragments[name], found = _resolve_plan(plan, catalog, f"片段 {name}")
         issues.extend(found)
-    resolved = WiringDocument(schema_version=3, objects=document.objects, current=current, targets=targets)
-    return resolved, [*issues, *current_issues]
+    used = {name for target in document.targets.values() for name in target.use}
+    for name, plan in fragments.items():
+        if name not in used:
+            issues.extend(_duplicate_issues(plan, f"片段 {name}"))
+    targets: dict[str, WiringTarget] = {}
+    expanded: dict[str, WiringPlan] = {}
+    for key, target in document.targets.items():
+        own, found = _resolve_plan(target.own(), catalog, f"目标 {key}")
+        issues.extend(found)
+        issues.extend(f"目标 {key}：使用的片段「{name}」不存在。" for name in target.use if name not in fragments)
+        targets[key] = WiringTarget(use=target.use, links=own.links, settings=own.settings)
+        expanded[key] = _expand(fragments, targets[key])
+        issues.extend(_duplicate_issues(expanded[key], f"目标 {key}（展开）"))
+    resolved = WiringDocument(
+        schema_version=4, objects=document.objects, fragments=fragments, current=current, targets=targets,
+    )
+    return resolved, expanded, [*issues, *current_issues]
+
+
+def _response(
+    document: WiringDocument, expanded: dict[str, WiringPlan], *, revision: str, issues: list[str],
+) -> WiringResponse:
+    return WiringResponse(
+        schema_version=4, objects=document.objects, fragments=document.fragments, current=document.current,
+        targets=document.targets, revision=revision, issues=issues, expanded=expanded,
+    )
 
 
 def read_wiring(root: str | Path) -> WiringResponse:
@@ -402,11 +487,8 @@ def read_wiring(root: str | Path) -> WiringResponse:
     root = Path(root)
     with _WIRING_LOCK:
         document, revision = _read_document(root / "params" / "wiring.yaml")
-        resolved, issues = _resolve_document(document, root)
-        return WiringResponse(
-            schema_version=3, revision=revision, objects=resolved.objects,
-            current=resolved.current, targets=resolved.targets, issues=issues,
-        )
+        resolved, expanded, issues = _resolve_document(document, root)
+        return _response(resolved, expanded, revision=revision, issues=issues)
 
 
 def read_wiring_revision(root: str | Path) -> WiringRevision:
@@ -420,10 +502,8 @@ def read_wiring_snapshot(root: str | Path) -> WiringSnapshot:
     root = Path(root)
     with _WIRING_LOCK:
         document, revision = _read_document(root / "params" / "wiring.yaml")
-        resolved, _ = _resolve_document(document, root)
-        return WiringSnapshot(
-            revision=revision, objects=resolved.objects, current=resolved.current, targets=resolved.targets,
-        )
+        resolved, expanded, _ = _resolve_document(document, root)
+        return WiringSnapshot(revision=revision, objects=resolved.objects, current=resolved.current, targets=expanded)
 
 
 def _write_document(path: Path, document: WiringDocument, expected_revision: str) -> bytes:
@@ -461,16 +541,14 @@ def save_wiring(root: str | Path, body: WiringBody | Mapping[str, object]) -> Wi
         if revision != request.base_revision:
             raise RevisionConflict("接线清单已被其他编辑更新，请重新加载后保存")
         requested = WiringDocument(
-            schema_version=3, objects=request.objects, current=request.current, targets=request.targets,
+            schema_version=4, objects=request.objects, fragments=request.fragments,
+            current=request.current, targets=request.targets,
         )
-        resolved, issues = _resolve_document(requested, root)
+        resolved, expanded, issues = _resolve_document(requested, root)
         if issues:
             raise WiringStorageError("接线清单存在未解决的问题，未保存：" + "；".join(issues))
         content = _write_document(path, resolved, revision)
-        return WiringResponse(
-            schema_version=3, revision=hashlib.sha256(content).hexdigest(), objects=resolved.objects,
-            current=resolved.current, targets=resolved.targets, issues=[],
-        )
+        return _response(resolved, expanded, revision=hashlib.sha256(content).hexdigest(), issues=[])
 
 
 def diff_wiring(current: WiringPlan, target: WiringPlan) -> WiringDiff:

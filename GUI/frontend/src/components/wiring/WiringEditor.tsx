@@ -11,16 +11,18 @@ import { WiringSettingsPanel } from "./WiringSettingsPanel";
 import { buildCatalog, portDirection, resolvePort, settingItems, settingOptions } from "./wiringCatalog";
 import { describeChain } from "./wiringChain";
 import { applyChecklistItems, checklistItems, loadTicked, saveTicked } from "./wiringChecklist";
+import { expandTarget, fragmentUsers, toggleFragment } from "./wiringFragments";
+import { WiringFragmentsPanel } from "./WiringFragmentsPanel";
 import { layoutPlan } from "./wiringLayout";
 import {
-  emptyPlan, linkKey, linkText, normalizeDraft, optionalText, sameEndpoint,
+  emptyPlan, emptyTarget, linkKey, linkText, normalizeDraft, optionalText, sameEndpoint, settingText,
   type DevicePortsResponse, type Draft, type ExperimentWiringDiff, type Link, type LinkKind, type Plan,
   type WiringBody, type WiringComparison, type WiringEndpoint, type WiringObject, type WiringResponse, type WiringSetting,
 } from "./wiringTypes";
 import "../../pages/wiring.css";
 
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
-const EMPTY_DRAFT: Draft = { current: emptyPlan(), targets: {} };
+const EMPTY_DRAFT: Draft = { current: emptyPlan(), fragments: {}, targets: {} };
 
 type ExperimentDiffState =
   | { state: "idle" }
@@ -41,8 +43,10 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   const [experiments, setExperiments] = useState<ExperimentDefinition[]>([]);
   const [experimentsError, setExperimentsError] = useState("");
   const [experimentDiff, setExperimentDiff] = useState<ExperimentDiffState>({ state: "idle" });
-  const [view, setView] = useState<"current" | "target">(experimentId ? "target" : "current");
+  const [view, setView] = useState<"current" | "fragment" | "target">(experimentId ? "target" : "current");
   const [targetId, setTargetId] = useState(experimentId ?? "");
+  const [fragmentId, setFragmentId] = useState("");
+  const [newFragment, setNewFragment] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -91,6 +95,7 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
       const next = normalizeDraft(document.value);
       applyDocument(document.value);
       setTargetId(current => experimentId ?? (current || Object.keys(next.targets)[0] || ""));
+      setFragmentId(current => next.fragments[current] ? current : Object.keys(next.fragments)[0] ?? "");
     } else {
       setSaved(null);
       setDraft(EMPTY_DRAFT);
@@ -133,8 +138,17 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   const targetMissingReason = experimentId && experimentDiff.state === "ready" && !experimentDiff.data.available
     ? experimentDiff.data.reason ?? "该实验没有可用的目标接线"
     : "";
-  const targetPlan = targetKey ? draft.targets[targetKey] ?? null : null;
-  const plan = view === "current" ? draft.current : targetPlan ?? emptyPlan();
+  const targetEntry = targetKey ? draft.targets[targetKey] ?? null : null;
+  const expanded = useMemo(() => targetEntry ? expandTarget(draft.fragments, targetEntry) : null, [draft.fragments, targetEntry]);
+  const targetPlan = expanded?.plan ?? null;
+  const fragmentPlan = fragmentId ? draft.fragments[fragmentId] ?? null : null;
+  const plan = view === "current" ? draft.current
+    : view === "fragment" ? fragmentPlan ?? emptyPlan()
+      : targetPlan ?? emptyPlan();
+  // 目标视图里片段在前、独有部分在后；编辑只作用于独有部分。
+  const ownLinkOffset = view === "target" ? expanded?.ownLinkOffset ?? 0 : 0;
+  const ownSettingOffset = view === "target" ? expanded?.ownSettingOffset ?? 0 : 0;
+  const linkOrigin = (index: number) => view === "target" ? expanded?.linkOrigins[index] ?? null : null;
   const savedDraft = useMemo(() => saved ? normalizeDraft(saved) : null, [saved]);
   const dirty = savedDraft !== null && JSON.stringify(savedDraft) !== JSON.stringify(draft);
   const locked = loading || saving || saved === null;
@@ -142,7 +156,7 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
 
   useEffect(() => {
     setSelectedLink(null); setPending(null); setPairError(""); setAddedDevices([]); setDeviceToAdd(""); setFocusDevice(null); setFocusEndpoint(null);
-  }, [view, targetKey]);
+  }, [view, targetKey, fragmentId]);
 
   const catalog = useMemo(() => buildCatalog(profiles, objects), [profiles, objects]);
 
@@ -171,13 +185,20 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   );
   const layout = useMemo(() => layoutPlan(layoutDevices, plan.links, directionOf), [layoutDevices, plan.links, directionOf]);
 
+  /** 修改当前视图里可编辑的那份接线：当前接线、所选片段，或目标的独有部分。 */
   const updatePlan = useCallback((updater: (current: Plan) => Plan) => {
     setDraft(current => {
       if (view === "current") return { ...current, current: updater(current.current) };
+      if (view === "fragment") {
+        if (!fragmentId) return current;
+        return { ...current, fragments: { ...current.fragments, [fragmentId]: updater(current.fragments[fragmentId] ?? emptyPlan()) } };
+      }
       if (!targetKey) return current;
-      return { ...current, targets: { ...current.targets, [targetKey]: updater(current.targets[targetKey] ?? emptyPlan()) } };
+      const entry = current.targets[targetKey] ?? emptyTarget();
+      const own = updater({ links: entry.links, settings: entry.settings });
+      return { ...current, targets: { ...current.targets, [targetKey]: { ...entry, links: own.links, settings: own.settings } } };
     });
-  }, [view, targetKey]);
+  }, [view, targetKey, fragmentId]);
 
   const handlePortClick = (endpoint: WiringEndpoint) => {
     if (locked) return;
@@ -197,9 +218,11 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   };
 
   const activeLink = selectedLink === null ? null : plan.links[selectedLink] ?? null;
+  const activeOrigin = selectedLink === null ? null : linkOrigin(selectedLink);
+  const ownIndex = selectedLink === null || activeOrigin !== null ? null : selectedLink - ownLinkOffset;
   const updateLink = (patch: Partial<Link>) => {
-    if (selectedLink === null) return;
-    updatePlan(current => ({ ...current, links: current.links.map((link, index) => index === selectedLink ? { ...link, ...patch } : link) }));
+    if (ownIndex === null) return;
+    updatePlan(current => ({ ...current, links: current.links.map((link, index) => index === ownIndex ? { ...link, ...patch } : link) }));
   };
   const changeKind = (kind: LinkKind) => {
     if (!activeLink) return;
@@ -211,11 +234,43 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
     updateLink(kind === "internal" ? { kind, cable: null } : { kind });
   };
   const removeLink = () => {
-    if (selectedLink === null) return;
-    updatePlan(current => ({ ...current, links: current.links.filter((_, index) => index !== selectedLink) }));
+    if (ownIndex === null) return;
+    updatePlan(current => ({ ...current, links: current.links.filter((_, index) => index !== ownIndex) }));
     setSelectedLink(null);
   };
 
+  const editableSettings = plan.settings.slice(ownSettingOffset);
+  const fragmentSettings = view === "target" && expanded
+    ? plan.settings.slice(0, ownSettingOffset).map((setting, index) => ({ setting, origin: expanded.settingOrigins[index] }))
+    : [];
+  const toggleUse = (name: string, on: boolean) => {
+    if (!targetKey) return;
+    setSelectedLink(null);
+    setDraft(current => ({ ...current, targets: {
+      ...current.targets,
+      [targetKey]: toggleFragment(current.fragments, current.targets[targetKey] ?? emptyTarget(), name, on),
+    } }));
+  };
+  const addFragment = () => {
+    const name = newFragment.trim();
+    if (!name || draft.fragments[name]) return;
+    setDraft(current => ({ ...current, fragments: { ...current.fragments, [name]: emptyPlan() } }));
+    setFragmentId(name); setNewFragment("");
+  };
+  const fragmentUsedBy = fragmentId ? fragmentUsers(draft.targets, fragmentId) : [];
+  const removeFragment = () => {
+    if (!fragmentId || fragmentUsedBy.length) return;
+    if (!window.confirm(`从草稿删除片段「${fragmentId}」？保存清单后生效。`)) return;
+    const rest = Object.keys(draft.fragments).filter(name => name !== fragmentId);
+    setDraft(current => {
+      const fragments = { ...current.fragments };
+      delete fragments[fragmentId];
+      return { ...current, fragments };
+    });
+    setFragmentId(rest[0] ?? "");
+  };
+
+  // 设置面板只列可编辑部分，下标即独有部分的下标。
   const updateSetting = (index: number, next: WiringSetting) => {
     const device = catalog.devices[next.device];
     const item = next.item || settingItems(device)[0] || "";
@@ -235,8 +290,8 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   const persist = async (next: Draft, success: string): Promise<boolean> => {
     setSaving(true); setSaveError(""); setNotice("");
     const body: WiringBody = {
-      schema_version: 3, base_revision: revision, objects,
-      current: next.current, targets: next.targets,
+      schema_version: 4, base_revision: revision, objects,
+      fragments: next.fragments, current: next.current, targets: next.targets,
     };
     try {
       applyDocument(await api<WiringResponse>("/api/wiring", { method: "PUT", body: JSON.stringify(body) }));
@@ -325,7 +380,7 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   }, [experiments, draft.targets]);
   const addableDevices = catalog.order.filter(name => !layoutDevices.some(device => device.name === name));
   const targetName = (id: string) => experiments.find(item => item.id === id)?.title || id;
-  const chainTitle = view === "current" ? "当前接线" : `目标 ${targetKey ?? ""}`;
+  const chainTitle = view === "current" ? "当前接线" : view === "fragment" ? `片段 ${fragmentId}` : `目标 ${targetKey ?? ""}`;
 
   return <div className="wiring-page">
     {experimentId
@@ -339,8 +394,24 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
       <div className="wiring-view-buttons" role="group" aria-label="接线视图">
         {!experimentId && <button type="button" className={view === "current" ? "" : "secondary"} aria-pressed={view === "current"}
           onClick={() => setView("current")}>当前接线</button>}
+        {!experimentId && <button type="button" className={view === "fragment" ? "" : "secondary"} aria-pressed={view === "fragment"}
+          onClick={() => setView("fragment")}>片段</button>}
         {!experimentId && <button type="button" className={view === "target" ? "" : "secondary"} aria-pressed={view === "target"}
           onClick={() => setView("target")}>实验目标接线</button>}
+        {!experimentId && view === "fragment" && <>
+          <label><span>片段</span>
+            <select aria-label="片段" value={fragmentId} onChange={event => setFragmentId(event.target.value)}>
+              {Object.keys(draft.fragments).length === 0 && <option value="">没有片段</option>}
+              {Object.keys(draft.fragments).map(name => <option key={name} value={name}>{name}</option>)}
+            </select></label>
+          <label><span>新片段名称</span>
+            <input aria-label="新片段名称" value={newFragment} disabled={locked} onChange={event => setNewFragment(event.target.value)} /></label>
+          <button type="button" className="secondary" onClick={addFragment}
+            disabled={locked || !newFragment.trim() || Boolean(draft.fragments[newFragment.trim()])}>新建片段</button>
+          <button type="button" className="secondary wiring-danger" onClick={removeFragment}
+            disabled={locked || !fragmentId || fragmentUsedBy.length > 0}
+            title={fragmentUsedBy.length ? `被 ${fragmentUsedBy.join("、")} 使用，先在这些目标里取消勾选` : undefined}>删除片段</button>
+        </>}
         {!experimentId && view === "target" && <label><span>目标实验</span>
           <select aria-label="目标实验" value={targetId} onChange={event => setTargetId(event.target.value)}>
             {targetOptions.length === 0 && <option value="">没有可选目标</option>}
@@ -369,7 +440,11 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
       <ul>{issues.map((issue, index) => <li key={`${index}-${issue}`}>{issue}</li>)}</ul>
     </section>}
 
-    {targetKey === null
+    {view === "fragment" && fragmentId && <p className="wiring-help">
+      使用者：{fragmentUsedBy.length ? fragmentUsedBy.map(targetName).join("、") : "暂无目标使用"}。</p>}
+    {view === "fragment" && !fragmentId
+      ? <p className="alert" role="status">清单里还没有片段；输入名称后新建。</p>
+      : targetKey === null && view === "target"
       ? <p className="alert" role="status">该实验没有声明目标接线，无法显示目标接线图。</p>
       : <div className="wiring-workspace">
         <div className="wiring-canvas-column">
@@ -390,7 +465,9 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
                 onClick={() => setAddedDevices(current => current.filter(item => item !== name))}>{name} ×</button>)}
             </div>}
           </div>
-          {view === "target" && targetPlan === null && <p className="alert" role="status">这份目标接线尚未建立；加入器件并建立连线后保存即写入清单。</p>}
+          {view === "target" && targetEntry === null && <p className="alert" role="status">这份目标接线尚未建立；加入器件并建立连线后保存即写入清单。</p>}
+          {view === "target" && targetKey !== null && <WiringFragmentsPanel fragments={draft.fragments}
+            target={targetEntry ?? emptyTarget()} disabled={locked} showGlobalLink={Boolean(experimentId)} onToggle={toggleUse} />}
           <WiringCanvas layout={layout} selectedLink={selectedLink} pending={pending} focusDevice={focusDevice} focusEndpoint={focusEndpoint}
             fitWidth={fitWidth} disabled={locked}
             onPortClick={handlePortClick} onFocusDevice={setFocusDevice} onFocusEndpoint={setFocusEndpoint}
@@ -418,11 +495,13 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
                 className={index === selectedLink ? "active" : "secondary"} aria-pressed={index === selectedLink}
                 aria-label={`选择连线记录：${linkText(link)}`}
                 onClick={() => { setPending(null); setPairError(""); setSelectedLink(index); }}>
+                {linkOrigin(index) !== null && <small className="wiring-origin">片段 {linkOrigin(index)}</small>}
                 <span>{linkText(link)}</span>
               </button>)}
             </div>
             {!plan.links.length && <p className="wiring-help">暂无连线。</p>}
-            {activeLink && <div className="wiring-fields">
+            {activeLink && activeOrigin !== null && <p className="wiring-help">这条连线来自片段「{activeOrigin}」，在目标视图里只读。</p>}
+            {activeLink && activeOrigin === null && <div className="wiring-fields">
               <label><span>连线标签</span><input value={activeLink.label} onChange={event => updateLink({ label: event.target.value })} /></label>
               <label><span>类型</span>
                 <select value={activeLink.kind} onChange={event => changeKind(event.target.value as LinkKind)}>
@@ -437,7 +516,12 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
             </div>}
           </fieldset>
 
-          <WiringSettingsPanel settings={plan.settings} catalog={catalog} disabled={locked}
+          {fragmentSettings.length > 0 && <section className="wiring-panel" aria-label="来自片段的设置">
+            <h3>来自片段的设置 <small>{fragmentSettings.length}</small></h3>
+            <ul className="wiring-readonly-list">{fragmentSettings.map(({ setting, origin }, index) =>
+              <li key={`${origin}-${index}`}><small className="wiring-origin">片段 {origin}</small>{settingText(setting)}</li>)}</ul>
+          </section>}
+          <WiringSettingsPanel settings={editableSettings} catalog={catalog} disabled={locked}
             onChange={updateSetting} onAdd={addSetting} onRemove={removeSetting} />
           </>}
 

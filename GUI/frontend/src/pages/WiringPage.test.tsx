@@ -36,7 +36,8 @@ const experiment = (id = TARGET, title = "RF 灵敏度（DirectAW）"): Experime
   analysis_program: null, wiring_notes: [], safety_notes: [], supports_cancel: true, can_analyze: false,
 });
 const storedDocument = (): WiringResponse => ({
-  schema_version: 3,
+  schema_version: 4,
+  fragments: {},
   revision: "wiring-r1",
   objects,
   current: { links: [link(["测试信号源", "ch1 / CH1 Output"], ["测试线圈", "驱动输入"], { label: "驱动" })], settings: [] },
@@ -140,7 +141,7 @@ beforeEach(() => {
       if (saveFailure === "conflict") return response({ detail: "接线清单已被其他编辑更新，请重新载入后保存" }, 409, "revision_conflict");
       if (saveFailure === "invalid") return response({ detail: "接线清单存在未解决的问题，未保存：目标 demo：器件「甲」没有端口「未知端口」。" }, 422);
       const sent = body as WiringBody;
-      stored = { ...stored, revision: "wiring-r2", objects: sent.objects, current: sent.current, targets: sent.targets, issues: [] };
+      stored = { ...stored, revision: "wiring-r2", objects: sent.objects, current: sent.current, fragments: sent.fragments, targets: sent.targets, issues: [] };
       return response(stored);
     }
     if (path === "/api/wiring/diff" && method === "POST") {
@@ -206,6 +207,78 @@ it("真实路由载入 v3 清单：画布按器件与端口自动布局，读取
   expect(screen.queryByText(/预检/)).not.toBeInTheDocument();
   expect(puts()).toEqual([]);
   expect(requests.map(item => item.path)).toEqual(expect.arrayContaining(["/api/wiring", "/api/device-ports", "/api/experiments"]));
+});
+
+const CLOCK = "测试信号源 / 参考时钟 / 10 MHz ↔ 测试线圈 / 驱动输入 · 时钟";
+const withClockFragment = (): WiringResponse => {
+  const document = storedDocument();
+  return {
+    ...document,
+    fragments: { 时钟: { links: [link(["测试信号源", "参考时钟 / 10 MHz"], ["测试线圈", "驱动输入"], { label: "时钟" })], settings: [] } },
+    targets: { [TARGET]: { ...document.targets![TARGET], use: ["时钟"] } },
+  };
+};
+
+it("目标视图展开所用片段：片段连线只读，取消勾选后从画布移除并随保存写入 use", async () => {
+  stored = withClockFragment();
+  await openPage();
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "实验目标接线" }));
+  await waitFor(() => expect(canvasLink(CLOCK)).toBeInTheDocument());
+  expect(canvasLink("测试锁相 / 辅助输出 / Aux Out 1 ↔ 测试线圈 / 驱动输入 · 探测")).toBeInTheDocument();
+  openDetails();
+  fireEvent.click(canvasLink(CLOCK));
+  expect(screen.getByText("这条连线来自片段「时钟」，在目标视图里只读。")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "删除所选连线" })).not.toBeInTheDocument();
+
+  const panel = screen.getByRole("group", { name: "使用的片段" });
+  fireEvent.click(within(panel).getByRole("checkbox", { name: /时钟/ }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: `选择连线：${CLOCK}` })).not.toBeInTheDocument());
+  fireEvent.click(saveButton());
+  await screen.findByText("接线清单已保存。");
+  expect(lastBody().schema_version).toBe(4);
+  expect(lastBody().targets?.[TARGET]?.use).toEqual([]);
+  expect(lastBody().targets?.[TARGET]?.links).toHaveLength(1);
+  expect(Object.keys(lastBody().fragments ?? {})).toEqual(["时钟"]);
+});
+
+it("目标视图新建的连线记在本实验独有部分，不改片段", async () => {
+  stored = withClockFragment();
+  await openPage();
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "实验目标接线" }));
+  await waitFor(() => expect(canvasLink(CLOCK)).toBeInTheDocument());
+  fireEvent.click(screen.getByRole("checkbox", { name: "显示全部端口" }));
+  fireEvent.click(portButton("测试信号源 / ch1 / CH1 Output"));
+  fireEvent.click(portButton("测试锁相 / Signal Input / V"));
+  fireEvent.click(saveButton());
+  await screen.findByText("接线清单已保存。");
+  expect(lastBody().targets?.[TARGET]?.links).toHaveLength(2);
+  expect(lastBody().fragments?.["时钟"]?.links).toHaveLength(1);
+});
+
+it("片段视图可新建片段；被目标使用的片段不能删除，未使用的确认后从草稿删除", async () => {
+  stored = withClockFragment();
+  vi.mocked(window.confirm).mockReturnValue(true);
+  await openPage();
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "片段" }));
+  expect(screen.getByRole("combobox", { name: "片段" })).toHaveValue("时钟");
+  expect(screen.getByText("使用者：RF 灵敏度（DirectAW）。")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "删除片段" })).toBeDisabled();
+  await waitFor(() => expect(canvasLink(CLOCK)).toBeInTheDocument());
+
+  fireEvent.change(screen.getByLabelText("新片段名称"), { target: { value: "温控" } });
+  fireEvent.click(screen.getByRole("button", { name: "新建片段" }));
+  expect(screen.getByRole("combobox", { name: "片段" })).toHaveValue("温控");
+  expect(screen.getByText("使用者：暂无目标使用。")).toBeInTheDocument();
+  fireEvent.click(saveButton());
+  await screen.findByText("接线清单已保存。");
+  expect(Object.keys(lastBody().fragments ?? {})).toEqual(["时钟", "温控"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "删除片段" }));
+  expect(window.confirm).toHaveBeenCalledWith("从草稿删除片段「温控」？保存清单后生效。");
+  expect(screen.getByRole("combobox", { name: "片段" })).toHaveValue("时钟");
 });
 
 it("实验目标接线视图用实验列表标题做下拉，显示目标方案的连线与设置", async () => {
@@ -274,7 +347,7 @@ it("点击两个端口建立连线并写入标签；重复连线拒绝，同一�
   fireEvent.click(saveButton());
   await screen.findByText("接线清单已保存。");
   const body = lastBody();
-  expect(body.schema_version).toBe(3);
+  expect(body.schema_version).toBe(4);
   expect(body.base_revision).toBe("wiring-r1");
   expect(body.objects).toEqual(objects);
   expect(body.current.links).toHaveLength(2);

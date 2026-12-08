@@ -6,6 +6,7 @@ export type WiringEndpoint = Schemas["WiringEndpoint"];
 export type WiringLink = Schemas["WiringLink"];
 export type WiringSetting = Schemas["WiringSetting"];
 export type WiringPlan = Schemas["WiringPlan"];
+export type WiringTarget = Schemas["WiringTarget"];
 export type WiringObject = Schemas["WiringObject"];
 export type WiringSettingSpec = Schemas["WiringSettingSpec"];
 export type WiringResponse = Schemas["WiringResponse"];
@@ -34,12 +35,16 @@ export type Link = {
   note: string | null;
 };
 
-/** 一份接线：连线加设置。当前接线与每个实验目标同构。 */
+/** 一份接线：连线加设置。当前接线、片段与目标的独有部分同构。 */
 export type Plan = { links: Link[]; settings: WiringSetting[] };
 
-export type Draft = { current: Plan; targets: Record<string, Plan> };
+/** 实验目标：按顺序使用的片段加本实验独有的连线与设置。 */
+export type TargetPlan = Plan & { use: string[] };
+
+export type Draft = { current: Plan; fragments: Record<string, Plan>; targets: Record<string, TargetPlan> };
 
 export const emptyPlan = (): Plan => ({ links: [], settings: [] });
+export const emptyTarget = (): TargetPlan => ({ use: [], links: [], settings: [] });
 
 export function normalizeLink(link: WiringLink): Link {
   return {
@@ -59,10 +64,14 @@ export function normalizePlan(plan: WiringPlan | null | undefined): Plan {
   };
 }
 
-export function normalizeDraft(source: Pick<WiringResponse, "current" | "targets">): Draft {
-  const targets: Record<string, Plan> = {};
-  for (const [id, plan] of Object.entries(source.targets ?? {})) targets[id] = normalizePlan(plan);
-  return { current: normalizePlan(source.current), targets };
+export function normalizeDraft(source: Pick<WiringResponse, "current" | "fragments" | "targets">): Draft {
+  const fragments: Record<string, Plan> = {};
+  for (const [name, plan] of Object.entries(source.fragments ?? {})) fragments[name] = normalizePlan(plan);
+  const targets: Record<string, TargetPlan> = {};
+  for (const [id, target] of Object.entries(source.targets ?? {})) {
+    targets[id] = { use: [...(target.use ?? [])], ...normalizePlan(target) };
+  }
+  return { current: normalizePlan(source.current), fragments, targets };
 }
 
 /** 端口身份用不含歧义的分隔符拼接，供画布与集合索引使用。 */
