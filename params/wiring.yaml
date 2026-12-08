@@ -418,7 +418,15 @@ targets:
   coil-drive-characterization:
     use:
     - 线圈驱动台
-    links: []
+    links:
+    - a:
+        device: 独立 10 MHz 时钟源
+        port: 10 MHz 输出
+      b:
+        device: 王湾z
+        port: 参考时钟 / 10 MHz
+      kind: cable
+      label: 10 MHz
     settings:
     - device: 王湾z
       item: 参考时钟 / 10 MHz
@@ -441,7 +449,15 @@ targets:
   z-chain-stability:
     use:
     - 线圈驱动台
-    links: []
+    links:
+    - a:
+        device: 独立 10 MHz 时钟源
+        port: 10 MHz 输出
+      b:
+        device: 王湾z
+        port: 参考时钟 / 10 MHz
+      kind: cable
+      label: 10 MHz
     settings:
     - device: 王湾z
       item: 参考时钟 / 10 MHz
