@@ -1,0 +1,48 @@
+{
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [
+    10,
+    103,
+    203
+  ],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 165,
+      "stage": "refine_turnover"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 170,
+      "stage": "refine_turnover"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 175,
+      "stage": "refine_turnover"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 185,
+      "stage": "refine_turnover"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 190,
+      "stage": "refine_turnover"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 195,
+      "stage": "refine_turnover"
+    }
+  ]
+}

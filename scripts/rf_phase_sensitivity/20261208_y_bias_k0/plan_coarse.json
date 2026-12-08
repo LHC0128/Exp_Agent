@@ -1,0 +1,65 @@
+{
+  "description": "300 mVpp K0 大范围粗扫，X=0；覆盖低偏置、历史主峰、次级平台和高端。",
+  "points": [
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 60,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 80,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 95,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 100,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 110,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 120,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 130,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 140,
+      "stage": "coarse"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 160,
+      "stage": "coarse"
+    }
+  ]
+}

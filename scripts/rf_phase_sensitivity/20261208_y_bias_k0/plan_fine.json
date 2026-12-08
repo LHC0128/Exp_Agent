@@ -1,0 +1,119 @@
+{
+  "description": "300 mVpp K0 细扫，X=0，Y=95–110 mV 步长 1 mV；重复 105 两次、100 一次检查漂移。",
+  "points": [
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 95,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 96,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 97,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 98,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 99,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 100,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 101,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 102,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 103,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 104,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 106,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 107,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 108,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 109,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 110,
+      "stage": "fine"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "repeat"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "repeat"
+    },
+    {
+      "vpp_mv": 300,
+      "x_mv": 0,
+      "y_mv": 100,
+      "stage": "repeat"
+    }
+  ]
+}

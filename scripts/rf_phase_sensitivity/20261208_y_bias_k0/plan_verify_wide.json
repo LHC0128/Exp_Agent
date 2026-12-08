@@ -1,0 +1,84 @@
+{
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [
+    10,
+    103,
+    203
+  ],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 110,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 120,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 130,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 140,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 600,
+      "x_mv": 0,
+      "y_mv": 160,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 105,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 110,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 120,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 130,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 140,
+      "stage": "verify_wide"
+    },
+    {
+      "vpp_mv": 1000,
+      "x_mv": 0,
+      "y_mv": 160,
+      "stage": "verify_wide"
+    }
+  ]
+}
