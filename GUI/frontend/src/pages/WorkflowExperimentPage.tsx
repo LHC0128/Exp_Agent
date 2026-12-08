@@ -213,8 +213,7 @@ export function WorkflowExperimentPage({ experimentId,
   return <>
     <PageHead eyebrow={eyebrow} title={definition?.title ?? "正在载入实验"} description={definition?.description ?? "读取实验定义与运行记录。"} experiment={definition} />
     {error && <div className="alert error" role="alert">{error}</div>}
-    <ExperimentViewTabs experimentId={experimentId} title={definition?.title} value={tab} onChange={setTab}
-      parameterDraft={{ values, apply: patch => setValues(current => normalizeParameters({ ...current, ...patch })) }} />
+    <ExperimentViewTabs experimentId={experimentId} title={definition?.title} value={tab} onChange={setTab} />
     <div id={`${experimentId}-panel-run`} role="tabpanel" aria-labelledby={`${experimentId}-tab-run`} hidden={tab !== "run"}>
       <WorkflowPanel experimentId={experimentId}
         analysisParameterPrefix={analysisParameterPrefix} analysisParameterKeys={analysisParameterKeys}

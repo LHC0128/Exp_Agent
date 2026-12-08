@@ -3,33 +3,92 @@ import type { components } from "../../types/openapi";
 type Schemas = components["schemas"];
 
 export type WiringEndpoint = Schemas["WiringEndpoint"];
+export type WiringLink = Schemas["WiringLink"];
+export type WiringSetting = Schemas["WiringSetting"];
+export type WiringPlan = Schemas["WiringPlan"];
+export type WiringObject = Schemas["WiringObject"];
+export type WiringSettingSpec = Schemas["WiringSettingSpec"];
+export type WiringResponse = Schemas["WiringResponse"];
+export type WiringRevision = Schemas["WiringRevision"];
+export type WiringDiff = Schemas["WiringDiff"];
+export type WiringSettingChange = Schemas["WiringSettingChange"];
+export type WiringBody = Schemas["WiringBody"];
+export type ExperimentWiringDiff = Schemas["ExperimentWiringDiff"];
+export type DevicePortProfile = Schemas["DevicePortProfile"];
+export type PhysicalPort = Schemas["PhysicalPort"];
+export type PortMode = Schemas["PortMode"];
+export type DevicePortsResponse = Schemas["DevicePortsResponse"];
 
-// 后端对连线使用自定义序列化（省略未填写的线缆字段），生成的输出模型会退化为自由字典；
-// 前端统一使用字段明确的图模型，不依赖生成器的 Input/Output 拆分结果。
-export type WiringEdge = {
-  id: string;
-  source: WiringEndpoint;
-  target: WiringEndpoint;
-  signal_type: "optical" | "electrical" | "internal";
+export type LinkKind = "cable" | "internal";
+
+/** 编辑器内部统一使用补齐默认值的连线；服务端序列化会省略未填写的线缆、备注和空标签。 */
+export type Link = {
+  a: WiringEndpoint;
+  b: WiringEndpoint;
+  kind: LinkKind;
   label: string;
-  connector?: string | null;
-  cable_id?: string | null;
-  note?: string | null;
+  cable: string | null;
+  note: string | null;
 };
 
-export type WiringGraph = { nodes: Schemas["WiringNode"][]; edges: WiringEdge[] };
+/** 一份接线：连线加设置。当前接线与每个实验目标同构。 */
+export type Plan = { links: Link[]; settings: WiringSetting[] };
 
-export type WiringDocument = Omit<Schemas["WiringResponse"], "site" | "targets"> & {
-  site: WiringGraph;
-  targets: Record<string, WiringGraph>;
-};
+export type Draft = { current: Plan; targets: Record<string, Plan> };
 
-export type WiringComparison = Omit<Schemas["WiringComparison"],
-  "retained" | "removed" | "added" | "internal_retained" | "internal_removed" | "internal_added"> & {
-  retained: WiringEdge[];
-  removed: WiringEdge[];
-  added: WiringEdge[];
-  internal_retained?: WiringEdge[];
-  internal_removed?: WiringEdge[];
-  internal_added?: WiringEdge[];
-};
+export const emptyPlan = (): Plan => ({ links: [], settings: [] });
+
+export function normalizeLink(link: WiringLink): Link {
+  return {
+    a: { device: link.a.device, port: link.a.port },
+    b: { device: link.b.device, port: link.b.port },
+    kind: link.kind === "internal" ? "internal" : "cable",
+    label: link.label ?? "",
+    cable: link.cable ?? null,
+    note: link.note ?? null,
+  };
+}
+
+export function normalizePlan(plan: WiringPlan | null | undefined): Plan {
+  return {
+    links: (plan?.links ?? []).map(normalizeLink),
+    settings: (plan?.settings ?? []).map(setting => ({ device: setting.device, item: setting.item, value: setting.value })),
+  };
+}
+
+export function normalizeDraft(source: Pick<WiringResponse, "current" | "targets">): Draft {
+  const targets: Record<string, Plan> = {};
+  for (const [id, plan] of Object.entries(source.targets ?? {})) targets[id] = normalizePlan(plan);
+  return { current: normalizePlan(source.current), targets };
+}
+
+/** 端口身份用不含歧义的分隔符拼接，供画布与集合索引使用。 */
+export const endpointKey = (endpoint: WiringEndpoint) => `${endpoint.device}\u0000${endpoint.port}`;
+
+/** 与服务端一致的连线身份：类型加无序端点对。 */
+export function linkKey(link: Pick<Link, "a" | "b" | "kind">): string {
+  const ends = [endpointKey(link.a), endpointKey(link.b)].sort();
+  return `${link.kind}\u0000${ends.join("\u0000")}`;
+}
+
+export function sameEndpoint(a: WiringEndpoint, b: WiringEndpoint) {
+  return a.device === b.device && a.port === b.port;
+}
+
+/** 与服务端 `WiringLink.text()` 相同的单行文本。 */
+export function linkText(link: Link): string {
+  const arrow = link.kind === "internal" ? "→" : "↔";
+  const suffix = [link.label, link.cable, link.note].filter(Boolean).map(part => ` · ${part}`).join("");
+  return `${link.a.device} / ${link.a.port} ${arrow} ${link.b.device} / ${link.b.port}${suffix}`;
+}
+
+export function settingText(setting: WiringSetting): string {
+  return `${setting.device} / ${setting.item} = ${setting.value}`;
+}
+
+export function settingKey(setting: WiringSetting) {
+  return `${setting.device}\u0000${setting.item}`;
+}
+
+/** 空字符串按未填写处理，避免把空白线缆或备注写回清单。 */
+export const optionalText = (value: string) => value.trim() || null;

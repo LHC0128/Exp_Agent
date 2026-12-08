@@ -43,7 +43,7 @@ ADAPTER = ZChainStabilityAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE,
                                  f"{MODULE}.workflow", f"{MODULE}.analysis")
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/z_chain_stability.md",
-    id=run_format.EXPERIMENT_ID, title="Z 链路零点与脉冲角稳定性", category="calibration",
+    id=run_format.EXPERIMENT_ID, wiring_target=run_format.EXPERIMENT_ID, title="Z 链路零点与脉冲角稳定性", category="calibration",
     family="z-chain", variant="stability", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("信号发生器", "Aigtek 1200B", "DHO900"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
     acquisition_exception=True,

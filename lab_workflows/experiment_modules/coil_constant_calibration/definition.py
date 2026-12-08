@@ -45,6 +45,7 @@ ADAPTER = CoilConstantAdapter(
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/coil_constant_calibration.md",
     id=run_format.EXPERIMENT_ID,
+    wiring_target=run_format.EXPERIMENT_ID,
     title="Z 小线圈线圈常数（Aigtek）标定",
     category="calibration",
     family="coil-drive",

@@ -19816,7 +19816,7 @@
     "/api/wiring": {
       "get": {
         "summary": "Wiring",
-        "description": "只读投影现场/目标图的用途跟随状态，不接触硬件或写入配置。",
+        "description": "只读解析当前接线与全部目标接线，不接触硬件或写入配置。",
         "operationId": "wiring_api_wiring_get",
         "responses": {
           "200": {
@@ -19833,7 +19833,7 @@
       },
       "put": {
         "summary": "Update Wiring",
-        "description": "只保存接线图；方向/光电提示不阻止人工记录。",
+        "description": "整份保存接线清单；存在未解析的器件、端口或设置时拒绝写入。",
         "operationId": "update_wiring_api_wiring_put",
         "requestBody": {
           "content": {
@@ -19872,7 +19872,7 @@
     "/api/wiring/revision": {
       "get": {
         "summary": "Wiring Revision",
-        "description": "只读组合修订；不投影接线图、不计算提示，不接触硬件。",
+        "description": "只读接线清单修订；不解析器件，不接触硬件。",
         "operationId": "wiring_revision_api_wiring_revision_get",
         "responses": {
           "200": {
@@ -19888,16 +19888,16 @@
         }
       }
     },
-    "/api/wiring/compare": {
+    "/api/wiring/diff": {
       "post": {
-        "summary": "Wiring Comparison",
-        "description": "仅计算传入快照的连线与人工模式差异，不写磁盘。",
-        "operationId": "wiring_comparison_api_wiring_compare_post",
+        "summary": "Wiring Diff",
+        "description": "仅比较传入的两份接线，不写磁盘。",
+        "operationId": "wiring_diff_api_wiring_diff_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WiringCompareBody"
+                "$ref": "#/components/schemas/WiringDiffBody"
               }
             }
           },
@@ -19909,7 +19909,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WiringComparison"
+                  "$ref": "#/components/schemas/WiringDiff"
                 }
               }
             }
@@ -21127,6 +21127,46 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/wiring-diff": {
+      "get": {
+        "summary": "Experiment Wiring Diff",
+        "description": "实验目标接线与当前接线的差异；只读，给出清单而不阻断运行。",
+        "operationId": "experiment_wiring_diff_api_experiments__experiment_id__wiring_diff_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentWiringDiff"
+                }
               }
             }
           },
@@ -23027,6 +23067,43 @@
           }
         }
       }
+    },
+    "/{path}": {
+      "get": {
+        "summary": "Frontend",
+        "operationId": "frontend__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -24352,6 +24429,53 @@
           "description"
         ],
         "title": "ExperimentMetadataBody"
+      },
+      "ExperimentWiringDiff": {
+        "properties": {
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringDiff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "ExperimentWiringDiff",
+        "description": "实验目标接线与当前接线的差异；没有目标或读取失败时给出原因。"
       },
       "GeneratorChannelSettings": {
         "properties": {
@@ -27094,10 +27218,24 @@
             ],
             "title": "Recorded At"
           },
-          "site": {
+          "objects": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WiringGraph"
+                "items": {
+                  "$ref": "#/components/schemas/WiringObject"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objects"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringPlan"
               },
               {
                 "type": "null"
@@ -27108,7 +27246,7 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "$ref": "#/components/schemas/WiringGraph"
+                  "$ref": "#/components/schemas/WiringPlan"
                 },
                 "type": "object"
               },
@@ -27118,7 +27256,7 @@
             ],
             "title": "Targets"
           },
-          "current_revision": {
+          "live_revision": {
             "anyOf": [
               {
                 "type": "string"
@@ -27127,9 +27265,9 @@
                 "type": "null"
               }
             ],
-            "title": "Current Revision"
+            "title": "Live Revision"
           },
-          "matches_current": {
+          "matches_live": {
             "anyOf": [
               {
                 "type": "boolean"
@@ -27138,7 +27276,7 @@
                 "type": "null"
               }
             ],
-            "title": "Matches Current"
+            "title": "Matches Live"
           },
           "current_error": {
             "anyOf": [
@@ -27924,258 +28062,38 @@
       },
       "WiringBody": {
         "properties": {
-          "site": {
-            "$ref": "#/components/schemas/WiringGraph"
-          },
-          "targets": {
-            "patternProperties": {
-              "\\S": {
-                "$ref": "#/components/schemas/WiringGraph"
-              }
-            },
-            "propertyNames": {
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Targets"
-          },
           "base_revision": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
             "title": "Base Revision"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "site",
-          "targets",
-          "base_revision"
-        ],
-        "title": "WiringBody"
-      },
-      "WiringCableChange": {
-        "properties": {
-          "edge_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Edge Id"
           },
-          "site_connector": {
+          "schema_version": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer",
+                "const": 3
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Site Connector"
+            "title": "Schema Version"
           },
-          "target_connector": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Connector"
-          },
-          "site_cable_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site Cable Id"
-          },
-          "target_cable_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Cable Id"
-          },
-          "site_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site Note"
-          },
-          "target_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Note"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "edge_id",
-          "site_connector",
-          "target_connector",
-          "site_cable_id",
-          "target_cable_id",
-          "site_note",
-          "target_note"
-        ],
-        "title": "WiringCableChange",
-        "description": "已保留连线的线缆记录差异；匹配时忽略，不改变同一根线身份。"
-      },
-      "WiringCompareBody": {
-        "properties": {
-          "site": {
-            "$ref": "#/components/schemas/WiringGraph"
-          },
-          "target": {
-            "$ref": "#/components/schemas/WiringGraph"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "site",
-          "target"
-        ],
-        "title": "WiringCompareBody"
-      },
-      "WiringComparison": {
-        "properties": {
-          "retained": {
+          "objects": {
             "items": {
-              "$ref": "#/components/schemas/WiringEdge"
+              "$ref": "#/components/schemas/WiringObject"
             },
             "type": "array",
-            "title": "Retained"
+            "title": "Objects"
           },
-          "removed": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Removed"
-          },
-          "added": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Added"
-          },
-          "internal_retained": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Internal Retained"
-          },
-          "internal_removed": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Internal Removed"
-          },
-          "internal_added": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Internal Added"
-          },
-          "mode_changes": {
-            "items": {
-              "$ref": "#/components/schemas/WiringModeChange"
-            },
-            "type": "array",
-            "title": "Mode Changes"
-          },
-          "usage_changes": {
-            "items": {
-              "$ref": "#/components/schemas/WiringUsageChange"
-            },
-            "type": "array",
-            "title": "Usage Changes"
-          },
-          "setting_changes": {
-            "items": {
-              "$ref": "#/components/schemas/WiringSettingChange"
-            },
-            "type": "array",
-            "title": "Setting Changes"
-          },
-          "cable_changes": {
-            "items": {
-              "$ref": "#/components/schemas/WiringCableChange"
-            },
-            "type": "array",
-            "title": "Cable Changes"
-          },
-          "site_warnings": {
-            "items": {
-              "$ref": "#/components/schemas/WiringWarning"
-            },
-            "type": "array",
-            "title": "Site Warnings"
-          },
-          "target_warnings": {
-            "items": {
-              "$ref": "#/components/schemas/WiringWarning"
-            },
-            "type": "array",
-            "title": "Target Warnings"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "retained",
-          "removed",
-          "added",
-          "mode_changes",
-          "site_warnings",
-          "target_warnings"
-        ],
-        "title": "WiringComparison"
-      },
-      "WiringDiagnostics": {
-        "properties": {
-          "site": {
-            "items": {
-              "$ref": "#/components/schemas/WiringWarning"
-            },
-            "type": "array",
-            "title": "Site"
+          "current": {
+            "$ref": "#/components/schemas/WiringPlan"
           },
           "targets": {
             "patternProperties": {
               "\\S": {
-                "items": {
-                  "$ref": "#/components/schemas/WiringWarning"
-                },
-                "type": "array"
+                "$ref": "#/components/schemas/WiringPlan"
               }
             },
             "propertyNames": {
@@ -28188,39 +28106,126 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "site",
-          "targets"
+          "base_revision",
+          "current"
         ],
-        "title": "WiringDiagnostics"
+        "title": "WiringBody",
+        "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。"
       },
-      "WiringEdge": {
+      "WiringDiff": {
         "properties": {
-          "id": {
+          "remove": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Remove"
+          },
+          "add": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Add"
+          },
+          "keep": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Keep"
+          },
+          "internal_remove": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Internal Remove"
+          },
+          "internal_add": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Internal Add"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/WiringSettingChange"
+            },
+            "type": "array",
+            "title": "Settings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WiringDiff",
+        "description": "当前接线与目标接线的差异；internal 只列出变化，不进入拆接清单。"
+      },
+      "WiringDiffBody": {
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/WiringPlan"
+          },
+          "target": {
+            "$ref": "#/components/schemas/WiringPlan"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "current",
+          "target"
+        ],
+        "title": "WiringDiffBody",
+        "description": "比较请求：两份接线由调用方给出，服务端不读磁盘。"
+      },
+      "WiringEndpoint": {
+        "properties": {
+          "device": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Id"
+            "title": "Device"
           },
-          "source": {
+          "port": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Port"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device",
+          "port"
+        ],
+        "title": "WiringEndpoint"
+      },
+      "WiringLink": {
+        "properties": {
+          "a": {
             "$ref": "#/components/schemas/WiringEndpoint"
           },
-          "target": {
+          "b": {
             "$ref": "#/components/schemas/WiringEndpoint"
           },
-          "signal_type": {
+          "kind": {
             "type": "string",
             "enum": [
-              "optical",
-              "electrical",
+              "cable",
               "internal"
             ],
-            "title": "Signal Type"
+            "title": "Kind",
+            "default": "cable"
           },
           "label": {
             "type": "string",
-            "title": "Label"
+            "title": "Label",
+            "default": ""
           },
-          "connector": {
+          "cable": {
             "anyOf": [
               {
                 "type": "string",
@@ -28231,20 +28236,7 @@
                 "type": "null"
               }
             ],
-            "title": "Connector"
-          },
-          "cable_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cable Id"
+            "title": "Cable"
           },
           "note": {
             "anyOf": [
@@ -28263,329 +28255,53 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "id",
-          "source",
-          "target",
-          "signal_type",
-          "label"
+          "a",
+          "b"
         ],
-        "title": "WiringEdge"
+        "title": "WiringLink",
+        "description": "一根线缆或一条器件内部信号；两端等价，不记录方向。"
       },
-      "WiringEndpoint": {
+      "WiringObject": {
         "properties": {
-          "device_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Device Id"
-          },
-          "port_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Port Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "device_id",
-          "port_id"
-        ],
-        "title": "WiringEndpoint"
-      },
-      "WiringFollowStatus": {
-        "properties": {
-          "device_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Device Id"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "independent",
-              "bound",
-              "updated",
-              "pending",
-              "blocked"
-            ],
-            "title": "State"
-          },
-          "mapping_keys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Mapping Keys"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "device_id",
-          "state",
-          "mapping_keys",
-          "message"
-        ],
-        "title": "WiringFollowStatus"
-      },
-      "WiringFollowStatuses": {
-        "properties": {
-          "site": {
-            "items": {
-              "$ref": "#/components/schemas/WiringFollowStatus"
-            },
-            "type": "array",
-            "title": "Site"
-          },
-          "targets": {
-            "patternProperties": {
-              "\\S": {
-                "items": {
-                  "$ref": "#/components/schemas/WiringFollowStatus"
-                },
-                "type": "array"
-              }
-            },
-            "propertyNames": {
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Targets"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "WiringFollowStatuses"
-      },
-      "WiringGraph": {
-        "properties": {
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/WiringNode"
-            },
-            "type": "array",
-            "title": "Nodes"
-          },
-          "edges": {
-            "items": {
-              "$ref": "#/components/schemas/WiringEdge"
-            },
-            "type": "array",
-            "title": "Edges"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "nodes",
-          "edges"
-        ],
-        "title": "WiringGraph"
-      },
-      "WiringInternalPort": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Id"
-          },
           "name": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
             "title": "Name"
           },
-          "direction": {
-            "type": "string",
-            "enum": [
-              "in",
-              "out"
-            ],
-            "title": "Direction"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "direction"
-        ],
-        "title": "WiringInternalPort"
-      },
-      "WiringMappingGroup": {
-        "properties": {
-          "keys": {
+          "ports": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
             },
             "type": "array",
-            "title": "Keys"
+            "title": "Ports"
           },
-          "label": {
-            "type": "string",
-            "title": "Label"
-          },
-          "device_library_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Device Library Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "keys",
-          "label",
-          "device_library_id"
-        ],
-        "title": "WiringMappingGroup"
-      },
-      "WiringModeChange": {
-        "properties": {
-          "device_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Device Id"
-          },
-          "device_name": {
-            "type": "string",
-            "title": "Device Name"
-          },
-          "port_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Port Id"
-          },
-          "port_name": {
-            "type": "string",
-            "title": "Port Name"
-          },
-          "site_mode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Site Mode"
-          },
-          "target_mode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Mode"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "device_id",
-          "device_name",
-          "port_id",
-          "port_name",
-          "site_mode",
-          "target_mode"
-        ],
-        "title": "WiringModeChange"
-      },
-      "WiringNode": {
-        "properties": {
-          "device": {
-            "$ref": "#/components/schemas/DevicePortProfile"
-          },
-          "x": {
-            "type": "integer",
-            "multipleOf": 20.0,
-            "maximum": 20000.0,
-            "minimum": 0.0,
-            "title": "X"
-          },
-          "y": {
-            "type": "integer",
-            "multipleOf": 20.0,
-            "maximum": 20000.0,
-            "minimum": 0.0,
-            "title": "Y"
-          },
-          "follow_mapping": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "pattern": "\\S"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Follow Mapping"
-          },
-          "port_directions": {
-            "patternProperties": {
-              "\\S": {
-                "type": "string",
-                "enum": [
-                  "in",
-                  "out"
-                ]
-              }
-            },
-            "propertyNames": {
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Port Directions"
-          },
-          "port_usage": {
-            "patternProperties": {
-              "\\S": {
-                "type": "string",
-                "enum": [
-                  "used",
-                  "unused",
-                  "unconfirmed"
-                ]
-              }
-            },
-            "propertyNames": {
-              "minLength": 1
-            },
-            "type": "object",
-            "title": "Port Usage"
-          },
-          "internal_ports": {
+          "settings": {
             "items": {
-              "$ref": "#/components/schemas/WiringInternalPort"
+              "$ref": "#/components/schemas/WiringSettingSpec"
             },
             "type": "array",
-            "title": "Internal Ports"
+            "title": "Settings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "WiringObject",
+        "description": "没有端口档案的器件：端口与可设置项在此声明一次。"
+      },
+      "WiringPlan": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Links"
           },
           "settings": {
             "items": {
@@ -28597,22 +28313,30 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "device",
-          "x",
-          "y"
-        ],
-        "title": "WiringNode"
+        "title": "WiringPlan",
+        "description": "一份接线：连线加设置。当前接线与每个实验目标同构。"
       },
       "WiringResponse": {
         "properties": {
-          "site": {
-            "$ref": "#/components/schemas/WiringGraph"
+          "schema_version": {
+            "type": "integer",
+            "const": 3,
+            "title": "Schema Version"
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/WiringObject"
+            },
+            "type": "array",
+            "title": "Objects"
+          },
+          "current": {
+            "$ref": "#/components/schemas/WiringPlan"
           },
           "targets": {
             "patternProperties": {
               "\\S": {
-                "$ref": "#/components/schemas/WiringGraph"
+                "$ref": "#/components/schemas/WiringPlan"
               }
             },
             "propertyNames": {
@@ -28621,50 +28345,26 @@
             "type": "object",
             "title": "Targets"
           },
-          "schema_version": {
-            "type": "integer",
-            "const": 1,
-            "title": "Schema Version"
-          },
           "revision": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
             "title": "Revision"
           },
-          "diagnostics": {
-            "$ref": "#/components/schemas/WiringDiagnostics"
-          },
-          "mapping_groups": {
+          "issues": {
             "items": {
-              "$ref": "#/components/schemas/WiringMappingGroup"
+              "type": "string"
             },
             "type": "array",
-            "title": "Mapping Groups"
-          },
-          "follow_status": {
-            "$ref": "#/components/schemas/WiringFollowStatuses"
-          },
-          "setup_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Setup Id"
+            "title": "Issues"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "site",
-          "targets",
           "schema_version",
-          "revision",
-          "diagnostics"
+          "current",
+          "revision"
         ],
         "title": "WiringResponse"
       },
@@ -28686,72 +28386,50 @@
       },
       "WiringSetting": {
         "properties": {
-          "id": {
+          "device": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Id"
+            "title": "Device"
           },
-          "name": {
+          "item": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Name"
-          },
-          "options": {
-            "items": {
-              "$ref": "#/components/schemas/WiringSettingOption"
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Options"
+            "title": "Item"
           },
           "value": {
-            "anyOf": [
-              {
-                "type": "string",
-                "minLength": 1,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
             "title": "Value"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "id",
-          "name",
-          "options"
+          "device",
+          "item",
+          "value"
         ],
-        "title": "WiringSetting"
+        "title": "WiringSetting",
+        "description": "一项人工设置：端口模式或器件设置项的取值。"
       },
       "WiringSettingChange": {
         "properties": {
-          "device_id": {
+          "device": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Device Id"
+            "title": "Device"
           },
-          "device_name": {
-            "type": "string",
-            "title": "Device Name"
-          },
-          "setting_id": {
+          "item": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Setting Id"
+            "title": "Item"
           },
-          "setting_name": {
-            "type": "string",
-            "title": "Setting Name"
-          },
-          "site_value": {
+          "current_value": {
             "anyOf": [
               {
                 "type": "string"
@@ -28760,7 +28438,7 @@
                 "type": "null"
               }
             ],
-            "title": "Site Value"
+            "title": "Current Value"
           },
           "target_value": {
             "anyOf": [
@@ -28777,118 +28455,40 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "device_id",
-          "device_name",
-          "setting_id",
-          "setting_name",
-          "site_value",
+          "device",
+          "item",
+          "current_value",
           "target_value"
         ],
         "title": "WiringSettingChange"
       },
-      "WiringSettingOption": {
+      "WiringSettingSpec": {
         "properties": {
-          "value": {
+          "name": {
             "type": "string",
             "minLength": 1,
             "pattern": "\\S",
-            "title": "Value"
+            "title": "Name"
           },
-          "label": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Label"
+          "options": {
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Options"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "value",
-          "label"
+          "name",
+          "options"
         ],
-        "title": "WiringSettingOption"
-      },
-      "WiringUsageChange": {
-        "properties": {
-          "device_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Device Id"
-          },
-          "device_name": {
-            "type": "string",
-            "title": "Device Name"
-          },
-          "port_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Port Id"
-          },
-          "port_name": {
-            "type": "string",
-            "title": "Port Name"
-          },
-          "site_usage": {
-            "type": "string",
-            "enum": [
-              "used",
-              "unused",
-              "unconfirmed"
-            ],
-            "title": "Site Usage"
-          },
-          "target_usage": {
-            "type": "string",
-            "enum": [
-              "used",
-              "unused",
-              "unconfirmed"
-            ],
-            "title": "Target Usage"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "device_id",
-          "device_name",
-          "port_id",
-          "port_name",
-          "site_usage",
-          "target_usage"
-        ],
-        "title": "WiringUsageChange"
-      },
-      "WiringWarning": {
-        "properties": {
-          "edge_id": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Edge Id"
-          },
-          "code": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "\\S",
-            "title": "Code"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "edge_id",
-          "code",
-          "message"
-        ],
-        "title": "WiringWarning"
+        "title": "WiringSettingSpec",
+        "description": "未建档器件上需要人工设置的项目及其可选值。"
       },
       "WorkflowRunItem": {
         "properties": {

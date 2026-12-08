@@ -19,7 +19,6 @@ from lab_workflows.setups import (
     create_setup, effective_setup, load_setup_registry, set_active_setup,
     subprocess_environment, update_setup,
 )
-from lab_workflows.wiring import WiringStorageError, read_wiring_snapshot
 
 
 class SetupRegistryTests(unittest.TestCase):
@@ -226,16 +225,6 @@ class SetupRegistryTests(unittest.TestCase):
                 (self.root / "params" / "setups.yaml").write_bytes(raw)
                 with self.assertRaises(SetupConfigError):
                     physical_mapping_path(self.root)
-
-    def test_wiring_follow_reads_effective_setup_mapping_and_reports_bad_registry(self):
-        legacy = read_wiring_snapshot(self.root).revision
-        registry = self.second_setup()
-        self.assertEqual(read_wiring_snapshot(self.root).revision, legacy)
-        set_active_setup("mag_b", base_revision=registry.revision, root=self.root)
-        self.assertNotEqual(read_wiring_snapshot(self.root).revision, legacy)
-        (self.root / "params" / "setups.yaml").write_bytes(b"[")
-        with self.assertRaises(WiringStorageError):
-            read_wiring_snapshot(self.root)
 
 
 if __name__ == "__main__":

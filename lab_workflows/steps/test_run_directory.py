@@ -7,15 +7,15 @@ import pytest
 import yaml
 
 from . import run_directory
-from ..wiring import WiringGraph, read_wiring_revision
+from ..wiring import read_wiring_revision
 from ..setups import SETUP_ENV_VAR, bound_setup, create_setup, load_setup_registry
 
 
 def write_wiring(root, targets):
     params = root / "params"
     params.mkdir(exist_ok=True)
-    empty = {"nodes": [], "edges": []}
-    document = {"schema_version": 1, "site": empty, "targets": {key: empty for key in targets}}
+    empty = {"links": [], "settings": []}
+    document = {"schema_version": 3, "objects": [], "current": empty, "targets": {key: empty for key in targets}}
     (params / "wiring.yaml").write_text(yaml.safe_dump(document, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
@@ -200,12 +200,12 @@ def test_run_config_records_wiring_snapshot_and_matching_revision(frozen_directo
     config = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))
     assert config["wiring_revision"] == expected_revision
     assert config["wiring_snapshot_error"] is None
-    assert set(config["wiring_snapshot"]) == {"schema_version", "site", "targets"}
-    assert config["wiring_snapshot"]["schema_version"] == 1
-    assert WiringGraph.model_validate(config["wiring_snapshot"]["site"]) == WiringGraph(nodes=[], edges=[])
+    assert set(config["wiring_snapshot"]) == {"schema_version", "objects", "current", "targets"}
+    assert config["wiring_snapshot"]["schema_version"] == 3
+    assert config["wiring_snapshot"]["current"] == {"links": [], "settings": []}
     assert set(config["wiring_snapshot"]["targets"]) == {"Example", "another-experiment"}
-    for graph in config["wiring_snapshot"]["targets"].values():
-        assert WiringGraph.model_validate(graph) == WiringGraph(nodes=[], edges=[])
+    for plan in config["wiring_snapshot"]["targets"].values():
+        assert plan == {"links": [], "settings": []}
 
 
 def test_wiring_changes_after_creation_do_not_rewrite_recorded_snapshot(frozen_directory):
@@ -218,12 +218,12 @@ def test_wiring_changes_after_creation_do_not_rewrite_recorded_snapshot(frozen_d
     assert set(config["wiring_snapshot"]["targets"]) == {"Example", "another-experiment"}
 
 
-def test_missing_wiring_is_recorded_as_empty_graph(frozen_directory):
+def test_missing_wiring_is_recorded_as_empty_plan(frozen_directory):
     run = run_directory.create_run_directory("Example", "empty-wiring", {}, project_root=frozen_directory)
     config = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))
     assert config["wiring_revision"] == read_wiring_revision(frozen_directory).revision
     assert config["wiring_snapshot"] == {
-        "schema_version": 1, "site": {"nodes": [], "edges": []}, "targets": {},
+        "schema_version": 3, "objects": [], "current": {"links": [], "settings": []}, "targets": {},
     }
     assert config["wiring_snapshot_error"] is None
 
@@ -236,7 +236,7 @@ def test_corrupt_wiring_does_not_block_creation(frozen_directory):
     config = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))
     assert config["wiring_revision"] is None
     assert config["wiring_snapshot"] is None
-    assert "接线图" in config["wiring_snapshot_error"]
+    assert "接线清单" in config["wiring_snapshot_error"]
 
 
 def test_creation_never_reads_or_rewrites_historical_run(frozen_directory):

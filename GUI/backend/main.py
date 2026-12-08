@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from hardware_gate import hardware_allowed
 
@@ -31,10 +31,13 @@ from lab_workflows.device_ports import (
     save_device_ports,
 )
 from lab_workflows.wiring import (
-    WiringGraph,
+    WiringDiff,
+    WiringDocument,
+    WiringObject,
+    WiringPlan,
     WiringRevision,
     WiringStorageError,
-    compare_wiring,
+    diff_wiring,
     read_wiring,
     read_wiring_revision,
     save_wiring,
@@ -210,8 +213,8 @@ from .schemas import (
     DevicePortsBody,
     DevicePortsResponse,
     WiringBody,
-    WiringCompareBody,
-    WiringComparison,
+    WiringDiffBody,
+    ExperimentWiringDiff,
     WiringResponse,
     ExperimentArchiveBody,
     RFDirectAWCompareBody,
@@ -534,10 +537,11 @@ class RunWiringResponse(BaseModel):
     available: bool
     recorded_revision: str | None = None
     recorded_at: str | None = None
-    site: WiringGraph | None = None
-    targets: dict[str, WiringGraph] | None = None
-    current_revision: str | None = None
-    matches_current: bool | None = None
+    objects: list[WiringObject] | None = None
+    current: WiringPlan | None = None
+    targets: dict[str, WiringPlan] | None = None
+    live_revision: str | None = None
+    matches_live: bool | None = None
     current_error: str | None = None
     reason: str | None = None
     note: str
@@ -757,7 +761,7 @@ def update_device_ports(body: DevicePortsBody) -> DevicePortsResponse:
 
 @app.get("/api/wiring", response_model=WiringResponse)
 def wiring() -> WiringResponse:
-    """只读投影现场/目标图的用途跟随状态，不接触硬件或写入配置。"""
+    """只读解析当前接线与全部目标接线，不接触硬件或写入配置。"""
     try:
         return read_wiring(ROOT)
     except WiringStorageError as exc:
@@ -766,7 +770,7 @@ def wiring() -> WiringResponse:
 
 @app.get("/api/wiring/revision", response_model=WiringRevision)
 def wiring_revision() -> WiringRevision:
-    """只读组合修订；不投影接线图、不计算提示，不接触硬件。"""
+    """只读接线清单修订；不解析器件，不接触硬件。"""
     try:
         return read_wiring_revision(ROOT)
     except WiringStorageError as exc:
@@ -775,19 +779,19 @@ def wiring_revision() -> WiringRevision:
 
 @app.put("/api/wiring", response_model=WiringResponse)
 def update_wiring(body: WiringBody) -> WiringResponse:
-    """只保存接线图；方向/光电提示不阻止人工记录。"""
+    """整份保存接线清单；存在未解析的器件、端口或设置时拒绝写入。"""
     try:
         return save_wiring(ROOT, body)
     except RevisionConflict as exc:
         raise _conflict(str(exc), "revision_conflict") from exc
     except WiringStorageError as exc:
-        raise HTTPException(500, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
 
 
-@app.post("/api/wiring/compare", response_model=WiringComparison)
-def wiring_comparison(body: WiringCompareBody) -> WiringComparison:
-    """仅计算传入快照的连线与人工模式差异，不写磁盘。"""
-    return compare_wiring(body.site, body.target)
+@app.post("/api/wiring/diff", response_model=WiringDiff)
+def wiring_diff(body: WiringDiffBody) -> WiringDiff:
+    """仅比较传入的两份接线，不写磁盘。"""
+    return diff_wiring(body.current, body.target)
 
 
 @app.put("/api/lockin-selection")
@@ -1184,6 +1188,25 @@ def experiment(experiment_id: str):
     return _experiment_public(_experiment_or_404(experiment_id))
 
 
+@app.get("/api/experiments/{experiment_id}/wiring-diff", response_model=ExperimentWiringDiff)
+def experiment_wiring_diff(experiment_id: str) -> ExperimentWiringDiff:
+    """实验目标接线与当前接线的差异；只读，给出清单而不阻断运行。"""
+    definition = _experiment_or_404(experiment_id)
+    target_id = getattr(definition, "wiring_target", None)
+    if not target_id:
+        return ExperimentWiringDiff(available=False, reason="该实验未声明目标接线")
+    try:
+        document = read_wiring(ROOT)
+    except WiringStorageError as exc:
+        return ExperimentWiringDiff(target_id=target_id, available=False, reason=str(exc))
+    target = document.targets.get(target_id)
+    if target is None:
+        return ExperimentWiringDiff(
+            target_id=target_id, available=False, reason=f"接线清单中没有目标 {target_id}",
+        )
+    return ExperimentWiringDiff(target_id=target_id, available=True, diff=diff_wiring(document.current, target))
+
+
 @app.put("/api/experiments/{experiment_id}/archive")
 def update_experiment_archive(experiment_id: str, body: ExperimentArchiveBody):
     definition = _experiment_or_404(experiment_id)
@@ -1511,34 +1534,23 @@ _RUN_WIRING_NOTE = "运行记录中的接线快照，不代表当时硬件实际
 _OLD_RUN_WIRING_REASON = "该运行早于接线快照记录，未保存当时的接线图"
 
 
-def _recorded_wiring(
-    config: dict[str, Any],
-) -> tuple[bool, WiringGraph | None, dict[str, WiringGraph] | None, str | None]:
+def _recorded_wiring(config: dict[str, Any]) -> tuple[WiringDocument | None, str | None]:
     """只解析运行配置中的记录快照；缺失、失败与损坏分别说明原因。"""
     if "wiring_snapshot" not in config:
-        return False, None, None, _OLD_RUN_WIRING_REASON
+        return None, _OLD_RUN_WIRING_REASON
     stored = config["wiring_snapshot"]
     if stored is None:
         error = config.get("wiring_snapshot_error")
         detail = f"：{error}" if isinstance(error, str) and error.strip() else ""
-        return False, None, None, f"运行创建时未能记录接线快照{detail}"
+        return None, f"运行创建时未能记录接线快照{detail}"
     try:
         if not isinstance(stored, dict):
             raise ValueError("接线快照必须是映射")
-        if type(stored.get("schema_version")) is not int or stored["schema_version"] != 1:
-            raise ValueError("接线快照 schema_version 必须是整数 1")
-        raw_targets = stored["targets"]
-        if not isinstance(raw_targets, dict):
-            raise ValueError("接线快照 targets 必须是映射")
-        targets = {}
-        for key, graph in raw_targets.items():
-            if not isinstance(key, str) or not key.strip():
-                raise ValueError("接线快照目标图键必须是非空字符串")
-            targets[key] = WiringGraph.model_validate(graph)
-        site = WiringGraph.model_validate(stored["site"])
-    except (KeyError, TypeError, ValueError) as exc:
-        return False, None, None, f"运行记录中的接线快照无法解析：{exc}"
-    return True, site, targets, None
+        if stored.get("schema_version") != 3:
+            return None, f"该运行记录的是旧版接线图（schema_version {stored.get('schema_version')!r}），新版不再解析"
+        return WiringDocument.model_validate(stored), None
+    except (ValidationError, ValueError, TypeError) as exc:
+        return None, f"运行记录中的接线快照无法解析：{exc}"
 
 
 @app.get("/api/runs/{experiment_id}/{run_id}/wiring", response_model=RunWiringResponse)
@@ -1557,24 +1569,25 @@ def run_wiring(experiment_id: str, run_id: str) -> RunWiringResponse:
     recorded_revision = config.get("wiring_revision")
     if not isinstance(recorded_revision, str) or not recorded_revision.strip():
         recorded_revision = None
-    available, site, targets, reason = _recorded_wiring(config)
+    document, reason = _recorded_wiring(config)
     try:
-        current_revision = read_wiring_revision(ROOT).revision
+        live_revision = read_wiring_revision(ROOT).revision
         current_error = None
     except WiringStorageError as exc:
-        current_revision = None
+        live_revision = None
         current_error = str(exc)
-    matches_current = None
-    if available and recorded_revision is not None and current_revision is not None:
-        matches_current = recorded_revision == current_revision
+    matches_live = None
+    if document is not None and recorded_revision is not None and live_revision is not None:
+        matches_live = recorded_revision == live_revision
     return RunWiringResponse(
-        available=available,
+        available=document is not None,
         recorded_revision=recorded_revision,
         recorded_at=recorded_at,
-        site=site,
-        targets=targets,
-        current_revision=current_revision,
-        matches_current=matches_current,
+        objects=document.objects if document is not None else None,
+        current=document.current if document is not None else None,
+        targets=document.targets if document is not None else None,
+        live_revision=live_revision,
+        matches_live=matches_live,
         current_error=current_error,
         reason=reason,
         note=_RUN_WIRING_NOTE,

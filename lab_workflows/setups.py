@@ -236,7 +236,7 @@ def _locked(root: Path | None, base_revision: str) -> Iterator[SetupRegistry]:
 
 def create_setup(label: str, *, copy_from: str, base_revision: str,
                  setup_id: str | None = None, root: Path | None = None) -> SetupRegistry:
-    """复制映射并登记新装置后复制现场图；不改变当前装置，不触碰仪器。"""
+    """复制映射并登记新装置；不改变当前装置，不触碰仪器。"""
     label = str(label or "").strip()
     if not label:
         raise SetupConfigError("请填写装置名称")
@@ -272,13 +272,6 @@ def create_setup(label: str, *, copy_from: str, base_revision: str,
             # 登记写入失败时移除刚复制的映射，避免留下未登记的孤立文件。
             target.unlink(missing_ok=True)
             raise
-        # 登记与映射已一致；现场图复制失败保留新装置并明确报告，避免静默丢失现场图。
-        from .wiring import copy_site_for_setup
-
-        try:
-            copy_site_for_setup(_root(root), copy_from, setup_id)
-        except Exception as exc:
-            raise SetupConfigError(f"装置已建立但现场图未复制（{setup_id}）：{exc}") from exc
         return load_setup_registry(root)
 
 

@@ -4,7 +4,7 @@ import { api } from "../api";
 import { JobView } from "../components/JobView";
 import { PageHead } from "../components/PageHead";
 import type {
-  ExperimentDefinition, Job, RunsResponse, RunSummary, RunWiringResponse, WiringGraph,
+  ExperimentDefinition, Job, RunsResponse, RunSummary, RunWiringResponse, WiringPlan,
 } from "../types/api";
 
 const PAGE_SIZE = 50;
@@ -23,8 +23,30 @@ function shortRevision(revision: string | null | undefined) {
   return revision ? revision.slice(0, 12) : "未记录";
 }
 
-function graphCounts(graph: WiringGraph | null | undefined) {
-  return graph ? `${graph.nodes.length} 台器件 / ${graph.edges.length} 条连线` : "未记录";
+function planCounts(plan: WiringPlan | null | undefined) {
+  return plan ? `${plan.links?.length ?? 0} 条连线 / ${plan.settings?.length ?? 0} 项设置` : "未记录";
+}
+
+function linkText(link: NonNullable<WiringPlan["links"]>[number]) {
+  const arrow = link.kind === "internal" ? "→" : "↔";
+  const suffix = [link.label, link.cable, link.note].filter(Boolean).map(part => ` · ${part}`).join("");
+  return `${link.a.device} / ${link.a.port} ${arrow} ${link.b.device} / ${link.b.port}${suffix}`;
+}
+
+function PlanDetails({ title, plan }: { title: string; plan: WiringPlan | null | undefined }) {
+  if (!plan) return null;
+  const links = plan.links ?? [];
+  const settings = plan.settings ?? [];
+  return <>
+    {links.length > 0 && <details>
+      <summary>{title}连线（{links.length}）</summary>
+      <ul>{links.map((link, index) => <li key={`${link.a.device}-${link.a.port}-${link.b.device}-${link.b.port}-${index}`}>{linkText(link)}</li>)}</ul>
+    </details>}
+    {settings.length > 0 && <details>
+      <summary>{title}设置（{settings.length}）</summary>
+      <ul>{settings.map((setting, index) => <li key={`${setting.device}-${setting.item}-${index}`}>{setting.device} / {setting.item} = {setting.value}</li>)}</ul>
+    </details>}
+  </>;
 }
 
 function RunWiringPanel({ run, view }: { run: RunSummary; view: WiringView }) {
@@ -35,7 +57,6 @@ function RunWiringPanel({ run, view }: { run: RunSummary; view: WiringView }) {
     return <div className="run-wiring"><div className="alert error">{view.message}</div></div>;
   }
   const data = view.data;
-  const target = data.targets?.[run.experiment_id];
   return (
     <div className="run-wiring">
       <p className="run-wiring-meta">
@@ -47,39 +68,17 @@ function RunWiringPanel({ run, view }: { run: RunSummary; view: WiringView }) {
       ) : (
         <>
           <p className="run-wiring-status">
-            {data.matches_current === true && "与当前接线一致"}
-            {data.matches_current === false && "当前接线已变更"}
-            {data.matches_current === null && "当前接线不可读"}
+            {data.matches_live === true && "与当前接线清单一致"}
+            {data.matches_live === false && "当前接线清单已变更"}
+            {data.matches_live === null && "当前接线清单不可读"}
           </p>
           {data.current_error && (
-            <p>无法读取当前接线，以下仅为运行记录快照。{data.current_error}</p>
+            <p>无法读取当前接线清单，以下仅为运行记录快照。{data.current_error}</p>
           )}
-          <p>现场图：{graphCounts(data.site)}</p>
-          <p>目标图（{run.experiment_id}）：{graphCounts(target)}</p>
-          {target && (
-            <>
-              <details>
-                <summary>目标图器件（{target.nodes.length}）</summary>
-                <ul>
-                  {target.nodes.map((node) => (
-                    <li key={node.device.id}>{node.device.name}（{node.device.id}）</li>
-                  ))}
-                </ul>
-              </details>
-              <details>
-                <summary>目标图连线（{target.edges.length}）</summary>
-                <ul>
-                  {target.edges.map((edge) => (
-                    <li key={edge.id}>
-                      {edge.label}：{edge.source.device_id}/{edge.source.port_id}
-                      {" → "}
-                      {edge.target.device_id}/{edge.target.port_id}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </>
-          )}
+          <p>当前接线：{planCounts(data.current)}</p>
+          <PlanDetails title="当前接线" plan={data.current} />
+          <p>目标接线（{run.experiment_id}）：{planCounts(data.targets?.[run.experiment_id])}</p>
+          <PlanDetails title="目标接线" plan={data.targets?.[run.experiment_id]} />
         </>
       )}
       <p className="run-wiring-note">{data.note || WIRING_NOTE}</p>

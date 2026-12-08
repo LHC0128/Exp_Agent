@@ -89,10 +89,10 @@ it("未登记的 ID 回落 GenericExperimentPage", async () => {
       id, title: "已归档实验", archived: true, archive_path: "old/experiments",
     } as never;
     if (path === "/api/wiring") return {
-      schema_version: 1, revision: "wiring-r1", site: { nodes: [], edges: [] }, targets: {},
-      diagnostics: { site: [], targets: {} },
+      schema_version: 3, revision: "wiring-r1", objects: [], current: { links: [], settings: [] }, targets: {}, issues: [],
     } as never;
     if (path === "/api/device-ports") return { schema_version: 1, revision: "ports-r1", devices: [], presets: [] } as never;
+    if (path === `/api/experiments/${id}/wiring-diff`) throw new Error("实验已归档，GUI 仅保留卡片");
     throw new Error(`未登记实验不应调用 ${path}`);
   });
   show(id);

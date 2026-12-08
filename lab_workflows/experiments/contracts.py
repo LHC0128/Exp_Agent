@@ -65,6 +65,7 @@ class ExperimentDefinition:
     acquisition_program: str = ""
     analysis_program: str | None = None
     wiring_notes: tuple[str, ...] = ()
+    wiring_target: str | None = None
     safety_notes: tuple[str, ...] = ()
     documentation: str = ""
     schema_version: int = 1
@@ -219,6 +220,7 @@ class ExperimentDefinition:
             "acquisition_program": self.acquisition_program,
             "analysis_program": self.analysis_program,
             "wiring_notes": list(self.wiring_notes),
+            "wiring_target": self.wiring_target,
             "safety_notes": list(self.safety_notes),
             "schema_version": self.schema_version,
             "supports_cancel": self.supports_cancel,

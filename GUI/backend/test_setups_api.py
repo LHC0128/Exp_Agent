@@ -69,14 +69,14 @@ class SetupsAPITests(unittest.TestCase):
         self.assertEqual((self.root / "params" / "mapping.yaml").read_bytes(), before_mapping)
         self.assertEqual((self.root / "params" / "setups" / setup_id / "mapping.yaml").read_bytes(), before_mapping)
 
-    def test_put_active_updates_mapping_and_wiring_setup_context(self):
+    def test_put_active_updates_mapping_and_keeps_shared_wiring(self):
         initial_mapping_response = self.client.get("/api/physical-mappings")
         self.assertEqual(initial_mapping_response.status_code, 200, initial_mapping_response.text)
         initial_mapping = initial_mapping_response.json()
         self.assertEqual((initial_mapping["setup_id"], initial_mapping["setup_label"]), ("default", "默认装置"))
         initial_wiring = self.client.get("/api/wiring")
         self.assertEqual(initial_wiring.status_code, 200, initial_wiring.text)
-        self.assertEqual(initial_wiring.json()["setup_id"], "default")
+        self.assertNotIn("setup_id", initial_wiring.json())
         registry, setup_id = self.create_setup()
         copied_mapping = self.client.get("/api/physical-mappings").json()
         self.assertEqual(copied_mapping["revision"], initial_mapping["revision"])
@@ -94,12 +94,13 @@ class SetupsAPITests(unittest.TestCase):
         self.assertEqual(mapping["mapping"], initial_mapping["mapping"])
         wiring = self.client.get("/api/wiring")
         self.assertEqual(wiring.status_code, 200, wiring.text)
-        self.assertEqual(wiring.json()["setup_id"], setup_id)
+        self.assertEqual(wiring.json()["revision"], initial_wiring.json()["revision"])
         saved_wiring = self.client.put("/api/wiring", json={
-            "base_revision": wiring.json()["revision"], "site": {"nodes": [], "edges": []}, "targets": {},
+            "base_revision": wiring.json()["revision"],
+            "objects": [], "current": {"links": [], "settings": []}, "targets": {},
         })
         self.assertEqual(saved_wiring.status_code, 200, saved_wiring.text)
-        self.assertEqual(saved_wiring.json()["setup_id"], setup_id)
+        self.assertEqual(saved_wiring.json()["schema_version"], 3)
 
     def test_patch_renames_archives_and_restores_setup(self):
         registry, setup_id = self.create_setup()

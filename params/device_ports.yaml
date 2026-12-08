@@ -912,4 +912,68 @@ devices:
       direction: in
     selected_mode: null
   device_library_id: dg4e242401288
+- id: directaw-gs200
+  name: GS200 主磁场电流源
+  model: GS200
+  ports:
+  - id: current-out
+    name: 主场电流输出
+    group: ''
+    signal_type: electrical
+    connector: ''
+    purpose: 用户确认直连主磁场线圈；不推断连接器
+    direction: out
+    modes: []
+    selected_mode: null
+  device_library_id: gs200_90z631552
+- id: coil-scope
+  name: DHO900 线圈电流示波器
+  model: DHO900
+  ports:
+  - id: ch1
+    name: CH1
+    group: ''
+    signal_type: electrical
+    connector: BNC
+    purpose: ''
+    direction: in
+    modes: []
+    selected_mode: null
+  - id: ch2-tip
+    name: CH2 探头
+    group: ''
+    signal_type: electrical
+    connector: BNC
+    purpose: 采样电阻电压 I = V / R_sense
+    direction: in
+    modes: []
+    selected_mode: null
+  - id: ch2-gnd
+    name: CH2 地夹
+    group: ''
+    signal_type: electrical
+    connector: BNC
+    purpose: 接返回地侧，不跨接线圈
+    direction: in
+    modes: []
+    selected_mode: null
+  - id: ch3
+    name: CH3
+    group: ''
+    signal_type: electrical
+    connector: BNC
+    purpose: 同步上升沿触发
+    direction: in
+    modes: []
+    selected_mode: null
+  - id: ch4
+    name: CH4
+    group: ''
+    signal_type: electrical
+    connector: BNC
+    purpose: ''
+    direction: in
+    modes: []
+    selected_mode: null
+  device_library_id: rigol_dho900_192_168_124_21
 schema_version: 1

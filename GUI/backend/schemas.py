@@ -17,21 +17,12 @@ from lab_workflows.device_ports import (
 )
 from lab_workflows.wiring import (
     WiringBody,
-    WiringCableChange,
-    WiringCompareBody,
-    WiringComparison,
-    WiringDiagnostics,
-    WiringEdge,
-    WiringEndpoint,
-    WiringFollowStatus,
-    WiringFollowStatuses,
-    WiringGraph,
-    WiringMappingGroup,
-    WiringModeChange,
-    WiringNode,
+    WiringDiff,
+    WiringDiffBody,
+    WiringObject,
+    WiringPlan,
     WiringResponse,
     WiringRevision,
-    WiringWarning,
 )
 
 
@@ -44,6 +35,15 @@ class StrictModel(BaseModel):
 class SetupActiveBody(StrictModel):
     setup_id: str
     base_revision: str
+
+
+class ExperimentWiringDiff(StrictModel):
+    """实验目标接线与当前接线的差异；没有目标或读取失败时给出原因。"""
+
+    target_id: str | None = None
+    available: bool
+    reason: str | None = None
+    diff: WiringDiff | None = None
 
 
 class SetupCreateBody(StrictModel):

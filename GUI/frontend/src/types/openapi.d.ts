@@ -8138,12 +8138,12 @@ export interface paths {
         };
         /**
          * Wiring
-         * @description 只读投影现场/目标图的用途跟随状态，不接触硬件或写入配置。
+         * @description 只读解析当前接线与全部目标接线，不接触硬件或写入配置。
          */
         get: operations["wiring_api_wiring_get"];
         /**
          * Update Wiring
-         * @description 只保存接线图；方向/光电提示不阻止人工记录。
+         * @description 整份保存接线清单；存在未解析的器件、端口或设置时拒绝写入。
          */
         put: operations["update_wiring_api_wiring_put"];
         post?: never;
@@ -8162,7 +8162,7 @@ export interface paths {
         };
         /**
          * Wiring Revision
-         * @description 只读组合修订；不投影接线图、不计算提示，不接触硬件。
+         * @description 只读接线清单修订；不解析器件，不接触硬件。
          */
         get: operations["wiring_revision_api_wiring_revision_get"];
         put?: never;
@@ -8173,7 +8173,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/wiring/compare": {
+    "/api/wiring/diff": {
         parameters: {
             query?: never;
             header?: never;
@@ -8183,10 +8183,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Wiring Comparison
-         * @description 仅计算传入快照的连线与人工模式差异，不写磁盘。
+         * Wiring Diff
+         * @description 仅比较传入的两份接线，不写磁盘。
          */
-        post: operations["wiring_comparison_api_wiring_compare_post"];
+        post: operations["wiring_diff_api_wiring_diff_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8633,6 +8633,26 @@ export interface paths {
         };
         /** Experiment */
         get: operations["experiment_api_experiments__experiment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/{experiment_id}/wiring-diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Wiring Diff
+         * @description 实验目标接线与当前接线的差异；只读，给出清单而不阻断运行。
+         */
+        get: operations["experiment_wiring_diff_api_experiments__experiment_id__wiring_diff_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9367,6 +9387,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frontend */
+        get: operations["frontend__path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9760,6 +9797,19 @@ export interface components {
             title: string;
             /** Description */
             description: string;
+        };
+        /**
+         * ExperimentWiringDiff
+         * @description 实验目标接线与当前接线的差异；没有目标或读取失败时给出原因。
+         */
+        ExperimentWiringDiff: {
+            /** Target Id */
+            target_id?: string | null;
+            /** Available */
+            available: boolean;
+            /** Reason */
+            reason?: string | null;
+            diff?: components["schemas"]["WiringDiff"] | null;
         };
         /** GeneratorChannelSettings */
         GeneratorChannelSettings: {
@@ -10664,15 +10714,17 @@ export interface components {
             recorded_revision?: string | null;
             /** Recorded At */
             recorded_at?: string | null;
-            site?: components["schemas"]["WiringGraph"] | null;
+            /** Objects */
+            objects?: components["schemas"]["WiringObject"][] | null;
+            current?: components["schemas"]["WiringPlan"] | null;
             /** Targets */
             targets?: {
-                [key: string]: components["schemas"]["WiringGraph"];
+                [key: string]: components["schemas"]["WiringPlan"];
             } | null;
-            /** Current Revision */
-            current_revision?: string | null;
-            /** Matches Current */
-            matches_current?: boolean | null;
+            /** Live Revision */
+            live_revision?: string | null;
+            /** Matches Live */
+            matches_live?: boolean | null;
             /** Current Error */
             current_error?: string | null;
             /** Reason */
@@ -10929,280 +10981,157 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /** WiringBody */
+        /**
+         * WiringBody
+         * @description 保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。
+         */
         WiringBody: {
-            site: components["schemas"]["WiringGraph"];
-            /** Targets */
-            targets: {
-                [key: string]: components["schemas"]["WiringGraph"];
-            };
             /** Base Revision */
             base_revision: string;
-        };
-        /**
-         * WiringCableChange
-         * @description 已保留连线的线缆记录差异；匹配时忽略，不改变同一根线身份。
-         */
-        WiringCableChange: {
-            /** Edge Id */
-            edge_id: string;
-            /** Site Connector */
-            site_connector: string | null;
-            /** Target Connector */
-            target_connector: string | null;
-            /** Site Cable Id */
-            site_cable_id: string | null;
-            /** Target Cable Id */
-            target_cable_id: string | null;
-            /** Site Note */
-            site_note: string | null;
-            /** Target Note */
-            target_note: string | null;
-        };
-        /** WiringCompareBody */
-        WiringCompareBody: {
-            site: components["schemas"]["WiringGraph"];
-            target: components["schemas"]["WiringGraph"];
-        };
-        /** WiringComparison */
-        WiringComparison: {
-            /** Retained */
-            retained: components["schemas"]["WiringEdge"][];
-            /** Removed */
-            removed: components["schemas"]["WiringEdge"][];
-            /** Added */
-            added: components["schemas"]["WiringEdge"][];
-            /** Internal Retained */
-            internal_retained?: components["schemas"]["WiringEdge"][];
-            /** Internal Removed */
-            internal_removed?: components["schemas"]["WiringEdge"][];
-            /** Internal Added */
-            internal_added?: components["schemas"]["WiringEdge"][];
-            /** Mode Changes */
-            mode_changes: components["schemas"]["WiringModeChange"][];
-            /** Usage Changes */
-            usage_changes?: components["schemas"]["WiringUsageChange"][];
-            /** Setting Changes */
-            setting_changes?: components["schemas"]["WiringSettingChange"][];
-            /** Cable Changes */
-            cable_changes?: components["schemas"]["WiringCableChange"][];
-            /** Site Warnings */
-            site_warnings: components["schemas"]["WiringWarning"][];
-            /** Target Warnings */
-            target_warnings: components["schemas"]["WiringWarning"][];
-        };
-        /** WiringDiagnostics */
-        WiringDiagnostics: {
-            /** Site */
-            site: components["schemas"]["WiringWarning"][];
+            /** Schema Version */
+            schema_version?: 3 | null;
+            /** Objects */
+            objects?: components["schemas"]["WiringObject"][];
+            current: components["schemas"]["WiringPlan"];
             /** Targets */
-            targets: {
-                [key: string]: components["schemas"]["WiringWarning"][];
+            targets?: {
+                [key: string]: components["schemas"]["WiringPlan"];
             };
         };
-        /** WiringEdge */
-        WiringEdge: {
-            /** Id */
-            id: string;
-            source: components["schemas"]["WiringEndpoint"];
-            target: components["schemas"]["WiringEndpoint"];
-            /**
-             * Signal Type
-             * @enum {string}
-             */
-            signal_type: "optical" | "electrical" | "internal";
-            /** Label */
-            label: string;
-            /** Connector */
-            connector?: string | null;
-            /** Cable Id */
-            cable_id?: string | null;
-            /** Note */
-            note?: string | null;
+        /**
+         * WiringDiff
+         * @description 当前接线与目标接线的差异；internal 只列出变化，不进入拆接清单。
+         */
+        WiringDiff: {
+            /** Remove */
+            remove?: components["schemas"]["WiringLink"][];
+            /** Add */
+            add?: components["schemas"]["WiringLink"][];
+            /** Keep */
+            keep?: components["schemas"]["WiringLink"][];
+            /** Internal Remove */
+            internal_remove?: components["schemas"]["WiringLink"][];
+            /** Internal Add */
+            internal_add?: components["schemas"]["WiringLink"][];
+            /** Settings */
+            settings?: components["schemas"]["WiringSettingChange"][];
+        };
+        /**
+         * WiringDiffBody
+         * @description 比较请求：两份接线由调用方给出，服务端不读磁盘。
+         */
+        WiringDiffBody: {
+            current: components["schemas"]["WiringPlan"];
+            target: components["schemas"]["WiringPlan"];
         };
         /** WiringEndpoint */
         WiringEndpoint: {
-            /** Device Id */
-            device_id: string;
-            /** Port Id */
-            port_id: string;
+            /** Device */
+            device: string;
+            /** Port */
+            port: string;
         };
-        /** WiringFollowStatus */
-        WiringFollowStatus: {
-            /** Device Id */
-            device_id: string;
+        /**
+         * WiringLink
+         * @description 一根线缆或一条器件内部信号；两端等价，不记录方向。
+         */
+        WiringLink: {
+            a: components["schemas"]["WiringEndpoint"];
+            b: components["schemas"]["WiringEndpoint"];
             /**
-             * State
+             * Kind
+             * @default cable
              * @enum {string}
              */
-            state: "independent" | "bound" | "updated" | "pending" | "blocked";
-            /** Mapping Keys */
-            mapping_keys: string[];
-            /** Message */
-            message: string;
+            kind: "cable" | "internal";
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Cable */
+            cable?: string | null;
+            /** Note */
+            note?: string | null;
         };
-        /** WiringFollowStatuses */
-        WiringFollowStatuses: {
-            /** Site */
-            site?: components["schemas"]["WiringFollowStatus"][];
-            /** Targets */
-            targets?: {
-                [key: string]: components["schemas"]["WiringFollowStatus"][];
-            };
-        };
-        /** WiringGraph */
-        WiringGraph: {
-            /** Nodes */
-            nodes: components["schemas"]["WiringNode"][];
-            /** Edges */
-            edges: components["schemas"]["WiringEdge"][];
-        };
-        /** WiringInternalPort */
-        WiringInternalPort: {
-            /** Id */
-            id: string;
+        /**
+         * WiringObject
+         * @description 没有端口档案的器件：端口与可设置项在此声明一次。
+         */
+        WiringObject: {
             /** Name */
             name: string;
-            /**
-             * Direction
-             * @enum {string}
-             */
-            direction: "in" | "out";
+            /** Ports */
+            ports?: string[];
+            /** Settings */
+            settings?: components["schemas"]["WiringSettingSpec"][];
         };
-        /** WiringMappingGroup */
-        WiringMappingGroup: {
-            /** Keys */
-            keys: string[];
-            /** Label */
-            label: string;
-            /** Device Library Id */
-            device_library_id: string | null;
-        };
-        /** WiringModeChange */
-        WiringModeChange: {
-            /** Device Id */
-            device_id: string;
-            /** Device Name */
-            device_name: string;
-            /** Port Id */
-            port_id: string;
-            /** Port Name */
-            port_name: string;
-            /** Site Mode */
-            site_mode: string | null;
-            /** Target Mode */
-            target_mode: string | null;
-        };
-        /** WiringNode */
-        WiringNode: {
-            device: components["schemas"]["DevicePortProfile"];
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-            /** Follow Mapping */
-            follow_mapping?: string[] | null;
-            /** Port Directions */
-            port_directions?: {
-                [key: string]: "in" | "out";
-            };
-            /** Port Usage */
-            port_usage?: {
-                [key: string]: "used" | "unused" | "unconfirmed";
-            };
-            /** Internal Ports */
-            internal_ports?: components["schemas"]["WiringInternalPort"][];
+        /**
+         * WiringPlan
+         * @description 一份接线：连线加设置。当前接线与每个实验目标同构。
+         */
+        WiringPlan: {
+            /** Links */
+            links?: components["schemas"]["WiringLink"][];
             /** Settings */
             settings?: components["schemas"]["WiringSetting"][];
         };
         /** WiringResponse */
         WiringResponse: {
-            site: components["schemas"]["WiringGraph"];
-            /** Targets */
-            targets: {
-                [key: string]: components["schemas"]["WiringGraph"];
-            };
             /**
              * Schema Version
              * @constant
              */
-            schema_version: 1;
+            schema_version: 3;
+            /** Objects */
+            objects?: components["schemas"]["WiringObject"][];
+            current: components["schemas"]["WiringPlan"];
+            /** Targets */
+            targets?: {
+                [key: string]: components["schemas"]["WiringPlan"];
+            };
             /** Revision */
             revision: string;
-            diagnostics: components["schemas"]["WiringDiagnostics"];
-            /** Mapping Groups */
-            mapping_groups?: components["schemas"]["WiringMappingGroup"][];
-            follow_status?: components["schemas"]["WiringFollowStatuses"];
-            /** Setup Id */
-            setup_id?: string | null;
+            /** Issues */
+            issues?: string[];
         };
         /** WiringRevision */
         WiringRevision: {
             /** Revision */
             revision: string;
         };
-        /** WiringSetting */
+        /**
+         * WiringSetting
+         * @description 一项人工设置：端口模式或器件设置项的取值。
+         */
         WiringSetting: {
-            /** Id */
-            id: string;
-            /** Name */
-            name: string;
-            /** Options */
-            options: components["schemas"]["WiringSettingOption"][];
+            /** Device */
+            device: string;
+            /** Item */
+            item: string;
             /** Value */
-            value?: string | null;
+            value: string;
         };
         /** WiringSettingChange */
         WiringSettingChange: {
-            /** Device Id */
-            device_id: string;
-            /** Device Name */
-            device_name: string;
-            /** Setting Id */
-            setting_id: string;
-            /** Setting Name */
-            setting_name: string;
-            /** Site Value */
-            site_value: string | null;
+            /** Device */
+            device: string;
+            /** Item */
+            item: string;
+            /** Current Value */
+            current_value: string | null;
             /** Target Value */
             target_value: string | null;
         };
-        /** WiringSettingOption */
-        WiringSettingOption: {
-            /** Value */
-            value: string;
-            /** Label */
-            label: string;
-        };
-        /** WiringUsageChange */
-        WiringUsageChange: {
-            /** Device Id */
-            device_id: string;
-            /** Device Name */
-            device_name: string;
-            /** Port Id */
-            port_id: string;
-            /** Port Name */
-            port_name: string;
-            /**
-             * Site Usage
-             * @enum {string}
-             */
-            site_usage: "used" | "unused" | "unconfirmed";
-            /**
-             * Target Usage
-             * @enum {string}
-             */
-            target_usage: "used" | "unused" | "unconfirmed";
-        };
-        /** WiringWarning */
-        WiringWarning: {
-            /** Edge Id */
-            edge_id: string;
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
+        /**
+         * WiringSettingSpec
+         * @description 未建档器件上需要人工设置的项目及其可选值。
+         */
+        WiringSettingSpec: {
+            /** Name */
+            name: string;
+            /** Options */
+            options: string[];
         };
         /** WorkflowRunItem */
         WorkflowRunItem: {
@@ -27148,7 +27077,7 @@ export interface operations {
             };
         };
     };
-    wiring_comparison_api_wiring_compare_post: {
+    wiring_diff_api_wiring_diff_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -27157,7 +27086,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WiringCompareBody"];
+                "application/json": components["schemas"]["WiringDiffBody"];
             };
         };
         responses: {
@@ -27167,7 +27096,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WiringComparison"];
+                    "application/json": components["schemas"]["WiringDiff"];
                 };
             };
             /** @description Validation Error */
@@ -28021,6 +27950,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiment_wiring_diff_api_experiments__experiment_id__wiring_diff_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                experiment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentWiringDiff"];
                 };
             };
             /** @description Validation Error */
@@ -29381,6 +29341,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RFDirectAWRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frontend__path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
