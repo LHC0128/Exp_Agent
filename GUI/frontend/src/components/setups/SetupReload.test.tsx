@@ -91,6 +91,8 @@ it("接线清单不随装置切换重载，切换后仍是同一份清单", asyn
 it("装置切换保留接线草稿并可继续保存，保存体不含装置身份", async () => {
   renderPage(<WiringEditor />);
   await waitFor(() => expect(canvasLink()).toBeInTheDocument());
+  // 连线编辑在详情面板里，面板默认收起。
+  fireEvent.click(screen.getByRole("checkbox", { name: "显示详情" }));
   fireEvent.click(canvasLink());
   fireEvent.click(screen.getByRole("button", { name: "删除所选连线" }));
   expect(screen.queryByRole("button", { name: /^选择连线/ })).not.toBeInTheDocument();
