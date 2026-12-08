@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from GUI.backend import main, schemas
 from lab_workflows.wiring import (
-    WiringBody, WiringDiff, WiringDiffBody, WiringResponse, WiringRevision,
+    WiringBody, WiringComparison, WiringDiff, WiringDiffBody, WiringResponse, WiringRevision,
 )
 
 
@@ -67,7 +67,8 @@ class WiringAPITests(unittest.TestCase):
 
     def test_schemas_are_shared_and_routes_have_response_models(self):
         for name, model in (("WiringBody", WiringBody), ("WiringDiffBody", WiringDiffBody),
-                            ("WiringDiff", WiringDiff), ("WiringResponse", WiringResponse),
+                            ("WiringDiff", WiringDiff), ("WiringComparison", WiringComparison),
+                            ("WiringResponse", WiringResponse),
                             ("WiringRevision", WiringRevision)):
             self.assertIs(getattr(schemas, name), model)
         paths = {(route.path, method): route.response_model for route in main.app.routes
@@ -78,7 +79,7 @@ class WiringAPITests(unittest.TestCase):
             ("/api/wiring", "GET"): WiringResponse,
             ("/api/wiring", "PUT"): WiringResponse,
             ("/api/wiring/revision", "GET"): WiringRevision,
-            ("/api/wiring/diff", "POST"): WiringDiff,
+            ("/api/wiring/diff", "POST"): WiringComparison,
             ("/api/experiments/{experiment_id}/wiring-diff", "GET"): schemas.ExperimentWiringDiff,
         })
 
@@ -95,9 +96,24 @@ class WiringAPITests(unittest.TestCase):
             "target": {"links": [link("A", "p", "C", "r")], "settings": []},
         })
         self.assertEqual(diff.status_code, 200, diff.text)
-        self.assertEqual([item["b"]["device"] for item in diff.json()["remove"]], ["B"])
-        self.assertEqual([item["b"]["device"] for item in diff.json()["add"]], ["C"])
+        self.assertEqual([item["b"]["device"] for item in diff.json()["diff"]["remove"]], ["B"])
+        self.assertEqual([item["b"]["device"] for item in diff.json()["diff"]["add"]], ["C"])
+        self.assertEqual([group["device"] for group in diff.json()["checklist"]["groups"]], ["A"])
         self.assertFalse((self.root / "params").exists())
+
+    def test_diff_checklist_uses_posted_objects_and_port_profiles(self):
+        self.write_params()
+        response = self.client.post("/api/wiring/diff", json={
+            "current": {"links": [], "settings": []},
+            "target": {"links": [link("线圈", "驱动输入", "信号源", "ch1 / CH1 Output")],
+                       "settings": [{"device": "线圈", "item": "档位", "value": "高"}]},
+            "objects": [{"name": "线圈", "ports": ["驱动输入"], "settings": [{"name": "档位", "options": ["高"]}]}],
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        groups = response.json()["checklist"]["groups"]
+        self.assertEqual([group["device"] for group in groups], ["信号源", "线圈"])
+        self.assertEqual(groups[0]["items"][0]["text"], "接 ch1 / CH1 Output ↔ 线圈 / 驱动输入")
+        self.assertEqual(groups[1]["items"][0]["setting"], {"device": "线圈", "item": "档位", "value": "高"})
 
     def test_get_canonicalizes_and_reports_unresolved_references(self):
         self.write_params(document(targets={"demo": {
@@ -147,6 +163,16 @@ class WiringAPITests(unittest.TestCase):
         self.assertEqual(body["target_id"], "demo")
         self.assertEqual(body["diff"]["add"], [])
         self.assertEqual(body["diff"]["remove"], [])
+        self.assertEqual(body["checklist"], {"groups": []})
+
+    def test_experiment_diff_carries_checklist_grouped_by_instrument(self):
+        self.write_params(document(current={"links": [], "settings": []}))
+        with patch.object(main, "get_experiment", lambda experiment_id: SimpleNamespace(
+            id=experiment_id, wiring_target="demo",
+        )):
+            body = self.client.get("/api/experiments/demo/wiring-diff").json()
+        self.assertEqual([group["device"] for group in body["checklist"]["groups"]], ["信号源"])
+        self.assertEqual(body["checklist"]["groups"][0]["items"][0]["action"], "add")
 
     def test_experiment_diff_explains_missing_target(self):
         self.write_params(document())

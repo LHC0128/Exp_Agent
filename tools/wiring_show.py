@@ -1,4 +1,4 @@
-"""按实验 ID 打印目标接线链路文本；加 ``--diff`` 时同时给出相对当前接线的拆接设清单。"""
+"""按实验 ID 打印目标接线链路文本；加 ``--diff`` 时同时给出相对当前接线、按仪器分组的拆接设清单。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from lab_workflows.wiring import (
-    WiringStorageError, describe_chain, diff_wiring, read_wiring, render_diff,
+    WiringStorageError, compare_wiring, describe_chain, read_wiring, render_checklist,
 )
 
 
@@ -19,10 +19,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="打印实验目标接线链路")
     parser.add_argument("experiment_id", nargs="?", help="实验稳定 ID；省略时列出已有目标")
     parser.add_argument("--root", default=".", help="仓库根目录")
-    parser.add_argument("--diff", action="store_true", help="同时给出与当前接线的差异")
+    parser.add_argument("--diff", action="store_true", help="同时给出相对当前接线、按仪器分组的拆接设清单")
     args = parser.parse_args(argv)
+    root = Path(args.root).resolve()
     try:
-        document = read_wiring(Path(args.root).resolve())
+        document = read_wiring(root)
     except WiringStorageError as exc:
         print(f"接线清单读取失败：{exc}", file=sys.stderr)
         return 1
@@ -38,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     print(describe_chain(target, title=args.experiment_id))
     if args.diff:
         print()
-        print(render_diff(diff_wiring(document.current, target)))
+        print(render_checklist(compare_wiring(root, document.objects, document.current, target)))
     return 0
 
 

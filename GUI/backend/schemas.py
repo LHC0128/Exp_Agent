@@ -17,6 +17,8 @@ from lab_workflows.device_ports import (
 )
 from lab_workflows.wiring import (
     WiringBody,
+    WiringChecklist,
+    WiringComparison,
     WiringDiff,
     WiringDiffBody,
     WiringObject,
@@ -44,6 +46,7 @@ class ExperimentWiringDiff(StrictModel):
     available: bool
     reason: str | None = None
     diff: WiringDiff | None = None
+    checklist: WiringChecklist | None = None
 
 
 class SetupCreateBody(StrictModel):

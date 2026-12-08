@@ -8184,7 +8184,7 @@ export interface paths {
         put?: never;
         /**
          * Wiring Diff
-         * @description 仅比较传入的两份接线，不写磁盘。
+         * @description 比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。
          */
         post: operations["wiring_diff_api_wiring_diff_post"];
         delete?: never;
@@ -9810,6 +9810,7 @@ export interface components {
             /** Reason */
             reason?: string | null;
             diff?: components["schemas"]["WiringDiff"] | null;
+            checklist?: components["schemas"]["WiringChecklist"] | null;
         };
         /** GeneratorChannelSettings */
         GeneratorChannelSettings: {
@@ -10999,6 +11000,49 @@ export interface components {
             };
         };
         /**
+         * WiringChecklist
+         * @description 按仪器分组的拆接设清单；内部信号不涉及插拔，不进清单。
+         */
+        WiringChecklist: {
+            /** Groups */
+            groups?: components["schemas"]["WiringChecklistGroup"][];
+        };
+        /**
+         * WiringChecklistGroup
+         * @description 同一台仪器或器件上要做的步骤。
+         */
+        WiringChecklistGroup: {
+            /** Device */
+            device: string;
+            /** Items */
+            items?: components["schemas"]["WiringChecklistItem"][];
+        };
+        /**
+         * WiringChecklistItem
+         * @description 清单中的一步：拆一根线、接一根线或改一项设置；id 由动作与内容确定，供勾选记忆。
+         */
+        WiringChecklistItem: {
+            /** Id */
+            id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "remove" | "add" | "set";
+            /** Text */
+            text: string;
+            link?: components["schemas"]["WiringLink"] | null;
+            setting?: components["schemas"]["WiringSetting"] | null;
+        };
+        /**
+         * WiringComparison
+         * @description 一次比较的两种视图：逐条差异与按仪器分组的清单。
+         */
+        WiringComparison: {
+            diff: components["schemas"]["WiringDiff"];
+            checklist: components["schemas"]["WiringChecklist"];
+        };
+        /**
          * WiringDiff
          * @description 当前接线与目标接线的差异；internal 只列出变化，不进入拆接清单。
          */
@@ -11018,11 +11062,13 @@ export interface components {
         };
         /**
          * WiringDiffBody
-         * @description 比较请求：两份接线由调用方给出，服务端不读磁盘。
+         * @description 比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。
          */
         WiringDiffBody: {
             current: components["schemas"]["WiringPlan"];
             target: components["schemas"]["WiringPlan"];
+            /** Objects */
+            objects?: components["schemas"]["WiringObject"][];
         };
         /** WiringEndpoint */
         WiringEndpoint: {
@@ -27096,7 +27142,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WiringDiff"];
+                    "application/json": components["schemas"]["WiringComparison"];
                 };
             };
             /** @description Validation Error */

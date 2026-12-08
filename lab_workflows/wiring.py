@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import os
 from pathlib import Path
@@ -172,10 +172,11 @@ class WiringSettingChange(_WiringModel):
 
 
 class WiringDiffBody(_WiringModel):
-    """比较请求：两份接线由调用方给出，服务端不读磁盘。"""
+    """比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。"""
 
     current: WiringPlan
     target: WiringPlan
+    objects: list[WiringObject] = Field(default_factory=list)
 
 
 class WiringDiff(_WiringModel):
@@ -186,6 +187,36 @@ class WiringDiff(_WiringModel):
     internal_remove: list[WiringLink] = Field(default_factory=list)
     internal_add: list[WiringLink] = Field(default_factory=list)
     settings: list[WiringSettingChange] = Field(default_factory=list)
+
+
+class WiringChecklistItem(_WiringModel):
+    """清单中的一步：拆一根线、接一根线或改一项设置；id 由动作与内容确定，供勾选记忆。"""
+
+    id: NonEmptyString
+    action: Literal["remove", "add", "set"]
+    text: NonEmptyString
+    link: WiringLink | None = None
+    setting: WiringSetting | None = None
+
+
+class WiringChecklistGroup(_WiringModel):
+    """同一台仪器或器件上要做的步骤。"""
+
+    device: NonEmptyString
+    items: list[WiringChecklistItem] = Field(default_factory=list)
+
+
+class WiringChecklist(_WiringModel):
+    """按仪器分组的拆接设清单；内部信号不涉及插拔，不进清单。"""
+
+    groups: list[WiringChecklistGroup] = Field(default_factory=list)
+
+
+class WiringComparison(_WiringModel):
+    """一次比较的两种视图：逐条差异与按仪器分组的清单。"""
+
+    diff: WiringDiff
+    checklist: WiringChecklist
 
 
 class WiringStorageError(RuntimeError):
@@ -202,6 +233,10 @@ class _CatalogDevice:
     lookup: Mapping[str, str]
     modes: Mapping[str, tuple[str, ...]]
     settings: Mapping[str, tuple[str, ...]]
+    # 仅端口档案里的仪器有方向；switchable 端口的方向由所选模式决定。
+    instrument: bool = False
+    directions: Mapping[str, str | None] = field(default_factory=dict)
+    mode_directions: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
 
 def _port_label(group: str, name: str) -> str:
@@ -218,7 +253,13 @@ def _profile_device(profile: DevicePortProfile) -> _CatalogDevice:
             lookup.setdefault(port.name, label)
     modes = {label: tuple(mode.name for mode in port.modes)
              for port, label in zip(profile.ports, labels) if port.modes}
-    return _CatalogDevice(profile.name, tuple(labels), lookup, modes, {})
+    directions = {label: port.direction for port, label in zip(profile.ports, labels)}
+    mode_directions = {label: {mode.name: mode.direction for mode in port.modes}
+                       for port, label in zip(profile.ports, labels) if port.modes}
+    return _CatalogDevice(
+        profile.name, tuple(labels), lookup, modes, {},
+        instrument=True, directions=directions, mode_directions=mode_directions,
+    )
 
 
 def _object_device(obj: WiringObject) -> _CatalogDevice:
@@ -480,24 +521,97 @@ def describe_chain(plan: WiringPlan, *, title: str) -> str:
     return "\n".join(lines)
 
 
-def render_diff(diff: WiringDiff) -> str:
-    """把差异写成「拆 / 接 / 设」三段文本。"""
-    lines: list[str] = []
+_ACTION_TEXT = {"remove": "拆", "add": "接", "set": "设"}
+_ACTION_ORDER = {"remove": 0, "add": 1, "set": 2}
 
-    def section(title: str, items: list[str]) -> None:
-        lines.append(f"{title}（{len(items)}）")
-        lines.extend(f"  {item}" for item in items) if items else lines.append("  无")
 
-    section("拆", [link.text() for link in diff.remove])
-    section("接", [link.text() for link in diff.add])
-    section("设", [
-        f"{change.device} / {change.item}：{change.current_value or '未记录'} → {change.target_value or '目标未要求'}"
-        for change in diff.settings
+def _item_id(*parts: str) -> str:
+    return hashlib.sha256("\u0000".join(parts).encode("utf-8")).hexdigest()[:12]
+
+
+def _link_item(
+    action: Literal["remove", "add"], link: WiringLink, plan: WiringPlan, catalog: Mapping[str, _CatalogDevice],
+) -> tuple[str, WiringChecklistItem]:
+    """连线挂在仪器一侧：只有一端是建档仪器时取该端；否则输出端优先，仍分不出时取 a 端。"""
+    modes = {(setting.device, setting.item): setting.value for setting in plan.settings}
+
+    def direction(endpoint: WiringEndpoint) -> str | None:
+        device = catalog.get(endpoint.device)
+        if device is None:
+            return None
+        value = device.directions.get(endpoint.port)
+        if value == "switchable":
+            return device.mode_directions.get(endpoint.port, {}).get(modes.get((endpoint.device, endpoint.port), ""))
+        return value
+
+    def instrument(endpoint: WiringEndpoint) -> bool:
+        device = catalog.get(endpoint.device)
+        return device is not None and device.instrument
+
+    anchor, peer = link.a, link.b
+    if instrument(link.a) != instrument(link.b):
+        if instrument(link.b):
+            anchor, peer = link.b, link.a
+    elif direction(link.b) == "out" and direction(link.a) != "out":
+        anchor, peer = link.b, link.a
+    extras = [link.label, f"线缆 {link.cable}" if link.cable else "", link.note or ""]
+    suffix = "".join(f" · {part}" for part in extras if part)
+    text = f"{_ACTION_TEXT[action]} {anchor.port} ↔ {peer.device} / {peer.port}{suffix}"
+    ends = sorted([f"{link.a.device}/{link.a.port}", f"{link.b.device}/{link.b.port}"])
+    return anchor.device, WiringChecklistItem(id=_item_id(action, *ends), action=action, text=text, link=link)
+
+
+def _build_checklist(
+    diff: WiringDiff, current: WiringPlan, target: WiringPlan, catalog: Mapping[str, _CatalogDevice],
+) -> WiringChecklist:
+    grouped: dict[str, list[WiringChecklistItem]] = {}
+    for link in diff.remove:
+        device, item = _link_item("remove", link, current, catalog)
+        grouped.setdefault(device, []).append(item)
+    for link in diff.add:
+        device, item = _link_item("add", link, target, catalog)
+        grouped.setdefault(device, []).append(item)
+    for change in diff.settings:
+        # 目标未要求的设置不需要动手，不进清单。
+        if change.target_value is None:
+            continue
+        setting = WiringSetting(device=change.device, item=change.item, value=change.target_value)
+        text = f"设 {change.item}：{change.current_value or '未记录'} → {change.target_value}"
+        grouped.setdefault(change.device, []).append(WiringChecklistItem(
+            id=_item_id("set", change.device, change.item, change.target_value),
+            action="set", text=text, setting=setting,
+        ))
+    order = {name: index for index, name in enumerate(catalog)}
+    devices = sorted(grouped, key=lambda name: (order.get(name, len(order)), name))
+    return WiringChecklist(groups=[
+        WiringChecklistGroup(device=name, items=sorted(
+            grouped[name], key=lambda item: (_ACTION_ORDER[item.action], item.text)))
+        for name in devices
     ])
+
+
+def compare_wiring(
+    root: str | Path, objects: list[WiringObject], current: WiringPlan, target: WiringPlan,
+) -> WiringComparison:
+    """比较两份接线并给出按仪器分组的清单；端口档案不可用时清单仍按 a 端分组。"""
+    diff = diff_wiring(current, target)
+    catalog, _ = _catalog(Path(root), objects)
+    return WiringComparison(diff=diff, checklist=_build_checklist(diff, current, target, catalog))
+
+
+def render_checklist(comparison: WiringComparison) -> str:
+    """清单文本：按仪器列出拆 / 接 / 设，末尾附内部信号变化与保持不变的连线数。"""
+    diff = comparison.diff
+    counts = {action: sum(item.action == action for group in comparison.checklist.groups for item in group.items)
+              for action in _ACTION_TEXT}
+    lines = [f"拆 {counts['remove']} · 接 {counts['add']} · 设 {counts['set']}；保持不变 {len(diff.keep)} 条连线"]
+    if not comparison.checklist.groups:
+        lines.append("  当前接线已满足目标，无需改动")
+    for group in comparison.checklist.groups:
+        lines.append(f"[{group.device}]")
+        lines.extend(f"  □ {item.text}" for item in group.items)
     if diff.internal_remove or diff.internal_add:
-        section("内部信号变化（不涉及插拔）", [
-            *(f"移除 {link.text()}" for link in diff.internal_remove),
-            *(f"新增 {link.text()}" for link in diff.internal_add),
-        ])
-    lines.append(f"保持不变：{len(diff.keep)} 条连线")
+        lines.append("[内部信号变化（不涉及插拔）]")
+        lines.extend(f"  移除 {link.text()}" for link in diff.internal_remove)
+        lines.extend(f"  新增 {link.text()}" for link in diff.internal_add)
     return "\n".join(lines)

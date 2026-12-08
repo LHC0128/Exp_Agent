@@ -10,11 +10,12 @@ import { WiringDiffPanel } from "./WiringDiffPanel";
 import { WiringSettingsPanel } from "./WiringSettingsPanel";
 import { buildCatalog, portDirection, resolvePort, settingItems, settingOptions } from "./wiringCatalog";
 import { describeChain } from "./wiringChain";
+import { applyChecklistItems, checklistItems, loadTicked, saveTicked } from "./wiringChecklist";
 import { layoutPlan } from "./wiringLayout";
 import {
   emptyPlan, linkKey, linkText, normalizeDraft, optionalText, sameEndpoint,
   type DevicePortsResponse, type Draft, type ExperimentWiringDiff, type Link, type LinkKind, type Plan,
-  type WiringBody, type WiringDiff, type WiringEndpoint, type WiringObject, type WiringResponse, type WiringSetting,
+  type WiringBody, type WiringComparison, type WiringEndpoint, type WiringObject, type WiringResponse, type WiringSetting,
 } from "./wiringTypes";
 import "../../pages/wiring.css";
 
@@ -58,7 +59,8 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
   const [showAllPorts, setShowAllPorts] = useState(false);
   const [fitWidth, setFitWidth] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
-  const [draftDiff, setDraftDiff] = useState<WiringDiff | null>(null);
+  const [draftDiff, setDraftDiff] = useState<WiringComparison | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
   const [diffError, setDiffError] = useState("");
   const [diffLoading, setDiffLoading] = useState(false);
   const [serverDiffStale, setServerDiffStale] = useState(false);
@@ -230,27 +232,33 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
     updatePlan(current => ({ ...current, settings: current.settings.filter((_, position) => position !== index) }));
   };
 
-  const save = async () => {
-    if (locked || !dirty) return;
+  const persist = async (next: Draft, success: string): Promise<boolean> => {
     setSaving(true); setSaveError(""); setNotice("");
     const body: WiringBody = {
       schema_version: 3, base_revision: revision, objects,
-      current: draft.current, targets: draft.targets,
+      current: next.current, targets: next.targets,
     };
     try {
       applyDocument(await api<WiringResponse>("/api/wiring", { method: "PUT", body: JSON.stringify(body) }));
-      setNotice("接线清单已保存。");
+      setNotice(success);
       setServerDiffStale(true);
       void refreshExperimentDiff();
+      return true;
     } catch (reason) {
       const failure = reason as ApiError;
       const prefix = failure.status === 409 ? "保存失败（修订已过期）："
         : failure.status === 422 ? "保存失败（清单存在无法解析的器件、端口或设置）："
           : "保存失败：";
       setSaveError(`${prefix}${message(reason)}`);
+      return false;
     } finally {
       setSaving(false);
     }
+  };
+
+  const save = async () => {
+    if (locked || !dirty) return;
+    await persist(draft, "接线清单已保存。");
   };
 
   const discard = () => { if (savedDraft) setDraft(savedDraft); setSelectedLink(null); setPending(null); setPairError(""); };
@@ -259,8 +267,12 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
     setReloadToken(value => value + 1);
   };
 
-  const serverDiff = experimentId && !serverDiffStale && experimentDiff.state === "ready" && experimentDiff.data.available
-    && experimentDiff.data.target_id === targetKey ? experimentDiff.data.diff ?? null : null;
+  const serverDiff = useMemo<WiringComparison | null>(() => {
+    if (!experimentId || serverDiffStale || experimentDiff.state !== "ready") return null;
+    const { data } = experimentDiff;
+    if (!data.available || data.target_id !== targetKey || !data.diff || !data.checklist) return null;
+    return { diff: data.diff, checklist: data.checklist };
+  }, [experimentId, serverDiffStale, experimentDiff, targetKey]);
   const showDiff = targetKey !== null && targetPlan !== null;
   useEffect(() => {
     if (!showDiff || !visible) { setDraftDiff(null); setDiffError(""); setDiffLoading(false); return; }
@@ -268,9 +280,9 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
     const token = ++diffToken.current;
     setDiffLoading(true);
     const timer = setTimeout(() => {
-      api<WiringDiff>("/api/wiring/diff", {
+      api<WiringComparison>("/api/wiring/diff", {
         method: "POST",
-        body: JSON.stringify({ current: draft.current, target: targetPlan ?? emptyPlan() }),
+        body: JSON.stringify({ current: draft.current, target: targetPlan ?? emptyPlan(), objects }),
       }).then(value => {
         if (token !== diffToken.current) return;
         setDraftDiff(value); setDiffError("");
@@ -280,7 +292,30 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
       }).finally(() => { if (token === diffToken.current) setDiffLoading(false); });
     }, 200);
     return () => clearTimeout(timer);
-  }, [showDiff, visible, dirty, serverDiff, draft.current, targetPlan]);
+  }, [showDiff, visible, dirty, serverDiff, draft.current, targetPlan, objects]);
+
+  useEffect(() => { setTicked(targetKey ? loadTicked(targetKey) : []); }, [targetKey]);
+  const visibleItems = useMemo(() => draftDiff ? checklistItems(draftDiff.checklist) : [], [draftDiff]);
+  const tickedSet = useMemo(() => new Set(ticked), [ticked]);
+  const tickedItems = visibleItems.filter(item => tickedSet.has(item.id));
+  const toggleTicked = (id: string, checked: boolean) => {
+    if (!targetKey) return;
+    const next = checked ? [...ticked.filter(item => item !== id), id] : ticked.filter(item => item !== id);
+    setTicked(next);
+    saveTicked(targetKey, next);
+  };
+  // 只在没有未保存修改时写入，避免把画布草稿一并保存。
+  const applyTicked = async () => {
+    if (locked || dirty || !targetKey || tickedItems.length === 0) return;
+    const count = tickedItems.length;
+    if (!window.confirm(`把已勾选的 ${count} 项写入当前接线并保存？未勾选的项保持原样。`)) return;
+    const next = { ...draft, current: applyChecklistItems(draft.current, tickedItems) };
+    if (!await persist(next, `已把 ${count} 项写入当前接线。`)) return;
+    const applied = new Set(tickedItems.map(item => item.id));
+    const remaining = ticked.filter(item => !applied.has(item));
+    setTicked(remaining);
+    saveTicked(targetKey, remaining);
+  };
 
   const targetOptions = useMemo(() => {
     const names = new Map<string, string>();
@@ -412,8 +447,16 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
             {targetKey !== null && targetPlan === null && <p className="wiring-help">该目标尚未建立，无法比较。</p>}
             {showDiff && diffLoading && <p className="wiring-help" role="status">正在比较…</p>}
             {showDiff && diffError && <p className="alert error" role="alert">差异计算失败：{diffError}</p>}
-            {showDiff && draftDiff && <WiringDiffPanel diff={draftDiff}
-              source={serverDiff && !dirty ? "实验目标与当前接线的差异（服务端）" : "当前接线与目标接线的草稿差异"} />}
+            {showDiff && draftDiff && <>
+              <WiringDiffPanel comparison={draftDiff} ticked={tickedSet} onToggle={toggleTicked}
+                source={serverDiff && !dirty ? "实验目标与当前接线的差异（服务端）" : "当前接线与目标接线的草稿差异"} />
+              {visibleItems.length > 0 && <div className="wiring-checklist-apply">
+                <button type="button" onClick={() => void applyTicked()} disabled={locked || dirty || tickedItems.length === 0}>
+                  把已勾选的 {tickedItems.length} 项写入当前接线
+                </button>
+                {dirty && <p className="wiring-help">有未保存的修改，先保存或放弃后再写入当前接线。</p>}
+              </div>}
+            </>}
           </section>
         </aside>
       </div>}

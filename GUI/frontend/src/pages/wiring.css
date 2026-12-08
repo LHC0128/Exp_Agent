@@ -73,12 +73,18 @@
 .wiring-chain pre { margin: 0; padding: 10px; overflow: auto; max-height: 320px; background: var(--surface-muted, #f3f6f8); border-radius: 6px; font-size: .78rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wiring-diff { display: grid; gap: 10px; }
 .wiring-diff-source { color: var(--muted, #657486); font-size: .8rem; margin-bottom: 0; }
-.wiring-diff-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.wiring-diff-columns > section { min-width: 0; padding: 10px; background: #f4f7fa; border-radius: 7px; }
+.wiring-diff-summary { font-size: .85rem; font-weight: 600; margin-bottom: 0; }
+.wiring-diff > section { min-width: 0; padding: 10px; background: #f4f7fa; border-radius: 7px; }
+.wiring-diff h4 { margin: 0 0 6px; font-size: .85rem; }
 .wiring-diff ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+.wiring-checklist-group ul { padding-left: 0; list-style: none; }
+.wiring-checklist-item label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.wiring-checklist-item input { margin-top: 3px; }
+.wiring-checklist-item.remove span { color: #9f3737; }
+.wiring-checklist-item:has(input:checked) span { color: var(--muted, #657486); text-decoration: line-through; }
+.wiring-checklist-apply { display: grid; gap: 6px; margin-top: 10px; }
 .wiring-danger { color: #9f3737 !important; }
 @media (max-width: 1100px) {
   .wiring-workspace { grid-template-columns: minmax(0, 1fr); }
-  .wiring-diff-columns { grid-template-columns: minmax(0, 1fr); }
   .wiring-setting-row { grid-template-columns: minmax(0, 1fr); }
 }

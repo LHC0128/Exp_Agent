@@ -19891,7 +19891,7 @@
     "/api/wiring/diff": {
       "post": {
         "summary": "Wiring Diff",
-        "description": "仅比较传入的两份接线，不写磁盘。",
+        "description": "比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。",
         "operationId": "wiring_diff_api_wiring_diff_post",
         "requestBody": {
           "content": {
@@ -19909,7 +19909,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WiringDiff"
+                  "$ref": "#/components/schemas/WiringComparison"
                 }
               }
             }
@@ -24467,6 +24467,16 @@
                 "type": "null"
               }
             ]
+          },
+          "checklist": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringChecklist"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -28112,6 +28122,117 @@
         "title": "WiringBody",
         "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 3。"
       },
+      "WiringChecklist": {
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/WiringChecklistGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WiringChecklist",
+        "description": "按仪器分组的拆接设清单；内部信号不涉及插拔，不进清单。"
+      },
+      "WiringChecklistGroup": {
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Device"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WiringChecklistItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device"
+        ],
+        "title": "WiringChecklistGroup",
+        "description": "同一台仪器或器件上要做的步骤。"
+      },
+      "WiringChecklistItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "add",
+              "set"
+            ],
+            "title": "Action"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringSetting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "text"
+        ],
+        "title": "WiringChecklistItem",
+        "description": "清单中的一步：拆一根线、接一根线或改一项设置；id 由动作与内容确定，供勾选记忆。"
+      },
+      "WiringComparison": {
+        "properties": {
+          "diff": {
+            "$ref": "#/components/schemas/WiringDiff"
+          },
+          "checklist": {
+            "$ref": "#/components/schemas/WiringChecklist"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "diff",
+          "checklist"
+        ],
+        "title": "WiringComparison",
+        "description": "一次比较的两种视图：逐条差异与按仪器分组的清单。"
+      },
       "WiringDiff": {
         "properties": {
           "remove": {
@@ -28169,6 +28290,13 @@
           },
           "target": {
             "$ref": "#/components/schemas/WiringPlan"
+          },
+          "objects": {
+            "items": {
+              "$ref": "#/components/schemas/WiringObject"
+            },
+            "type": "array",
+            "title": "Objects"
           }
         },
         "additionalProperties": false,
@@ -28178,7 +28306,7 @@
           "target"
         ],
         "title": "WiringDiffBody",
-        "description": "比较请求：两份接线由调用方给出，服务端不读磁盘。"
+        "description": "比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。"
       },
       "WiringEndpoint": {
         "properties": {

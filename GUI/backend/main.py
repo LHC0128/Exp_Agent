@@ -31,13 +31,13 @@ from lab_workflows.device_ports import (
     save_device_ports,
 )
 from lab_workflows.wiring import (
-    WiringDiff,
+    WiringComparison,
     WiringDocument,
     WiringObject,
     WiringPlan,
     WiringRevision,
     WiringStorageError,
-    diff_wiring,
+    compare_wiring,
     read_wiring,
     read_wiring_revision,
     save_wiring,
@@ -788,10 +788,10 @@ def update_wiring(body: WiringBody) -> WiringResponse:
         raise HTTPException(422, str(exc)) from exc
 
 
-@app.post("/api/wiring/diff", response_model=WiringDiff)
-def wiring_diff(body: WiringDiffBody) -> WiringDiff:
-    """仅比较传入的两份接线，不写磁盘。"""
-    return diff_wiring(body.current, body.target)
+@app.post("/api/wiring/diff", response_model=WiringComparison)
+def wiring_diff(body: WiringDiffBody) -> WiringComparison:
+    """比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。"""
+    return compare_wiring(ROOT, body.objects, body.current, body.target)
 
 
 @app.put("/api/lockin-selection")
@@ -1204,7 +1204,10 @@ def experiment_wiring_diff(experiment_id: str) -> ExperimentWiringDiff:
         return ExperimentWiringDiff(
             target_id=target_id, available=False, reason=f"接线清单中没有目标 {target_id}",
         )
-    return ExperimentWiringDiff(target_id=target_id, available=True, diff=diff_wiring(document.current, target))
+    comparison = compare_wiring(ROOT, document.objects, document.current, target)
+    return ExperimentWiringDiff(
+        target_id=target_id, available=True, diff=comparison.diff, checklist=comparison.checklist,
+    )
 
 
 @app.put("/api/experiments/{experiment_id}/archive")

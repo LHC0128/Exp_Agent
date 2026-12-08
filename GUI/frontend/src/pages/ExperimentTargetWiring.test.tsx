@@ -68,6 +68,28 @@ function diffOf(current: WiringPlan, target: WiringPlan) {
   };
 }
 
+/** 测试桩：清单按 a 端器件分组，文本形式与服务端一致；仪器一侧的分组规则由后端测试覆盖。 */
+function comparisonOf(current: WiringPlan, target: WiringPlan) {
+  const diff = diffOf(current, target);
+  const groups = new Map<string, Array<Record<string, unknown>>>();
+  const push = (device: string, item: Record<string, unknown>) => groups.set(device, [...(groups.get(device) ?? []), item]);
+  const linkItem = (action: "remove" | "add", item: WiringLink) => push(item.a.device, {
+    id: `${action}|${linkKey(item)}`, action, link: item,
+    text: `${action === "remove" ? "拆" : "接"} ${item.a.port} ↔ ${item.b.device} / ${item.b.port}${item.label ? ` · ${item.label}` : ""}`,
+  });
+  diff.remove.forEach(item => linkItem("remove", item));
+  diff.add.forEach(item => linkItem("add", item));
+  for (const change of diff.settings) {
+    if (change.target_value === null) continue;
+    push(change.device, {
+      id: `set|${change.device}/${change.item}=${change.target_value}`, action: "set",
+      setting: { device: change.device, item: change.item, value: change.target_value },
+      text: `设 ${change.item}：${change.current_value ?? "未记录"} → ${change.target_value}`,
+    });
+  }
+  return { diff, checklist: { groups: [...groups].map(([device, items]) => ({ device, items })) } };
+}
+
 let stored: WiringResponse;
 let experimentDiff: ExperimentWiringDiff | "missing" | "gone";
 const requests: Array<{ path: string; method: string; body?: unknown }> = [];
@@ -78,8 +100,9 @@ const response = (body: unknown, status = 200, code?: string) => new Response(JS
 
 beforeEach(() => {
   stored = storedDocument();
-  experimentDiff = { target_id: RF, available: true, diff: diffOf(stored.current, stored.targets![RF]) };
+  experimentDiff = { target_id: RF, available: true, ...comparisonOf(stored.current, stored.targets![RF]) } as unknown as ExperimentWiringDiff;
   requests.length = 0; forbidden.length = 0;
+  window.localStorage.clear();
   vi.spyOn(window, "confirm").mockReturnValue(false);
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
     const path = String(input);
@@ -100,7 +123,7 @@ beforeEach(() => {
     }
     if (path === "/api/wiring/diff" && method === "POST") {
       const sent = body as { current: WiringPlan; target: WiringPlan };
-      return response(diffOf(sent.current, sent.target));
+      return response(comparisonOf(sent.current, sent.target));
     }
     forbidden.push(`${method} ${path}`);
     throw new Error(`禁止的未模拟请求：${method} ${path}`);
@@ -147,8 +170,10 @@ it("实验 Tab 只显示该实验的目标接线，干净状态下差异取自�
 
   const panel = screen.getByRole("region", { name: "当前接线与目标接线的差异" });
   await waitFor(() => expect(within(panel).getByText("实验目标与当前接线的差异（服务端）")).toBeInTheDocument());
-  expect(within(panel).getByRole("region", { name: "拆" })).toHaveTextContent("测试信号源 / ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动");
-  expect(within(panel).getByRole("region", { name: "接" })).toHaveTextContent("测试锁相 / Signal Input / V ↔ 测试线圈 / 驱动输入 · 探测");
+  expect(within(panel).getByRole("region", { name: "测试信号源" })).toHaveTextContent("拆 ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动");
+  expect(within(panel).getByRole("region", { name: "测试锁相" })).toHaveTextContent("接 Signal Input / V ↔ 测试线圈 / 驱动输入 · 探测");
+  expect(within(panel).getByText("拆 1 · 接 1 · 设 1；保持不变 0 条连线")).toBeInTheDocument();
+  expect(within(panel).getByRole("button", { name: "把已勾选的 0 项写入当前接线" })).toBeDisabled();
   expect(diffs()).toEqual([]);
   expect(puts()).toEqual([]);
   expect(requests.map(item => item.path).sort()).toEqual([
@@ -170,7 +195,45 @@ it("草稿改动后差异改用 POST /api/wiring/diff 比较两份草稿", async
   const sent = diffs().at(-1)!.body as { current: WiringPlan; target: WiringPlan };
   expect(sent.target.links).toEqual([]);
   expect(sent.current.links?.[0]).toMatchObject({ a: { device: "测试信号源", port: "ch1 / CH1 Output" } });
-  await waitFor(() => expect(within(panel).getByRole("region", { name: "接" })).toHaveTextContent("接（0）"));
+  await waitFor(() => expect(within(panel).getByText("拆 1 · 接 0 · 设 1；保持不变 0 条连线")).toBeInTheDocument());
+  expect(within(panel).getByRole("button", { name: "把已勾选的 0 项写入当前接线" })).toBeDisabled();
+  expect(within(panel).getByText("有未保存的修改，先保存或放弃后再写入当前接线。")).toBeInTheDocument();
+});
+
+it("勾选的清单项写入当前接线并保存，未勾选项保持原样，勾选记忆随之清除", async () => {
+  vi.mocked(window.confirm).mockReturnValue(true);
+  await renderEditor();
+  const panel = screen.getByRole("region", { name: "当前接线与目标接线的差异" });
+  await waitFor(() => expect(within(panel).getByText("实验目标与当前接线的差异（服务端）")).toBeInTheDocument());
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "测试信号源：拆 ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动" }));
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "测试锁相：接 Signal Input / V ↔ 测试线圈 / 驱动输入 · 探测" }));
+  expect(JSON.parse(window.localStorage.getItem(`wiring-checklist:${RF}`) ?? "[]")).toHaveLength(2);
+
+  fireEvent.click(within(panel).getByRole("button", { name: "把已勾选的 2 项写入当前接线" }));
+  await screen.findByText("已把 2 项写入当前接线。");
+  expect(window.confirm).toHaveBeenCalledWith("把已勾选的 2 项写入当前接线并保存？未勾选的项保持原样。");
+  const body = puts().at(-1)!.body as WiringBody;
+  expect(body.base_revision).toBe("wiring-r1");
+  expect(body.current.links).toEqual([expect.objectContaining({
+    a: { device: "测试锁相", port: "Signal Input / V" }, b: { device: "测试线圈", port: "驱动输入" }, label: "探测",
+  })]);
+  // 未勾选的设置项不写入当前接线，目标接线原样保存。
+  expect(body.current.settings).toEqual([]);
+  const original = storedDocument().targets!;
+  expect(Object.keys(body.targets ?? {})).toEqual([RF, OTHER]);
+  expect(body.targets?.[RF]?.links).toEqual([expect.objectContaining(original[RF].links![0])]);
+  expect(body.targets?.[RF]?.settings).toEqual(original[RF].settings);
+  expect(window.localStorage.getItem(`wiring-checklist:${RF}`)).toBeNull();
+});
+
+it("取消确认时不写入当前接线", async () => {
+  await renderEditor();
+  const panel = screen.getByRole("region", { name: "当前接线与目标接线的差异" });
+  await waitFor(() => expect(within(panel).getByText("实验目标与当前接线的差异（服务端）")).toBeInTheDocument());
+  fireEvent.click(within(panel).getByRole("checkbox", { name: "测试信号源：设 参考时钟 / 10 MHz：未记录 → 外部参考时钟" }));
+  fireEvent.click(within(panel).getByRole("button", { name: "把已勾选的 1 项写入当前接线" }));
+  expect(window.confirm).toHaveBeenCalled();
+  expect(puts()).toEqual([]);
 });
 
 it("实验未声明目标接线时如实说明原因，不显示画布", async () => {

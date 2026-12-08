@@ -80,6 +80,28 @@ function diffOf(current: WiringPlan, target: WiringPlan) {
   };
 }
 
+/** 测试桩：清单按 a 端器件分组，文本形式与服务端一致；仪器一侧的分组规则由后端测试覆盖。 */
+function comparisonOf(current: WiringPlan, target: WiringPlan) {
+  const diff = diffOf(current, target);
+  const groups = new Map<string, Array<Record<string, unknown>>>();
+  const push = (device: string, item: Record<string, unknown>) => groups.set(device, [...(groups.get(device) ?? []), item]);
+  const linkItem = (action: "remove" | "add", item: WiringLink) => push(item.a.device, {
+    id: `${action}|${linkKey(item)}`, action, link: item,
+    text: `${action === "remove" ? "拆" : "接"} ${item.a.port} ↔ ${item.b.device} / ${item.b.port}${item.label ? ` · ${item.label}` : ""}`,
+  });
+  diff.remove.forEach(item => linkItem("remove", item));
+  diff.add.forEach(item => linkItem("add", item));
+  for (const change of diff.settings) {
+    if (change.target_value === null) continue;
+    push(change.device, {
+      id: `set|${change.device}/${change.item}=${change.target_value}`, action: "set",
+      setting: { device: change.device, item: change.item, value: change.target_value },
+      text: `设 ${change.item}：${change.current_value ?? "未记录"} → ${change.target_value}`,
+    });
+  }
+  return { diff, checklist: { groups: [...groups].map(([device, items]) => ({ device, items })) } };
+}
+
 let stored: WiringResponse;
 let experimentList: ExperimentDefinition[];
 let readFailure: boolean;
@@ -123,7 +145,7 @@ beforeEach(() => {
     }
     if (path === "/api/wiring/diff" && method === "POST") {
       const sent = body as { current: WiringPlan; target: WiringPlan };
-      return response(diffOf(sent.current, sent.target));
+      return response(comparisonOf(sent.current, sent.target));
     }
     forbidden.push(`${method} ${path}`);
     throw new Error(`禁止的未模拟请求：${method} ${path}`);
@@ -376,27 +398,29 @@ it("服务端 issues 与端口档案降级都如实展示，不清空已载入�
   expect(portButton("测试信号源 / ch1 / CH1 Output")).toBeInTheDocument();
 });
 
-it("差异面板按拆 / 接 / 设三段给出当前接线与目标的草稿差异", async () => {
+it("差异面板按仪器分组给出当前接线与目标的拆 / 接 / 设清单", async () => {
   await openPage();
   await ready();
   openDetails();
   const panel = await screen.findByRole("region", { name: "当前接线与目标接线的差异" });
-  await waitFor(() => expect(within(panel).getByRole("region", { name: "拆" })).toBeInTheDocument());
-  const sent = diffs().at(-1)!.body as { current: WiringPlan; target: WiringPlan };
+  await waitFor(() => expect(within(panel).getByRole("region", { name: "测试锁相" })).toBeInTheDocument());
+  const sent = diffs().at(-1)!.body as { current: WiringPlan; target: WiringPlan; objects: unknown[] };
+  expect(sent.objects).toEqual(stored.objects);
   expect(sent.current.links?.[0]).toMatchObject({
     a: { device: "测试信号源", port: "ch1 / CH1 Output" }, b: { device: "测试线圈", port: "驱动输入" }, label: "驱动",
   });
   expect(sent.target.links?.[0]).toMatchObject({ a: { device: "测试锁相", port: "辅助输出 / Aux Out 1" }, label: "探测" });
   expect(sent.target.settings).toEqual([{ device: "测试信号源", item: "参考时钟 / 10 MHz", value: "外部参考时钟" }]);
-  expect(within(panel).getByRole("region", { name: "拆" })).toHaveTextContent("测试信号源 / ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动");
-  expect(within(panel).getByRole("region", { name: "接" })).toHaveTextContent("测试锁相 / 辅助输出 / Aux Out 1 ↔ 测试线圈 / 驱动输入 · 探测");
-  expect(within(panel).getByRole("region", { name: "设" })).toHaveTextContent("测试信号源 / 参考时钟 / 10 MHz：未记录 → 外部参考时钟");
-  expect(within(panel).getByText("保持不变：0 条连线")).toBeInTheDocument();
+  const source = within(panel).getByRole("region", { name: "测试信号源" });
+  expect(source).toHaveTextContent("拆 ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动");
+  expect(source).toHaveTextContent("设 参考时钟 / 10 MHz：未记录 → 外部参考时钟");
+  expect(within(panel).getByRole("region", { name: "测试锁相" })).toHaveTextContent("接 辅助输出 / Aux Out 1 ↔ 测试线圈 / 驱动输入 · 探测");
+  expect(within(panel).getByText("拆 1 · 接 1 · 设 1；保持不变 0 条连线")).toBeInTheDocument();
 
   // 草稿改动后重新比较，不沿用旧结果。
   fireEvent.click(canvasLink("测试信号源 / ch1 / CH1 Output ↔ 测试线圈 / 驱动输入 · 驱动"));
   fireEvent.click(screen.getByRole("button", { name: "删除所选连线" }));
-  await waitFor(() => expect(within(panel).getByRole("region", { name: "拆" })).toHaveTextContent("拆（0）"));
+  await waitFor(() => expect(within(panel).getByText("拆 0 · 接 1 · 设 1；保持不变 0 条连线")).toBeInTheDocument());
 });
 
 it("未保存修改触发离开守卫，放弃修改后恢复已保存清单", async () => {

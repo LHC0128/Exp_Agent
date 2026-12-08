@@ -10,8 +10,8 @@ import yaml
 
 from lab_workflows.wiring import (
     RevisionConflict, WiringBody, WiringEndpoint, WiringLink, WiringObject, WiringPlan, WiringSetting,
-    WiringSettingSpec, WiringStorageError, describe_chain, diff_wiring, read_wiring, read_wiring_revision,
-    read_wiring_snapshot, render_diff, save_wiring,
+    WiringObject, WiringSettingSpec, WiringStorageError, compare_wiring, describe_chain, diff_wiring, read_wiring,
+    read_wiring_revision, read_wiring_snapshot, render_checklist, save_wiring,
 )
 
 
@@ -303,16 +303,96 @@ class WiringTextTests(unittest.TestCase):
         self.assertIn("[内部信号（非线缆）]", text)
         self.assertIn("A / x → A / y", text)
 
-    def test_diff_text_lists_three_sections(self):
-        diff = diff_wiring(
-            WiringPlan(links=[WiringLink(a=WiringEndpoint(device="A", port="p"), b=WiringEndpoint(device="B", port="q"))]),
-            WiringPlan(links=[WiringLink(a=WiringEndpoint(device="A", port="p"), b=WiringEndpoint(device="C", port="r"))]),
+    def test_checklist_text_groups_by_device(self):
+        with TemporaryDirectory() as root:
+            comparison = compare_wiring(
+                root, [],
+                WiringPlan(links=[WiringLink(a=WiringEndpoint(device="A", port="p"), b=WiringEndpoint(device="B", port="q"))]),
+                WiringPlan(links=[
+                    WiringLink(a=WiringEndpoint(device="A", port="p"), b=WiringEndpoint(device="C", port="r"), cable="#07"),
+                    WiringLink(a=WiringEndpoint(device="A", port="x"), b=WiringEndpoint(device="A", port="y"), kind="internal"),
+                ]),
+            )
+        text = render_checklist(comparison)
+        self.assertIn("拆 1 · 接 1 · 设 0；保持不变 0 条连线", text)
+        self.assertIn("[A]\n  □ 拆 p ↔ B / q\n  □ 接 p ↔ C / r · 线缆 #07", text)
+        self.assertIn("[内部信号变化（不涉及插拔）]\n  新增 A / x → A / y", text)
+
+    def test_checklist_text_reports_nothing_to_do(self):
+        with TemporaryDirectory() as root:
+            text = render_checklist(compare_wiring(root, [], WiringPlan(), WiringPlan()))
+        self.assertIn("当前接线已满足目标，无需改动", text)
+
+
+class WiringChecklistTests(unittest.TestCase):
+    """清单按仪器分组：连线挂在建档仪器一侧，两端都建档时挂在输出端。"""
+
+    def setUp(self):
+        profiles = {"schema_version": 1, "devices": [
+            *PROFILES["devices"],
+            {"id": "device-lockin", "name": "锁相", "model": "MFLI", "device_library_id": "lib-lockin",
+             "ports": [port("l-in", "V", "Signal Input", "in"), port("l-clock", "10 MHz", "参考时钟", "out")]},
+        ]}
+        self.wiring = WiringRoot(profiles=profiles)
+        self.addCleanup(self.wiring.close)
+        self.objects = [WiringObject.model_validate(item) for item in OBJECTS]
+
+    def compare(self, current: WiringPlan, target: WiringPlan):
+        return compare_wiring(self.wiring.root, self.objects, current, target)
+
+    @staticmethod
+    def plan(*links: dict, settings: list[dict] | None = None) -> WiringPlan:
+        return WiringPlan.model_validate({"links": list(links), "settings": settings or []})
+
+    def test_link_hangs_on_instrument_side(self):
+        comparison = self.compare(WiringPlan(), self.plan(link("线圈", "驱动输入", "信号源", "ch1 / CH1 Output")))
+        groups = comparison.checklist.groups
+        self.assertEqual([group.device for group in groups], ["信号源"])
+        self.assertEqual(groups[0].items[0].text, "接 ch1 / CH1 Output ↔ 线圈 / 驱动输入")
+        self.assertEqual(groups[0].items[0].link.b.device, "信号源")
+
+    def test_two_instruments_use_output_side_with_selected_mode(self):
+        clock = link("信号源", "参考时钟 / 10 MHz", "锁相", "参考时钟 / 10 MHz")
+        external = self.compare(WiringPlan(), self.plan(clock, settings=[
+            {"device": "信号源", "item": "参考时钟 / 10 MHz", "value": "外部参考时钟"}]))
+        self.assertEqual([group.device for group in external.checklist.groups], ["信号源", "锁相"])
+        self.assertEqual([item.action for item in external.checklist.groups[0].items], ["set"])
+        self.assertEqual(external.checklist.groups[1].items[0].text, "接 参考时钟 / 10 MHz ↔ 信号源 / 参考时钟 / 10 MHz")
+        internal = self.compare(WiringPlan(), self.plan(clock, settings=[
+            {"device": "信号源", "item": "参考时钟 / 10 MHz", "value": "内部参考时钟"}]))
+        self.assertEqual(internal.checklist.groups[0].device, "信号源")
+        self.assertEqual(internal.checklist.groups[0].items[0].action, "add")
+
+    def test_groups_follow_catalog_order_and_actions_order_remove_add_set(self):
+        old = link("线圈", "驱动输入", "信号源", "ch1 / CH1 Output")
+        new = link("锁相", "Signal Input / V", "信号源", "ch1 / CH1 Output")
+        comparison = self.compare(
+            self.plan(old, settings=[{"device": "线圈", "item": "档位", "value": "高"}]),
+            self.plan(new, settings=[{"device": "线圈", "item": "档位", "value": "低"}]),
         )
-        text = render_diff(diff)
-        self.assertIn("拆（1）", text)
-        self.assertIn("接（1）", text)
-        self.assertIn("设（0）", text)
-        self.assertIn("保持不变：0 条连线", text)
+        self.assertEqual([group.device for group in comparison.checklist.groups], ["信号源", "线圈"])
+        self.assertEqual([item.action for item in comparison.checklist.groups[0].items], ["remove", "add"])
+        self.assertEqual(comparison.checklist.groups[1].items[0].text, "设 档位：高 → 低")
+        self.assertEqual(comparison.checklist.groups[1].items[0].setting.value, "低")
+
+    def test_settings_not_required_by_target_stay_out(self):
+        comparison = self.compare(self.plan(settings=[{"device": "线圈", "item": "档位", "value": "高"}]), WiringPlan())
+        self.assertEqual(len(comparison.diff.settings), 1)
+        self.assertEqual(comparison.checklist.groups, [])
+
+    def test_item_ids_ignore_endpoint_order_and_differ_by_action(self):
+        forward = link("信号源", "ch1 / CH1 Output", "线圈", "驱动输入")
+        backward = link("线圈", "驱动输入", "信号源", "ch1 / CH1 Output")
+        add = self.compare(WiringPlan(), self.plan(forward)).checklist.groups[0].items[0]
+        add_again = self.compare(WiringPlan(), self.plan(backward)).checklist.groups[0].items[0]
+        remove = self.compare(self.plan(forward), WiringPlan()).checklist.groups[0].items[0]
+        self.assertEqual(add.id, add_again.id)
+        self.assertNotEqual(add.id, remove.id)
+
+    def test_unreadable_port_profiles_still_group_by_a_side(self):
+        (self.wiring.root / "params" / "device_ports.yaml").write_text("devices: [", encoding="utf-8")
+        comparison = self.compare(WiringPlan(), self.plan(link("线圈", "驱动输入", "信号源", "CH1 Output")))
+        self.assertEqual([group.device for group in comparison.checklist.groups], ["线圈"])
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildCatalog, portDirection, portLabel, resolvePort, settingItems, settingOptions } from "./wiringCatalog";
 import { describeChain } from "./wiringChain";
+import { applyChecklistItems, checklistItems, loadTicked, saveTicked } from "./wiringChecklist";
 import { MAX_PER_ROW, channelOf, layoutPlan, toneOf } from "./wiringLayout";
 import {
   emptyPlan, linkKey, linkText, normalizeDraft, normalizePlan, optionalText,
@@ -375,5 +376,42 @@ describe("链路文本与模型工具", () => {
       targets: { demo: { links: [], settings: [] } },
     });
     expect(draft).toEqual({ current: emptyPlan(), targets: { demo: emptyPlan() } });
+  });
+});
+
+describe("拆接清单", () => {
+  const coil = link(["信号源", "ch1 / CH1 Output"], ["线圈", "驱动输入"], { label: "驱动" });
+  const probe = link(["锁相", "V"], ["线圈", "驱动输入"]);
+
+  it("按勾选项拆线、接线并改写设置，重复接线不重复写入", () => {
+    const current = { links: [coil], settings: [{ device: "信号源", item: "档位", value: "高" }] };
+    const next = applyChecklistItems(current, [
+      { id: "r", action: "remove", text: "拆", link: { ...coil, a: coil.b, b: coil.a } },
+      { id: "a", action: "add", text: "接", link: probe },
+      { id: "a2", action: "add", text: "接", link: probe },
+      { id: "s", action: "set", text: "设", setting: { device: "信号源", item: "档位", value: "低" } },
+      { id: "s2", action: "set", text: "设", setting: { device: "线圈", item: "模式", value: "门控" } },
+    ]);
+    expect(next.links).toEqual([probe]);
+    expect(next.settings).toEqual([
+      { device: "信号源", item: "档位", value: "低" },
+      { device: "线圈", item: "模式", value: "门控" },
+    ]);
+    expect(current.links).toEqual([coil]);
+  });
+
+  it("清单项按分组顺序展开，勾选记忆按目标存取", () => {
+    expect(checklistItems({ groups: [
+      { device: "甲", items: [{ id: "1", action: "add", text: "接" }] },
+      { device: "乙", items: [{ id: "2", action: "set", text: "设" }] },
+    ] }).map(item => item.id)).toEqual(["1", "2"]);
+    window.localStorage.clear();
+    saveTicked("demo", ["1", "2"]);
+    expect(loadTicked("demo")).toEqual(["1", "2"]);
+    expect(loadTicked("other")).toEqual([]);
+    saveTicked("demo", []);
+    expect(window.localStorage.getItem("wiring-checklist:demo")).toBeNull();
+    window.localStorage.setItem("wiring-checklist:demo", "{bad");
+    expect(loadTicked("demo")).toEqual([]);
   });
 });
