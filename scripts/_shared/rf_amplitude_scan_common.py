@@ -22,6 +22,12 @@ import numpy as np
 
 BANDS_HZ = {"3_50_hz": (3.0, 50.0), "10_100_hz": (10.0, 100.0),
             "3_203_hz": (3.0, 203.0), "100_203_hz": (100.0, 203.0)}
+# 底噪口径：谱按 1 Hz 一格合并后，取 1–1000 Hz 内灵敏度最低的 100 个频点（即最低的 10%）。
+FLOOR_BAND_HZ = (1.0, 1000.0)
+FLOOR_WIDTH_HZ = 1.0
+FLOOR_POINTS = 100
+MEDIAN_SE_FACTOR = 1.2533
+MAD_TO_SIGMA = 1.4826
 BAND_ORDER = ("3_50_hz", "10_100_hz", "3_203_hz", "100_203_hz")
 BAND_LABELS = {"3_50_hz": "3–50 Hz", "10_100_hz": "10–100 Hz",
                "3_203_hz": "3–203 Hz", "100_203_hz": "100–203 Hz"}
@@ -142,6 +148,66 @@ def band_median(frequency: np.ndarray, asd: np.ndarray, low: float, high: float)
     return float(np.nanmedian(asd[mask])) if mask.any() else float("nan")
 
 
+def median_with_se(values: np.ndarray) -> tuple[float, float]:
+    """一组频点的中位数与其标准误。
+
+    离散度用 MAD 估计（1.4826 × MAD），再按中位数的标准误 1.2533 σ/√N 折算。谱线随频率
+    本身在变（低频 1/f 抬升、高频按 fc 滚降），用样本标准差会把随频率的系统变化一起当成
+    误差；MAD 只反映中位数附近的散布。
+    """
+    values = np.asarray(values, dtype=float)
+    if values.size == 0:
+        return float("nan"), float("nan")
+    median = float(np.nanmedian(values))
+    mad = float(np.nanmedian(np.abs(values - median)))
+    return median, MEDIAN_SE_FACTOR * MAD_TO_SIGMA * mad / float(np.sqrt(values.size))
+
+
+def band_median_with_se(frequency: np.ndarray, asd: np.ndarray, low: float, high: float,
+                        rebin: bool = True) -> tuple[float, float]:
+    """[low, high] Hz 内的相位灵敏度中位数及其标准误。
+
+    默认先把谱按 1 Hz 一格合并，与底噪统计同一套频点；rebin=False 用原始 0.25 Hz 频点。
+    """
+    frequency = np.asarray(frequency, dtype=float)
+    asd = np.asarray(asd, dtype=float)
+    if rebin:
+        centers, values = rebin_spectrum(frequency, asd)
+        mask = (centers >= low) & (centers <= high)
+        return median_with_se(values[mask])
+    mask = (frequency >= low) & (frequency <= high)
+    return median_with_se(asd[mask])
+
+
+def rebin_spectrum(frequency: np.ndarray, asd: np.ndarray,
+                   width_hz: float = FLOOR_WIDTH_HZ) -> tuple[np.ndarray, np.ndarray]:
+    """把相位灵敏度谱合并成 width_hz 一格，返回各格中心频率与共用的 ASD。
+
+    ASD 是密度（µrad/√Hz），合并时先把各子频点平方（功率）平均再开方，不能直接对 ASD 取中位。
+    """
+    frequency = np.asarray(frequency, dtype=float)
+    asd = np.asarray(asd, dtype=float)
+    low, high = FLOOR_BAND_HZ
+    mask = (frequency >= low) & (frequency <= high)
+    if not mask.any():
+        return np.empty(0), np.empty(0)
+    index = np.floor((frequency[mask] - low) / width_hz).astype(int)
+    size = int(np.ceil((high - low) / width_hz))
+    power = np.bincount(index, weights=asd[mask] ** 2, minlength=size)
+    counts = np.bincount(index, minlength=size)
+    keep = counts > 0
+    centers = low + (np.arange(size) + 0.5) * width_hz
+    return centers[keep], np.sqrt(power[keep] / counts[keep]) if keep.any() else np.empty(0)
+
+
+def floor_median(frequency: np.ndarray, asd: np.ndarray) -> tuple[float, float]:
+    """1–1000 Hz 内灵敏度最低的 100 个 1 Hz 频点的中位数及其标准误。"""
+    _, values = rebin_spectrum(frequency, asd)
+    if values.size == 0:
+        return float("nan"), float("nan")
+    return median_with_se(np.sort(values)[:min(FLOOR_POINTS, values.size)])
+
+
 def load(run_dir: Path, configuration: str) -> dict[str, Any]:
     """读一轮运行的 K0、分频段中位、频响拟合与质量标记。"""
     configuration_spec = spec(configuration)
@@ -155,12 +221,15 @@ def load(run_dir: Path, configuration: str) -> dict[str, Any]:
     fit = summary.get("transfer_lorentzian_fit") or {}
     h0_v = float(fit.get("h0_v_per_rad", float("nan")))
     bands = {name: band_median(frequency, spectrum, *limits) for name, limits in BANDS_HZ.items()}
+    floor_value, floor_se = floor_median(frequency, spectrum)
     return dict(
         run_dir=run_dir,
         configuration=configuration,
         frequency_hz=frequency,
         spectrum_urad=spectrum,
         bands=bands,
+        floor_median=floor_value,
+        floor_se=floor_se,
         k0_v_per_rad=k0_v_per_rad,
         k0_mv_per_rad=k0_v_per_rad * 1e3,
         h0_v_per_rad=h0_v,

@@ -42,9 +42,9 @@ A06 折算的相位灵敏度（µrad/√Hz）如何随射频场强度变化；�
   Z 脉冲 190 mA / 20 Vpp / 9 µs。
 - 灵敏度取 `results/phase_noise.csv` 的 `phase_asd_lorentzian_urad_per_sqrt_hz`（√Lorentzian 回补后，
   与 12-01 Y 偏置研究同一口径），K0 取 `phase_sensitivity_summary.json` 的 `calibration.k0_v_per_rad`。
-- 驱动 `scripts/rf_amplitude_scan/scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑
+- 驱动 `scripts/_shared/rf_amplitude_scan.py` 逐点调 `lab_client run`，每点采集后在运行目录里跑
   离线分析（`experiments/RfPhaseSensitivity_plot.py`，子进程需带 `LAB_RUN_DIR`），再刷新表与图。
-  驱动与对照脚本已合并到 `scripts/rf_amplitude_scan/`（两个构型共用），本目录只留数据与结论。
+  驱动与对照脚本合并到 `scripts/_shared/`（两个构型共用），本目录只留数据与结论。
 
 ## 结果
 
@@ -53,6 +53,23 @@ A06 折算的相位灵敏度（µrad/√Hz）如何随射频场强度变化；�
 ![20 条相位灵敏度谱叠图](figures/vpp_spectra.png)
 
 ![标准 vs 脉冲：灵敏度与 K0](figures/vpp_compare_configurations.png)
+
+对照图的口径与上表不同：先把相位灵敏度谱按 1 Hz 一格合并（ASD 按功率平均，即先平方求均值
+再开方），再取 1–1000 Hz 内灵敏度最低的 100 个频点（最低的 10%）的中位数，作为该强度点的底噪；
+误差是该中位数的标准误（离散度用 MAD 估计）。右图 K0 纵轴线性，误差是拟合标准误（标准构型对
+相图 24 点圆拟合自助重采样 2000 次取半径标准差，脉冲构型取 `calibration.k0_se_v_per_rad`）。
+底噪总低于分频段中位，差多少取决于低频段被什么占着：1 Vpp 脉冲底噪 4.6、同一条谱的 3–50 Hz
+中位 16.2（多出来的集中在 ≤20 Hz 与 50 Hz 工频线），10 mVpp 脉冲底噪 447.4、3–50 Hz 中位 927.7。
+趋势可比，数值不要与表列混用；图为 12-04 复跑数据，下表与「判读」仍是 12-02 那批。
+
+![标准 vs 脉冲：50–200 Hz 中位数](figures/vpp_compare_configurations_50_200hz.png)
+
+第二张对照图把指标换成 50–200 Hz 的相位灵敏度中位数（同样按 1 Hz 一格合并，跨过 fc 的滚降段，
+含 100 Hz 工频谐波），误差仍是中位数的标准误，只有 1–2%，图上看不出棒长。它比底噪高：10 mVpp
+脉冲 507.7 对 447.4、标准 177.3 对 134.2。趋势与结论不变：低幅度端标准更低（10 mVpp 177.3 对
+507.7，好 2.9 倍），100 mVpp 两构型接近（33.9 对 37.3），高幅度端脉冲更好（1 Vpp 98.5 对 5.2，
+脉冲好 19 倍）；标准构型的最低点落在 150 mVpp 的 34.5，1 Vpp 退化到 98.5。这张图的中位数没有
+写进 `tables/vpp_bands.csv`，与表列不可直接比对。
 
 | Vpp (mV) | K0 (mV/rad) | 3–50 | 10–100 | 3–203 | 100–203 | ASD·K0 (µV/√Hz) | H0/K0 | fc (Hz) | chi²_red |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

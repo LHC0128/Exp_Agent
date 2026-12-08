@@ -13,7 +13,7 @@
 | `rf_amplitude_scan_common.py` | 统一两构型的产物结构（summary 文件名、K0 位置、谱来源），按强度发现已完成运行 |
 | `rf_amplitude_scan.py` | 采集驱动：逐点 `lab_client run` → 运行目录里跑该构型的 `_plot` 离线分析 → 刷新对照 |
 | `rf_amplitude_compare.py` | 单构型对照：K0 与四个分频段中位、全部谱叠图、CSV 表 |
-| `rf_amplitude_compare_configurations.py` | 两构型并排：灵敏度与 K0 同图，按强度对齐 |
+| `rf_amplitude_compare_configurations.py` | 两构型并排：左图 1.25–26 Hz 中位数（带标准误）、右图 K0（线性纵轴，带拟合标准误）；另出一张 50–200 Hz 中位数的单幅图。均按强度对齐 |
 
 ```powershell
 # 采集（开发目录里执行；GUI 在运行目录）

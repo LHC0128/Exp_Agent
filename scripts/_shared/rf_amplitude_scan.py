@@ -25,7 +25,8 @@ import time
 from pathlib import Path
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_REPO_ROOT = _SCRIPT_DIR.parents[2]
+# 脚本位于 scripts/_shared 两层之下：仓库根是 parents[1]（parents[2] 会落到 D:\Code）。
+_REPO_ROOT = _SCRIPT_DIR.parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
@@ -101,7 +102,8 @@ def _analyze(configuration_spec: dict, record: dict) -> dict:
     if summary.exists():
         existing = summary.stat().st_mtime
     env = dict(os.environ)
-    env["LAB_RUN_DIR"] = str(RUN_DIR)
+    # 离线分析入口用 LAB_RUN_DIR 定位待分析的运行目录（runtime_run_dir()），不是数据根。
+    env["LAB_RUN_DIR"] = str(RUN_DIR / target)
     env["PYTHONIOENCODING"] = "utf-8"
     env.setdefault("LAB_DATA_ROOT", str(RUN_DIR / "data"))
     args = [str(RUN_DIR / "agent_exp_env" / "Scripts" / "python.exe"),

@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-_REPO_ROOT = _SCRIPT_DIR.parents[2]
+# 脚本位于 scripts/_shared 两层之下：仓库根是 parents[1]（parents[2] 会落到 D:\Code）。
+_REPO_ROOT = _SCRIPT_DIR.parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
