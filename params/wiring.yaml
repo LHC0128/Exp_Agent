@@ -106,10 +106,6 @@ objects:
   - A（采样点）
   - B（返回地侧）
   settings: []
-- name: Y 小场线圈（Y 磁场 / RF 共用）
-  ports:
-  - 驱动输入
-  settings: []
 fragments:
   时钟分配:
     links:
@@ -230,6 +226,14 @@ fragments:
         port: 驱动输入
       kind: cable
       label: X 磁场
+    - a:
+        device: 王湾xy
+        port: ch2 / CH2 Output
+      b:
+        device: Y 小场线圈
+        port: 驱动输入
+      kind: cable
+      label: Y 磁场 / RF 驱动
     settings: []
   光功率:
     links:
@@ -400,14 +404,6 @@ targets:
     - 主探测
     links:
     - a:
-        device: 王湾xy
-        port: ch2 / CH2 Output
-      b:
-        device: Y 小场线圈
-        port: 驱动输入
-      kind: cable
-      label: Y 磁场
-    - a:
         device: 王湾z
         port: ch1 / CH1 Output
       b:
@@ -437,15 +433,7 @@ targets:
     - 温控
     - 主探测
     - 线圈驱动台
-    links:
-    - a:
-        device: 王湾xy
-        port: ch2 / CH2 Output
-      b:
-        device: Y 小场线圈（Y 磁场 / RF 共用）
-        port: 驱动输入
-      kind: cable
-      label: Y 磁场 / RF 驱动
+    links: []
     settings:
     - device: 王湾z
       item: 参考时钟 / 10 MHz
