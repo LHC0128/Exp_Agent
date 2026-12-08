@@ -83,8 +83,8 @@ it("自动选中最近一次并读取摘要，参数表用字段 label", async (
   expect(screen.getByText("增益")).toBeInTheDocument();
   expect(screen.getByText("9")).toBeInTheDocument();
   expect(requests).toContain(`${BASE}/runs/r1/summary`);
-  // 最近一次独立读取 limit=1。
-  expect(requests).toContain(`${BASE}/runs?limit=1&offset=0`);
+  expect(requests.filter(url => url.startsWith(`${BASE}/runs?`))).toEqual([`${BASE}/runs?limit=50&offset=0`]);
+  expect(requests.filter(url => url.endsWith("/summary"))).toEqual([`${BASE}/runs/r1/summary`]);
 });
 
 it("参数表显示结构参数的键和值，同时保留标量的原有显示", async () => {
@@ -105,42 +105,32 @@ it("参数表显示结构参数的键和值，同时保留标量的原有显示"
   expect(screen.queryByText("[object Object]")).not.toBeInTheDocument();
 });
 
-it("分页先返回旧快照时，默认选择独立读取的最近一次", async () => {
-  const previous = mockApi.getMockImplementation()!;
-  let resolveLatest!: (value: { runs: Run[]; total: number }) => void;
-  const latestList = new Promise<{ runs: Run[]; total: number }>(resolve => { resolveLatest = resolve; });
-  mockApi.mockImplementation(async (url, options) => {
-    if (url === `${BASE}/runs?limit=1&offset=0`) return await latestList as never;
-    if (url === `${BASE}/runs?limit=50&offset=0`) return { runs: [allRuns[0]], total: 1 } as never;
-    return previous(url, options);
-  });
-  const { result } = renderHook(() => useRunHistory<Run, Summary>({ experimentId: ID, reloadKeys: [], setError: vi.fn() }));
-  await waitFor(() => expect(result.current.list.runs[0]?.run_id).toBe("r1"));
-  await act(async () => { resolveLatest({ runs: [allRuns[1]], total: 2 }); });
-  await waitFor(() => expect(result.current.latest?.run_id).toBe("r2"));
-  await waitFor(() => expect(result.current.selected?.run_id).toBe("r2"));
-  expect(result.current.selectedId).toBe("r2");
-});
+it("列表与最近一次共用首屏快照，只请求一次列表和一次摘要", async () => {
+  const { result } = renderHook(() => useRunHistory<Run, Summary>({ experimentId: ID, reloadKeys: [], setError: vi.fn() }))
+  await waitFor(() => expect(result.current.selected?.run_id).toBe("r1"))
+  expect(result.current.latest?.run_id).toBe("r1")
+  expect(requests.filter(url => url.startsWith(`${BASE}/runs?`))).toEqual([`${BASE}/runs?limit=50&offset=0`])
+  expect(requests.filter(url => url.endsWith("/summary"))).toEqual([`${BASE}/runs/r1/summary`])
+})
 
-it("最近一次延迟返回不覆盖用户手动选择，刷新后也保留", async () => {
-  const previous = mockApi.getMockImplementation()!;
-  let resolveLatest!: (value: { runs: Run[]; total: number }) => void;
-  const latestList = new Promise<{ runs: Run[]; total: number }>(resolve => { resolveLatest = resolve; });
+it("最近一次摘要延迟返回不覆盖用户手动选择，刷新后也保留", async () => {
+  const previous = mockApi.getMockImplementation()!
+  let resolveLatest!: (value: Summary) => void
+  const latestSummary = new Promise<Summary>(resolve => { resolveLatest = resolve; })
   mockApi.mockImplementation(async (url, options) => {
-    if (url === `${BASE}/runs?limit=1&offset=0`) return await latestList as never;
-    return previous(url, options);
-  });
-  const { result } = renderHook(() => useRunHistory<Run, Summary>({ experimentId: ID, reloadKeys: [], setError: vi.fn() }));
-  await waitFor(() => expect(result.current.list.runs).toHaveLength(2));
-  act(() => result.current.setSelectedId("r2"));
-  await waitFor(() => expect(result.current.selected?.run_id).toBe("r2"));
-  await act(async () => { resolveLatest({ runs: [allRuns[0]], total: 2 }); });
-  await waitFor(() => expect(result.current.latest?.run_id).toBe("r1"));
-  act(() => result.current.reload());
-  await waitFor(() => expect(result.current.selected?.run_id).toBe("r2"));
-  expect(result.current.selectedId).toBe("r2");
-});
-
+    if (url === `${BASE}/runs/r1/summary`) return await latestSummary as never
+    return previous(url, options)
+  })
+  const { result } = renderHook(() => useRunHistory<Run, Summary>({ experimentId: ID, reloadKeys: [], setError: vi.fn() }))
+  await waitFor(() => expect(result.current.list.runs).toHaveLength(2))
+  act(() => result.current.setSelectedId("r2"))
+  await waitFor(() => expect(result.current.selected?.run_id).toBe("r2"))
+  await act(async () => { resolveLatest(summaryOf(allRuns[0])); })
+  await waitFor(() => expect(result.current.latest?.run_id).toBe("r1"))
+  act(() => result.current.reload())
+  await waitFor(() => expect(result.current.selected?.run_id).toBe("r2"))
+  expect(result.current.selectedId).toBe("r2")
+})
 it("autoSelectLatest 为 false 时不自动选中，空列表显示列表空态文案", async () => {
   render(<Harness autoSelectLatest={false} />);
   await waitFor(() => expect(requests).toContain(`${BASE}/runs?limit=50&offset=0`));
@@ -273,6 +263,8 @@ it("refreshDisabled 禁用刷新按钮；refreshKey 只在 reload 后递增", as
   const before = keys[keys.length - 1];
   fireEvent.click(screen.getByRole("button", { name: "刷新记录" }));
   await waitFor(() => expect(keys[keys.length - 1]).toBe(before + 1));
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${BASE}/runs?limit=50&offset=0`,
+    { headers: { "X-History-Refresh": "1" } }));
 });
 
 it("卡片插槽：左侧控件、状态行、下方说明与选中回调", async () => {

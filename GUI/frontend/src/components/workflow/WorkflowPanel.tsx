@@ -95,7 +95,7 @@ function Nodes({ stages, states, selected, onSelect, disabled, runId, editor, sh
 
 export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, parametersDisabled,
   values, setValues, session, setSession, job, setJob,
-  analysisJob, setAnalysisJob, hardwareBusy, runs, setError, onRefresh, children,
+  analysisJob, setAnalysisJob, hardwareBusy, runs, setError, onRefresh, onRequestAnalysisRuns, children,
   experimentId = "noise-spectrum-xy",
   analysisParameterPrefix = "ANALYSIS_", analysisParameterKeys, normalizeParameters = identityParameters,
   runDirectoryChange }: {
@@ -111,6 +111,7 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
   analysisJob?: Job; setAnalysisJob: Dispatch<SetStateAction<Job | undefined>>;
   hardwareBusy: boolean; runs: { run_id: string; completion_status: string }[];
   setError: Dispatch<SetStateAction<string>>; onRefresh: Dispatch<SetStateAction<number>>;
+  onRequestAnalysisRuns?: () => void;
   children: ReactNode;
 }) {
   const BASE = `/api/experiments/${experimentId}`;
@@ -128,7 +129,8 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
   useEffect(() => {
     if (!enabled || requestedTask?.destination.type !== "analysis") return;
     if (requestedTask.destination.runId) setRunId(requestedTask.destination.runId);
-  }, [enabled, requestedTask]);
+    onRequestAnalysisRuns?.();
+  }, [enabled, requestedTask, onRequestAnalysisRuns]);
   const [sending, setSending] = useState(false);
   const live = Boolean(session && session.status !== "closed");
   const busy = sending || (live && (session?.status !== "waiting" || Boolean(session?.pending_request)));
@@ -326,7 +328,9 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
           changed={acquisitionChanged} appliedValues={session?.parameters as ParameterValues | undefined} impacts={acquisitionImpacts} />}
       </section>
       {flow?.analysis.length !== 0 && <section className="xy-flow-analysis"><h2>分析流程</h2>
-        <label>分析操作对象<select value={runId} disabled={analyzing || sending} onChange={(event) => setRunId(event.target.value)}>
+        <label>分析操作对象<select value={runId} disabled={analyzing || sending}
+          onFocus={() => onRequestAnalysisRuns?.()} onClick={() => onRequestAnalysisRuns?.()}
+          onChange={(event) => setRunId(event.target.value)}>
           <option value="">下一次实验</option>{runChoices.map((id) => <option key={id} value={id}>{id}</option>)}
         </select></label>
         {runId && <p>正在编辑 {runId} 的分析参数。</p>}

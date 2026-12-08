@@ -1,7 +1,11 @@
 """公共流程历史读取与无分析器工具的无硬件回归。"""
 
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 import json
+import os
+from threading import Barrier
+import time
 
 import pytest
 import yaml
@@ -111,6 +115,129 @@ def test_history_list_keeps_valid_runs_when_other_configs_are_invalid(history_cl
     assert response.status_code == 200
     assert response.json()["total"] == 1
     assert [item["run_id"] for item in response.json()["runs"]] == ["valid"]
+
+
+def test_history_list_parses_each_config_once(history_client, monkeypatch):
+    client, _, base = history_client
+    save_run(base, "first")
+    save_run(base, "second")
+    broken = save_run(base, "broken")
+    (broken / "experiment_config.yaml").write_text("parameters: [", encoding="utf-8")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    response = client.get("/api/experiments/history-test/runs")
+    assert response.status_code == 200
+    assert response.json()["total"] == 2
+    assert len(parsed) == 3  # 两份有效配置与一份损坏配置各解析一次。
+
+
+def test_history_list_reuses_cache_until_directory_fingerprint_changes(history_client, monkeypatch):
+    client, _, base = history_client
+    first = save_run(base, "first")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    assert len(parsed) == 1
+
+    save_run(base, "second")
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 2
+    assert len(parsed) == 2
+
+    config = first / "experiment_config.yaml"
+    stamp = config.stat()
+    config.write_text(config.read_text(encoding="utf-8").replace("run_tag: 原参数", "run_tag: 已更新"), encoding="utf-8")
+    os.utime(config, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1_000_000_000))
+    assert client.get("/api/experiments/history-test/runs").json()["runs"][1]["run_tag"] == "已更新"
+    assert len(parsed) == 3
+
+    config.unlink()
+    remaining = client.get("/api/experiments/history-test/runs").json()
+    assert remaining["total"] == 1
+    assert remaining["runs"][0]["run_id"] == "second"
+    assert len(parsed) == 3
+
+
+def test_history_list_cache_expires_and_force_refresh_bypasses_it(history_client, monkeypatch):
+    from . import workflow_history
+
+    client, _, base = history_client
+    save_run(base, "first")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    workflow_history.clear_history_cache()
+    client.get("/api/experiments/history-test/runs")
+    client.get("/api/experiments/history-test/runs")
+    assert len(parsed) == 1
+    client.get("/api/experiments/history-test/runs", headers={"X-History-Refresh": "1"})
+    assert len(parsed) == 2
+    monkeypatch.setattr(workflow_history, "_HISTORY_CACHE_TTL_SECONDS", 0)
+    client.get("/api/experiments/history-test/runs")
+    assert len(parsed) == 3
+    workflow_history.clear_history_cache()
+
+
+def test_history_list_coalesces_concurrent_cache_misses(history_client, monkeypatch):
+    from . import workflow_history
+
+    _, service, base = history_client
+    save_run(base, "first")
+    workflow_history.clear_history_cache()
+    original = workflow_history._load_history_items
+    calls = []
+    barrier = Barrier(2)
+
+    def slow_load(*args, **kwargs):
+        calls.append(1)
+        time.sleep(0.05)
+        return original(*args, **kwargs)
+
+    def request():
+        barrier.wait()
+        return workflow_history.list_runs(service, 50, 0)
+
+    monkeypatch.setattr(workflow_history, "_load_history_items", slow_load)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: request(), range(2)))
+    assert [result["total"] for result in results] == [1, 1]
+    assert len(calls) == 1
+
+
+def test_history_list_failure_does_not_replace_previous_cache(history_client, monkeypatch):
+    from . import workflow_history
+
+    client, _, base = history_client
+    save_run(base, "first")
+    workflow_history.clear_history_cache()
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    save_run(base, "second")
+    original = workflow_history._load_history_item
+
+    def failed_load(*args, **kwargs):
+        raise HTTPException(500, "读取失败")
+
+    monkeypatch.setattr(workflow_history, "_load_history_item", failed_load)
+    assert client.get("/api/experiments/history-test/runs").status_code == 500
+    monkeypatch.setattr(workflow_history, "_load_history_item", original)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 2
 
 
 @pytest.mark.parametrize("status", [404, 422, 500])

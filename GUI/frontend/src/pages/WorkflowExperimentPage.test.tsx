@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { api } from "../api";
+import { ExperimentNavigation } from "../components/experimentNavigation";
 import type { ParameterValues, SchemaField } from "../types/api";
 import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
@@ -339,14 +341,37 @@ function mockAnalysisFlow() {
   return runs;
 }
 
+it("分析任务深链自动加载候选并选中目标运行", async () => {
+  mockAnalysisFlow();
+  const job = { id: "analysis-job", kind: `analysis:${ID}:saved-58`, status: "completed", events: [] };
+  const original = mockApi.getMockImplementation()!;
+  mockApi.mockImplementation(async (url, options) => {
+    if (url === "/api/jobs/analysis-job") return job as never;
+    return original(url, options);
+  });
+  render(<MemoryRouter initialEntries={[`/experiments/${ID}?job=analysis-job`]}>
+    <Routes><Route path="/experiments/:experimentId" element={<ExperimentNavigation>
+      <WorkflowExperimentPage experimentId={ID} hasAnalysis />
+    </ExperimentNavigation>} /></Routes>
+  </MemoryRouter>);
+  await waitFor(() => expect(screen.getByLabelText("分析操作对象")).toHaveValue("saved-58"));
+  await waitFor(() => expect(mockApi.mock.calls.filter(([url]) => url === `${BASE}/runs?limit=500&offset=0`)).toHaveLength(1));
+});
+
 it("分析候选读前 500 条，受 analysisRunFilter 过滤且独立于历史分页", async () => {
   mockAnalysisFlow();
   page({ hasAnalysis: true, analysisRunFilter: run => run.completion_status === "completed" });
   await screen.findByRole("checkbox", { name: /A01/ });
   const choices = () => within(screen.getByLabelText("分析操作对象")).getAllByRole("option").map(option => (option as HTMLOptionElement).value);
+  const listRequests = () => mockApi.mock.calls.filter(([url]) => url === `${BASE}/runs?limit=500&offset=0`);
+  expect(listRequests()).toHaveLength(0);
+  expect(choices()).not.toContain("saved-58");
+  fireEvent.focus(screen.getByLabelText("分析操作对象"));
   await waitFor(() => expect(choices()).toContain("saved-58"));
-  expect(choices()).toContain("saved-0");
-  expect(choices()).not.toContain("saved-59");
+  expect(listRequests()).toHaveLength(1);
+  fireEvent.blur(screen.getByLabelText("分析操作对象"));
+  fireEvent.focus(screen.getByLabelText("分析操作对象"));
+  expect(listRequests()).toHaveLength(1);
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
   fireEvent.click(await screen.findByRole("button", { name: "下一页" }));
   await screen.findByRole("button", { name: "saved-50" });
@@ -355,6 +380,14 @@ it("分析候选读前 500 条，受 analysisRunFilter 过滤且独立于历史�
   expect(choices()).toContain("saved-0");
   expect(choices()).toContain("saved-58");
   expect(choices()).not.toContain("saved-59");
+  const pageRequests = () => mockApi.mock.calls.filter(([url]) => String(url).startsWith(`${BASE}/runs?limit=50`)).length;
+  const beforeRefresh = pageRequests();
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  fireEvent.click(screen.getByRole("button", { name: "刷新记录" }));
+  await waitFor(() => expect(pageRequests()).toBe(beforeRefresh + 1));
+  fireEvent.click(screen.getByRole("tab", { name: "运行" }));
+  fireEvent.focus(screen.getByLabelText("分析操作对象"));
+  await waitFor(() => expect(listRequests()).toHaveLength(2));
 });
 
 it("未传 analysisRunFilter 时分析候选不过滤", async () => {
@@ -362,6 +395,8 @@ it("未传 analysisRunFilter 时分析候选不过滤", async () => {
   page({ hasAnalysis: true });
   await screen.findByRole("checkbox", { name: /A01/ });
   const choices = () => within(screen.getByLabelText("分析操作对象")).getAllByRole("option").map(option => (option as HTMLOptionElement).value);
+  expect(mockApi.mock.calls.some(([url]) => url === `${BASE}/runs?limit=500&offset=0`)).toBe(false);
+  fireEvent.focus(screen.getByLabelText("分析操作对象"));
   await waitFor(() => expect(choices()).toContain("saved-59"));
   expect(choices()).toContain("saved-0");
 });

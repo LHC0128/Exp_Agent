@@ -6,7 +6,7 @@ from queue import Queue
 from threading import RLock
 from typing import Any, Literal
 from uuid import uuid4
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictInt, model_validator
 from lab_workflows.workflow_stages import initial_states
@@ -14,7 +14,7 @@ from lab_workflows.workflow_state import read_state
 from lab_workflows.setups import bound_setup
 from .file_responses import artifact_response
 from .schemas import StrictModel
-from .workflow_history import WorkflowRuns, WorkflowRunSummary, list_runs, read_config, run_summary
+from .workflow_history import WorkflowRuns, WorkflowRunSummary, history_refresh_requested, list_runs, read_config, run_summary
 from lab_workflows.common import data_root
 
 def conflict(message, code="session_busy"):
@@ -360,8 +360,8 @@ def create_router(service, *, include_history=False):
 
     if include_history:
         @router.get("/runs", response_model=WorkflowRuns)
-        def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-            return list_runs(service, limit, offset)
+        def runs(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
+            return list_runs(service, limit, offset, refresh=history_refresh_requested(request))
 
         @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
         def summary(run_id: str):

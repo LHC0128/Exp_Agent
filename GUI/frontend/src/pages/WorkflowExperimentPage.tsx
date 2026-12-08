@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ExperimentViewTabs, type ExperimentView } from "../components/ExperimentViewTabs";
 
 import { api } from "../api";
@@ -101,6 +101,9 @@ export function WorkflowExperimentPage({ experimentId,
   const [preview, setPreview] = useState<ParameterValues>({});
   const [derivedError, setDerivedError] = useState("");
   const [analysisRuns, setAnalysisRuns] = useState<WorkflowRunItem[]>([]);
+  const analysisRunsLoaded = useRef(false);
+  const analysisRunsRequest = useRef<Promise<void> | undefined>(undefined);
+  const analysisRunsVersion = useRef(0);
   const { hardwareBusy } = useJobActivity();
   const controls = useRunControls({ experimentId, values, layout, setError, setJob,
     onSaved: (schema, confirmed) => { setSavedLayout(confirmed); setFields(schema.fields); } });
@@ -111,6 +114,7 @@ export function WorkflowExperimentPage({ experimentId,
   const parametersBusy = jobActive && (!live || session?.status !== "waiting" || Boolean(session?.pending_request));
   const history = useRunHistory<WorkflowRunItem, WorkflowRunSummary>({ experimentId,
     reloadKeys: [job?.status, analysisJob?.status], setError });
+  const analysisRunsRefreshKey = useRef(JSON.stringify([history.refreshKey, job?.status, analysisJob?.status]));
   useParameterGuard(fields, values, layout, savedLayout, live ? session?.parameters as ParameterValues : undefined);
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob, setSelectedId: history.setSelectedId });
   const requestedJobId = useRequestedJobId();
@@ -149,13 +153,26 @@ export function WorkflowExperimentPage({ experimentId,
   }, [BASE, experimentId, normalizeParameters]);
 
   useEffect(() => {
-    let disposed = false;
-    // 分析候选保留前 500 条范围，不随历史列表分页变化。
-    void api<{ runs: WorkflowRunItem[]; total: number }>(`${BASE}/runs?limit=500&offset=0`).then(data => {
-      if (!disposed) setAnalysisRuns(data.runs);
-    }).catch(reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; };
-  }, [BASE, history.refreshKey, job?.status, analysisJob?.status]);
+    // 运行或分析状态变化后，下次打开分析候选时再读取，不阻塞页面初始化。
+    const key = JSON.stringify([history.refreshKey, job?.status, analysisJob?.status]);
+    if (analysisRunsRefreshKey.current === key) return;
+    analysisRunsRefreshKey.current = key;
+    analysisRunsLoaded.current = false;
+    analysisRunsVersion.current += 1;
+  }, [history.refreshKey, job?.status, analysisJob?.status]);
+
+  const loadAnalysisRuns = useCallback(() => {
+    if (!hasAnalysis || analysisRunsLoaded.current) return;
+    if (!analysisRunsRequest.current) {
+      const version = analysisRunsVersion.current;
+      analysisRunsRequest.current = api<{ runs: WorkflowRunItem[]; total: number }>(`${BASE}/runs?limit=500&offset=0`).then(data => {
+        if (version === analysisRunsVersion.current) {
+          setAnalysisRuns(data.runs);
+          analysisRunsLoaded.current = true;
+        }
+      }).catch(reason => { setError(String(reason)); }).finally(() => { analysisRunsRequest.current = undefined; });
+    }
+  }, [BASE, hasAnalysis, setError]);
 
   useEffect(() => {
     if (!fields.length) return;
@@ -221,6 +238,7 @@ export function WorkflowExperimentPage({ experimentId,
         layout={layout} setLayout={setLayout} setNotice={setNotice} parametersDisabled={busy}
         values={values} setValues={setValues} session={session} setSession={setSession} job={job} setJob={setJob}
         analysisJob={analysisJob} setAnalysisJob={setAnalysisJob} hardwareBusy={hardwareBusy}
+        onRequestAnalysisRuns={loadAnalysisRuns}
         runs={runs} setError={setError} onRefresh={history.reload}>
         <RunControls controls={controls} canEdit={!parametersBusy && fields.length > 0}
           canStart={!jobActive && !hardwareBusy && !analysisActive && fields.length > 0}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { api } from "../../api";
 import type { SchemaField } from "../../types/api";
 
+const HISTORY_REFRESH_HEADER = "X-History-Refresh";
 const runStatusLabels: Record<string, string> = {
   completed: "完成",
   failed: "失败",
@@ -42,14 +43,22 @@ export function useRunHistory<TRun extends { run_id: string }, TSummary extends 
   const [list, setList] = useState<RunListShape<TRun>>({ runs: [], total: 0 });
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  const forceRefresh = useRef(false);
   const [selectedId, setSelectedId] = useState("");
   const [selected, setSelected] = useState<TSummary>();
   const [latest, setLatest] = useState<TSummary>();
   const summaryUrl = (id: string) => `${BASE}/runs/${encodeURIComponent(id)}/summary`;
+  const selectedIdRef = useRef("");
+  selectedIdRef.current = selectedId;
+  const skipSelectedFetch = useRef("");
+  const latestCandidate = useRef<TRun | undefined>(undefined);
 
   useEffect(() => {
     let disposed = false;
-    void api<RunListShape<TRun>>(`${BASE}/runs?limit=${pageSize}&offset=${offset}${listQuery}`).then(data => {
+    const force = forceRefresh.current;
+    forceRefresh.current = false;
+    void api<RunListShape<TRun>>(`${BASE}/runs?limit=${pageSize}&offset=${offset}${listQuery}`,
+      force ? { headers: { [HISTORY_REFRESH_HEADER]: "1" } } : undefined).then(async data => {
       if (disposed) return;
       // 删除或切换筛选后当前页越界时回退到最后一页，本次不渲染列表。
       if (offset && offset >= data.total) {
@@ -57,26 +66,46 @@ export function useRunHistory<TRun extends { run_id: string }, TSummary extends 
         return;
       }
       setList(data);
+      if (offset !== 0 || listQuery) return;
+      latestCandidate.current = data.runs[0];
+      const value = data.runs[0] ? await api<TSummary>(summaryUrl(data.runs[0].run_id)) : undefined;
+      if (disposed) return;
+      setLatest(value);
+      if (autoSelectLatest && value && !selectedIdRef.current) {
+        skipSelectedFetch.current = `${refresh}:${value.run_id}`;
+        setSelectedId(value.run_id);
+        setSelected(value);
+      }
     }).catch(reason => { if (!disposed) setError(String(reason)); });
     return () => { disposed = true; };
-  }, [BASE, pageSize, offset, listQuery, refresh, ...reloadKeys]);
+  }, [BASE, pageSize, offset, listQuery, autoSelectLatest, refresh, ...reloadKeys]);
 
   useEffect(() => {
+    // 未筛选的首屏列表已同时提供最近一次；筛选列表仍需全局最近一次。
+    if (!listQuery && offset === 0) return;
     let disposed = false;
-    void api<RunListShape<TRun>>(`${BASE}/runs?limit=1&offset=0`).then(async data => {
+    const candidate = listQuery ? undefined : latestCandidate.current;
+    const source = candidate ? Promise.resolve({ runs: [candidate] }) : api<RunListShape<TRun>>(`${BASE}/runs?limit=1&offset=0`);
+    void source.then(async data => {
       const value = data.runs[0] ? await api<TSummary>(summaryUrl(data.runs[0].run_id)) : undefined;
       if (!disposed) {
         setLatest(value);
-        if (autoSelectLatest) setSelectedId(current => current || value?.run_id || "");
+        if (autoSelectLatest && value && !selectedIdRef.current) {
+          skipSelectedFetch.current = `${refresh}:${value.run_id}`;
+          setSelectedId(value.run_id);
+          setSelected(value);
+        }
       }
     }).catch(reason => {
       if (!disposed) { setLatest(undefined); setError(String(reason)); }
     });
     return () => { disposed = true; };
-  }, [BASE, autoSelectLatest, refresh, ...reloadKeys]);
+  }, [BASE, listQuery, offset, autoSelectLatest, refresh, ...reloadKeys]);
 
   useEffect(() => {
     if (!selectedId) { setSelected(undefined); return; }
+    const requestKey = `${refresh}:${selectedId}`;
+    if (skipSelectedFetch.current === requestKey) { skipSelectedFetch.current = ""; return; }
     let disposed = false;
     setSelected(undefined);
     void api<TSummary>(summaryUrl(selectedId)).then(value => {
@@ -86,13 +115,14 @@ export function useRunHistory<TRun extends { run_id: string }, TSummary extends 
   }, [BASE, selectedId, refresh, ...reloadKeys]);
 
   // 引用保持稳定：WorkflowPanel 等消费方把 onRefresh 列入 effect 依赖，不稳定会引发刷新循环。
-  const reload = useCallback(() => setRefresh(current => current + 1), []);
+  const reload = useCallback(() => { forceRefresh.current = false; setRefresh(current => current + 1); }, []);
+  const forceReload = useCallback(() => { forceRefresh.current = true; setRefresh(current => current + 1); }, []);
 
   return {
     list, setList,
     offset, setOffset, pageSize,
     /** 等价于各页原有 setRefresh(v => v + 1)。 */
-    reload,
+    reload, forceReload,
     /** 每次 reload 递增；页面自有的读取可把它列入依赖，与历史刷新保持同步。 */
     refreshKey: refresh,
     selectedId, setSelectedId, selected, latest,
@@ -138,7 +168,7 @@ export function RunHistoryView<TRun extends RunCardFields, TSummary extends { ru
   /** 详情之后始终挂载的附加面板（自行控制 hidden），如含任务进度订阅的对比面板。 */
   detailExtra?: ReactNode;
 }) {
-  const { list, offset, setOffset, pageSize, reload, selectedId, setSelectedId, selected } = history;
+  const { list, offset, setOffset, pageSize, forceReload, selectedId, setSelectedId, selected } = history;
   const detail = selected ? <>
     <div className="zaw-run-details-actions">
       <button className="zaw-secondary" disabled={fillBack.disabled} onClick={() => fillBack.onClick(selected)}>填回参数</button>
@@ -155,7 +185,7 @@ export function RunHistoryView<TRun extends RunCardFields, TSummary extends { ru
     <section className="zaw-run-list">
       <div className="zaw-run-list-head"><h3>历史运行（{list.total}）</h3></div>
       <div className="zaw-control-buttons">
-        <button className="zaw-secondary" disabled={refreshDisabled} onClick={reload}>刷新记录</button>
+        <button className="zaw-secondary" disabled={refreshDisabled} onClick={forceReload}>刷新记录</button>
         {listTools}
       </div>
       <ul>{list.runs.map(run => {
