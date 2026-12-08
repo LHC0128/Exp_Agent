@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 objects:
 - name: 独立 10 MHz 时钟源
   ports:
@@ -110,11 +110,8 @@ objects:
   ports:
   - 驱动输入
   settings: []
-current:
-  links: []
-  settings: []
-targets:
-  rf-sensitivity-aw:
+fragments:
+  时钟分配:
     links:
     - a:
         device: 独立 10 MHz 时钟源
@@ -164,6 +161,32 @@ targets:
         port: 参考时钟 / 10 MHz In
       kind: cable
       label: 10 MHz
+    settings:
+    - device: 王湾xy
+      item: 参考时钟 / 10 MHz
+      value: 外部参考时钟
+    - device: Pump 调制信号源
+      item: 参考时钟 / 10 MHz
+      value: 外部参考时钟
+    - device: 光功率
+      item: 参考时钟 / 10 MHz
+      value: 外部参考时钟
+    - device: 王湾温控
+      item: 参考时钟 / 10 MHz
+      value: 外部参考时钟
+  主磁场:
+    links:
+    - a:
+        device: GS200 主磁场电流源
+        port: 主场电流输出
+      b:
+        device: Z 主磁场线圈
+        port: 主场电流输入
+      kind: cable
+      label: 主磁场电流
+    settings: []
+  触发与时序:
+    links:
     - a:
         device: 王湾z
         port: ch2 / CH2 Output
@@ -189,6 +212,17 @@ targets:
       kind: cable
       label: 共同外触发
     - a:
+        device: Pump 调制信号源
+        port: ch2 / CH2 Output
+      b:
+        device: Pump 调制信号源
+        port: ch1 / CH1 External
+      kind: cable
+      label: Time_sequence → CH1 门控输入
+    settings: []
+  小场线圈:
+    links:
+    - a:
         device: 王湾xy
         port: ch1 / CH1 Output
       b:
@@ -196,6 +230,175 @@ targets:
         port: 驱动输入
       kind: cable
       label: X 磁场
+    settings: []
+  光功率:
+    links:
+    - a:
+        device: Pump 调制信号源
+        port: ch1 / CH1 Output
+      b:
+        device: Pump AOM 与驱动器
+        port: 载波输入
+      kind: cable
+      label: Pump 载波
+    - a:
+        device: 光功率
+        port: ch1 / CH1 Output
+      b:
+        device: Pump Noise Eater
+        port: 功率设定输入
+      kind: cable
+      label: Pump 光功率 DC
+    - a:
+        device: 光功率
+        port: ch2 / CH2 Output
+      b:
+        device: Probe Noise Eater
+        port: 功率设定输入
+      kind: cable
+      label: Probe 光功率 DC
+    settings:
+    - device: Pump Noise Eater
+      item: 高低档
+      value: 高档
+    - device: Pump Noise Eater
+      item: 子档
+      value: '1'
+    - device: Probe Noise Eater
+      item: 高低档
+      value: 高档
+    - device: Probe Noise Eater
+      item: 子档
+      value: '1'
+  温控:
+    links:
+    - a:
+        device: 王湾温控
+        port: ch2 / CH2 Output
+      b:
+        device: Cell 温控器
+        port: Temp_Switch 输入
+      kind: cable
+      label: Temp_Switch
+    - a:
+        device: Cell 温控器
+        port: 加热装置输出
+      b:
+        device: Cell 加热装置
+        port: 加热输入
+      kind: cable
+      label: 加热连接
+    settings: []
+  主探测:
+    links:
+    - a:
+        device: 主探测平衡探测器
+        port: 差分输出
+      b:
+        device: MFLI 锁相放大器
+        port: Signal Input / V
+      kind: cable
+      label: PDB 差分输出 → V
+    - a:
+        device: MFLI 锁相放大器
+        port: Demod0 Y
+      b:
+        device: MFLI 锁相放大器
+        port: AuxOut2 信号源
+      kind: internal
+      label: Demod0 Y → AuxOut2
+    - a:
+        device: MFLI 锁相放大器
+        port: AuxOut2 内部值
+      b:
+        device: MFLI 锁相放大器
+        port: RF 解调器输入（索引 1）
+      kind: internal
+      label: 内部回采 → RF 索引 1
+    settings: []
+  线圈驱动台:
+    links:
+    - a:
+        device: 王湾z
+        port: ch1 / CH1 Output
+      b:
+        device: Aigtek 1200B 线圈驱动功放
+        port: Input
+      kind: cable
+      label: Z 驱动
+      cable: BNC
+    - a:
+        device: 王湾z
+        port: ch1 / CH1 Sync
+      b:
+        device: DHO900 线圈电流示波器
+        port: CH3
+      kind: cable
+      label: 同步触发
+      cable: BNC
+    - a:
+        device: Aigtek 1200B 线圈驱动功放
+        port: Output +
+      b:
+        device: 阻尼电阻
+        port: A（功放侧）
+      kind: cable
+      label: 功放输出 +
+    - a:
+        device: 阻尼电阻
+        port: B（线圈侧）
+      b:
+        device: Z 方向线圈
+        port: 端 1
+      kind: cable
+      label: 线圈驱动
+    - a:
+        device: Z 方向线圈
+        port: 端 2
+      b:
+        device: 采样电阻
+        port: A（采样点）
+      kind: cable
+      label: 线圈电流
+    - a:
+        device: Aigtek 1200B 线圈驱动功放
+        port: Output − / GND
+      b:
+        device: 采样电阻
+        port: B（返回地侧）
+      kind: cable
+      label: 返回地
+    - a:
+        device: 采样电阻
+        port: A（采样点）
+      b:
+        device: DHO900 线圈电流示波器
+        port: CH2 探头
+      kind: cable
+      label: 采样电压
+    - a:
+        device: 采样电阻
+        port: B（返回地侧）
+      b:
+        device: DHO900 线圈电流示波器
+        port: CH2 地夹
+      kind: cable
+      label: 探头地
+    settings: []
+current:
+  links: []
+  settings: []
+targets:
+  rf-sensitivity-aw:
+    use:
+    - 时钟分配
+    - 主磁场
+    - 触发与时序
+    - 小场线圈
+    - 光功率
+    - 温控
+    - 主探测
+    links:
     - a:
         device: 王湾xy
         port: ch2 / CH2 Output
@@ -212,268 +415,29 @@ targets:
         port: 驱动输入
       kind: cable
       label: Z 磁场
-    - a:
-        device: Pump 调制信号源
-        port: ch1 / CH1 Output
-      b:
-        device: Pump AOM 与驱动器
-        port: 载波输入
-      kind: cable
-      label: Pump 载波
-    - a:
-        device: Pump 调制信号源
-        port: ch2 / CH2 Output
-      b:
-        device: Pump 调制信号源
-        port: ch1 / CH1 External
-      kind: cable
-      label: Time_sequence → CH1 门控输入
-    - a:
-        device: 光功率
-        port: ch1 / CH1 Output
-      b:
-        device: Pump Noise Eater
-        port: 功率设定输入
-      kind: cable
-      label: Pump 光功率 DC
-    - a:
-        device: 光功率
-        port: ch2 / CH2 Output
-      b:
-        device: Probe Noise Eater
-        port: 功率设定输入
-      kind: cable
-      label: Probe 光功率 DC
-    - a:
-        device: 王湾温控
-        port: ch2 / CH2 Output
-      b:
-        device: Cell 温控器
-        port: Temp_Switch 输入
-      kind: cable
-      label: Temp_Switch
-    - a:
-        device: Cell 温控器
-        port: 加热装置输出
-      b:
-        device: Cell 加热装置
-        port: 加热输入
-      kind: cable
-      label: 加热连接
-    - a:
-        device: GS200 主磁场电流源
-        port: 主场电流输出
-      b:
-        device: Z 主磁场线圈
-        port: 主场电流输入
-      kind: cable
-      label: 主磁场电流
-    - a:
-        device: 主探测平衡探测器
-        port: 差分输出
-      b:
-        device: MFLI 锁相放大器
-        port: Signal Input / V
-      kind: cable
-      label: PDB 差分输出 → V
-    - a:
-        device: MFLI 锁相放大器
-        port: Demod0 Y
-      b:
-        device: MFLI 锁相放大器
-        port: AuxOut2 信号源
-      kind: internal
-      label: Demod0 Y → AuxOut2
-    - a:
-        device: MFLI 锁相放大器
-        port: AuxOut2 内部值
-      b:
-        device: MFLI 锁相放大器
-        port: RF 解调器输入（索引 1）
-      kind: internal
-      label: 内部回采 → RF 索引 1
     settings:
-    - device: 王湾xy
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
     - device: 王湾z
       item: 参考时钟 / 10 MHz
       value: 外部参考时钟
-    - device: Pump 调制信号源
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: 光功率
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: 王湾温控
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: Pump Noise Eater
-      item: 高低档
-      value: 高档
-    - device: Pump Noise Eater
-      item: 子档
-      value: '1'
-    - device: Probe Noise Eater
-      item: 高低档
-      value: 高档
-    - device: Probe Noise Eater
-      item: 子档
-      value: '1'
   coil-drive-characterization:
-    links:
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Output
-      b:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Input
-      kind: cable
-      label: Z 驱动
-      cable: BNC
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Sync
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH3
-      kind: cable
-      label: 同步触发
-      cable: BNC
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output +
-      b:
-        device: 阻尼电阻
-        port: A（功放侧）
-      kind: cable
-      label: 功放输出 +
-    - a:
-        device: 阻尼电阻
-        port: B（线圈侧）
-      b:
-        device: Z 方向线圈
-        port: 端 1
-      kind: cable
-      label: 线圈驱动
-    - a:
-        device: Z 方向线圈
-        port: 端 2
-      b:
-        device: 采样电阻
-        port: A（采样点）
-      kind: cable
-      label: 线圈电流
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output − / GND
-      b:
-        device: 采样电阻
-        port: B（返回地侧）
-      kind: cable
-      label: 返回地
-    - a:
-        device: 采样电阻
-        port: A（采样点）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 探头
-      kind: cable
-      label: 采样电压
-    - a:
-        device: 采样电阻
-        port: B（返回地侧）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 地夹
-      kind: cable
-      label: 探头地
+    use:
+    - 线圈驱动台
+    links: []
     settings:
     - device: 王湾z
       item: 参考时钟 / 10 MHz
       value: 外部参考时钟
   coil-constant-calibration:
+    use:
+    - 时钟分配
+    - 主磁场
+    - 触发与时序
+    - 小场线圈
+    - 光功率
+    - 温控
+    - 主探测
+    - 线圈驱动台
     links:
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: 王湾xy
-        port: 参考时钟 / 10 MHz
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: 王湾z
-        port: 参考时钟 / 10 MHz
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: Pump 调制信号源
-        port: 参考时钟 / 10 MHz
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: 光功率
-        port: 参考时钟 / 10 MHz
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: 王湾温控
-        port: 参考时钟 / 10 MHz
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 独立 10 MHz 时钟源
-        port: 10 MHz 输出
-      b:
-        device: MFLI 锁相放大器
-        port: 参考时钟 / 10 MHz In
-      kind: cable
-      label: 10 MHz
-    - a:
-        device: 王湾z
-        port: ch2 / CH2 Output
-      b:
-        device: 王湾xy
-        port: ch1 / CH1 External
-      kind: cable
-      label: 共同外触发
-    - a:
-        device: 王湾z
-        port: ch2 / CH2 Output
-      b:
-        device: 王湾xy
-        port: ch2 / CH2 External
-      kind: cable
-      label: 共同外触发
-    - a:
-        device: 王湾z
-        port: ch2 / CH2 Output
-      b:
-        device: 王湾z
-        port: ch1 / CH1 External
-      kind: cable
-      label: 共同外触发
-    - a:
-        device: 王湾xy
-        port: ch1 / CH1 Output
-      b:
-        device: X 小场线圈
-        port: 驱动输入
-      kind: cable
-      label: X 磁场
     - a:
         device: 王湾xy
         port: ch2 / CH2 Output
@@ -482,248 +446,14 @@ targets:
         port: 驱动输入
       kind: cable
       label: Y 磁场 / RF 驱动
-    - a:
-        device: Pump 调制信号源
-        port: ch1 / CH1 Output
-      b:
-        device: Pump AOM 与驱动器
-        port: 载波输入
-      kind: cable
-      label: Pump 载波
-    - a:
-        device: Pump 调制信号源
-        port: ch2 / CH2 Output
-      b:
-        device: Pump 调制信号源
-        port: ch1 / CH1 External
-      kind: cable
-      label: Pump RF 开关（Mx 常开 5 V）
-    - a:
-        device: 光功率
-        port: ch1 / CH1 Output
-      b:
-        device: Pump Noise Eater
-        port: 功率设定输入
-      kind: cable
-      label: Pump 光功率 DC
-    - a:
-        device: 光功率
-        port: ch2 / CH2 Output
-      b:
-        device: Probe Noise Eater
-        port: 功率设定输入
-      kind: cable
-      label: Probe 光功率 DC
-    - a:
-        device: 王湾温控
-        port: ch2 / CH2 Output
-      b:
-        device: Cell 温控器
-        port: Temp_Switch 输入
-      kind: cable
-      label: Temp_Switch
-    - a:
-        device: Cell 温控器
-        port: 加热装置输出
-      b:
-        device: Cell 加热装置
-        port: 加热输入
-      kind: cable
-      label: 加热连接
-    - a:
-        device: GS200 主磁场电流源
-        port: 主场电流输出
-      b:
-        device: Z 主磁场线圈
-        port: 主场电流输入
-      kind: cable
-      label: 主磁场电流
-    - a:
-        device: 主探测平衡探测器
-        port: 差分输出
-      b:
-        device: MFLI 锁相放大器
-        port: Signal Input / V
-      kind: cable
-      label: PDB 差分输出 → V
-    - a:
-        device: MFLI 锁相放大器
-        port: Demod0 Y
-      b:
-        device: MFLI 锁相放大器
-        port: AuxOut2 信号源
-      kind: internal
-      label: Demod0 Y → AuxOut2
-    - a:
-        device: MFLI 锁相放大器
-        port: AuxOut2 内部值
-      b:
-        device: MFLI 锁相放大器
-        port: RF 解调器输入（索引 1）
-      kind: internal
-      label: 内部回采 → RF 索引 1
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Output
-      b:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Input
-      kind: cable
-      label: Z 驱动
-      cable: BNC
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Sync
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH3
-      kind: cable
-      label: 同步触发
-      cable: BNC
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output +
-      b:
-        device: 阻尼电阻
-        port: A（功放侧）
-      kind: cable
-      label: 功放输出 +
-    - a:
-        device: 阻尼电阻
-        port: B（线圈侧）
-      b:
-        device: Z 方向线圈
-        port: 端 1
-      kind: cable
-      label: 线圈驱动
-    - a:
-        device: Z 方向线圈
-        port: 端 2
-      b:
-        device: 采样电阻
-        port: A（采样点）
-      kind: cable
-      label: 线圈电流
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output − / GND
-      b:
-        device: 采样电阻
-        port: B（返回地侧）
-      kind: cable
-      label: 返回地
-    - a:
-        device: 采样电阻
-        port: A（采样点）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 探头
-      kind: cable
-      label: 采样电压
-    - a:
-        device: 采样电阻
-        port: B（返回地侧）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 地夹
-      kind: cable
-      label: 探头地
     settings:
-    - device: 王湾xy
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
     - device: 王湾z
       item: 参考时钟 / 10 MHz
       value: 外部参考时钟
-    - device: Pump 调制信号源
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: 光功率
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: 王湾温控
-      item: 参考时钟 / 10 MHz
-      value: 外部参考时钟
-    - device: Pump Noise Eater
-      item: 高低档
-      value: 高档
-    - device: Pump Noise Eater
-      item: 子档
-      value: '1'
-    - device: Probe Noise Eater
-      item: 高低档
-      value: 高档
-    - device: Probe Noise Eater
-      item: 子档
-      value: '1'
   z-chain-stability:
-    links:
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Output
-      b:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Input
-      kind: cable
-      label: Z 驱动
-      cable: BNC
-    - a:
-        device: 王湾z
-        port: ch1 / CH1 Sync
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH3
-      kind: cable
-      label: 同步触发
-      cable: BNC
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output +
-      b:
-        device: 阻尼电阻
-        port: A（功放侧）
-      kind: cable
-      label: 功放输出 +
-    - a:
-        device: 阻尼电阻
-        port: B（线圈侧）
-      b:
-        device: Z 方向线圈
-        port: 端 1
-      kind: cable
-      label: 线圈驱动
-    - a:
-        device: Z 方向线圈
-        port: 端 2
-      b:
-        device: 采样电阻
-        port: A（采样点）
-      kind: cable
-      label: 线圈电流
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output − / GND
-      b:
-        device: 采样电阻
-        port: B（返回地侧）
-      kind: cable
-      label: 返回地
-    - a:
-        device: 采样电阻
-        port: A（采样点）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 探头
-      kind: cable
-      label: 采样电压
-    - a:
-        device: 采样电阻
-        port: B（返回地侧）
-      b:
-        device: DHO900 线圈电流示波器
-        port: CH2 地夹
-      kind: cable
-      label: 探头地
+    use:
+    - 线圈驱动台
+    links: []
     settings:
     - device: 王湾z
       item: 参考时钟 / 10 MHz
