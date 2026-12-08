@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { FlaskConical, History, House, Menu, PanelLeftClose, RefreshCw, SlidersHorizontal, Wrench, X } from "lucide-react";
+import { FlaskConical, History, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -9,6 +9,7 @@ import { GlobalJobBanner } from "./GlobalJobBanner";
 import { JobActivityProvider } from "./JobActivity";
 import { Status } from "./Status";
 import { SetupSwitcher } from "./setups/SetupSwitcher";
+import { useTheme } from "../theme";
 
 const ExperimentPage = lazy(() => import("../pages/ExperimentPage").then((module) => ({ default: module.ExperimentPage })));
 const InstrumentsPage = lazy(() => import("../pages/InstrumentsPage").then((module) => ({ default: module.InstrumentsPage })));
@@ -42,6 +43,7 @@ class PageLoadBoundary extends Component<{ children: ReactNode }, { failed: bool
 
 export function Layout() {
   const location = useLocation();
+  const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try { return window.localStorage.getItem("exp-agent:sidebar-open") !== "false"; } catch { return true; }
   });
@@ -110,6 +112,10 @@ export function Layout() {
               </button>
               <span>实验控制台</span>
               <SetupSwitcher />
+              <button type="button" className="secondary theme-toggle" onClick={toggleTheme}
+                aria-label={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"}>
+                {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}{theme === "dark" ? "浅色" : "深色"}
+              </button>
               {location.pathname.startsWith("/experiments/") && <NavLink to="/experiments">返回实验中心</NavLink>}
             </div>
             <DevModeBanner />

@@ -8,6 +8,7 @@ import { PageHead } from "../components/PageHead";
 import { recoverableJob, useExperimentTask, useRequestedJobId } from "../components/experimentNavigation";
 import { useParameterGuard } from "../components/NavigationGuard";
 import { ScopePlot } from "../components/ScopePlot";
+import { seriesPalette, useThemeName } from "../chartTheme";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
 import type {
@@ -30,7 +31,6 @@ const statusLabels: Record<string, string> = {
   not_started: "未分析", quality_failed: "质量未通过", stale: "需重算", unknown: "未记录",
 };
 const status = (value: string) => statusLabels[value] ?? value;
-const palette = ["#147d74", "#cd6c2d", "#6261b5", "#bd4268", "#3879b0", "#737b28"];
 const colorKey = "exp-agent:scope-capture:colors";
 type Display = { channel: number; sample_count: number; actual_rate_sa_s: number; actual_duration_s: number;
   requested_rate_sa_s: number; requested_duration_s: number; time_s: number[]; voltage_v: number[]; display_decimated: boolean;
@@ -212,6 +212,8 @@ export function ScopeCapturePage() {
     } catch (reason) { setError(String(reason)); } finally { setStarting(false); }
   };
 
+  const theme = useThemeName();
+  const palette = useMemo(() => seriesPalette(), [theme]);
   const colorFor = (id: string) => colors[id] || palette[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % palette.length];
   const traces = useMemo(() => selected.filter(id => !hidden.includes(id) && records[id]).map(id => ({
     id, color: colorFor(id),
@@ -222,7 +224,7 @@ export function ScopeCapturePage() {
       rangeMax: records[id].display.vertical_range_max_v ?? undefined,
       overrange: records[id].display.overrange ?? undefined,
     } : {}),
-  })), [selected, hidden, records, colors, displayMode]);
+  })), [selected, hidden, records, colors, displayMode, palette]);
   const loadedRuns = selected.map(id => records[id]).filter(Boolean);
   const newest = loadedRuns[loadedRuns.length - 1];
 
@@ -276,7 +278,7 @@ export function ScopeCapturePage() {
                 <span>垂直档位 <b>{newest?.display.vertical_scale_v_div != null ? newest.display.vertical_scale_v_div + " V/div" : "--"}</b></span>
                 <span>垂直偏置 <b>{newest?.display.vertical_offset_v != null ? newest.display.vertical_offset_v + " V" : "--"}</b></span>
                 <span>量程 <b>{newest?.display.vertical_range_min_v != null && newest?.display.vertical_range_max_v != null ? newest.display.vertical_range_min_v + " ~ " + newest.display.vertical_range_max_v + " V" : "--"}</b></span>
-                <span>状态 <b style={newest?.display.overrange ? { color: "#c82828" } : undefined}>{newest?.display.overrange == null ? "未知" : newest.display.overrange ? "超量程" : "正常"}</b></span>
+                <span>状态 <b style={newest?.display.overrange ? { color: "var(--danger-2)" } : undefined}>{newest?.display.overrange == null ? "未知" : newest.display.overrange ? "超量程" : "正常"}</b></span>
                 {newest?.display.overrange_fraction != null && <span>超量程比例 <b>{(newest.display.overrange_fraction * 100).toPrecision(3)}%</b></span>}
               </>}
             </div>

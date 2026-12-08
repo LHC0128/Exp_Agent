@@ -230,7 +230,7 @@ function WaveformPreview({ ctx, probeAm }: { ctx: RenderPreviewContext; probeAm:
               <ScopePlot
                 mode="time"
                 reset={0}
-                traces={[{ id: "Injected arbitrary waveform", color: "#147d74", x: preview.waveform_time_s, y: preview.waveform_voltage_v }]}
+                traces={[{ id: "Injected arbitrary waveform", x: preview.waveform_time_s, y: preview.waveform_voltage_v }]}
               />
             </div>
           </> : null}
@@ -243,8 +243,8 @@ function WaveformPreview({ ctx, probeAm }: { ctx: RenderPreviewContext; probeAm:
                 yScale="log"
                 reset={0}
                 traces={[
-                  { id: "Target PSD", color: "#d97706", x: preview.spectrum_frequency_hz, y: preview.target_psd_v2_per_hz },
-                  { id: "Welch PSD from waveform", color: "#2563eb", x: preview.spectrum_frequency_hz, y: preview.calculated_psd_v2_per_hz },
+                  { id: "Target PSD", x: preview.spectrum_frequency_hz, y: preview.target_psd_v2_per_hz },
+                  { id: "Welch PSD from waveform", x: preview.spectrum_frequency_hz, y: preview.calculated_psd_v2_per_hz },
                 ]}
               />
             </div>

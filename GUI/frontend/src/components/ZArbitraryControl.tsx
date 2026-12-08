@@ -156,7 +156,7 @@ export function ZArbitraryControl() {
             <div><dt>冻结偏置</dt><dd>{number(preview.offset_v)} V</dd></div>
             <div><dt>电压范围</dt><dd>{number(preview.minimum_v)} ～ {number(preview.maximum_v)} V</dd></div>
           </dl>
-          <ScopePlot mode="time" reset={reset} traces={[{ id: preview.run_name, color: "#147d74",
+          <ScopePlot mode="time" reset={reset} traces={[{ id: preview.run_name,
             x: preview.time_s, y: preview.voltage_v }]} />
           <button onClick={() => setReset(old => old + 1)}>恢复全图</button>
           <p>一个周期的文件电压波形；频率、建议电压和偏置来自闭环文件。应用时可调整输出 Vpp，后端会重新换算归一化数组。图中使用原始时间轴，Burst 起始相位单独设置。</p>

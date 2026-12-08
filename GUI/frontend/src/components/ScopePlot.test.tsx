@@ -1,7 +1,7 @@
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MarkAreaComponent, MarkLineComponent } from "echarts/components";
-import { ScopePlot } from "./ScopePlot";
+import { ScopePlot, type ScopeTrace } from "./ScopePlot";
 
 const chart = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
 const use = vi.hoisted(() => vi.fn());
@@ -38,5 +38,48 @@ describe("示波器量程标记", () => {
     option = chart.setOption.mock.lastCall?.[0];
     expect(option.series[0].markLine).toBeUndefined();
     expect(option.yAxis.min).toBeUndefined();
+  });
+});
+
+describe("示波器图跟随界面主题", () => {
+  const root = document.documentElement;
+  const style = document.createElement("style");
+  style.textContent = `
+    :root { --series-1: #111111; --series-2: #222222; --border: #e0e0e0; --muted: #555555; }
+    :root[data-theme="dark"] { --series-1: #aaaaaa; --series-2: #bbbbbb; --border: #303030; --muted: #999999; }
+  `;
+  const traces: ScopeTrace[] = [
+    { id: "a", x: [0, 1], y: [0, 1] },
+    { id: "b", x: [0, 1], y: [1, 0] },
+    { id: "user", color: "#ff0000", x: [0, 1], y: [0, 0] },
+  ];
+  const lastOption = () => chart.setOption.mock.lastCall?.[0];
+  beforeEach(() => { document.head.appendChild(style); root.dataset.theme = "light"; });
+  afterEach(() => { style.remove(); delete root.dataset.theme; });
+
+  it("未指定颜色的曲线取主题默认色，用户颜色保持不变", () => {
+    render(<ScopePlot traces={traces} mode="time" reset={0} />);
+    const series = lastOption().series;
+    expect(series.map((s: { lineStyle: { color: string } }) => s.lineStyle.color)).toEqual(["#111111", "#222222", "#ff0000"]);
+    expect(lastOption().yAxis.splitLine.lineStyle.color).toBe("#e0e0e0");
+    expect(series[0].lineStyle.shadowBlur).toBeUndefined();
+  });
+
+  it("切换到暗色后重绘，网格与默认曲线换色并加辉光", async () => {
+    render(<ScopePlot traces={traces} mode="time" reset={0} />);
+    await act(async () => { root.dataset.theme = "dark"; await Promise.resolve(); });
+    const option = lastOption();
+    expect(option.series[0].lineStyle.color).toBe("#aaaaaa");
+    expect(option.series[2].lineStyle.color).toBe("#ff0000");
+    expect(option.series[0].lineStyle.shadowBlur).toBe(6);
+    expect(option.yAxis.splitLine.lineStyle.color).toBe("#303030");
+    expect(option.xAxis.axisLabel.color).toBe("#999999");
+  });
+
+  it("点数过多时暗色也不加辉光", () => {
+    const many = Array.from({ length: 20001 }, (_, i) => i);
+    root.dataset.theme = "dark";
+    render(<ScopePlot traces={[{ id: "long", x: many, y: many }]} mode="time" reset={0} />);
+    expect(lastOption().series[0].lineStyle.shadowBlur).toBeUndefined();
   });
 });

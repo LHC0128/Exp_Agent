@@ -1,48 +1,48 @@
-.xy-workflow { container-type: inline-size; min-width: 0; margin: 24px 0; padding: clamp(12px, 1.5vw, 24px); border: 1px solid var(--border, #d6dfe7); border-radius: 12px; background: var(--panel, #fff); }
+.xy-workflow { container-type: inline-size; min-width: 0; margin: 24px 0; padding: clamp(12px, 1.5vw, 24px); border: 1px solid var(--border, var(--border)); border-radius: 12px; background: var(--panel, var(--surface)); }
 .xy-workflow-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.xy-workflow-controls { padding: 14px 16px; border: 1px solid #e3eae8; border-radius: 10px; background: #f8faf9; }
+.xy-workflow-controls { padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .xy-workflow-controls > .xy-flow-actions:first-child { margin-top: 0; }
 .xy-workflow-controls > :last-child { margin-bottom: 0; }
-.xy-workflow-preview { margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--border, #d6dfe7); }
+.xy-workflow-preview { margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--border, var(--border)); }
 .xy-workflow-controls p { overflow-wrap: anywhere; }
 .xy-flow-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .xy-flow-columns.xy-flow-acquisition-only { grid-template-columns: minmax(0, 1fr); }
 .xy-flow-columns > section { min-width: 0; overflow-wrap: anywhere; }
 /* 分析对象选择器属于流程列控制，规则只作用于它，避免泄漏到节点参数表单里的 select/label。 */
-.xy-flow-analysis > label { display: block; font-size: 13px; color: var(--muted, #647773); }
-.xy-flow-analysis > label select { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border, #dce4e2); border-radius: 8px; background: #fff; color: #172326; }
+.xy-flow-analysis > label { display: block; font-size: 13px; color: var(--muted, var(--muted)); }
+.xy-flow-analysis > label select { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border, var(--border)); border-radius: 8px; background: var(--surface); color: var(--text); }
 .xy-workflow pre { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .xy-flow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-.xy-flow-group { margin: 16px 0; padding: 12px; border: 1px solid #d6dfe7; border-radius: 10px; }
+.xy-flow-group { margin: 16px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
 .xy-flow-group h3 { margin: 0 0 12px; }
 .xy-flow-group ol { list-style: none; margin: 0; padding: 0; }
-.xy-flow-node { position: relative; margin-bottom: 18px; padding: 10px 12px; border: 1px solid #cad7e2; border-left: 4px solid #8b9fad; border-radius: 8px; background: #f7fafc; }
-.xy-flow-node::after { content: "↓"; position: absolute; bottom: -19px; left: 50%; color: #66808f; }
+.xy-flow-node { position: relative; margin-bottom: 18px; padding: 10px 12px; border: 1px solid var(--border-strong); border-left: 4px solid var(--muted); border-radius: 8px; background: var(--surface-2); }
+.xy-flow-node::after { content: "↓"; position: absolute; bottom: -19px; left: 50%; color: var(--muted); }
 .xy-flow-node[data-connect-next="false"]::after { content: none; }
 .xy-flow-node a { overflow-wrap: anywhere; }
 .xy-flow-node:last-child { margin-bottom: 0; }
 .xy-flow-group:last-child .xy-flow-node:last-child::after { content: none; }
 .xy-flow-node .xy-step-select { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
-.xy-flow-node input[type="checkbox"] { width: auto; accent-color: #087b9c; }
-.xy-flow-node small { display: block; margin-top: 6px; color: #4f6472; }
-.xy-flow-node.completed { border-left-color: #16886c; }
-.xy-flow-node.running { border-left-color: #007baa; background: #e8f5fc; }
-.xy-flow-node.failed, .xy-flow-node.quality_failed { border-left-color: #b44739; }
-.xy-flow-node.stale { border-left-color: #a07312; }
+.xy-flow-node input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+.xy-flow-node small { display: block; margin-top: 6px; color: var(--text-3); }
+.xy-flow-node.completed { border-left-color: var(--accent-2); }
+.xy-flow-node.running { border-left-color: var(--accent); background: var(--info-soft); }
+.xy-flow-node.failed, .xy-flow-node.quality_failed { border-left-color: var(--danger); }
+.xy-flow-node.stale { border-left-color: var(--warn-2); }
 .xy-step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.xy-step-status { flex: none; padding: 1px 8px; border-radius: 999px; background: #e6edf2; color: #4f6472; font-size: 12px; white-space: nowrap; }
-.xy-step-status.status-completed { background: #dcf1e9; color: #11664f; }
-.xy-step-status.status-running { background: #d8eef9; color: #005f86; }
-.xy-step-status.status-failed, .xy-step-status.status-quality_failed { background: #f8e1de; color: #8f2f24; }
-.xy-step-status.status-stale, .xy-step-status.status-waiting_calibration { background: #f6ecd2; color: #7a560b; }
-.xy-flow-node .xy-quality { color: #6b7f8c; font-size: 12px; }
+.xy-step-status { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--surface-4); color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.xy-step-status.status-completed { background: var(--accent-soft); color: var(--accent); }
+.xy-step-status.status-running { background: var(--accent-soft); color: var(--accent); }
+.xy-step-status.status-failed, .xy-step-status.status-quality_failed { background: var(--danger-soft); color: var(--danger); }
+.xy-step-status.status-stale, .xy-step-status.status-waiting_calibration { background: var(--warn-soft); color: var(--warn); }
+.xy-flow-node .xy-quality { color: var(--muted); font-size: 12px; }
 .xy-run-block { margin: 14px 0 24px; }
 /* 操作按钮紧凑排布；全局 .danger 的上边距会把「结束会话」挤出同一行，这里清除。 */
 .xy-flow-actions button { padding: 8px 14px; font-size: 13px; }
 .xy-flow-actions .danger { margin-top: 0; }
 .xy-workflow-head h2 { margin: 0; font-size: 20px; }
 .xy-flow-columns > section > h2 { margin: 0 0 4px; font-size: 16px; }
-.xy-step-error, .xy-missing { color: #a42c24; margin: 6px 0; }
+.xy-step-error, .xy-missing { color: var(--danger); margin: 6px 0; }
 .xy-step-error { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .xy-node-parameters { margin: 10px 0; }
 .xy-node-parameters summary { cursor: pointer; overflow-wrap: anywhere; line-height: 1.6; }
@@ -54,7 +54,7 @@
 .xy-node-parameters h4 { margin: 12px 0; }
 .xy-node-parameters .zaw-parameter-advanced { margin-top: 14px; }
 /* 数组多选参数：勾选列表代替原生 multiple select。 */
-.zaw-multi-options { margin: 0; padding: 8px 10px; border: 1px solid #cad7e2; border-radius: 8px; min-width: 0; }
+.zaw-multi-options { margin: 0; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; min-width: 0; }
 .zaw-multi-options legend { padding: 0 4px; font-weight: 600; }
 .zaw-control-option, .zaw-control-option-head { display: grid; grid-template-columns: minmax(0, 1fr) 28px 100px; align-items: center; gap: 8px; padding: 4px 0; }
 .zaw-control-option-head { font-size: 12px; color: var(--muted); }
@@ -65,15 +65,15 @@
 .zaw-multi-options .zaw-multi-option { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
 .zaw-multi-options .zaw-multi-option span { overflow-wrap: anywhere; }
 .xy-flow-node small { overflow-wrap: anywhere; }
-.xy-flow-node .xy-shared-note { color: var(--accent, #087b9c); }
-.xy-flow-node .xy-draft-note, .xy-draft-note { color: #80580d; font-size: 13px; }
-.xy-flow-node.draft-affected { border-right: 3px dashed #a07312; }
+.xy-flow-node .xy-shared-note { color: var(--accent, var(--accent)); }
+.xy-flow-node .xy-draft-note, .xy-draft-note { color: var(--warn); font-size: 13px; }
+.xy-flow-node.draft-affected { border-right: 3px dashed var(--warn-2); }
 .xy-artifact-links { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .xy-artifact-links a { min-width: 0; overflow-wrap: anywhere; }
 @container (max-width: 720px) { .xy-flow-columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .xy-flow-columns { grid-template-columns: minmax(0, 1fr); } .xy-workflow { padding: 12px; } .xy-workflow-head { flex-wrap: wrap; } }
-.xy-diagram-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border, #dce4e2); border-radius: 8px; background: #fff; color: var(--accent, #185d57); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .18s ease, border-color .18s ease; }
-.xy-diagram-link:hover { border-color: #b9ccc8; background: #eef4f2; }
+.xy-diagram-link { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border, var(--border)); border-radius: 8px; background: var(--surface); color: var(--accent, var(--accent)); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .18s ease, border-color .18s ease; }
+.xy-diagram-link:hover { border-color: var(--border-strong); background: var(--surface-3); }
 /* 两列并排时分析列随滚动吸附在视口内，避免采集列很长时右侧大片空白；超出视口高度时列内滚动。 */
 .xy-flow-columns:not(.xy-flow-acquisition-only) > .xy-flow-analysis { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; }
 @container (max-width: 720px) { .xy-flow-columns:not(.xy-flow-acquisition-only) > .xy-flow-analysis { position: static; max-height: none; overflow: visible; } }

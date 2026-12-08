@@ -5,12 +5,12 @@
   display: flex;
   gap: 0;
   margin: 0 0 18px;
-  border-bottom: 1px solid #dce4e2;
+  border-bottom: 1px solid var(--border);
 }
 
 .zaw-tab-strip button {
   background: transparent;
-  color: #74837f;
+  color: var(--muted);
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -23,13 +23,13 @@
 
 .zaw-tab-strip button:hover {
   background: transparent;
-  color: #263d39;
+  color: var(--text-2);
   transform: none;
 }
 
 .zaw-tab-strip button.active {
-  color: #185d57;
-  border-bottom-color: #4e8c83;
+  color: var(--accent);
+  border-bottom-color: var(--accent-2);
 }
 
 .zaw-dashboard {
@@ -55,8 +55,8 @@
 }
 
 .zaw-panel {
-  background: #ffffff;
-  border: 1px solid #dce4e2;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 22px;
   min-width: 0;
@@ -75,7 +75,7 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.15em;
-  color: #66817d;
+  color: var(--muted);
   text-transform: uppercase;
 }
 
@@ -83,7 +83,7 @@
   margin: 0;
   font-size: 18px;
   letter-spacing: -0.01em;
-  color: #172326;
+  color: var(--text);
 }
 
 /* Probe AM 页面已并入分步流程容器；保留窄屏预览图表尺寸。 */
@@ -93,8 +93,8 @@
 }
 
 .zaw-primary {
-  background: #185d57;
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
   border: 0;
   border-radius: 8px;
   padding: 12px 18px;
@@ -104,7 +104,7 @@
 }
 
 .zaw-primary:hover:not(:disabled) {
-  background: #0f4d48;
+  background: var(--accent);
   transform: translateY(-1px);
 }
 
@@ -114,8 +114,8 @@
 }
 
 .zaw-secondary {
-  background: #e6efee;
-  color: #1c3a37;
+  background: var(--surface-4);
+  color: var(--text-2);
   border: 0;
   border-radius: 8px;
   padding: 10px 16px;
@@ -125,7 +125,7 @@
 }
 
 .zaw-secondary:hover:not(:disabled) {
-  background: #d6e4e2;
+  background: var(--accent-soft);
   transform: translateY(-1px);
 }
 
@@ -137,7 +137,7 @@
 .zaw-icon-button {
   background: transparent;
   border: 0;
-  color: #4e8c83;
+  color: var(--accent-2);
   font-size: 14px;
   padding: 4px 8px;
   border-radius: 6px;
@@ -145,13 +145,13 @@
 }
 
 .zaw-icon-button:hover {
-  background: #e6efee;
-  color: #1c3a37;
+  background: var(--surface-4);
+  color: var(--text-2);
   transform: none;
 }
 
 .zaw-empty {
-  color: #74837f;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.6;
   margin: 0;
@@ -167,9 +167,9 @@
   display: flex;
   gap: 6px;
   padding: 4px;
-  border: 1px solid #dce4e2;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #f3f7f6;
+  background: var(--surface-3);
 }
 
 .zaw-parameter-tabs button {
@@ -183,7 +183,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: #66817d;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
@@ -191,20 +191,20 @@
 }
 
 .zaw-parameter-tabs button:hover {
-  background: #e7efed;
-  color: #1c3a37;
+  background: var(--surface-4);
+  color: var(--text-2);
   transform: none;
 }
 
 .zaw-parameter-tabs button.active {
-  border-color: #d2e1de;
-  background: #ffffff;
-  color: #185d57;
-  box-shadow: 0 2px 8px #173d3614;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--muted) 8%, transparent);
 }
 
 .zaw-parameter-tabs button:focus-visible {
-  outline: 2px solid #4e8c83;
+  outline: 2px solid var(--accent-2);
   outline-offset: 2px;
 }
 
@@ -212,15 +212,15 @@
   min-width: 20px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: #dce9e6;
-  color: #315f59;
+  background: var(--surface-4);
+  color: var(--accent);
   font-size: 10px;
   line-height: 1.4;
 }
 
 .zaw-parameter-tabs button.active strong {
-  background: #cfe3df;
-  color: #185d57;
+  background: var(--surface-4);
+  color: var(--accent);
 }
 
 .zaw-parameter-panel {
@@ -247,10 +247,10 @@
   top: 0;
   right: 0;
   padding: 3px 9px;
-  border: 1px solid #cfdedb;
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: #f4f8f7;
-  color: #2f6a63;
+  background: var(--surface-2);
+  color: var(--accent);
   font: inherit;
   font-size: 11px;
   font-weight: 650;
@@ -261,9 +261,9 @@
 }
 
 .zaw-parameter-move:hover:not(:disabled) {
-  border-color: #b7d2cd;
-  background: #e3efec;
-  color: #185d57;
+  border-color: var(--border-strong);
+  background: var(--surface-4);
+  color: var(--accent);
   transform: none;
 }
 
@@ -273,17 +273,17 @@
 }
 
 .zaw-parameter-move:focus-visible {
-  outline: 2px solid #4e8c83;
+  outline: 2px solid var(--accent-2);
   outline-offset: 2px;
 }
 
 .zaw-layout-dirty {
   margin: 0;
   padding: 8px 11px;
-  border: 1px solid #e6d6ae;
+  border: 1px solid var(--warn-line);
   border-radius: 7px;
-  background: #fdf6e3;
-  color: #8a6a1f;
+  background: var(--warn-soft);
+  color: var(--warn);
   font-size: 12px;
   font-weight: 600;
 }
@@ -293,7 +293,7 @@
   flex-direction: column;
   gap: 6px;
   font-size: 12px;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-parameter-list label > span {
@@ -303,12 +303,12 @@
 
 .zaw-parameter-list input,
 .zaw-parameter-list select {
-  border: 1px solid #cddbd7;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 9px 11px;
   font: inherit;
-  background: #fff;
-  color: #172326;
+  background: var(--surface);
+  color: var(--text);
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -317,21 +317,21 @@
 .zaw-parameter-list input:focus,
 .zaw-parameter-list select:focus {
   outline: none;
-  border-color: #4e8c83;
-  box-shadow: 0 0 0 3px #4e8c8322;
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 13%, transparent);
 }
 
 .zaw-parameter-readonly {
-  border-top: 1px dashed #dce4e2;
+  border-top: 1px dashed var(--border);
   padding-top: 12px;
   font-size: 12px;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-parameter-readonly summary {
   cursor: pointer;
   font-weight: 600;
-  color: #1c3a37;
+  color: var(--text-2);
 }
 
 .zaw-parameter-readonly table {
@@ -344,7 +344,7 @@
 .zaw-parameter-readonly td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid #eef3f1;
+  border-bottom: 1px solid var(--border);
   font-size: 12px;
 }
 
@@ -358,10 +358,10 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: 8px;
-  border-top: 1px solid #eef3f1;
+  border-top: 1px solid var(--border);
   padding-top: 12px;
   font-size: 12px;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-control-meta > div {
@@ -374,7 +374,7 @@
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #74837f;
+  color: var(--muted);
 }
 
 .zaw-metrics-grid {
@@ -384,8 +384,8 @@
 }
 
 .zaw-metric {
-  background: #f6faf9;
-  border: 1px solid #e0eae8;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -397,20 +397,20 @@
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #66817d;
+  color: var(--muted);
   font-weight: 700;
 }
 
 .zaw-metric-value {
   font-size: 20px;
   font-weight: 700;
-  color: #172326;
+  color: var(--text);
   letter-spacing: -0.01em;
 }
 
-.tone-ok { color: #2e7d5b; }
-.tone-bad { color: #b04848; }
-.tone-work { color: #b78133; }
+.tone-ok { color: var(--accent); }
+.tone-bad { color: var(--danger); }
+.tone-work { color: var(--warn-2); }
 
 .zaw-latest {
   display: flex;
@@ -421,17 +421,17 @@
 
 .zaw-latest-meta {
   font-size: 12px;
-  color: #4d5e5b;
-  background: #f6faf9;
-  border: 1px solid #e0eae8;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 12px;
   margin: 0;
 }
 
 .zaw-figure {
-  background: #f6faf9;
-  border: 1px solid #e0eae8;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
   margin: 0;
@@ -446,7 +446,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-figure img,
@@ -454,7 +454,7 @@
   width: 100%;
   height: auto;
   border-radius: 6px;
-  background: white;
+  background: var(--surface);
 }
 
 .zaw-history {
@@ -471,8 +471,8 @@
 }
 
 .zaw-run-list {
-  background: #ffffff;
-  border: 1px solid #dce4e2;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 18px;
   display: flex;
@@ -486,14 +486,14 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-bottom: 1px solid #eef3f1;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 8px;
 }
 
 .zaw-run-list-head small {
   font-size: 10px;
   letter-spacing: 0.12em;
-  color: #66817d;
+  color: var(--muted);
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -501,12 +501,12 @@
 .zaw-run-list-head h3 {
   margin: 0;
   font-size: 16px;
-  color: #172326;
+  color: var(--text);
 }
 
 .zaw-run-list-head span {
   font-size: 11px;
-  color: #74837f;
+  color: var(--muted);
   letter-spacing: 0.04em;
 }
 
@@ -522,15 +522,15 @@
 .zaw-run-card {
   width: 100%;
   text-align: left;
-  background: #f6faf9;
-  border: 1px solid #dce4e2;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 3px;
   cursor: pointer;
-  color: #172326;
+  color: var(--text);
   font: inherit;
   overflow-wrap: anywhere;
   transition: border-color 0.18s ease, background 0.18s ease;
@@ -539,31 +539,31 @@
 .zaw-run-card strong {
   font-size: 13px;
   font-weight: 700;
-  color: #185d57;
+  color: var(--accent);
 }
 
 .zaw-run-card span {
   font-size: 11px;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-run-card:hover {
-  border-color: #4e8c83;
+  border-color: var(--accent-2);
 }
 
 .zaw-run-card.selected {
-  border-color: #185d57;
-  background: #e3f1ee;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .zaw-run-card-artifacts {
-  color: #74837f;
+  color: var(--muted);
 }
 
 .zaw-run-details {
   overflow-wrap: anywhere;
-  background: #ffffff;
-  border: 1px solid #dce4e2;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 22px;
   display: flex;
@@ -578,7 +578,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  border-bottom: 1px solid #eef3f1;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 12px;
 }
 
@@ -586,20 +586,20 @@
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #66817d;
+  color: var(--muted);
   font-weight: 800;
 }
 
 .zaw-run-details-head h3 {
   margin: 4px 0;
   font-size: 20px;
-  color: #172326;
+  color: var(--text);
   letter-spacing: -0.01em;
 }
 
 .zaw-run-details-head span {
   font-size: 12px;
-  color: #4d5e5b;
+  color: var(--text-3);
 }
 
 .zaw-run-details-actions {
@@ -611,9 +611,9 @@
 .zaw-run-details-meta {
   margin: 0;
   font-size: 12px;
-  color: #4d5e5b;
-  background: #f6faf9;
-  border: 1px solid #e0eae8;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 12px;
 }
@@ -631,8 +631,8 @@
 }
 
 .zaw-run-details-figures figure {
-  background: #f6faf9;
-  border: 1px solid #e0eae8;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
   margin: 0;
@@ -642,7 +642,7 @@
 }
 
 .zaw-parameter-table {
-  border-top: 1px solid #eef3f1;
+  border-top: 1px solid var(--border);
   padding-top: 14px;
 }
 
@@ -650,7 +650,7 @@
   margin: 0 0 8px;
   font-size: 13px;
   letter-spacing: 0.04em;
-  color: #1c3a37;
+  color: var(--text-2);
 }
 
 .zaw-parameter-table table {
@@ -663,27 +663,27 @@
 .zaw-parameter-table td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid #eef3f1;
+  border-bottom: 1px solid var(--border);
 }
 
 .zaw-parameter-table th {
   width: 40%;
-  color: #4d5e5b;
+  color: var(--text-3);
   font-weight: 600;
 }
 
 .zaw-calibration {
-  border: 1px solid #e0eae8;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
-  background: #f6faf9;
+  background: var(--surface-2);
 }
 
 .zaw-calibration summary {
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: #1c3a37;
+  color: var(--text-2);
 }
 
 .zaw-calibration table {
@@ -697,11 +697,11 @@
 .zaw-calibration td {
   text-align: left;
   padding: 4px 6px;
-  border-bottom: 1px solid #eef3f1;
+  border-bottom: 1px solid var(--border);
 }
 
 .zaw-calibration th {
-  color: #4d5e5b;
+  color: var(--text-3);
   font-weight: 600;
   width: 45%;
 }

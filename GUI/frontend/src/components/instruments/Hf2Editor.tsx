@@ -127,7 +127,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
       <button disabled={disabled} onClick={() => void acquire()}>开始采集</button>
       <JobView job={job} onUpdate={setJob} />
       {result?.run_dir && <p>完整数据已保存：{result.run_dir}</p>}
-      {result?.traces && <ScopePlot mode="time" reset={0} traces={result.traces.map((trace, idx) => ({ ...trace, color: ["#147d74", "#cd6c2d", "#6261b5"][idx % 3] }))} />}
+      {result?.traces && <ScopePlot mode="time" reset={0} traces={result.traces} />}
     </section>
   </div>;
 }
