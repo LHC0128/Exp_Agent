@@ -77,6 +77,24 @@
         }
       }
     },
+    "/api/instrument-monitor": {
+      "get": {
+        "summary": "Instrument Monitor",
+        "operationId": "instrument_monitor_api_instrument_monitor_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentMonitorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/noise-spectrum-xy/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -25153,6 +25171,100 @@
         ],
         "title": "Hf2DeviceSnapshot"
       },
+      "InstrumentMonitorResponse": {
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorDevice"
+            },
+            "type": "array",
+            "title": "Devices"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorValue"
+            },
+            "type": "array",
+            "title": "Values"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "changes_dropped": {
+            "type": "integer",
+            "title": "Changes Dropped"
+          },
+          "journal_dropped": {
+            "type": "integer",
+            "title": "Journal Dropped"
+          },
+          "mapping_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mapping Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "phase",
+          "final",
+          "updated_at",
+          "devices",
+          "values",
+          "changes",
+          "changes_dropped",
+          "journal_dropped",
+          "mapping_error"
+        ],
+        "title": "InstrumentMonitorResponse"
+      },
       "JsonValue": {},
       "Keithley6221DeviceSnapshot": {
         "properties": {
@@ -26237,6 +26349,24 @@
         ],
         "title": "LockinSignalOutputSettings"
       },
+      "MappingRef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "MappingRef"
+      },
       "ModulationSettings": {
         "properties": {
           "enabled": {
@@ -26535,6 +26665,333 @@
           "pwm_duty_deviation"
         ],
         "title": "ModulationSnapshot"
+      },
+      "MonitorChange": {
+        "properties": {
+          "timestamp": {
+            "type": "number",
+            "title": "Timestamp"
+          },
+          "device_key": {
+            "type": "string",
+            "title": "Device Key"
+          },
+          "device_label": {
+            "type": "string",
+            "title": "Device Label"
+          },
+          "device_type": {
+            "type": "string",
+            "title": "Device Type"
+          },
+          "resource": {
+            "type": "string",
+            "title": "Resource"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "channel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/MappingRef"
+            },
+            "type": "array",
+            "title": "Mappings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timestamp",
+          "device_key",
+          "device_label",
+          "device_type",
+          "resource",
+          "device_id",
+          "channel",
+          "quantity",
+          "phase",
+          "mappings"
+        ],
+        "title": "MonitorChange"
+      },
+      "MonitorDevice": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "instrument": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument"
+          },
+          "device_type": {
+            "type": "string",
+            "title": "Device Type"
+          },
+          "resource": {
+            "type": "string",
+            "title": "Resource"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/MappingRef"
+            },
+            "type": "array",
+            "title": "Mappings"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MonitorEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "known",
+          "label",
+          "model",
+          "instrument",
+          "device_type",
+          "resource",
+          "device_id",
+          "mappings",
+          "entries"
+        ],
+        "title": "MonitorDevice"
+      },
+      "MonitorEntry": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StampedValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StampedValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/MappingRef"
+            },
+            "type": "array",
+            "title": "Mappings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "quantity",
+          "set",
+          "read",
+          "mappings"
+        ],
+        "title": "MonitorEntry"
+      },
+      "MonitorJob": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "setup_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "stage",
+          "setup_id",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "MonitorJob"
+      },
+      "MonitorValue": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "timestamp": {
+            "type": "number",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "unit",
+          "label",
+          "timestamp"
+        ],
+        "title": "MonitorValue"
       },
       "MxYOptimalControlFrequencyRunSummary": {
         "properties": {
@@ -27840,6 +28297,38 @@
           "base_revision"
         ],
         "title": "SetupUpdateBody"
+      },
+      "StampedValue": {
+        "properties": {
+          "value": {
+            "title": "Value"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "timestamp": {
+            "type": "number",
+            "title": "Timestamp"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method",
+          "timestamp"
+        ],
+        "title": "StampedValue"
       },
       "StaticSensitivityRunSummary": {
         "properties": {

@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .. import instrument_monitor
 from ..common import validate_safety_limit
 from .temperature import set_temperature_switch
 
@@ -162,6 +163,24 @@ def run_safety_shutdown(
     shutdown_timing_outputs: Iterable[str] = (),
 ) -> SafetyShutdownReport:
     """默认保留时序输出；实验可显式声明需关闭的时序通道。"""
+    # 收尾阶段的驱动调用在仪器监控中标为 shutdown；监控未启用时为空操作。
+    with instrument_monitor.phase("shutdown"):
+        return _run_safety_shutdown(
+            dg_channels=dg_channels, temperature_switch=temperature_switch,
+            extra_actions=extra_actions, disconnect_targets=disconnect_targets,
+            preserved_outputs=preserved_outputs, shutdown_timing_outputs=shutdown_timing_outputs,
+        )
+
+
+def _run_safety_shutdown(
+    *,
+    dg_channels: Iterable[DGChannelShutdown],
+    temperature_switch: TemperatureSwitchRestore | None,
+    extra_actions: Iterable[ShutdownAction],
+    disconnect_targets: Iterable[DisconnectTarget],
+    preserved_outputs: Iterable[str],
+    shutdown_timing_outputs: Iterable[str],
+) -> SafetyShutdownReport:
     action_errors: list[str] = []
     specs = tuple(dg_channels)
     timing_to_close = frozenset(shutdown_timing_outputs)

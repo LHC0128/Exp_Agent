@@ -17,6 +17,8 @@ import hardware_gate
 from lab_workflows.common import CancellationToken, ProgressEvent, WorkflowCancelled, find_project_root
 from lab_workflows.setups import bound_setup, capture_setup
 
+from .instrument_monitor import STAGE as INSTRUMENT_STAGE, merge_event as merge_instrument_event
+
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 DEFAULT_MAX_TERMINAL_JOBS = 100
@@ -75,6 +77,8 @@ class Job:
     cancellation: CancellationToken = field(default_factory=CancellationToken, repr=False)
     finished_order: int | None = field(default=None, repr=False)
     setup_id: str | None = None
+    #: 子进程上报的仪器状态（InstrumentSnapshot）；不进 events，也不改 stage/message。
+    instrument: Any = field(default=None, repr=False)
 
     def public(self) -> dict[str, Any]:
         return {
@@ -396,6 +400,10 @@ class JobManager:
             self.jobs.pop(old_job.id, None)
 
     def event(self, job: Job, event: ProgressEvent) -> None:
+        if event.stage == INSTRUMENT_STAGE:
+            with self.jobs_lock:
+                merge_instrument_event(job, event.data)
+            return
         with self.jobs_lock:
             payload = {
                 "index": len(job.events),
@@ -410,6 +418,13 @@ class JobManager:
             if "estimated_remaining_seconds" in event.data:
                 # 事件显式携带（含 None）时更新；普通日志事件不覆盖已有 ETA。
                 job.estimated_remaining_seconds = event.data["estimated_remaining_seconds"]
+
+    def instrument_source(self) -> tuple[Job | None, dict[str, Any] | None]:
+        """看板数据来源：优先正在运行的任务，否则取最近一个有仪器记录的任务。"""
+        with self.jobs_lock:
+            recorded = [job for job in reversed(list(self.jobs.values())) if job.instrument is not None]
+            job = next((j for j in recorded if j.status in {"queued", "running"}), None)                 or (recorded[0] if recorded else None)
+            return job, (job.instrument.public() if job is not None else None)
 
     def get(self, job_id: str) -> Job:
         with self.jobs_lock:

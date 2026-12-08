@@ -9,6 +9,7 @@ from typing import Any
 
 import pyvisa
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 MODELS = frozenset({"DHO914", "DHO914S", "DHO924", "DHO924S"})
 MEMORY_DEPTHS = (1_000, 10_000, 100_000, 1_000_000, 5_000_000, 10_000_000, 25_000_000, 50_000_000)
@@ -56,6 +57,7 @@ def _choice(value: str, choices: dict[str, str], name: str) -> str:
         raise ValueError(f"不支持的{name}: {value}") from exc
 
 
+@journaled
 class DHO900Instrument:
     """与 SDS 同名的基础控制接口；构造不连接、不复位、不自动识别地址。"""
 

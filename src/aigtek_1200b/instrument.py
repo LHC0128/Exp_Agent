@@ -13,6 +13,7 @@ import serial
 from serial.tools import list_ports
 
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ class AmplifierCommandError(RuntimeError):
         self.receipt = receipt
 
 
+@journaled
 class Aigtek1200BInstrument:
     """1200B 基础控制库。
 

@@ -23,6 +23,7 @@ from ..common import (
 )
 from ..experiment_params import ExperimentParams
 from ..experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV, format_eta
+from ..instrument_monitor import MONITOR_ENV
 from .param_layers import ParamLayers
 from ..steps.run_directory import write_run_config
 from ..setups import subprocess_environment
@@ -157,6 +158,11 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
             environment["LAB_RUN_DIR"] = str(run_dir.resolve())
         # 无 GUI 回调时也需要读取显式运行结果，不能退回目录猜测。
         environment[PROGRESS_PROTOCOL_ENV] = "jsonl"
+        # 仪器状态只在有 GUI 回调时上报，命令行运行不刷屏。
+        if progress is None:
+            environment.pop(MONITOR_ENV, None)
+        else:
+            environment[MONITOR_ENV] = "1"
         environment = subprocess_environment(environment)
         command = [
             str(self.root / "agent_exp_env" / "Scripts" / "python.exe"),

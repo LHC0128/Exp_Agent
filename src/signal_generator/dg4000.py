@@ -9,6 +9,7 @@ from pyvisa.resources import MessageBasedResource
 
 from signal_generator import _visa
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ from signal_generator.types import (
 # ---------------------------------------------------------------------------
 
 
+@journaled
 class DG4000Instrument:
     """RIGOL DG4000 系列函数/任意波形发生器 PyVISA 封装.
 

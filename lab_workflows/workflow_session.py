@@ -7,6 +7,7 @@ from threading import Thread
 from pathlib import Path
 from threading import Event
 
+from . import instrument_monitor
 from .common import WorkflowCancelled
 from .experiment_runtime import check_cancelled, report_runtime_progress
 
@@ -64,6 +65,8 @@ def serve(ctx, stream, *, stages, validate, finish_id):
                 ctx.execute(command["step_ids"])
             elif action == "finish":
                 ctx.finish()
+            # 会话在两条命令之间阻塞等待 stdin，先补发本步最后 1 s 内的仪器状态。
+            instrument_monitor.flush()
             report_runtime_progress("waiting", "命令已完成", data={"command_result": {
                 "request_id": request_id, "error": None}, "workflow_session": ctx.snapshot()})
     except WorkflowCancelled as exc:

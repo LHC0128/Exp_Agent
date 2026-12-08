@@ -15,6 +15,7 @@ import numpy as np
 from lockin_amplifier import DAQConfig, daq
 
 from ...experiment_runtime import check_cancelled, report_runtime_progress
+from ...instrument_monitor import report_value
 from ...steps import DeferredAcquisitionWrites, acquisition_window
 from ...steps.coil_drive_chain import SafetyAbort
 from . import preparation, run_format
@@ -179,6 +180,8 @@ def acquire_phase_diagram(ctx) -> dict:
         mean = _read_point(ctx, label, p.point_duration_s, lockin)
         labels.append(label)
         phasors.append(mean)
+        report_value("rf_phase_deg", float(phase), "°", label="RF 相位指令")
+        report_value("lockin_r_mv", float(abs(mean)) * 1e3, "mV", label="锁相 R")
         done = index + 1
         report_runtime_progress("A03", f"整周相位扫描 {done}/{len(grid)}，{phase:g}°", 10 + 80 * done / len(grid),
                                 estimated_remaining_seconds=(time.monotonic() - start) / done * (len(grid) - done),
@@ -200,6 +203,7 @@ def acquire_phase_diagram(ctx) -> dict:
         tangent_over_radius=metrics["tangent_median_v_per_rad"] / fit["radius_v"],
         accepted_count=metrics["accepted_count"], accepted_total=metrics["accepted_total"])
     ctx.save()
+    report_value("circle_radius_mv", float(fit["radius_v"]) * 1e3, "mV", label="相位圆半径")
     ctx.outputs["相位扫描"] = (f"整周 {len(grid)} 点，R={fit['radius_v'] * 1e3:.3f} mV，"
                                f"回采首点漂移 {drift * 1e6:.1f} uV")
     print(f"  圆拟合 R={fit['radius_v'] * 1e3:.3f} mV，残差 rms {fit['rms_residual_v'] * 1e3:.3f} mV；"
@@ -228,6 +232,8 @@ def acquire_working_point(ctx) -> dict:
         label = f"mx_std_fine_{index:02d}"
         phasors.append(_read_point(ctx, label, p.point_duration_s, lockin))
         labels.append(label)
+        report_value("rf_phase_deg", float(phase), "°", label="RF 相位指令")
+        report_value("lockin_r_mv", float(abs(phasors[-1])) * 1e3, "mV", label="锁相 R")
         done = index + 1
         report_runtime_progress("A04", f"工作点细扫 {done}/{len(commands)}，{phase:.2f}°", 10 + 80 * done / len(commands),
                                 estimated_remaining_seconds=(time.monotonic() - start) / done * (len(commands) - done),
@@ -250,6 +256,7 @@ def acquire_working_point(ctx) -> dict:
     ctx.save()
     ctx.outputs["工作点"] = (f"指令 {work_phase:.2f}°、相位角 {slope['best_phasor_angle_deg']:.2f}°、"
                              f"局部斜率 {slope['slope_v_per_rad']:.5g} V/rad（圆模型 {slope['analytic_v_per_rad']:.5g}）")
+    report_value("k0_mv_per_rad", float(slope["slope_v_per_rad"]) * 1e3, "mV/rad", label="K0 局部斜率")
     report_runtime_progress("A04", f"工作点 {work_phase:.2f}°", 95, estimated_remaining_seconds=None)
     return ctx.state["working_point"]
 
@@ -289,6 +296,7 @@ def acquire_frequency_response(ctx) -> list[dict]:
         _read_point(ctx, label, p.pm_tone_duration_s, lockin, dynamic=True, source_mode=SOURCE_PM,
                     frequency_hz=float(frequency_hz), phase_pk_rad=row_pm, modulation_hz=float(frequency_hz))
         row.update(xy_label=label, accepted=True, reason="")
+        report_value("pm_frequency_hz", float(frequency_hz), "Hz", label="频响频率")
         ctx.save()
         done = index + 1
         report_runtime_progress("A05", f"基带频响 {done}/{len(frequencies)}，{frequency_hz:g} Hz：已采 XY",

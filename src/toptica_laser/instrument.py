@@ -7,8 +7,10 @@ from typing import Any, Callable
 
 from toptica.lasersdk.client import Client, NetworkConnection
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 
+@journaled
 class DLCProInstrument:
     """DLC pro Laser 1 的受限控制接口。
 

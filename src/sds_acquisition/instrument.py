@@ -5,6 +5,7 @@ from typing import Optional
 import pyvisa
 from pyvisa.resources import MessageBasedResource
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +13,7 @@ DEFAULT_TIMEOUT = 10000      # ms
 DEFAULT_CHUNK_SIZE = 20 * 1024 * 1024  # 20 MB
 
 
+@journaled
 class SDSInstrument:
     """SDS 系列数字示波器 PyVISA 封装."""
 

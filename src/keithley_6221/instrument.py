@@ -10,12 +10,14 @@ from typing import Optional
 import pyvisa
 from pyvisa.resources import MessageBasedResource
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 10000
 
 
+@journaled
 class Keithley6221Instrument:
     """通过 VISA 控制 Keithley 6221 的直流源和内部波形发生器。"""
 

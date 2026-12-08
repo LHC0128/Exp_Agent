@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/instrument-monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instrument Monitor */
+        get: operations["instrument_monitor_api_instrument_monitor_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/noise-spectrum-xy/workflow": {
         parameters: {
             query?: never;
@@ -10001,6 +10018,28 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             }[];
         };
+        /** InstrumentMonitorResponse */
+        InstrumentMonitorResponse: {
+            job: components["schemas"]["MonitorJob"] | null;
+            /** Phase */
+            phase: string | null;
+            /** Final */
+            final: boolean;
+            /** Updated At */
+            updated_at: number | null;
+            /** Devices */
+            devices: components["schemas"]["MonitorDevice"][];
+            /** Values */
+            values: components["schemas"]["MonitorValue"][];
+            /** Changes */
+            changes: components["schemas"]["MonitorChange"][];
+            /** Changes Dropped */
+            changes_dropped: number;
+            /** Journal Dropped */
+            journal_dropped: number;
+            /** Mapping Error */
+            mapping_error: string | null;
+        };
         JsonValue: unknown;
         /** Keithley6221DeviceSnapshot */
         Keithley6221DeviceSnapshot: {
@@ -10365,6 +10404,13 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
         };
+        /** MappingRef */
+        MappingRef: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** ModulationSettings */
         ModulationSettings: {
             /** Enabled */
@@ -10418,6 +10464,95 @@ export interface components {
             fsk_polarity: string | null;
             /** Pwm Duty Deviation */
             pwm_duty_deviation: number | null;
+        };
+        /** MonitorChange */
+        MonitorChange: {
+            /** Timestamp */
+            timestamp: number;
+            /** Device Key */
+            device_key: string;
+            /** Device Label */
+            device_label: string;
+            /** Device Type */
+            device_type: string;
+            /** Resource */
+            resource: string;
+            /** Device Id */
+            device_id: string | null;
+            /** Channel */
+            channel: number | null;
+            /** Quantity */
+            quantity: string;
+            /** Value */
+            value?: unknown;
+            /** Phase */
+            phase: string;
+            /** Mappings */
+            mappings: components["schemas"]["MappingRef"][];
+        };
+        /** MonitorDevice */
+        MonitorDevice: {
+            /** Key */
+            key: string;
+            /** Known */
+            known: boolean;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Instrument */
+            instrument: string | null;
+            /** Device Type */
+            device_type: string;
+            /** Resource */
+            resource: string;
+            /** Device Id */
+            device_id: string | null;
+            /** Mappings */
+            mappings: components["schemas"]["MappingRef"][];
+            /** Entries */
+            entries: components["schemas"]["MonitorEntry"][];
+        };
+        /** MonitorEntry */
+        MonitorEntry: {
+            /** Channel */
+            channel: number | null;
+            /** Quantity */
+            quantity: string;
+            set: components["schemas"]["StampedValue"] | null;
+            read: components["schemas"]["StampedValue"] | null;
+            /** Mappings */
+            mappings: components["schemas"]["MappingRef"][];
+        };
+        /** MonitorJob */
+        MonitorJob: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Stage */
+            stage: string;
+            /** Setup Id */
+            setup_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** MonitorValue */
+        MonitorValue: {
+            /** Key */
+            key: string;
+            /** Value */
+            value?: unknown;
+            /** Unit */
+            unit: string | null;
+            /** Label */
+            label: string | null;
+            /** Timestamp */
+            timestamp: number;
         };
         /**
          * MxYOptimalControlFrequencyRunSummary
@@ -10883,6 +11018,17 @@ export interface components {
             label?: string | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /** StampedValue */
+        StampedValue: {
+            /** Value */
+            value?: unknown;
+            /** Method */
+            method: string;
+            /** Timestamp */
+            timestamp: number;
+            /** Phase */
+            phase?: string | null;
         };
         /**
          * StaticSensitivityRunSummary
@@ -11676,6 +11822,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instrument_monitor_api_instrument_monitor_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentMonitorResponse"];
                 };
             };
         };

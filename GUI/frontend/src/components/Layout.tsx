@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { FlaskConical, History, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
+import { Activity, FlaskConical, History, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -18,11 +18,13 @@ const WiringPage = lazy(() => import("../pages/WiringPage").then((module) => ({ 
 const OverviewPage = lazy(() => import("../pages/OverviewPage").then((module) => ({ default: module.OverviewPage })));
 const RunsPage = lazy(() => import("../pages/RunsPage").then((module) => ({ default: module.RunsPage })));
 const UpdatesPage = lazy(() => import("../pages/UpdatesPage").then((module) => ({ default: module.UpdatesPage })));
+const InstrumentMonitorPage = lazy(() => import("../pages/InstrumentMonitorPage").then((module) => ({ default: module.InstrumentMonitorPage })));
 const ToolsPage = lazy(() => import("../pages/ToolsPage").then((module) => ({ default: module.ToolsPage })));
 
 const nav = [
   ["/", "总览", House],
   ["/instruments", "仪器控制", SlidersHorizontal],
+  ["/monitor", "仪器监控", Activity],
   ["/tools", "功能模块", Wrench],
   ["/experiments", "实验中心", FlaskConical],
   ["/runs", "历史数据", History],
@@ -129,6 +131,7 @@ export function Layout() {
                 <Route path="/instruments" element={<InstrumentsPage />} />
                 <Route path="/instruments/ports" element={<DevicePortsPage />} />
                 <Route path="/instruments/wiring" element={<WiringPage />} />
+                <Route path="/monitor" element={<InstrumentMonitorPage />} />
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/experiments" element={<ExperimentCatalogPage />} />
                 <Route path="/experiments/:experimentId" element={<ExperimentPage />} />

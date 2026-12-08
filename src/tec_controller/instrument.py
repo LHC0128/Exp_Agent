@@ -4,6 +4,7 @@ from typing import Optional, Tuple
 
 import serial
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ DEFAULT_TIMEOUT = 0.5  # 读取超时 (s)
 TEMP_SCALE = 100000
 
 
+@journaled
 class TECInstrument:
     """光测未来 TEC103 温控器串口控制封装.
 

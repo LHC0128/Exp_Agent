@@ -27,12 +27,14 @@ from pyvisa.resources import MessageBasedResource
 from signal_generator import _visa
 from signal_generator.types import BurstMode, ModType, OutputPolarity, VoltageUnit, WaveShape, normalize_output_load
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 10000  # ms
 
 
+@journaled
 class DG900Instrument:
     """RIGOL DG900 Pro 系列 PyVISA 封装."""
 

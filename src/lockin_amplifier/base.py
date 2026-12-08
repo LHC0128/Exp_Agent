@@ -6,6 +6,7 @@ import re
 from typing import Optional
 
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ def lockin_capabilities(model: str, options: list[str] | None = None) -> dict:
     return _driver_class(model)._capabilities(options)
 
 
+@journaled
 class LockinInstrument:
     """Zurich Instruments 锁相放大器连接封装.
 

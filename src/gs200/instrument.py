@@ -4,12 +4,14 @@ from typing import Optional
 import pyvisa
 from pyvisa.resources import MessageBasedResource
 from hardware_gate import require_hardware_access
+from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 10000  # ms
 
 
+@journaled
 class GS200Instrument:
     """Yokogawa GS200 直流电压/电流源 PyVISA 封装.
 

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from . import instrument_monitor
 from .common import WorkflowCancelled
 from .experiment_params import ExperimentParams
 
@@ -35,6 +36,7 @@ def report_runtime_progress(
     GUI 启动时通过 LAB_PROGRESS_PROTOCOL=jsonl 要求 JSONL 行协议；
     直接命令行运行时输出带 ETA 的可读文本。
     """
+    instrument_monitor.pump()
     payload = {
         "stage": stage,
         "message": message,
@@ -69,6 +71,8 @@ def load_runtime_params(params_type: type[ExperimentParams]) -> ExperimentParams
     errors = params.validate()
     if errors:
         raise ValueError("；".join(errors))
+    # GUI 子进程在连接仪器前开始汇总驱动调用；命令行运行时不启用。
+    instrument_monitor.install_from_environment()
     return params
 
 
@@ -107,6 +111,7 @@ def cancel_delivered() -> bool:
 
 def check_cancelled() -> None:
     global _cancel_delivered
+    instrument_monitor.pump()
     raw = os.environ.get("LAB_CANCEL_FILE")
     if raw and Path(raw).exists():
         _cancel_delivered = True

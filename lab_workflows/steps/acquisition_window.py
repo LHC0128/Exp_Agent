@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from copy import deepcopy
 from typing import Any
 
+from .. import instrument_monitor
+
 logger = logging.getLogger(__name__)
 
 
@@ -21,8 +23,11 @@ def acquisition_window(set_enabled: Callable[[bool], None], wait: Callable[[floa
     failure = None
     try:
         set_enabled(False)
-        wait(system_settle_s)
-        yield
+        # 先发出温控关闭，窗口内的仪器状态只汇总不上报，退出后补发。
+        instrument_monitor.flush()
+        with instrument_monitor.deferred():
+            wait(system_settle_s)
+            yield
     except BaseException as exc:
         failure = exc
         raise
