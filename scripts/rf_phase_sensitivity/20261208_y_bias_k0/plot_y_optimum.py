@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 import matplotlib
@@ -38,6 +39,23 @@ def main() -> None:
     y_span = np.vstack((old_y_span[:3], new_y_span))
     floor = np.concatenate((old_floor[:3], new_floor))
 
+    # 1500 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
+    manifest_1500 = HERE / "manifest_1500.json"
+    if manifest_1500.exists():
+        manifest = json.loads(manifest_1500.read_text(encoding="utf-8"))
+        runs_1500 = [r for r in manifest.get("runs", [])
+                     if r.get("ok") and r.get("vpp_mv") == 1500
+                     and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))]
+        if runs_1500:
+            best_1500 = min(runs_1500, key=lambda r: r["metrics"]["floor_urad"])
+            near_1500 = [r for r in runs_1500
+                         if r["metrics"]["floor_urad"] <= best_1500["metrics"]["floor_urad"] * 1.05]
+            amplitude = np.append(amplitude, 1500.0)
+            y_opt = np.append(y_opt, float(best_1500["y_mv"]))
+            floor = np.append(floor, float(best_1500["metrics"]["floor_urad"]))
+            y_span = np.vstack((y_span, [min(r["y_mv"] for r in near_1500),
+                                         max(r["y_mv"] for r in near_1500)]))
+
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.2), constrained_layout=True)
     ax = axes[0]
     ax.errorbar(amplitude, y_opt,
@@ -52,7 +70,7 @@ def main() -> None:
     ax.set_xticks(amplitude, [f"{x:g}" for x in amplitude])
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Optimal Y bias (mV)",
            title="Optimal Y bias vs RF amplitude")
-    # 用六个代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
+    # 用全部代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
     slope, intercept = np.polyfit(amplitude, y_opt, 1)
     fitted = intercept + slope * amplitude
     r2 = 1.0 - np.sum((y_opt - fitted) ** 2) / np.sum((y_opt - np.mean(y_opt)) ** 2)
