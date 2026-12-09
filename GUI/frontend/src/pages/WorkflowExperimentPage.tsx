@@ -7,6 +7,7 @@ import { JobView } from "../components/JobView";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
 import { RunHistoryView, runStatusLabel, useRunHistory } from "../components/workflow/RunHistory";
+import { InteractiveChart, type WorkflowChart } from "../components/InteractiveChart";
 import { PageHead } from "../components/PageHead";
 import { recoverableJob, useExperimentTask, useRequestedJobId } from "../components/experimentNavigation";
 import { useParameterGuard } from "../components/NavigationGuard";
@@ -20,8 +21,9 @@ import {
 import "./zawClosedLoop.css";
 
 export type WorkflowRunItem = components["schemas"]["WorkflowRunItem"];
-export type WorkflowRunSummary = Omit<components["schemas"]["WorkflowRunSummary"], "parameters"> & {
+export type WorkflowRunSummary = Omit<components["schemas"]["WorkflowRunSummary"], "parameters" | "charts"> & {
   parameters: ParameterValues;
+  charts?: Record<string, WorkflowChart>;
 };
 export type FillBackResult = { values: ParameterValues; notice?: string };
 export type FillBackContext = { summary: WorkflowRunSummary; fields: SchemaField[]; values: ParameterValues };
@@ -64,15 +66,42 @@ const identity = (values: ParameterValues) => values;
 const active = (job?: Job) => Boolean(job && ["queued", "running"].includes(job.status));
 const IMAGE_ARTIFACT = /\.(png|jpe?g|webp|gif)$/i;
 const PDF_ARTIFACT = /\.pdf$/i;
+const INTERNAL_CHART_ARTIFACT = /\.chart\.json$/i;
+const artifactBasename = (name: string) => name.split(/[\\/]/).pop() ?? name;
 
-function DefaultResult({ summary, hasAnalysis }: { summary: WorkflowRunSummary; hasAnalysis: boolean }) {
+function chartExportUrl(experimentId: string, runId: string, chartId: string, format: "png" | "pdf") {
+  return `/api/experiments/${encodeURIComponent(experimentId)}/runs/${encodeURIComponent(runId)}/charts/${encodeURIComponent(chartId)}/export?format=${format}`;
+}
+
+function WorkflowCharts({ summary, experimentId }: { summary: WorkflowRunSummary; experimentId: string }) {
+  const charts = Object.entries(summary.charts ?? {});
+  if (!charts.length) return null;
+  return <>{charts.map(([chartId, chart]) => {
+    const title = chart.title || chart.chart_id || chartId;
+    return <figure className="zaw-figure zaw-interactive-figure" key={chartId}>
+      <figcaption>{title}</figcaption>
+      <InteractiveChart option={chart.option} ariaLabel={title} />
+      <div className="zaw-chart-downloads">
+        {chart.has_png && <a className="zaw-chart-download" href={chartExportUrl(experimentId, summary.run_id, chart.chart_id || chartId, "png")}
+          aria-label={`下载 ${title} PNG`} download>PNG</a>}
+        {chart.has_pdf && <a className="zaw-chart-download" href={chartExportUrl(experimentId, summary.run_id, chart.chart_id || chartId, "pdf")}
+          aria-label={`下载 ${title} PDF`} download>PDF</a>}
+      </div>
+    </figure>;
+  })}</>;
+}
+
+function DefaultResult({ summary, hasAnalysis, experimentId }: { summary: WorkflowRunSummary; hasAnalysis: boolean; experimentId: string }) {
   const artifacts = summary.artifacts ?? {};
-  const images = Object.entries(artifacts).filter(([name]) => IMAGE_ARTIFACT.test(name));
-  const files = Object.entries(artifacts).filter(([name]) => !IMAGE_ARTIFACT.test(name));
+  const replacedImages = new Set(Object.values(summary.charts ?? {}).map(chart => artifactBasename(chart.static_name)).filter(Boolean));
+  const images = Object.entries(artifacts).filter(([name]) => IMAGE_ARTIFACT.test(name) && !replacedImages.has(artifactBasename(name)));
+  const files = Object.entries(artifacts).filter(([name]) => !IMAGE_ARTIFACT.test(name) && !INTERNAL_CHART_ARTIFACT.test(name));
+  const chartCount = Object.keys(summary.charts ?? {}).length;
   return <div className="zaw-latest">
     <p>{summary.run_id} · {summary.timestamp} · 采集：{runStatusLabel(summary.completion_status)}{hasAnalysis && <> · 分析：{runStatusLabel(summary.analysis_status)}</>}</p>
     {summary.analysis_error && <p role="alert">{summary.analysis_error}</p>}
-    {!Object.keys(artifacts).length && <p>本次运行暂无结果文件。</p>}
+    {!Object.keys(artifacts).length && !chartCount && <p>本次运行暂无结果文件。</p>}
+    <WorkflowCharts summary={summary} experimentId={experimentId} />
     {images.map(([name, url]) =>
       <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption>
         <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={name} loading="lazy" /></a>
@@ -119,7 +148,8 @@ export function WorkflowExperimentPage({ experimentId,
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob, setSelectedId: history.setSelectedId });
   const requestedJobId = useRequestedJobId();
   const result = (summary: WorkflowRunSummary) => renderResult
-    ? renderResult(summary) : <DefaultResult summary={summary} hasAnalysis={hasAnalysis} />;
+    ? <><WorkflowCharts summary={summary} experimentId={experimentId} />{renderResult(summary)}</>
+    : <DefaultResult summary={summary} hasAnalysis={hasAnalysis} experimentId={experimentId} />;
   const formFields = mapFields ? mapFields(fields, values) : fields;
   const busy = parametersBusy || starting || saving;
   const historyBusy = jobActive || starting || live;

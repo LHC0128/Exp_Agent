@@ -67,6 +67,12 @@ main { grid-column: 2; padding: 0 clamp(16px, 2vw, 36px) 48px; width: 100%; min-
 .nav-close { margin-bottom: 16px; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (max-width: 760px) { .shell, .shell.nav-open { grid-template-columns: minmax(0, 1fr); }.shell > main { grid-column: 1; }.shell > aside { width: min(280px, 85vw); }.app-toolbar { gap: 10px; }.app-toolbar > span { display: none; } }
+.interactive-chart { width: 100%; height: 460px; min-height: 320px; }
+.zaw-chart-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.zaw-chart-download { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--accent); background: var(--surface); font-size: 12px; font-weight: 700; text-decoration: none; }
+.zaw-chart-download:hover { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 620px) { .interactive-chart { height: 340px; min-height: 280px; } }
+
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
 .page-head > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .page-head p, .section-title small, article > small, .workspace-head small, .panel-head small { margin: 0 0 7px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .15em; }

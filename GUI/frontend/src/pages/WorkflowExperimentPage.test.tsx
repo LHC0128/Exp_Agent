@@ -12,6 +12,8 @@ import { WorkflowPanel as LegacyWorkflowPanel, type XYSession as LegacyXYSession
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false, activeJobs: [] }) }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 
 const ID = "shared-workflow-test";
 const BASE = `/api/experiments/${ID}`;
@@ -56,6 +58,12 @@ afterEach(cleanup);
 
 function page(props: Partial<Omit<ComponentProps<typeof WorkflowExperimentPage>, "experimentId" | "hasAnalysis">> & { hasAnalysis?: boolean } = {}) {
   return render(<WorkflowExperimentPage experimentId={ID} hasAnalysis={false} {...props} />);
+}
+
+function routedPage(props: Partial<Omit<ComponentProps<typeof WorkflowExperimentPage>, "experimentId" | "hasAnalysis">> & { hasAnalysis?: boolean } = {}) {
+  return render(<MemoryRouter initialEntries={[`/experiments/${ID}`]}><Routes>
+    <Route path="/experiments/:experimentId" element={<WorkflowExperimentPage experimentId={ID} hasAnalysis={false} {...props} />} />
+  </Routes></MemoryRouter>);
 }
 
 it("旧流程面板导出及会话类型与公共入口兼容", () => {
@@ -511,4 +519,128 @@ it("历史产物图片渲染缩略图并在新窗口预览，PDF 新窗口打开
   expect(other).toHaveAttribute("href", artifacts["results/summary.json"]);
   expect(other).toHaveAttribute("download");
   expect(other).not.toHaveAttribute("target");
+});
+
+it.each([
+  { label: "缺失", charts: undefined },
+  { label: "空对象", charts: {} },
+])("charts $label 时最近结果与历史详情保留旧 PNG 展示", async ({ charts }) => {
+  const original = mockApi.getMockImplementation()!;
+  const name = "results/phase_transfer.png";
+  const artifacts = { [name]: `${BASE}/runs/${old.run_id}/files/${name}` };
+  mockApi.mockImplementation(async (url, options) => {
+    if (url === `${BASE}/runs/${old.run_id}/summary`) return {
+      ...old, analysis_status: "not_started", analysis_error: "", parameters: { RUN_TAG: "historical", GAIN: 9 }, artifacts, charts,
+    } as never;
+    return original(url, options);
+  });
+  routedPage();
+  const runPanel = screen.getByRole("tabpanel", { name: "运行" });
+  expect(await within(runPanel).findByRole("img", { name })).toHaveAttribute("src", artifacts[name]);
+  expect(within(runPanel).queryByRole("img", { name: "交互曲线" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  const historyPanel = screen.getByRole("tabpanel", { name: "历史" });
+  expect(await within(historyPanel).findByRole("img", { name })).toHaveAttribute("src", artifacts[name]);
+});
+
+it("有交互图时最近结果与历史详情替换对应 PNG，仍显示其余图片", async () => {
+  const original = mockApi.getMockImplementation()!;
+  const replaced = "results/phase_transfer.png";
+  const remaining = "results/curve.jpg";
+  const artifacts = {
+    [replaced]: `${BASE}/runs/${old.run_id}/files/${replaced}`,
+    [remaining]: `${BASE}/runs/${old.run_id}/files/${remaining}`,
+  };
+  const charts = {
+    "chart/1": {
+      chart_id: "chart/1", title: "交互曲线", option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: replaced, has_png: true, has_pdf: false,
+    },
+  };
+  mockApi.mockImplementation(async (url, options) => {
+    if (url === `${BASE}/runs/${old.run_id}/summary`) return {
+      ...old, analysis_status: "not_started", analysis_error: "", parameters: { RUN_TAG: "historical", GAIN: 9 }, artifacts, charts,
+    } as never;
+    return original(url, options);
+  });
+  routedPage();
+  const runPanel = screen.getByRole("tabpanel", { name: "运行" });
+  expect(await within(runPanel).findByRole("img", { name: "交互曲线" })).toBeInTheDocument();
+  expect(within(runPanel).queryByRole("img", { name: replaced })).not.toBeInTheDocument();
+  expect(within(runPanel).getByRole("img", { name: remaining })).toHaveAttribute("src", artifacts[remaining]);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  const historyPanel = screen.getByRole("tabpanel", { name: "历史" });
+  expect(await within(historyPanel).findByRole("img", { name: "交互曲线" })).toBeInTheDocument();
+  expect(within(historyPanel).queryByRole("img", { name: replaced })).not.toBeInTheDocument();
+  expect(within(historyPanel).getByRole("img", { name: remaining })).toBeInTheDocument();
+});
+
+it("按 static_name 基名隐藏 results/ 下 PNG，并过滤内部 chart.json 文件", async () => {
+  const original = mockApi.getMockImplementation()!;
+  const replaced = "results/phase_diagram.png";
+  const internal = "results/phase_diagram.chart.json";
+  const summary = "results/summary.json";
+  const artifacts = {
+    [replaced]: `${BASE}/runs/${old.run_id}/files/${replaced}`,
+    [internal]: `${BASE}/runs/${old.run_id}/files/${internal}`,
+    [summary]: `${BASE}/runs/${old.run_id}/files/${summary}`,
+  };
+  const charts = {
+    phase: {
+      chart_id: "phase", title: "相位图", option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "phase_diagram.png", has_png: true, has_pdf: true,
+    },
+  };
+  mockApi.mockImplementation(async (url, options) => {
+    if (url === `${BASE}/runs/${old.run_id}/summary`) return {
+      ...old, analysis_status: "not_started", analysis_error: "", parameters: { RUN_TAG: "historical", GAIN: 9 }, artifacts, charts,
+    } as never;
+    return original(url, options);
+  });
+  routedPage();
+  const runPanel = screen.getByRole("tabpanel", { name: "运行" });
+  expect(await within(runPanel).findByRole("img", { name: "相位图" })).toBeInTheDocument();
+  expect(within(runPanel).queryByRole("img", { name: replaced })).not.toBeInTheDocument();
+  expect(within(runPanel).queryByRole("link", { name: internal })).not.toBeInTheDocument();
+  expect(within(runPanel).getByRole("link", { name: summary })).toHaveAttribute("href", artifacts[summary]);
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  const historyPanel = screen.getByRole("tabpanel", { name: "历史" });
+  expect(await within(historyPanel).findByRole("img", { name: "相位图" })).toBeInTheDocument();
+  expect(within(historyPanel).queryByRole("img", { name: replaced })).not.toBeInTheDocument();
+  expect(within(historyPanel).queryByRole("link", { name: internal })).not.toBeInTheDocument();
+  expect(within(historyPanel).getByRole("link", { name: summary })).toBeInTheDocument();
+});
+
+it("每幅交互图仅按 has_png/has_pdf 显示对应导出下载链接", async () => {
+  const original = mockApi.getMockImplementation()!;
+  const charts = {
+    "line/1": {
+      chart_id: "line/1", title: "曲线图", option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "results/line.png", has_png: true, has_pdf: false,
+    },
+    "scatter 1": {
+      chart_id: "scatter 1", title: "散点图", option: { series: [{ type: "scatter", data: [[1, 2]] }] },
+      static_name: "results/scatter.png", has_png: false, has_pdf: true,
+    },
+  };
+  mockApi.mockImplementation(async (url, options) => {
+    if (url === `${BASE}/runs/${old.run_id}/summary`) return {
+      ...old, analysis_status: "not_started", analysis_error: "", parameters: { RUN_TAG: "historical", GAIN: 9 }, artifacts: {}, charts,
+    } as never;
+    return original(url, options);
+  });
+  routedPage();
+  const runPanel = screen.getByRole("tabpanel", { name: "运行" });
+  expect(await within(runPanel).findByRole("img", { name: "曲线图" })).toBeInTheDocument();
+  expect(within(runPanel).getByRole("img", { name: "散点图" })).toBeInTheDocument();
+  const png = within(runPanel).getByRole("link", { name: "下载 曲线图 PNG" });
+  expect(png).toHaveAttribute("href", `${BASE}/runs/${old.run_id}/charts/line%2F1/export?format=png`);
+  expect(png).toHaveAttribute("download");
+  const pdf = within(runPanel).getByRole("link", { name: "下载 散点图 PDF" });
+  expect(pdf).toHaveAttribute("href", `${BASE}/runs/${old.run_id}/charts/scatter%201/export?format=pdf`);
+  expect(pdf).toHaveAttribute("download");
+  expect(within(runPanel).queryByRole("link", { name: "下载 曲线图 PDF" })).not.toBeInTheDocument();
+  expect(within(runPanel).queryByRole("link", { name: "下载 散点图 PNG" })).not.toBeInTheDocument();
+  expect(within(runPanel).queryByText("本次运行暂无结果文件。")).not.toBeInTheDocument();
 });
