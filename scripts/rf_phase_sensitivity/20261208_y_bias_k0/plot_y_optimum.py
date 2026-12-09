@@ -1,6 +1,7 @@
 """合并历史六幅度与 2026-12-08/09 高偏置复核，画最优 Y 偏置随射频幅度的变化。"""
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -15,6 +16,11 @@ OUTPUT = HERE / "figures" / "optimal_y_vs_rf_amplitude.png"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest-1500", default=str(HERE / "manifest_1500.json"))
+    parser.add_argument("--output", default=str(OUTPUT))
+    args = parser.parse_args()
+
     # 历史值取自 2026-12-16 期工作总结的六幅度表；10/150/1000 mVpp 用报告中给出的宽区域。
     old_amplitude = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
     old_y = np.array([105, 115, 123, 140, 140, 115], dtype=float)
@@ -40,7 +46,7 @@ def main() -> None:
     floor = np.concatenate((old_floor[:3], new_floor))
 
     # 1500 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
-    manifest_1500 = HERE / "manifest_1500.json"
+    manifest_1500 = Path(args.manifest_1500)
     if manifest_1500.exists():
         manifest = json.loads(manifest_1500.read_text(encoding="utf-8"))
         runs_1500 = [r for r in manifest.get("runs", [])
@@ -94,10 +100,11 @@ def main() -> None:
            title="Sensitivity at the selected Y")
     ax.grid(alpha=0.25, which="both")
 
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUTPUT, dpi=180)
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output, dpi=180)
     plt.close(fig)
-    print(OUTPUT)
+    print(output)
 
 
 if __name__ == "__main__":
