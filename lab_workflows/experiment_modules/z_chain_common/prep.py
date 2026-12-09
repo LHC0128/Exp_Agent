@@ -40,6 +40,7 @@ __all__ = [
     "configure_trigger", "configure_x_bias", "rf_role",
     "configure_z_idle", "connect", "current_limit", "disable_main_field", "enable_temperature_switch",
     "phase_drift_deg", "plan", "pulse_wave", "rf_levels", "set_rf_phase", "shutdown", "sleep",
+    "write_main_field_current",
 ]
 
 # 任意波点数：与 pi_pulse_calibration 相同，DG4000 的上限正好是 16384 点。
@@ -373,29 +374,22 @@ def configure_dc_side(ctx):
     configure_dc_bias(ctx, "y" if rf_role(ctx.params) == "x" else "x")
 
 
-def configure_main_field(ctx, current_ma):
-    """按需设置 GS200 主磁场：0 表示关闭输出；非零时按 mA 写电流并回读。
-
-    运行前状态先快照，收尾由 ``shutdown`` 恢复；写入前按 ``main_magnetic_field``
-    安全限值校验，回读电流或输出状态不符即 SafetyAbort。
-    """
-    gs200 = ctx.devices["gs200"]
+def _main_field_source(ctx):
     if not ctx.mapping[MAIN_FIELD_KEY].get("resource"):
         raise ValueError(f"{MAIN_FIELD_KEY} 缺少 GS200 resource")
-    state = snapshot_main_field_state(gs200)
-    ctx.main_field_state = state
-    before = dict(source_function=state.source_function, current_a=state.current_a,
-                  output_on=state.output_on, current_range_a=state.current_range_a,
-                  current_limit_a=state.current_limit_a)
+    return ctx.devices["gs200"]
+
+
+def write_main_field_current(ctx, current_ma, *, state=None) -> float:
+    """经 ``main_magnetic_field`` 限值校验后把 GS200 写到 ``current_ma`` 并开启输出，返回回读电流（mA）。
+
+    只写入、不快照：``ctx.main_field_state`` 保持调用方记下的运行前状态，供逐点扫描反复换电流。
+    ``0`` 按 0 A + 输出 ON 写入。``state`` 是刚读到的 GS200 状态，省略时现读一次。
+    回读电流或输出状态不符即 SafetyAbort。
+    """
+    gs200 = _main_field_source(ctx)
+    state = snapshot_main_field_state(gs200) if state is None else state
     value_ma = float(current_ma)
-    if value_ma == 0.0:
-        gs200.set_output(False)
-        if gs200.get_output():
-            raise SafetyAbort("GS200 主磁场输出未关闭；拒绝开始采集")
-        ctx.state["main_field"] = dict(before=before, output_after=False,
-                                       restored_on_shutdown=True)
-        ctx.outputs["主磁场"] = "OFF（已回读）"
-        return
     limits = load_safety_limits(ctx.root)
     validate_safety_limit(MAIN_FIELD_KEY, value_ma, limits)
     value_a = value_ma / 1000.0
@@ -411,6 +405,30 @@ def configure_main_field(ctx, current_ma):
     actual_a = float(gs200.get_current())
     if not gs200.get_output() or abs(actual_a - value_a) > max(1e-6, abs(value_a) * 0.01):
         raise SafetyAbort(f"GS200 主磁场回读不符：设定 {value_ma:g} mA，回读 {actual_a * 1000:g} mA")
+    return actual_a * 1000.0
+
+
+def configure_main_field(ctx, current_ma):
+    """按需设置 GS200 主磁场：0 表示关闭输出；非零时按 mA 写电流并回读。
+
+    运行前状态先快照，收尾由 ``shutdown`` 恢复；写入经 ``write_main_field_current``。
+    """
+    gs200 = _main_field_source(ctx)
+    state = snapshot_main_field_state(gs200)
+    ctx.main_field_state = state
+    before = dict(source_function=state.source_function, current_a=state.current_a,
+                  output_on=state.output_on, current_range_a=state.current_range_a,
+                  current_limit_a=state.current_limit_a)
+    value_ma = float(current_ma)
+    if value_ma == 0.0:
+        gs200.set_output(False)
+        if gs200.get_output():
+            raise SafetyAbort("GS200 主磁场输出未关闭；拒绝开始采集")
+        ctx.state["main_field"] = dict(before=before, output_after=False,
+                                       restored_on_shutdown=True)
+        ctx.outputs["主磁场"] = "OFF（已回读）"
+        return
+    write_main_field_current(ctx, value_ma, state=state)
     ctx.state["main_field"] = dict(before=before, output_after=True, current_after_ma=value_ma,
                                    restored_on_shutdown=True)
     ctx.outputs["主磁场"] = f"ON {value_ma:+.3f} mA（已回读）"
