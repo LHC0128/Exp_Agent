@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 BASE_AMPLITUDE = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
 BASE_Y = np.array([105, 115, 123, 140, 160, 180], dtype=float)
 EXPECTED_Y = {1500: set(range(180, 261, 10)), 2000: set(range(220, 301, 10)),
-               3000: set(range(320, 401, 10))}
+               3000: set(range(320, 451, 10))}
 
 
 def load_runs(path: Path, vpp_mv: int) -> list[dict]:

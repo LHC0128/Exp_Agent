@@ -1,0 +1,14 @@
+{
+  "description": "3000 mVpp 谷底边界扩展：Y=410–450 mV 步长 10 mV。",
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [10, 103, 203],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 410, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 420, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 430, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 440, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 450, "stage": "linear_check_3v"}
+  ]
+}
