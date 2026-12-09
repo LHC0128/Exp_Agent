@@ -10,6 +10,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FixedLocator, NullLocator
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
@@ -82,7 +83,7 @@ def main() -> None:
         ax.annotate(f"+{y:.0f}", (x, y), xytext=(0, 9), textcoords="offset points", ha="center", fontsize=9)
     ax.set_xscale("linear")
     ax.set_xlim(0, amplitude.max() * 1.04)
-    ax.set_xticks(np.arange(0, amplitude.max() + 1, 250))
+    ax.set_xticks([0, 1000, 2000, 3000, 4000])
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Optimal Y bias (mV)",
            title="Optimal Y bias vs RF amplitude")
     # 用全部代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
@@ -104,14 +105,17 @@ def main() -> None:
     ax.set_yscale("log")
     ax.set_xscale("log")
     ax.set_xlim(8, amplitude.max() * 1.12)
-    ax.set_xticks([10, 50, 150, 300, 600, 1000, 2000, 4000],
-                  ["10", "50", "150", "300", "600", "1000", "2000", "4000"])
+    ax.xaxis.set_major_locator(FixedLocator([10, 50, 150, 300, 600, 1000, 4000]))
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.set_xticklabels(["10", "50", "150", "300", "600", "1000", "4000"])
     for x, y in zip(amplitude, floor):
         if x == 1500:
             xytext, ha = (-8, 8), "right"
         elif x == 2000:
             xytext, ha = (0, -14), "center"
-        elif x >= 3000:
+        elif x == 3000:
+            xytext, ha = (-8, 8), "right"
+        elif x >= 4000:
             xytext, ha = (8, 8), "left"
         else:
             xytext, ha = (0, 8), "center"
