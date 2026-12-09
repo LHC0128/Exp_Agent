@@ -72,8 +72,9 @@ data:
 
 - `driver.py`：按显式 plan 逐点调用 GUI、分析并记录；首次失败停止，不自动重试。
 - `analyze.py`：历史行均值拟合、本轮汇总、四面板历史对照与六面板最终图。
-- `plot_y_optimum.py`：合并历史六幅度与本轮结果，生成最优 Y–射频幅度关系图。
-- `plan_*.json`：显式测点列表。
+- `plot_y_optimum.py`：合并历史六幅度、本轮结果与可选的 1500 mVpp 验证点，生成最优 Y–射频幅度关系图。
+- `analyze_1500.py`：分析 1500 mVpp 验证扫描，输出最低底噪点、5% 近最优区、二次拟合谷底和相对线性预测残差。
+- `plan_*.json`：显式测点列表；`plan_1500.json` 为 1500 mVpp 线性关系验证计划。
 - `manifest_*.json`：逐点任务、原始目录、K0、底噪与安全收尾记录。
 - `figures/current_runs.csv`：本轮全部成功测点的精简表。
 
