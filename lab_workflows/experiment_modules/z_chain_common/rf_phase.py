@@ -149,7 +149,9 @@ class Carrier:
             and got["output"] is output
             and not got["add_enabled"]
             and got["range_v"] >= max(abs(v) for v in p.y_output_envelope(pm_enabled=sidebands)) - 1e-9
-            and math.isclose(got["offset_v"], p.y_bias_v, abs_tol=1e-4)
+            # MFLI 偏置回读按输出量程量化；10 V 挡位实测偏差可达 0.125 mV，
+            # 因此容差随量程放宽，同时保留 1 V 及以下挡位原有的 0.1 mV 判据。
+            and math.isclose(got["offset_v"], p.y_bias_v, abs_tol=max(1e-4, got["range_v"] * 2e-5))
             and got["mod_enable"]
             and got["mode"] == 1
             and got["freqdevenable"] == 0
