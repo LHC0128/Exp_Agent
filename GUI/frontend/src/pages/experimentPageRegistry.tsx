@@ -23,6 +23,7 @@ import { PiWidthScanPage } from "./PiWidthScanPage";
 import { RfPhaseResponsePage } from "./RfPhaseResponsePage";
 import { RfPhaseSensitivityPage } from "./RfPhaseSensitivityPage";
 import { MxStandardRfPhaseSensitivityPage } from "./MxStandardRfPhaseSensitivityPage";
+import { RfPhaseSensitivityMainFieldScanPage } from "./RfPhaseSensitivityMainFieldScanPage";
 import { BperpNullPage } from "./BperpNullPage";
 import { ZFieldBandwidthPage } from "./ZFieldBandwidthPage";
 import { NoiseSpectrumXYKnownNoisePage, NoiseSpectrumXYProbeAMPage } from "./NoiseSpectrumXYKnownNoisePage";
@@ -82,6 +83,7 @@ export const experimentPageRoutes: Readonly<Record<string, ExperimentPageRoute>>
   "rf-phase-response": () => <RfPhaseResponsePage />,
   "rf-phase-sensitivity": () => <RfPhaseSensitivityPage />,
   "mx-standard-rf-phase-sensitivity": () => <MxStandardRfPhaseSensitivityPage />,
+  "rf-phase-sensitivity-main-field-scan": () => <RfPhaseSensitivityMainFieldScanPage />,
   "bperp-null": () => <BperpNullPage />,
   "z-field-bandwidth": () => <ZFieldBandwidthPage />,
   "noise-spectrum-xy-known-noise": () => <NoiseSpectrumXYKnownNoisePage />,

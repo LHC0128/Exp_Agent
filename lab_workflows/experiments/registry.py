@@ -110,6 +110,9 @@ from ..experiment_modules.rf_phase_sensitivity.definition import (
 from ..experiment_modules.mx_standard_rf_phase_sensitivity.definition import (
     DEFINITION as MX_STANDARD_RF_PHASE_SENSITIVITY_DEFINITION,
 )
+from ..experiment_modules.rf_phase_sensitivity_main_field_scan.definition import (
+    DEFINITION as RF_PHASE_SENSITIVITY_MAIN_FIELD_SCAN_DEFINITION,
+)
 # </registry:imports>
 
 from .contracts import ExperimentDefinition
@@ -157,6 +160,7 @@ _DEFINITIONS = [
     RF_PHASE_RESPONSE_DEFINITION,  # rf-phase-response
     RF_PHASE_SENSITIVITY_DEFINITION,  # rf-phase-sensitivity
     MX_STANDARD_RF_PHASE_SENSITIVITY_DEFINITION,  # mx-standard-rf-phase-sensitivity
+    RF_PHASE_SENSITIVITY_MAIN_FIELD_SCAN_DEFINITION,  # rf-phase-sensitivity-main-field-scan
 ]
 # </registry:definitions>
 

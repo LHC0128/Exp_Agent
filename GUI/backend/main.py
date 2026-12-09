@@ -190,6 +190,10 @@ from .mx_standard_rf_phase_sensitivity import (
     MxStandardRfPhaseSensitivitySessionService,
     create_router as mx_standard_rf_phase_sensitivity_router,
 )
+from .rf_phase_sensitivity_main_field_scan import (
+    RfPhaseSensitivityMainFieldScanSessionService,
+    create_router as rf_phase_sensitivity_main_field_scan_router,
+)
 from .bperp_null import BperpNullSessionService, create_router as bperp_null_router
 from .z_field_bandwidth import ZFieldBandwidthSessionService, create_router as z_bandwidth_router
 from .mx_z_field_calibration import MxZFieldCalibrationSessionService
@@ -269,6 +273,7 @@ def _workflow_session_services():
         pi_pulse_calibration_sessions,
         pi_width_scan_sessions,
         rf_phase_response_sessions, rf_phase_sensitivity_sessions, mx_standard_rf_phase_sensitivity_sessions,
+        rf_phase_sensitivity_main_field_scan_sessions,
         bperp_null_sessions,
         mx_z_field_sessions,
         bell_bloom_z_sessions,
@@ -403,6 +408,8 @@ rf_phase_sensitivity_sessions = RfPhaseSensitivitySessionService(lambda: ROOT, m
 app.include_router(rf_phase_sensitivity_router(rf_phase_sensitivity_sessions))
 mx_standard_rf_phase_sensitivity_sessions = MxStandardRfPhaseSensitivitySessionService(lambda: ROOT, manager)
 app.include_router(mx_standard_rf_phase_sensitivity_router(mx_standard_rf_phase_sensitivity_sessions))
+rf_phase_sensitivity_main_field_scan_sessions = RfPhaseSensitivityMainFieldScanSessionService(lambda: ROOT, manager)
+app.include_router(rf_phase_sensitivity_main_field_scan_router(rf_phase_sensitivity_main_field_scan_sessions))
 bperp_null_sessions = BperpNullSessionService(lambda: ROOT, manager)
 app.include_router(bperp_null_router(bperp_null_sessions))
 z_bandwidth_sessions = ZFieldBandwidthSessionService(lambda: ROOT, manager)

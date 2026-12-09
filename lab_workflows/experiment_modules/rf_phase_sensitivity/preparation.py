@@ -387,13 +387,17 @@ def configure_readout_demodulator(
     return record
 
 
-def _configure_lockin(ctx):
+def configure_static_lockin(ctx):
     """初始化 A03/A04 静态相位读出所需的 MFLI 输入、振荡器与 Demod 4 窄带滤波。"""
     p = ctx.params
     return configure_readout_demodulator(
         ctx, rate_sa_s=p.demod0_rate_sa_s, time_constant_s=p.demod0_tc_s, phase_deg=0.0,
         state_key="lockin", actual_rate_key="demod0_Sa_s", configure_input=True, stage_tag="A03/A04",
     )
+
+
+# 兼容入口：历史测试与会话骨架按旧私有名引用。
+_configure_lockin = configure_static_lockin
 
 
 def configure_dynamic_lockin(ctx, *, phase_deg: float):
@@ -511,8 +515,11 @@ def _prepare_trigger(ctx):
     ctx.state["common_trigger"] = readings
 
 
-def prepare_measurement(ctx):
-    """在启动输出前核对信号源（经功放时先关功放），再配置 Z/X/共同触发/MFLI 与 MF-MOD。"""
+def prepare_measurement(ctx, *, main_field_current_ma=None):
+    """在启动输出前核对信号源（经功放时先关功放），再配置 Z/X/共同触发/MFLI 与 MF-MOD。
+
+    ``main_field_current_ma`` 覆盖写入的主场电流；省略时沿用 ``ctx.params.main_field_current_ma``。
+    """
     apply_oscillator_layout(ctx)
     _verify_generators(ctx)
     check_cancelled()
@@ -521,8 +528,9 @@ def prepare_measurement(ctx):
         prep.set_amp_output(ctx, False)
     _prepare_temperature(ctx)
     prep.configure_chain(ctx)
-    prep.configure_main_field(ctx, ctx.params.main_field_current_ma)
-    _configure_lockin(ctx)
+    current_ma = ctx.params.main_field_current_ma if main_field_current_ma is None else float(main_field_current_ma)
+    prep.configure_main_field(ctx, current_ma)
+    configure_static_lockin(ctx)
     _configure_x_bias(ctx)
     _prepare_trigger(ctx)
     from .acquisition import Carrier
@@ -659,8 +667,36 @@ def _stop_mfli_rf(ctx):
     ctx.outputs["Y 射频"] = "OFF，MFLI Out1 偏置与载波幅值已归零"
 
 
-def park(ctx):
-    """以公共安全编排逐项恢复；单通道失败不跳过其他通道、温控或主场。"""
+def restore_main_field(ctx):
+    """把 GS200 恢复到运行前快照，并逐项核对电流、量程、限流与输出状态回读。"""
+    source, before = ctx.devices["gs200"], ctx.main_field_state
+    prep.restore_main_field_state(source, before)
+    actual = prep.snapshot_main_field_state(source)
+    if (actual.output_on != before.output_on or not math.isclose(actual.current_a, before.current_a, abs_tol=1e-6)
+            or not math.isclose(actual.current_range_a, before.current_range_a, rel_tol=1e-6)
+            or not math.isclose(actual.current_limit_a, before.current_limit_a, rel_tol=1e-6)):
+        raise SafetyAbort("GS200 主磁场未回读为运行前状态")
+    ctx.state.setdefault("shutdown_readbacks", {})[MAIN_FIELD_KEY] = asdict(actual)
+    ctx.outputs["主磁场"] = "已回读恢复原状态"
+
+
+def hold_main_field(ctx, current_ma):
+    """把 GS200 停在指定工作点：经限值校验写入后回读电流与输出，保持输出开启。"""
+    value_ma = float(current_ma)
+    if not math.isfinite(value_ma):
+        raise SafetyAbort(f"主场工作点电流无效：{current_ma}")
+    prep.write_main_field_current(ctx, value_ma)
+    actual = prep.snapshot_main_field_state(ctx.devices["gs200"])
+    ctx.state.setdefault("shutdown_readbacks", {})[MAIN_FIELD_KEY] = asdict(actual)
+    ctx.outputs["主磁场"] = f"保持 {value_ma:+.3f} mA（已回读，输出 ON）"
+
+
+def park(ctx, *, hold_main_field_ma=None):
+    """以公共安全编排逐项恢复；单通道失败不跳过其他通道、温控或主场。
+
+    ``hold_main_field_ma`` 为 None 时恢复运行前主场状态（单点实验的唯一行为），给定时改为把
+    GS200 停在指定电流并回读。
+    """
     if not ctx.active:
         return []
     devices = ctx.devices
@@ -679,17 +715,6 @@ def park(ctx):
         ctx.state.setdefault("shutdown_readbacks", {})[TEMP_SWITCH_KEY] = write_temperature(ctx, True)
         ctx.outputs["温控"] = "ON（5 V，已回读）"
 
-    def restore_main_field():
-        source, before = devices["gs200"], ctx.main_field_state
-        prep.restore_main_field_state(source, before)
-        actual = prep.snapshot_main_field_state(source)
-        if (actual.output_on != before.output_on or not math.isclose(actual.current_a, before.current_a, abs_tol=1e-6)
-                or not math.isclose(actual.current_range_a, before.current_range_a, rel_tol=1e-6)
-                or not math.isclose(actual.current_limit_a, before.current_limit_a, rel_tol=1e-6)):
-            raise SafetyAbort("GS200 主磁场未回读为运行前状态")
-        ctx.state.setdefault("shutdown_readbacks", {})[MAIN_FIELD_KEY] = asdict(actual)
-        ctx.outputs["主磁场"] = "已回读恢复原状态"
-
     def stop_mfli():
         lockin = devices["hf2"]
         demod.set_demod_enable(lockin, ctx.params.demod0_idx, False)
@@ -701,7 +726,10 @@ def park(ctx):
         ctx.outputs[key] = "收尾待回读"
     actions.extend((ShutdownAction("恢复温控并回读", restore_temperature), ShutdownAction("停 MFLI 解调传输", stop_mfli)))
     if ctx.main_field_state is not None:
-        actions.append(ShutdownAction("恢复 GS200 主磁场", restore_main_field))
+        if hold_main_field_ma is None:
+            actions.append(ShutdownAction("恢复 GS200 主磁场", lambda: restore_main_field(ctx)))
+        else:
+            actions.append(ShutdownAction("GS200 保持主场工作点", lambda: hold_main_field(ctx, hold_main_field_ma)))
     report = run_safety_shutdown(extra_actions=actions, preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, TRIGGER_KEY))
     ctx.state["safety_shutdown"] = report.to_dict()
     if report.completed:

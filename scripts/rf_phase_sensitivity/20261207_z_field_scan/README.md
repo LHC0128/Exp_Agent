@@ -41,3 +41,5 @@ data:
 ## 脚本
 
 - [run_scan.py](run_scan.py)：电流扫描驱动（\`--currents\`、\`--resume\`、断点续跑、失败重试与 LabOne 服务恢复）
+
+已转为正式实验 `rf-phase-sensitivity-main-field-scan`（[说明](../../../docs/experiments/rf_phase_sensitivity_main_field_scan.md)）：整轮一个硬件会话、点间不重连，底噪沿用本脚本的口径，失败即停、不重试也不重启服务。新的主场扫描用正式实验。
