@@ -194,9 +194,34 @@ def test_scientific_layout_applies_requested_styles():
     assert fig.layout.title.text == "Title"
     assert fig.layout.xaxis.title.text == "X"
     assert fig.layout.yaxis.title.text == "Y"
-    assert fig.layout.xaxis.showgrid is True
-    assert fig.layout.xaxis.gridcolor == "#E5E7EB"
-    assert fig.layout.xaxis.ticks == "inside"
+    assert fig.layout.xaxis.showgrid is False
+    assert fig.layout.yaxis.showgrid is True
+    assert fig.layout.yaxis.gridcolor == "#EDF2F7"
+    assert fig.layout.xaxis.ticks == "outside"
+    assert fig.layout.yaxis.showline is False
+    assert "255,255,255" in fig.layout.hoverlabel.bgcolor
+
+
+def test_add_shaded_band_and_view_buttons():
+    fig = _go().Figure(data=[_go().Scatter(x=[1, 2, 3], y=[2, 4, 6], name="Main")])
+    interactive.add_shaded_band(
+        fig, [1, 2, 3], [1.5, 3.5, 5.5], [2.5, 4.5, 6.5], name="Corridor", color="#0072B2"
+    )
+    assert len(fig.data) == 2
+    assert fig.data[1].fill == "toself"
+    assert len(fig.data[1].x) == 6
+    assert "rgba(0,114,178," in fig.data[1].fillcolor
+
+    interactive.add_view_buttons(
+        fig,
+        [
+            {"label": "Linear X", "method": "relayout", "args": [{"xaxis.type": "linear"}]},
+            {"label": "Log X", "method": "relayout", "args": [{"xaxis.type": "log"}]},
+        ],
+    )
+    assert len(fig.layout.updatemenus) == 1
+    assert fig.layout.updatemenus[0].type == "buttons"
+    assert [b.label for b in fig.layout.updatemenus[0].buttons] == ["Linear X", "Log X"]
 
 
 def test_xy_errorbar_supports_symmetric_and_asymmetric_errors_and_log_axes():

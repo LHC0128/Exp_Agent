@@ -67,7 +67,24 @@
       return;
     }
     if (state.engine === "plotly" && window.Plotly) {
-      window.Plotly.Plots.resize(state.stage);
+      const explicitHeight =
+        state.plotlySpec &&
+        state.plotlySpec.layout &&
+        Number.isFinite(state.plotlySpec.layout.height)
+          ? Number(state.plotlySpec.layout.height)
+          : null;
+      const isSlide = Boolean(state.card.closest(".slide"));
+      const isFullscreen =
+        document.fullscreenElement === state.card || state.card.classList.contains("is-fullscreen");
+      if (explicitHeight && !isSlide && !isFullscreen) {
+        state.stage.style.minHeight = explicitHeight + "px";
+        window.Plotly.relayout(state.stage, {
+          width: state.stage.clientWidth,
+          height: explicitHeight,
+        });
+      } else {
+        window.Plotly.Plots.resize(state.stage);
+      }
     } else if (state.engine === "echarts" && state.chart) {
       state.chart.resize();
     }
@@ -276,7 +293,14 @@
             responsive: true,
             displaylogo: false,
             displayModeBar: "hover",
-            modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines"],
+            modeBarButtonsToRemove: [
+              "select2d",
+              "lasso2d",
+              "autoScale2d",
+              "toggleSpikelines",
+              "zoomIn2d",
+              "zoomOut2d",
+            ],
           };
           const config = Object.assign(defaultConfig, payload.spec.config || {});
           state.plotlySpec = {
@@ -284,6 +308,12 @@
             layout: clone(payload.spec.layout),
             config: clone(config),
           };
+          if (
+            !state.card.closest(".slide") &&
+            Number.isFinite(state.plotlySpec.layout.height)
+          ) {
+            state.stage.style.minHeight = Number(state.plotlySpec.layout.height) + "px";
+          }
           await window.Plotly.newPlot(
             state.stage,
             clone(state.plotlySpec.data),

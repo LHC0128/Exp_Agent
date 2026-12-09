@@ -15,74 +15,34 @@
     {% if report_css_href %}<link rel="stylesheet" href="{{ report_css_href }}" />{% endif %}
     {% if editable and live_editor_css_href %}<link rel="stylesheet" href="{{ live_editor_css_href }}" />{% endif %}
   {% endif %}
-  <style>
-    .sidebar-actions {
-      display: flex;
-      gap: 0.45rem;
-      flex-wrap: wrap;
-      margin: 0 0 1.1rem;
-    }
-    .toolbar-btn {
-      padding: 0.3rem 0.65rem;
-      border: 1px solid var(--line-strong, #B9C5D2);
-      border-radius: 5px;
-      background: var(--paper, #FFFFFF);
-      color: var(--ink-body, #303841);
-      font: inherit;
-      font-size: 0.78rem;
-      cursor: pointer;
-    }
-    .toolbar-btn:hover {
-      border-color: var(--accent-primary, #004C97);
-      color: var(--accent-primary, #004C97);
-    }
-    @media print {
-      .sidebar-actions { display: none !important; }
-    }
-  </style>
 </head>
 <body>
-  <div class="report-shell">
-    <aside class="report-sidebar" aria-label="报告目录">
-      <div class="report-brand">
-        <span class="brand-logo" aria-hidden="true">USTC</span>
-        <span>{{ title }}<small>HTML REPORT</small></span>
-      </div>
+  <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
 
-      <div class="sidebar-actions">
-        <button type="button" class="toolbar-btn" id="btn-toggle-callouts">展开全部折叠</button>
-        <button type="button" class="toolbar-btn" id="btn-print-report">打印 / PDF</button>
-      </div>
+  <main class="report-main">
+    {% if not has_leading_h1 %}
+    <header class="report-header">
+      <h1>{{ title }}</h1>
+      {% if date or author %}
+      <p class="report-meta">
+        {% if author %}<span>{{ author }}</span>{% endif %}
+        {% if date %}<span>{{ date }}</span>{% endif %}
+      </p>
+      {% endif %}
+    </header>
+    {% elif date or author %}
+    <header class="report-header report-header--compact">
+      <p class="report-meta">
+        {% if author %}<span>{{ author }}</span>{% endif %}
+        {% if date %}<span>{{ date }}</span>{% endif %}
+      </p>
+    </header>
+    {% endif %}
 
-      <p class="toc-title">目录</p>
-      <nav>
-        <ul class="toc">
-          {% for item in toc %}
-          <li class="toc-item toc-level-{{ item.level }}">
-            <a href="#{{ item.anchor }}">{{ item.title }}</a>
-          </li>
-          {% endfor %}
-        </ul>
-      </nav>
-    </aside>
-
-    <main class="report-main">
-      <header class="report-header">
-        <span class="brand-logo" aria-hidden="true">USTC</span>
-        <h1>{{ title }}</h1>
-        {% if date or author %}
-        <p class="report-meta">
-          {% if author %}<span>作者：{{ author }}</span>{% endif %}
-          {% if date %}<span>报告日期：{{ date }}</span>{% endif %}
-        </p>
-        {% endif %}
-      </header>
-
-      <article class="report-content">
-        {{ content_html | safe }}
-      </article>
-    </main>
-  </div>
+    <article class="report-content">
+      {{ content_html | safe }}
+    </article>
+  </main>
 
   {% if bundle %}
     {% if plotly_js %}<script>{{ plotly_js | safe }}</script>{% endif %}
@@ -113,27 +73,23 @@
         });
       }
 
-      function setupControls() {
-        var btnToggle = document.getElementById("btn-toggle-callouts");
-        if (btnToggle) {
-          var expanded = false;
-          btnToggle.addEventListener("click", function () {
-            expanded = !expanded;
-            document.querySelectorAll("details.callout").forEach(function (d) {
-              d.open = expanded;
-            });
-            btnToggle.textContent = expanded ? "收起全部折叠" : "展开全部折叠";
-          });
+      function setupProgress() {
+        var bar = document.getElementById("reading-progress");
+        if (!bar) return;
+        function update() {
+          var doc = document.documentElement;
+          var max = doc.scrollHeight - doc.clientHeight;
+          var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+          bar.style.width = pct.toFixed(2) + "%";
         }
-        var btnPrint = document.getElementById("btn-print-report");
-        if (btnPrint) {
-          btnPrint.addEventListener("click", function () { window.print(); });
-        }
+        window.addEventListener("scroll", update, { passive: true });
+        window.addEventListener("resize", update, { passive: true });
+        update();
       }
 
       function boot() {
         renderMath();
-        setupControls();
+        setupProgress();
         if (window.ReportCharts && typeof window.ReportCharts.initAll === "function") {
           window.ReportCharts.initAll(document);
         }

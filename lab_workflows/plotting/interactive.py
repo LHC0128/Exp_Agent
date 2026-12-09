@@ -160,43 +160,183 @@ def downsample_log_spectrum(
     return freq_array[chosen], psd_array[chosen]
 
 
+def _hex_to_rgba(color: str, opacity: float) -> str:
+    """将十六进制颜色转换为 rgba(...)，其它颜色字符串保持原样。"""
+    cleaned = color.strip()
+    if cleaned.startswith("#") and len(cleaned) == 7:
+        r = int(cleaned[1:3], 16)
+        g = int(cleaned[3:5], 16)
+        b = int(cleaned[5:7], 16)
+        return f"rgba({r},{g},{b},{opacity:.3f})"
+    return cleaned
+
+
 def apply_scientific_layout(
     fig: Any,
     *,
     title: str = "",
+    subtitle: str = "",
     xaxis_title: str = "",
     yaxis_title: str = "",
     height: int = 440,
+    show_xgrid: bool = False,
+    show_ygrid: bool = True,
 ) -> Any:
-    """应用白底、细灰网格与内向刻度的科研图版式，返回原图对象。"""
+    """应用现代科研数据视觉版式（无顶/右框线、极淡水平网格与白底悬浮卡片）。"""
     plot_height = _positive_integer(height, "height")
-    axis_style: dict[str, Any] = {
-        "showgrid": True,
-        "gridcolor": "#E5E7EB",
-        "gridwidth": 1,
-        "zerolinecolor": "#9CA3AF",
-        "linecolor": "#6B7280",
-        "ticks": "inside",
-        "ticklen": 4,
-        "tickwidth": 1,
-        "tickcolor": "#6B7280",
-        "tickfont": {"family": "Arial, Helvetica, sans-serif", "size": 12, "color": "#1E242B"},
-        "title_font": {"family": "Arial, Helvetica, sans-serif", "size": 14, "color": "#1E242B"},
-    }
+    font_family = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    title_text = (
+        f"{title}<br><sup style='color:#64748B;font-size:12px'>{subtitle}</sup>"
+        if (title and subtitle)
+        else title
+    )
+    common_tick_font = {"family": font_family, "size": 12, "color": "#64748B"}
+    common_title_font = {"family": font_family, "size": 13.5, "color": "#0F172A"}
+
     fig.update_layout(
         template=None,
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
-        font={"family": "Arial, Helvetica, sans-serif", "size": 12, "color": "#1E242B"},
+        font={"family": font_family, "size": 12.5, "color": "#1E242B"},
         height=plot_height,
-        margin={"l": 72, "r": 24, "t": 64 if title else 36, "b": 64},
+        margin={"l": 64, "r": 28, "t": 72 if title else 48, "b": 56},
         hovermode="closest",
+        hoverlabel={
+            "bgcolor": "rgba(255,255,255,0.96)",
+            "bordercolor": "#CBD5E1",
+            "font": {"family": font_family, "size": 12, "color": "#0F172A"},
+        },
         showlegend=True,
-        legend={"bgcolor": "rgba(255,255,255,0.9)", "bordercolor": "#D1D5DB", "borderwidth": 1},
-        title={"text": title, "x": 0.02, "xanchor": "left", "font": {"size": 18, "color": "#1E242B"}},
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0.0,
+            "bgcolor": "rgba(255,255,255,0)",
+            "borderwidth": 0,
+            "font": {"size": 12, "color": "#334155"},
+        },
+        title={
+            "text": title_text,
+            "x": 0.01,
+            "xanchor": "left",
+            "font": {"size": 17, "color": "#0F172A"},
+        },
     )
-    fig.update_xaxes(title_text=xaxis_title, **axis_style)
-    fig.update_yaxes(title_text=yaxis_title, **axis_style)
+    fig.update_xaxes(
+        title_text=xaxis_title,
+        showline=True,
+        linecolor="#CBD5E1",
+        linewidth=1,
+        mirror=False,
+        showgrid=show_xgrid,
+        gridcolor="#F1F5F9",
+        gridwidth=1,
+        ticks="outside",
+        ticklen=4,
+        tickwidth=1,
+        tickcolor="#CBD5E1",
+        zeroline=False,
+        tickfont=common_tick_font,
+        title_font=common_title_font,
+    )
+    fig.update_yaxes(
+        title_text=yaxis_title,
+        showline=False,
+        mirror=False,
+        showgrid=show_ygrid,
+        gridcolor="#EDF2F7",
+        gridwidth=1,
+        ticks="",
+        zeroline=False,
+        tickfont=common_tick_font,
+        title_font=common_title_font,
+    )
+    return fig
+
+
+def add_shaded_band(
+    fig: Any,
+    x: Any,
+    y_low: Any,
+    y_high: Any,
+    *,
+    name: str = "",
+    color: str = COLOR_OPTIMAL,
+    opacity: float = 0.14,
+    row: int | None = None,
+    col: int | None = None,
+    showlegend: bool = False,
+) -> Any:
+    """在曲线外围叠加半透明置信带或近最优走廊，支持子图定位。"""
+    go = _require_plotly()
+    x_arr, y_lo = _paired_arrays(x, y_low, "置信带下界")
+    _, y_hi = _paired_arrays(x, y_high, "置信带上界")
+    x_poly = np.concatenate([x_arr, x_arr[::-1]])
+    y_poly = np.concatenate([y_hi, y_lo[::-1]])
+    trace = go.Scatter(
+        x=x_poly,
+        y=y_poly,
+        fill="toself",
+        fillcolor=_hex_to_rgba(color, opacity),
+        line={"width": 0},
+        mode="lines",
+        name=name,
+        hoverinfo="skip",
+        showlegend=showlegend,
+    )
+    if row is not None and col is not None:
+        fig.add_trace(trace, row=row, col=col)
+    else:
+        fig.add_trace(trace)
+    return fig
+
+
+def add_view_buttons(
+    fig: Any,
+    buttons: Sequence[dict[str, Any]],
+    *,
+    x: float = 1.0,
+    y: float = 1.14,
+    xanchor: str = "right",
+    yanchor: str = "top",
+) -> Any:
+    """为交互图添加顶部右侧轻量分段切换按钮栏。"""
+    _require_plotly()
+    if not buttons:
+        raise ValueError("buttons 不能为空")
+    normalized: list[dict[str, Any]] = []
+    for index, btn in enumerate(buttons):
+        if "label" not in btn or "args" not in btn:
+            raise ValueError(f"第 {index + 1} 个视角按钮缺少 label 或 args")
+        entry = {
+            "label": str(btn["label"]),
+            "method": str(btn.get("method") or "update"),
+            "args": list(btn["args"]),
+        }
+        normalized.append(entry)
+
+    existing = list(fig.layout.updatemenus) if getattr(fig.layout, "updatemenus", None) else []
+    existing.append(
+        {
+            "type": "buttons",
+            "direction": "right",
+            "active": 0,
+            "showactive": True,
+            "x": x,
+            "y": y,
+            "xanchor": xanchor,
+            "yanchor": yanchor,
+            "bgcolor": "#F8FAFC",
+            "bordercolor": "#CBD5E1",
+            "borderwidth": 1,
+            "pad": {"r": 6, "t": 2, "b": 2},
+            "font": {"family": "Inter, 'Segoe UI', Arial, sans-serif", "size": 11.5, "color": "#1E293B"},
+            "buttons": normalized,
+        }
+    )
+    fig.update_layout(updatemenus=existing)
     return fig
 
 
@@ -258,7 +398,7 @@ def build_psd_figure(
     *,
     title: str = "",
     xaxis_title: str = "Frequency (Hz)",
-    yaxis_title: str = "Phase noise (urad/sqrtHz)",
+    yaxis_title: str = "Phase noise (µrad/√Hz)",
     bins_per_decade: int = 200,
 ) -> Any:
     """构建双对数 PSD 图，每条频谱先按对数频率分箱保留峰值。"""
@@ -278,7 +418,9 @@ def build_psd_figure(
             )
         )
     fig = go.Figure(data=traces)
-    apply_scientific_layout(fig, title=title, xaxis_title=xaxis_title, yaxis_title=yaxis_title)
+    apply_scientific_layout(
+        fig, title=title, xaxis_title=xaxis_title, yaxis_title=yaxis_title, show_xgrid=True
+    )
     fig.update_xaxes(type="log")
     fig.update_yaxes(type="log")
     return fig
@@ -389,6 +531,8 @@ def save_interactive_plotly(
 __all__ = [
     "SCHEMA_VERSION",
     "WONG_PALETTE",
+    "add_shaded_band",
+    "add_view_buttons",
     "apply_scientific_layout",
     "build_phasor_figure",
     "build_psd_figure",

@@ -3,6 +3,8 @@
 from .interactive import (
     SCHEMA_VERSION,
     WONG_PALETTE,
+    add_shaded_band,
+    add_view_buttons,
     apply_scientific_layout,
     build_phasor_figure,
     build_psd_figure,
@@ -87,6 +89,8 @@ __all__ = [
     "viridis_gradient",
     "SCHEMA_VERSION",
     "WONG_PALETTE",
+    "add_shaded_band",
+    "add_view_buttons",
     "apply_scientific_layout",
     "build_phasor_figure",
     "build_psd_figure",

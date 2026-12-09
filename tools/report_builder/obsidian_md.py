@@ -537,6 +537,14 @@ class _ObsidianHTMLRenderer(mistune.HTMLRenderer):
             if isinstance(payload, dict)
             else (alt or json_path.stem)
         )
+        header_title = str(payload.get("title") or "").strip() if isinstance(payload, dict) else ""
+        header_subtitle = str(payload.get("subtitle") or "").strip() if isinstance(payload, dict) else ""
+        header_parts: list[str] = []
+        if header_title:
+            header_parts.append(f'<div class="chart-title">{html.escape(header_title)}</div>')
+        if header_subtitle:
+            header_parts.append(f'<p class="chart-subtitle">{html.escape(header_subtitle)}</p>')
+        header_html = f'<div class="chart-header">{"".join(header_parts)}</div>' if header_parts else ""
         self.charts.append(
             ChartRef(
                 chart_id=chart_id,
@@ -568,6 +576,7 @@ class _ObsidianHTMLRenderer(mistune.HTMLRenderer):
             f'<figure class="chart-card" data-chart-id="{chart_id}" '
             f'data-chart-engine="{detected_engine}" '
             f'data-has-static="{"true" if has_static else "false"}">'
+            f"{header_html}"
             f'<div class="chart-stage" id="{chart_id}"></div>'
             f"{static_html}"
             f'<script type="application/json" class="chart-payload" data-for="{chart_id}">{safe_json}</script>'

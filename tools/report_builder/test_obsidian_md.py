@@ -87,6 +87,9 @@ def test_wiki_links_callouts_highlights_and_paths(tmp_path: Path):
 
 def test_sidecar_auto_upgrade_and_direct_plotly_json(tmp_path: Path):
     png, sidecar = _write_png_and_sidecar(tmp_path, "y_opt", title="Optimal Y")
+    payload = json.loads(sidecar.read_text(encoding="utf-8"))
+    payload["subtitle"] = "结论副标题说明"
+    sidecar.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     direct_json = tmp_path / "direct_curve.plotly.json"
     direct_json.write_text(
         json.dumps({"data": [{"x": [0, 1], "y": [1, 2]}], "layout": {}}),
@@ -113,6 +116,9 @@ def test_sidecar_auto_upgrade_and_direct_plotly_json(tmp_path: Path):
     assert 'data-chart-id="chart-001"' in doc.html
     assert 'data-has-static="true"' in doc.html
     assert 'src="/served/y_opt.png"' in doc.html
+    assert '<div class="chart-header">' in doc.html
+    assert '<div class="chart-title">Optimal Y</div>' in doc.html
+    assert '<p class="chart-subtitle">结论副标题说明</p>' in doc.html
     assert "<figcaption>图 1：Sidecar 升级图注。</figcaption>" in doc.html
     assert 'data-chart-id="chart-002"' in doc.html
     assert 'data-has-static="false"' in doc.html

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -38,55 +39,39 @@ _FALLBACK_REPORT_CSS = """
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  color: var(--ink-dark, #1E242B);
-  background: #F6F8FB;
-  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-  line-height: 1.65;
-}
-.report-layout { display: flex; min-height: 100vh; }
-.report-sidebar {
-  width: 280px;
-  flex: 0 0 280px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  color: var(--ink-dark, #1F2937);
   background: #FFFFFF;
-  border-right: 1px solid var(--border-subtle, #DCE4EE);
-  padding: 20px 16px;
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  line-height: 1.75;
 }
-.sidebar-title { font-size: 16px; font-weight: 700; color: var(--accent-primary, #004C97); }
-.sidebar-meta { margin-top: 6px; font-size: 12px; color: #52606D; display: flex; gap: 10px; }
-.sidebar-actions { margin: 14px 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.toolbar-btn {
-  padding: 5px 10px; font-size: 12px; border: 1px solid #CBD5E1;
-  border-radius: 4px; background: #F8FAFC; cursor: pointer;
+.report-main { width: 100%; padding: 36px 0 72px; }
+.report-header { width: min(100% - 2.5rem, 47rem); margin: 0 auto 2rem; }
+.report-content {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(1.25rem, 1fr)
+    [wide-start] minmax(0, 10.5rem)
+    [prose-start] minmax(0, 47rem)
+    [prose-end] minmax(0, 10.5rem)
+    [wide-end] minmax(1.25rem, 1fr)
+    [full-end];
 }
-.toc-list { list-style: none; padding: 0; margin: 8px 0 0; }
-.toc-item a { display: block; padding: 4px 6px; color: #334E68; text-decoration: none; font-size: 13px; border-radius: 4px; }
-.toc-item a:hover { background: #EEF4FB; color: var(--accent-primary, #004C97); }
-.toc-level-3 { padding-left: 14px; font-size: 12px; }
-.report-main { flex: 1 1 auto; min-width: 0; padding: 28px 32px; }
-.report-article {
-  max-width: 1000px; margin: 0 auto; background: #FFFFFF;
-  padding: 32px 40px; border-radius: 8px; border: 1px solid var(--border-subtle, #DCE4EE);
-}
-.report-article h1, .report-article h2 { color: var(--accent-primary, #004C97); }
-.report-article table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
-.report-article th { border-top: 2px solid #1E242B; border-bottom: 1.5px solid #1E242B; padding: 8px; text-align: left; }
-.report-article td { border-bottom: 1px solid #DCE4EE; padding: 7px 8px; }
-details.callout { margin: 12px 0; border: 1px solid #D9E2EC; border-left: 4px solid var(--accent-primary, #004C97); border-radius: 4px; padding: 8px 12px; background: #F8FBFF; }
+.report-content > * { grid-column: prose; min-width: 0; }
+.report-content > figure.chart-card,
+.report-content > figure.static-figure,
+.report-content > .table-scroll,
+.report-content > table,
+.report-content > [data-block-kind="table"] { grid-column: wide; }
+.report-content table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+.report-content th { border-top: 2px solid #0F172A; border-bottom: 1px solid #0F172A; padding: 8px; text-align: left; }
+.report-content td { border-bottom: 1px solid #E2E8F0; padding: 7px 8px; }
+details.callout { margin: 14px 0; border: 1px solid #E2E8F0; border-left: 3px solid var(--accent-primary, #004C97); border-radius: 6px; padding: 10px 14px; background: #F8FAFC; }
 details.callout summary { cursor: pointer; font-weight: 600; color: var(--accent-primary, #004C97); }
-.chart-card, .static-figure { margin: 18px 0; border: 1px solid #DCE4EE; border-radius: 6px; padding: 10px 12px; background: #FFFFFF; }
-.chart-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
-.chart-badge { font-size: 11px; font-weight: 700; color: var(--accent-primary, #004C97); }
-.chart-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.chart-actions button { font-size: 12px; padding: 3px 8px; border: 1px solid #CBD5E1; border-radius: 4px; background: #F8FAFC; cursor: pointer; }
+.chart-card, .static-figure { margin: 24px 0; border: 0; padding: 0; background: transparent; }
 .chart-stage { width: 100%; min-height: 360px; }
 .static-figure img, .chart-static-view img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-figcaption { margin-top: 8px; font-size: 13px; color: #52606D; text-align: center; }
-@media (max-width: 900px) { .report-layout { flex-direction: column; } .report-sidebar { width: 100%; height: auto; position: static; } }
-@media print { .report-sidebar, .chart-toolbar { display: none !important; } .report-article { border: none; padding: 0; } }
+figcaption { margin-top: 8px; font-size: 13px; color: #64748B; text-align: left; }
+@media print { .chart-toolbar, .reading-progress { display: none !important; } }
 """.strip()
 
 _FALLBACK_CHART_RUNTIME_JS = """
@@ -311,6 +296,7 @@ def build_report(
     )
     need_plotly = any(c.engine == "plotly" for c in doc.charts)
     assets_ctx, asset_warnings = _load_runtime_assets(bundle=bundle, need_plotly=need_plotly)
+    has_leading_h1 = bool(re.search(r"<h1\b", doc.html[:400]))
 
     template = _jinja_env().get_template("report.html.j2")
     rendered = template.render(
@@ -320,6 +306,7 @@ def build_report(
         title=doc.title,
         author=str(doc.meta.get("author") or ""),
         date=str(doc.meta.get("date") or ""),
+        has_leading_h1=has_leading_h1,
         toc=doc.toc,
         content_html=doc.html,
         **assets_ctx,

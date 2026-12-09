@@ -66,10 +66,20 @@ def test_cli_build_report_bundle_and_draft_slides(tmp_path: Path):
 
     html_text = report_out.read_text(encoding="utf-8")
     assert "端到端测试周报" in html_text
+    assert '<aside class="report-sidebar"' not in html_text
+    assert 'class="chart-header"' in html_text
     assert "data:image/png;base64," in html_text
     assert 'data-chart-id="chart-001"' in html_text
     assert "Plotly" in html_text
     assert "data:font/woff2;base64," in html_text
+
+    # Markdown 开头已有 H1 时不重复渲染第二个 <h1>
+    leading_h1_md = tmp_path / "leading_h1.md"
+    leading_h1_md.write_text("# 唯一主标题\n\n正文段落。\n", encoding="utf-8")
+    leading_h1_html = tmp_path / "build" / "leading_h1.html"
+    assert cli.main(["build", str(leading_h1_md), "-o", str(leading_h1_html), "--mode", "report", "--bundle"]) == 0
+    leading_text = leading_h1_html.read_text(encoding="utf-8")
+    assert leading_text.count("<h1") == 1
 
     slides_md = tmp_path / "slides.md"
     rc_draft = cli.main(["draft-slides", str(main_md), "-o", str(slides_md)])

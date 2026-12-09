@@ -1,23 +1,23 @@
-/* USTC 蓝科研报告主题。配色与工作总结 TeX 约定保持一致。 */
+/* 现代杂志式科研阅读主题（纸白底色 + 克制双色重点）。 */
 :root {
   --accent-primary: #004C97;
   --accent-focus: #B5382A;
-  --ink-dark: #1E242B;
-  --ink-body: #303841;
-  --ink-muted: #68737F;
+  --ink-dark: #0F172A;
+  --ink-body: #1F2937;
+  --ink-muted: #64748B;
   --paper: #FFFFFF;
-  --paper-soft: #F5F8FC;
-  --line: #DCE3EB;
-  --line-strong: #B9C5D2;
-  --callout-info: #EAF2FA;
-  --callout-note: #F4F6F8;
-  --callout-warn: #FFF5E8;
-  --callout-danger: #FBEDEC;
-  --focus-ring: #8AB6DF;
-  --shadow-soft: 0 8px 28px rgba(30, 36, 43, 0.08);
-  --radius: 10px;
-  --font-sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+  --paper-soft: #F8FAFC;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --callout-info: #F3F8FD;
+  --callout-note: #F8FAFC;
+  --callout-warn: #FFFBEB;
+  --callout-danger: #FEF2F2;
+  --focus-ring: #93C5FD;
+  --shadow-soft: 0 2px 12px rgba(15, 23, 42, 0.04);
+  --radius: 8px;
+  --font-sans: "Inter", "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-serif: "Source Han Serif SC", "Noto Serif CJK SC", "Segoe UI", "Microsoft YaHei", Georgia, serif;
   --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
   color-scheme: light;
 }
@@ -28,17 +28,17 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 1.5rem;
-  background: var(--paper-soft);
+  scroll-padding-top: 2rem;
+  background: var(--paper);
 }
 
 body {
   margin: 0;
   color: var(--ink-body);
-  background: var(--paper-soft);
+  background: var(--paper);
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: 16.5px;
+  line-height: 1.82;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -50,28 +50,29 @@ h4,
 h5,
 h6 {
   color: var(--ink-dark);
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.32;
   overflow-wrap: anywhere;
 }
 
 h1 {
-  margin: 0 0 1.25rem;
-  font-size: clamp(2rem, 4vw, 2.8rem);
-  letter-spacing: -0.02em;
+  margin: 0 0 1.35rem;
+  font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+  letter-spacing: -0.025em;
 }
 
 h2 {
-  margin: 3rem 0 1rem;
-  padding-bottom: 0.45rem;
-  border-bottom: 2px solid var(--accent-primary);
-  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+  margin: 3.15rem 0 1.1rem;
+  padding-bottom: 0.48rem;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(1.38rem, 2.2vw, 1.72rem);
+  letter-spacing: -0.015em;
 }
 
 h3 {
-  margin: 2rem 0 0.75rem;
-  font-size: 1.2rem;
+  margin: 2.1rem 0 0.7rem;
+  font-size: 1.18rem;
 }
 
 p,
@@ -83,7 +84,7 @@ figure,
 table,
 pre {
   margin-top: 0;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.2rem;
 }
 
 p {
@@ -91,24 +92,36 @@ p {
   widows: 3;
 }
 
+ul,
+ol {
+  padding-left: 1.45rem;
+}
+
+li {
+  margin-bottom: 0.38rem;
+}
+
 a {
   color: var(--accent-primary);
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 76, 151, 0.35);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.2em;
 }
 
 a:hover {
   color: var(--accent-focus);
+  text-decoration-color: currentColor;
 }
 
 :focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 3px;
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 ::selection {
   color: var(--ink-dark);
-  background: #D8E8F7;
+  background: #DBEAFE;
 }
 
 .hi {
@@ -143,16 +156,9 @@ a:hover {
   display: none;
 }
 
-.brand-logo img,
-.brand-logo svg {
-  display: block;
-  max-width: 100%;
-  max-height: 2.5rem;
-}
-
 hr {
   height: 1px;
-  margin: 2.5rem 0;
+  margin: 2.75rem 0;
   border: 0;
   background: var(--line);
 }
@@ -163,21 +169,21 @@ small,
 }
 
 code {
-  padding: 0.12em 0.35em;
+  padding: 0.14em 0.38em;
   border-radius: 4px;
-  color: #23415F;
-  background: #EEF3F8;
+  color: #1E3A5F;
+  background: #F1F5F9;
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  font-size: 0.87em;
 }
 
 pre {
-  padding: 1rem 1.15rem;
+  padding: 1rem 1.2rem;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: #F7F9FB;
-  line-height: 1.6;
+  background: #F8FAFC;
+  line-height: 1.62;
 }
 
 pre code {
@@ -190,8 +196,8 @@ pre code {
 blockquote {
   margin-left: 0;
   margin-right: 0;
-  padding: 0.2rem 0 0.2rem 1rem;
-  border-left: 4px solid var(--accent-primary);
+  padding: 0.15rem 0 0.15rem 1.1rem;
+  border-left: 3px solid var(--line-strong);
   color: var(--ink-muted);
 }
 

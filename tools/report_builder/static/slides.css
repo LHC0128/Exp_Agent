@@ -227,6 +227,25 @@ body {
   width: 100%;
 }
 
+.slide .chart-header {
+  flex: 0 0 auto;
+  margin: 0 0 4px;
+}
+
+.slide .chart-title {
+  font-size: 0.86em;
+  font-weight: 700;
+  color: var(--ink-dark);
+  line-height: 1.25;
+}
+
+.slide .chart-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.72em;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
 .slide .static-figure img,
 .slide .chart-static-view img {
   max-width: 100%;
