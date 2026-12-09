@@ -129,12 +129,13 @@ def test_result_figures_write_png_pdf_and_chart_sidecars(rig):
         assert (results / name).stat().st_size > 0, name
         assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
     # 频响网格每个 Z 偏置一个面板，按交互模板两个面板上限只保存静态图。
-    assert not (results / ("frequency_response_fits.png" + run_format.CHART_SUFFIX)).exists()
+    assert not (results / ("frequency_response_fits" + run_format.CHART_SUFFIX)).exists()
     for name in ("z_frequency_calibration.png", "z_frequency_residuals.png"):
-        chart_path = results / (name + run_format.CHART_SUFFIX)
+        stem = name.removesuffix(".png")
+        chart_path = results / (stem + run_format.CHART_SUFFIX)
         assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
         chart = json.loads(chart_path.read_text(encoding="utf-8"))
-        assert chart["schema_version"] == 1 and chart["chart_id"] == name and chart["static_name"] == name
+        assert chart["schema_version"] == 1 and chart["chart_id"] == stem and chart["static_name"] == name
         assert chart["title"] and chart["option"]["series"]
 
 

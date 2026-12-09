@@ -59,13 +59,13 @@ ACQUISITION = (
           quality_gates=("正常、取消与异常路径均断开 TEC 与其余设备；未连接时不宣称输出已恢复",)),
 )
 
-# B04 的每张结果图同时写 PNG/PDF；单面板图另有同名交互数据，多面板频响网格只写静态图。
+# B04 的每张结果图同时写 PNG/PDF；单面板图另有 <stem>.chart.json 交互数据，多面板频响网格只写静态图。
 RESULT_PLOTS = ("frequency_response_fits.png", "coil_constant_calibration.png",
                 "coil_voltage_response.png", "coil_constant_residuals.png", "dc_iv_check.png")
 INTERACTIVE_PLOTS = ("coil_constant_calibration.png", "coil_voltage_response.png",
                      "coil_constant_residuals.png", "dc_iv_check.png")
 RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
-                       *(name + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
+                       *(name.removesuffix(".png") + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
 
 ANALYSIS = (
     Stage("B01", "配置与原始数据资格", "独立分析", (), (),

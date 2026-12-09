@@ -135,13 +135,14 @@ def test_analysis_writes_png_pdf_and_chart_sidecars(tmp_path):
         assert (results / name).stat().st_size > 0, name
         assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
     # 频响网格每个电流点一个面板，按交互模板两个面板上限只保存静态图。
-    assert not (results / ("frequency_response_fits.png" + run_format.CHART_SUFFIX)).exists()
+    assert not (results / ("frequency_response_fits" + run_format.CHART_SUFFIX)).exists()
     for name in ("coil_constant_calibration.png", "coil_voltage_response.png",
                  "coil_constant_residuals.png", "dc_iv_check.png"):
-        chart_path = results / (name + run_format.CHART_SUFFIX)
+        stem = name.removesuffix(".png")
+        chart_path = results / (stem + run_format.CHART_SUFFIX)
         assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
         chart = json.loads(chart_path.read_text(encoding="utf-8"))
-        assert chart["schema_version"] == 1 and chart["chart_id"] == name and chart["static_name"] == name
+        assert chart["schema_version"] == 1 and chart["chart_id"] == stem and chart["static_name"] == name
         assert chart["title"] and chart["option"]["series"]
 
 

@@ -29,11 +29,11 @@ ACQUISITION = (
     Stage("A09", "本轮安全收尾与封存", "结束", ("A08",)),
     Stage(FINISH_ID, "安全结束会话", "结束", ()),
 )
-# B04 的每张结果图同时写 PNG/PDF；单面板标定图另有同名交互数据，多面板频响网格只写静态图。
+# B04 的每张结果图同时写 PNG/PDF；单面板标定图另有 <stem>.chart.json 交互数据，多面板频响网格只写静态图。
 RESULT_PLOTS = ("frequency_response_fits.png", "z_frequency_calibration.png", "z_frequency_residuals.png")
 INTERACTIVE_PLOTS = ("z_frequency_calibration.png", "z_frequency_residuals.png")
 RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
-                       *(name + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
+                       *(name.removesuffix(".png") + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
 
 ANALYSIS = (
     Stage("B01", "配置与原始频扫资格", "独立分析", (), quality_gates=("实验身份、原始格式、索引路径和 R 频扫字段有效",)),

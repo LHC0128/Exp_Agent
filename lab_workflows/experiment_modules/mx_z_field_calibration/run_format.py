@@ -2,7 +2,7 @@
 EXPERIMENT_ID = "mx-z-field-calibration"
 DATA_TYPE = "Mx_Z_Field_Calibration"
 RAW_FORMAT_VERSION = 1
-# 每张结果图成对写 PNG/PDF，并输出同名 ECharts 交互数据（历史页只读 results/ 顶层 .chart.json）。
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
