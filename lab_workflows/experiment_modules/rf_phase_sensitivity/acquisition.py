@@ -15,8 +15,17 @@ from ...steps.coil_drive_chain import SafetyAbort, sleep
 from ..z_chain_common import rf_phase, signal_fit
 from . import preparation, run_format
 
+class Carrier(rf_phase.Carrier):
+    """灵敏度实验固定高包络扫描的输出量程，避免 Y 偏置扫描跨 1 V/10 V 挡位。"""
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        peak = max(abs(value) for value in ctx.params.y_output_envelope(pm_enabled=True))
+        if peak > 0.9:
+            self.output_range_v = 10.0
+
+
 # 兼容入口：测试、准备步骤与现场脚本继续按旧路径引用这些名字。
-Carrier = rf_phase.Carrier
 lockin_readback = rf_phase.lockin_readback
 local_offsets = rf_phase.local_offsets
 _xy = rf_phase._xy

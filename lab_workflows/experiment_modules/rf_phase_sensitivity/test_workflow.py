@@ -516,6 +516,15 @@ def test_editable_y_rf_vpp_and_xy_biases(rig):
     _assert_parked(rig)
 
 
+def test_high_rf_scan_uses_fixed_10v_output_range(rig):
+    rig.p = replace(rig.p, y_rf_vpp=1.5, y_bias_v=0.18)
+    Workflow.run(rig.p, project_root=ROOT)
+    dev = rig.lockin.device_id
+    range_writes = [e[2] for e in rig.events if e[:2] == ("mfli", f"/{dev}/sigouts/0/range")]
+    assert range_writes and all(value == pytest.approx(10.0) for value in range_writes)
+    _assert_parked(rig)
+
+
 def test_z_readback_mismatch_keeps_output_off(rig, monkeypatch):
     monkeypatch.setattr(rig.z, "get_arb_points", lambda **kw: 2, raising=False)
     with pytest.raises(SafetyAbort, match="Z 双脉冲写入回读不符"):
