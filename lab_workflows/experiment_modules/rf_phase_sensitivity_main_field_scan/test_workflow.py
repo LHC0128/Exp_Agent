@@ -242,6 +242,8 @@ def rig(monkeypatch, tmp_path):
     monkeypatch.setattr(point_preparation, "clocks", lambda ctx: {"fake": "EXT"})
     monkeypatch.setattr(point_preparation, "sleep", lambda s: events.append(("wait", s)))
     monkeypatch.setattr(acquisition, "sleep", lambda s: events.append(("wait", s)))
+    # 单点采集步骤（帧前稳定、温控开关延迟）的等待也只记录不真睡；单独标签，不混入换点等待计数。
+    monkeypatch.setattr(point_acquisition, "sleep", lambda s: events.append(("point_wait", s)))
     monkeypatch.setattr(point_acquisition, "_STATIC_GRID_DEG", tuple(range(0, 360, 45)))
     monkeypatch.setenv(PROGRESS_PROTOCOL_ENV, "jsonl")
     p = replace(RfPhaseSensitivityMainFieldScanParams(), main_field_currents_ma=SCAN_CURRENTS,
