@@ -58,15 +58,25 @@ def _line_style(line):
 
 
 def _decimate(x_values, y_values, *, log_x: bool):
-    """超过上限时抽稀；对数频谱按频段保留峰值，其它曲线用 LTTB。"""
+    """超过上限时抽稀；对数频谱按频段保留峰值，其它曲线用 LTTB。
+
+    真实频谱常含无效频点（NaN/Inf）：点数不多时原样保留，由 ``_points`` 转成 null 形成断点；
+    需要抽稀时只在有效点上分箱，避免把无效值带进分箱边界。
+    """
     from .interactive import downsample_log_spectrum, downsample_lttb
 
+    valid = np.isfinite(x_values) & np.isfinite(y_values)
     if x_values.size <= MAX_POINTS_PER_SERIES:
         return x_values, y_values
-    if log_x and x_values.size and np.all(x_values > 0):
-        return downsample_log_spectrum(x_values, y_values, bins_per_decade=SPECTRUM_BINS_PER_DECADE,
+    if not np.any(valid):
+        return x_values[:MAX_POINTS_PER_SERIES], y_values[:MAX_POINTS_PER_SERIES]
+    if np.count_nonzero(valid) <= MAX_POINTS_PER_SERIES:
+        return x_values, y_values
+    x_valid, y_valid = x_values[valid], y_values[valid]
+    if log_x and np.all(x_valid > 0):
+        return downsample_log_spectrum(x_valid, y_valid, bins_per_decade=SPECTRUM_BINS_PER_DECADE,
                                        keep_peaks=True)
-    return downsample_lttb(x_values, y_values, MAX_POINTS_PER_SERIES)
+    return downsample_lttb(x_valid, y_valid, MAX_POINTS_PER_SERIES)
 
 
 def _axis(ax: Axes, *, y: bool):

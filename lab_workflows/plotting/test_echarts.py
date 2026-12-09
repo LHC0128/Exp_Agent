@@ -100,6 +100,24 @@ def test_long_log_spectrum_is_binned_with_peak_preserved():
     assert option["title"]["subtext"] == "曲线抽稀并保留峰值；完整曲线见 PNG/PDF"
 
 
+def test_spectrum_with_invalid_points_is_decimated_without_error():
+    figure = Figure()
+    ax = figure.subplots()
+    frequency = np.logspace(0.0, 4.0, 107139)
+    amplitude = np.full_like(frequency, 1e-6)
+    amplitude[:1000] = np.nan
+    amplitude[50000] = 3e-2
+    ax.loglog(frequency, amplitude, label="asd")
+    ax.set_xlabel("Frequency (Hz)")
+    ax.set_ylabel("ASD")
+
+    option = figure_option(figure, "Spectrum")
+    data = option["series"][0]["data"]
+    assert 0 < len(data) < 5000
+    assert max(point[1] for point in data if point[1] is not None) == pytest.approx(3e-2)
+    assert all(point[1] is not None for point in data)
+
+
 def test_short_line_is_not_decimated():
     figure = Figure()
     ax = figure.subplots()
