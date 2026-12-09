@@ -13,6 +13,12 @@ from .interactive import (
     downsample_lttb,
     save_interactive_plotly,
 )
+from .echarts import (
+    CHART_SCHEMA_VERSION,
+    MAX_POINTS_PER_SERIES,
+    figure_option,
+    write_figure_chart,
+)
 from .poster_style import (
     COLOR_BROWN,
     COLOR_CYAN,
@@ -98,4 +104,8 @@ __all__ = [
     "downsample_log_spectrum",
     "downsample_lttb",
     "save_interactive_plotly",
+    "CHART_SCHEMA_VERSION",
+    "MAX_POINTS_PER_SERIES",
+    "figure_option",
+    "write_figure_chart",
 ]

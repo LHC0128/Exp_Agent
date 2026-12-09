@@ -1,7 +1,10 @@
-"""把已绘制的 Matplotlib 结果图导出为历史页 ECharts 配置。
+"""把已绘制的 Matplotlib 图导出为历史页 ECharts 配置（Schema v1）。
 
 交互图直接读取同一 Figure 的坐标轴、线段、散点、误差线与分析频段，不重新计算实验量，
 也不引入 Plotly 或浏览器运行时依赖。JSON 只包含数据与 ECharts 选项，不作为 HTML 执行。
+
+频谱类曲线上万点时按对数频段分箱并保留每箱峰值，普通曲线用 LTTB 抽稀；
+两种抽稀都不改变 PNG/PDF，完整数据以静态图为准，抽稀信息写进图面副标题。
 """
 from __future__ import annotations
 
@@ -16,7 +19,11 @@ from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 from matplotlib.patches import Polygon, Rectangle
 
-SCHEMA_VERSION = 1
+CHART_SCHEMA_VERSION = 1
+# 单条曲线进入交互图的上限；超出时抽稀并保留峰值，避免 JSON 超过历史接口的 2 MiB 上限。
+MAX_POINTS_PER_SERIES = 4000
+SPECTRUM_BINS_PER_DECADE = 200
+_DOWNSAMPLE_NOTE = "曲线抽稀并保留峰值；完整曲线见 PNG/PDF"
 
 
 def _finite(value):
@@ -48,6 +55,18 @@ def _line_style(line):
     if linestyle in (None, "None", "none", ""):
         style["opacity"] = 0
     return style
+
+
+def _decimate(x_values, y_values, *, log_x: bool):
+    """超过上限时抽稀；对数频谱按频段保留峰值，其它曲线用 LTTB。"""
+    from .interactive import downsample_log_spectrum, downsample_lttb
+
+    if x_values.size <= MAX_POINTS_PER_SERIES:
+        return x_values, y_values
+    if log_x and x_values.size and np.all(x_values > 0):
+        return downsample_log_spectrum(x_values, y_values, bins_per_decade=SPECTRUM_BINS_PER_DECADE,
+                                       keep_peaks=True)
+    return downsample_lttb(x_values, y_values, MAX_POINTS_PER_SERIES)
 
 
 def _axis(ax: Axes, *, y: bool):
@@ -120,14 +139,19 @@ def figure_option(figure: Figure, title: str):
              for index in range(len(groups))]
     series = []
     visual_maps = []
+    decimated = False
     y_index = 0
     for index, group in enumerate(groups):
         for ax in group:
             axis_series_start = len(series)
+            log_x = ax.xaxis.get_scale() == "log"
             for line in ax.lines:
                 x_values, y_values = _reference_values(line, ax)
                 if x_values.ndim != 1 or y_values.ndim != 1 or not x_values.size:
                     continue
+                original = x_values.size
+                x_values, y_values = _decimate(x_values, y_values, log_x=log_x)
+                decimated = decimated or x_values.size != original
                 marker = line.get_marker()
                 series.append({"id": f"ax{index}-line{len(series)}", "name": _label(line, f"axis {index + 1}"),
                                "type": "line", "xAxisIndex": index, "yAxisIndex": y_index,
@@ -179,10 +203,13 @@ def figure_option(figure: Figure, title: str):
                 if target is not None:
                     target["markArea"] = {"silent": True, "itemStyle": {"color": "#999999", "opacity": 0.12}, "data": areas}
             y_index += 1
+    title_option = {"text": title, "left": "center", "top": 8, "textStyle": {"fontSize": 14}}
+    if decimated:
+        title_option["subtext"] = _DOWNSAMPLE_NOTE
     return {
         "animation": False,
         "color": ["#1f77b4", "#d55e00", "#009e73", "#cc3311", "#9467bd"],
-        "title": {"text": title, "left": "center", "top": 8, "textStyle": {"fontSize": 14}},
+        "title": title_option,
         "legend": {"type": "scroll", "top": 34, "left": 10, "right": 10},
         "tooltip": {"trigger": "item", "confine": True},
         "grid": grids,
@@ -197,7 +224,7 @@ def figure_option(figure: Figure, title: str):
 
 def write_figure_chart(figure: Figure, path: Path, *, title: str, static_name: str) -> dict:
     """写一份 Schema v1 交互图；调用方负责关闭 Figure。"""
-    payload = {"schema_version": SCHEMA_VERSION, "chart_id": path.name.removesuffix(".chart.json"),
+    payload = {"schema_version": CHART_SCHEMA_VERSION, "chart_id": path.name.removesuffix(".chart.json"),
                "title": title, "static_name": static_name, "option": figure_option(figure, title)}
     path.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
     return json.loads(path.read_text(encoding="utf-8"))

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from matplotlib.figure import Figure
 
-from .chart_exports import figure_option, write_figure_chart
+from .echarts import figure_option, write_figure_chart
 
 
 def test_figure_chart_preserves_axes_series_and_finite_json(tmp_path):
@@ -62,7 +62,6 @@ def test_figure_chart_keeps_twin_axis_and_skips_colorbar():
     assert option["visualMap"][0]["dimension"] == 2
 
 
-
 def test_figure_chart_preserves_discrete_points_error_bars_and_bands():
     figure = Figure()
     ax = figure.subplots()
@@ -82,6 +81,35 @@ def test_figure_chart_preserves_discrete_points_error_bars_and_bands():
     assert not any(item["type"] == "scatter" for item in option["series"])
     assert measurement["markArea"]["data"][0][0]["xAxis"] == pytest.approx(0.8)
     assert option["xAxis"][0]["min"] == 0.5 and option["xAxis"][0]["max"] == 2.5
+
+
+def test_long_log_spectrum_is_binned_with_peak_preserved():
+    figure = Figure()
+    ax = figure.subplots()
+    frequency = np.logspace(0.0, 4.0, 107139)
+    amplitude = np.full_like(frequency, 1e-6)
+    amplitude[50000] = 3e-2
+    ax.loglog(frequency, amplitude, label="asd")
+    ax.set_xlabel("Frequency (Hz)")
+    ax.set_ylabel("ASD (urad/sqrt(Hz))")
+
+    option = figure_option(figure, "Spectrum")
+    data = np.asarray(option["series"][0]["data"], dtype=float)
+    assert data.shape[0] < 5000
+    assert data[:, 1].max() == pytest.approx(3e-2)
+    assert option["title"]["subtext"] == "曲线抽稀并保留峰值；完整曲线见 PNG/PDF"
+
+
+def test_short_line_is_not_decimated():
+    figure = Figure()
+    ax = figure.subplots()
+    ax.plot([1.0, 2.0, 3.0], [4.0, 5.0, 6.0], label="short")
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+
+    option = figure_option(figure, "Short")
+    assert option["series"][0]["data"] == [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]]
+    assert "subtext" not in option["title"]
 
 
 def test_figure_chart_rejects_empty_axes():
