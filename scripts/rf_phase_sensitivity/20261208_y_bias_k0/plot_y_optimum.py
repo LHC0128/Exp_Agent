@@ -99,10 +99,23 @@ def main() -> None:
     ax.semilogx(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
     ax.set_yscale("log")
     ax.set_xscale("log")
-    ax.set_xticks([10, 50, 150, 300, 600, 1000, 2000, 3000],
-                  ["10", "50", "150", "300", "600", "1000", "2000", "3000"])
+    ax.set_xlim(8, amplitude.max() * 1.12)
+    ax.set_xticks([10, 50, 150, 300, 600, 1000, 3000],
+                  ["10", "50", "150", "300", "600", "1000", "3000"])
     for x, y in zip(amplitude, floor):
-        ax.annotate(f"{y:g}", (x, y), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9)
+        if x == 1500:
+            xytext, ha = (-8, 8), "right"
+        elif x == 2000:
+            xytext, ha = (0, -14), "center"
+        elif x >= 3000:
+            xytext, ha = (8, 8), "left"
+        else:
+            xytext, ha = (0, 8), "center"
+        ax.annotate(f"{y:g}", (x, y), xytext=xytext, textcoords="offset points", ha=ha, fontsize=9)
+    reference = floor[0] * amplitude[0] / fit_amplitude
+    ax.plot(fit_amplitude, reference, "--", color="#777777", lw=1.5,
+            label="slope = -1 reference")
+    ax.legend(fontsize=8, loc="upper right")
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Minimum phase floor (urad/sqrtHz)",
            title="Sensitivity at the selected Y")
     ax.grid(alpha=0.25, which="both")
