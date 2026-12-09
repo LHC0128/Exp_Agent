@@ -126,8 +126,8 @@ def test_save_figure_chart_writes_pair_and_named_chart(tmp_path):
     assert path == tmp_path / "result.png"
     assert (tmp_path / "result.png").read_bytes()[:4] == b"\x89PNG"
     assert (tmp_path / "result.pdf").read_bytes()[:4] == b"%PDF"
-    chart = json.loads((tmp_path / "result.png.chart.json").read_text(encoding="utf-8"))
-    assert chart["static_name"] == "result.png" and chart["chart_id"] == "result.png"
+    chart = json.loads((tmp_path / "result.chart.json").read_text(encoding="utf-8"))
+    assert chart["static_name"] == "result.png" and chart["chart_id"] == "result"
 
 
 def test_save_figure_chart_can_skip_interactive_payload(tmp_path):
@@ -142,7 +142,7 @@ def test_save_figure_chart_can_skip_interactive_payload(tmp_path):
     save_figure_chart(figure, tmp_path / "panel.png", title="Panel", interactive=False)
 
     assert (tmp_path / "panel.png").is_file() and (tmp_path / "panel.pdf").is_file()
-    assert not (tmp_path / "panel.png.chart.json").exists()
+    assert not (tmp_path / "panel.chart.json").exists()
 
 
 def test_figure_chart_rejects_empty_axes():
