@@ -222,6 +222,20 @@ def figure_option(figure: Figure, title: str):
     }
 
 
+def save_figure_chart(figure: Figure, path: Path, *, title: str) -> Path:
+    """先写同名交互数据，再按成对 PNG/PDF 保存静态图并关闭 Figure。
+
+    ``path`` 的扩展名决定静态图格式，交互数据写成 ``<文件名>.chart.json``；
+    因此先落交互数据再关闭图像，避免取不到曲线。
+    """
+    from .poster_style import save_figure
+
+    target = Path(path)
+    write_figure_chart(figure, target.with_name(target.name + ".chart.json"), title=title,
+                       static_name=target.name)
+    return save_figure(figure, target)
+
+
 def write_figure_chart(figure: Figure, path: Path, *, title: str, static_name: str) -> dict:
     """写一份 Schema v1 交互图；调用方负责关闭 Figure。"""
     payload = {"schema_version": CHART_SCHEMA_VERSION, "chart_id": path.name.removesuffix(".chart.json"),

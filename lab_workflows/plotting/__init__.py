@@ -17,6 +17,7 @@ from .echarts import (
     CHART_SCHEMA_VERSION,
     MAX_POINTS_PER_SERIES,
     figure_option,
+    save_figure_chart,
     write_figure_chart,
 )
 from .poster_style import (
@@ -107,5 +108,6 @@ __all__ = [
     "CHART_SCHEMA_VERSION",
     "MAX_POINTS_PER_SERIES",
     "figure_option",
+    "save_figure_chart",
     "write_figure_chart",
 ]

@@ -112,6 +112,24 @@ def test_short_line_is_not_decimated():
     assert "subtext" not in option["title"]
 
 
+def test_save_figure_chart_writes_pair_and_named_chart(tmp_path):
+    from .echarts import save_figure_chart
+
+    figure = Figure()
+    ax = figure.subplots()
+    ax.plot([1.0, 2.0], [3.0, 4.0], label="line")
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+
+    path = save_figure_chart(figure, tmp_path / "result.png", title="Result")
+
+    assert path == tmp_path / "result.png"
+    assert (tmp_path / "result.png").read_bytes()[:4] == b"\x89PNG"
+    assert (tmp_path / "result.pdf").read_bytes()[:4] == b"%PDF"
+    chart = json.loads((tmp_path / "result.png.chart.json").read_text(encoding="utf-8"))
+    assert chart["static_name"] == "result.png" and chart["chart_id"] == "result.png"
+
+
 def test_figure_chart_rejects_empty_axes():
     figure = Figure()
     figure.subplots()
