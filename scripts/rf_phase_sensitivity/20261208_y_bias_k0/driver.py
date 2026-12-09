@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -47,7 +48,7 @@ def run_point(vpp_mv: int, x_mv: int, y_mv: int, stage: str, timeout_s: int) -> 
     args = [str(PYTHON), str(LAB_CLIENT), "run", "--allow", EXPERIMENT,
             "--allow-param", "X_BIAS_V=-0.02:0.02",
             "--allow-param", f"Y_BIAS_V={y_mv / 1000:.6g}:{y_mv / 1000:.6g}",
-            "--allow-param", "Y_RF_VPP=0.005:1.2",
+            "--allow-param", "Y_RF_VPP=0.005:4.0",
             "--allow-param", f"RUN_TAG={tag}",
             "--allow-param", "PM_FREQUENCIES_HZ=1:10000",
             "--allow-param", "PM_TONE_DURATION_S=0.5:12",
@@ -99,7 +100,10 @@ def ok(record: dict) -> bool:
     return (record.get("exit_code") == 0 and record.get("run_status") == "completed"
             and record.get("safety_completed") is True and not record.get("safety_errors")
             and record.get("analysis_exit_code") == 0
-            and isinstance((record.get("metrics") or {}).get("k0_mv_per_rad"), (int, float)))
+            and isinstance((record.get("metrics") or {}).get("k0_mv_per_rad"), (int, float))
+            and math.isfinite(record["metrics"]["k0_mv_per_rad"])
+            and isinstance((record.get("metrics") or {}).get("floor_urad"), (int, float))
+            and math.isfinite(record["metrics"]["floor_urad"]))
 
 
 def main() -> int:

@@ -516,6 +516,31 @@ def test_editable_y_rf_vpp_and_xy_biases(rig):
     _assert_parked(rig)
 
 
+def test_high_rf_scan_uses_fixed_10v_output_range(rig):
+    rig.p = replace(rig.p, y_rf_vpp=1.5, y_bias_v=0.18)
+    Workflow.run(rig.p, project_root=ROOT)
+    dev = rig.lockin.device_id
+    range_writes = [e[2] for e in rig.events if e[:2] == ("mfli", f"/{dev}/sigouts/0/range")]
+    assert range_writes and all(value == pytest.approx(10.0) for value in range_writes)
+    _assert_parked(rig)
+
+
+def test_10v_offset_readback_allows_range_quantization(rig, monkeypatch):
+    """复现 0.190 V 写入在 10 V 挡位回读为 0.1901245 V，不应误判安全失败。"""
+    original_get_double = rig.lockin.get_double
+
+    def quantized_get_double(path):
+        value = original_get_double(path)
+        if path.endswith("/sigouts/0/offset") and math.isclose(value, 0.19, abs_tol=1e-12):
+            return 0.19012451171875
+        return value
+
+    monkeypatch.setattr(rig.lockin, "get_double", quantized_get_double)
+    rig.p = replace(rig.p, y_rf_vpp=1.5, y_bias_v=0.19)
+    Workflow.run(rig.p, project_root=ROOT)
+    _assert_parked(rig)
+
+
 def test_z_readback_mismatch_keeps_output_off(rig, monkeypatch):
     monkeypatch.setattr(rig.z, "get_arb_points", lambda **kw: 2, raising=False)
     with pytest.raises(SafetyAbort, match="Z 双脉冲写入回读不符"):

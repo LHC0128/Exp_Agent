@@ -1,0 +1,17 @@
+{
+  "description": "4000 mVpp 谷底快速扩展：Y=660–800 mV 步长 20 mV。",
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [10, 103, 203],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 660, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 680, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 700, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 720, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 740, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 760, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 780, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 800, "stage": "linear_check_4v"}
+  ]
+}

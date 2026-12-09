@@ -1,0 +1,20 @@
+{
+  "description": "4000 mVpp 高幅度验证：X=0，Y=460–560 mV 步长 10 mV；更新线性预测约 444 mV，预留高偏置偏离。",
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [10, 103, 203],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 460, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 470, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 480, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 490, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 500, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 510, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 520, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 530, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 540, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 550, "stage": "linear_check_4v"},
+    {"vpp_mv": 4000, "x_mv": 0, "y_mv": 560, "stage": "linear_check_4v"}
+  ]
+}
