@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
 import numpy as np
 from ...plotting import (COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE,
-    format_axis, new_figure, save_figure, set_plot_style, style_legend)
+    format_axis, new_figure, save_figure_chart, set_plot_style, style_legend)
 from ..mx_y_rf_sensitivity.analysis_core import lorentzian_response
 
 def _plot_frequency_responses(
@@ -53,7 +53,9 @@ def _plot_frequency_responses(
     for axis in axes.flat[len(curves) :]:
         axis.set_visible(False)
     filename = "frequency_response_fits.png"
-    save_figure(fig, results_dir / filename)
+    # 多面板网格（每主场电流一个面板）按模板的两个面板上限只保存静态图。
+    save_figure_chart(fig, results_dir / filename, title="Per-current Y RF frequency responses and fits",
+                      interactive=False)
     return filename
 
 
@@ -128,7 +130,10 @@ def _plot_calibration(
     )
     secondary.set_ylabel("Magnetic field (µT)")
     calibration_name = "main_field_frequency_calibration.png"
-    save_figure(fig, results_dir / calibration_name)
+    # 曲线全部无法拟合并被剔除时图中没有可导出的数据轴，只保存诊断 PNG/PDF。
+    calibration_interactive = bool(np.any(accepted) or np.any(~accepted & np.isfinite(center_all)))
+    save_figure_chart(fig, results_dir / calibration_name, title="Main field current vs resonance center calibration",
+                      interactive=calibration_interactive)
 
     fig, axis = new_figure()
     if linear["success"] and np.any(accepted):
@@ -146,5 +151,6 @@ def _plot_calibration(
         ylabel="Linear-fit residual (Hz)",
     )
     residual_name = "main_field_frequency_residuals.png"
-    save_figure(fig, results_dir / residual_name)
+    save_figure_chart(fig, results_dir / residual_name, title="Main field linear-fit residuals",
+                      interactive=bool(linear["success"] and np.any(accepted)))
     return calibration_name, residual_name

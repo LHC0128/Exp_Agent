@@ -2,6 +2,8 @@
 from dataclasses import asdict
 from lab_workflows.workflow_stages import Stage, initial_states
 
+from .run_format import CHART_SUFFIX
+
 
 FINISH_ID = "A10"
 ANALYSIS_KEYS = ("GYROMAGNETIC_RATIO_HZ_PER_NT", "LINEAR_R_SQUARED_MIN")
@@ -28,6 +30,13 @@ ACQUISITION = (
     Stage("A09", "恢复 GS200 与本轮安全收尾", "结束", ("A08",)),
     Stage(FINISH_ID, "安全结束会话", "结束", ()),
 )
+# B04 的每张结果图同时写 PNG/PDF；单面板标定图另有 <stem>.chart.json 交互数据，多面板频响网格只写静态图。
+RESULT_PLOTS = ("frequency_response_fits.png", "main_field_frequency_calibration.png",
+                "main_field_frequency_residuals.png")
+INTERACTIVE_PLOTS = ("main_field_frequency_calibration.png", "main_field_frequency_residuals.png")
+RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
+                       *(name.removesuffix(".png") + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
+
 ANALYSIS = (
     Stage("B01", "配置与原始频扫资格", "独立分析", (), quality_gates=("实验身份、原始格式、索引路径和 R 频扫字段有效",)),
     Stage("B02", "逐电流 Lorentzian 共振中心", "独立分析", ("B01",), artifacts=("curve_fits.json",)),
@@ -35,8 +44,7 @@ ANALYSIS = (
           ("calibration_evaluation.json",),
           quality_gates=("记录有效 Lorentzian 中心与 LINEAR_R_SQUARED_MIN 判据；不合格保留掩码、NaN 和原因，仍可导出诊断",)),
     Stage("B04", "标定报告与结果图", "独立分析", ("B03",), artifacts=(
-        "analysis.yaml", "analysis.json", "calibration_results.npz", "frequency_response_fits.png",
-        "main_field_frequency_calibration.png", "main_field_frequency_residuals.png")),
+        "analysis.yaml", "analysis.json", "calibration_results.npz", *RESULT_FIGURE_FILES)),
 )
 
 

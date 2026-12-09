@@ -138,9 +138,13 @@ data/Coil_Constant_Calibration/MMDD_HHMM_tag/
   results/
     curve_fits.json、calibration_evaluation.json、calibration_results.npz
     analysis.yaml、analysis.json
-    frequency_response_fits.png、coil_constant_calibration.png、coil_voltage_response.png
-    coil_constant_residuals.png、dc_iv_check.png
+    frequency_response_fits.png|.pdf、coil_constant_calibration.png|.pdf、coil_voltage_response.png|.pdf
+    coil_constant_residuals.png|.pdf、dc_iv_check.png|.pdf
+    coil_constant_calibration.chart.json、coil_voltage_response.chart.json
+    coil_constant_residuals.chart.json、dc_iv_check.chart.json
 ```
+
+每张结果图成对保存 PNG/PDF；单面板图的 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示。多面板频响网格为每个电流点保留一个面板，超出交互模板两个面板上限，只写 PNG/PDF。旧运行没有 `.chart.json` 时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 采集与离线分析入口分别为 `experiments/Coil_Constant_Calibration.py` 和 `experiments/Coil_Constant_Calibration_plot.py`。分析只接收明确运行目录，不改写 `raw/`；`LINEAR_R_SQUARED_MIN`、`GYROMAGNETIC_RATIO_HZ_PER_NT`、`MIN_ACCEPTED_POINTS`、`MIN_BRANCH_POINTS`、`BRANCH_SLOPE_TOLERANCE`、`NEAR_ZERO_FIT_FLOOR_HZ` 可按目录覆盖。分析完成与质量通过分开记录：`success=false` 时仍导出诊断图与排除原因。
 

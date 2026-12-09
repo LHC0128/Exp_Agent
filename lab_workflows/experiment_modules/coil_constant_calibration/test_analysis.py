@@ -124,6 +124,28 @@ def test_recovers_known_constant_and_crossing(tmp_path):
         assert (directory / "results" / name).is_file(), name
 
 
+def test_analysis_writes_png_pdf_and_chart_sidecars(tmp_path):
+    """单面板结果图同时写 PNG、PDF 与同名交互数据；多面板频响网格只写静态图。"""
+    directory = make_run(tmp_path)
+    analysis.analyze(directory)
+    results = directory / "results"
+    plot_names = ("frequency_response_fits.png", "coil_constant_calibration.png",
+                  "coil_voltage_response.png", "coil_constant_residuals.png", "dc_iv_check.png")
+    for name in plot_names:
+        assert (results / name).stat().st_size > 0, name
+        assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
+    # 频响网格每个电流点一个面板，按交互模板两个面板上限只保存静态图。
+    assert not (results / ("frequency_response_fits" + run_format.CHART_SUFFIX)).exists()
+    for name in ("coil_constant_calibration.png", "coil_voltage_response.png",
+                 "coil_constant_residuals.png", "dc_iv_check.png"):
+        stem = name.removesuffix(".png")
+        chart_path = results / (stem + run_format.CHART_SUFFIX)
+        assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == stem and chart["static_name"] == name
+        assert chart["title"] and chart["option"]["series"]
+
+
 def test_linear_case_without_crossing_is_accepted(tmp_path):
     directory = make_run(tmp_path, i0_ma=-200.0, currents=[0.0, 25.0, 50.0, 75.0, 100.0])
     analysis.analyze(directory)

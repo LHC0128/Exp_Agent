@@ -7,6 +7,7 @@ import numpy as np
 import yaml
 from ..mx_y_rf_sensitivity.analysis_core import fit_lorentzian_response, lorentzian_response
 from .models import MxMainFieldCalibrationParams
+from .stages import RESULT_FIGURE_FILES
 
 def _builtin(value: Any) -> Any:
     if isinstance(value, dict):
@@ -282,12 +283,7 @@ def evaluate(run_dir, params, config):
         "magnetic_field_uncertainties": field_uncertainties,
         "rejection_reasons": calibration_reasons,
         "curves": curve_payload,
-        "files": [
-            "frequency_response_fits.png",
-            "main_field_frequency_calibration.png",
-            "main_field_frequency_residuals.png",
-            "calibration_results.npz",
-        ],
+        "files": [*RESULT_FIGURE_FILES, "calibration_results.npz"],
     }
     (run_dir / "results/calibration_evaluation.json").write_text(json.dumps(_builtin(payload), ensure_ascii=False), encoding="utf-8")
     return {"success": bool(calibration_success), "K_f_Hz_per_mA": float(linear["slope_hz_per_ma"]),

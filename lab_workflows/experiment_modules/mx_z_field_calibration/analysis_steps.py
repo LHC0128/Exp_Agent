@@ -7,6 +7,7 @@ import numpy as np
 import yaml
 from ..mx_y_rf_sensitivity.analysis_core import fit_lorentzian_response
 from .models import MxZFieldCalibrationParams
+from .stages import RESULT_FIGURE_FILES
 
 def _builtin(value: Any) -> Any:
     if isinstance(value, dict):
@@ -260,7 +261,7 @@ def evaluate_curves(run_dir, config, curves, linear_r_squared_min):
         "linear_fit": linear,
         "rejection_reasons": calibration_reasons,
         "curves": curve_payload,
-        "files": ["frequency_response_fits.png", "z_frequency_calibration.png", "z_frequency_residuals.png", "calibration_results.npz"],
+        "files": [*RESULT_FIGURE_FILES, "calibration_results.npz"],
     }
     return payload
 
