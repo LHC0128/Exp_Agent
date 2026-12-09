@@ -647,7 +647,7 @@ def test_full_round_recovers_circle_and_working_point(rig, capsys):
                  run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT):
         assert (run_dir / "results" / name).is_file() and (run_dir / "results" / name).stat().st_size > 0
         assert (run_dir / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
-        chart = json.loads((run_dir / "results" / (name + run_format.CHART_SUFFIX)).read_text(encoding="utf-8"))
+        chart = json.loads((run_dir / "results" / run_format.chart_name(name)).read_text(encoding="utf-8"))
         assert chart["schema_version"] == 1 and chart["static_name"] == name
         assert chart["option"]["series"]
     assert summary["diagram"]["tangent_over_radius"] == pytest.approx(1.0, abs=0.02)
@@ -1039,7 +1039,7 @@ def test_historical_v1_run_without_transfer_still_analyzes(tmp_path):
                  run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT):
         assert (run_dir / "results" / name).is_file() and (run_dir / "results" / name).stat().st_size > 0
         assert (run_dir / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
-        chart = json.loads((run_dir / "results" / (name + run_format.CHART_SUFFIX)).read_text(encoding="utf-8"))
+        chart = json.loads((run_dir / "results" / run_format.chart_name(name)).read_text(encoding="utf-8"))
         assert chart["schema_version"] == 1 and chart["static_name"] == name
         assert chart["option"]["series"]
 

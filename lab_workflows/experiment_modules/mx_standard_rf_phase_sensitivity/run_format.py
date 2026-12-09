@@ -35,6 +35,11 @@ PHASE_TRANSFER_PLOT = "phase_transfer.png"
 PHASE_NOISE_PLOT = "phase_noise.png"
 CHART_SUFFIX = ".chart.json"
 
+
+def chart_name(static_name: str) -> str:
+    """交互数据文件名：与静态图同 stem，符合历史接口的 chart_id 白名单。"""
+    return Path(static_name).stem + CHART_SUFFIX
+
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或关断，但必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
     SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, TEC_KEY,
