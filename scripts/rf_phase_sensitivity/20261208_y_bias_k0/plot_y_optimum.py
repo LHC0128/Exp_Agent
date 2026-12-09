@@ -90,11 +90,10 @@ def main() -> None:
     ax.legend(loc="upper left", fontsize=8)
 
     ax = axes[1]
-    ax.plot(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
+    ax.semilogx(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
     ax.set_yscale("log")
-    ax.set_xscale("linear")
-    ax.set_xlim(0, amplitude.max() * 1.04)
-    ax.set_xticks(np.arange(0, amplitude.max() + 1, 250))
+    ax.set_xscale("log")
+    ax.set_xticks(amplitude, [f"{x:g}" for x in amplitude])
     for x, y in zip(amplitude, floor):
         ax.annotate(f"{y:g}", (x, y), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9)
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Minimum phase floor (urad/sqrtHz)",
