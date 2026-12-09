@@ -233,7 +233,8 @@ def save_figure_chart(figure: Figure, path: Path, *, title: str, interactive: bo
 
     target = Path(path)
     if interactive:
-        write_figure_chart(figure, target.with_name(target.name + ".chart.json"), title=title,
+        # 契约：结果是 <stem>.chart.json，chart_id=<stem>，static_name=<stem>.png。
+        write_figure_chart(figure, target.with_suffix(".chart.json"), title=title,
                            static_name=target.name)
     return save_figure(figure, target)
 
