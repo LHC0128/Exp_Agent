@@ -70,9 +70,10 @@ def _decimate(x_values, y_values, *, log_x: bool):
         return x_values, y_values
     if not np.any(valid):
         return x_values[:MAX_POINTS_PER_SERIES], y_values[:MAX_POINTS_PER_SERIES]
-    if np.count_nonzero(valid) <= MAX_POINTS_PER_SERIES:
-        return x_values, y_values
     x_valid, y_valid = x_values[valid], y_values[valid]
+    if x_valid.size <= MAX_POINTS_PER_SERIES:
+        # 大部分频点无效时只保留有效点：NaN 占位会把 JSON 撑到数 MB。
+        return x_valid, y_valid
     if log_x and np.all(x_valid > 0):
         return downsample_log_spectrum(x_valid, y_valid, bins_per_decade=SPECTRUM_BINS_PER_DECADE,
                                        keep_peaks=True)
@@ -106,10 +107,17 @@ def _grid_groups(axes):
     return [group for _, group in groups]
 
 
-def _reference_values(line, ax):
+def _numeric_values(line):
+    """取数值型横纵坐标；分类轴或文本标注曲线不进入交互数据。"""
+    try:
+        return (np.asarray(line.get_xdata(), dtype=float),
+                np.asarray(line.get_ydata(), dtype=float))
+    except (TypeError, ValueError):
+        return None
+
+
+def _reference_values(line, ax, x_values, y_values):
     """仅展开 axhline/axvline 的归一化坐标，普通两点测量线保持原值。"""
-    x_values = np.asarray(line.get_xdata())
-    y_values = np.asarray(line.get_ydata())
     if line.get_transform() == ax.transData or x_values.size != 2 or y_values.size != 2:
         return x_values, y_values
     if np.array_equal(x_values, [0.0, 1.0]) and y_values[0] == y_values[1]:
@@ -156,7 +164,10 @@ def figure_option(figure: Figure, title: str):
             axis_series_start = len(series)
             log_x = ax.xaxis.get_scale() == "log"
             for line in ax.lines:
-                x_values, y_values = _reference_values(line, ax)
+                values = _numeric_values(line)
+                if values is None:
+                    continue
+                x_values, y_values = _reference_values(line, ax, *values)
                 if x_values.ndim != 1 or y_values.ndim != 1 or not x_values.size:
                     continue
                 original = x_values.size

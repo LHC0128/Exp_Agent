@@ -118,6 +118,34 @@ def test_spectrum_with_invalid_points_is_decimated_without_error():
     assert all(point[1] is not None for point in data)
 
 
+def test_mostly_invalid_spectrum_keeps_only_finite_points():
+    figure = Figure()
+    ax = figure.subplots()
+    frequency = np.logspace(0.0, 4.0, 107139)
+    amplitude = np.full_like(frequency, np.nan)
+    amplitude[500:3500] = 1e-5
+    ax.loglog(frequency, amplitude, label="asd")
+    ax.set_xlabel("Frequency (Hz)")
+    ax.set_ylabel("ASD")
+
+    option = figure_option(figure, "Sparse")
+    data = option["series"][0]["data"]
+    assert len(data) == 3000
+    assert all(point[1] is not None for point in data)
+
+
+def test_non_numeric_line_is_skipped():
+    figure = Figure()
+    ax = figure.subplots()
+    ax.plot(["a", "b", "c"], [1.0, 2.0, 3.0], label="category")
+    ax.plot([1.0, 2.0], [3.0, 4.0], label="numeric")
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+
+    option = figure_option(figure, "Mixed")
+    assert {item["name"] for item in option["series"]} == {"numeric"}
+
+
 def test_short_line_is_not_decimated():
     figure = Figure()
     ax = figure.subplots()
