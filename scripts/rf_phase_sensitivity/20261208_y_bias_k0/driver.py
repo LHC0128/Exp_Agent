@@ -47,7 +47,7 @@ def run_point(vpp_mv: int, x_mv: int, y_mv: int, stage: str, timeout_s: int) -> 
     args = [str(PYTHON), str(LAB_CLIENT), "run", "--allow", EXPERIMENT,
             "--allow-param", "X_BIAS_V=-0.02:0.02",
             "--allow-param", f"Y_BIAS_V={y_mv / 1000:.6g}:{y_mv / 1000:.6g}",
-            "--allow-param", "Y_RF_VPP=0.005:2.0",
+            "--allow-param", "Y_RF_VPP=0.005:3.0",
             "--allow-param", f"RUN_TAG={tag}",
             "--allow-param", "PM_FREQUENCIES_HZ=1:10000",
             "--allow-param", "PM_TONE_DURATION_S=0.5:12",

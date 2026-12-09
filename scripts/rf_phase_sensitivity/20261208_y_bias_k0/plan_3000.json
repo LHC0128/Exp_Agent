@@ -1,0 +1,18 @@
+{
+  "description": "3000 mVpp 高幅度验证：X=0，Y=320–400 mV 步长 10 mV；更新线性预测 Y≈360 mV。",
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [10, 103, 203],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 320, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 330, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 340, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 350, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 360, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 370, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 380, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 390, "stage": "linear_check_3v"},
+    {"vpp_mv": 3000, "x_mv": 0, "y_mv": 400, "stage": "linear_check_3v"}
+  ]
+}

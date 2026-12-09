@@ -19,6 +19,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest-1500", default=str(HERE / "manifest_1500.json"))
     parser.add_argument("--manifest-2000", default=str(HERE / "manifest_2000.json"))
+    parser.add_argument("--manifest-3000", default=str(HERE / "manifest_3000.json"))
     parser.add_argument("--output", default=str(OUTPUT))
     args = parser.parse_args()
 
@@ -48,7 +49,8 @@ def main() -> None:
 
     # 1500/2000 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
     for vpp, manifest_path in ((1500, Path(args.manifest_1500)),
-                               (2000, Path(args.manifest_2000))):
+                               (2000, Path(args.manifest_2000)),
+                               (3000, Path(args.manifest_3000))):
         if not manifest_path.exists():
             continue
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -97,7 +99,8 @@ def main() -> None:
     ax.semilogx(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
     ax.set_yscale("log")
     ax.set_xscale("log")
-    ax.set_xticks([10, 50, 150, 300, 600, 1000, 2000], ["10", "50", "150", "300", "600", "1000", "2000"])
+    ax.set_xticks([10, 50, 150, 300, 600, 1000, 2000, 3000],
+                  ["10", "50", "150", "300", "600", "1000", "2000", "3000"])
     for x, y in zip(amplitude, floor):
         ax.annotate(f"{y:g}", (x, y), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9)
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Minimum phase floor (urad/sqrtHz)",

@@ -14,7 +14,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 BASE_AMPLITUDE = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
 BASE_Y = np.array([105, 115, 123, 140, 160, 180], dtype=float)
-EXPECTED_Y = {1500: set(range(180, 261, 10)), 2000: set(range(220, 301, 10))}
+EXPECTED_Y = {1500: set(range(180, 261, 10)), 2000: set(range(220, 301, 10)),
+               3000: set(range(320, 401, 10))}
 
 
 def load_runs(path: Path, vpp_mv: int) -> list[dict]:
@@ -46,7 +47,7 @@ def parabolic_optimum(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | Non
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--vpp", type=int, choices=(1500, 2000), default=1500)
+    parser.add_argument("--vpp", type=int, choices=(1500, 2000, 3000), default=1500)
     parser.add_argument("--manifest", default=None)
     parser.add_argument("--output-dir", default=str(HERE / "figures"))
     parser.add_argument("--require-complete", action="store_true",
@@ -76,6 +77,9 @@ def main() -> None:
     if vpp_mv == 2000:
         base_amplitude = np.append(BASE_AMPLITUDE, 1500.0)
         base_y = np.append(BASE_Y, 220.0)
+    elif vpp_mv == 3000:
+        base_amplitude = np.append(BASE_AMPLITUDE, [1500.0, 2000.0])
+        base_y = np.append(BASE_Y, [220.0, 290.0])
     else:
         base_amplitude, base_y = BASE_AMPLITUDE, BASE_Y
     updated_amplitude = np.append(base_amplitude, float(vpp_mv))
