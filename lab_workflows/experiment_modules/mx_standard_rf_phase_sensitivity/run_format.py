@@ -33,6 +33,7 @@ NOISE_PLOT = "noise_paths.png"
 # A05/A06 的合并双纵轴图与相位灵敏度单面板图，文件名与 Mx 脉冲射频相位灵敏度一致，便于对比。
 PHASE_TRANSFER_PLOT = "phase_transfer.png"
 PHASE_NOISE_PLOT = "phase_noise.png"
+CHART_SUFFIX = ".chart.json"
 
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或关断，但必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (

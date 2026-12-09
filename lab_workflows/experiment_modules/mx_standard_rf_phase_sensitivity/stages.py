@@ -65,7 +65,10 @@ ANALYSIS = (
           artifacts=(run_format.SUMMARY, run_format.DIAGRAM_PLOT,
                      run_format.DIAGRAM_PLOT.replace(".png", ".pdf"), run_format.NOISE_PLOT,
                      run_format.NOISE_PLOT.replace(".png", ".pdf"),
-                     run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT),
+                     run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_TRANSFER_PLOT.replace(".png", ".pdf"),
+                     run_format.PHASE_NOISE_PLOT, run_format.PHASE_NOISE_PLOT.replace(".png", ".pdf"),
+                     *(name + run_format.CHART_SUFFIX for name in (run_format.DIAGRAM_PLOT, run_format.NOISE_PLOT,
+                                                                  run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT))),
           quality_gates=("目录已停止写入、原始格式受支持；逐帧复检直流幅度与单音；A05 按工频与 5 kHz 载波泄漏模型"
                          "联合拟合音调幅值并以 √Lorentzian H0 归一化，A06 宽带噪声折算成相位灵敏度（µrad/√Hz，"
                          "含全频段 √Lorentzian 回补）；输出 summary.json、相图、三条噪声路径、"

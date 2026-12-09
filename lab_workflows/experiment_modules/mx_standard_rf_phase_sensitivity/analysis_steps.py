@@ -17,7 +17,7 @@ import yaml
 
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common import spectrum_plot, tone_fit, transfer, welch_psd
-from . import run_format
+from . import chart_exports, run_format
 from .models import FINE_SPAN_DEG, FINE_STEP_DEG, MxStandardRfPhaseSensitivityParams
 from .run_format import (DIAGRAM_PLOT, NOISE_PLOT, PHASE_NOISE_PLOT, PHASE_TRANSFER_PLOT, SUMMARY,
                          require_raw_format)
@@ -701,17 +701,27 @@ def _plots(directory: Path, summary: dict, rows, accepted, frequency, phase, ban
     """按固定顺序写四张图：相图、三条噪声路径、A05/A06 合并双纵轴图与相位灵敏度单面板。"""
     from ...plotting import plot_style_context
 
-    plot_diagram(directory / DIAGRAM_PLOT, summary)
+    diagram = plot_diagram(directory / DIAGRAM_PLOT, summary)
+    chart_exports.write_figure_chart(diagram, directory / (DIAGRAM_PLOT + run_format.CHART_SUFFIX),
+                                     title="Phase diagram and tangent slope", static_name=DIAGRAM_PLOT)
     check_cancelled()
-    plot_noise(directory / NOISE_PLOT, summary)
+    noise = plot_noise(directory / NOISE_PLOT, summary)
+    chart_exports.write_figure_chart(noise, directory / (NOISE_PLOT + run_format.CHART_SUFFIX),
+                                     title="Phase sensitivity paths", static_name=NOISE_PLOT)
     check_cancelled()
     with plot_style_context("paper"):
         figure = spectrum_plot.phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
         figure.savefig(directory / PHASE_TRANSFER_PLOT, dpi=240)
+        figure.savefig(directory / PHASE_TRANSFER_PLOT.replace(".png", ".pdf"))
+        chart_exports.write_figure_chart(figure, directory / (PHASE_TRANSFER_PLOT + run_format.CHART_SUFFIX),
+                                         title="Phase sensitivity and normalized response", static_name=PHASE_TRANSFER_PLOT)
         check_cancelled()
         figure = spectrum_plot.phase_noise_figure(frequency, phase, phase_lor, band_ids, summary,
                                                   title="A06: Phase sensitivity spectrum")
         figure.savefig(directory / PHASE_NOISE_PLOT, dpi=240)
+        figure.savefig(directory / PHASE_NOISE_PLOT.replace(".png", ".pdf"))
+        chart_exports.write_figure_chart(figure, directory / (PHASE_NOISE_PLOT + run_format.CHART_SUFFIX),
+                                         title="A06: Phase sensitivity spectrum", static_name=PHASE_NOISE_PLOT)
 
 
 def _pin_aggregate_backend() -> None:
@@ -765,7 +775,7 @@ def compact(summary: dict) -> dict:
     }
 
 
-def plot_diagram(path: Path, summary: dict) -> None:
+def plot_diagram(path: Path, summary: dict):
     """左：实测相图与拟合圆；右：逐段切线斜率与 R、|dY/dphi| 投影对比。"""
     from ...plotting import (COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
                              plot_style_context, save_figure)
@@ -809,9 +819,10 @@ def plot_diagram(path: Path, summary: dict) -> None:
         ax.set_title("tangent slope = R; |dY/dphi| is only its Y projection")
         ax.legend(loc="best", fontsize=6)
         save_figure(fig, path)
+        return fig
 
 
-def plot_noise(path: Path, summary: dict) -> None:
+def plot_noise(path: Path, summary: dict):
     """左：三条相位噪声路径；右：theta 与 y 路径的逐频比值。"""
     from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
 
@@ -837,3 +848,4 @@ def plot_noise(path: Path, summary: dict) -> None:
         format_axis(ax, xlabel="Frequency (Hz)", ylabel="theta / Y-route ratio")
         ax.set_title("ratio of the two paths")
         save_figure(fig, path)
+        return fig

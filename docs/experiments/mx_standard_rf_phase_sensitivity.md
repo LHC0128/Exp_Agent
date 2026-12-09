@@ -169,8 +169,9 @@ data/MxStandardRfPhaseSensitivity/<MMDD_HHMMSS_tag>/
   results/summary.json        # 圆拟合、逐段斜率、工作点、频响、相位灵敏度与结论句
   results/phase_diagram.png|.pdf
   results/noise_paths.png|.pdf
-  results/phase_transfer.png  # A05/A06 合并双纵轴图
-  results/phase_noise.png     # A06 相位灵敏度单面板
+  results/phase_transfer.png|.pdf  # A05/A06 合并双纵轴图
+  results/phase_noise.png|.pdf     # A06 相位灵敏度单面板
+  results/*.chart.json       # 与同名静态图同源的 ECharts 历史交互数据
 ```
 
 原始帧格式为 `raw_format_version = 1`：数组 `time_s`/`x_v`/`y_v`，元数据含 `rate_sa_s`、
@@ -200,7 +201,7 @@ data/MxStandardRfPhaseSensitivity/<MMDD_HHMMSS_tag>/
   全频段按 √Lorentzian 回补，输出 µrad/√Hz 与 3–50 Hz 中位值；相邻硬合格频点不足时
   `referral_quality = advisory`，不阻止出图；
 - 四张图：相图、三条噪声路径（含 θ 诊断）、A05/A06 合并双纵轴图（左相位灵敏度、右 |H|/H0）、
-  A06 灵敏度单面板；
+  A06 灵敏度单面板；每张图输出 PNG、PDF 与同名 `.chart.json`；
 - 两条结论句：相图是否圆、切线斜率是否等于半径；相位灵敏度口径与 θ 诊断是否可用。
 
 图中文字用英文；频响与灵敏度图由 `z_chain_common.spectrum_plot` 绘制，与 Mx 脉冲射频相位灵敏度
@@ -239,3 +240,8 @@ data/MxStandardRfPhaseSensitivity/<MMDD_HHMMSS_tag>/
 预检与完整运行；共享参数同步编辑，改参数会按清单声明失效后继节点，草稿需显式重跑。
 历史页只读已结束的运行目录，按 `experiment_config.yaml` 的参数快照与 `raw_format_version` 判定资格；
 单次运行的真实参数以该目录的 `experiment_config.yaml` 为准。界面接线由 GUI 侧维护。
+
+新完成的分析在历史页以 ECharts 展示四张交互图，可缩放、切换图例和读取频点；PNG/PDF 通过图表下载接口获取：
+`GET /api/experiments/mx-standard-rf-phase-sensitivity/runs/{run_id}/charts/{chart_id}/export?format=png|pdf`。
+交互配置从同一 Matplotlib Figure 的坐标轴与曲线提取，不重新计算实验量。旧运行没有 `.chart.json` 时继续显示原 PNG，
+不批量补生成；用户主动重新分析后才会补齐交互数据与 PDF。

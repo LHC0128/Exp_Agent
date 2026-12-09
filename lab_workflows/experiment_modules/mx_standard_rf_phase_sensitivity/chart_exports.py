@@ -1,0 +1,203 @@
+"""把已绘制的 Matplotlib 结果图导出为历史页 ECharts 配置。
+
+交互图直接读取同一 Figure 的坐标轴、线段、散点、误差线与分析频段，不重新计算实验量，
+也不引入 Plotly 或浏览器运行时依赖。JSON 只包含数据与 ECharts 选项，不作为 HTML 执行。
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from matplotlib.axes import Axes
+from matplotlib.collections import LineCollection, PathCollection
+from matplotlib.colors import to_hex
+from matplotlib.figure import Figure
+from matplotlib.patches import Polygon, Rectangle
+
+SCHEMA_VERSION = 1
+
+
+def _finite(value):
+    number = float(value)
+    return number if math.isfinite(number) else None
+
+
+def _points(x_values, y_values):
+    return [[_finite(x), _finite(y)] for x, y in zip(x_values, y_values)]
+
+
+def _color(value):
+    return to_hex(value, keep_alpha=False)
+
+
+def _symbol(marker):
+    return {"o": "circle", ".": "circle", "x": "diamond", "^": "triangle", "d": "diamond", "s": "rect"}.get(marker, "circle")
+
+
+def _label(artist, fallback):
+    label = artist.get_label()
+    return fallback if not label or label.startswith("_") else label
+
+
+def _line_style(line):
+    linestyle = line.get_linestyle()
+    dash = {"-": "solid", "--": "dashed", "-.": "dashdot", ":": "dotted"}.get(linestyle, "solid")
+    style = {"color": _color(line.get_color()), "width": float(line.get_linewidth() or 1.0), "type": dash}
+    if linestyle in (None, "None", "none", ""):
+        style["opacity"] = 0
+    return style
+
+
+def _axis(ax: Axes, *, y: bool):
+    axis = ax.yaxis if y else ax.xaxis
+    result = {"type": "log" if axis.get_scale() == "log" else "value", "name": axis.get_label_text(),
+              "nameLocation": "middle", "nameGap": 32 if y else 26, "axisLabel": {"hideOverlap": True}}
+    if y:
+        result["scale"] = True
+        if ax.yaxis.get_ticks_position() == "right":
+            result["position"] = "right"
+    else:
+        result["min"], result["max"] = (float(value) for value in ax.get_xlim())
+    return result
+
+
+def _grid_groups(axes):
+    """同一面板的 twinx 轴共享位置，归入一个 ECharts grid。"""
+    groups = []
+    for ax in axes:
+        bounds = tuple(round(value, 6) for value in ax.get_position().bounds)
+        for group in groups:
+            if group[0] == bounds:
+                group[1].append(ax)
+                break
+        else:
+            groups.append((bounds, [ax]))
+    return [group for _, group in groups]
+
+
+def _reference_values(line, ax):
+    """仅展开 axhline/axvline 的归一化坐标，普通两点测量线保持原值。"""
+    x_values = np.asarray(line.get_xdata())
+    y_values = np.asarray(line.get_ydata())
+    if line.get_transform() == ax.transData or x_values.size != 2 or y_values.size != 2:
+        return x_values, y_values
+    if np.array_equal(x_values, [0.0, 1.0]) and y_values[0] == y_values[1]:
+        x_values = np.asarray(ax.get_xlim())
+    elif x_values[0] == x_values[1] and np.array_equal(y_values, [0.0, 1.0]):
+        y_values = np.asarray(ax.get_ylim())
+    return x_values, y_values
+
+
+def _band_areas(ax):
+    areas = []
+    for patch in ax.patches:
+        if isinstance(patch, Rectangle):
+            low, high = float(patch.get_x()), float(patch.get_x() + patch.get_width())
+        elif isinstance(patch, Polygon):
+            points = np.asarray(patch.get_xy(), dtype=float)
+            if points.ndim != 2 or points.shape[0] < 4 or points.shape[1] != 2 or not np.isfinite(points).all():
+                continue
+            low, high = float(points[:, 0].min()), float(points[:, 0].max())
+        else:
+            continue
+        areas.append([{"name": patch.get_label() or "analysis band", "xAxis": low}, {"xAxis": high}])
+    return areas
+
+
+def figure_option(figure: Figure, title: str):
+    """提取图中的数据轴、曲线、散点、误差线和分析频段。"""
+    axes = [ax for ax in figure.axes if ax.get_visible() and ax.has_data()
+            and getattr(ax, "_colorbar", None) is None]
+    if not axes:
+        raise ValueError("交互图没有可导出的数据轴")
+    groups = _grid_groups(axes)
+    if len(groups) > 2:
+        raise ValueError(f"当前交互图模板最多支持两个面板：{len(groups)}")
+    width = 84 if len(groups) == 1 else 38
+    grids = [{"left": f"{8 + index * (width + 4)}%", "width": f"{width}%", "top": 76, "bottom": 76}
+             for index in range(len(groups))]
+    series = []
+    visual_maps = []
+    y_index = 0
+    for index, group in enumerate(groups):
+        for ax in group:
+            axis_series_start = len(series)
+            for line in ax.lines:
+                x_values, y_values = _reference_values(line, ax)
+                if x_values.ndim != 1 or y_values.ndim != 1 or not x_values.size:
+                    continue
+                marker = line.get_marker()
+                series.append({"id": f"ax{index}-line{len(series)}", "name": _label(line, f"axis {index + 1}"),
+                               "type": "line", "xAxisIndex": index, "yAxisIndex": y_index,
+                               "data": _points(x_values, y_values), "showSymbol": marker not in (None, "None", "", " "),
+                               "symbol": _symbol(marker), "symbolSize": 5, "lineStyle": _line_style(line),
+                               "itemStyle": {"color": _color(line.get_color())}})
+            for collection in ax.collections:
+                color = collection.get_edgecolor()
+                color = _color(color[0]) if len(color) else "#4c78a8"
+                if isinstance(collection, LineCollection):
+                    segments = [np.asarray(segment, dtype=float) for segment in collection.get_segments()]
+                    segments = [segment for segment in segments if segment.shape == (2, 2) and np.isfinite(segment).all()]
+                    if segments:
+                        series.append({"id": f"ax{index}-error{len(series)}",
+                                       "name": _label(collection, "uncertainty"), "type": "lines",
+                                       "coordinateSystem": "cartesian2d", "xAxisIndex": index, "yAxisIndex": y_index,
+                                       "data": [{"coords": segment.tolist()} for segment in segments],
+                                       "silent": True, "lineStyle": {"color": color, "width": 1, "opacity": 0.7}})
+                    continue
+                if not isinstance(collection, PathCollection):
+                    continue
+                offsets = collection.get_offsets()
+                if offsets is None or not len(offsets):
+                    continue
+                values = np.asarray(offsets, dtype=float)
+                if values.ndim != 2 or values.shape[1] < 2:
+                    continue
+                facecolors = collection.get_facecolors()
+                color = _color(facecolors[0]) if len(facecolors) else color
+                color_values = collection.get_array()
+                data = _points(values[:, 0], values[:, 1])
+                if color_values is not None and len(color_values) == len(data):
+                    numeric = np.asarray(color_values, dtype=float)
+                    data = [[*point, _finite(value)] for point, value in zip(data, numeric)]
+                    finite = numeric[np.isfinite(numeric)]
+                    if finite.size:
+                        visual_maps.append({"seriesIndex": len(series), "dimension": 2,
+                                            "min": float(finite.min()), "max": float(finite.max()),
+                                            "text": ["phase", ""], "calculable": True, "right": 8, "top": 70,
+                                            "inRange": {"color": ["#3b4cc0", "#7a5195", "#bb4444", "#dd9327", "#f2c84b"]}})
+                series.append({"id": f"ax{index}-scatter{len(series)}",
+                               "name": _label(collection, f"axis {index + 1} points"),
+                               "type": "scatter", "xAxisIndex": index, "yAxisIndex": y_index,
+                               "data": data, "symbolSize": 6,
+                               "itemStyle": {"color": color, "opacity": 0.9}})
+            areas = _band_areas(ax)
+            if areas:
+                target = next((item for item in series[axis_series_start:] if item["type"] in {"line", "scatter"}), None)
+                if target is not None:
+                    target["markArea"] = {"silent": True, "itemStyle": {"color": "#999999", "opacity": 0.12}, "data": areas}
+            y_index += 1
+    return {
+        "animation": False,
+        "color": ["#1f77b4", "#d55e00", "#009e73", "#cc3311", "#9467bd"],
+        "title": {"text": title, "left": "center", "top": 8, "textStyle": {"fontSize": 14}},
+        "legend": {"type": "scroll", "top": 34, "left": 10, "right": 10},
+        "tooltip": {"trigger": "item", "confine": True},
+        "grid": grids,
+        "xAxis": [_axis(group[0], y=False) for group in groups],
+        "yAxis": [_axis(ax, y=True) for group in groups for ax in group],
+        "dataZoom": [{"type": "inside", "xAxisIndex": list(range(len(groups))), "filterMode": "none"},
+                     {"type": "slider", "xAxisIndex": list(range(len(groups))), "bottom": 18, "height": 20}],
+        "series": series,
+        **({"visualMap": visual_maps} if visual_maps else {}),
+    }
+
+
+def write_figure_chart(figure: Figure, path: Path, *, title: str, static_name: str) -> dict:
+    """写一份 Schema v1 交互图；调用方负责关闭 Figure。"""
+    payload = {"schema_version": SCHEMA_VERSION, "chart_id": path.name.removesuffix(".chart.json"),
+               "title": title, "static_name": static_name, "option": figure_option(figure, title)}
+    path.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")
+    return json.loads(path.read_text(encoding="utf-8"))
