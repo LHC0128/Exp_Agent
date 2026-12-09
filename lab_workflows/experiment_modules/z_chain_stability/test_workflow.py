@@ -261,6 +261,22 @@ class AnalysisTest(unittest.TestCase):
                       completion_status="completed", parameters=self.params.to_external())
         (self.run_dir / "experiment_config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
 
+    def assert_chart(self, name):
+        """有数据的最终图同时落 PNG/PDF 与忠实同源的 .chart.json。"""
+        chart_path = self.run_dir / "results" / Path(name).with_suffix(".chart.json")
+        self.assertTrue(chart_path.is_file(), name)
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        self.assertEqual(chart["schema_version"], 1)
+        self.assertEqual(chart["chart_id"], Path(name).stem)
+        self.assertEqual(chart["static_name"], name)
+        self.assertTrue(chart["title"].isascii())
+        self.assertTrue(chart["option"]["series"], name)
+        return chart
+
+    def assert_static_only(self, name):
+        """交互模板表达不了的图只落 PNG/PDF，不写 .chart.json。"""
+        self.assertFalse((self.run_dir / "results" / Path(name).with_suffix(".chart.json")).exists(), name)
+
     def test_zero_and_pulse_reports(self):
         with (self.run_dir / "raw" / "zero_dg0.csv").open("w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
@@ -290,6 +306,16 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(pulse["asymmetry_pi"], 0.0, places=6)
         self.assertTrue((self.run_dir / "results" / "zero_summary.json").is_file())
         self.assertTrue((self.run_dir / "results" / "pulse_summary.json").is_file())
+        self.assert_chart("zero_timeseries.png")
+        self.assert_chart("pulse_timeseries.png")
+        self.assert_chart("pulse_base.png")
+        # 5 个零点只够均值/漂移，Allan 偏差为空，出占位图；窗口内噪声无逐帧 NPZ。
+        self.assert_static_only("zero_allan.png")
+        self.assert_static_only("zero_window_noise.png")
+        self.assert_static_only("zero_window_psd.png")
+        # 交互模板不采集直方图柱，只保留 PNG/PDF。
+        self.assert_static_only("pulse_hist_plus.png")
+        self.assert_static_only("pulse_hist_minus.png")
 
     def test_missing_data_still_writes_declared_artifacts(self):
         _, params = analysis_steps.load_config(self.run_dir)
@@ -303,6 +329,8 @@ class AnalysisTest(unittest.TestCase):
                      "zero_window_psd.png", "pulse_timeseries.png", "pulse_hist_plus.png",
                      "pulse_hist_minus.png", "pulse_base.png"):
             self.assertTrue((self.run_dir / "results" / name).is_file(), name)
+            # 缺数据占位图没有可交互数据，不写 .chart.json；历史页回退显示占位 PNG。
+            self.assert_static_only(name)
 
     def test_pulse_report_recomputes_from_frames(self):
         _, params = analysis_steps.load_config(self.run_dir)
@@ -324,10 +352,14 @@ class AnalysisTest(unittest.TestCase):
         self.assertTrue((self.run_dir / "results" / "pulse_angles.csv").is_file())
         self.assertTrue((self.run_dir / "results" / "pulse_hist_plus.png").is_file())
         self.assertTrue((self.run_dir / "results" / "pulse_hist_minus.png").is_file())
+        self.assert_chart("pulse_timeseries.png")
+        self.assert_static_only("pulse_hist_plus.png")
+        self.assert_static_only("pulse_hist_minus.png")
         self.assertEqual(summary["base"]["captures"], 3)
         self.assertEqual(summary["base"]["levels"], 1)
         self.assertAlmostEqual(summary["base"]["theta_per_ma"], 0.02615, places=5)
         self.assertTrue((self.run_dir / "results" / "pulse_base.png").is_file())
+        self.assert_chart("pulse_base.png")
 
     def test_settle_exclude_drops_leading_points(self):
         with (self.run_dir / "raw" / "zero_dg0.csv").open("w", newline="", encoding="utf-8") as handle:
@@ -343,6 +375,9 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(segment["excluded_rows"], 3)
         self.assertEqual(segment["rows"], 7)
         self.assertEqual(summary["settle_exclude_s"], 30.0)
+        self.assert_chart("zero_timeseries.png")
+        # 7 个点仍不足 Allan 的最少 10 个差分，出占位图。
+        self.assert_static_only("zero_allan.png")
 
     def test_window_frames_report(self):
         rng = np.random.default_rng(0)
@@ -361,6 +396,11 @@ class AnalysisTest(unittest.TestCase):
         self.assertGreater(window["within_std_median_nt"], 0.0)
         self.assertTrue((self.run_dir / "results" / "zero_window_noise.png").is_file())
         self.assertTrue((self.run_dir / "results" / "zero_window_psd.png").is_file())
+        self.assert_chart("zero_window_noise.png")
+        self.assert_chart("zero_window_psd.png")
+        # 没有零点 CSV，均值时间序列与 Allan 仍是占位图。
+        self.assert_static_only("zero_timeseries.png")
+        self.assert_static_only("zero_allan.png")
 
 
 class ProcessingTest(unittest.TestCase):

@@ -697,7 +697,8 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         _plot_fit_parameters(results_dir, fit_frequency_axis_hz, fit),
     ]
     files.extend(global_files)
-    for stale_example in results_dir.glob("fit_example_*.png"):
+    # fit_example 名称随频点变化：先清掉上一轮的全部同名族（PNG/PDF/交互数据），避免残留。
+    for stale_example in results_dir.glob("fit_example_*.*"):
         stale_example.unlink()
     example_files = _plot_fit_examples(
         results_dir,

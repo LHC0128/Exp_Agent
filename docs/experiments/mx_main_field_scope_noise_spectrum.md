@@ -114,6 +114,8 @@ data/Mx_Main_Field_Scope_Noise_Spectrum/<run>/
 
 结果图统一通过 `lab_workflows.plotting` 的 `paper` 配置导出同名 PNG（300 dpi）和 PDF；原 PNG 文件名继续用于历史预览。默认固定画布，英文标注，图幅和导出约定见[科研绘图规范](../plotting_style.md)。重新分析生成新图，原始数据和数值结果字段保持原有契约。
 
+由测量数据画出的单/双面板图同时写同源交互数据 `<stem>.chart.json`（与 PNG 同 stem）；交互数据从同一 Matplotlib Figure 提取，不重算实验量，抽稀由共享导出模块处理。交互模板无法忠实表达的图只保留 PNG/PDF，不写近似交互数据：四面板的 `lorentzian_fit_parameters.png`、逐行堆叠的 `global_2d_fit_examples.png`（超过两个面板时）、文件名含频点小数的示例拟合图 `fit_example_*.png`，以及二维色图 `noise_spectrum_2d.png`、`global_2d_fractional_residual.png`（模板不采集 QuadMesh）。
+
 二维分数残差以原始残差数组绘图，仅掩蔽无效值，不对数组作数值截断。显示色限保持 −0.5 至 +0.5，色条两端箭头提示超范围值；颜色饱和不表示残差本身等于边界值。
 
 分析器只读取指定 `run_dir`：
@@ -158,6 +160,7 @@ data/Mx_Main_Field_Scope_Noise_Spectrum/<run>/
 - 分析默认操作“下一次实验”；切换到具体运行目录时，只能编辑 B02 声明的分析覆盖值，使用该目录自己的草稿和已应用基线。切换目录/Tab 不串改草稿；保存默认值始终只保存下一次实验参数与统一分类，不写历史覆盖值。
 - B01 检查至少 10 个完整点、身份/raw 格式、单调有限时间轴、真实采样率、索引和标定关系。分析记录输入和产物的内容指纹；输入变化后必须重跑 B01，单独重跑 B02 只归档受影响科学产物，不移动 B01 输入清单或 raw。无有效拟合时仍导出原掩码与诊断，并区分执行结束和质量合格。
 - 历史页从该运行的原始快照读取参数，按本实验模型只读迁移后展示和填回，不继承当前默认值；旧 XY 关闭、系统等待与二维低频迁移均复用模型。原始快照不改写，状态、图片和下载保留，可独立重新分析；浏览不触发采集/分析，填回不保存或运行。完整运行与分步模式调用同一业务函数，薄离线入口必须显式提供 `run_dir`，不再隐式选择 latest。
+- 有 `.chart.json` 的最终图在历史页以 ECharts 展示（可缩放、切换图例、读取数据点），PNG/PDF 通过 `GET /api/experiments/mx-main-field-scope-noise-spectrum/runs/{run_id}/charts/{chart_id}/export?format=png|pdf` 获取；没有交互数据的图（上述四类、旧运行）继续显示 PNG，不批量补生成。
 
 ## 安全结束状态
 

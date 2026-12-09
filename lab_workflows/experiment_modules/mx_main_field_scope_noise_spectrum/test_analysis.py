@@ -72,15 +72,18 @@ def numerical_products(run):
 
 @pytest.fixture
 def fast_plots(monkeypatch):
-    # 数值与归档测试仅省略渲染；另有真实 PNG/PDF 和子进程检查。
+    # 数值与归档测试仅省略渲染；交互数据仍按真实 Figure 导出，另有真实 PNG/PDF 和子进程检查。
     from . import analysis_plotting
     import matplotlib.pyplot as plt
-    def save(figure, path, **kwargs):
+    from ...plotting import write_figure_chart
+    def save(figure, path, *, title, interactive=True):
         path = Path(path)
+        if interactive:
+            write_figure_chart(figure, path.with_suffix(".chart.json"), title=title, static_name=path.name)
         path.write_bytes(b"test figure")
         path.with_suffix(".pdf").write_bytes(b"test figure pdf")
         plt.close(figure)
-    monkeypatch.setattr(analysis_plotting, "save_figure", save)
+    monkeypatch.setattr(analysis_plotting, "save_figure_chart", save)
 
 
 def test_full_and_separate_scientific_arrays_match(tmp_path, fast_plots):
@@ -220,6 +223,27 @@ def test_global_numeric_decomposition_and_real_figures(tmp_path):
         assert data["frequency_hz"][0] >= 50
     assert (run / "results/global_2d_noise_spectra.png").read_bytes().startswith(b"\x89PNG")
     assert (run / "results/global_2d_noise_spectra.pdf").read_bytes().startswith(b"%PDF")
+    results = run / "results"
+    # 交互模板能忠实表达的单/双面板图：PNG、PDF 与同名 .chart.json 三者齐全。
+    for name in ("main_field_control_axis.png", "noise_spectra_extracted.png",
+                 "global_2d_noise_spectra.png", "global_2d_control_background.png",
+                 "global_2d_accuracy.png"):
+        assert (results / name).read_bytes().startswith(b"\x89PNG"), name
+        assert (results / name.replace(".png", ".pdf")).read_bytes().startswith(b"%PDF"), name
+        chart = json.loads((results / Path(name).with_suffix(".chart.json")).read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == Path(name).stem
+        assert chart["static_name"] == name and chart["option"]["series"], name
+    # 交互模板表达不了的结果只落静态图：四面板拟合参数、二维色图与逐行堆叠的拟合示例。
+    for name in ("noise_spectrum_2d.png", "lorentzian_fit_parameters.png",
+                 "global_2d_fractional_residual.png", "global_2d_fit_examples.png"):
+        assert (results / name).read_bytes().startswith(b"\x89PNG"), name
+        assert (results / name.replace(".png", ".pdf")).read_bytes().startswith(b"%PDF"), name
+        assert not (results / Path(name).with_suffix(".chart.json")).exists(), name
+    examples = sorted(results.glob("fit_example_*.png"))
+    assert len(examples) == 1
+    assert (results / examples[0].with_suffix(".pdf").name).read_bytes().startswith(b"%PDF")
+    # 示例拟合图文件名含频点小数，历史 chart_id 白名单不接受带点名称，只落静态图。
+    assert not examples[0].with_suffix(".chart.json").exists()
 
 
 def test_cancelled_scientific_stage_keeps_original_exception(tmp_path, monkeypatch):

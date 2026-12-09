@@ -272,7 +272,7 @@ def _plot_unavailable(run_dir, name, message):
 def _plot_zero(run_dir, segments, b_nt_per_ma):
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -285,8 +285,14 @@ def _plot_zero(run_dir, segments, b_nt_per_ma):
         format_axis(axis, xlabel="Elapsed (s)", ylabel="Field equivalent (nT)")
         if axis.get_legend_handles_labels()[0]:
             axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/zero_timeseries.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/zero_timeseries.png"),
+                          title="Zero field-equivalent time series")
 
+    if not any(segments[mode]["allan_tau_s"] for mode in ("dg0", "baseline") if mode in segments):
+        # 数据点太少时 Allan 偏差为空数组；仍产出声明图，图上写明原因而不是空白图。
+        _plot_unavailable(run_dir, "zero_allan.png", "No Allan data")
+        return
+    with plot_style_context("paper"):
         figure, axis = new_figure()
         for mode, color in (("dg0", COLOR_OPTIMAL), ("baseline", COLOR_TRAD)):
             if mode not in segments or not segments[mode]["allan_tau_s"]:
@@ -303,14 +309,15 @@ def _plot_zero(run_dir, segments, b_nt_per_ma):
         format_axis(axis, xlabel=r"$\tau$ (s)", ylabel=r"Allan deviation (nT)")
         if axis.get_legend_handles_labels()[0]:
             axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/zero_allan.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/zero_allan.png"),
+                          title="Zero Allan deviation")
 
 
 def _plot_window_noise(run_dir, series):
     """逐帧窗口内标准差随时间变化；它反映 20 ms 尺度的噪声本身是否稳定。"""
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -321,14 +328,15 @@ def _plot_window_noise(run_dir, series):
         format_axis(axis, xlabel="Elapsed (s)", ylabel="Within-window std (nT)")
         if axis.get_legend_handles_labels()[0]:
             axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/zero_window_noise.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/zero_window_noise.png"),
+                          title="Within-window noise time series")
 
 
 def _plot_window_psd(run_dir, psd):
     """各帧 Welch 谱的中位数；频率上限由单帧采样率决定。"""
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -339,7 +347,8 @@ def _plot_window_psd(run_dir, psd):
         format_axis(axis, xlabel="Frequency (Hz)", ylabel=r"PSD (nT$^2$/Hz)")
         if axis.get_legend_handles_labels()[0]:
             axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/zero_window_psd.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/zero_window_psd.png"),
+                          title="Within-window median PSD")
 
 
 def _empty_pulse(run_dir, summary, reason):
@@ -475,7 +484,7 @@ def _plot_base(run_dir, series, adc_step_nt=None):
     """帧内基线随时间；台阶状分布说明它被示波器垂直分辨率量化。"""
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -490,14 +499,15 @@ def _plot_base(run_dir, series, adc_step_nt=None):
                           arrowprops=dict(arrowstyle="<->", lw=0.8, color="#555555"))
             axis.text(bar_x - 0.04, low + adc_step_nt / 2.0, f"1 ADC code\n{adc_step_nt:.1f} nT",
                       transform=axis.get_yaxis_transform(), ha="right", va="center", fontsize=7, color="#555555")
-        save_figure(figure, output_path(run_dir, "results/pulse_base.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/pulse_base.png"),
+                          title="Per-capture frame baseline")
 
 
-def _plot_angle_histogram(run_dir, values, name, color):
+def _plot_angle_histogram(run_dir, values, name, color, title):
     """单独画一侧的角度分布：只覆盖该侧 ±4σ，边上标均值与标准差。"""
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import format_axis, new_figure, plot_style_context, save_figure_chart
 
     center, spread = float(np.mean(values)), float(np.std(values))
     half = max(4.0 * spread, 1e-6)
@@ -509,13 +519,14 @@ def _plot_angle_histogram(run_dir, values, name, color):
         axis.text(0.03, 0.98, f"mean {center:.4f}$\\pi$  sd {spread:.4f}$\\pi$  n {values.size}",
                   transform=axis.transAxes, va="top", fontsize=8)
         format_axis(axis, xlabel=r"Pulse angle $\theta/\pi$", ylabel="Count")
-        save_figure(figure, output_path(run_dir, f"results/{name}"))
+        # 交互模板不采集直方图柱，只导出参考线会误导；保留 PNG/PDF 作为唯一权威展示。
+        save_figure_chart(figure, output_path(run_dir, f"results/{name}"), title=title, interactive=False)
 
 
 def _plot_pulse(run_dir, data, positive, negative):
     import matplotlib
     matplotlib.use("Agg")
-    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -523,9 +534,11 @@ def _plot_pulse(run_dir, data, positive, negative):
         axis.plot(data["elapsed_s"][negative], data["theta_pi"][negative], ".", ms=3, color=COLOR_TRAD, label=r"$-\pi$")
         format_axis(axis, xlabel="Elapsed (s)", ylabel=r"Pulse angle $\theta/\pi$")
         axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/pulse_timeseries.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/pulse_timeseries.png"),
+                          title="Pulse angle time series")
 
-    for mask, name, color in ((positive, "pulse_hist_plus.png", COLOR_OPTIMAL),
-                              (negative, "pulse_hist_minus.png", COLOR_TRAD)):
+    for mask, name, color, title in (
+            (positive, "pulse_hist_plus.png", COLOR_OPTIMAL, "+pi pulse angle distribution"),
+            (negative, "pulse_hist_minus.png", COLOR_TRAD, "-pi pulse angle distribution")):
         if np.count_nonzero(mask) >= 2:
-            _plot_angle_histogram(run_dir, data["theta_pi"][mask], name, color)
+            _plot_angle_histogram(run_dir, data["theta_pi"][mask], name, color, title)

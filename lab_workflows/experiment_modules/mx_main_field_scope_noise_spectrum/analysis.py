@@ -68,7 +68,7 @@ class AnalysisWorkflow:
     def _outputs(self, item):
         if item == "B01":
             return [self.results / "scope_noise_inputs.json"]
-        patterns = ["analysis.*","psd_matrix.npz","popt_fit.npz","noise_spectra.npz","noise_spectra.csv","lorentzian_fit_parameters.csv","global_2d_noise_separation.npz","global_2d_noise_spectra.csv","global_2d_analysis.*","fit_example_*.png","fit_example_*.pdf","main_field_control_axis.*","noise_spectrum_2d.*","noise_spectra_extracted.*","lorentzian_fit_parameters.*","global_2d_noise_spectra.*","global_2d_control_background.*","global_2d_fractional_residual.*","global_2d_accuracy.*","global_2d_fit_examples.*"]
+        patterns = ["analysis.*","psd_matrix.npz","popt_fit.npz","noise_spectra.npz","noise_spectra.csv","lorentzian_fit_parameters.csv","global_2d_noise_separation.npz","global_2d_noise_spectra.csv","global_2d_analysis.*","fit_example_*.*","main_field_control_axis.*","noise_spectrum_2d.*","noise_spectra_extracted.*","lorentzian_fit_parameters.*","global_2d_noise_spectra.*","global_2d_control_background.*","global_2d_fractional_residual.*","global_2d_accuracy.*","global_2d_fit_examples.*","*.chart.json"]
         return sorted({path for pattern in patterns for path in self.results.glob(pattern) if path.is_file()})
 
     def _archive(self, item):
