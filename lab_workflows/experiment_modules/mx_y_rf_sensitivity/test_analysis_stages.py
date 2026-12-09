@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 import yaml
-from . import workflow, analysis, analysis_steps
+from . import workflow, analysis, analysis_steps, run_format
 from .models import MxYRFParams
 from .stages import ANALYSIS, definition
 from .test_workflow import rig
@@ -32,6 +32,19 @@ REGRESSION_CASES = {
         }
     }
 }
+
+
+def _assert_chart(directory, name):
+    """结果图带同名交互数据：Schema v1、静态名指向真实 PNG、series 非空。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + run_format.CHART_SUFFIX)
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
 
 
 @pytest.mark.parametrize("linewidth_mode", ["amplitude_equivalent", "frequency_sweep"])
@@ -61,12 +74,15 @@ def test_full_and_stage_analysis_use_same_numbers_and_archive_only_dependants(ri
     for stem in ("amplitude_response", "noise_psd", "full_analysis", "full_analysis_zero_point"):
         assert (directory / f"results/{stem}.png").is_file()
         assert (directory / f"results/{stem}.pdf").is_file()
+        _assert_chart(directory, f"{stem}.png")
     if linewidth_mode == "frequency_sweep":
         gate = yaml.safe_load((directory / "results/frequency_gate.yaml").read_text(encoding="utf-8"))
         assert gate["success"] and gate["parameters"][1] == pytest.approx(300, rel=1e-5)
         assert gate["model_type"] == "sqrt_lorentzian_amplitude"
         assert gate["gamma_definition"] == "power_hwhm_and_amplitude_3db_half_width"
         assert (directory / "results/frequency_linewidth.png").is_file()
+        assert (directory / "results/frequency_linewidth.pdf").is_file()
+        _assert_chart(directory, "frequency_linewidth.png")
     override = analysis.AnalysisWorkflow(directory, {"LOW_FREQ_SKIP_HZ": 7})
     assert override.states["B01"]["status"] == "completed"
     assert override.states["B02"]["status"] == "stale"
@@ -114,6 +130,7 @@ def test_fit_quality_failure_saves_diagnostics_and_blocks_report(rig):
     assert ctx.states["B02"]["status"] == "quality_failed"
     assert (directory / "results/evaluation_diagnostics.yaml").is_file()
     assert (directory / "results/amplitude_response.png").is_file()
+    _assert_chart(directory, "amplitude_response.png")
     with pytest.raises(ValueError, match="缺少前置"):
         ctx.execute(["B03"])
 

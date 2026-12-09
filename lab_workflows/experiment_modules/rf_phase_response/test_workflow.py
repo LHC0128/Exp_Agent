@@ -712,6 +712,27 @@ def _write_eq222_run(root, *, rotation_deg=0.0, work_point_deg=70.0):
     return params, phases
 
 
+def _assert_static_pair(root, plot):
+    """结果图按 PNG/PDF 成对落盘。"""
+    png = root / plot
+    pdf = png.with_suffix(".pdf")
+    assert png.is_file() and png.stat().st_size > 0
+    assert pdf.is_file() and pdf.stat().st_size > 0
+
+
+def _assert_chart(root, plot):
+    """结果图带同名交互数据：Schema v1、静态名指向真实 PNG、series 非空。"""
+    stem = Path(plot).stem
+    chart_path = root / "results" / (stem + run_format.CHART_SUFFIX)
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == Path(plot).name
+    assert (root / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
+
+
 class TestSyntheticEq222Analysis:
     def test_synthetic_eq222_frames_recover_k0_and_work_point(self, tmp_path):
         params, phases = _write_eq222_run(tmp_path, rotation_deg=0.0, work_point_deg=70.0)
@@ -738,8 +759,10 @@ class TestSyntheticEq222Analysis:
         assert set(point) >= {"phase_deg", "x_mean_v", "y_mean_v", "R_mean_v", "theta_mean_deg"}
         assert summary["locus_degenerate"] is False
         assert (tmp_path / run_format.SUMMARY_FILE).is_file()
-        assert (tmp_path / run_format.PHASE_RESPONSE_PLOT).stat().st_size > 0
-        assert (tmp_path / run_format.PHASOR_PLOT).stat().st_size > 0
+        for plot in (run_format.PHASE_RESPONSE_PLOT, run_format.PHASOR_PLOT):
+            _assert_static_pair(tmp_path, plot)
+            _assert_chart(tmp_path, plot)
+        assert len(list((tmp_path / "results").glob("*" + run_format.CHART_SUFFIX))) == 2
 
     def test_v3_phase_response_png_uses_a03_shared_phase_plot(self, tmp_path, monkeypatch):
         """v3 的 phase_response.png 由 A03 公共相图绘制，读帧函数与帧异常类型由本实验注入。"""
@@ -775,8 +798,9 @@ class TestSyntheticEq222Analysis:
         assert summary["k0_v_per_rad"] == pytest.approx(_EQ222_MODEL["k0"], rel=0.02)
         assert summary["k0_defined"] is True and summary["response_v_per_rad"] > 0.0
         assert summary["rotation_deg"] == pytest.approx(40.0) and summary["rotated"] is True
-        assert (tmp_path / run_format.PHASE_RESPONSE_PLOT).stat().st_size > 0
-        assert (tmp_path / run_format.PHASOR_PLOT).stat().st_size > 0
+        for plot in (run_format.PHASE_RESPONSE_PLOT, run_format.PHASOR_PLOT):
+            _assert_static_pair(tmp_path, plot)
+            _assert_chart(tmp_path, plot)
 
     def test_degenerate_crossing_nulls_k0_and_reports_reason(self, tmp_path, monkeypatch):
         params, _ = _write_eq222_run(tmp_path)
@@ -854,7 +878,9 @@ class TestLegacyCsvAnalysis:
         assert summary["work_point_deg"] is None
         assert summary["k0_v_per_rad"] == pytest.approx(_EQ222_MODEL["k0"], rel=0.02)
         assert summary["rms_v"] < 1e-6 and summary["fit_quality"] == "good"
-        assert (tmp_path / run_format.PHASE_RESPONSE_PLOT).is_file()
+        for plot in (run_format.PHASE_RESPONSE_PLOT, run_format.PHASOR_PLOT):
+            _assert_static_pair(tmp_path, plot)
+            _assert_chart(tmp_path, plot)
 
     def test_legacy_v1_csv_stays_three_component(self, tmp_path):
         params = RfPhaseResponseParams()
@@ -888,8 +914,12 @@ class TestLegacyCsvAnalysis:
         assert summary["best_phase_alt_deg"] == pytest.approx(
             (summary["best_phase_deg"] + 180.0) % 360.0)
         assert summary["points"][0]["x_mean_v"] is None
-        assert (tmp_path / run_format.PHASE_RESPONSE_PLOT).is_file()
-        assert (tmp_path / run_format.PHASOR_PLOT).is_file()
+        # 历史三分量三联图超过交互模板的两个面板：只落 PNG/PDF，历史页回退静态图。
+        _assert_static_pair(tmp_path, run_format.PHASE_RESPONSE_PLOT)
+        assert not (tmp_path / "results" / (Path(run_format.PHASE_RESPONSE_PLOT).stem
+                                            + run_format.CHART_SUFFIX)).exists()
+        _assert_static_pair(tmp_path, run_format.PHASOR_PLOT)
+        _assert_chart(tmp_path, run_format.PHASOR_PLOT)
 
     def test_missing_frames_write_unavailable_summary(self, tmp_path):
         params = RfPhaseResponseParams()
@@ -902,8 +932,10 @@ class TestLegacyCsvAnalysis:
         summary = analysis_steps.scan_report(tmp_path, params)
         assert summary["fit_mode"] == "unavailable"
         assert "缺少" in summary["error"]
-        assert (tmp_path / run_format.PHASE_RESPONSE_PLOT).is_file()
-        assert (tmp_path / run_format.PHASOR_PLOT).is_file()
+        # 占位图没有可导出的数据轴：只落 PNG/PDF，历史页回退静态图。
+        for plot in (run_format.PHASE_RESPONSE_PLOT, run_format.PHASOR_PLOT):
+            _assert_static_pair(tmp_path, plot)
+        assert not list((tmp_path / "results").glob("*" + run_format.CHART_SUFFIX))
 
 
 # ---------------------------------------------------------------- 主磁场与相位工具

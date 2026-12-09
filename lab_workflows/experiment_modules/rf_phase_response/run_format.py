@@ -35,6 +35,8 @@ PHASE_RESPONSE_FILE = "raw/phase_response.csv"
 PHASE_RESPONSE_PLOT = "results/phase_response.png"
 PHASOR_PLOT = "results/phase_response_phasor.png"
 SUMMARY_FILE = "results/phase_response_summary.json"
+# 与静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
+CHART_SUFFIX = ".chart.json"
 POINT_FILE_PREFIX = "raw/phase_"
 COARSE_FILE_PREFIX = "raw/coarse_"
 COARSE_LABEL_PATTERN = re.compile(r"coarse_(\d+)")

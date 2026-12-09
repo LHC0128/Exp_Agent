@@ -21,7 +21,7 @@ from ...plotting import (
     PAPER_STANDARD,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -242,7 +242,11 @@ def _plot_full_analysis(
         labelspacing=0.25,
     )
 
-    save_figure(fig, results_dir / filename)
+    save_figure_chart(
+        fig,
+        results_dir / filename,
+        title=title or "Field sensitivity: amplitude response and noise spectrum",
+    )
     return filename
 
 
@@ -331,7 +335,9 @@ def _plot_measured_amplitude_response(
     ax.set_title("Measured dispersive response (fit failed)")
     if np.any(finite):
         style_legend(ax)
-    save_figure(fig, results_dir / filename)
+    # 没有有限实测点时图中只有说明文字，没有可导出的数据轴；只存 PNG/PDF 让历史页回退静态图。
+    save_figure_chart(fig, results_dir / filename, title="Measured dispersive response",
+                      interactive=bool(np.any(finite)))
     return filename
 
 
@@ -524,7 +530,8 @@ def analyze_core(
         ylabel="Demod R (V)",
     )
     style_legend(ax)
-    save_figure(fig, results_dir / "amplitude_response.png")
+    save_figure_chart(fig, results_dir / "amplitude_response.png",
+                      title="Demod R versus signed Y RF amplitude")
 
     if (
         frequency_scan_hz is not None
@@ -560,7 +567,8 @@ def analyze_core(
             ylabel="Demod R (V)",
         )
         style_legend(ax)
-        save_figure(fig, results_dir / "frequency_linewidth.png")
+        save_figure_chart(fig, results_dir / "frequency_linewidth.png",
+                          title="Y RF frequency response and sqrt-Lorentzian fit")
 
     positive = frequency_hz > 0
     fig, ax = new_figure()
@@ -577,7 +585,7 @@ def analyze_core(
     )
     ax.grid(which="both")
     style_legend(ax)
-    save_figure(fig, results_dir / "noise_psd.png")
+    save_figure_chart(fig, results_dir / "noise_psd.png", title="Demod R amplitude spectral density")
 
     full_analysis_file = _plot_full_analysis(
         results_dir=results_dir,

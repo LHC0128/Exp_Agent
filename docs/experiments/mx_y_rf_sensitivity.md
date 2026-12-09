@@ -134,7 +134,7 @@ R(V)=|A(V-V_0)/((V-V_0)^2+\gamma^2)+C|.
 
 主结果由零 Y RF 时的 R PSD 除以绝对值色散拟合得到的斜率幅值。若有有效 γ，则按平方根洛伦兹幅度传递函数乘 `√(1+(f/γ)²)` 校正；该补偿式本身保持不变。单值灵敏度不再使用固定的 3 Hz 至 HWHM 频段，而是在校正后灵敏度谱上自动识别连续平坦段，再对该区间内未平滑的原始频谱值取中位数。`LOW_FREQ_SKIP_HZ` 只定义自动搜索允许使用的最低候选频率，不再直接作为平坦段下边界。
 
-原方法继续写入 `sensitivity.npz` 和 `full_analysis.png`。零点实测数据斜率法独立写入 `sensitivity_zero_point.npz` 和 `full_analysis_zero_point.png`，并在 `analysis.yaml/json` 的 `zero_point_method` 下报告斜率、灵敏度单值、平坦段和有效性。两种方法共用同一份零 RF 噪声 PSD、HWHM 和平坦段识别算法，区别仅在响应斜率来源。公共保存接口同时生成同名矢量 PDF，GUI 保留 PNG 路径；图幅、默认无网格和导出规则遵循[科研绘图规范](../plotting_style.md)，不改变分析结果。
+原方法继续写入 `sensitivity.npz` 和 `full_analysis.png`。零点实测数据斜率法独立写入 `sensitivity_zero_point.npz` 和 `full_analysis_zero_point.png`，并在 `analysis.yaml/json` 的 `zero_point_method` 下报告斜率、灵敏度单值、平坦段和有效性。两种方法共用同一份零 RF 噪声 PSD、HWHM 和平坦段识别算法，区别仅在响应斜率来源。公共保存接口为每张图同时输出 PNG、PDF 与同名交互数据 `results/<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`）供历史页交互展示，交互数据从同一 Figure 提取、不重新计算实验量；GUI 保留 PNG 路径，图幅、默认无网格和导出规则遵循[科研绘图规范](../plotting_style.md)，不改变分析结果。
 
 自动识别先对灵敏度取对数并做分箱中位数，以降低窄带尖峰的影响，再用带低频和高频非负铰链的鲁棒平台模型确定上下边界。分析器同时改变分箱数量和观察范围生成多组候选；只有候选中位数稳健 CV 不超过 3%、P10–P90 跨度不超过 8%、平台整体漂移不超过 20%、相对 MAD 不超过 15%，且平台后的高频上升证据不少于 3σ 时才报告单值。任一条件不满足时不回退到固定频段，而是在 `warnings` 中说明失败原因。检测边界、稳定性指标和判定结果写入 `analysis.yaml/json` 的 `flat_detection`，并以扁平字段写入 `sensitivity.npz`。
 
