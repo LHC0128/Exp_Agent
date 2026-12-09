@@ -52,6 +52,17 @@ def main() -> None:
     ax.set_xticks(amplitude, [f"{x:g}" for x in amplitude])
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Optimal Y bias (mV)",
            title="Optimal Y bias vs RF amplitude")
+    # 用六个代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
+    slope, intercept = np.polyfit(amplitude, y_opt, 1)
+    fitted = intercept + slope * amplitude
+    r2 = 1.0 - np.sum((y_opt - fitted) ** 2) / np.sum((y_opt - np.mean(y_opt)) ** 2)
+    fit_amplitude = np.geomspace(amplitude.min(), amplitude.max(), 300)
+    ax.plot(fit_amplitude, intercept + slope * fit_amplitude, "--", color="#c45a2a", lw=1.8,
+            label=f"linear fit: Y = {intercept:.1f} + {slope:.3f} A")
+    ax.text(0.98, 0.05,
+            f"$Y_{{opt}} = {intercept:.1f} + {slope:.3f}\\,A_{{RF}}$\n$R^2 = {r2:.3f}$",
+            transform=ax.transAxes, ha="right", va="bottom", fontsize=9,
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", edgecolor="#cccccc", alpha=0.9))
     ax.grid(alpha=0.25)
     ax.legend(loc="upper left", fontsize=8)
 
