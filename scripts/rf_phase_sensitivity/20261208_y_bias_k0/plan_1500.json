@@ -1,0 +1,18 @@
+{
+  "description": "1500 mVpp 线性关系验证：X=0，Y=180–260 mV 步长 10 mV；预测最优 Y≈221 mV。",
+  "experiment": "rf-phase-sensitivity",
+  "pm_frequencies": [10, 103, 203],
+  "pm_tone_duration_s": 1.2,
+  "dynamic_rate": 20000,
+  "points": [
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 180, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 190, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 200, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 210, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 220, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 230, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 240, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 250, "stage": "linear_check"},
+    {"vpp_mv": 1500, "x_mv": 0, "y_mv": 260, "stage": "linear_check"}
+  ]
+}
