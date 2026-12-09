@@ -67,20 +67,19 @@ def main() -> None:
     ax.errorbar(amplitude, y_opt,
                 yerr=np.vstack((y_opt - y_span[:, 0], y_span[:, 1] - y_opt)),
                 fmt="o-", color="#1f5a85", capsize=4, lw=2, ms=7,
-                label="current best (10/50/150 historical)")
-    ax.scatter(old_amplitude[3:], old_y[3:], facecolors="none", edgecolors="#b24a3b", s=85, lw=1.8,
-               label="previous 300/600/1000", zorder=4)
+                label="best points")
     for x, y in zip(amplitude, y_opt):
         ax.annotate(f"+{y:.0f}", (x, y), xytext=(0, 9), textcoords="offset points", ha="center", fontsize=9)
-    ax.set_xscale("log")
-    ax.set_xticks(amplitude, [f"{x:g}" for x in amplitude])
+    ax.set_xscale("linear")
+    ax.set_xlim(0, amplitude.max() * 1.04)
+    ax.set_xticks(np.arange(0, amplitude.max() + 1, 250))
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Optimal Y bias (mV)",
            title="Optimal Y bias vs RF amplitude")
     # 用全部代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
     slope, intercept = np.polyfit(amplitude, y_opt, 1)
     fitted = intercept + slope * amplitude
     r2 = 1.0 - np.sum((y_opt - fitted) ** 2) / np.sum((y_opt - np.mean(y_opt)) ** 2)
-    fit_amplitude = np.geomspace(amplitude.min(), amplitude.max(), 300)
+    fit_amplitude = np.linspace(amplitude.min(), amplitude.max(), 300)
     ax.plot(fit_amplitude, intercept + slope * fit_amplitude, "--", color="#c45a2a", lw=1.8,
             label=f"linear fit: Y = {intercept:.1f} + {slope:.3f} A")
     ax.text(0.98, 0.05,
@@ -91,9 +90,11 @@ def main() -> None:
     ax.legend(loc="upper left", fontsize=8)
 
     ax = axes[1]
-    ax.semilogx(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
+    ax.plot(amplitude, floor, "o-", color="#1f5a85", lw=2, ms=7)
     ax.set_yscale("log")
-    ax.set_xticks(amplitude, [f"{x:g}" for x in amplitude])
+    ax.set_xscale("linear")
+    ax.set_xlim(0, amplitude.max() * 1.04)
+    ax.set_xticks(np.arange(0, amplitude.max() + 1, 250))
     for x, y in zip(amplitude, floor):
         ax.annotate(f"{y:g}", (x, y), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=9)
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Minimum phase floor (urad/sqrtHz)",

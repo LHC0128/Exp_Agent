@@ -59,7 +59,7 @@ data:
 
 ![合并历史与本轮的最优 Y–幅度关系](<D:/Code/exp_agent/scripts/rf_phase_sensitivity/20261208_y_bias_k0/figures/optimal_y_vs_rf_amplitude.png>)
 
-图：10/50/150 mVpp 沿用历史六幅度扫描，300/600/1000 mVpp 采用本轮同轮结果，1500 mVpp 为线性关系验证点；误差棒为近最优区域而非置信区间。空心点标出上一轮 300/600/1000 mVpp 的位置。
+图：10/50/150 mVpp 沿用历史六幅度扫描，300/600/1000 mVpp 采用本轮同轮结果，1500 mVpp 为线性关系验证点；横轴为线性刻度，误差棒为近最优区域而非置信区间。
 
 ## 任务与安全状态
 
