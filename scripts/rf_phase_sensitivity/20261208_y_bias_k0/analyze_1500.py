@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -15,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 BASE_AMPLITUDE = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
 BASE_Y = np.array([105, 115, 123, 140, 160, 180], dtype=float)
 EXPECTED_Y = {1500: set(range(180, 261, 10)), 2000: set(range(220, 301, 10)),
-               3000: set(range(320, 451, 10))}
+               3000: set(range(320, 451, 10)), 4000: set(range(460, 561, 10))}
 
 
 def load_runs(path: Path, vpp_mv: int) -> list[dict]:
@@ -23,7 +24,9 @@ def load_runs(path: Path, vpp_mv: int) -> list[dict]:
     runs = [r for r in payload.get("runs", [])
             if r.get("ok") and r.get("vpp_mv") == vpp_mv
             and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))
-            and isinstance((r.get("metrics") or {}).get("k0_mv_per_rad"), (int, float))]
+            and math.isfinite(r["metrics"]["floor_urad"])
+            and isinstance((r.get("metrics") or {}).get("k0_mv_per_rad"), (int, float))
+            and math.isfinite(r["metrics"]["k0_mv_per_rad"])]
     return sorted(runs, key=lambda r: r["y_mv"])
 
 
@@ -47,7 +50,7 @@ def parabolic_optimum(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | Non
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--vpp", type=int, choices=(1500, 2000, 3000), default=1500)
+    parser.add_argument("--vpp", type=int, choices=(1500, 2000, 3000, 4000), default=1500)
     parser.add_argument("--manifest", default=None)
     parser.add_argument("--output-dir", default=str(HERE / "figures"))
     parser.add_argument("--require-complete", action="store_true",
@@ -80,6 +83,9 @@ def main() -> None:
     elif vpp_mv == 3000:
         base_amplitude = np.append(BASE_AMPLITUDE, [1500.0, 2000.0])
         base_y = np.append(BASE_Y, [220.0, 290.0])
+    elif vpp_mv == 4000:
+        base_amplitude = np.append(BASE_AMPLITUDE, [1500.0, 2000.0, 3000.0])
+        base_y = np.append(BASE_Y, [220.0, 290.0, 410.0])
     else:
         base_amplitude, base_y = BASE_AMPLITUDE, BASE_Y
     updated_amplitude = np.append(base_amplitude, float(vpp_mv))

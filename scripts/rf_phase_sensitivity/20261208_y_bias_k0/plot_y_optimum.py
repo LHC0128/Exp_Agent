@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -20,6 +21,7 @@ def main() -> None:
     parser.add_argument("--manifest-1500", default=str(HERE / "manifest_1500.json"))
     parser.add_argument("--manifest-2000", default=str(HERE / "manifest_2000.json"))
     parser.add_argument("--manifest-3000", default=str(HERE / "manifest_3000.json"))
+    parser.add_argument("--manifest-4000", default=str(HERE / "manifest_4000.json"))
     parser.add_argument("--output", default=str(OUTPUT))
     args = parser.parse_args()
 
@@ -50,13 +52,15 @@ def main() -> None:
     # 1500/2000 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
     for vpp, manifest_path in ((1500, Path(args.manifest_1500)),
                                (2000, Path(args.manifest_2000)),
-                               (3000, Path(args.manifest_3000))):
+                               (3000, Path(args.manifest_3000)),
+                               (4000, Path(args.manifest_4000))):
         if not manifest_path.exists():
             continue
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         runs = [r for r in manifest.get("runs", [])
                 if r.get("ok") and r.get("vpp_mv") == vpp
-                and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))]
+                and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))
+                and math.isfinite(r["metrics"]["floor_urad"])]
         if not runs:
             continue
         best = min(runs, key=lambda r: r["metrics"]["floor_urad"])
@@ -100,8 +104,8 @@ def main() -> None:
     ax.set_yscale("log")
     ax.set_xscale("log")
     ax.set_xlim(8, amplitude.max() * 1.12)
-    ax.set_xticks([10, 50, 150, 300, 600, 1000, 3000],
-                  ["10", "50", "150", "300", "600", "1000", "3000"])
+    ax.set_xticks([10, 50, 150, 300, 600, 1000, 2000, 4000],
+                  ["10", "50", "150", "300", "600", "1000", "2000", "4000"])
     for x, y in zip(amplitude, floor):
         if x == 1500:
             xytext, ha = (-8, 8), "right"
