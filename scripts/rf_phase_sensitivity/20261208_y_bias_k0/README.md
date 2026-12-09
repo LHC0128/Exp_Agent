@@ -45,6 +45,10 @@ data:
 
 图：上排为本轮 K0，下排为相位底噪；虚线分别标出各幅度的最大 K0 与最低底噪测点。
 
+![合并历史与本轮的最优 Y–幅度关系](<D:/Code/exp_agent/scripts/rf_phase_sensitivity/20261208_y_bias_k0/figures/optimal_y_vs_rf_amplitude.png>)
+
+图：10/50/150 mVpp 沿用历史六幅度扫描，300/600/1000 mVpp 采用本轮同轮结果；误差棒为近最优区域而非置信区间。空心点标出上一轮 300/600/1000 mVpp 的位置。
+
 ## 任务与安全状态
 
 | 阶段 | 后台任务 | 结果 |
@@ -68,6 +72,7 @@ data:
 
 - `driver.py`：按显式 plan 逐点调用 GUI、分析并记录；首次失败停止，不自动重试。
 - `analyze.py`：历史行均值拟合、本轮汇总、四面板历史对照与六面板最终图。
+- `plot_y_optimum.py`：合并历史六幅度与本轮结果，生成最优 Y–射频幅度关系图。
 - `plan_*.json`：显式测点列表。
 - `manifest_*.json`：逐点任务、原始目录、K0、底噪与安全收尾记录。
 - `figures/current_runs.csv`：本轮全部成功测点的精简表。
