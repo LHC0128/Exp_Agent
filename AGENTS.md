@@ -37,7 +37,7 @@
 - 代码三档存放：一次性观察放 `.cache/`；新数据来了还会重跑的分析/对比与研究记录放 `scripts/<data_type>/`（进 git，约定与索引见 [scripts/README.md](scripts/README.md)，写新分析前先查索引，改完跑 `python -m tools.gen_script_index`）；给别人用或进论文升正式档。运行目录 `data/` 下不新增代码，`python -m tools.audit_data_tree` 列出违例。
 - 探索档：notebook、`.cache/` 或 `scripts/` 下脚本 + 运行目录数据。不进注册表、不接 GUI、不写 `docs/experiments/`、不跑验证器 `--delivery`、单人探索不建 checkpoint（多代理并行写除外）。
 - 正式档：模块化 + `experiments/` 薄入口、注册接线、运行/历史双 Tab GUI 与共享流程图、`docs/experiments/` 正文与简介同步、假仪器与 GUI/API 验收；细则见[实验契约](.agents/project-guides/experiments.md)与 `expcodegen`。
-- 升级触发条件，满足任一条即转正式档并补齐产物，不由代理自行判断：跨天或跨样品重复运行同一脚本（探索期内连续调参重跑不计）；交给其他同学使用；数据进论文或正式报告。
+- 转正式档按需：用户要求时转，并补齐正式档产物。脚本要交给其他同学使用、或数据要进论文与正式报告时，提醒用户考虑转正式档。
 - 探索档仍守的物理与数据红线：输出量经 `validate_safety_limit()` 按 `params/safety_limits.yaml` 校验；扫描/输出生命周期 `try/finally` 安全收尾并复用 `lab_workflows/steps/safety_shutdown.py`；普通气室六步时序、关温控窗口内不写盘；真实仪器只在带 `.lab_runtime` 的运行目录连接（`hardware_gate`）；数据路径经 `lab_workflows.common.data_root()`。
 - 探索档不是降低安全要求，只是把文书义务推迟到需要复现时。「架构与兼容」「代码风格」的模块化与文档要求针对正式档，「硬件安全红线」两档同样适用。
 
