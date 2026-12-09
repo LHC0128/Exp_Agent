@@ -152,9 +152,12 @@ def figure_option(figure: Figure, title: str):
     groups = _grid_groups(axes)
     if len(groups) > 2:
         raise ValueError(f"当前交互图模板最多支持两个面板：{len(groups)}")
-    width = 84 if len(groups) == 1 else 38
-    grids = [{"left": f"{8 + index * (width + 4)}%", "width": f"{width}%", "top": 76, "bottom": 76}
-             for index in range(len(groups))]
+    # 单面板占满宽度；双面板左右各留纵轴标签位，避免两个面板的轴名挤在中间。
+    if len(groups) == 1:
+        grids = [{"left": "9%", "width": "84%", "top": 96, "bottom": 74}]
+    else:
+        grids = [{"left": "9%", "width": "38%", "top": 96, "bottom": 74},
+                 {"left": "58%", "width": "38%", "top": 96, "bottom": 74}]
     series = []
     visual_maps = []
     decimated = False
@@ -224,20 +227,24 @@ def figure_option(figure: Figure, title: str):
                 if target is not None:
                     target["markArea"] = {"silent": True, "itemStyle": {"color": "#999999", "opacity": 0.12}, "data": areas}
             y_index += 1
-    title_option = {"text": title, "left": "center", "top": 8, "textStyle": {"fontSize": 14}}
+    title_option = {"text": title, "left": "center", "top": 6, "textStyle": {"fontSize": 14}}
+    legend_top = 30
     if decimated:
         title_option["subtext"] = _DOWNSAMPLE_NOTE
+        title_option["subtextStyle"] = {"fontSize": 11, "color": "#777777"}
+        legend_top = 50
     return {
         "animation": False,
         "color": ["#1f77b4", "#d55e00", "#009e73", "#cc3311", "#9467bd"],
         "title": title_option,
-        "legend": {"type": "scroll", "top": 34, "left": 10, "right": 10},
+        "legend": {"type": "scroll", "top": legend_top, "left": 12, "right": 12,
+                   "itemGap": 10, "textStyle": {"fontSize": 11}},
         "tooltip": {"trigger": "item", "confine": True},
         "grid": grids,
         "xAxis": [_axis(group[0], y=False) for group in groups],
         "yAxis": [_axis(ax, y=True) for group in groups for ax in group],
         "dataZoom": [{"type": "inside", "xAxisIndex": list(range(len(groups))), "filterMode": "none"},
-                     {"type": "slider", "xAxisIndex": list(range(len(groups))), "bottom": 18, "height": 20}],
+                     {"type": "slider", "xAxisIndex": list(range(len(groups))), "bottom": 14, "height": 18}],
         "series": series,
         **({"visualMap": visual_maps} if visual_maps else {}),
     }
