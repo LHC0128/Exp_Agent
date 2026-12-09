@@ -1,0 +1,440 @@
+{
+  "plan": {
+    "description": "3000 mVpp 谷底边界扩展：Y=410–450 mV 步长 10 mV。",
+    "experiment": "rf-phase-sensitivity",
+    "pm_frequencies": [
+      10,
+      103,
+      203
+    ],
+    "pm_tone_duration_s": 1.2,
+    "dynamic_rate": 20000,
+    "points": [
+      {
+        "vpp_mv": 3000,
+        "x_mv": 0,
+        "y_mv": 410,
+        "stage": "linear_check_3v"
+      },
+      {
+        "vpp_mv": 3000,
+        "x_mv": 0,
+        "y_mv": 420,
+        "stage": "linear_check_3v"
+      },
+      {
+        "vpp_mv": 3000,
+        "x_mv": 0,
+        "y_mv": 430,
+        "stage": "linear_check_3v"
+      },
+      {
+        "vpp_mv": 3000,
+        "x_mv": 0,
+        "y_mv": 440,
+        "stage": "linear_check_3v"
+      },
+      {
+        "vpp_mv": 3000,
+        "x_mv": 0,
+        "y_mv": 450,
+        "stage": "linear_check_3v"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 320,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+320_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_151119_k0_v3000_x+000_y+320_linear_check_3v",
+      "elapsed_s": 323.4,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_151119_k0_v3000_x+000_y+320_linear_check_3v\"\n}\n\n已建立会话 599e82033ff7456bbd2c3f4988e36ae4（任务 865fc6f4220e459f9e0e4d86594606f2）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[865fc6f4220e459f9e0e4d86594606f2] running waiting 95.0% 命令已完成\n[865fc6f4220e459f9e0e4d86594606f2] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4574.009042361662,
+        "floor_urad": 2.155787702822918,
+        "bands": {
+          "3_50_hz": 16.48336279496233,
+          "10_100_hz": 12.90399277398507,
+          "3_203_hz": 8.63258735872883,
+          "100_203_hz": 5.227592071759828
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 330,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+330_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_151646_k0_v3000_x+000_y+330_linear_check_3v",
+      "elapsed_s": 324.1,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_151646_k0_v3000_x+000_y+330_linear_check_3v\"\n}\n\n已建立会话 fc4d7c950ba24c98831b9438a9a3dc1c（任务 720e723a1b064e32849a89610cfad778）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[720e723a1b064e32849a89610cfad778] running waiting 95.0% 命令已完成\n[720e723a1b064e32849a89610cfad778] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4495.129792953072,
+        "floor_urad": 2.088946257151567,
+        "bands": {
+          "3_50_hz": 16.149434991510162,
+          "10_100_hz": 12.275299239415702,
+          "3_203_hz": 8.714110633994597,
+          "100_203_hz": 5.391283089841176
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 340,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+340_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_152215_k0_v3000_x+000_y+340_linear_check_3v",
+      "elapsed_s": 324.2,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_152215_k0_v3000_x+000_y+340_linear_check_3v\"\n}\n\n已建立会话 85c8d78ac79140a1bee33140b0ad4644（任务 2c07e071dda547a6836a9d1524085eda）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[2c07e071dda547a6836a9d1524085eda] running waiting 95.0% 命令已完成\n[2c07e071dda547a6836a9d1524085eda] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4379.017789767377,
+        "floor_urad": 2.0648975169177275,
+        "bands": {
+          "3_50_hz": 15.942963192557187,
+          "10_100_hz": 12.0907892901668,
+          "3_203_hz": 8.603919326021316,
+          "100_203_hz": 5.288333419845719
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 350,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+350_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_152744_k0_v3000_x+000_y+350_linear_check_3v",
+      "elapsed_s": 324.2,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_152744_k0_v3000_x+000_y+350_linear_check_3v\"\n}\n\n已建立会话 547b6faf221b4147a312ba2a2c909da3（任务 91bf0a99e6864d7781bbd8bfbb91045a）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[91bf0a99e6864d7781bbd8bfbb91045a] running waiting 95.0% 命令已完成\n[91bf0a99e6864d7781bbd8bfbb91045a] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4281.99280200555,
+        "floor_urad": 1.9849674685448204,
+        "bands": {
+          "3_50_hz": 16.56537716021149,
+          "10_100_hz": 12.350919004898545,
+          "3_203_hz": 8.47612672695864,
+          "100_203_hz": 5.167641958190566
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 360,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+360_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_153313_k0_v3000_x+000_y+360_linear_check_3v",
+      "elapsed_s": 324.1,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_153313_k0_v3000_x+000_y+360_linear_check_3v\"\n}\n\n已建立会话 f1b7124e4b634ec9ae80e0074cc6e797（任务 7bd5af54218142c7bc665f482a0e6b7f）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[7bd5af54218142c7bc665f482a0e6b7f] running waiting 95.0% 命令已完成\n[7bd5af54218142c7bc665f482a0e6b7f] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4206.043276414752,
+        "floor_urad": 1.8791595362745395,
+        "bands": {
+          "3_50_hz": 14.99926942342075,
+          "10_100_hz": 11.682379954507464,
+          "3_203_hz": 8.431744401850029,
+          "100_203_hz": 5.106066806282824
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 370,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+370_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_153843_k0_v3000_x+000_y+370_linear_check_3v",
+      "elapsed_s": 326.4,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_153843_k0_v3000_x+000_y+370_linear_check_3v\"\n}\n\n已建立会话 6b5c125e700744fe9921d5e137cc8275（任务 4b8490192778420e8d804636de0b668c）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[4b8490192778420e8d804636de0b668c] running waiting 95.0% 命令已完成\n[4b8490192778420e8d804636de0b668c] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4126.003327150021,
+        "floor_urad": 1.8134865208048532,
+        "bands": {
+          "3_50_hz": 14.585017301791918,
+          "10_100_hz": 11.360749621598506,
+          "3_203_hz": 8.277962011173836,
+          "100_203_hz": 5.179609814710609
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 380,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+380_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_154414_k0_v3000_x+000_y+380_linear_check_3v",
+      "elapsed_s": 323.9,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_154414_k0_v3000_x+000_y+380_linear_check_3v\"\n}\n\n已建立会话 9f84e91cbd1c490c8fd4f0339796442d（任务 618eab82aa6a4e2298f87bb91ea5ae4a）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[618eab82aa6a4e2298f87bb91ea5ae4a] running waiting 95.0% 命令已完成\n[618eab82aa6a4e2298f87bb91ea5ae4a] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 4053.8657716279617,
+        "floor_urad": 1.7771105240569338,
+        "bands": {
+          "3_50_hz": 14.705174059599972,
+          "10_100_hz": 11.326623470908412,
+          "3_203_hz": 8.221829901345245,
+          "100_203_hz": 5.333472363819665
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 390,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+390_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_154949_k0_v3000_x+000_y+390_linear_check_3v",
+      "elapsed_s": 328.1,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_154949_k0_v3000_x+000_y+390_linear_check_3v\"\n}\n\n已建立会话 a1f41cf618d04f9d9d128e2f4a869424（任务 424d18d697ed415eac2adbe736a5be05）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[424d18d697ed415eac2adbe736a5be05] running waiting 95.0% 命令已完成\n[424d18d697ed415eac2adbe736a5be05] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3973.2379000356486,
+        "floor_urad": 1.6020637645489737,
+        "bands": {
+          "3_50_hz": 14.145521878805873,
+          "10_100_hz": 11.040139708863382,
+          "3_203_hz": 8.16631759703196,
+          "100_203_hz": 5.275062749295243
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 400,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+400_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_155525_k0_v3000_x+000_y+400_linear_check_3v",
+      "elapsed_s": 325.6,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_155525_k0_v3000_x+000_y+400_linear_check_3v\"\n}\n\n已建立会话 3f50d24588164a698c5bfc02e684a0fb（任务 5c21989860a84a8da11badc2b1cdd804）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[5c21989860a84a8da11badc2b1cdd804] running waiting 95.0% 命令已完成\n[5c21989860a84a8da11badc2b1cdd804] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3911.359715858269,
+        "floor_urad": 1.5331601045038092,
+        "bands": {
+          "3_50_hz": 13.827545799443595,
+          "10_100_hz": 10.760241693199397,
+          "3_203_hz": 8.037789612158662,
+          "100_203_hz": 5.441243500983024
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 410,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+410_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_160310_k0_v3000_x+000_y+410_linear_check_3v",
+      "elapsed_s": 323.8,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_160310_k0_v3000_x+000_y+410_linear_check_3v\"\n}\n\n已建立会话 23b38898371c450cafb1d87a7798e170（任务 6d6ca25299fe4a0abc94aa0438f99889）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[6d6ca25299fe4a0abc94aa0438f99889] running waiting 95.0% 命令已完成\n[6d6ca25299fe4a0abc94aa0438f99889] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3843.024156215964,
+        "floor_urad": 1.386901029401046,
+        "bands": {
+          "3_50_hz": 13.575830940441225,
+          "10_100_hz": 10.561557847642412,
+          "3_203_hz": 7.980126681266416,
+          "100_203_hz": 5.253215455169606
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 420,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+420_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_160840_k0_v3000_x+000_y+420_linear_check_3v",
+      "elapsed_s": 344.1,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_160840_k0_v3000_x+000_y+420_linear_check_3v\"\n}\n\n已建立会话 fffb552d749f4c8bb81b81a86d06028f（任务 62a95ebb784e409fbd9a79a854aadc19）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[62a95ebb784e409fbd9a79a854aadc19] running waiting 95.0% 命令已完成\n[62a95ebb784e409fbd9a79a854aadc19] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3785.758208091574,
+        "floor_urad": 5.06436423291599,
+        "bands": {
+          "3_50_hz": 11.88841528133565,
+          "10_100_hz": 9.371398264980336,
+          "3_203_hz": 6.722336956677445,
+          "100_203_hz": 4.963652938560252
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 430,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+430_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_161431_k0_v3000_x+000_y+430_linear_check_3v",
+      "elapsed_s": 325.1,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_161431_k0_v3000_x+000_y+430_linear_check_3v\"\n}\n\n已建立会话 609338c54fa14006868b3707f9acea6d（任务 5436e8969ee7404ea21b08f11e2e36e4）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[5436e8969ee7404ea21b08f11e2e36e4] running waiting 95.0% 命令已完成\n[5436e8969ee7404ea21b08f11e2e36e4] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3708.4147833786296,
+        "floor_urad": 5.089035660253665,
+        "bands": {
+          "3_50_hz": 12.703116016978331,
+          "10_100_hz": 9.323213414385144,
+          "3_203_hz": 6.778847952148226,
+          "100_203_hz": 4.99128419831529
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 440,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+440_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_162000_k0_v3000_x+000_y+440_linear_check_3v",
+      "elapsed_s": 324.0,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_162000_k0_v3000_x+000_y+440_linear_check_3v\"\n}\n\n已建立会话 d347a870bcab4f51b6247fe5ab6232a2（任务 7816fc657f8b488c85cdcd874313729c）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[7816fc657f8b488c85cdcd874313729c] running waiting 95.0% 命令已完成\n[7816fc657f8b488c85cdcd874313729c] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3637.1161192571863,
+        "floor_urad": 5.018729879762963,
+        "bands": {
+          "3_50_hz": 11.888568209259716,
+          "10_100_hz": 9.26594677913434,
+          "3_203_hz": 6.62571338920046,
+          "100_203_hz": 5.00718860390046
+        }
+      },
+      "ok": true
+    },
+    {
+      "vpp_mv": 3000,
+      "x_mv": 0,
+      "y_mv": 450,
+      "stage": "linear_check_3v",
+      "tag": "k0_v3000_x+000_y+450_linear_check_3v",
+      "exit_code": 0,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_162530_k0_v3000_x+000_y+450_linear_check_3v",
+      "elapsed_s": 322.4,
+      "safety_completed": true,
+      "safety_errors": [],
+      "raw_tail": ": [\n        \"raw/pm_00_xy.npz\",\n        \"raw/pm_01_xy.npz\",\n        \"raw/pm_02_xy.npz\"\n      ]\n    },\n    \"A06\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": [\n        \"raw/noise_seg_00_xy.npz\",\n        \"raw/noise_seg_01_xy.npz\",\n        \"raw/noise_seg_02_xy.npz\",\n        \"raw/noise_seg_03_xy.npz\",\n        \"raw/noise_seg_04_xy.npz\",\n        \"raw/noise_seg_05_xy.npz\"\n      ]\n    },\n    \"A07\": {\n      \"status\": \"completed\",\n      \"error\": \"\",\n      \"artifacts\": []\n    }\n  },\n  \"safety_shutdown\": {\n    \"completed\": true,\n    \"errors\": [],\n    \"action_errors\": [],\n    \"disconnect_errors\": [],\n    \"preserved_outputs\": [\n      \"main_magnetic_field\",\n      \"Pump_laser_power\",\n      \"Probe_laser_power\",\n      \"Pump_modulation\",\n      \"HF2_configuration\",\n      \"Time_sequence_2\",\n      \"Time_sequence\"\n    ]\n  },\n  \"run_dir\": \"D:\\\\Code\\\\exp_agent_run\\\\data\\\\rf_phase_sensitivity\\\\1209_162530_k0_v3000_x+000_y+450_linear_check_3v\"\n}\n\n已建立会话 e5a786baee234000b5a376e898ac2075（任务 8eee111a3a824ba0a2c76327f877fdec）\n运行步骤：A01、A02、A03、A04、A05、A06\n执行安全结束节点\n[8eee111a3a824ba0a2c76327f877fdec] running waiting 95.0% 命令已完成\n[8eee111a3a824ba0a2c76327f877fdec] completed complete 100% 任务完成\n",
+      "run_status": "completed",
+      "analysis_exit_code": 0,
+      "analysis_tail": "[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n[analysis] Mx 脉冲射频相位灵敏度分析状态已保存\n",
+      "summary_updated": true,
+      "metrics": {
+        "k0_mv_per_rad": 3595.4848296745154,
+        "floor_urad": 4.874422021276514,
+        "bands": {
+          "3_50_hz": 11.630548432217175,
+          "10_100_hz": 9.096101830598231,
+          "3_203_hz": 6.65621279021303,
+          "100_203_hz": 4.814872115047148
+        }
+      },
+      "ok": true
+    }
+  ],
+  "updated_at": "2026-12-09 16:30:53"
+}

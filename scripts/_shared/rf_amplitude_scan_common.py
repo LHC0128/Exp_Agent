@@ -1,4 +1,4 @@
-﻿"""射频幅度扫描的公共口径：Mx 标准构型（不打脉冲）与 Mx 脉冲构型共用。
+"""射频幅度扫描的公共口径：Mx 标准构型（不打脉冲）与 Mx 脉冲构型共用。
 
 两个实验的产物结构不同，这里统一成同一组字段，供 compare.py 与 compare_configurations.py 共用：
 
@@ -140,6 +140,11 @@ def _spectrum(run_dir: Path, configuration_spec: dict[str, Any],
     index = {name: position for position, name in enumerate(header)}
     frequency = np.genfromtxt(path, delimiter=",", skip_header=1, usecols=index["frequency_hz"])
     asd = np.genfromtxt(path, delimiter=",", skip_header=1, usecols=index[column])
+    # 高幅度下 10–203 Hz 频响可能无明显滚降，Lorentzian 列全为空；此时用原始相位 ASD。
+    if "lorentzian" in column and not np.isfinite(asd).any():
+        fallback = "phase_asd_urad_per_sqrt_hz"
+        if fallback in index:
+            asd = np.genfromtxt(path, delimiter=",", skip_header=1, usecols=index[fallback])
     return np.asarray(frequency, dtype=float), np.asarray(asd, dtype=float)
 
 

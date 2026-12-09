@@ -1,0 +1,122 @@
+{
+  "vpp_mv": 3000,
+  "n_points": 14,
+  "missing_y_mv": [],
+  "predicted_y_mv": 330.3,
+  "best_y_mv": 410.0,
+  "best_floor_urad": 1.386901029401046,
+  "best_k0_mv_per_rad": 3843.024156215964,
+  "best_voltage_noise_uv": 5.329894158269007,
+  "near_optimal_y_mv": [
+    410.0,
+    410.0
+  ],
+  "parabolic_y_mv": 405.3825044405531,
+  "parabolic_floor_urad": 0.9792680448413194,
+  "residual_vs_prediction_mv": 79.69999999999999,
+  "updated_linear_fit": {
+    "intercept_mv": 101.72378910330417,
+    "slope_mv_per_mvpp": 0.09610753752267855,
+    "r2": 0.9798121292740471
+  },
+  "runs": [
+    {
+      "y_mv": 320.0,
+      "k0_mv_per_rad": 4574.009042361662,
+      "floor_urad": 2.155787702822918,
+      "voltage_noise_uv": 9.860592446124103,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_151119_k0_v3000_x+000_y+320_linear_check_3v"
+    },
+    {
+      "y_mv": 330.0,
+      "k0_mv_per_rad": 4495.129792953072,
+      "floor_urad": 2.088946257151567,
+      "voltage_noise_uv": 9.390084556399819,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_151646_k0_v3000_x+000_y+330_linear_check_3v"
+    },
+    {
+      "y_mv": 340.0,
+      "k0_mv_per_rad": 4379.017789767377,
+      "floor_urad": 2.0648975169177275,
+      "voltage_noise_uv": 9.04222296062921,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_152215_k0_v3000_x+000_y+340_linear_check_3v"
+    },
+    {
+      "y_mv": 350.0,
+      "k0_mv_per_rad": 4281.99280200555,
+      "floor_urad": 1.9849674685448204,
+      "voltage_noise_uv": 8.4996164125241,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_152744_k0_v3000_x+000_y+350_linear_check_3v"
+    },
+    {
+      "y_mv": 360.0,
+      "k0_mv_per_rad": 4206.043276414752,
+      "floor_urad": 1.8791595362745395,
+      "voltage_noise_uv": 7.9038263328581895,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_153313_k0_v3000_x+000_y+360_linear_check_3v"
+    },
+    {
+      "y_mv": 370.0,
+      "k0_mv_per_rad": 4126.003327150021,
+      "floor_urad": 1.8134865208048532,
+      "voltage_noise_uv": 7.4824514185825395,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_153843_k0_v3000_x+000_y+370_linear_check_3v"
+    },
+    {
+      "y_mv": 380.0,
+      "k0_mv_per_rad": 4053.8657716279617,
+      "floor_urad": 1.7771105240569338,
+      "voltage_noise_uv": 7.204167525874233,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_154414_k0_v3000_x+000_y+380_linear_check_3v"
+    },
+    {
+      "y_mv": 390.0,
+      "k0_mv_per_rad": 3973.2379000356486,
+      "floor_urad": 1.6020637645489737,
+      "voltage_noise_uv": 6.3653804675797705,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_154949_k0_v3000_x+000_y+390_linear_check_3v"
+    },
+    {
+      "y_mv": 400.0,
+      "k0_mv_per_rad": 3911.359715858269,
+      "floor_urad": 1.5331601045038092,
+      "voltage_noise_uv": 5.996740670717253,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_155525_k0_v3000_x+000_y+400_linear_check_3v"
+    },
+    {
+      "y_mv": 410.0,
+      "k0_mv_per_rad": 3843.024156215964,
+      "floor_urad": 1.386901029401046,
+      "voltage_noise_uv": 5.329894158269007,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_160310_k0_v3000_x+000_y+410_linear_check_3v"
+    },
+    {
+      "y_mv": 420.0,
+      "k0_mv_per_rad": 3785.758208091574,
+      "floor_urad": 5.06436423291599,
+      "voltage_noise_uv": 19.1724584635271,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_160840_k0_v3000_x+000_y+420_linear_check_3v"
+    },
+    {
+      "y_mv": 430.0,
+      "k0_mv_per_rad": 3708.4147833786296,
+      "floor_urad": 5.089035660253665,
+      "voltage_noise_uv": 18.872255075625716,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_161431_k0_v3000_x+000_y+430_linear_check_3v"
+    },
+    {
+      "y_mv": 440.0,
+      "k0_mv_per_rad": 3637.1161192571863,
+      "floor_urad": 5.018729879762963,
+      "voltage_noise_uv": 18.253703343883554,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_162000_k0_v3000_x+000_y+440_linear_check_3v"
+    },
+    {
+      "y_mv": 450.0,
+      "k0_mv_per_rad": 3595.4848296745154,
+      "floor_urad": 4.874422021276514,
+      "voltage_noise_uv": 17.525910430931095,
+      "run_dir": "D:\\Code\\exp_agent_run\\data\\rf_phase_sensitivity\\1209_162530_k0_v3000_x+000_y+450_linear_check_3v"
+    }
+  ]
+}
