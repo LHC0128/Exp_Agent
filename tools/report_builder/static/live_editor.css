@@ -1,0 +1,205 @@
+/* 双向实时编辑模式（仅 serve 模式加载；离线 --bundle 不引入） */
+
+.editable-block {
+  position: relative;
+  border-left: 2px solid transparent;
+  padding-left: 6px;
+  margin-left: -8px;
+  border-radius: 3px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.editable-block:hover {
+  border-left-color: rgba(0, 76, 151, 0.36);
+  background: rgba(0, 76, 151, 0.025);
+}
+
+.editable-block.is-editing {
+  border-left-color: var(--accent-primary, #004C97);
+  background: rgba(0, 76, 151, 0.04);
+  padding: 6px 8px;
+}
+
+figcaption.editable-block {
+  display: block;
+  margin-left: 0;
+  padding-left: 8px;
+}
+
+.live-inline-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.live-inline-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--accent-primary, #004C97);
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #1E242B;
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+  font-size: 13.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+
+.live-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #52606D;
+}
+
+.live-inline-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.live-btn {
+  padding: 4px 11px;
+  border-radius: 5px;
+  border: 1px solid #C6D2DF;
+  background: #FFFFFF;
+  color: #1E242B;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.live-btn:hover {
+  border-color: var(--accent-primary, #004C97);
+  color: var(--accent-primary, #004C97);
+}
+
+.live-btn-primary {
+  background: var(--accent-primary, #004C97);
+  border-color: var(--accent-primary, #004C97);
+  color: #FFFFFF;
+}
+
+.live-btn-primary:hover {
+  background: #003A75;
+  color: #FFFFFF;
+}
+
+.live-inline-error {
+  color: #B5382A;
+  font-size: 12px;
+}
+
+/* 右下角极简状态条 */
+.live-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #CFD9E5;
+  box-shadow: 0 6px 22px rgba(15, 34, 58, 0.14);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  color: #303841;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1B9E5A;
+  flex: 0 0 auto;
+}
+
+.live-dock.is-stale .live-dot {
+  background: #D97706;
+}
+
+.live-dock.is-error .live-dot {
+  background: #B5382A;
+}
+
+.live-status-text {
+  white-space: nowrap;
+}
+
+/* 右侧滑出全文源码抽屉 */
+.live-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(640px, 92vw);
+  z-index: 950;
+  background: #FFFFFF;
+  border-left: 1px solid #CFD9E5;
+  box-shadow: -12px 0 36px rgba(15, 34, 58, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.live-drawer[hidden] {
+  display: none;
+}
+
+.live-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #DCE3EB;
+  background: #F5F8FC;
+}
+
+.live-drawer-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--accent-primary, #004C97);
+}
+
+.live-drawer-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  border: 0;
+  padding: 14px 16px;
+  font-family: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #1E242B;
+  resize: none;
+  outline: none;
+}
+
+.live-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid #DCE3EB;
+  background: #F8FAFC;
+  font-size: 12px;
+  color: #52606D;
+}
+
+@media print {
+  .live-dock,
+  .live-drawer,
+  .live-inline-bar {
+    display: none !important;
+  }
+  .editable-block {
+    border-left: 0 !important;
+    padding-left: 0 !important;
+    margin-left: 0 !important;
+  }
+}

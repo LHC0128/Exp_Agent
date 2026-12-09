@@ -49,6 +49,14 @@ data:                             # 读取的运行目录，相对数据根
 - 子目录不要命名为 `data/`、`results/`、`tests/`：它们被根 `.gitignore` 忽略，`--check` 会报错。
   输出图用 `figures/`。
 
+## 画图数据与交互图（Sidecar）约定
+
+1. **算图分离，先存汇总表**：分析/拟合脚本先把绘图与周报所需的精简数据及关键指标（含单位、拟合公式、R²、最优点）落盘为 `.csv` / `.json`（放研究目录 `figures/` 或同目录），再由绘图代码读它出图；原始 `.npz` 与长波形留在 `data/`。
+2. **Sidecar 同名双输出**：保留 Matplotlib 静图（`.png` / 按需 `.pdf`）供论文与 Obsidian 预览；周报重点图顺手调用 `lab_workflows.plotting.save_interactive_plotly(fig, png_path, ...)` 写出同名 `.plotly.json`。**禁止**用 `fig.write_html()` 把 4–5 MB 独立大 HTML 存进 `scripts/`。
+3. **大曲线先抽稀再存 JSON**：高频噪声谱用 `downsample_log_spectrum()`、时域长波形用 `downsample_lttb()`，单张 `.plotly.json` 建议 `<= 300 KB`（超 `1 MB` 触发构建预警），守住单研究目录非代码文件 `<= 3 MB` 上限。
+4. **悬停与视觉口径**：图内文字用英文并写清单位，配色复用 `WONG_PALETTE`；把 `X/Y/K0/floor/run_dir` 等高频核对字段放入 `customdata` / `hovertemplate`，并在 `save_interactive_plotly()` 填写 `source_script` 与 `data_sources`。
+5. **研究目录自描述**：`README.md` 保留 YAML frontmatter 并写清实验目的与重跑命令，新增或改完脚本后执行 `python -m tools.gen_script_index`。
+
 ## 运行
 
 输入路径一律经 `lab_workflows.common.data_root()`，不写死 `D:\...`。开发目录运行前设数据根：

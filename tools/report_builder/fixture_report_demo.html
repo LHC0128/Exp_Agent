@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>工作总结 HTML 阅读版 · T3 演示</title>
+  <link rel="stylesheet" href="static/theme_ustc.css">
+  <link rel="stylesheet" href="static/report.css">
+</head>
+<body>
+  <div class="report-shell">
+    <aside class="report-sidebar" aria-label="报告目录">
+      <div class="report-brand">
+        <span class="brand-logo" aria-hidden="true">USTC</span>
+        <span>工作总结<small>HTML REPORT · FIXTURE</small></span>
+      </div>
+      <p class="toc-title">目录</p>
+      <nav>
+        <ul class="toc">
+          <li><a href="#overview" aria-current="location">报告说明</a></li>
+          <li>
+            <a href="#measurements">实验结果</a>
+            <ul>
+              <li><a href="#response-curve">响应曲线</a></li>
+              <li><a href="#noise-spectrum">噪声频谱</a></li>
+            </ul>
+          </li>
+          <li><a href="#methods">方法与记录</a></li>
+          <li><a href="#next">待查与下一步</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="report-main">
+      <header class="report-header">
+        <span class="brand-logo" aria-hidden="true">USTC</span>
+        <h1>工作总结 HTML 阅读版演示</h1>
+        <p class="lede">本页使用合成数据检查主题、排版与交互图运行时，不包含真实实验结果。</p>
+        <p class="report-meta">
+          <span>报告日期：2026-12-09</span>
+          <span>版式：响应式阅读版</span>
+          <span>图表引擎：Plotly</span>
+        </p>
+      </header>
+
+      <article class="report-content">
+        <section id="overview">
+          <h2 class="section-heading">报告说明</h2>
+          <p>正文保持 Markdown 单一来源，HTML 只承担阅读与展示。<span class="hi">USTC 蓝</span>用于标题、链接与结构强调，<span class="key">暗红色</span>用于需要优先关注的结论。</p>
+          <details class="callout" data-callout="info" open>
+            <summary>交互图使用约定</summary>
+            <p>工具栏支持重置视图、切换静态图、全屏查看和导出 SVG。缩放由图表库按容器尺寸重绘，不使用外层变换。</p>
+          </details>
+          <details class="callout" data-callout="note">
+            <summary>折叠记录示例</summary>
+            <p>点击摘要可展开或收起补充说明；打印时折叠内容会完整保留。</p>
+          </details>
+        </section>
+
+        <section id="measurements">
+          <h2 class="section-heading">实验结果</h2>
+          <p>以下两张图分别演示标准 Schema v1 包装与原始 Plotly 对象的兼容加载，数据均为构造的假数据。</p>
+
+          <h3 id="response-curve">响应曲线</h3>
+          <figure class="chart-card"
+                  data-chart-id="chart-response-demo"
+                  data-chart-engine="plotly"
+                  data-has-static="true"
+                  data-chart-status="loading">
+            <div class="chart-toolbar">
+              <span class="chart-badge">INTERACTIVE</span>
+              <div class="chart-actions">
+                <button type="button" data-action="reset" disabled>重置视图</button>
+                <button type="button" data-action="toggle-static" aria-pressed="false" disabled>切换静态图</button>
+                <button type="button" data-action="fullscreen" aria-pressed="false" disabled>全屏</button>
+                <button type="button" data-action="download-svg" disabled>导出 SVG</button>
+              </div>
+            </div>
+            <div class="chart-stage" id="chart-response-demo"></div>
+            <div class="chart-static-view" hidden>
+              <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='420' viewBox='0 0 800 420'%3E%3Crect width='800' height='420' fill='white'/%3E%3Cpath d='M80 50V340H740' fill='none' stroke='%23303841' stroke-width='2'/%3E%3Cpath d='M100 310L180 290L260 270L340 225L420 175L500 120L580 85L680 55' fill='none' stroke='%23004C97' stroke-width='4'/%3E%3Ctext x='330' y='390' font-family='sans-serif' font-size='18' fill='%23303841'%3ERF amplitude (a.u.)%3C/text%3E%3Ctext x='20' y='210' font-family='sans-serif' font-size='18' fill='%23303841'%3EResponse%3C/text%3E%3C/svg%3E" alt="合成响应曲线静态备用图">
+            </div>
+            <script type="application/json" class="chart-payload" data-for="chart-response-demo">
+{
+  "schema_version": 1,
+  "engine": "plotly",
+  "title": "Synthetic response curve",
+  "subtitle": "Schema v1 wrapper fixture",
+  "source_script": "fixture_report_demo.html",
+  "data_sources": ["synthetic-data-only"],
+  "plotly": {
+    "data": [
+      {
+        "type": "scatter",
+        "mode": "lines+markers",
+        "name": "Response",
+        "x": [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4],
+        "y": [0.08, 0.12, 0.19, 0.31, 0.46, 0.64, 0.82, 0.94],
+        "line": {"color": "#004C97", "width": 3},
+        "marker": {"size": 7, "color": "#004C97"},
+        "error_y": {"type": "data", "array": [0.03, 0.035, 0.04, 0.045, 0.05, 0.05, 0.055, 0.06], "visible": true}
+      },
+      {
+        "type": "scatter",
+        "mode": "lines",
+        "name": "Reference",
+        "x": [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4],
+        "y": [0.05, 0.1, 0.17, 0.27, 0.4, 0.56, 0.73, 0.88],
+        "line": {"color": "#B5382A", "width": 2, "dash": "dash"}
+      }
+    ],
+    "layout": {
+      "title": {"text": "Synthetic response curve", "font": {"size": 20, "color": "#1E242B"}},
+      "xaxis": {"title": {"text": "RF amplitude (a.u.)"}, "gridcolor": "#E5EAF0", "zeroline": false},
+      "yaxis": {"title": {"text": "Normalized response"}, "gridcolor": "#E5EAF0", "zeroline": false, "rangemode": "tozero"},
+      "height": 440,
+      "margin": {"l": 70, "r": 30, "t": 70, "b": 65},
+      "paper_bgcolor": "#FFFFFF",
+      "plot_bgcolor": "#FFFFFF",
+      "font": {"family": "Segoe UI, Microsoft YaHei, sans-serif", "color": "#303841"},
+      "hovermode": "closest",
+      "legend": {"orientation": "h", "y": 1.12}
+    },
+    "config": {"responsive": true, "displaylogo": false}
+  }
+}
+            </script>
+            <figcaption>图 1：标准包装载荷中的误差棒与参考曲线；静态备用图可随时切回。</figcaption>
+          </figure>
+
+          <h3 id="noise-spectrum">噪声频谱</h3>
+          <figure class="chart-card"
+                  data-chart-id="chart-spectrum-demo"
+                  data-chart-engine="plotly"
+                  data-has-static="false"
+                  data-chart-status="loading">
+            <div class="chart-toolbar">
+              <span class="chart-badge">INTERACTIVE</span>
+              <div class="chart-actions">
+                <button type="button" data-action="reset" disabled>重置视图</button>
+                <button type="button" data-action="toggle-static" aria-pressed="false" disabled>切换静态图</button>
+                <button type="button" data-action="fullscreen" aria-pressed="false" disabled>全屏</button>
+                <button type="button" data-action="download-svg" disabled>导出 SVG</button>
+              </div>
+            </div>
+            <div class="chart-stage" id="chart-spectrum-demo"></div>
+            <script type="application/json" class="chart-payload" data-for="chart-spectrum-demo">
+{
+  "data": [
+    {
+      "type": "scatter",
+      "mode": "lines",
+      "name": "Synthetic PSD",
+      "x": [1, 3, 10, 30, 100, 300, 1000, 3000, 10000],
+      "y": [0.012, 0.008, 0.0048, 0.0025, 0.0012, 0.00055, 0.00025, 0.00011, 0.00005],
+      "line": {"color": "#004C97", "width": 3}
+    },
+    {
+      "type": "scatter",
+      "mode": "lines",
+      "name": "Synthetic ASD",
+      "x": [1, 3, 10, 30, 100, 300, 1000, 3000, 10000],
+      "y": [0.0035, 0.0023, 0.0014, 0.0008, 0.00042, 0.00023, 0.00013, 0.00007, 0.000035],
+      "line": {"color": "#B5382A", "width": 2, "dash": "dot"}
+    }
+  ],
+  "layout": {
+    "title": {"text": "Synthetic noise spectrum", "font": {"size": 20, "color": "#1E242B"}},
+    "xaxis": {"type": "log", "title": {"text": "Frequency (Hz)"}, "gridcolor": "#E5EAF0", "zeroline": false},
+    "yaxis": {"type": "log", "title": {"text": "Normalized spectral density"}, "gridcolor": "#E5EAF0", "zeroline": false},
+    "height": 440,
+    "margin": {"l": 80, "r": 30, "t": 70, "b": 65},
+    "paper_bgcolor": "#FFFFFF",
+    "plot_bgcolor": "#FFFFFF",
+    "font": {"family": "Segoe UI, Microsoft YaHei, sans-serif", "color": "#303841"},
+    "hovermode": "closest",
+    "legend": {"orientation": "h", "y": 1.12}
+  },
+  "config": {"responsive": true, "displaylogo": false}
+}
+            </script>
+            <figcaption>图 2：无外层包装的原始 Plotly 对象；双对数坐标展示合成频谱。</figcaption>
+          </figure>
+        </section>
+
+        <section id="methods">
+          <h2 class="section-heading">方法与记录</h2>
+          <p>三线表用于对齐少量关键指标，数值列采用等宽数字。下表中的数值仅用于版式演示。</p>
+          <div class="table-scroll">
+            <table>
+              <caption>表 1：合成指标示例。</caption>
+              <thead>
+                <tr><th>条件</th><th>中心值</th><th>不确定度</th><th>说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>条件 A</td><td>0.642</td><td>0.018</td><td>标准包装图</td></tr>
+                <tr><td>条件 B</td><td>0.587</td><td>0.021</td><td>原始对象图</td></tr>
+                <tr><td>条件 C</td><td>0.513</td><td>0.016</td><td>合成数据</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>公式区域使用独立的横向滚动容器，长公式不会撑破正文：</p>
+          <div class="math-scroll" aria-label="数学公式示例">
+            <span class="katex">S<sub>v</sub>(f) = |H(f)|² S<sub>x</sub>(f) + S<sub>n</sub>(f)</span>
+          </div>
+          <p>代码块保留等宽字体与横向滚动：</p>
+          <pre><code>window.ReportCharts.initAll(document);
+window.ReportCharts.resizeIn(container);</code></pre>
+        </section>
+
+        <section id="next">
+          <h2 class="section-heading">待查与下一步</h2>
+          <p>本演示页只验收前端主题与运行时。后续由总装任务接入真实周报，并验证构建产物、离线资源与单文件导出。</p>
+        </section>
+      </article>
+
+      <footer class="report-footer">T3 前端演示 · 合成数据 · 不用于实验结论</footer>
+    </main>
+  </div>
+
+  <script src="../../agent_exp_env/Lib/site-packages/plotly/package_data/plotly.min.js"></script>
+  <script src="static/chart_runtime.js"></script>
+</body>
+</html>

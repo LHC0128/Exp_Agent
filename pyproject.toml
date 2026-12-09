@@ -40,6 +40,11 @@ dev = [
   "pytest-timeout>=2.4,<3",
 ]
 notebook = ["jupyter>=1,<2"]
+report = [
+  "plotly>=6,<8",
+  "mistune>=3,<4",
+  "Jinja2>=3,<4",
+]
 
 [tool.pytest.ini_options]
 # 不带路径运行 pytest 时只发现仓库自有测试；虚拟环境、旧代码、第三方仪器示例和数据目录不进入发现。

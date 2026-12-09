@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>{{ title }}</title>
+  {% if bundle %}
+    {% if katex_css %}<style>{{ katex_css | safe }}</style>{% endif %}
+    {% if theme_css %}<style>{{ theme_css | safe }}</style>{% endif %}
+    {% if report_css %}<style>{{ report_css | safe }}</style>{% endif %}
+  {% else %}
+    {% if katex_css_href %}<link rel="stylesheet" href="{{ katex_css_href }}" />{% endif %}
+    {% if theme_css_href %}<link rel="stylesheet" href="{{ theme_css_href }}" />{% endif %}
+    {% if report_css_href %}<link rel="stylesheet" href="{{ report_css_href }}" />{% endif %}
+    {% if editable and live_editor_css_href %}<link rel="stylesheet" href="{{ live_editor_css_href }}" />{% endif %}
+  {% endif %}
+  <style>
+    .sidebar-actions {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin: 0 0 1.1rem;
+    }
+    .toolbar-btn {
+      padding: 0.3rem 0.65rem;
+      border: 1px solid var(--line-strong, #B9C5D2);
+      border-radius: 5px;
+      background: var(--paper, #FFFFFF);
+      color: var(--ink-body, #303841);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .toolbar-btn:hover {
+      border-color: var(--accent-primary, #004C97);
+      color: var(--accent-primary, #004C97);
+    }
+    @media print {
+      .sidebar-actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="report-shell">
+    <aside class="report-sidebar" aria-label="报告目录">
+      <div class="report-brand">
+        <span class="brand-logo" aria-hidden="true">USTC</span>
+        <span>{{ title }}<small>HTML REPORT</small></span>
+      </div>
+
+      <div class="sidebar-actions">
+        <button type="button" class="toolbar-btn" id="btn-toggle-callouts">展开全部折叠</button>
+        <button type="button" class="toolbar-btn" id="btn-print-report">打印 / PDF</button>
+      </div>
+
+      <p class="toc-title">目录</p>
+      <nav>
+        <ul class="toc">
+          {% for item in toc %}
+          <li class="toc-item toc-level-{{ item.level }}">
+            <a href="#{{ item.anchor }}">{{ item.title }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="report-main">
+      <header class="report-header">
+        <span class="brand-logo" aria-hidden="true">USTC</span>
+        <h1>{{ title }}</h1>
+        {% if date or author %}
+        <p class="report-meta">
+          {% if author %}<span>作者：{{ author }}</span>{% endif %}
+          {% if date %}<span>报告日期：{{ date }}</span>{% endif %}
+        </p>
+        {% endif %}
+      </header>
+
+      <article class="report-content">
+        {{ content_html | safe }}
+      </article>
+    </main>
+  </div>
+
+  {% if bundle %}
+    {% if plotly_js %}<script>{{ plotly_js | safe }}</script>{% endif %}
+    {% if katex_js %}<script>{{ katex_js | safe }}</script>{% endif %}
+    {% if chart_runtime_js %}<script>{{ chart_runtime_js | safe }}</script>{% endif %}
+  {% else %}
+    {% if plotly_js_href %}<script src="{{ plotly_js_href }}"></script>{% endif %}
+    {% if katex_js_href %}<script src="{{ katex_js_href }}"></script>{% endif %}
+    {% if chart_runtime_href %}<script src="{{ chart_runtime_href }}"></script>{% endif %}
+    {% if editable and live_editor_js_href %}<script src="{{ live_editor_js_href }}"></script>{% endif %}
+  {% endif %}
+
+  <script>
+    (function () {
+      function renderMath() {
+        if (!window.katex || typeof window.katex.render !== "function") return;
+        document.querySelectorAll(".math-inline").forEach(function (el) {
+          var tex = el.getAttribute("data-latex");
+          if (tex !== null) {
+            window.katex.render(tex, el, { displayMode: false, throwOnError: false });
+          }
+        });
+        document.querySelectorAll(".math-block").forEach(function (el) {
+          var tex = el.getAttribute("data-latex");
+          if (tex !== null) {
+            window.katex.render(tex, el, { displayMode: true, throwOnError: false });
+          }
+        });
+      }
+
+      function setupControls() {
+        var btnToggle = document.getElementById("btn-toggle-callouts");
+        if (btnToggle) {
+          var expanded = false;
+          btnToggle.addEventListener("click", function () {
+            expanded = !expanded;
+            document.querySelectorAll("details.callout").forEach(function (d) {
+              d.open = expanded;
+            });
+            btnToggle.textContent = expanded ? "收起全部折叠" : "展开全部折叠";
+          });
+        }
+        var btnPrint = document.getElementById("btn-print-report");
+        if (btnPrint) {
+          btnPrint.addEventListener("click", function () { window.print(); });
+        }
+      }
+
+      function boot() {
+        renderMath();
+        setupControls();
+        if (window.ReportCharts && typeof window.ReportCharts.initAll === "function") {
+          window.ReportCharts.initAll(document);
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+
+  {% if watch_reload and not editable %}
+  <script>
+    (function () {
+      var currentToken = null;
+      window.setInterval(function () {
+        fetch("/__reload_version", { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (currentToken === null) {
+              currentToken = data.version;
+            } else if (data.version !== currentToken) {
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }, 900);
+    })();
+  </script>
+  {% endif %}
+</body>
+</html>

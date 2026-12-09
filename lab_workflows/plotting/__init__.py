@@ -1,5 +1,16 @@
 """实验绘图共享样式。"""
 
+from .interactive import (
+    SCHEMA_VERSION,
+    WONG_PALETTE,
+    apply_scientific_layout,
+    build_phasor_figure,
+    build_psd_figure,
+    build_xy_errorbar_figure,
+    downsample_log_spectrum,
+    downsample_lttb,
+    save_interactive_plotly,
+)
 from .poster_style import (
     COLOR_BROWN,
     COLOR_CYAN,
@@ -74,4 +85,13 @@ __all__ = [
     "set_poster_style",
     "style_legend",
     "viridis_gradient",
+    "SCHEMA_VERSION",
+    "WONG_PALETTE",
+    "apply_scientific_layout",
+    "build_phasor_figure",
+    "build_psd_figure",
+    "build_xy_errorbar_figure",
+    "downsample_log_spectrum",
+    "downsample_lttb",
+    "save_interactive_plotly",
 ]

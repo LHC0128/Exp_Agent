@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }}</title>
+  {% if bundle %}
+    {% if katex_css %}<style>{{ katex_css | safe }}</style>{% endif %}
+    {% if theme_css %}<style>{{ theme_css | safe }}</style>{% endif %}
+    <style>{{ slides_css | safe }}</style>
+  {% else %}
+    {% if katex_css_href %}<link rel="stylesheet" href="{{ katex_css_href }}" />{% endif %}
+    {% if theme_css_href %}<link rel="stylesheet" href="{{ theme_css_href }}" />{% endif %}
+    <link rel="stylesheet" href="{{ slides_css_href }}" />
+    {% if editable and live_editor_css_href %}<link rel="stylesheet" href="{{ live_editor_css_href }}" />{% endif %}
+  {% endif %}
+</head>
+<body>
+  <div class="deck-shell" id="deck-shell">
+    <main class="deck-viewport">
+      {% if show_cover %}
+      <section class="slide slide-cover is-active" data-slide-index="1">
+        <div class="slide-cover-kicker">{{ institute or "中国科学技术大学" }}</div>
+        <h1 class="slide-cover-title">{{ title }}</h1>
+        {% if subtitle %}
+        <p class="slide-cover-subtitle">{{ subtitle }}</p>
+        {% endif %}
+        <div class="slide-cover-rule"></div>
+        <div class="slide-cover-meta">
+          <span>{{ author or "刘洪辰" }}</span>
+          {% if date %}<span>{{ date }}</span>{% endif %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% for slide in slides %}
+      {% set display_num = loop.index + (1 if show_cover else 0) %}
+      <section class="slide{% if not show_cover and loop.first %} is-active{% endif %}" data-slide-index="{{ display_num }}">
+        <header class="slide-header">
+          <h2 class="slide-title{% if editable and slide.title_line %} editable-block{% endif %}"{% if editable and slide.title_line %} data-src-start="{{ slide.title_line }}" data-src-end="{{ slide.title_line }}" data-block-kind="heading"{% endif %}>{{ slide.title }}</h2>
+          <div class="brand-logo" aria-hidden="true"></div>
+        </header>
+        <div class="slide-body">
+          {{ slide.body_html | safe }}
+        </div>
+        {% if slide.notes_html %}
+        <aside class="slide-notes">{{ slide.notes_html | safe }}</aside>
+        {% endif %}
+        <footer class="slide-footer">
+          <span>{{ author or "刘洪辰" }}{% if short_title %} | {{ short_title }}{% endif %}</span>
+          <span>{{ display_num }} / {{ total_slides }}</span>
+        </footer>
+      </section>
+      {% endfor %}
+    </main>
+
+    <section class="notes-drawer" id="notes-drawer" hidden>
+      <div class="notes-drawer-title">演讲者备注（快捷键 N 切换）</div>
+      <div id="notes-drawer-body"></div>
+    </section>
+
+    <footer class="deck-controls">
+      <div class="deck-controls-group">
+        <button type="button" class="deck-btn" id="btn-prev" title="上一页 (←)">上一页</button>
+        <button type="button" class="deck-btn" id="btn-next" title="下一页 (→ / Space)">下一页</button>
+        <span id="deck-counter">1 / {{ total_slides }}</span>
+      </div>
+      <div class="deck-progress" aria-hidden="true">
+        <div class="deck-progress-bar" id="deck-progress-bar"></div>
+      </div>
+      <div class="deck-controls-group">
+        <button type="button" class="deck-btn" id="btn-overview" title="总览 (O)">总览</button>
+        <button type="button" class="deck-btn" id="btn-notes" title="备注 (N)">备注</button>
+        <button type="button" class="deck-btn" id="btn-fullscreen" title="全屏 (F)">全屏</button>
+        <button type="button" class="deck-btn" id="btn-print" title="打印或另存为 16:9 PDF">导出 PDF</button>
+      </div>
+    </footer>
+  </div>
+
+  {% if bundle %}
+    {% if plotly_js %}<script>{{ plotly_js | safe }}</script>{% endif %}
+    {% if katex_js %}<script>{{ katex_js | safe }}</script>{% endif %}
+    {% if chart_runtime_js %}<script>{{ chart_runtime_js | safe }}</script>{% endif %}
+    <script>{{ slides_runtime_js | safe }}</script>
+  {% else %}
+    {% if plotly_js_href %}<script src="{{ plotly_js_href }}"></script>{% endif %}
+    {% if katex_js_href %}<script src="{{ katex_js_href }}"></script>{% endif %}
+    {% if chart_runtime_href %}<script src="{{ chart_runtime_href }}"></script>{% endif %}
+    <script src="{{ slides_runtime_href }}"></script>
+    {% if editable and live_editor_js_href %}<script src="{{ live_editor_js_href }}"></script>{% endif %}
+  {% endif %}
+
+  <script>
+    (function () {
+      function renderMath() {
+        if (!window.katex || typeof window.katex.render !== "function") return;
+        document.querySelectorAll(".math-inline").forEach(function (el) {
+          var tex = el.getAttribute("data-latex");
+          if (tex !== null) {
+            window.katex.render(tex, el, { displayMode: false, throwOnError: false });
+          }
+        });
+        document.querySelectorAll(".math-block").forEach(function (el) {
+          var tex = el.getAttribute("data-latex");
+          if (tex !== null) {
+            window.katex.render(tex, el, { displayMode: true, throwOnError: false });
+          }
+        });
+      }
+      function boot() {
+        renderMath();
+        if (window.ReportCharts && typeof window.ReportCharts.initAll === "function") {
+          window.ReportCharts.initAll(document);
+        }
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+
+  {% if watch_reload and not editable %}
+  <script>
+    (function () {
+      var currentToken = null;
+      window.setInterval(function () {
+        fetch("/__reload_version", { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (currentToken === null) {
+              currentToken = data.version;
+            } else if (data.version !== currentToken) {
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }, 900);
+    })();
+  </script>
+  {% endif %}
+</body>
+</html>

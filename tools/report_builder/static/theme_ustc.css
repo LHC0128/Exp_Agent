@@ -1,0 +1,216 @@
+/* USTC 蓝科研报告主题。配色与工作总结 TeX 约定保持一致。 */
+:root {
+  --accent-primary: #004C97;
+  --accent-focus: #B5382A;
+  --ink-dark: #1E242B;
+  --ink-body: #303841;
+  --ink-muted: #68737F;
+  --paper: #FFFFFF;
+  --paper-soft: #F5F8FC;
+  --line: #DCE3EB;
+  --line-strong: #B9C5D2;
+  --callout-info: #EAF2FA;
+  --callout-note: #F4F6F8;
+  --callout-warn: #FFF5E8;
+  --callout-danger: #FBEDEC;
+  --focus-ring: #8AB6DF;
+  --shadow-soft: 0 8px 28px rgba(30, 36, 43, 0.08);
+  --radius: 10px;
+  --font-sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --font-serif: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, Georgia, serif;
+  --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 1.5rem;
+  background: var(--paper-soft);
+}
+
+body {
+  margin: 0;
+  color: var(--ink-body);
+  background: var(--paper-soft);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--ink-dark);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  margin: 3rem 0 1rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--accent-primary);
+  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+}
+
+h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+p,
+ul,
+ol,
+dl,
+blockquote,
+figure,
+table,
+pre {
+  margin-top: 0;
+  margin-bottom: 1.15rem;
+}
+
+p {
+  orphans: 3;
+  widows: 3;
+}
+
+a {
+  color: var(--accent-primary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--accent-focus);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--ink-dark);
+  background: #D8E8F7;
+}
+
+.hi {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+.key {
+  color: var(--accent-focus);
+  font-weight: 700;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--accent-primary);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.brand-logo:empty {
+  display: none;
+}
+
+.brand-logo img,
+.brand-logo svg {
+  display: block;
+  max-width: 100%;
+  max-height: 2.5rem;
+}
+
+hr {
+  height: 1px;
+  margin: 2.5rem 0;
+  border: 0;
+  background: var(--line);
+}
+
+small,
+.text-muted {
+  color: var(--ink-muted);
+}
+
+code {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  color: #23415F;
+  background: #EEF3F8;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+}
+
+pre {
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #F7F9FB;
+  line-height: 1.6;
+}
+
+pre code {
+  padding: 0;
+  color: var(--ink-body);
+  background: transparent;
+  font-size: 0.86rem;
+}
+
+blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.2rem 0 0.2rem 1rem;
+  border-left: 4px solid var(--accent-primary);
+  color: var(--ink-muted);
+}
+
+kbd {
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
