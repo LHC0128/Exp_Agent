@@ -23,6 +23,8 @@ def main() -> None:
     parser.add_argument("--manifest-2000", default=str(HERE / "manifest_2000.json"))
     parser.add_argument("--manifest-3000", default=str(HERE / "manifest_3000.json"))
     parser.add_argument("--manifest-4000", default=str(HERE / "manifest_4000.json"))
+    parser.add_argument("--include-4000", action="store_true",
+                        help="将 4 Vpp 异常点并入总关系图；默认剔除")
     parser.add_argument("--output", default=str(OUTPUT))
     args = parser.parse_args()
 
@@ -51,10 +53,12 @@ def main() -> None:
     floor = np.concatenate((old_floor[:3], new_floor))
 
     # 1500/2000 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
-    for vpp, manifest_path in ((1500, Path(args.manifest_1500)),
-                               (2000, Path(args.manifest_2000)),
-                               (3000, Path(args.manifest_3000)),
-                               (4000, Path(args.manifest_4000))):
+    validation_manifests = [(1500, Path(args.manifest_1500)),
+                            (2000, Path(args.manifest_2000)),
+                            (3000, Path(args.manifest_3000))]
+    if args.include_4000:
+        validation_manifests.append((4000, Path(args.manifest_4000)))
+    for vpp, manifest_path in validation_manifests:
         if not manifest_path.exists():
             continue
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -83,7 +87,7 @@ def main() -> None:
         ax.annotate(f"+{y:.0f}", (x, y), xytext=(0, 9), textcoords="offset points", ha="center", fontsize=9)
     ax.set_xscale("linear")
     ax.set_xlim(0, amplitude.max() * 1.04)
-    ax.set_xticks([0, 1000, 2000, 3000, 4000])
+    ax.set_xticks(np.arange(0, amplitude.max() + 1, 1000))
     ax.set(xlabel="RF amplitude (mVpp)", ylabel="Optimal Y bias (mV)",
            title="Optimal Y bias vs RF amplitude")
     # 用全部代表点做线性拟合，直观检验“固定偏置 + 射频幅度项”的图像。
@@ -105,9 +109,12 @@ def main() -> None:
     ax.set_yscale("log")
     ax.set_xscale("log")
     ax.set_xlim(8, amplitude.max() * 1.12)
-    ax.xaxis.set_major_locator(FixedLocator([10, 50, 150, 300, 600, 1000, 4000]))
+    right_ticks = [10, 50, 150, 300, 600, 1000, 3000]
+    if args.include_4000:
+        right_ticks = [10, 50, 150, 300, 600, 1000, 4000]
+    ax.xaxis.set_major_locator(FixedLocator(right_ticks))
     ax.xaxis.set_minor_locator(NullLocator())
-    ax.set_xticklabels(["10", "50", "150", "300", "600", "1000", "4000"])
+    ax.set_xticklabels([f"{x:g}" for x in right_ticks])
     for x, y in zip(amplitude, floor):
         if x == 1500:
             xytext, ha = (-8, 8), "right"
