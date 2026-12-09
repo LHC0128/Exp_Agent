@@ -112,6 +112,7 @@ data/z_chain_stability/<MMDD_HHMM_tag>/
     zero_window_noise.png/pdf、zero_window_psd.png/pdf
     pulse_angles.csv、pulse_summary.json、pulse_timeseries.png/pdf
     pulse_hist_plus.png/pdf、pulse_hist_minus.png/pdf、pulse_base.png/pdf
+    *.chart.json                                         # 与同名 PNG 同源的交互数据（见下）
 ```
 
 每个 NPZ 含 `time`（s）、`sense_v`（V）、`sync_v`（V，同步帧才有）与 `meta`（帧类型、`elapsed_s`、时间戳、激励参数、示波器配置快照与 preamble 窗口起点）；时间轴来自 preamble。零点 CSV 每行只有该帧窗口的均值与标准差；逐帧 NPZ 保留窗口内全部采样点，10 000 点、20 ms 时每帧约 160 kB（10 s 间隔约 360 帧、58 MB/h）。脉冲帧为 400 µs 窗口、约 6 250 点，每帧约 100 kB，2 小时 1 440 帧约 145 MB。关闭「保存每帧原始波形」后零点只按稀疏间隔留少量整帧；脉冲帧始终逐次保存。
@@ -125,9 +126,13 @@ data/z_chain_stability/<MMDD_HHMM_tag>/
 
 窗口内噪声与窗口均值是两段时间尺度：CSV 序列的节奏由 `ZERO_LOG_INTERVAL_S` 决定（受单帧约 2 s 开销限制），NPZ 提供每帧 20 ms 内的全部采样点。两者之间（约 0.5 Hz–数十 Hz）没有数据。
 
+B01/B02 从测量数据画出的最终图在 PNG（300 dpi）与 PDF 之外写同源交互数据 `<stem>.chart.json`（如 `zero_timeseries.chart.json`）：交互数据直接从同一 Matplotlib Figure 的坐标轴与曲线提取，不重算实验量。缺数据占位图没有可交互数据，`pulse_hist_plus/minus` 的柱状分布当前交互模板无法忠实表达，这几种只保留 PNG/PDF。
+
 ## 历史 Tab
 
 列出本实验运行，详情读取该目录的参数快照与 `results/`；「填回参数」只填入运行 Tab，不保存、不启动；「重新分析」绑定该目录。
+
+新完成的分析在历史页以 ECharts 展示有数据的最终图（可缩放、切换图例、读取数据点），PNG/PDF 通过图表下载接口获取：`GET /api/experiments/z-chain-stability/runs/{run_id}/charts/{chart_id}/export?format=png|pdf`。缺数据占位图与直方图没有 `.chart.json`，继续显示原 PNG；旧运行同样回退 PNG，不批量补生成；用户主动重新分析后才补齐交互数据。
 
 ## 待查
 

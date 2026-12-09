@@ -5,7 +5,7 @@ import numpy as np
 from ...analysis.noise_spectrum_separation import NoiseSeparationResult, lorentzian_vs_control
 from ...plotting import (
     COLOR_CYAN, COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE,
-    format_axis, new_figure, save_figure, style_legend,
+    format_axis, new_figure, save_figure_chart, style_legend,
 )
 from .global_analysis import GlobalNoiseAccuracyResult, GlobalNoiseSeparationResult
 
@@ -32,7 +32,7 @@ def _plot_control_axis(
         xlabel="GS200 current (mA)",
         ylabel="Control frequency (kHz)",
     )
-    save_figure(figure, results_dir / filename)
+    save_figure_chart(figure, results_dir / filename, title="Control frequency versus main field current")
     return filename
 
 
@@ -100,7 +100,8 @@ def _plot_psd_matrix(
         extend="both",
         label="log10 PSD (V²/Hz)",
     )
-    save_figure(figure, results_dir / filename)
+    # 交互模板不采集 QuadMesh，只导出叠加线会误导；保留 PNG/PDF 作为唯一权威展示。
+    save_figure_chart(figure, results_dir / filename, title="PSD map across control frequency", interactive=False)
     return filename
 
 
@@ -134,7 +135,7 @@ def _plot_extracted_spectra(
         )
         axis.loglog(frequency_axis_hz[valid], values[valid], color=color)
         format_axis(axis, xlabel="PSD frequency (Hz)", ylabel=ylabel)
-    save_figure(figure, results_dir / filename)
+    save_figure_chart(figure, results_dir / filename, title="Extracted noise spectra")
     return filename
 
 
@@ -180,7 +181,8 @@ def _plot_fit_parameters(
         style_legend(axis)
     for axis in axes[-1]:
         format_axis(axis, xlabel="PSD frequency (kHz)")
-    save_figure(figure, results_dir / filename)
+    # 2x2 四面板超出共享交互图模板（至多两个面板），只保存静态图。
+    save_figure_chart(figure, results_dir / filename, title="Lorentzian fit parameters", interactive=False)
     return filename
 
 
@@ -281,7 +283,10 @@ def _plot_fit_examples(
             ylabel="PSD (V²/Hz)",
         )
         style_legend(axis, title=f"PSD frequency: {fixed_frequency_hz / 1000.0:.3f} kHz")
-        save_figure(figure, results_dir / filename)
+        # 文件名含频点小数，历史接口的 chart_id 白名单不接受带点名称；只保存 PNG/PDF。
+        save_figure_chart(figure, results_dir / filename,
+                          title=f"Lorentzian fit example at {fixed_frequency_hz / 1000.0:.3f} kHz",
+                          interactive=False)
         files.append(filename)
     return files
 
@@ -336,7 +341,7 @@ def _plot_global_2d_spectra(
         axis.set_xlim(0.0, float(fit.frequency_hz[-1]))
         format_axis(axis, xlabel="PSD frequency (Hz)", ylabel=ylabel)
         style_legend(axis)
-    save_figure(figure, results_dir / filename)
+    save_figure_chart(figure, results_dir / filename, title="Global two-dimensional noise spectra")
     return filename
 
 
@@ -359,7 +364,7 @@ def _plot_global_2d_background(
         ylabel="Background multiplier H(Omega)",
     )
     style_legend(axis)
-    save_figure(figure, results_dir / filename)
+    save_figure_chart(figure, results_dir / filename, title="Control-dependent background profile")
     return filename
 
 
@@ -397,7 +402,8 @@ def _plot_global_2d_residual(
     )
     style_legend(axis)
     figure.colorbar(image, ax=axis, label="Fractional residual", extend="both")
-    save_figure(figure, results_dir / filename)
+    # 交互模板不采集 QuadMesh，只导出叠加线会误导；保留 PNG/PDF 作为唯一权威展示。
+    save_figure_chart(figure, results_dir / filename, title="Global model fractional residual", interactive=False)
     return filename
 
 
@@ -445,7 +451,7 @@ def _plot_global_2d_accuracy(
         ylabel="Residual metric",
     )
     style_legend(axes[1])
-    save_figure(figure, results_dir / filename)
+    save_figure_chart(figure, results_dir / filename, title="Global fit internal accuracy")
     return filename
 
 
@@ -509,5 +515,7 @@ def _plot_global_2d_examples(
         axis.set_title(f"PSD frequency: {fit.frequency_hz[index] / 1000.0:.3f} kHz")
         style_legend(axis)
     format_axis(axes_array[-1], xlabel="Control frequency (kHz)")
-    save_figure(figure, results_dir / filename)
+    # 逐行堆叠的面板数超过共享交互图模板上限（至多两个面板）时只保存静态图。
+    save_figure_chart(figure, results_dir / filename, title="Global fit examples across PSD frequency",
+                      interactive=int(indices.size) <= 2)
     return filename
