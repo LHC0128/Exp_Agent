@@ -2,6 +2,8 @@
 EXPERIMENT_ID = "mx-y-rf-sensitivity"
 DATA_TYPE = "Mx_Y_RF_Sensitivity"
 RAW_FORMAT_VERSION = 1
+# 与分析结果静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
+CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",

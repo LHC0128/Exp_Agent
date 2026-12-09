@@ -113,14 +113,16 @@ def _placeholder(root, name, xlabel, ylabel, message):
         import matplotlib
 
         matplotlib.use("Agg")
-        from ...plotting import format_axis, new_figure, plot_style_context, save_figure
+        from ...plotting import format_axis, new_figure, plot_style_context, save_figure_chart
 
         with plot_style_context("paper"):
             figure, axis = new_figure()
             axis.text(0.5, 0.5, message, ha="center", va="center", transform=axis.transAxes,
                       fontsize=7)
             format_axis(axis, xlabel=xlabel, ylabel=ylabel)
-            save_figure(figure, output_path(root, name))
+            # 占位图没有可导出的数据轴：只落 PNG/PDF，历史页回退显示静态图。
+            save_figure_chart(figure, output_path(root, name), title="Phase response unavailable",
+                              interactive=False)
     except Exception:
         pass
 
@@ -417,7 +419,7 @@ def _plot_eq222(path, points, grid_deg, y_curve, locus, summary):
     matplotlib.use("Agg")
 
     from ...plotting import (COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                             plot_style_context, save_figure, style_legend)
+                             plot_style_context, save_figure_chart, style_legend)
 
     phases = np.array([point["phase_deg"] for point in points], dtype=float)
     y_mv = np.array([point["y_mean_v"] for point in points]) * 1e3
@@ -448,7 +450,7 @@ def _plot_eq222(path, points, grid_deg, y_curve, locus, summary):
         bottom.text(0.01, 1.01, "(b)", transform=bottom.transAxes, fontsize=7, va="bottom")
         format_axis(bottom, xlabel=r"RF phase $\varphi$ (deg)", ylabel=r"$R$ (mV)")
         style_legend(bottom, loc="best", fontsize=5.8, frameon=False)
-        save_figure(figure, path)
+        save_figure_chart(figure, path, title="Eq. (2.2.2) phase response: Y and R versus RF phase")
 
 
 def _plot_a03_portrait(path, root, config):
@@ -460,12 +462,15 @@ def _plot_a03_portrait(path, root, config):
 
     matplotlib.use("Agg")
 
-    from ...plotting import plot_style_context, save_figure
+    from ...plotting import plot_style_context, save_figure_chart
 
     coarse_data = phase_plot.coarse_plot_data(root, config, read_frame=run_format.read_frame,
                                               frame_errors=FRAME_ERRORS)
     with plot_style_context("paper"):
-        save_figure(phase_plot.coarse_figure(coarse_data), path)
+        figure = phase_plot.coarse_figure(coarse_data)
+        # 两主面板加色条可交互导出；出现 X 放大插图（额外面板）时模板无法忠实表达，只存静态图。
+        save_figure_chart(figure, path, title="Aligned phasor portrait and full-cycle X/Y waveforms",
+                          interactive=coarse_data is not None and len(figure.axes) <= 3)
 
 
 def _plot_eq222_phasor(path, points, grid_deg, locus, summary):
@@ -475,7 +480,7 @@ def _plot_eq222_phasor(path, points, grid_deg, locus, summary):
     matplotlib.use("Agg")
 
     from ...plotting import (COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                             plot_style_context, save_figure, style_legend)
+                             plot_style_context, save_figure_chart, style_legend)
 
     phases = np.array([point["phase_deg"] for point in points], dtype=float)
     z_mv = np.array([_point_complex(point) for point in points]) * 1e3
@@ -509,7 +514,7 @@ def _plot_eq222_phasor(path, points, grid_deg, locus, summary):
         colorbar.set_label(r"RF phase $\varphi$ (deg)")
         colorbar.ax.tick_params(labelsize=6)
         style_legend(axis, loc="lower left", fontsize=6, frameon=False)
-        save_figure(figure, path)
+        save_figure_chart(figure, path, title="Aligned phasor locus with Eq. (2.2.2) model")
 
 
 def _plot_three_component(path, points, model_phases, model_values, sensitivity, summary):
@@ -519,7 +524,7 @@ def _plot_three_component(path, points, model_phases, model_values, sensitivity,
     matplotlib.use("Agg")
 
     from ...plotting import (COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                             plot_style_context, save_figure, style_legend)
+                             plot_style_context, save_figure_chart, style_legend)
 
     phases = np.array([item["phase_deg"] for item in points], dtype=float)
     values = np.array([item["R_mean_v"] for item in points], dtype=float)
@@ -571,7 +576,9 @@ def _plot_three_component(path, points, model_phases, model_values, sensitivity,
         bottom.text(0.01, 1.01, "(c)", transform=bottom.transAxes, fontsize=7, va="bottom")
         format_axis(bottom, xlabel=r"RF phase $\varphi$ (deg)",
                     ylabel=r"$|\mathrm{d}Z/\mathrm{d}\varphi|$ (mV/deg)")
-        save_figure(figure, path)
+        # 历史三分量三联图超过两个面板，当前交互模板无法忠实表达，只存 PNG/PDF。
+        save_figure_chart(figure, path, title="Three-component phase response: R, theta and sensitivity",
+                          interactive=False)
 
 
 def _plot_three_component_phasor(path, points, model_values, coefficients, summary):
@@ -581,7 +588,7 @@ def _plot_three_component_phasor(path, points, model_values, coefficients, summa
     matplotlib.use("Agg")
 
     from ...plotting import (COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                             plot_style_context, save_figure, style_legend)
+                             plot_style_context, save_figure_chart, style_legend)
 
     phases = np.array([item["phase_deg"] for item in points], dtype=float)
     z_mv = np.array([_point_complex(item) for item in points]) * 1e3
@@ -629,7 +636,7 @@ def _plot_three_component_phasor(path, points, model_values, coefficients, summa
         colorbar.set_label(r"RF phase $\varphi$ (deg)")
         colorbar.ax.tick_params(labelsize=6)
         style_legend(axis, loc="lower left", fontsize=6, frameon=False)
-        save_figure(figure, path)
+        save_figure_chart(figure, path, title="Three-component phasor locus and best working phase")
 
 
 # ---------------------------------------------------------------- 三条分析路径

@@ -118,7 +118,7 @@ Y(φ) = Y0 + A·v / (1 + v²),   v = v0 + r·sin(φ − φc)
 - 本实验不做漂移校正：逐相位点顺序采集，无重复读数，摘要明确写 `drift_correction="none"`；短时间热漂移会整段抬高或平移 Y(φ)。
 - 历史 v1（只有 R/θ）保留原三分量分解与最佳读相位输出：`Z(φ) = c0 + c+1·e^{iφ} + c−1·e^{−iφ}`，至少 3 个相位；v2（带 X/Y）同样做无旋转的 (2.2.2) 拟合。
 - 相位轴是 MFLI 载波**指令**相位；`rotation_deg` 是 Demod 4 原始坐标到对齐帧的旋转。若载波相位写入不是即时生效，角度轴会整体平移，K₀ 与 φz1 的解释随之偏移，重跑前需实测确认。
-- 两幅图都用 `lab_workflows.plotting` 的 paper 样式（300 dpi，PNG 与 PDF 成对保存），图中文字用英文与 mathtext；`phase_response.png` 为 A03 公共两联图（左右面板用标题区分，无 (a)/(b) 面板标签），相量图仍为单面板。
+- 两幅图都用 `lab_workflows.plotting` 的 paper 样式（300 dpi，PNG 与 PDF 成对保存）；当前格式的每张图同时输出 PNG、PDF 与同名交互数据 `results/<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`）供历史页交互展示，交互数据直接从同一 Figure 提取、不重新计算实验量。历史 v1 三分量三联图（超过两个面板）与缺数据占位图超出交互模板的表达能力，只保存 PNG/PDF，历史页回退显示静态图。图中文字用英文与 mathtext；`phase_response.png` 为 A03 公共两联图（左右面板用标题区分，无 (a)/(b) 面板标签），相量图仍为单面板。
 - 无放大器时 Z 脉冲幅度上限 20 Vpp；脉冲宽度与拖尾补偿改变写入波形，换线圈或屏蔽条件后需重标。
 
 ## GUI 使用
