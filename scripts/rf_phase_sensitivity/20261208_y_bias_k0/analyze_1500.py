@@ -48,10 +48,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", default=str(HERE / "manifest_1500.json"))
     parser.add_argument("--output-dir", default=str(HERE / "figures"))
+    parser.add_argument("--require-complete", action="store_true",
+                        help="要求 180–260 mV 的 9 个计划点全部成功，否则拒绝输出最终结论")
     args = parser.parse_args()
     runs = load_runs(Path(args.manifest))
     if not runs:
         raise SystemExit("manifest 中没有成功的 1500 mVpp 测点")
+    expected_y = set(range(180, 261, 10))
+    actual_y = {int(r["y_mv"]) for r in runs}
+    missing_y = sorted(expected_y - actual_y)
+    if args.require_complete and missing_y:
+        raise SystemExit(f"1500 mVpp 扫描缺少成功测点：{missing_y}")
 
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -72,6 +79,7 @@ def main() -> None:
     summary = {
         "vpp_mv": 1500,
         "n_points": len(runs),
+        "missing_y_mv": missing_y,
         "predicted_y_mv": PREDICTED_Y_MV,
         "best_y_mv": float(y[best_index]),
         "best_floor_urad": float(floor[best_index]),
