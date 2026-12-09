@@ -136,14 +136,14 @@ class Workflow(ControlWorkflow):
             self.outputs.update(X="扫描中心", Z="最优控制ON", **{"Y RF": "等待触发", "温控": "ON", "Pump": "ON", "共同触发": "ON"})
         elif item == "A04":
             self.selected_phase, payload = _acquire_phase_scan(center, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             if not np.isfinite(self.selected_phase):
                 raise RuntimeError("中心 XY 补偿点 RF 相位校准未得到有效相位")
             self.state.update(phase_calibration=payload, selected_y_rf_phase_deg=float(self.selected_phase))
         elif item == "A05":
             self.demod_mode = "noise"
             self.state["grid_summary"] = acquisition._acquire_grid(params, self.directory, devices, channels,
-                str(self.mapping["lockin_r"]["device_id"]), self.state["actual_rates"]["response_sa_s"], self.selected_phase)
+                str(self.mapping["lockin_demod0"]["device_id"]), self.state["actual_rates"]["response_sa_s"], self.selected_phase)
         elif item == "A06":
             if errors := self._shutdown(disconnect_tec=False):
                 raise RuntimeError("安全收尾失败：" + "；".join(errors))

@@ -294,7 +294,7 @@ class Workflow:
                 devices,
                 channels,
                 self.state["actual_rates"]["response_sa_s"],
-                str(self.mapping["lockin_r"]["device_id"]),
+                str(self.mapping["lockin_demod0"]["device_id"]),
             )
             self.response_parameters = params
             self.outputs["Y RF"] = "ON"

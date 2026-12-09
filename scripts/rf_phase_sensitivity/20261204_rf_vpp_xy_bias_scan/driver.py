@@ -73,7 +73,7 @@ CHECK_DEVICES = _RUN_DIR / "tools" / "check_devices.py"
 
 def _probe_lockin() -> tuple[bool, str]:
     """只读探测 MFLI 能否打开（连接后立即断开），用于判断设备是否已释放。"""
-    proc = subprocess.run([str(RUNTIME_PYTHON), str(CHECK_DEVICES), "--key", "lockin_xy"],
+    proc = subprocess.run([str(RUNTIME_PYTHON), str(CHECK_DEVICES), "--key", "lockin_demod1"],
                           cwd=str(_RUN_DIR), capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
     text = (proc.stdout or "") + (proc.stderr or "")

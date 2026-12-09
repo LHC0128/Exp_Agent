@@ -346,7 +346,7 @@ try:
     devices["dg_laser"] = dg_laser
 
     # ---- HF2: 锁相放大器 ----
-    hf2_cfg = MAPPING["lockin_r"]
+    hf2_cfg = MAPPING["lockin_demod0"]
     hfi = create_lockin(hf2_cfg)
     hfi.connect()
     print(f"HF2 已连接: {hfi.idn}")
@@ -557,7 +557,7 @@ config = {
         for key, cfg in MAPPING.items()
         if key in ("main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
                    "X_magnetic_field_AM", "Y_magnetic_field_AM", "Z_magnetic_field",
-                   "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_r",
+                   "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0",
                    "scope_waveform")
     },
     "safety_limits_snapshot": {
@@ -1220,7 +1220,7 @@ try:
             with acquisition_window(lambda enabled: dg_temp.set_output(enabled, channel=2), time.sleep, SYSTEM_SETTLE_S):
                 if ACQUISITION_MODE in ("yfft", "both"):
                     daq_cfg = DAQConfig(
-                        device=MAPPING["lockin_r"]["device_id"],
+                        device=MAPPING["lockin_demod0"]["device_id"],
                         trigger_type=0,
                         duration=POINT_DURATION_s,
                         grid_cols=int(actual_rate_d0_meas * POINT_DURATION_s),

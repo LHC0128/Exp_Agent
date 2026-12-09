@@ -19,7 +19,7 @@ mapping_keys:
     role: fixed
   Time_sequence:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
 required_devices:
   - GS200

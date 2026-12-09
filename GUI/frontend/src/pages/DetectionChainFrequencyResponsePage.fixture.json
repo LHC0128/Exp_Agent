@@ -259,7 +259,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "参数、映射、锁相能力与输出安全限值通过，解调器索引与 lockin_r 一致。"
+          "参数、映射、锁相能力与输出安全限值通过，解调器索引与 lockin_demod0 一致。"
         ]
       },
       {

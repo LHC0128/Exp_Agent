@@ -36,9 +36,9 @@ def _validate_rf_source(params, mapping, root) -> None:
     """射频源相关的映射、能力与安全限值检查；MFLI 的 MF-MOD 连接后按实机核对。"""
     limits = load_safety_limits(root)
     if params.rf_source == RF_SOURCE_MFLI:
-        lockin_cfg = mapping.get("lockin_r") or {}
+        lockin_cfg = mapping.get("lockin_demod0") or {}
         if str(lockin_cfg.get("model", "")).upper() != "MFLI":
-            raise ValueError("RF_SOURCE=MFLI 时 lockin_r 必须映射 MFLI")
+            raise ValueError("RF_SOURCE=MFLI 时 lockin_demod0 必须映射 MFLI")
         require_mfli_declared_capabilities(lockin_cfg.get("capabilities"))
         if params.demod_idx != MFLI_READOUT_DEMOD_IDX or params.demod_osc_idx != MFLI_READOUT_OSC_IDX:
             raise ValueError("MFLI 射频源下原子读出固定 Demod 4 / Osc 4（DEMOD_IDX=DEMOD_OSC_IDX=3）")
@@ -133,7 +133,7 @@ def _connect_devices(
     )
     channels["temp_switch"] = int(temp_cfg["channel"])
 
-    hf_cfg = mapping["lockin_r"]
+    hf_cfg = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2",
         f"hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}",
@@ -143,7 +143,7 @@ def _connect_devices(
     if rf_source == RF_SOURCE_MFLI:
         lockin = devices["hf2"]
         if str(getattr(lockin, "model", "")).upper() != "MFLI":
-            raise ValueError("RF_SOURCE=MFLI 时 lockin_r 必须映射 MFLI")
+            raise ValueError("RF_SOURCE=MFLI 时 lockin_demod0 必须映射 MFLI")
         require_mfli_connected_capabilities(lockin.capabilities)
 
     tec_cfg = mapping["temperature"]
@@ -204,7 +204,7 @@ def _configure_reference_clocks(
             "laser": "Pump_laser_power",
             "pump_rf": "Pump_modulation",
             "temp_switch": "Temp_Switch",
-            "hf2": "lockin_r",
+            "hf2": "lockin_demod0",
         },
         settle_wait=_sleep,
     )

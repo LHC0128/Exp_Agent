@@ -46,7 +46,7 @@ mapping_keys:
   Pump_modulation:
     role: pump
     description: DG4000 (DG4E222800868)：CH1 100MHz 正弦，CH2 脉冲门控
-  lockin_r:
+  lockin_demod0:
     role: detection
     description: 所选解调器校相和逐点 ON/OFF Y DAQ
 fixed_params:

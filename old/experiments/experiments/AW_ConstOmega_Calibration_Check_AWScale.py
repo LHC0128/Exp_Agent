@@ -520,7 +520,7 @@ try:
     devices["dg_temp"] = dg_temp
     print(f"dg_temp 已连接: {dg_temp.idn()}")
 
-    hf2_cfg = MAPPING["lockin_r"]
+    hf2_cfg = MAPPING["lockin_demod0"]
     hfi = create_lockin(hf2_cfg)
     hfi.connect()
     hfi.set_extclk(True)

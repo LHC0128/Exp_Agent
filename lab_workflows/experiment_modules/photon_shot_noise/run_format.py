@@ -5,7 +5,7 @@ EXPERIMENT_ID = "photon-shot-noise"
 DATA_TYPE = "Photon_shot_noise"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Pump_laser_power", "Probe_laser_power",
-                        "Temp_Switch", "temperature", "lockin_r")
+                        "Temp_Switch", "temperature", "lockin_demod0")
 LEGACY_SECTIONS = {
     "scan_params": {"start": "PROBE_POWER_START", "stop": "PROBE_POWER_STOP",
                     "points": "PROBE_POWER_POINTS", "settle_time": "SYSTEM_SETTLE_S"},

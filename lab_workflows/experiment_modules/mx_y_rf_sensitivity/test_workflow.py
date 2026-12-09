@@ -43,7 +43,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         config["mapping"][key]["device_id"] = "hf2_dev18246"
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
@@ -394,7 +394,7 @@ def test_legacy_workflow_exports_still_run_real_single_point_api(rig):
     rate, clocks = workflow.configure_mx_y_rf_outputs(rig.params, devices, channels, rig.mapping)
     assert clocks
     result = workflow.acquire_mx_y_rf_point(rig.params, rig.root / "legacy/raw", devices,
-        channels, rate, rig.mapping["lockin_r"]["device_id"], results_dir=rig.root / "legacy/results")
+        channels, rate, rig.mapping["lockin_demod0"]["device_id"], results_dir=rig.root / "legacy/results")
     assert result["actual_noise_rate_sa_s"] == rig.params.noise_rate_sa_s
     assert (rig.root / "legacy/raw/amplitude_scan.npz").is_file()
     assert workflow.safe_shutdown(devices, channels, rig.params).completed

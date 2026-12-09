@@ -14,7 +14,7 @@ mapping_keys:
     role: common_trigger_and_reference_clock
   Temp_Switch:
     role: temperature_gate
-  lockin_r:
+  lockin_demod0:
     role: mf_mod_carrier_and_demod4_readout
   main_magnetic_field:
     role: main_field_restored_on_exit

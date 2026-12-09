@@ -46,7 +46,7 @@ def copy_config(root):
     # 当前用户选择 MFLI；只修改临时副本以测试已发布的 HF2 接线。
     path = root / "params/mapping.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         data["mapping"][key]["device_id"] = "hf2_dev18246"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
@@ -428,7 +428,7 @@ def test_missing_aux_safety_and_mfli_are_rejected_without_connection(rig):
         workflow.Workflow(rig.params)
     mapping_path = rig.root / "params/mapping.yaml"
     data = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         data["mapping"][key]["device_id"] = "mfli_dev30661"
     mapping_path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="两路独立主电压"):

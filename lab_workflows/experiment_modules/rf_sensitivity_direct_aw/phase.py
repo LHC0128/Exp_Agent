@@ -97,10 +97,10 @@ def configure_loopback(ctx):
     source_input = hf2.get_int(f"{hf2.demod_path(0)}/adcselect")
     if source_input not in range(hf2.capabilities["voltage_inputs"]):
         raise ValueError("Demod0 来源不是主电压输入，无法检查 RF 辅助输出的电压边界")
-    check_rf_aux_voltage(params, ctx.root, ctx.mapping["lockin_r"]["device_library_id"],
+    check_rf_aux_voltage(params, ctx.root, ctx.mapping["lockin_demod0"]["device_library_id"],
                          hf2.get_double(f"{hf2.sig_in_path(source_input)}/range"))
     from ...lockin_control import apply_settings
-    apply_settings(hf2, ctx.mapping["lockin_r"]["device_library_id"], 0, {"aux_output": {
+    apply_settings(hf2, ctx.mapping["lockin_demod0"]["device_library_id"], 0, {"aux_output": {
         "index": params.rf_aux_output_idx, "demod_index": 0, "output_select": 1,
         "scale": params.loopback_aux_scale, "offset_v": params.loopback_aux_offset_v,
     }}, project_root=ctx.root)

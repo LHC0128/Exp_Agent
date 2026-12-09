@@ -125,7 +125,7 @@ class FakeLockin:
 
     def __init__(self, rig):
         self.rig, self.nodes, self.extclk = rig, {}, False
-        cfg = rig.mapping["lockin_r"]
+        cfg = rig.mapping["lockin_demod0"]
         self.model, self.device_id = cfg["model"], cfg["device_id"]
         self.acquisition_mode = cfg.get("acquisition_mode", "auto")
         self.capabilities = lockin_capabilities(self.model, cfg.get("capabilities", {}).get("options", []))
@@ -448,7 +448,7 @@ def test_hf2_mfli_auto_modules_save_final_rate_and_time(tmp_path, monkeypatch, m
     copy_config(tmp_path)
     path = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r","lockin_xy"):
+    for key in ("lockin_demod0","lockin_demod1"):
         config["mapping"][key]["device_id"] = "hf2_dev18246" if model == "HF2" else "mfli_dev30661"
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     params = replace(small_params(), hf2_demod_rate=rate, acq_duration=0.01, acq_repeats=1)

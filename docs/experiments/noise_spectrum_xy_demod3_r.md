@@ -14,7 +14,7 @@ mapping_keys:
     role: fixed
   Y_magnetic_field_AM:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
   Temp_Switch:
     role: fixed

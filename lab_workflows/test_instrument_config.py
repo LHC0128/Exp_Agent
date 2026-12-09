@@ -350,8 +350,8 @@ class InstrumentConfigTests(unittest.TestCase):
         self.write("devices.yaml", library)
         mappings = public_physical_mappings(self.root)
         mappings["mapping"].update({
-            "lockin_r": {"instrument": "lockin_amplifier", "device_id": "hf2", "endpoint": {"kind": "demod", "index": 0}},
-            "lockin_xy": {"instrument": "lockin_amplifier", "device_id": "hf2", "endpoint": {"kind": "demod", "index": 1}},
+            "lockin_demod0": {"instrument": "lockin_amplifier", "device_id": "hf2", "endpoint": {"kind": "demod", "index": 0}},
+            "lockin_demod1": {"instrument": "lockin_amplifier", "device_id": "hf2", "endpoint": {"kind": "demod", "index": 1}},
             "Probe_AOM_Carrier": {"instrument": "signal_generator", "device_id": "lan_source", "endpoint": {"kind": "channel", "index": 1}},
         })
         self.write("mapping.yaml", mappings)
@@ -360,7 +360,7 @@ class InstrumentConfigTests(unittest.TestCase):
         proposed = deepcopy(mappings["mapping"])
         for key in ("Z_magnetic_field", "sequence", "shared_sequence"):
             proposed[key]["device_id"] = "lan_source"
-        for key in ("lockin_r", "lockin_xy"):
+        for key in ("lockin_demod0", "lockin_demod1"):
             proposed[key]["device_id"] = "mfli"
         return library, mappings, proposed
 
@@ -376,7 +376,7 @@ class InstrumentConfigTests(unittest.TestCase):
         resolved = resolve_mapping(self.root)
         self.assertEqual(resolved["Z_magnetic_field"]["resource"], LAN)
         self.assertEqual(resolved["Probe_AOM_Carrier"]["resource"], LAN)
-        self.assertEqual(resolved["lockin_r"]["model"], "MFLI")
+        self.assertEqual(resolved["lockin_demod0"]["model"], "MFLI")
         self.assertEqual({key: value["endpoint"] for key, value in saved["physical_mappings"]["mapping"].items()}, original_endpoints)
         self.assertEqual(saved["physical_mappings"]["constraints"], mappings["constraints"])
 
@@ -386,7 +386,7 @@ class InstrumentConfigTests(unittest.TestCase):
         cases = [("stale", mappings["revision"], proposed), (library["revision"], "stale", proposed),
                  (library["revision"], None, proposed)]
         invalid = deepcopy(proposed)
-        invalid["lockin_xy"]["endpoint"]["index"] = 5
+        invalid["lockin_demod1"]["endpoint"]["index"] = 5
         cases.append((library["revision"], mappings["revision"], invalid))
         for device_revision, mapping_revision, mapping in cases:
             with self.subTest(revisions=(device_revision, mapping_revision)), self.assertRaises(ValueError):

@@ -44,7 +44,7 @@ def _identity(device: Any) -> str | None:
         return None
 
 def _device_snapshot(mapping: dict[str, dict[str, Any]], devices: dict[str, Any]) -> dict[str, Any]:
-    keys = ('main_magnetic_field', 'X_magnetic_field', 'Y_magnetic_field', 'Z_magnetic_field', 'Time_sequence_2', 'Pump_laser_power', 'Probe_laser_power', 'Pump_modulation', 'Time_sequence', 'Temp_Switch', 'scope_waveform', 'lockin_xy', 'temperature')
+    keys = ('main_magnetic_field', 'X_magnetic_field', 'Y_magnetic_field', 'Z_magnetic_field', 'Time_sequence_2', 'Pump_laser_power', 'Probe_laser_power', 'Pump_modulation', 'Time_sequence', 'Temp_Switch', 'scope_waveform', 'lockin_demod1', 'temperature')
     identities = {name: identity for name, device in devices.items() if (identity := _identity(device)) is not None}
     return {'mapping': {key: mapping[key] for key in keys if key in mapping}, 'identity_readback': identities}
 
@@ -76,7 +76,7 @@ def _connect_devices(mapping: dict[str, dict[str, Any]], session: DeviceSession)
     scope_cfg = mapping['scope_waveform']
     devices['scope'] = session.connect('scope', scope_cfg['resource'], lambda: SDSInstrument(scope_cfg['resource']))
     devices['acquirer'] = session.bind('acquirer', SDSAcquisition(devices['scope']))
-    hf_cfg = mapping['lockin_xy']
+    hf_cfg = mapping['lockin_demod1']
     devices['hf2'] = session.connect('hf2', f'''hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}''', lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(devices['hf2'])
     tec_cfg = mapping['temperature']

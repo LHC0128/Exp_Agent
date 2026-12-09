@@ -17,7 +17,7 @@ CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", SOURCE_KEY, AMPLIFIER_KEY, SCOPE_KEY,
     "X_magnetic_field", "rf_coil", "Pump_laser_power", "Probe_laser_power",
-    "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_r", "temperature",
+    "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0", "temperature",
 )
 # raw/*.npz：DC 核对帧（time/sense_v/meta）、引导频扫与逐电流点频扫。
 FRAME_KINDS = ("zero_off", "zero_on", "dc_check", "current")

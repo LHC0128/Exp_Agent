@@ -147,7 +147,7 @@ def _connect_devices(
         lambda: create_signal_generator(tcfg),
     )
     channels["temp_switch"] = int(tcfg["channel"])
-    hcfg = mapping["lockin_r"]
+    hcfg = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2",
         f"hf2://{hcfg.get('host', '127.0.0.1')}/{hcfg['device_id']}",
@@ -177,7 +177,7 @@ def _configure_clocks(
             "laser": "Pump_laser_power",
             "pump_rf": "Pump_modulation",
             "temp_switch": "Temp_Switch",
-            "hf2": "lockin_r",
+            "hf2": "lockin_demod0",
         },
     )
     return {
@@ -700,7 +700,7 @@ def run(params: MxKeithley6221OptimalControlXYZBalanceParams) -> Path:
             channels,
             controller,
             actual_rate,
-            str(mapping["lockin_r"]["device_id"]),
+            str(mapping["lockin_demod0"]["device_id"]),
         )
         completion_status = "completed"
         run_dir.update_config(

@@ -245,7 +245,7 @@ class Workflow:
             self.outputs["Pump 脉冲"] = "ON"
         elif item == "A08":
             self.state["data_files"] = acquisition.acquire_scan(params, devices, channels, self.directory,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.outputs.update(Z="最近命令电压", **{"Pump 脉冲": "ON", "温控": "ON"})
         elif item == "A09":
             report = self.shutdown(disconnect_tec=False)

@@ -15,7 +15,7 @@ from ...steps import (
 from . import run_format
 
 SIGNALS = tuple(key for key in run_format.REQUIRED_MAPPING_KEYS
-                if key not in ("main_magnetic_field", "temperature", "lockin_r"))
+                if key not in ("main_magnetic_field", "temperature", "lockin_demod0"))
 
 
 def preflight(params, root):
@@ -26,7 +26,7 @@ def preflight(params, root):
     mapping = load_mapping(root)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     limits = load_safety_limits(root)
-    cfg = mapping["lockin_r"]
+    cfg = mapping["lockin_demod0"]
     caps = lockin_capabilities(cfg["model"], cfg.get("capabilities", {}).get("options", []))
     if params.demod3_freq_stop_hz > caps["max_frequency_hz"]:
         raise ValueError("Demod3 扫描频率超过锁相能力")
@@ -62,7 +62,7 @@ def connect(params, mapping, session, devices):
     cfg = mapping["temperature"]
     devices["tec"] = session.connect_optional("tec", str(cfg["resource"]),
         lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
-    cfg = mapping["lockin_r"]
+    cfg = mapping["lockin_demod0"]
     devices["lockin"] = session.connect("lockin", f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}',
         lambda: create_lockin(cfg))
     initialize_lockin_inputs(devices["lockin"])
@@ -71,7 +71,7 @@ def connect(params, mapping, session, devices):
 
 def clocks(devices, mapping):
     physical = {route.mapping_key: route.device for route in devices["sg"].iter_physical_routes()}
-    physical["lockin_r"] = devices["lockin"]
+    physical["lockin_demod0"] = devices["lockin"]
     return synchronize_connected_clocks(physical, mapping, {key: key for key in physical})
 
 

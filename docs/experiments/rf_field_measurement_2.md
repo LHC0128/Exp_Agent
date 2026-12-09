@@ -20,7 +20,7 @@ mapping_keys:
   Time_sequence_2: {role: idle}
   Temp_Switch: {role: fixed}
   temperature: {role: fixed}
-  lockin_r: {role: detection}
+  lockin_demod0: {role: detection}
 required_devices: [GS200, signal_generator, lockin_amplifier]
 learned_notes:
   - Z RF 使用连续正弦，Burst OFF；源相位通过 set_phase_adjust 修改，不使用外触发。

@@ -43,7 +43,7 @@ mapping_keys:
   Time_sequence:
     role: pump_gate
     description: "按当前映射输出 Pump 脉冲门控，使用当轮调制频率、幅度和占空比"
-  lockin_r:
+  lockin_demod0:
     role: phase_calibration + noise_acquisition
     description: "按设备库选择 HF2/MFLI，校相并以配置的 DAQ/Scope 模式采集解调 Y，保存实际采样率"
 

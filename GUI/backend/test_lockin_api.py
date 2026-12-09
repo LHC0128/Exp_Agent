@@ -16,7 +16,7 @@ class LockinApiTests(unittest.TestCase):
     def test_preflight_shows_scope_rate_without_connecting(self):
         definition = SimpleNamespace(preflight=lambda values: [])
         values = {"HF2_DAQ_RATE": 200000, "HF2_DAQ_DURATION": 0.1, "HF2_DEMOD_IDX": 0}
-        mapping = {"lockin_r": {"model": "MFLI", "acquisition_mode": "auto", "capabilities": {"options": ["DIG"]}}}
+        mapping = {"lockin_demod0": {"model": "MFLI", "acquisition_mode": "auto", "capabilities": {"options": ["DIG"]}}}
         with patch.object(main, "_experiment_or_404", return_value=definition), patch.object(main, "load_mapping", return_value=mapping):
             result = main.experiment_preflight("noise-spectrum-xy", main.ExperimentBody(parameters=values))
         self.assertTrue(result["ok"])
@@ -25,7 +25,7 @@ class LockinApiTests(unittest.TestCase):
 
     def test_partial_preflight_shows_all_default_stages(self):
         definition = SimpleNamespace(preflight=lambda values: [])
-        mapping = {"lockin_r": {"model": "MFLI", "capabilities": {"options": ["DIG", "MD"]}}}
+        mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["DIG", "MD"]}}}
         with patch.object(main, "_experiment_or_404", return_value=definition), patch.object(main, "load_mapping", return_value=mapping):
             result = main.experiment_preflight("rf-sensitivity-aw", main.ExperimentBody(parameters={"NOISE_RATE": 200000}))
         self.assertTrue(result["ok"])
@@ -52,7 +52,7 @@ class LockinApiTests(unittest.TestCase):
         save.assert_not_called()
 
     def test_device_library_save_passes_both_revisions_and_draft_in_one_call(self):
-        body = main.DeviceLibraryBody(base_revision="library", devices={}, mapping={"lockin_r": {"device_id": "mfli"}},
+        body = main.DeviceLibraryBody(base_revision="library", devices={}, mapping={"lockin_demod0": {"device_id": "mfli"}},
                                     network_resources=[], physical_mapping_revision="mapping")
         with patch.object(main, "_with_configuration_lock", side_effect=lambda action: action()), \
              patch.object(main, "save_device_library", return_value={"physical_mappings": {"revision": "saved"}}) as save:
@@ -65,14 +65,14 @@ class LockinApiTests(unittest.TestCase):
                                        settings={"mode": "demod", "duration": 2, "points": 100})
         manager = Mock()
         with patch.object(main, "manager", manager), patch.object(main, "capture_control_target_lockin", return_value={"model": "MFLI"}) as capture:
-            main.acquire_control_lockin("lockin_r", body)
+            main.acquire_control_lockin("lockin_demod0", body)
             capture.assert_not_called()
             kind, runner = manager.create.call_args.args
             self.assertEqual(kind, "lockin-capture")
             token = CancellationToken()
             result = runner(SimpleNamespace(cancellation=token))
             self.assertEqual(result["model"], "MFLI")
-            self.assertEqual(capture.call_args.args[:3], ("lockin_r", "library", "mapping"))
+            self.assertEqual(capture.call_args.args[:3], ("lockin_demod0", "library", "mapping"))
             self.assertEqual(capture.call_args.kwargs["cancellation_check"], token.raise_if_cancelled)
 
     def test_strict_settings_reject_mixed_null_unknown_or_nonfinite(self):

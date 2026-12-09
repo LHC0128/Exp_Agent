@@ -21,8 +21,8 @@ def preflight(values: dict) -> list[str]:
     from ...common import load_mapping
     try:
         mapping = load_mapping(ADAPTER.root)
-        if ADAPTER._resolved(values).hf2_demod_idx != int(mapping["lockin_r"]["demod_idx"]):
-            return ["HF2_DEMOD_IDX 与 lockin_r 映射不一致"]
+        if ADAPTER._resolved(values).hf2_demod_idx != int(mapping["lockin_demod0"]["demod_idx"]):
+            return ["HF2_DEMOD_IDX 与 lockin_demod0 映射不一致"]
     except (KeyError, ValueError) as exc:
         return [str(exc)]
     return []
@@ -42,7 +42,7 @@ DEFINITION = ExperimentDefinition(
     required_mapping_keys=(
         "Probe_AOM_Carrier",
         "Probe_AOM_AM",
-        "lockin_r",
+        "lockin_demod0",
         "Pump_laser_power",
         "Probe_laser_power",
         "temperature",
@@ -53,7 +53,7 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/Detection_Chain_Frequency_Response_plot.py",
     wiring_notes=(
         "Probe_AOM_Carrier 按映射通道启用外部 AM，Probe_AOM_AM 连接其外部 AM 输入；当前同机背板接线。",
-        "锁相主电压输入 0 接 BPD 信号，使用单端、高阻、DC 耦合；采集 lockin_r 映射解调器的 Y 信号。",
+        "锁相主电压输入 0 接 BPD 信号，使用单端、高阻、DC 耦合；采集 lockin_demod0 映射解调器的 Y 信号。",
         "Pump/Probe 光功率按映射设置；TEC103 可连接时只写 UI 目标温度，不启停或判稳，串口失败告警跳过。",
         "Temp_Switch 每点以 0 V DC + 输出 ON 关闭温控，采集后恢复 5 V DC + 输出 ON，与 Pump 光功率无关。",
     ),

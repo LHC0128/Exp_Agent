@@ -56,10 +56,10 @@ def require_mfli_connected_capabilities(capabilities: dict | None) -> None:
 
 def mfli_signal_output_key(mapping: dict[str, dict[str, Any]]) -> str:
     """按锁相设备库 ID 生成 Signal Output 1 安全限值键名。"""
-    config = mapping.get("lockin_r") or {}
+    config = mapping.get("lockin_demod0") or {}
     device_id = str(config.get("device_library_id") or config.get("device_id") or "").strip()
     if not device_id:
-        raise ValueError("lockin_r 映射缺少有效的 device_library_id")
+        raise ValueError("lockin_demod0 映射缺少有效的 device_library_id")
     return f"{device_id}_signal_output_0"
 
 

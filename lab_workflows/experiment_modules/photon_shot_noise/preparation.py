@@ -51,7 +51,7 @@ def connect(ctx):
     cfg = mapping["temperature"]
     devices["tec"] = session.connect_optional("tec", str(cfg["resource"]),
         lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
-    cfg = mapping["lockin_r"]
+    cfg = mapping["lockin_demod0"]
     devices["lockin"] = session.connect("lockin",
         f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}',
         lambda: create_lockin(cfg, acquisition_requests=experiment_acquisition_requests(
@@ -61,7 +61,7 @@ def connect(ctx):
 
 def clocks(ctx):
     physical = {route.mapping_key: route.device for route in ctx.devices["sg"].iter_physical_routes()}
-    physical["lockin_r"] = ctx.devices["lockin"]
+    physical["lockin_demod0"] = ctx.devices["lockin"]
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical})
 
 

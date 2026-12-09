@@ -763,7 +763,7 @@ class PreparationTest(unittest.TestCase):
         params = fast_params()
         ctx, fakes = self.build_context(params)
         preparation.connect(ctx)
-        self.assertEqual(ctx.mapping["lockin_r"]["model"], "MFLI")
+        self.assertEqual(ctx.mapping["lockin_demod0"]["model"], "MFLI")
         clocks = preparation.clocks(ctx)
         self.assertTrue(all(record["ok"] for record in clocks.values()))
         self.assertTrue(all(record["target"] == "EXT" for record in clocks.values()))

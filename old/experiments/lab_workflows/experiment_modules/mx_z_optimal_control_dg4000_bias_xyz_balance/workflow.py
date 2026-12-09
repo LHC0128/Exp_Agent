@@ -164,7 +164,7 @@ class Workflow(ControlWorkflow):
             controller = _XYZBiasController(devices["xy_field"], devices["z_field"], channels,
                 applied, applied.amplitude_vpp)
             _, best = acquisition._acquire_grid(params, self.directory, devices, channels, controller,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]),
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]),
                 calibration, applied)
             self.state["measured_grid_minimum"] = {key: best[key] for key in (
                 "z_index", "x_index", "y_index", "z_bias_v", "x_field_v", "y_field_v",

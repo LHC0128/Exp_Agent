@@ -18,7 +18,7 @@ mapping_keys:
   Time_sequence: {role: fixed}
   Temp_Switch: {role: fixed}
   temperature: {role: fixed}
-  lockin_r: {role: detection}
+  lockin_demod0: {role: detection}
 required_devices: [GS200, signal_generator, lockin_amplifier, TEC103]
 learned_notes:
   - A13 在 A12 之前执行，编号保留但依赖与目录判断使用流程清单顺序。
@@ -135,7 +135,7 @@ B04 保存原始灵敏度 `sqrt(PSD_X)/S` 及补偿灵敏度；拟合成功时�
 XYZ Ext Trig 共用 `Time_sequence_2` 主输出。RF 线路和索引与 DirectAW 共用：HF2/MFLI 均可选 AuxOut1–4 和 Aux Input1–2，HF2 保留 Signal Input2；MFLI 还可直接读取所选 AuxOut 的内部值。RF 解调器由 `DEMOD3_IDX` 选择，不能占用主解调器 0。MFLI 需要 MF-MD，连接后在启动输出前核对实际选件。具体接线与型号编码见 [共用 RF 信号链](rf_field_measurement.md#接线与-rf-信号链)。预检拒绝不支持的组合，不自动换线或切换设备。
 
 所选 AuxOut 使用 `<设备库ID>_aux_output_<索引>` 安全规则；两款设备的四路输出均已确认 ±10 V。预检和 A10 写入前根据 Demod0 输入来源与量程检查 `offset ± abs(scale) × sqrt(2) × input_range`；MFLI 同时设置硬件限幅。Signal Input2 的量程/差分仅在 HF2 对应物理线路应用，不将辅助输出范围当作主输入范围。
-缺范围或预计越界时拒绝启动/写入，不使用只读 `lockin_r` 规则代替输出安全规则。
+缺范围或预计越界时拒绝启动/写入，不使用只读 `lockin_demod0` 规则代替输出安全规则。
 参考时钟严格回读；其他设置回读用作记录，DAQ 使用实际采样率。
 
 收尾关闭 XY/Z，保留共同触发和 SYNC、Pump 门控及 `STANDARD_PRESERVED_OUTPUTS`，

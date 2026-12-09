@@ -307,7 +307,7 @@ class CoreTests(unittest.TestCase):
              patch.object(instrument_control, "_read_hf2_state", side_effect=RuntimeError("回读失败")), \
              patch.object(lockin_control, "load_safety_limits", return_value={"mfli_signal_output_0": {"min": -0.5, "max": 0.5}}):
             with self.assertRaisesRegex(RuntimeError, "回读失败"):
-                instrument_control.apply_control_target_lockin("lockin_r", "devices", "mapping", {"signal_output": {"index": 0, "enabled": True}})
+                instrument_control.apply_control_target_lockin("lockin_demod0", "devices", "mapping", {"signal_output": {"index": 0, "enabled": True}})
         self.assertEqual(server.nodes["/dev30661/sigouts/0/on"], 0)
         self.assertTrue(server.disconnected)
 
@@ -322,14 +322,14 @@ class SelectionTests(unittest.TestCase):
                 "mfli": {"instrument": "lockin_amplifier", "model": "MFLI", "connection": {"device_id": "dev30661"}, "capabilities": {"channels": [0, 1, 2, 3], "options": ["MF-MD", "MF-F5M"]}},
             }}
             mapping = {"schema_version": 2, "mapping": {key: {"instrument": "lockin_amplifier", "device_id": "hf2", "endpoint": {"kind": "demod", "index": idx}}
-                       for key, idx in (("lockin_r", 0), ("lockin_xy", 3))}}
+                       for key, idx in (("lockin_demod0", 0), ("lockin_demod1", 3))}}
             for filename, data in (("devices.yaml", devices), ("mapping.yaml", mapping)):
                 (root / "params" / filename).write_text(yaml.safe_dump(data), encoding="utf-8")
             library = instrument_config.public_device_library(root)
             original = instrument_config.public_physical_mappings(root)
             selected = instrument_config.select_lockin_device("mfli", device_library_revision=library["revision"], physical_mapping_revision=original["revision"], root=root)
             self.assertEqual({item["device_id"] for item in selected["mapping"].values()}, {"mfli"})
-            self.assertEqual(selected["mapping"]["lockin_xy"]["endpoint"]["index"], 3)
+            self.assertEqual(selected["mapping"]["lockin_demod1"]["endpoint"]["index"], 3)
             saved = (root / "params" / "mapping.yaml").read_bytes()
             with self.assertRaises(instrument_config.RevisionConflict):
                 instrument_config.select_lockin_device("hf2", device_library_revision=library["revision"], physical_mapping_revision=original["revision"], root=root)
@@ -340,14 +340,14 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(saved, (root / "params" / "mapping.yaml").read_bytes())
 
     def test_compatibility_does_not_remap_or_lower_frequency(self):
-        mapping = {"lockin_r": {"model": "MFLI", "capabilities": {"options": ["MF-MD", "MF-F5M"]}}}
+        mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["MF-MD", "MF-F5M"]}}}
         self.assertEqual(lockin_preflight("static-sensitivity", {"HF2_OSC_FREQ": 5e6}, mapping=mapping), [])
         self.assertTrue(lockin_preflight("rf-sensitivity-aw", {}, mapping=mapping))
         self.assertTrue(lockin_preflight("static-sensitivity", {"HF2_OSC_FREQ": 5e6+1}, mapping=mapping))
         self.assertTrue(lockin_preflight("static-sensitivity", {"HF2_DEMOD0_IDX": 4}, mapping=mapping))
 
     def test_complete_calibration_windows_and_plain_indices(self):
-        mapping = {"lockin_r": {"model": "MFLI", "capabilities": {"options": ["MF-MD", "MF-F5M"]}}}
+        mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["MF-MD", "MF-F5M"]}}}
         cases = [
             ("bell-bloom-z-field-calibration", {"ZERO_BIAS_CENTER_FREQUENCY_HZ": 4.99e6, "Z_INITIAL_HZ_PER_V": 30000,
                 "Z_BIAS_START_V": -0.2, "Z_BIAS_STOP_V": 0.2, "FREQUENCY_HALF_WIDTH_HZ": 10000}),

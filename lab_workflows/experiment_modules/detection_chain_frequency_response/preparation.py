@@ -57,8 +57,8 @@ def preflight(params: DetectionChainFrequencyResponseParams, root):
         ("Probe_AOM_AM", -params.probe_aom_am_amplitude_vpp / 2),
     ):
         validate_safety_limit(key, value, limits)
-    if params.hf2_demod_idx != int(mapping["lockin_r"]["demod_idx"]):
-        raise ValueError("HF2_DEMOD_IDX 与 lockin_r 映射不一致")
+    if params.hf2_demod_idx != int(mapping["lockin_demod0"]["demod_idx"]):
+        raise ValueError("HF2_DEMOD_IDX 与 lockin_demod0 映射不一致")
     return params, mapping, limits
 
 
@@ -92,7 +92,7 @@ def connect_instruments(mapping):
             logical_channels={"temp": 2},
         )
         channels = {**aom_channels, **laser_channels, "temp_switch": temp_channels["temp"]}
-        hf2_cfg = mapping["lockin_r"]
+        hf2_cfg = mapping["lockin_demod0"]
         hf2 = session.connect(
             "hf2",
             f"hf2://{hf2_cfg['device_id']}@{hf2_cfg.get('host', '127.0.0.1')}:{hf2_cfg.get('port', 8005)}",
@@ -117,7 +117,7 @@ def synchronize_devices(devices, mapping):
     clock_keys = {
         "probe_aom": "Probe_AOM_Carrier",
         "laser": "Pump_laser_power",
-        "hf2": "lockin_r",
+        "hf2": "lockin_demod0",
         "temp_switch": "Temp_Switch",
     }
     return synchronize_connected_clocks(clock_devices, mapping, clock_keys)

@@ -177,7 +177,7 @@ def acquire_noise(ctx):
         ctx.save()
         for index in range(params.noise_n_avg):
             check_cancelled()
-            config = DAQConfig(device=mapping["lockin_r"]["device_id"], trigger_type=0,
+            config = DAQConfig(device=mapping["lockin_demod0"]["device_id"], trigger_type=0,
                               duration=params.noise_duration, grid_cols=int(rate * params.noise_duration),
                               grid_rows=1, grid_mode=2, signal_paths=["sample.y"])
             with DeferredAcquisitionWrites() as pending:

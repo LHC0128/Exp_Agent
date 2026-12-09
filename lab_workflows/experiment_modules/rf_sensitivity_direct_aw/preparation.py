@@ -36,10 +36,10 @@ def preflight(params, root, *, experiment_id=EXPERIMENT_ID):
     errors = params.validate(root)
     if errors:
         raise ValueError("；".join(errors))
-    model = mapping["lockin_r"].get("model", "HF2").upper()
+    model = mapping["lockin_demod0"].get("model", "HF2").upper()
     driver = HF2Instrument if model == "HF2" else MFLIInstrument
     params.demod3_adc_select = driver.demod_input_sources[params.rf_input_source]
-    check_rf_aux_voltage(params, root, mapping["lockin_r"]["device_library_id"], params.demod0_signal_range)
+    check_rf_aux_voltage(params, root, mapping["lockin_demod0"]["device_library_id"], params.demod0_signal_range)
     envelope = load_envelope(params, min(signal_generator_max_arb_points(mapping[key])
         for key in ("X_magnetic_field", "Y_magnetic_field")))
     return params, mapping, envelope
@@ -56,13 +56,13 @@ def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, conne
                 ("temp", "Temp_Switch"),
             )
         })
-        gs_config, hf_config, tec_config = (mapping[key] for key in ("main_magnetic_field", "lockin_r", "temperature"))
+        gs_config, hf_config, tec_config = (mapping[key] for key in ("main_magnetic_field", "lockin_demod0", "temperature"))
         gs = session.connect("gs200", gs_config["resource"], lambda: GS200Instrument(gs_config["resource"]))
         hf2 = session.connect("hf2", f"hf2://{hf_config['host']}:{hf_config['port']}/{hf_config['device_id']}", lambda: create_lockin(hf_config))
         if hf2.model.upper() != hf_config.get("model", "HF2").upper():
             raise ValueError("已连接锁相型号与设备库不一致，禁止启动输出")
         # 设备库声明只用于无硬件预检，输出启动前必须检查已连接设备的真实选件。
-        actual_mapping = mapping | {"lockin_r": hf_config | {"model": hf2.model, "capabilities": hf2.capabilities}}
+        actual_mapping = mapping | {"lockin_demod0": hf_config | {"model": hf2.model, "capabilities": hf2.capabilities}}
         require_lockin_compatibility(experiment_id, params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(hf2)
         tec = session.connect_optional("tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC") if connect_tec else None

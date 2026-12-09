@@ -6,9 +6,9 @@ REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_r",
+    "Temp_Switch", "temperature", "lockin_demod0",
 )
-DG_KEYS = tuple(key for key in REQUIRED_MAPPING_KEYS if key not in {"main_magnetic_field", "temperature", "lockin_r"})
+DG_KEYS = tuple(key for key in REQUIRED_MAPPING_KEYS if key not in {"main_magnetic_field", "temperature", "lockin_demod0"})
 OFF_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field", "Time_sequence_2")
 
 

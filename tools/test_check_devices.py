@@ -24,7 +24,7 @@ class FakeDevice:
 def build_mapping():
     return {
         "Z_magnetic_field": {"instrument": "signal_generator", "resource": "USB::Z"},
-        "lockin_r": {"instrument": "lockin_amplifier", "device_id": "devfake"},
+        "lockin_demod0": {"instrument": "lockin_amplifier", "device_id": "devfake"},
         "temperature": {"instrument": "tec_controller", "resource": "COM9"},
         "without_resource": {"instrument": "gs200"},
     }
@@ -44,7 +44,7 @@ def test_probe_reports_each_mapped_device(monkeypatch):
     results = check_devices.probe(build_mapping())
 
     # 没有地址的 GS200 跳过；没有 VISA resource 的 LabOne 锁相仍按设备 ID 检查。
-    assert [item["key"] for item in results] == ["Z_magnetic_field", "lockin_r", "temperature"]
+    assert [item["key"] for item in results] == ["Z_magnetic_field", "lockin_demod0", "temperature"]
     assert all(item["ok"] for item in results)
     assert all(item["error"] == "" for item in results)
     assert all(device.disconnected for device in created.values())
@@ -80,8 +80,8 @@ def test_probe_marks_failure_and_keeps_going(monkeypatch):
     monkeypatch.setattr(check_devices, "_factory", factory)
     results = {item["key"]: item for item in check_devices.probe(build_mapping())}
 
-    assert results["lockin_r"]["ok"] is False
-    assert "模拟连接超时" in results["lockin_r"]["error"]
+    assert results["lockin_demod0"]["ok"] is False
+    assert "模拟连接超时" in results["lockin_demod0"]["error"]
     assert results["Z_magnetic_field"]["ok"] is True
 
 
@@ -92,7 +92,7 @@ def test_main_returns_failure_code_when_a_device_fails(monkeypatch, capsys):
     code = check_devices.main([])
     out = capsys.readouterr().out
     assert code == 1
-    assert "FAIL" in out and "lockin_r" in out
+    assert "FAIL" in out and "lockin_demod0" in out
 
 
 def test_main_exits_two_when_hardware_gate_denies(monkeypatch, capsys):

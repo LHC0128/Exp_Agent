@@ -9,7 +9,7 @@ mapping_keys:
     role: scan
   Z_magnetic_field:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
 required_devices:
   - GS200

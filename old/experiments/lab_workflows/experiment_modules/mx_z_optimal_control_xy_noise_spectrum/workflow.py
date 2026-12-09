@@ -137,7 +137,7 @@ class Workflow(ControlWorkflow):
         elif item == "A05":
             self.demod_mode = "noise"
             self.state["grid_summary"] = acquisition._acquire_grid(params, self.directory, devices, channels,
-                str(self.mapping["lockin_r"]["device_id"]))
+                str(self.mapping["lockin_demod0"]["device_id"]))
             self.outputs.update(X="最后网格点", **{"Y RF": "最后网格点纯 DC", "温控": "ON"})
         elif item == "A06":
             if errors := self._shutdown(disconnect_tec=False):

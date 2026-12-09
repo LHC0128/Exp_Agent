@@ -113,7 +113,7 @@ def test_aw_constraint_hidden_phase_and_mfli_routes(rrig):
     flow = definition()
     editable = {name for stage in (*flow["acquisition"], *flow["analysis"]) for name in stage["display_parameters"]}
     assert {field["name"] for field in fields} <= editable
-    mapping = dict(rrig.mapping) | {"lockin_r": {"model": "MFLI", "capabilities": {"options": ["MD", "DIG"]}}}
+    mapping = dict(rrig.mapping) | {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["MD", "DIG"]}}}
     assert not lockin_preflight(EXPERIMENT_ID, rrig.params.to_external(), mapping=mapping)
     assert lockin_preflight(EXPERIMENT_ID, replace(rrig.params, rf_physical_input_source="voltage1").to_external(), mapping=mapping)
 

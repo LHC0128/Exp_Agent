@@ -69,7 +69,7 @@ def demod0(ctx):
 def loopback(ctx):
     p, hfi = ctx.params, ctx.devices["lockin"]
     demod.configure_signal_input(hfi, SignalInputConfig(input_index=p.sigin2_index, range=p.sigin2_range_v, diff=False))
-    apply_settings(hfi, ctx.mapping["lockin_r"]["device_library_id"], p.demod0_idx,
+    apply_settings(hfi, ctx.mapping["lockin_demod0"]["device_library_id"], p.demod0_idx,
         {"aux_output": dict(index=p.auxout_index, demod_index=p.auxout_source_demod_idx,
             output_select=p.auxout_source_select, scale=p.auxout_scale, offset_v=p.auxout_offset_v)},
         project_root=ctx.root)
@@ -158,7 +158,7 @@ def configure_demod3(ctx, frequency):
         harmonic=1, time_constant=tc, order=p.demod3_order, phase=0), for_acquisition=True)
     if not math.isfinite(rate) or rate <= 0:
         raise ValueError("Demod3 实际采样率必须为有限正数")
-    config = DAQConfig(device=ctx.mapping["lockin_r"]["device_id"], trigger_type=0,
+    config = DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"], trigger_type=0,
         duration=p.demod3_acquisition_duration_s, grid_cols=max(1, round(rate * p.demod3_acquisition_duration_s)),
         grid_rows=1, grid_mode=2, signal_paths=["sample.r"])
     return rate, config

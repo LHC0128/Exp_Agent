@@ -122,7 +122,7 @@ def _connect_devices(
     tcfg = mapping["Temp_Switch"]
     devices["temp_switch"] = session.connect("temp_switch", tcfg["resource"], lambda: create_signal_generator(tcfg))
     channels["temp_switch"] = int(tcfg["channel"])
-    hcfg = mapping["lockin_r"]
+    hcfg = mapping["lockin_demod0"]
     devices["hf2"] = session.connect("hf2", f"hf2://{hcfg.get('host', '127.0.0.1')}/{hcfg['device_id']}", lambda: create_lockin(hcfg))
     initialize_lockin_inputs(devices["hf2"])
     tcfg = mapping["temperature"]
@@ -131,7 +131,7 @@ def _connect_devices(
 
 
 def _configure_clocks(devices: dict[str, Any], mapping: dict[str, dict[str, Any]]) -> dict[str, dict[str, str]]:
-    records = synchronize_connected_clocks(devices, mapping, {"trigger": "Time_sequence_2", "xy_field": "rf_coil", "laser": "Pump_laser_power", "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_r"})
+    records = synchronize_connected_clocks(devices, mapping, {"trigger": "Time_sequence_2", "xy_field": "rf_coil", "laser": "Pump_laser_power", "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"})
     return {name: {"target": str(record["target"]), "actual": str(record["actual"])} for name, record in records.items()}
 
 
@@ -614,7 +614,7 @@ def run(params: MxKeithley6221OptimalControlRFParams) -> Path:
         )
         _configure_trigger(params, devices["trigger"], channels["trigger"], theory.repeat_frequency_hz, output=True)
         actual_rate, hf2_snapshot = _configure_hf2(params, devices, params.y_rf_frequency_hz)
-        device_id = str(mapping["lockin_r"]["device_id"])
+        device_id = str(mapping["lockin_demod0"]["device_id"])
         selected_phase, phase_payload = _acquire_phase_scan(params, run_dir, devices, channels, actual_rate, device_id)
         run_dir.update_config(clock_sources=clocks, hf2_configuration=hf2_snapshot, phase_calibration=phase_payload, selected_y_rf_phase_deg=selected_phase, trigger_inactive_value_normalized=configured_inactive, trigger_inactive_current_ma=0.0)
         _acquire_amplitude_scan(params, run_dir, devices, channels, actual_rate, device_id, selected_phase)

@@ -28,7 +28,7 @@ class FakeMFLI(FakeHF2):
 def select_model(instance, monkeypatch, model):
     path = instance.tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         config["mapping"][key]["device_id"] = "mfli_dev30661" if model == "MFLI" else "hf2_dev18246"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     instance.mapping = load_mapping(instance.tmp_path)
@@ -162,7 +162,7 @@ def test_selected_channel_limit_failure_is_non_mutating(rig, monkeypatch, model,
     select_model(rig, monkeypatch, model)
     path = rig.tmp_path / "params/safety_limits.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    key = f"{rig.mapping['lockin_r']['device_library_id']}_aux_output_3"
+    key = f"{rig.mapping['lockin_demod0']['device_library_id']}_aux_output_3"
     if missing:
         config["safety_limits"].pop(key)
     else:

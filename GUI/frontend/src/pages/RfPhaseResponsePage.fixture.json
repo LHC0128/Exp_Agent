@@ -517,7 +517,7 @@
           "RUN_TAG"
         ],
         "quality_gates": [
-          "不连接硬件；必需映射只含 Z_magnetic_field、X_magnetic_field、Time_sequence_2、Temp_Switch、lockin_r、main_magnetic_field 与 temperature；5 kHz 载波、Demod 4 读出、相位网格非空、脉宽大于两倍沿宽且不超过半个周期；MFLI Signal Output 1 的偏置与调相包络、Z_PULSE_VPP、按回路电阻估算的峰值电流、X/触发电平与电阻平均功耗全部在限内"
+          "不连接硬件；必需映射只含 Z_magnetic_field、X_magnetic_field、Time_sequence_2、Temp_Switch、lockin_demod0、main_magnetic_field 与 temperature；5 kHz 载波、Demod 4 读出、相位网格非空、脉宽大于两倍沿宽且不超过半个周期；MFLI Signal Output 1 的偏置与调相包络、Z_PULSE_VPP、按回路电阻估算的峰值电流、X/触发电平与电阻平均功耗全部在限内"
         ]
       },
       {

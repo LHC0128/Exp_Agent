@@ -7,25 +7,25 @@ FULL_HF2 = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field",
     "Y_magnetic_field", "rf_coil", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_r",
+    "Temp_Switch", "temperature", "lockin_demod0",
 )
 KEITHLEY_MAIN_FIELD = (*FULL_HF2, "keithley_6221_main_field")
 KEITHLEY_OPTIMAL_CONTROL = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "rf_coil", "Pump_laser_power", "Probe_laser_power",
-    "Pump_modulation", "Time_sequence", "Temp_Switch", "temperature", "lockin_r",
+    "Pump_modulation", "Time_sequence", "Temp_Switch", "temperature", "lockin_demod0",
 )
 KEITHLEY_OPTIMAL_CONTROL_XYZ_BALANCE = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch",
-    "temperature", "lockin_r",
+    "temperature", "lockin_demod0",
 )
 KEITHLEY_OPTIMAL_CONTROL_BALANCED_SENSITIVITY = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "rf_coil", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch",
-    "temperature", "lockin_r",
+    "temperature", "lockin_demod0",
 )
 SCOPE = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field",
@@ -43,7 +43,7 @@ NOISE_SPECTRUM_XY = (
     "main_magnetic_field", "Z_magnetic_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_r",
+    "Temp_Switch", "temperature", "lockin_demod0",
 )
 RF_SENSITIVITY_DIRECT_AW = NOISE_SPECTRUM_XY
 PROBE_AM_NOISE_SPECTRUM_XY = (
@@ -58,14 +58,14 @@ T2 = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Z_magnetic_field", "Time_sequence_2",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
-    "Time_sequence", "Temp_Switch", "temperature", "lockin_xy",
+    "Time_sequence", "Temp_Switch", "temperature", "lockin_demod1",
     "scope_waveform",
 )
 STATIC_SENSITIVITY = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Z_magnetic_field", "Time_sequence_2", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_r",
+    "Temp_Switch", "temperature", "lockin_demod0",
 )
 
 
@@ -175,8 +175,8 @@ MAPPING_INSTRUMENTS = {
     "main_magnetic_field": "gs200",
     "keithley_6221_main_field": "keithley_6221",
     "temperature": "tec_controller",
-    "lockin_r": "lockin_amplifier",
-    "lockin_xy": "lockin_amplifier",
+    "lockin_demod0": "lockin_amplifier",
+    "lockin_demod1": "lockin_amplifier",
     "scope_waveform": "sds_acquisition",
     "probe_laser": "toptica_dlc_pro",
     "coil_drive_amplifier": "power_amplifier",
@@ -185,8 +185,8 @@ MAPPING_INSTRUMENTS = {
 
 
 MAPPING_ENDPOINT_FIELDS = {
-    "lockin_r": "demod_idx",
-    "lockin_xy": "demod_idx",
+    "lockin_demod0": "demod_idx",
+    "lockin_demod1": "demod_idx",
     "probe_laser": "laser_channel",
     "temperature": "channel",
 }

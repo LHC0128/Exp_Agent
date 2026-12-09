@@ -249,7 +249,7 @@ class Workflow:
             self.state["sense_resistor"] = self._sense_resistor_snapshot()
             try:
                 self.state["data_files"] = acquisition._acquire_scan(params, self.directory, devices, channels,
-                    self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]),
+                    self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]),
                     sense_scope=self.sense_scope)
             except BaseException:
                 self.outputs.update(Z="未知（采集中断）", **{"Y RF": "未知（采集中断）", "温控": "未知（采集中断）"})

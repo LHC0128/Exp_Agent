@@ -432,7 +432,7 @@ def test_lockin_rejects_complete_frequency_window_and_skips_disabled_noise():
     from ...lockin_acquisition import experiment_acquisition_requests
     params = RFControlScaleParams(bw_freq_stop=6e6, include_noise=False)
     values = params.to_external()
-    mapping = {"lockin_r": {"model": "MFLI", "capabilities": {"options": ["MF-F5M", "MF-MD", "MF-DIG"]}}}
+    mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["MF-F5M", "MF-MD", "MF-DIG"]}}}
     assert any("BW_FREQ_STOP" in reason for reason in lockin_preflight(run_format.EXPERIMENT_ID, values, mapping=mapping))
     assert not any("噪声" in request.stage for request in experiment_acquisition_requests(run_format.EXPERIMENT_ID, values))
 

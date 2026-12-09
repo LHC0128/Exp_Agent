@@ -23,7 +23,7 @@ mapping_keys:
     role: fixed
   temperature:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
 required_devices:
   - GS200

@@ -81,7 +81,7 @@ def acquire_scan(ctx):
         if controlled is not None:
             wait_for_settle(params.system_settle_s)
         probe_channel = int(mapping["Probe_AOM_AM"]["channel"])
-        cfg = DAQConfig(device=mapping["lockin_r"]["device_id"], trigger_type=0,
+        cfg = DAQConfig(device=mapping["lockin_demod0"]["device_id"], trigger_type=0,
             duration=params.hf2_daq_duration, grid_cols=cols, grid_rows=1, grid_mode=2,
             signal_paths=["sample.y"])
 

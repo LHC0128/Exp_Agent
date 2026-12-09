@@ -324,7 +324,7 @@ describe("全系统锁相放大器选择", () => {
   const devices = { ...LIBRARY.devices, mfli: { ...LIBRARY.devices.hf2, model: "MFLI", label: "MFLI 锁相放大器",
     connection: { device_id: "dev30661", host: "192.168.124.109", port: 8004 }, capabilities: { channels: [0, 1, 2, 3] } } };
   const mapping: PhysicalMappingsDocument = { ...MAPPINGS, mapping: {
-    lockin_r: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 0 } },
+    lockin_demod0: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 0 } },
     lockin_2: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 1 } },
   } };
   const mockSelection = (fail = false) => {
@@ -357,7 +357,7 @@ describe("全系统锁相放大器选择", () => {
     const [, options] = mockApi.mock.calls.find(([, value]) => value?.method === "PUT")!;
     expect(JSON.parse(String(options?.body))).toMatchObject({ base_revision: "saved-revision",
       physical_mapping_revision: "mapping-revision", mapping: {
-        lockin_r: { device_id: "mfli", endpoint: { kind: "demod", index: 0 } },
+        lockin_demod0: { device_id: "mfli", endpoint: { kind: "demod", index: 0 } },
         lockin_2: { device_id: "mfli", endpoint: { kind: "demod", index: 1 } },
       } });
     expect(screen.getAllByRole("heading", { name: "锁相放大器" })).toHaveLength(1);
@@ -431,7 +431,7 @@ describe("信号源与主磁场 Resource 选择", () => {
     Heat_Control: { instrument: "signal_generator", device_id: "source", label: "加热信号", endpoint: { kind: "channel", index: 1 } },
     Temp_Switch: { instrument: "signal_generator", device_id: "source", label: "温度开关信号", endpoint: { kind: "channel", index: 2 } },
     carrier: { instrument: "signal_generator", device_id: "lan", label: "Probe AOM", endpoint: { kind: "channel", index: 1 } },
-    lockin_r: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 0 } },
+    lockin_demod0: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 0 } },
   }, constraints: { colocation_groups: { z_sequence: ["z", "sequence"], temperature_control: ["Heat_Control", "Temp_Switch"] },
     shared_channel_groups: { timing: ["sequence", "alias"] } } };
   const mockResources = () => {
@@ -492,7 +492,7 @@ describe("信号源与主磁场 Resource 选择", () => {
     expect(saved.devices).toEqual(library.devices);
     expect(saved.mapping).toEqual({ ...mapping.mapping,
       ...Object.fromEntries(["z", "sequence", "alias"].map(key => [key, { ...mapping.mapping[key], device_id: "lan" }])),
-      lockin_r: { ...mapping.mapping.lockin_r, device_id: "mfli" },
+      lockin_demod0: { ...mapping.mapping.lockin_demod0, device_id: "mfli" },
     });
     expect(saved.physical_mapping_revision).toBe("mapping-revision");
     view.unmount(); render(<DeviceLibraryView />);

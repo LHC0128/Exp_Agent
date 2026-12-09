@@ -264,7 +264,7 @@ class Workflow:
             self.outputs["Y RF"] = "OFF"
         elif item == "A08":
             self.state["data_files"] = acquisition._acquire_scan(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]), self.rf_source)
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]), self.rf_source)
             self.outputs.update(GS200="最近扫描电流", **{"Y RF": "OFF", "温控": "ON"})
         elif item == "A09":
             report = preparation.safe_shutdown(devices, channels, self.pump_parameters, self.main_field_guard,

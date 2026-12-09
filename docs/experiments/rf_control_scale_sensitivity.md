@@ -16,7 +16,7 @@ mapping_keys:
   Time_sequence: {role: fixed}
   Temp_Switch: {role: fixed}
   temperature: {role: fixed}
-  lockin_r: {role: detection}
+  lockin_demod0: {role: detection}
 required_devices: [GS200, signal_generator, lockin_amplifier]
 learned_notes:
   - 每个控制 × Scale 独立校相；RF 相位可逐点扫描或共用本实验手动设定，其余校相不跨点继承；RF 目标频率固定，不自动追峰。

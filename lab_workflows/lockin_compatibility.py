@@ -44,7 +44,7 @@ def lockin_preflight(experiment_id: str, values: dict[str, Any], root: Path | No
             mapping = load_mapping(root)
         except Exception as exc:
             return [f"锁相放大器映射无效: {exc}"]
-    config = mapping.get("lockin_r") or mapping.get("lockin_xy")
+    config = mapping.get("lockin_demod0") or mapping.get("lockin_demod1")
     if not config:
         return []
     model = str(config.get("model", "HF2")).upper()

@@ -6,7 +6,7 @@ RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_r", "scope_waveform",
+    "Temp_Switch", "temperature", "lockin_demod0", "scope_waveform",
 )
 
 

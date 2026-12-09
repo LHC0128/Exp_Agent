@@ -183,7 +183,7 @@ def measure_zero_and_dc_check(ctx) -> dict:
 
 # ---- 频点采集 ----
 def _lockin_device_id(ctx) -> str:
-    return str(ctx.mapping["lockin_r"]["device_id"])
+    return str(ctx.mapping["lockin_demod0"]["device_id"])
 
 
 def _acquire_valid_r_point(ctx, point_dir, file_stem, metadata) -> tuple[dict, int, str]:

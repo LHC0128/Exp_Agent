@@ -305,7 +305,7 @@ class Workflow:
             self.outputs.update(X="配置值", Z="最优控制ON", **{"Y RF": "等待触发", "温控": "ON", "Pump": "ON", "共同触发": "ON"})
         elif item == "A04":
             self.selected_phase, payload = _acquire_phase_scan(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             if residual:
                 self.state.update(residual_control_phase_scan=payload,
                     selected_control_phase_deg=payload.get("selected_control_phase_deg"),
@@ -315,11 +315,11 @@ class Workflow:
                 self.state.update(phase_calibration=payload, selected_y_rf_phase_deg=self.selected_phase)
         elif item == "A05" and not residual:
             _acquire_amplitude_scan(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]), self.selected_phase)
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]), self.selected_phase)
         elif item == "A06" and not residual:
             self.demod_mode = "noise"
             self.state["actual_rates"]["noise_sa_s"] = _acquire_control_noise(params, self.directory, devices, channels,
-                str(self.mapping["lockin_r"]["device_id"]), self.selected_phase)
+                str(self.mapping["lockin_demod0"]["device_id"]), self.selected_phase)
             self.state["noise_rf"] = yaml.safe_load(self.directory.config_path.read_text(encoding="utf-8"))["noise_rf"]
         elif item == "A07":
             if errors := self._shutdown(disconnect_tec=False):

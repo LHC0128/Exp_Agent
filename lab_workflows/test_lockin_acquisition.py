@@ -65,7 +65,7 @@ def test_legacy_debug_scripts_reject_scope_before_connection(script):
         and node.value.func.id == "acquisition_preflight")
     prefix = ast.Module(body=tree.body[:end + 1], type_ignores=[])
     config = dict(model="HF2", acquisition_mode="scope")
-    with patch("lab_workflows.common.load_mapping", return_value={"lockin_r": config}), \
+    with patch("lab_workflows.common.load_mapping", return_value={"lockin_demod0": config}), \
          patch("lab_workflows.devices.create_lockin") as connect, pytest.raises(ValueError, match="不支持直接采集解调"):
         exec(compile(prefix, str(path), "exec"), {"__file__": str(path)})
     connect.assert_not_called()
@@ -549,7 +549,7 @@ def test_connected_options_recheck_before_outputs():
 def test_offline_requests_and_session_snapshot():
     config = dict(instrument="lockin_amplifier", model="MFLI", device_id="dev30661", acquisition_mode="auto",
                   capabilities=dict(options=["MF-DIG", "MF-MD", "MF-F5M"]))
-    mapping = {"lockin_r": config}
+    mapping = {"lockin_demod0": config}
     values = dict(RF_INPUT_ROUTE="internal", RF_AUX_OUTPUT_IDX=1, DEMOD3_IDX=3, DEMOD3_RATE=50000,
                   SCAN_POINT_DURATION_S=0.1, NOISE_RATE=200000, NOISE_DURATION=0.1)
     assert lockin_preflight("rf-sensitivity-aw", values, mapping=mapping) == []
@@ -559,7 +559,7 @@ def test_offline_requests_and_session_snapshot():
     config["acquisition_mode"] = "daq"
     assert instr.acquisition_mode == "auto"
     values["NOISE_DURATION"] = 100
-    assert any("超出内存" in message for message in lockin_preflight("rf-sensitivity-aw", values, mapping=mapping | {"lockin_r": {**config, "acquisition_mode": "auto"}}))
+    assert any("超出内存" in message for message in lockin_preflight("rf-sensitivity-aw", values, mapping=mapping | {"lockin_demod0": {**config, "acquisition_mode": "auto"}}))
 
 # 本模块用打桩的通信库测试驱动连接逻辑；开发目录门控默认拒绝，这里只放行门控本身。
 _HARDWARE_GATE = __import__("unittest.mock", fromlist=["patch"]).patch(

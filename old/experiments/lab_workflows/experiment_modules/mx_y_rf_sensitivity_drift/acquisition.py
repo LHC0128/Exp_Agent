@@ -59,7 +59,7 @@ def run_cycles(ctx, *, acquire, analyze, refresh, write_manifest, create_directo
             # 单轮内部可能切到噪声或中途失败，退出父运行前统一恢复最后成功的响应配置。
             ctx.demod_mode = "unknown"
             point = acquire(ctx.params, child.raw, ctx.devices, ctx.channels,
-                ctx.state["actual_rates"]["response_sa_s"], str(ctx.mapping["lockin_r"]["device_id"]),
+                ctx.state["actual_rates"]["response_sa_s"], str(ctx.mapping["lockin_demod0"]["device_id"]),
                 results_dir=child.results)
             ctx.demod_mode = "noise"
             ctx.state["actual_rates"] = dict(response_sa_s=float(point["actual_response_rate_sa_s"]),

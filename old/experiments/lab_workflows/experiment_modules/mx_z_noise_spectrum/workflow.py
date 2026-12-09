@@ -492,7 +492,7 @@ def run(params: MxZNoiseSpectrumParams) -> Path:
             devices,
             channels,
             actual_rate,
-            str(mapping["lockin_r"]["device_id"]),
+            str(mapping["lockin_demod0"]["device_id"]),
         )
         completion_status = "completed"
         run_dir.update_config(

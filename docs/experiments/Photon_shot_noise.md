@@ -43,7 +43,7 @@ mapping_keys:
   Pump_laser_power:
     role: fixed
     description: "Pump 光功率，关闭（设为 0 或最小值），确保无极化"
-  lockin_r:
+  lockin_demod0:
     role: detection
     description: "同一主电压输入 0 的正交解调 X/Y 时序；Welch PSD→平坦段 ASD 中位数→均值平方拟合，X 为主通道"
   temperature:

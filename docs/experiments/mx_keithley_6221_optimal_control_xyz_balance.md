@@ -16,7 +16,7 @@ mapping_keys:
     role: y_dc_balance_scan
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: demod0_r_detection
 required_devices:
   - Keithley 6221

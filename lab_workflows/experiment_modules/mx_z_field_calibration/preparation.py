@@ -98,7 +98,7 @@ def _connect_devices(
     )
     channels["temp_switch"] = int(temp_cfg["channel"])
 
-    hf_cfg = mapping["lockin_r"]
+    hf_cfg = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2",
         f"hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}",
@@ -170,7 +170,7 @@ def _configure_reference_clocks(
             "laser": "Pump_laser_power",
             "pump_rf": "Pump_modulation",
             "temp_switch": "Temp_Switch",
-            "hf2": "lockin_r",
+            "hf2": "lockin_demod0",
         },
         settle_wait=_sleep,
     )

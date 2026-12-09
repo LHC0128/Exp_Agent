@@ -14,7 +14,7 @@ mapping_keys:
     role: common_trigger
   Temp_Switch:
     role: temperature_gate
-  lockin_r:
+  lockin_demod0:
     role: mf_mod_carrier_and_demod4_readout
   main_magnetic_field:
     role: calibrated_main_field
@@ -224,7 +224,7 @@ data/MxStandardRfPhaseSensitivity/<MMDD_HHMMSS_tag>/
 
 ## 安全收尾与边界
 
-- 输出量写入前按 `params/safety_limits.yaml` 校验（`main_magnetic_field`、`lockin_r` 的 Signal Output 1、
+- 输出量写入前按 `params/safety_limits.yaml` 校验（`main_magnetic_field`、`lockin_demod0` 的 Signal Output 1、
   `X_magnetic_field`、`Temp_Switch`、`Time_sequence_2`、可选 `temperature`）。
 - 生命周期用 `try/finally`：取消、异常与正常结束都进入同一安全收尾，
   复用 `lab_workflows/steps/safety_shutdown.py` 的 `run_safety_shutdown` 与共享 `set_temperature_switch`；

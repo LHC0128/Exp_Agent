@@ -23,7 +23,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: detection_rxy_phase_calibration_and_r_measurement
 required_devices:
   - GS200

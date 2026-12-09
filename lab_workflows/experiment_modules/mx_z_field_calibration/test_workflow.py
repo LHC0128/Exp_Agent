@@ -40,7 +40,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         config["mapping"][key]["device_id"] = "hf2_dev18246"
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 

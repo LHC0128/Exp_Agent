@@ -27,7 +27,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: detection
   temperature:
     role: optional_control
@@ -66,7 +66,7 @@ learned_notes:
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），只开这一路、AUTO 触发 |
 | `main_magnetic_field` | GS200 | 主场：设已知电流（同时手填对应拉莫尔频率）或只关输出 |
 | `rf_coil` | DG4000 通道 | Y RF 正弦，逐频点换频 |
-| `lockin_r` | HF2 / MFLI | Demod R 解调，全部频点只采 R |
+| `lockin_demod0` | HF2 / MFLI | Demod R 解调，全部频点只采 R |
 | `Pump_laser_power`、`Probe_laser_power`、`Pump_modulation`、`Time_sequence`、`Temp_Switch`、`X_magnetic_field` | 按映射 | 固定光功率、Pump 连续载波与常开门控、温控门控、X 场关闭 |
 
 1200B 输出须 DC 耦合且返回端对地；DHO900 地夹接返回地，直流测量不需要接同步通道。

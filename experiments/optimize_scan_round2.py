@@ -38,7 +38,7 @@ ACQUISITION_REQUESTS = (
     AcquisitionRequest("触发色散", 1000, DAQ_DURATION, 0, ("sample.r", "sample.x", "sample.y"), trigger_type=1),
     AcquisitionRequest("噪声", 50000, NOISE_DURATION, 0, ("sample.y",)),
 )
-acquisition_preflight(MAPPING["lockin_r"], ACQUISITION_REQUESTS)
+acquisition_preflight(MAPPING["lockin_demod0"], ACQUISITION_REQUESTS)
 PUMP_MOD_FREQ, PUMP_MOD_AMPLITUDE = 90e3, 0.18
 RF_GATE_AMPLITUDE, RF_GATE_OFFSET = 5.0, 2.5
 
@@ -114,7 +114,7 @@ dg_mod.connect()
 dg_temp = create_signal_generator(MAPPING["Temp_Switch"]["resource"], channel=2)
 dg_temp.connect()
 
-hfi = create_lockin(MAPPING["lockin_r"], acquisition_requests=ACQUISITION_REQUESTS)
+hfi = create_lockin(MAPPING["lockin_demod0"], acquisition_requests=ACQUISITION_REQUESTS)
 hfi.connect(); hfi.set_extclk(True)
 print(f"  HF2: {hfi.idn}")
 
@@ -251,9 +251,9 @@ try:
             dg_sweep.set_sync_state(True, channel=1); time.sleep(0.5)
             dg_temp.set_output(False, channel=2); time.sleep(1.0)
 
-            aux_path = f"/{MAPPING['lockin_r']['device_id']}/auxins/0/sample.AuxIn0"
+            aux_path = f"/{MAPPING['lockin_demod0']['device_id']}/auxins/0/sample.AuxIn0"
             daq_cfg = DAQConfig(
-                device=MAPPING["lockin_r"]["device_id"],
+                device=MAPPING["lockin_demod0"]["device_id"],
                 trigger_type=1, trigger_channel=0, trigger_level=1, trigger_slope=0,
                 trigger_delay=0, duration=DAQ_DURATION,
                 grid_cols=int(actual_rate * DAQ_DURATION), grid_rows=1, grid_mode=2,
@@ -308,7 +308,7 @@ try:
 
             for ni in range(NOISE_N_AVG):
                 dg_temp.set_output(False, channel=2)
-                ncfg = DAQConfig(device=MAPPING["lockin_r"]["device_id"],
+                ncfg = DAQConfig(device=MAPPING["lockin_demod0"]["device_id"],
                                  trigger_type=0, duration=NOISE_DURATION,
                                  grid_cols=int(fs_noise * NOISE_DURATION),
                                  grid_rows=1, grid_mode=2, signal_paths=["sample.y"])

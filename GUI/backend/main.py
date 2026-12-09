@@ -1338,7 +1338,7 @@ def experiment_preflight(experiment_id: str, body: ExperimentBody):
         if requests:
             try:
                 mapping = load_mapping()
-                acquisition = acquisition_preflight(mapping.get("lockin_r") or mapping["lockin_xy"], requests)
+                acquisition = acquisition_preflight(mapping.get("lockin_demod0") or mapping["lockin_demod1"], requests)
             except (KeyError, TypeError, ValueError) as exc:
                 errors.append(str(exc))
     return {"ok": not errors, "errors": errors, "acquisition": acquisition}

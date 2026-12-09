@@ -456,7 +456,7 @@ try:
     devices["tec"] = tec
 
     # ---- HF2: 锁相放大器 ----
-    hf2_cfg = MAPPING["lockin_r"]
+    hf2_cfg = MAPPING["lockin_demod0"]
     hfi = create_lockin(hf2_cfg)
     hfi.connect()
     print(f"HF2 已连接: {hfi.idn}")
@@ -1416,7 +1416,7 @@ try:
             with acquisition_window(lambda enabled: dg_temp.set_output(enabled, channel=2), time.sleep, SYSTEM_SETTLE_S):
                 if ACQUISITION_MODE in ("daq_fft_y", "both"):
                     daq_cfg = DAQConfig(
-                        device=MAPPING["lockin_r"]["device_id"],
+                        device=MAPPING["lockin_demod0"]["device_id"],
                         trigger_type=0,
                         duration=POINT_DURATION_s,
                         grid_cols=int(actual_rate_d0_meas * POINT_DURATION_s),

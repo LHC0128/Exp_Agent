@@ -21,7 +21,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: detection
   temperature:
     role: fixed
@@ -64,7 +64,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 ## 锁相设备与启动检查
 
-本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，原子读出使用 Demod 4 / Osc 4。启动前检查频率与通道能力；RF_SOURCE=MFLI 时 `lockin_r` 必须映射 MFLI，离线预检要求声明 MF-MD，连接后再按实机核对 MF-MD 与 MF-MOD，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
+本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，原子读出使用 Demod 4 / Osc 4。启动前检查频率与通道能力；RF_SOURCE=MFLI 时 `lockin_demod0` 必须映射 MFLI，离线预检要求声明 MF-MD，连接后再按实机核对 MF-MD 与 MF-MOD，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
 
 ## 目标和构型
 

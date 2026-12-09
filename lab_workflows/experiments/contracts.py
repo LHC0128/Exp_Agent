@@ -255,7 +255,7 @@ class ExperimentDefinition:
         if requests:
             try:
                 mapping = load_mapping()
-                result["lockin_acquisition"] = acquisition_preflight(mapping.get("lockin_r") or mapping["lockin_xy"], requests)
+                result["lockin_acquisition"] = acquisition_preflight(mapping.get("lockin_demod0") or mapping["lockin_demod1"], requests)
             except (KeyError, ValueError) as exc:
                 result["lockin_acquisition_error"] = str(exc)
         return result

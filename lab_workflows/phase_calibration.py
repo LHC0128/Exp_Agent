@@ -40,7 +40,7 @@ def calibrate_demod0_safely(
     mapping = load_mapping()
     z_cfg = mapping["Z_magnetic_field"]
     temp_cfg = mapping["Temp_Switch"]
-    hf_cfg = mapping["lockin_r"]
+    hf_cfg = mapping["lockin_demod0"]
     z = create_signal_generator(z_cfg)
     temp = create_signal_generator(temp_cfg)
     hf2 = create_lockin(hf_cfg)

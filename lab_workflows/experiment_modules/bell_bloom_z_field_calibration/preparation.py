@@ -32,7 +32,7 @@ def connect_devices(session, mapping):
         devices[key] = session.connect(key, config["resource"], lambda c=config: create_signal_generator(c))
     config = mapping["main_magnetic_field"]
     devices["gs200"] = session.connect("gs200", config["resource"], lambda: GS200Instrument(config["resource"]))
-    config = mapping["lockin_r"]
+    config = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2", f"hf2://{config.get('host', '127.0.0.1')}/{config['device_id']}",
         lambda: create_lockin(config),
@@ -44,7 +44,7 @@ def connect_devices(session, mapping):
 
 
 def configure_clocks(devices, mapping):
-    return synchronize_connected_clocks(devices, mapping, {**{key: key for key in DG_KEYS}, "hf2": "lockin_r"}, settle_wait=sleep)
+    return synchronize_connected_clocks(devices, mapping, {**{key: key for key in DG_KEYS}, "hf2": "lockin_demod0"}, settle_wait=sleep)
 
 
 def configure_initial_outputs(params, devices, channels, mapping):

@@ -229,7 +229,7 @@ class Workflow:
         elif item == "A07":
             self.demod_mode = "noise"
             self.state["grid_summary"] = _acquire_grid(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.outputs.update(**{"Y RF": "OFF", "温控": "ON", "PZT/扫描": "最近扫描点；扫描 OFF"})
         elif item == "A08":
             errors = self._shutdown()

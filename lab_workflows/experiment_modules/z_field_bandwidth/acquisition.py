@@ -85,7 +85,7 @@ def configure_point(ctx, frequency, record):
 
 def read_y(ctx, record):
     p = ctx.params
-    results = daq.acquire_data(ctx.devices["lockin"], DAQConfig(device=ctx.mapping["lockin_r"]["device_id"],
+    results = daq.acquire_data(ctx.devices["lockin"], DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"],
         trigger_type=0, duration=p.point_duration_s, grid_cols=int(ctx.stream_rate*p.point_duration_s),
         grid_rows=1, grid_mode=2, signal_paths=["sample.y"]), demod_idx=p.hf2_demod0_idx,
         actual_rate=ctx.stream_rate, requested_rate=p.hf2_demod0_rate, cancellation_check=check_cancelled, timeout=p.point_duration_s+5)

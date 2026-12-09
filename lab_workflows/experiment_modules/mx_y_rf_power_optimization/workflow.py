@@ -189,7 +189,7 @@ class Workflow:
         elif item == RUN_ID:
             self.demod_mode = "unknown"
             self.state["grid_summary"] = acquisition._acquire_grid(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.demod_mode = "noise"
             self.outputs.update(**{"Y RF": "OFF", "温控": "ON", "Pump/Probe 光功率": "末个扫描点 ON"})
         elif item == "A09":

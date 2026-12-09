@@ -31,7 +31,7 @@ def fake_rig(root, params=None):
         noise_duration=0.1, hf2_noise_rate=10000., dispersion_temp_switch_interval_points=3)
     for resource in {mapping[key]["resource"] for keys in preparation.DG_ROUTES.values() for key in keys}:
         rig.generators[resource] = FakeSignal(resource, rig)
-    rig.hf2 = FakeHF2(rig, device_id=mapping["lockin_r"]["device_id"])
+    rig.hf2 = FakeHF2(rig, device_id=mapping["lockin_demod0"]["device_id"])
     rig.gs = Mock()
     rig.gs.get_current.return_value = rig.params.main_magnetic_field / 1000
     def set_range(value):

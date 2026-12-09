@@ -24,7 +24,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: detection
 required_devices: [GS200, DG900, DG4000, 锁相放大器]
 learned_notes:

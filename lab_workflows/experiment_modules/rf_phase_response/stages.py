@@ -23,7 +23,7 @@ ACQUISITION = (
     Stage("A01", "参数、映射与安全限值预检", "准备", (), ("RUN_TAG",),
           display_parameters=("RUN_TAG",),
           quality_gates=("不连接硬件；必需映射只含 Z_magnetic_field、X_magnetic_field、Time_sequence_2、"
-                         "Temp_Switch、lockin_r、main_magnetic_field 与 temperature；5 kHz 载波、Demod 4 读出、"
+                         "Temp_Switch、lockin_demod0、main_magnetic_field 与 temperature；5 kHz 载波、Demod 4 读出、"
                          "相位网格非空、脉宽大于两倍沿宽且不超过半个周期；MFLI Signal Output 1 的偏置与调相包络、"
                          "Z_PULSE_VPP、按回路电阻估算的峰值电流、X/触发电平与电阻平均功耗全部在限内",)),
     Stage("A02", "连接设备、同步 10 MHz 并准备 MF-MOD 载波", "准备", ("A01",), CHAIN,

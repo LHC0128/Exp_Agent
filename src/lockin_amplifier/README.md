@@ -90,7 +90,7 @@ USB 地址变化时更新此启动参数，本地服务器地址仍为 `127.0.0.
 from lab_workflows.common import load_mapping
 from lab_workflows.devices import create_lockin
 
-instr = create_lockin(load_mapping()["lockin_r"])
+instr = create_lockin(load_mapping()["lockin_demod0"])
 print(instr.model, instr.device_id)
 ```
 

@@ -38,7 +38,7 @@ def configure_lockin(ctx):
     print(f'''信号输入 {ctx.SIGIN2_INDEX} (Signal Input 2, 物理回环接收端): range={ctx.SIGIN2_RANGE} V, {('AC' if ctx.SIGIN2_AC_COUPLING else 'DC')} 耦合, imp={ctx.SIGIN2_IMPEDANCE}Ω''')
     if ctx.CONFIGURE_AUXOUT2_TO_DEMOD0_Y:
         ctx.auxout_path = ctx.hfi.aux_out_path(ctx.AUXOUT_INDEX)
-        apply_settings(ctx.hfi, ctx.MAPPING['lockin_r']['device_library_id'], ctx.AUXOUT_SOURCE_DEMOD_IDX,
+        apply_settings(ctx.hfi, ctx.MAPPING['lockin_demod0']['device_library_id'], ctx.AUXOUT_SOURCE_DEMOD_IDX,
             {'aux_output': {'index': ctx.AUXOUT_INDEX, 'demod_index': ctx.AUXOUT_SOURCE_DEMOD_IDX,
                 'output_select': ctx.AUXOUT_SOURCE_SELECT, 'scale': ctx.AUXOUT_SCALE, 'offset_v': ctx.AUXOUT_OFFSET}},
             project_root=ctx.root)

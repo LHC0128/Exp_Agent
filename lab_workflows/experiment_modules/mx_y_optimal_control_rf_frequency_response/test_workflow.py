@@ -41,7 +41,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         config["mapping"][key]["device_id"] = "hf2_dev18246"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     frozen = root / "data/Z_AW_Closed_Loop_Waveform_Correction/frozen/results/corrected_control_waveform.npz"

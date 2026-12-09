@@ -23,7 +23,7 @@ def preflight(params, root):
 def synchronize_clocks(devices, mapping):
     return synchronize_connected_clocks(devices, mapping, {
         "z_field": "Z_magnetic_field", "xy_field": "rf_coil", "laser": "Pump_laser_power",
-        "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_r"})
+        "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"})
 
 
 def initial_config(params):

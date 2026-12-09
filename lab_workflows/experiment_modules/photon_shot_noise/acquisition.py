@@ -40,7 +40,7 @@ def persist_power(path, power, index, records):
 def read_record(ctx):
     p = ctx.params
     results = daq.acquire_data(ctx.devices["lockin"], DAQConfig(
-        device=ctx.mapping["lockin_r"]["device_id"], trigger_type=0, duration=p.acq_duration,
+        device=ctx.mapping["lockin_demod0"]["device_id"], trigger_type=0, duration=p.acq_duration,
         grid_cols=ctx.grid_cols, grid_rows=1, grid_mode=2, signal_paths=["sample.x", "sample.y"]),
         demod_idx=p.hf2_demod_idx, actual_rate=ctx.stream_rate, requested_rate=p.hf2_demod_rate,
         cancellation_check=check_cancelled, timeout=p.acq_duration + 10)

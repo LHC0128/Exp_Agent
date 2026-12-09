@@ -67,7 +67,7 @@ def acquire_scan(ctx):
                     lambda enabled: set_temp_switch(ctx.devices["dg_temp"], enabled, params, ctx.limits, restore_wait=enabled),
                     wait_for_settle, params.system_settle_s,
                 ):
-                    cfg = DAQConfig(device=ctx.mapping["lockin_r"]["device_id"], trigger_type=0,
+                    cfg = DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"], trigger_type=0,
                         duration=params.hf2_daq_duration, grid_cols=cols, grid_rows=1, grid_mode=2, signal_paths=["sample.y"])
                     def acquire():
                         results = daq.acquire_data(ctx.devices["hf2"], cfg, demod_idx=params.hf2_demod_idx,

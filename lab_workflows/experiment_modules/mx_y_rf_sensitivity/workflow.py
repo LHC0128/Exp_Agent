@@ -254,19 +254,19 @@ class Workflow:
         elif item == "A08":
             if params.linewidth_mode == "frequency_sweep":
                 self.state["frequency_gate_fit"] = acquisition_steps._acquire_frequency_scan(params, self.directory,
-                    devices, channels, self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                    devices, channels, self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             else:
                 self.state["frequency_gate_fit"] = None
         elif item == "A09":
             self.state["actual_rates"]["response_sa_s"] = acquisition_steps._acquire_amplitude_scan(params,
                 self.directory, devices, channels, self.state["actual_rates"]["response_sa_s"],
-                str(self.mapping["lockin_r"]["device_id"]))
+                str(self.mapping["lockin_demod0"]["device_id"]))
             self.response_parameters = params
             self.demod_mode = "response"
         elif item == "A10":
             self.demod_mode = "noise"
             self.state["actual_rates"]["noise_sa_s"] = acquisition_steps._acquire_noise(params,
-                self.directory, devices, channels, str(self.mapping["lockin_r"]["device_id"]))
+                self.directory, devices, channels, str(self.mapping["lockin_demod0"]["device_id"]))
             self.outputs.update(**{"Y RF": "OFF", "温控": "ON"})
         elif item == "A11":
             self.state["actual_rates"]["response_sa_s"] = excitation._restore_response_acquisition_state(self.response_parameters, devices, channels)

@@ -38,7 +38,7 @@ mapping_keys:
     description: 测量时 0 V DC + ON，恢复 5 V DC + ON
   temperature:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
     description: 同一可配置解调器的连续 X/Y 色散 DAQ、逐样本 R 和 Y 噪声 DAQ
 required_devices: [GS200, DG4000, DG900, TEC103, 锁相放大器]

@@ -19,8 +19,8 @@ def validate_hardware(mapping):
     for key in ("Z_magnetic_field", "Pump_modulation", "Time_sequence"):
         if mapping[key]["model"] != "DG4000":
             raise ValueError(f"{key} 需要已确认的 DG4000 硬件方案")
-    if mapping["lockin_r"]["demod_idx"] != 0:
-        raise ValueError("本实验只使用锁相放大器 Demod0，请将 lockin_r 映射到 Demod0")
+    if mapping["lockin_demod0"]["demod_idx"] != 0:
+        raise ValueError("本实验只使用锁相放大器 Demod0，请将 lockin_demod0 映射到 Demod0")
 
 
 def preflight(values):

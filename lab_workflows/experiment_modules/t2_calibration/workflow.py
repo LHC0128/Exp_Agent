@@ -183,7 +183,7 @@ class Workflow:
             try:
                 self.state["clock_sources"] = synchronize_connected_clocks(self.devices, self.mapping, {
                     "x_field": "X_magnetic_field", "y_field": "Y_magnetic_field", "z_field": "Z_magnetic_field",
-                    "laser": "Pump_laser_power", "rf_switch": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_xy"})
+                    "laser": "Pump_laser_power", "rf_switch": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod1"})
                 for semantic, key in (("x_field", "X_magnetic_field"), ("y_field", "Y_magnetic_field"), ("z_field", "Z_magnetic_field")):
                     validate_safety_limit(key, 0.0)
                     self.devices[semantic].set_output(False, channel=self.channels[semantic])

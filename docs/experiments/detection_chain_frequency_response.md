@@ -9,7 +9,7 @@ mapping_keys:
     role: control
   Probe_AOM_AM:
     role: scan
-  lockin_r:
+  lockin_demod0:
     role: detection
   Pump_laser_power:
     role: fixed
@@ -117,7 +117,7 @@ BPD 探测（频率响应 ~1 MHz 带宽）
 
 ### 锁相放大器 解调参数
 
-- **解调器索引**：`HF2_DEMOD_IDX`，应与 `lockin_r` 映射一致；当前使用 Demod0，与两项 XY 控制噪声谱实验一致
+- **解调器索引**：`HF2_DEMOD_IDX`，应与 `lockin_demod0` 映射一致；当前使用 Demod0，与两项 XY 控制噪声谱实验一致
 - **探测输入**：锁相放大器 信号输入 0 关闭 AC 耦合（DC 耦合），使用单端、高阻，量程使用 `HF2_SIGNAL_RANGE_V`；XY 正弦控制噪声谱实验同样使用 DC 耦合与高阻
 - **解调频率**：`HF2_OSC_FREQ_HZ`（手动设置振荡器 0 的参考频率，用于把 AM 扫频映射到基带）
 - **采集时长**：`hf2_daq_duration_s`（每点采集时间）

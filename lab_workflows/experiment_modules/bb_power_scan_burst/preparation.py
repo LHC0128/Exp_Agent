@@ -34,7 +34,7 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
-    required = (*run_format.REQUIRED_MAPPING_KEYS, *safe_signals(mapping), *(("lockin_r",) if params.use_hf2_monitor else ()))
+    required = (*run_format.REQUIRED_MAPPING_KEYS, *safe_signals(mapping), *(("lockin_demod0",) if params.use_hf2_monitor else ()))
     validate_mapping_usage(required, root)
     if params.use_hf2_monitor:
         require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
@@ -68,7 +68,7 @@ def connect(ctx):
     ctx.devices["scope"] = session.connect("scope", cfg["scope_waveform"]["resource"], lambda: SDSInstrument(cfg["scope_waveform"]["resource"]))
     ctx.devices["acquirer"] = SDSAcquisition(ctx.devices["scope"])
     if ctx.params.use_hf2_monitor:
-        lockin = cfg["lockin_r"]
+        lockin = cfg["lockin_demod0"]
         ctx.devices["lockin"] = session.connect("lockin", f'{lockin["model"]}://{lockin["device_id"]}', lambda: create_lockin(lockin))
         initialize_lockin_inputs(ctx.devices["lockin"])
 
@@ -76,7 +76,7 @@ def connect(ctx):
 def clocks(ctx):
     physical = {route.mapping_key: route.device for route in ctx.devices["sg"].iter_physical_routes()}
     if "lockin" in ctx.devices:
-        physical["lockin_r"] = ctx.devices["lockin"]
+        physical["lockin_demod0"] = ctx.devices["lockin"]
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical})
 
 

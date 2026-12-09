@@ -371,7 +371,7 @@ def run(params: MxKeithley6221OptimalControlBalancedSensitivityParams) -> Path:
         actual_rate, hf2_snapshot = _configure_hf2(
             params, devices, params.y_rf_frequency_hz
         )
-        device_id = str(mapping["lockin_r"]["device_id"])
+        device_id = str(mapping["lockin_demod0"]["device_id"])
         run_dir.update_config(
             clock_sources=clocks,
             hf2_configuration=hf2_snapshot,

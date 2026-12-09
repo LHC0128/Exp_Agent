@@ -166,7 +166,7 @@ class Workflow(ControlWorkflow):
         elif item == "A04":
             controller = _XYZFieldController(devices["xy_field"], devices["gs200"], channels)
             _, best = acquisition._acquire_grid(params, self.directory, devices, channels, controller,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.state["measured_grid_minimum"] = {
                 "z_index": int(best["z_index"]),
                 "x_index": int(best["x_index"]),

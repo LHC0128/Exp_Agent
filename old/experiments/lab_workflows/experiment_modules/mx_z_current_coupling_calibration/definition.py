@@ -28,7 +28,7 @@ DEFINITION = ExperimentDefinition(
         "Time_sequence_2",
         "rf_coil",
         "scope_waveform",
-        "lockin_r",
+        "lockin_demod0",
     ),
     execution_mode="typed_workflow",
     acquisition_program="experiments/Mx_Z_Current_Coupling_Calibration.py",

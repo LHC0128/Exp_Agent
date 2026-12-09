@@ -139,7 +139,7 @@ def _metrics(run_dir: str) -> dict:
 
 
 def _probe_lockin() -> bool:
-    proc = subprocess.run([str(RUNTIME_PYTHON), str(CHECK_DEVICES), "--key", "lockin_xy"],
+    proc = subprocess.run([str(RUNTIME_PYTHON), str(CHECK_DEVICES), "--key", "lockin_demod1"],
                           cwd=str(_RUN_DIR), capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
     return proc.returncode == 0

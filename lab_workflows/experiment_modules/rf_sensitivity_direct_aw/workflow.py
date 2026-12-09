@@ -47,7 +47,7 @@ def execute_shared_nodes(ctx, item) -> None:
     elif item == "A03":
         try:
             ctx.state["clock_sync"] = synchronize_connected_clocks(ctx.devices, ctx.mapping,
-                {"signals": "X_magnetic_field", "hf2": "lockin_r"}, settle_wait=wait)
+                {"signals": "X_magnetic_field", "hf2": "lockin_demod0"}, settle_wait=wait)
             ctx.clock_failed = False
         except BaseException:
             ctx.clock_failed = True

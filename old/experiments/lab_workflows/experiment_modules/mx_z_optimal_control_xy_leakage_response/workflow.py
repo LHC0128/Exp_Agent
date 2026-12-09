@@ -147,7 +147,7 @@ class Workflow(ControlWorkflow):
             self.controller = _XYWaveformController(devices["xy_field"], devices["z_field"], channels, theory, applied, params)
             self.best = None
             _, self.best = acquisition._acquire_grid(params, self.directory, devices, channels, self.controller,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.outputs.update(X="最后网格点", **{"Y RF": "Y 最后网格点", "温控": "ON"})
         elif item == "A05":
             best = self.best

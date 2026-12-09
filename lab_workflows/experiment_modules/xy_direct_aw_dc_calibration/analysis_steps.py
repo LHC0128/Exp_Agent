@@ -276,7 +276,7 @@ def evaluate(run_dir):
     for envelope_v in envelope_values:
         records = sorted(groups[float(envelope_v)], key=lambda item: item['z_freq_Hz'])
         z_freqs = np.asarray([record['z_freq_Hz'] for record in records], dtype=float)
-        lockin_r = np.full(len(records), np.nan)
+        lockin_demod0 = np.full(len(records), np.nan)
         fft_r = np.full(len(records), np.nan)
         hardware_r = np.full(len(records), np.nan)
         for idx, record in enumerate(records):
@@ -286,7 +286,7 @@ def evaluate(run_dir):
             if 'y_V' in data.files:
                 fs = float(data['actual_rate_Sa_s'])
                 y = np.asarray(data['y_V'], dtype=float)
-                lockin_r[idx] = offline_lockin_r(y, fs, z_freqs[idx], use_integer_cycles=OFFLINE_LOCKIN_USE_INTEGER_CYCLES)['R']
+                lockin_demod0[idx] = offline_lockin_r(y, fs, z_freqs[idx], use_integer_cycles=OFFLINE_LOCKIN_USE_INTEGER_CYCLES)['R']
                 fft_r[idx] = nearest_bin_fft_amp(y, fs, z_freqs[idx])
             if 'demod3_r_vector_mean_V' in data.files:
                 hardware_r[idx] = float(data['demod3_r_vector_mean_V'])
@@ -294,18 +294,18 @@ def evaluate(run_dir):
         primary_response = hardware_r
         if not np.any(np.isfinite(primary_response)):
             primary_method = 'offline_lockin_spur_masked'
-            primary_response = lockin_r
+            primary_response = lockin_demod0
         if not np.any(np.isfinite(primary_response)):
             raise ValueError(f'''envelope={envelope_v:+.4f} V 没有可用响应数据''')
         unfiltered_primary_max = raw_maximum(z_freqs, primary_response)
         primary_fit = fit_response_peak_excluding_spurs(z_freqs, primary_response)
-        lockin_fit = fit_response_peak_excluding_spurs(z_freqs, lockin_r)
+        lockin_fit = fit_response_peak_excluding_spurs(z_freqs, lockin_demod0)
         fft_fit = fit_response_peak_excluding_spurs(z_freqs, fft_r)
         hardware_fit = fit_response_peak_excluding_spurs(z_freqs, hardware_r)
         excluded_spur_was_raw_max = frequency_in_bands(unfiltered_primary_max['frequency_Hz'], FIXED_SPUR_BANDS_HZ)
         near_excluded_band = frequency_in_bands(primary_fit['center_Hz'], FIXED_SPUR_BANDS_HZ, margin_Hz=SPUR_PROXIMITY_MARGIN_HZ)
         boundary_status = sweep_boundary_status(z_freqs, primary_fit)
-        per_voltage[float(envelope_v)] = {'z_freq_Hz': z_freqs, 'lockin_R_V': lockin_r, 'fft_R_V': fft_r, 'hardware_R_V': hardware_r, 'primary_method': primary_method, 'primary_response_V': primary_response, 'primary_fit': primary_fit, 'unfiltered_primary_max': unfiltered_primary_max, 'excluded_spur_was_raw_max': excluded_spur_was_raw_max, 'near_excluded_band': near_excluded_band, 'sweep_boundary_status': boundary_status, 'lockin_fit': lockin_fit, 'fft_fit': fft_fit, 'hardware_fit': hardware_fit}
+        per_voltage[float(envelope_v)] = {'z_freq_Hz': z_freqs, 'lockin_R_V': lockin_demod0, 'fft_R_V': fft_r, 'hardware_R_V': hardware_r, 'primary_method': primary_method, 'primary_response_V': primary_response, 'primary_fit': primary_fit, 'unfiltered_primary_max': unfiltered_primary_max, 'excluded_spur_was_raw_max': excluded_spur_was_raw_max, 'near_excluded_band': near_excluded_band, 'sweep_boundary_status': boundary_status, 'lockin_fit': lockin_fit, 'fft_fit': fft_fit, 'hardware_fit': hardware_fit}
         print(f'''V={envelope_v:+.4f} V: center={primary_fit['center_Hz']:.2f} Hz ({primary_method}, model={primary_fit.get('model', 'max-bin')}, fit={('OK' if primary_fit['success'] else 'max-bin fallback')}, raw_max={unfiltered_primary_max['frequency_Hz']:.1f} Hz, near_spur={('YES' if near_excluded_band else 'no')}, sweep_limited={('YES' if boundary_status['limited'] else 'no')})''')
     peak_freq_Hz = np.array([per_voltage[float(v)]['primary_fit']['center_Hz'] for v in envelope_values], dtype=float)
     peak_unc_Hz = np.array([per_voltage[float(v)]['primary_fit']['center_unc_Hz'] for v in envelope_values], dtype=float)

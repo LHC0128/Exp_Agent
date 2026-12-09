@@ -95,12 +95,12 @@ def connect(ctx):
         ctx.dg_laser, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_laser', {'pump': ('Pump_laser_power', ctx.dg_laser_cfg), 'probe': ('Probe_laser_power', ctx.MAPPING['Probe_laser_power'])}, logical_channels={'pump': 1, 'probe': 2})
         print(f'''光功率 DG900 已连接: {ctx.dg_laser.idn()}''')
         ctx.devices['dg_laser'] = ctx.dg_laser
-        ctx.hf2_cfg = ctx.MAPPING['lockin_r']
+        ctx.hf2_cfg = ctx.MAPPING['lockin_demod0']
         ctx.hfi = ctx.session.connect('hf2', f'''hf2://{ctx.hf2_cfg.get('host', '127.0.0.1')}/{ctx.hf2_cfg['device_id']}''', lambda: create_lockin(ctx.hf2_cfg))
         initialize_lockin_inputs(ctx.hfi)
         print(f'''HF2 已连接: {ctx.hfi.idn}''')
         ctx.devices['hf2'] = ctx.hfi
-        ctx.clock_sources = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_am': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_temp': 'Temp_Switch', 'dg_laser': 'Pump_laser_power', 'hf2': 'lockin_r'})
+        ctx.clock_sources = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_am': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_temp': 'Temp_Switch', 'dg_laser': 'Pump_laser_power', 'hf2': 'lockin_demod0'})
         ctx.scope = None
         try:
             ctx.scope_cfg = ctx.MAPPING.get('scope_waveform', {})

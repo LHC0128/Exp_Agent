@@ -27,7 +27,7 @@ def test_roles_reference_known_parameters_and_required_mapping_keys():
 def test_schema_exposes_roles_only_for_visible_linked_fields():
     fields = {field["name"]: field for field in RFSensitivityDirectAWParams().schema()["fields"]}
     assert fields["XY_TRIGGER_FREQ"]["roles"] == ["Time_sequence_2"]
-    assert fields["Z_RF_FREQ"]["roles"] == ["Z_magnetic_field", "lockin_r"]
+    assert fields["Z_RF_FREQ"]["roles"] == ["Z_magnetic_field", "lockin_demod0"]
     assert fields["CONTROL_WAVEFORM_FILES"]["roles"] == ["X_magnetic_field", "Y_magnetic_field"]
     # 无仪器写入的参数不带 roles 键；隐藏字段不出现在 schema。
     assert "roles" not in fields["RUN_TAG"]

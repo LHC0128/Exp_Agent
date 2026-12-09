@@ -100,11 +100,11 @@ def connect(ctx):
         ctx.tec_cfg = ctx.MAPPING['temperature']
         ctx.tec = ctx.session.connect_optional('tec', ctx.tec_cfg['resource'], lambda: TECInstrument(port=ctx.tec_cfg['resource']), device_label='TEC103')
         ctx.devices['tec'] = ctx.tec
-        ctx.hf2_cfg = ctx.MAPPING['lockin_r']
+        ctx.hf2_cfg = ctx.MAPPING['lockin_demod0']
         ctx.hfi = ctx.session.connect('hf2', f'''hf2://{ctx.hf2_cfg.get('host', '127.0.0.1')}/{ctx.hf2_cfg['device_id']}''', lambda: create_lockin(ctx.hf2_cfg))
         initialize_lockin_inputs(ctx.hfi)
         ctx.devices['hf2'] = ctx.hfi
-        ctx.clock_verification = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_trigger': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_laser': 'Pump_laser_power', 'dg_temp': 'Temp_Switch', 'hf2': 'lockin_r'})
+        ctx.clock_verification = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_trigger': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_laser': 'Pump_laser_power', 'dg_temp': 'Temp_Switch', 'hf2': 'lockin_demod0'})
     except Exception:
         # 编排器先安全收尾，再释放连接，防止回读时钟失败后留下输出。
         raise

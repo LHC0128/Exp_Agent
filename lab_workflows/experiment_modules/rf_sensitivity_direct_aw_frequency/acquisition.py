@@ -69,7 +69,7 @@ def acquire_scan(ctx):
                 with acquisition_window(lambda enabled: ctx.switch(enabled), ctx.wait, ctx.SYSTEM_SETTLE_S):
                     try:
                         if ctx.ACQUISITION_MODE in ('yfft', 'both'):
-                            ctx.daq_cfg = DAQConfig(device=ctx.MAPPING['lockin_r']['device_id'], trigger_type=0, duration=ctx.POINT_DURATION_s, grid_cols=int(ctx.actual_rate_d0_meas * ctx.POINT_DURATION_s), grid_rows=1, grid_mode=2, signal_paths=['sample.y'])
+                            ctx.daq_cfg = DAQConfig(device=ctx.MAPPING['lockin_demod0']['device_id'], trigger_type=0, duration=ctx.POINT_DURATION_s, grid_cols=int(ctx.actual_rate_d0_meas * ctx.POINT_DURATION_s), grid_rows=1, grid_mode=2, signal_paths=['sample.y'])
                             ctx.daq_results = daq.acquire_data(ctx.hfi, config=ctx.daq_cfg, demod_idx=ctx.DEMOD0_IDX, actual_rate=ctx.actual_rate_d0_meas, cancellation_check=check_cancelled, requested_rate=ctx.DEMOD0_RATE, timeout=ctx.POINT_DURATION_s + 5.0)
                             ctx.actual_rate_d0_meas = result_rate(ctx.daq_results, ctx.actual_rate_d0_meas)
                             ctx.record.update(acquisition_metadata(ctx.daq_results))

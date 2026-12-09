@@ -100,7 +100,7 @@ def acquire_scan(ctx):
     """逐频点在温控断开窗口内采集 Demod0 Y 并提取基带谱峰；每轮扫描独立目录。"""
     params, mapping = ctx.params, ctx.mapping
     aom, temp_switch, hf2 = (ctx.devices[key] for key in ("aom", "temp_switch", "hf2"))
-    hf2_cfg = mapping["lockin_r"]
+    hf2_cfg = mapping["lockin_demod0"]
     actual_rate = ctx.actual_rate
     max_baseband = max(
         abs(params.am_freq_start_hz - params.hf2_osc_freq_hz),

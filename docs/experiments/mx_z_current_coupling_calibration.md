@@ -9,7 +9,7 @@ mapping_keys:
     role: resonance_scan
   scope_waveform:
     role: CH3_low_side_sense
-  lockin_r:
+  lockin_demod0:
     role: resonance_detection
 required_devices:
   - GS200

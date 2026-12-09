@@ -126,7 +126,7 @@ def connect_instruments(mapping, *, on_failure=None):
         devices["dg_laser"] = dg_laser
 
         # ---- HF2: 锁相放大器 ----
-        hf2_cfg = mapping["lockin_r"]
+        hf2_cfg = mapping["lockin_demod0"]
         hfi = session.connect(
             "hf2",
             f"hf2://{hf2_cfg.get('host', '127.0.0.1')}/{hf2_cfg['device_id']}",
@@ -164,7 +164,7 @@ def synchronize_devices(devices, mapping):
                 "dg_mod": "Pump_modulation",
                 "dg_temp": "Temp_Switch",
                 "dg_laser": "Pump_laser_power",
-                "hf2": "lockin_r",
+                "hf2": "lockin_demod0",
             },
         )
 

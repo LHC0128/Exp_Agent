@@ -70,7 +70,7 @@ def mfli_sigout_safety_key(mapping: dict) -> str:
     lockin_cfg = mapping.get(LOCKIN_KEY) or {}
     device_id = str(lockin_cfg.get("device_library_id") or lockin_cfg.get("device_id") or "").strip()
     if not device_id:
-        raise ValueError("lockin_r 映射缺少有效的 device_library_id")
+        raise ValueError("lockin_demod0 映射缺少有效的 device_library_id")
     return f"{device_id}_signal_output_0"
 
 

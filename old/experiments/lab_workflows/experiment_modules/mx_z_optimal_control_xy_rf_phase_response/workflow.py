@@ -140,7 +140,7 @@ class Workflow(ControlWorkflow):
             self.outputs.update(X="首个 X DC", Z="最优控制ON", **{"Y RF": "等待触发", "温控": "ON", "Pump": "ON", "共同触发": "ON"})
         elif item == "A04":
             records = acquisition._acquire_grid(params, self.directory, devices, channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
             self.state["grid_points"] = len(records)
             self.outputs.update(X="最后网格点", **{"Y RF": "最后网格相位", "温控": "ON"})
         elif item == "A05":

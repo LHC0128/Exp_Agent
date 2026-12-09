@@ -6,7 +6,7 @@ from lab_workflows.workflow_stages import Stage, initial_states
 
 ACQUISITION = (
     Stage("A01", "启动预检", "启动准备", (),
-          quality_gates=("参数、映射、锁相能力与输出安全限值通过，解调器索引与 lockin_r 一致。",)),
+          quality_gates=("参数、映射、锁相能力与输出安全限值通过，解调器索引与 lockin_demod0 一致。",)),
     Stage("A02", "设备连接", "启动准备", ("A01",)),
     Stage("A03", "参考时钟同步", "启动准备", ("A02",),
           quality_gates=("全部已连接时钟设备按设备库配置写入，参考源回读与目标一致；任一设置或回读失败即停止。",)),

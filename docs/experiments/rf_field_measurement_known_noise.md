@@ -11,7 +11,7 @@ mapping_keys:
     role: fixed
   Y_magnetic_field:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
 required_devices: [GS200, 信号发生器, 锁相放大器]
 learned_notes: []

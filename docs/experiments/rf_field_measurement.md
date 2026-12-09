@@ -19,7 +19,7 @@ mapping_keys:
   Time_sequence: {role: fixed}
   Temp_Switch: {role: fixed}
   temperature: {role: fixed}
-  lockin_r: {role: detection}
+  lockin_demod0: {role: detection}
 required_devices: [GS200, signal_generator, lockin_amplifier, TEC103]
 learned_notes:
   - XYZ 共用时序信号2的主输出外触发，校相前启动，后续保持连续输出；通道 SYNC 同步开启并持续运行。
@@ -141,7 +141,7 @@ GUI「保存参数与布局」实际写入上述 YAML 和实验目录配置中�
 请求值保存在 `parameters`，实际值保存在节点快照中。
 
 共用 A10 按所选设备和 AuxOut 索引读取 `params/safety_limits.yaml` 的 `<设备库ID>_aux_output_<索引>` 规则。两款设备全部四路输出均已确认允许 ±10 V；该输出范围不能替代 Signal Input2 的输入量程。预检按 Demod0 输入量程计算 `offset ± abs(scale) × sqrt(2) × input_range`；写入前再次检查实际来源与量程，缺少上下限或预计越界时拒绝启动/写入。MFLI 同时设置硬件上下限、清除 Preoffset，并拒绝启用 Tip Protect 的输出。
-只读 `lockin_r` 规则不能用于回环输出校验；不会自动改接线、降增益或换仪器。
+只读 `lockin_demod0` 规则不能用于回环输出校验；不会自动改接线、降增益或换仪器。
 
 A10 内编辑 `RF_INPUT_ROUTE`、`RF_AUX_OUTPUT_IDX`、`RF_PHYSICAL_INPUT_SOURCE` 和 `DEMOD3_IDX`；修改并应用后使 A10 及后继失效，须显式重跑，重跑另建运行目录。内部线路的物理输入项不生效。缺少新线路键的旧参数按 HF2 AuxOut2 → Signal Input2 解释；历史填回保留该接线，使用 MFLI 时需明确改选辅助输入，否则预检拒绝。
 

@@ -28,7 +28,7 @@ def preflight(params, root):
     mapping = load_mapping(root)
     keys = (*run_format.REQUIRED_MAPPING_KEYS, *(k for k in run_format.UNUSED_FIELDS if k in mapping))
     if params.use_hf2_monitor:
-        keys += ("lockin_r",)
+        keys += ("lockin_demod0",)
     validate_mapping_usage(keys, root)
     for key in keys:
         if key not in mapping:
@@ -66,7 +66,7 @@ def connect(ctx):
     cfg = m["temperature"]
     d["tec"] = session.connect_optional("tec", str(cfg["resource"]), lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
     if ctx.params.use_hf2_monitor:
-        cfg = m["lockin_r"]
+        cfg = m["lockin_demod0"]
         d["lockin"] = session.connect("lockin", f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}', lambda: create_lockin(cfg))
         initialize_lockin_inputs(d["lockin"])
 
@@ -74,7 +74,7 @@ def connect(ctx):
 def clocks(ctx):
     physical = {route.mapping_key: route.device for route in ctx.devices["sg"].iter_physical_routes()}
     if ctx.devices.get("lockin"):
-        physical["lockin_r"] = ctx.devices["lockin"]
+        physical["lockin_demod0"] = ctx.devices["lockin"]
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical}, settle_wait=sleep)
 
 

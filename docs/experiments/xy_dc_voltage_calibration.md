@@ -36,7 +36,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: temp_gating
-  lockin_r:
+  lockin_demod0:
     role: detection
 
 required_devices:

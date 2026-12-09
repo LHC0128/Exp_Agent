@@ -16,7 +16,7 @@ def configure_lockin(ctx):
     ctx.sig1_cfg = SignalInputConfig(input_index=ctx.SIGIN2_INDEX, range=ctx.SIGIN2_RANGE_V, diff=False)
     demod.configure_signal_input(ctx.hfi, ctx.sig1_cfg)
     ctx.auxout_path = ctx.hfi.aux_out_path(ctx.AUXOUT_INDEX)
-    apply_settings(ctx.hfi, ctx.MAPPING['lockin_r']['device_library_id'], ctx.AUXOUT_SOURCE_DEMOD_IDX,
+    apply_settings(ctx.hfi, ctx.MAPPING['lockin_demod0']['device_library_id'], ctx.AUXOUT_SOURCE_DEMOD_IDX,
         {'aux_output': {'index': ctx.AUXOUT_INDEX, 'demod_index': ctx.AUXOUT_SOURCE_DEMOD_IDX,
             'output_select': ctx.AUXOUT_SOURCE_SELECT, 'scale': ctx.AUXOUT_SCALE, 'offset_v': ctx.AUXOUT_OFFSET_V}},
         project_root=ctx.root)

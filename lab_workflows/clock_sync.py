@@ -114,7 +114,7 @@ def _discover_clock_devices() -> list[dict[str, Any]]:
             raise ValueError(f'Conflicting models for resource {resource}')
         entry["channels"].add(int(channel))
 
-    hf2_cfg = mapping.get("lockin_r", {}) or mapping.get("lockin_xy", {})
+    hf2_cfg = mapping.get("lockin_demod0", {}) or mapping.get("lockin_demod1", {})
     if hf2_cfg:
         devices["hf2"] = {
             "type": hf2_cfg["model"],

@@ -140,7 +140,7 @@ def _connect_devices(
     )
     channels["temp_switch"] = int(temp_cfg["channel"])
 
-    hf_cfg = mapping["lockin_r"]
+    hf_cfg = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2",
         f"hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}",
@@ -169,7 +169,7 @@ def _configure_reference_clocks(
             "laser": "Pump_laser_power",
             "pump_rf": "Pump_modulation",
             "temp_switch": "Temp_Switch",
-            "hf2": "lockin_r",
+            "hf2": "lockin_demod0",
         },
     )
     return {
@@ -558,7 +558,7 @@ def run(params: MxKeithley6221MainFieldCalibrationParams) -> Path:
             initial_temperature_c=actual_temperature,
             clock_sources=clock_sources,
         )
-        data_files = _acquire_scan(params, run_dir, devices, channels, actual_rate, str(mapping["lockin_r"]["device_id"]))
+        data_files = _acquire_scan(params, run_dir, devices, channels, actual_rate, str(mapping["lockin_demod0"]["device_id"]))
         completion_status = "completed"
         run_dir.update_config(completion_status=completion_status, failure_reason=None, data_files=data_files)
         print(f"Mx Keithley 6221 主场标定采集完成: {run_dir.root}")

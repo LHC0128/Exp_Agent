@@ -40,7 +40,7 @@ def preflight(params, root):
     validate_safety_limit("Temp_Switch", 5.0, limits)
     preparation.settings(ctx)
     if ctx.CONFIGURE_AUXOUT2_TO_DEMOD0_Y:
-        key = f"{mapping['lockin_r']['device_library_id']}_aux_output_{ctx.AUXOUT_INDEX}"
+        key = f"{mapping['lockin_demod0']['device_library_id']}_aux_output_{ctx.AUXOUT_INDEX}"
         if any(limits.get(key, {}).get(bound) is None for bound in ("min", "max")):
             raise ValueError(f"{key} 缺少明确安全上下限")
         validate_safety_limit(key, ctx.AUXOUT_OFFSET, limits)
@@ -193,7 +193,7 @@ class Workflow:
                     clocks = preparation.synchronize_connected_clocks(self.devices, self.MAPPING, {
                         "dg_comp": "X_magnetic_field", "dg_am": "X_magnetic_field_AM",
                         "dg_sweep": "Z_magnetic_field", "dg_mod": "Pump_modulation",
-                        "dg_laser": "Pump_laser_power", "dg_temp": "Temp_Switch", "hf2": "lockin_r"})
+                        "dg_laser": "Pump_laser_power", "dg_temp": "Temp_Switch", "hf2": "lockin_demod0"})
                     self.clock_sources = self.clock_verification = clocks
                 except BaseException:
                     self.connection_failed = True

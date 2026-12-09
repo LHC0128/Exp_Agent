@@ -22,7 +22,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: fixed
-  lockin_r:
+  lockin_demod0:
     role: detection
   temperature:
     role: fixed

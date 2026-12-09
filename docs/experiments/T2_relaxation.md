@@ -51,7 +51,7 @@ mapping_keys:
   scope_waveform:
     role: detection
     description: "示波器采集 PD 原始信号——含 90 kHz 载波的 FID 阻尼振荡"
-  lockin_xy:
+  lockin_demod1:
     role: monitor
     description: "LIA 实时监控 PD 信号幅度/相位"
   temperature:

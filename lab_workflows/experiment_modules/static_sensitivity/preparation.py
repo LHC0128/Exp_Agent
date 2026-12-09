@@ -64,7 +64,7 @@ def connect_devices(session, mapping):
         channels.update(routed)
     config = mapping["main_magnetic_field"]
     devices["gs200"] = session.connect("gs200", config["resource"], lambda: GS200Instrument(config["resource"]))
-    config = mapping["lockin_r"]
+    config = mapping["lockin_demod0"]
     devices["hf2"] = session.connect(
         "hf2", f"hf2://{config.get('host', '127.0.0.1')}/{config['device_id']}", lambda: create_lockin(config))
     initialize_lockin_inputs(devices["hf2"])
@@ -76,7 +76,7 @@ def connect_devices(session, mapping):
 
 def synchronize_clocks(ctx):
     ctx.state["clock_sources"] = synchronize_connected_clocks(
-        ctx.devices, ctx.mapping, {**{name: keys[0] for name, keys in DG_ROUTES.items()}, "hf2": "lockin_r"},
+        ctx.devices, ctx.mapping, {**{name: keys[0] for name, keys in DG_ROUTES.items()}, "hf2": "lockin_demod0"},
         settle_wait=wait_for_settle)
 
 

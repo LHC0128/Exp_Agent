@@ -16,7 +16,7 @@ mapping_keys:
     role: external_burst_trigger
   Temp_Switch:
     role: temperature_gate
-  lockin_r:
+  lockin_demod0:
     role: demod0_1f_and_demod1_2f_readout
   coil_drive_amplifier:
     role: power_amplifier

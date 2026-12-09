@@ -118,7 +118,7 @@ def acquire_scan(ctx):
 
             set_xy_sine_peak(dg_comp, envelope_v, xy_phase, params.xy_ctrl_quad, limits)
             temp_str = ""
-            daq_cfg = DAQConfig(device=mapping["lockin_r"]["device_id"], trigger_type=0,
+            daq_cfg = DAQConfig(device=mapping["lockin_demod0"]["device_id"], trigger_type=0,
                 duration=params.hf2_daq_duration, grid_cols=grid_cols, grid_rows=1,
                 grid_mode=2, signal_paths=["sample.y"])
             with DeferredAcquisitionWrites() as pending:

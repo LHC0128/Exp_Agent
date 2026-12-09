@@ -131,7 +131,7 @@ def rig(tmp_path, monkeypatch, control_source):
     # 假仪器固定为 HF2，临时快照不依赖用户当前选择的锁相型号。
     mapping_file = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(mapping_file.read_text(encoding="utf-8"))
-    for key in ("lockin_r", "lockin_xy"):
+    for key in ("lockin_demod0", "lockin_demod1"):
         config["mapping"][key]["device_id"] = "hf2_dev18246"
     mapping_file.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     mapping = load_mapping(tmp_path)

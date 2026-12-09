@@ -26,7 +26,7 @@ mapping_keys:
     role: fixed
   Temp_Switch:
     role: point_gate
-  lockin_r:
+  lockin_demod0:
     role: detection_r
 required_devices:
   - GS200

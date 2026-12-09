@@ -223,7 +223,7 @@ try:
     devices["dg_laser"] = dg_laser
 
     # ---- HF2: 锁相放大器 ----
-    hf2_cfg = MAPPING["lockin_r"]
+    hf2_cfg = MAPPING["lockin_demod0"]
     hfi = create_lockin(hf2_cfg)
     hfi.connect()
     print(f"HF2 已连接: {hfi.idn}")
@@ -620,7 +620,7 @@ try:
 
             # 配置 HF2 DAQ 采集（每点独立配置）
             daq_cfg = DAQConfig(
-                device=MAPPING["lockin_r"]["device_id"],
+                device=MAPPING["lockin_demod0"]["device_id"],
                 trigger_type=0,                  # 连续模式
                 duration=HF2_DAQ_DURATION,
                 grid_cols=grid_cols,

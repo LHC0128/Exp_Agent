@@ -245,7 +245,7 @@ try:
     devices["tec"] = tec
 
     # HF2: 锁相放大器
-    hf2_cfg = MAPPING["lockin_r"]
+    hf2_cfg = MAPPING["lockin_demod0"]
     hfi = create_lockin(hf2_cfg)
     hfi.connect()
     print(f"HF2 已连接: {hfi.idn}")
@@ -432,9 +432,9 @@ def acquire_dispersion(devs, calibrated_phase, actual_rate, run_dir):
     time.sleep(0.5)
 
     with acquisition_window(lambda enabled: dg_temp.set_output(enabled, channel=2), time.sleep, SYSTEM_SETTLE_S):
-        aux_path = f"/{MAPPING['lockin_r']['device_id']}/auxins/{DAQ_TRIGGER_CHANNEL}/sample.AuxIn{DAQ_TRIGGER_CHANNEL}"
+        aux_path = f"/{MAPPING['lockin_demod0']['device_id']}/auxins/{DAQ_TRIGGER_CHANNEL}/sample.AuxIn{DAQ_TRIGGER_CHANNEL}"
         daq_cfg = DAQConfig(
-            device=MAPPING["lockin_r"]["device_id"],
+            device=MAPPING["lockin_demod0"]["device_id"],
             trigger_type=1, trigger_channel=DAQ_TRIGGER_CHANNEL,
             trigger_level=DAQ_TRIGGER_LEVEL, trigger_slope=DAQ_TRIGGER_SLOPE,
             trigger_delay=0.0, duration=DAQ_DURATION,
@@ -543,7 +543,7 @@ def acquire_noise(devs, recorded_data, calibrated_phase, run_dir):
     for i in tqdm(range(NOISE_N_AVG), desc="  Noise acq"):
         with acquisition_window(lambda enabled: dg_temp.set_output(enabled, channel=2), time.sleep, SYSTEM_SETTLE_S):
             noise_cfg = DAQConfig(
-                device=MAPPING["lockin_r"]["device_id"],
+                device=MAPPING["lockin_demod0"]["device_id"],
                 trigger_type=0, duration=NOISE_DURATION,
                 grid_cols=int(fs_noise * NOISE_DURATION),
                 grid_rows=1, grid_mode=2, signal_paths=["sample.y"],

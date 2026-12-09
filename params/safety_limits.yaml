@@ -253,14 +253,14 @@ safety_limits:
     description: "MFLI AuxOut4，安全电压范围 ±10 V"
 
   # ---- 锁相 & 示波器（只读，无输出限值） ----
-  lockin_r:
+  lockin_demod0:
     min: null
     max: null
     ramp_rate: null
     output_off_on_error: false
     description: "只读设备，无限值"
 
-  lockin_xy:
+  lockin_demod1:
     min: null
     max: null
     ramp_rate: null

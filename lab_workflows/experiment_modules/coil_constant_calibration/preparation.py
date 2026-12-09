@@ -45,7 +45,7 @@ def preflight(params, root):
         SOURCE_KEY: ("signal_generator", None),
         AMPLIFIER_KEY: ("power_amplifier", {"1200B"}),
         SCOPE_KEY: ("oscilloscope", SCOPE_MODELS),
-        "lockin_r": ("lockin_amplifier", None),
+        "lockin_demod0": ("lockin_amplifier", None),
         "temperature": ("tec_controller", None),
     }
     for key, (kind, models) in expected.items():
@@ -125,7 +125,7 @@ def connect(ctx):
                                        lambda: create_signal_generator(temp_cfg))
     channels["temp_switch"] = int(temp_cfg["channel"])
 
-    hf_cfg = m["lockin_r"]
+    hf_cfg = m["lockin_demod0"]
     d["hf2"] = session.connect("hf2", f"hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}",
                                lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(d["hf2"])
@@ -147,7 +147,7 @@ def clocks(ctx):
          "temp_switch": ctx.devices["temp_switch"], "hf2": ctx.devices["hf2"]},
         ctx.mapping,
         {"z_field": SOURCE_KEY, "xy_field": "rf_coil", "laser": "Pump_laser_power",
-         "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_r"},
+         "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"},
         settle_wait=sleep)
 
 

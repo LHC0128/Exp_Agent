@@ -215,7 +215,7 @@ class Workflow:
                 self.constant_active = False
             self.progress = ScanProgress(total=sum(scan_point_counts(self.params)))
             _scan_optimal_control(self.params, self.directory, self.devices, self.channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]), self.progress)
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]), self.progress)
             self.outputs["Y RF"] = "ON"
         elif item == "A05" and self.plan is not None:
             self.constant_active = True
@@ -226,7 +226,7 @@ class Workflow:
             if self.progress is None or self.progress.completed != optimal:
                 self.progress = ScanProgress(total=optimal + constant, completed=optimal)
             _scan_constant_control(self.params, self.directory, self.devices, self.channels,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_r"]["device_id"]), self.plan, self.progress)
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]), self.plan, self.progress)
         elif item == "A06":
             errors = self._shutdown(disconnect_tec=False)
             if errors:
