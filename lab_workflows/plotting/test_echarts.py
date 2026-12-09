@@ -130,6 +130,21 @@ def test_save_figure_chart_writes_pair_and_named_chart(tmp_path):
     assert chart["static_name"] == "result.png" and chart["chart_id"] == "result.png"
 
 
+def test_save_figure_chart_can_skip_interactive_payload(tmp_path):
+    from .echarts import save_figure_chart
+
+    figure = Figure()
+    ax = figure.subplots()
+    ax.plot([1.0, 2.0], [3.0, 4.0], label="line")
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+
+    save_figure_chart(figure, tmp_path / "panel.png", title="Panel", interactive=False)
+
+    assert (tmp_path / "panel.png").is_file() and (tmp_path / "panel.pdf").is_file()
+    assert not (tmp_path / "panel.png.chart.json").exists()
+
+
 def test_figure_chart_rejects_empty_axes():
     figure = Figure()
     figure.subplots()

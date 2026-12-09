@@ -222,17 +222,19 @@ def figure_option(figure: Figure, title: str):
     }
 
 
-def save_figure_chart(figure: Figure, path: Path, *, title: str) -> Path:
+def save_figure_chart(figure: Figure, path: Path, *, title: str, interactive: bool = True) -> Path:
     """先写同名交互数据，再按成对 PNG/PDF 保存静态图并关闭 Figure。
 
     ``path`` 的扩展名决定静态图格式，交互数据写成 ``<文件名>.chart.json``；
-    因此先落交互数据再关闭图像，避免取不到曲线。
+    因此先落交互数据再关闭图像，避免取不到曲线。``interactive=False`` 只保存静态图，
+    用于多面板（超过两个）或二维色图等当前交互模板无法忠实表达的结果。
     """
     from .poster_style import save_figure
 
     target = Path(path)
-    write_figure_chart(figure, target.with_name(target.name + ".chart.json"), title=title,
-                       static_name=target.name)
+    if interactive:
+        write_figure_chart(figure, target.with_name(target.name + ".chart.json"), title=title,
+                           static_name=target.name)
     return save_figure(figure, target)
 
 
