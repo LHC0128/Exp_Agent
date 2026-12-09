@@ -9065,6 +9065,65 @@
         }
       }
     },
+    "/api/experiments/t2-calibration/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_t2_calibration_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/rf-sensitivity-direct-aw-frequency/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -12607,6 +12666,65 @@
         }
       }
     },
+    "/api/experiments/z-chain-stability/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_z_chain_stability_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/pi-pulse-calibration/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -13097,6 +13215,65 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorkflowRunSummary"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/pi-pulse-calibration/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_pi_pulse_calibration_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -13619,6 +13796,65 @@
         }
       }
     },
+    "/api/experiments/pi-width-scan/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_pi_width_scan_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/rf-phase-response/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -14109,6 +14345,65 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorkflowRunSummary"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/rf-phase-response/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_rf_phase_response_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -14631,6 +14926,65 @@
         }
       }
     },
+    "/api/experiments/rf-phase-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/mx-standard-rf-phase-sensitivity/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -15121,6 +15475,65 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorkflowRunSummary"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/mx-standard-rf-phase-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_mx_standard_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -15643,6 +16056,65 @@
         }
       }
     },
+    "/api/experiments/rf-phase-sensitivity-main-field-scan/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_rf_phase_sensitivity_main_field_scan_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/bperp-null/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -16133,6 +16605,65 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorkflowRunSummary"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/bperp-null/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Chart Export",
+        "operationId": "chart_export_api_experiments_bperp_null_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -29681,6 +30212,46 @@
         "title": "WiringTarget",
         "description": "实验目标：按顺序使用的片段，加本实验独有的连线与设置。"
       },
+      "WorkflowChart": {
+        "properties": {
+          "chart_id": {
+            "type": "string",
+            "title": "Chart Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "option": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Option"
+          },
+          "static_name": {
+            "type": "string",
+            "title": "Static Name"
+          },
+          "has_png": {
+            "type": "boolean",
+            "title": "Has Png"
+          },
+          "has_pdf": {
+            "type": "boolean",
+            "title": "Has Pdf"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chart_id",
+          "title",
+          "option",
+          "static_name",
+          "has_png",
+          "has_pdf"
+        ],
+        "title": "WorkflowChart"
+      },
       "WorkflowRunItem": {
         "properties": {
           "run_id": {
@@ -29747,6 +30318,13 @@
             },
             "type": "object",
             "title": "Artifacts"
+          },
+          "charts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkflowChart"
+            },
+            "type": "object",
+            "title": "Charts"
           }
         },
         "additionalProperties": false,

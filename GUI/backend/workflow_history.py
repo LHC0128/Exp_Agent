@@ -2,10 +2,12 @@
 
 from contextvars import ContextVar
 from dataclasses import dataclass
+import json
 from pathlib import Path
+import re
 from threading import Lock
 from time import monotonic
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 import yaml
@@ -14,6 +16,7 @@ from pydantic import Field
 from lab_workflows.experiments.contracts import RunHistory
 from lab_workflows.workflow_state import read_state
 
+from .file_responses import artifact_response
 from .schemas import StrictModel
 from lab_workflows.common import data_root
 
@@ -30,11 +33,26 @@ class WorkflowRuns(StrictModel):
     total: int
 
 
+class WorkflowChart(StrictModel):
+    chart_id: str
+    title: str
+    option: dict[str, Any]
+    static_name: str
+    has_png: bool
+    has_pdf: bool
+
+
 class WorkflowRunSummary(WorkflowRunItem):
     analysis_status: str
     analysis_error: str
     parameters: dict[str, Any]
     artifacts: dict[str, str] = Field(default_factory=dict)
+    charts: dict[str, WorkflowChart] = Field(default_factory=dict)
+
+
+_MAX_CHART_JSON_BYTES = 2 * 1024 * 1024
+_CHART_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
+_CHART_SUFFIX = ".chart.json"
 
 
 _LIST_CONFIGS: ContextVar[dict[tuple[Path, int], dict[str, Any]] | None] = ContextVar("history_list_configs", default=None)
@@ -185,6 +203,70 @@ def list_runs(service, limit: int, offset: int, *, config_reader=read_config, re
     return _history_page(items, limit, offset)
 
 
+def _chart_results_directory(run_path: Path) -> Path | None:
+    try:
+        results = (run_path / "results").resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    return results if results.parent == run_path and results.is_dir() else None
+
+
+def _chart_file(results: Path, name: str) -> Path | None:
+    try:
+        path = (results / name).resolve(strict=True)
+    except (OSError, RuntimeError):
+        return None
+    return path if path.parent == results and path.is_file() else None
+
+
+def _load_charts(run_path: Path) -> dict[str, dict[str, Any]]:
+    results = _chart_results_directory(run_path)
+    if results is None:
+        return {}
+    try:
+        descriptors = sorted(results.glob(f"*{_CHART_SUFFIX}"))
+    except (OSError, RuntimeError):
+        return {}
+    charts = {}
+    for descriptor in descriptors:
+        chart_id = descriptor.name[:-len(_CHART_SUFFIX)]
+        if not _CHART_ID_PATTERN.fullmatch(chart_id):
+            continue
+        try:
+            descriptor = descriptor.resolve(strict=True)
+            if descriptor.parent != results or not descriptor.is_file():
+                continue
+            with descriptor.open("rb") as stream:
+                raw = stream.read(_MAX_CHART_JSON_BYTES + 1)
+            if len(raw) > _MAX_CHART_JSON_BYTES:
+                continue
+            payload = json.loads(raw.decode("utf-8"))
+        except (OSError, ValueError, RuntimeError, RecursionError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        if type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
+            continue
+        if payload.get("chart_id") != chart_id:
+            continue
+        title = payload.get("title")
+        option = payload.get("option")
+        static_name = payload.get("static_name")
+        if (not isinstance(title, str) or not isinstance(option, dict)
+                or not isinstance(option.get("series"), list) or not option["series"]
+                or static_name != f"{chart_id}.png"):
+            continue
+        charts[chart_id] = {
+            "chart_id": chart_id,
+            "title": title,
+            "option": option,
+            "static_name": static_name,
+            "has_png": _chart_file(results, static_name) is not None,
+            "has_pdf": _chart_file(results, f"{chart_id}.pdf") is not None,
+        }
+    return charts
+
+
 def run_summary(service, run_id: str, *, config_reader=read_config):
     path = service.run_directory(run_id, allow_running=True)
     config = config_reader(path / "experiment_config.yaml")
@@ -201,13 +283,22 @@ def run_summary(service, run_id: str, *, config_reader=read_config):
     analysis_status = summary.get("status") or config.get("analysis_status") or "not_started"
     analysis_error = summary.get("error", "") if summary.get("status") else config.get("analysis_error", "")
     artifacts = {}
-    for artifact in sorted((path / "results").glob("*")):
-        if not artifact.is_file() or path not in artifact.resolve().parents:
+    try:
+        artifact_paths = sorted((path / "results").glob("*"))
+    except (OSError, RuntimeError):
+        artifact_paths = []
+    for artifact in artifact_paths:
+        try:
+            resolved = artifact.resolve(strict=True)
+            if not artifact.is_file() or path not in resolved.parents:
+                continue
+            name = artifact.relative_to(path).as_posix()
+            modified = artifact.stat().st_mtime_ns
+        except (OSError, RuntimeError):
             continue
-        name = artifact.relative_to(path).as_posix()
         artifacts[name] = (
             f"/api/experiments/{service.adapter.id}/runs/{quote(run_id, safe='')}/files/"
-            f"{quote(name, safe='/')}?v={artifact.stat().st_mtime_ns}"
+            f"{quote(name, safe='/')}?v={modified}"
         )
     return {
         **run_item(path, config),
@@ -215,6 +306,7 @@ def run_summary(service, run_id: str, *, config_reader=read_config):
         "analysis_error": str(analysis_error or ""),
         "parameters": parameters,
         "artifacts": artifacts,
+        "charts": _load_charts(path),
     }
 
 
@@ -253,5 +345,16 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
             except (OSError, KeyError, TypeError, ValueError) as exc:
                 raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
         return value
+
+    @router.get("/runs/{run_id}/charts/{chart_id}/export")
+    def chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+        if not _CHART_ID_PATTERN.fullmatch(chart_id):
+            raise HTTPException(404, "图表不存在")
+        path = service.run_directory(run_id, allow_running=True)
+        results = _chart_results_directory(path)
+        artifact = _chart_file(results, f"{chart_id}.{format}") if results is not None else None
+        if artifact is None:
+            raise HTTPException(404, "图表静态文件不存在，请先重新分析")
+        return artifact_response(artifact)
 
     return router

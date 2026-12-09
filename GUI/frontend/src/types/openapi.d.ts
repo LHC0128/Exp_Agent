@@ -3712,6 +3712,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/t2-calibration/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_t2_calibration_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/rf-sensitivity-direct-aw-frequency/workflow": {
         parameters: {
             query?: never;
@@ -5147,6 +5164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/z-chain-stability/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_z_chain_stability_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/pi-pulse-calibration/workflow": {
         parameters: {
             query?: never;
@@ -5344,6 +5378,23 @@ export interface paths {
         };
         /** Summary */
         get: operations["summary_api_experiments_pi_pulse_calibration_runs__run_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/pi-pulse-calibration/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_pi_pulse_calibration_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5557,6 +5608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/pi-width-scan/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_pi_width_scan_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/rf-phase-response/workflow": {
         parameters: {
             query?: never;
@@ -5754,6 +5822,23 @@ export interface paths {
         };
         /** Summary */
         get: operations["summary_api_experiments_rf_phase_response_runs__run_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/rf-phase-response/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_rf_phase_response_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5967,6 +6052,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/rf-phase-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/mx-standard-rf-phase-sensitivity/workflow": {
         parameters: {
             query?: never;
@@ -6164,6 +6266,23 @@ export interface paths {
         };
         /** Summary */
         get: operations["summary_api_experiments_mx_standard_rf_phase_sensitivity_runs__run_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/mx-standard-rf-phase-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_mx_standard_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6377,6 +6496,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/rf-phase-sensitivity-main-field-scan/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_rf_phase_sensitivity_main_field_scan_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/bperp-null/workflow": {
         parameters: {
             query?: never;
@@ -6574,6 +6710,23 @@ export interface paths {
         };
         /** Summary */
         get: operations["summary_api_experiments_bperp_null_runs__run_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/bperp-null/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart Export */
+        get: operations["chart_export_api_experiments_bperp_null_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11557,6 +11710,23 @@ export interface components {
             /** Settings */
             settings?: components["schemas"]["WiringSetting"][];
         };
+        /** WorkflowChart */
+        WorkflowChart: {
+            /** Chart Id */
+            chart_id: string;
+            /** Title */
+            title: string;
+            /** Option */
+            option: {
+                [key: string]: unknown;
+            };
+            /** Static Name */
+            static_name: string;
+            /** Has Png */
+            has_png: boolean;
+            /** Has Pdf */
+            has_pdf: boolean;
+        };
         /** WorkflowRunItem */
         WorkflowRunItem: {
             /** Run Id */
@@ -11589,6 +11759,10 @@ export interface components {
             /** Artifacts */
             artifacts?: {
                 [key: string]: string;
+            };
+            /** Charts */
+            charts?: {
+                [key: string]: components["schemas"]["WorkflowChart"];
             };
         };
         /** WorkflowRuns */
@@ -19020,6 +19194,40 @@ export interface operations {
             };
         };
     };
+    chart_export_api_experiments_t2_calibration_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     workflow_definition_api_experiments_rf_sensitivity_direct_aw_frequency_workflow_get: {
         parameters: {
             query?: never;
@@ -21750,6 +21958,40 @@ export interface operations {
             };
         };
     };
+    chart_export_api_experiments_z_chain_stability_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     workflow_definition_api_experiments_pi_pulse_calibration_workflow_get: {
         parameters: {
             query?: never;
@@ -22127,6 +22369,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_export_api_experiments_pi_pulse_calibration_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -22530,6 +22806,40 @@ export interface operations {
             };
         };
     };
+    chart_export_api_experiments_pi_width_scan_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     workflow_definition_api_experiments_rf_phase_response_workflow_get: {
         parameters: {
             query?: never;
@@ -22907,6 +23217,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_export_api_experiments_rf_phase_response_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -23310,6 +23654,40 @@ export interface operations {
             };
         };
     };
+    chart_export_api_experiments_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     workflow_definition_api_experiments_mx_standard_rf_phase_sensitivity_workflow_get: {
         parameters: {
             query?: never;
@@ -23687,6 +24065,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_export_api_experiments_mx_standard_rf_phase_sensitivity_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -24090,6 +24502,40 @@ export interface operations {
             };
         };
     };
+    chart_export_api_experiments_rf_phase_sensitivity_main_field_scan_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     workflow_definition_api_experiments_bperp_null_workflow_get: {
         parameters: {
             query?: never;
@@ -24467,6 +24913,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_export_api_experiments_bperp_null_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

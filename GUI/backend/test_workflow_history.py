@@ -12,6 +12,7 @@ import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
+from .workflow_history import add_history_routes
 from .workflow_sessions import WorkflowSessionService, create_router
 
 
@@ -30,7 +31,7 @@ def history_client(tmp_path):
         analysis_workflow=None, session_module="unused", diagram_file="unused",
     )
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(add_history_routes(create_router(service), service))
     return TestClient(app), service, tmp_path / "data" / adapter.data_type
 
 
@@ -63,6 +64,7 @@ def test_history_snapshot_missing_results_pagination_and_real_artifact(history_c
     assert summary["parameters"]["RUN_TAG"] == "历史值"
     assert summary["analysis_status"] == "failed" and summary["analysis_error"] == "拟合失败"
     assert set(summary["artifacts"]) == {"results/result.csv"}
+    assert summary["charts"] == {}
     artifact = summary["artifacts"]["results/result.csv"]
     assert client.get(artifact).content == (current / "results" / "result.csv").read_bytes()
     assert client.get(f"{prefix}/runs/{old.name}/summary").json()["artifacts"] == {}
@@ -74,6 +76,114 @@ def test_history_snapshot_missing_results_pagination_and_real_artifact(history_c
     (current / "analysis_state.json").write_text(json.dumps({"summary": {"status": "failed", "error": "阶段失败"}}), encoding="utf-8")
     failed = client.get(f"{prefix}/runs/{current.name}/summary").json()
     assert failed["analysis_status"] == "failed" and failed["analysis_error"] == "阶段失败"
+
+
+def save_chart(run, file_chart_id, **updates):
+    results = run / "results"
+    results.mkdir(exist_ok=True)
+    payload = dict(
+        schema_version=1,
+        chart_id=file_chart_id,
+        title=f"{file_chart_id} 标题",
+        option={"xAxis": {"type": "category", "data": ["A", "B"]}, "series": [{"type": "line", "data": [1, 2]}]},
+        static_name=f"{file_chart_id}.png",
+    )
+    payload.update(updates)
+    path = results / f"{file_chart_id}.chart.json"
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_history_summary_reads_charts_and_exports_existing_static_files(history_client):
+    client, _, base = history_client
+    run = save_run(base, "1014_charts")
+    save_chart(run, "response")
+    png = run / "results" / "response.png"
+    pdf = run / "results" / "response.pdf"
+    png.write_bytes(b"png-result")
+    pdf.write_bytes(b"pdf-result")
+    prefix = "/api/experiments/history-test"
+
+    summary = client.get(f"{prefix}/runs/{run.name}/summary").json()
+    assert summary["charts"] == {
+        "response": {
+            "chart_id": "response",
+            "title": "response 标题",
+            "option": {"xAxis": {"type": "category", "data": ["A", "B"]}, "series": [{"type": "line", "data": [1, 2]}]},
+            "static_name": "response.png",
+            "has_png": True,
+            "has_pdf": True,
+        }
+    }
+    assert "results/response.png" in summary["artifacts"]
+    assert client.get(summary["artifacts"]["results/response.png"]).content == b"png-result"
+
+    exported_png = client.get(f"{prefix}/runs/{run.name}/charts/response/export?format=png")
+    assert exported_png.status_code == 200
+    assert exported_png.content == b"png-result"
+    assert exported_png.headers["content-type"].startswith("image/png")
+    assert "inline" in exported_png.headers["content-disposition"]
+    exported_pdf = client.get(f"{prefix}/runs/{run.name}/charts/response/export?format=pdf")
+    assert exported_pdf.status_code == 200
+    assert exported_pdf.content == b"pdf-result"
+    assert exported_pdf.headers["content-type"].startswith("application/pdf")
+
+
+def test_history_chart_export_rejects_invalid_requests_and_missing_files(history_client):
+    client, _, base = history_client
+    run = save_run(base, "1014_export")
+    save_chart(run, "response")
+    prefix = "/api/experiments/history-test"
+    endpoint = f"{prefix}/runs/{run.name}/charts/response/export"
+
+    missing = client.get(f"{endpoint}?format=png")
+    assert missing.status_code == 404
+    assert "重新分析" in missing.json()["detail"]
+    assert client.get(endpoint).status_code == 422
+    assert client.get(f"{endpoint}?format=svg").status_code == 422
+    assert client.get(f"{prefix}/runs/{run.name}/charts/bad.id/export?format=png").status_code == 404
+    assert client.get(f"{prefix}/runs/{run.name}/charts/%2E%2E/export?format=png").status_code == 404
+    assert client.get(f"{prefix}/runs/missing/charts/response/export?format=png").status_code == 404
+    wrong = save_run(base, "wrong_export", experiment_id="other")
+    assert client.get(f"{prefix}/runs/{wrong.name}/charts/response/export?format=png").status_code == 422
+
+    nested = run / "results" / "nested"
+    nested.mkdir()
+    (nested / "nested.png").write_bytes(b"nested")
+    assert client.get(f"{prefix}/runs/{run.name}/charts/nested/export?format=png").status_code == 404
+
+
+def test_history_summary_ignores_invalid_chart_descriptors_and_keeps_png_fallback(history_client):
+    from . import workflow_history
+
+    client, _, base = history_client
+    run = save_run(base, "1014_invalid_charts")
+    save_chart(run, "good")
+    (run / "results" / "good.png").write_bytes(b"fallback")
+    (run / "results" / "broken.chart.json").write_text("{broken", encoding="utf-8")
+    save_chart(run, "schema", schema_version=2)
+    save_chart(run, "boolean_schema", schema_version=True)
+    save_chart(run, "mismatch", chart_id="other")
+    save_chart(run, "bad_option", option=[1, 2])
+    save_chart(run, "empty_option", option={})
+    save_chart(run, "empty_series", option={"series": []})
+    save_chart(run, "bad_static", static_name="../outside.png")
+    save_chart(run, "bad_title", title=3)
+    save_chart(run, "oversized", option={"data": "x" * (workflow_history._MAX_CHART_JSON_BYTES + 1)})
+    save_chart(run, "bad.id")
+    nested = run / "results" / "nested"
+    nested.mkdir()
+    save_chart(run, "nested_chart")
+    (run / "results" / "nested_chart.chart.json").replace(nested / "nested_chart.chart.json")
+
+    response = client.get(f"/api/experiments/history-test/runs/{run.name}/summary")
+    assert response.status_code == 200
+    summary = response.json()
+    assert set(summary["charts"]) == {"good"}
+    assert summary["charts"]["good"]["has_png"] is True
+    assert summary["charts"]["good"]["has_pdf"] is False
+    assert "results/good.png" in summary["artifacts"]
+    assert client.get(summary["artifacts"]["results/good.png"]).content == b"fallback"
 
 
 def test_history_rejects_bad_identity_missing_config_and_outside_files(history_client):
