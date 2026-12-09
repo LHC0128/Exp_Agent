@@ -15,7 +15,7 @@ from ...experiment_runtime import check_cancelled
 from ...workflow_state import write_state
 from ..mx_y_rf_sensitivity.analysis_core import fit_lorentzian_response
 from . import run_format
-from .stages import ANALYSIS_KEYS
+from .stages import ANALYSIS_KEYS, RESULT_FIGURE_FILES
 
 
 class AnalysisQualityError(ValueError):
@@ -514,9 +514,7 @@ def evaluate(run_dir, params, config):
                                                 "scan_direction", "predicted_center_hz", "near_zero_skipped",
                                                 "center_hz", "gamma_hz", "fit")}
                    for curve in curves],
-        "files": ["frequency_response_fits.png", "coil_constant_calibration.png",
-                  "coil_voltage_response.png", "coil_constant_residuals.png", "dc_iv_check.png",
-                  "calibration_results.npz"],
+        "files": [*RESULT_FIGURE_FILES, "calibration_results.npz"],
     })
     write_state(output_path(run_dir, "results/calibration_evaluation.json"), payload)
     return {key: payload[key] for key in ("success", "K_Hz_per_mA", "K_B_nT_per_mA", "I0_ma",

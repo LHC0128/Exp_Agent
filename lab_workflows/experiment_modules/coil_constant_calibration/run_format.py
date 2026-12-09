@@ -10,6 +10,8 @@ from .models import CoilConstantCalibrationParams
 EXPERIMENT_ID = "coil-constant-calibration"
 DATA_TYPE = "Coil_Constant_Calibration"
 RAW_FORMAT_VERSION = 1
+# 每张结果图成对写 PNG/PDF，并输出同名 ECharts 交互数据（历史页只读 results/ 顶层 .chart.json）。
+CHART_SUFFIX = ".chart.json"
 SOURCE_KEY = "Z_magnetic_field"
 AMPLIFIER_KEY = "coil_drive_amplifier"
 SCOPE_KEY = "coil_current_scope"

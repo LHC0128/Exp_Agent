@@ -11,7 +11,7 @@ matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
 import numpy as np
 
 from ...plotting import (COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE, format_axis,
-                         new_figure, save_figure, set_plot_style, style_legend)
+                         new_figure, save_figure_chart, set_plot_style, style_legend)
 from ..mx_y_rf_sensitivity.analysis_core import lorentzian_response
 
 set_plot_style("paper")
@@ -48,7 +48,9 @@ def plot_frequency_responses(results_dir: Path, curves) -> str:
     for axis in axes.flat[len(plotted):]:
         axis.set_visible(False)
     name = "frequency_response_fits.png"
-    save_figure(fig, results_dir / name)
+    # 多面板网格（每电流点一个面板）按模板的两个面板上限只保存静态图。
+    save_figure_chart(fig, results_dir / name, title="Per-current Y RF frequency responses and fits",
+                      interactive=False)
     return name
 
 
@@ -96,7 +98,7 @@ def plot_calibration(results_dir: Path, curves, payload) -> str:
     secondary.set_ylabel("Magnetic field (µT)")
     style_legend(axis)
     name = "coil_constant_calibration.png"
-    save_figure(fig, results_dir / name)
+    save_figure_chart(fig, results_dir / name, title="Coil constant: current vs resonance center")
     return name
 
 
@@ -133,7 +135,7 @@ def plot_voltage_response(results_dir: Path, curves, payload) -> str:
     secondary.set_ylabel("Magnetic field (µT)")
     style_legend(axis)
     name = "coil_voltage_response.png"
-    save_figure(fig, results_dir / name)
+    save_figure_chart(fig, results_dir / name, title="Drive voltage vs resonance center")
     return name
 
 
@@ -159,7 +161,7 @@ def plot_residuals(results_dir: Path, curves, payload) -> str:
     format_axis(axis, xlabel="Z coil current (mA)", ylabel="Residual (Hz)")
     style_legend(axis)
     name = "coil_constant_residuals.png"
-    save_figure(fig, results_dir / name)
+    save_figure_chart(fig, results_dir / name, title="Coil constant linear-fit residuals")
     return name
 
 
@@ -180,5 +182,5 @@ def plot_dc_check(results_dir: Path, dc_check) -> str:
     format_axis(axis, xlabel="Drive voltage (V)", ylabel="Coil current (mA)")
     style_legend(axis)
     name = "dc_iv_check.png"
-    save_figure(fig, results_dir / name)
+    save_figure_chart(fig, results_dir / name, title="Coil drive DC current-voltage check")
     return name

@@ -16,7 +16,7 @@ from ...plotting import (
     PAPER_WIDE,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -71,7 +71,9 @@ def _plot_frequency_responses(
     for axis in axes.flat[len(curves):]:
         axis.set_visible(False)
     filename = "frequency_response_fits.png"
-    save_figure(fig, results_dir / filename)
+    # 多面板网格（每 Z 偏置一个面板）按模板的两个面板上限只保存静态图。
+    save_figure_chart(fig, results_dir / filename, title="Per-bias Y RF frequency responses and fits",
+                      interactive=False)
     return filename
 
 def _plot_calibration(
@@ -123,7 +125,10 @@ def _plot_calibration(
     )
     style_legend(axis)
     calibration_name = "z_frequency_calibration.png"
-    save_figure(fig, results_dir / calibration_name)
+    # 曲线全部无法拟合并被剔除时图中没有可导出的数据轴，只保存诊断 PNG/PDF。
+    calibration_interactive = bool(np.any(accepted) or np.any(~accepted & np.isfinite(center_all)))
+    save_figure_chart(fig, results_dir / calibration_name, title="Z bias voltage vs resonance center calibration",
+                      interactive=calibration_interactive)
 
     fig, axis = new_figure()
     if linear["success"] and np.any(accepted):
@@ -136,5 +141,6 @@ def _plot_calibration(
         ylabel="Linear-fit residual (Hz)",
     )
     residual_name = "z_frequency_residuals.png"
-    save_figure(fig, results_dir / residual_name)
+    save_figure_chart(fig, results_dir / residual_name, title="Z bias linear-fit residuals",
+                      interactive=bool(linear["success"] and np.any(accepted)))
     return calibration_name, residual_name

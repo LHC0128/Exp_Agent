@@ -2,6 +2,8 @@
 EXPERIMENT_ID = "mx-main-field-calibration"
 DATA_TYPE = "Mx_Main_Field_Calibration"
 RAW_FORMAT_VERSION = 1
+# 每张结果图成对写 PNG/PDF，并输出同名 ECharts 交互数据（历史页只读 results/ 顶层 .chart.json）。
+CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",

@@ -131,6 +131,25 @@ def test_quality_failure_still_writes_diagnostics_and_original_nan_arrays(rig):
     assert analysis.AnalysisWorkflow(directory).snapshot()["summary"]["status"] == "completed"
 
 
+def test_result_figures_write_png_pdf_and_chart_sidecars(rig):
+    """单面板标定图同时写 PNG、PDF 与同名交互数据；多面板频响网格只写静态图。"""
+    directory = workflow.run(rig.params)
+    analysis.analyze(directory)
+    results = directory / "results"
+    for name in ("frequency_response_fits.png", "main_field_frequency_calibration.png",
+                 "main_field_frequency_residuals.png"):
+        assert (results / name).stat().st_size > 0, name
+        assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
+    # 频响网格每个主场电流一个面板，按交互模板两个面板上限只保存静态图。
+    assert not (results / ("frequency_response_fits.png" + run_format.CHART_SUFFIX)).exists()
+    for name in ("main_field_frequency_calibration.png", "main_field_frequency_residuals.png"):
+        chart_path = results / (name + run_format.CHART_SUFFIX)
+        assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name and chart["static_name"] == name
+        assert chart["title"] and chart["option"]["series"]
+
+
 def test_model_old_wait_migration_and_visible_parameter_coverage():
     old = MxMainFieldCalibrationParams.from_external({"SETTLE_TIME_S": 0.4})
     explicit = MxMainFieldCalibrationParams.from_external({"SETTLE_TIME_S": 0.4, "SYSTEM_SETTLE_S": 0.2})

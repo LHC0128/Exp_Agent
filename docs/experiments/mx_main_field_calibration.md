@@ -122,10 +122,13 @@ data/Mx_Main_Field_Calibration/<run>/
     analysis.yaml
     analysis.json
     calibration_results.npz
-    frequency_response_fits.png
-    main_field_frequency_calibration.png
-    main_field_frequency_residuals.png
+    frequency_response_fits.png|.pdf
+    main_field_frequency_calibration.png|.pdf
+    main_field_frequency_residuals.png|.pdf
+    main_field_frequency_calibration.png.chart.json、main_field_frequency_residuals.png.chart.json
 ```
+
+每张结果图成对保存 PNG/PDF；单面板标定图的同名 `.chart.json` 供历史页 ECharts 交互展示。多面板频响网格为每个主场电流点保留一个面板，超出交互模板两个面板上限，只写 PNG/PDF。旧运行没有 `.chart.json` 时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 采集与离线分析入口分别为 `experiments/Mx_Main_Field_Calibration.py` 和 `experiments/Mx_Main_Field_Calibration_plot.py`。
 

@@ -3,7 +3,7 @@ from dataclasses import asdict
 
 from lab_workflows.workflow_stages import DependencyRules, Stage
 
-from .run_format import EXPERIMENT_ID
+from .run_format import CHART_SUFFIX, EXPERIMENT_ID
 
 FINISH_ID = "A10"
 RUN_ID = "A08"
@@ -58,6 +58,15 @@ ACQUISITION = (
     Stage(FINISH_ID, "安全结束会话", "结束", (),
           quality_gates=("正常、取消与异常路径均断开 TEC 与其余设备；未连接时不宣称输出已恢复",)),
 )
+
+# B04 的每张结果图同时写 PNG/PDF；单面板图另有同名交互数据，多面板频响网格只写静态图。
+RESULT_PLOTS = ("frequency_response_fits.png", "coil_constant_calibration.png",
+                "coil_voltage_response.png", "coil_constant_residuals.png", "dc_iv_check.png")
+INTERACTIVE_PLOTS = ("coil_constant_calibration.png", "coil_voltage_response.png",
+                     "coil_constant_residuals.png", "dc_iv_check.png")
+RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
+                       *(name + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
+
 ANALYSIS = (
     Stage("B01", "配置与原始数据资格", "独立分析", (), (),
           quality_gates=("实验身份、原始格式、扫描索引路径与频扫字段有效",)),
@@ -68,9 +77,7 @@ ANALYSIS = (
           quality_gates=("f=|K·(I−I0)| 加权拟合与两支一致性检查（单侧数据退化为直线并给带符号 K）；"
                          "过零在轴内时两支各不少于 MIN_BRANCH_POINTS 点",)),
     Stage("B04", "标定报告与结果图", "独立分析", ("B03",), (),
-          ("analysis.yaml", "analysis.json", "calibration_results.npz",
-           "frequency_response_fits.png", "coil_constant_calibration.png",
-           "coil_voltage_response.png", "coil_constant_residuals.png", "dc_iv_check.png")),
+          ("analysis.yaml", "analysis.json", "calibration_results.npz", *RESULT_FIGURE_FILES)),
 )
 
 _rules = DependencyRules(finish_id=FINISH_ID)
