@@ -1,4 +1,4 @@
-"""分析 1500 mVpp 的 Y 偏置扫描，检验线性预测 Y≈221 mV。"""
+"""分析 1500/2000 mVpp 的 Y 偏置扫描，检验最优 Y 的线性预测。"""
 from __future__ import annotations
 
 import argparse
@@ -12,15 +12,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-PREDICTED_Y_MV = 111.3 + 0.073 * 1500.0
 BASE_AMPLITUDE = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
 BASE_Y = np.array([105, 115, 123, 140, 160, 180], dtype=float)
+EXPECTED_Y = {1500: set(range(180, 261, 10)), 2000: set(range(220, 301, 10))}
 
 
-def load_runs(path: Path) -> list[dict]:
+def load_runs(path: Path, vpp_mv: int) -> list[dict]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     runs = [r for r in payload.get("runs", [])
-            if r.get("ok") and r.get("vpp_mv") == 1500
+            if r.get("ok") and r.get("vpp_mv") == vpp_mv
             and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))
             and isinstance((r.get("metrics") or {}).get("k0_mv_per_rad"), (int, float))]
     return sorted(runs, key=lambda r: r["y_mv"])
@@ -46,19 +46,22 @@ def parabolic_optimum(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | Non
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--manifest", default=str(HERE / "manifest_1500.json"))
+    parser.add_argument("--vpp", type=int, choices=(1500, 2000), default=1500)
+    parser.add_argument("--manifest", default=None)
     parser.add_argument("--output-dir", default=str(HERE / "figures"))
     parser.add_argument("--require-complete", action="store_true",
-                        help="要求 180–260 mV 的 9 个计划点全部成功，否则拒绝输出最终结论")
+                        help="要求该幅度的 9 个计划点全部成功，否则拒绝输出最终结论")
     args = parser.parse_args()
-    runs = load_runs(Path(args.manifest))
+    vpp_mv = args.vpp
+    predicted_y_mv = 111.3 + 0.073 * vpp_mv
+    manifest_path = Path(args.manifest) if args.manifest else HERE / f"manifest_{vpp_mv}.json"
+    runs = load_runs(manifest_path, vpp_mv)
     if not runs:
-        raise SystemExit("manifest 中没有成功的 1500 mVpp 测点")
-    expected_y = set(range(180, 261, 10))
+        raise SystemExit(f"manifest 中没有成功的 {vpp_mv} mVpp 测点")
     actual_y = {int(r["y_mv"]) for r in runs}
-    missing_y = sorted(expected_y - actual_y)
+    missing_y = sorted(EXPECTED_Y[vpp_mv] - actual_y)
     if args.require_complete and missing_y:
-        raise SystemExit(f"1500 mVpp 扫描缺少成功测点：{missing_y}")
+        raise SystemExit(f"{vpp_mv} mVpp 扫描缺少成功测点：{missing_y}")
 
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -70,17 +73,22 @@ def main() -> None:
     best_index = int(np.argmin(floor))
     near = floor <= floor[best_index] * 1.05
     parabola = parabolic_optimum(y, floor)
-    updated_amplitude = np.append(BASE_AMPLITUDE, 1500.0)
-    updated_y = np.append(BASE_Y, y[best_index])
+    if vpp_mv == 2000:
+        base_amplitude = np.append(BASE_AMPLITUDE, 1500.0)
+        base_y = np.append(BASE_Y, 220.0)
+    else:
+        base_amplitude, base_y = BASE_AMPLITUDE, BASE_Y
+    updated_amplitude = np.append(base_amplitude, float(vpp_mv))
+    updated_y = np.append(base_y, y[best_index])
     updated_slope, updated_intercept = np.polyfit(updated_amplitude, updated_y, 1)
     updated_fit = updated_intercept + updated_slope * updated_amplitude
     updated_r2 = 1.0 - np.sum((updated_y - updated_fit) ** 2) / np.sum((updated_y - np.mean(updated_y)) ** 2)
 
     summary = {
-        "vpp_mv": 1500,
+        "vpp_mv": vpp_mv,
         "n_points": len(runs),
         "missing_y_mv": missing_y,
-        "predicted_y_mv": PREDICTED_Y_MV,
+        "predicted_y_mv": predicted_y_mv,
         "best_y_mv": float(y[best_index]),
         "best_floor_urad": float(floor[best_index]),
         "best_k0_mv_per_rad": float(k0[best_index]),
@@ -88,7 +96,7 @@ def main() -> None:
         "near_optimal_y_mv": [float(y[near].min()), float(y[near].max())],
         "parabolic_y_mv": None if parabola is None else parabola[0],
         "parabolic_floor_urad": None if parabola is None else parabola[1],
-        "residual_vs_prediction_mv": float(y[best_index] - PREDICTED_Y_MV),
+        "residual_vs_prediction_mv": float(y[best_index] - predicted_y_mv),
         "updated_linear_fit": {
             "intercept_mv": float(updated_intercept),
             "slope_mv_per_mvpp": float(updated_slope),
@@ -102,25 +110,25 @@ def main() -> None:
             "run_dir": r.get("run_dir"),
         } for r in runs],
     }
-    (output / "validation_1500_summary.json").write_text(
+    (output / f"validation_{vpp_mv}_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    with (output / "validation_1500_runs.csv").open("w", encoding="utf-8", newline="") as stream:
+    with (output / f"validation_{vpp_mv}_runs.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=["y_mv", "k0_mv_per_rad", "floor_urad", "voltage_noise_uv", "run_dir"])
         writer.writeheader()
         writer.writerows(summary["runs"])
 
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
     axes[0].plot(y, k0, "o-", color="#1f5a85")
-    axes[0].set(xlabel="Y bias (mV)", ylabel="K0 (mV/rad)", title="1500 mVpp: K0 vs Y bias")
+    axes[0].set(xlabel="Y bias (mV)", ylabel="K0 (mV/rad)", title=f"{vpp_mv} mVpp: K0 vs Y bias")
     axes[1].plot(y, floor, "o-", color="#1f5a85", label="phase floor")
     axes[1].axvspan(y[near].min(), y[near].max(), color="#1f5a85", alpha=0.10, label="within 5% of minimum")
-    axes[1].axvline(PREDICTED_Y_MV, color="#c45a2a", ls="--", label=f"linear prediction: {PREDICTED_Y_MV:.1f} mV")
+    axes[1].axvline(predicted_y_mv, color="#c45a2a", ls="--", label=f"linear prediction: {predicted_y_mv:.1f} mV")
     axes[1].axvline(y[best_index], color="grey", ls=":", label=f"measured best: {y[best_index]:.0f} mV")
-    axes[1].set(xlabel="Y bias (mV)", ylabel="Phase floor (urad/sqrtHz)", title="1500 mVpp: phase floor vs Y bias")
+    axes[1].set(xlabel="Y bias (mV)", ylabel="Phase floor (urad/sqrtHz)", title=f"{vpp_mv} mVpp: phase floor vs Y bias")
     axes[1].legend(fontsize=8)
     for ax in axes:
         ax.grid(alpha=0.25)
-    fig.savefig(output / "validation_1500_k0_floor.png", dpi=180)
+    fig.savefig(output / f"validation_{vpp_mv}_k0_floor.png", dpi=180)
     plt.close(fig)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 

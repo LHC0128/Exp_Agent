@@ -18,6 +18,7 @@ OUTPUT = HERE / "figures" / "optimal_y_vs_rf_amplitude.png"
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest-1500", default=str(HERE / "manifest_1500.json"))
+    parser.add_argument("--manifest-2000", default=str(HERE / "manifest_2000.json"))
     parser.add_argument("--output", default=str(OUTPUT))
     args = parser.parse_args()
 
@@ -45,22 +46,25 @@ def main() -> None:
     y_span = np.vstack((old_y_span[:3], new_y_span))
     floor = np.concatenate((old_floor[:3], new_floor))
 
-    # 1500 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
-    manifest_1500 = Path(args.manifest_1500)
-    if manifest_1500.exists():
-        manifest = json.loads(manifest_1500.read_text(encoding="utf-8"))
-        runs_1500 = [r for r in manifest.get("runs", [])
-                     if r.get("ok") and r.get("vpp_mv") == 1500
-                     and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))]
-        if runs_1500:
-            best_1500 = min(runs_1500, key=lambda r: r["metrics"]["floor_urad"])
-            near_1500 = [r for r in runs_1500
-                         if r["metrics"]["floor_urad"] <= best_1500["metrics"]["floor_urad"] * 1.05]
-            amplitude = np.append(amplitude, 1500.0)
-            y_opt = np.append(y_opt, float(best_1500["y_mv"]))
-            floor = np.append(floor, float(best_1500["metrics"]["floor_urad"]))
-            y_span = np.vstack((y_span, [min(r["y_mv"] for r in near_1500),
-                                         max(r["y_mv"] for r in near_1500)]))
+    # 1500/2000 mVpp 验证点存在时并入图中；近最优区取底噪不高于最低值 5% 的测点。
+    for vpp, manifest_path in ((1500, Path(args.manifest_1500)),
+                               (2000, Path(args.manifest_2000))):
+        if not manifest_path.exists():
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        runs = [r for r in manifest.get("runs", [])
+                if r.get("ok") and r.get("vpp_mv") == vpp
+                and isinstance((r.get("metrics") or {}).get("floor_urad"), (int, float))]
+        if not runs:
+            continue
+        best = min(runs, key=lambda r: r["metrics"]["floor_urad"])
+        near = [r for r in runs
+                if r["metrics"]["floor_urad"] <= best["metrics"]["floor_urad"] * 1.05]
+        amplitude = np.append(amplitude, float(vpp))
+        y_opt = np.append(y_opt, float(best["y_mv"]))
+        floor = np.append(floor, float(best["metrics"]["floor_urad"]))
+        y_span = np.vstack((y_span, [min(r["y_mv"] for r in near),
+                                     max(r["y_mv"] for r in near)]))
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.2), constrained_layout=True)
     ax = axes[0]
