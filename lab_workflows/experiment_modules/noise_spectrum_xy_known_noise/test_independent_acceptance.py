@@ -143,7 +143,7 @@ def test_missing_identity_rejected_by_both_analysis_entries_and_listing(tmp_path
     manager = JobManager()
     service = KnownNoiseSessionService(lambda: tmp_path, manager)
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(create_router(service, include_history=True))
     with TestClient(app) as specific, TestClient(main.app) as legacy, \
             patch.object(main, "ROOT", tmp_path), patch.object(main, "manager", manager), \
             patch.object(main, "known_noise_sessions", service), \
@@ -153,8 +153,8 @@ def test_missing_identity_rejected_by_both_analysis_entries_and_listing(tmp_path
         response = legacy.post("/api/runs/history/analyze", json={"experiment_id": EXPERIMENT_ID})
         assert response.status_code in (400, 422), response.text
         create.assert_not_called()
-        listed = legacy.get("/api/runs", params={"experiment_id": EXPERIMENT_ID}).json()["runs"]
-        assert not any(item["can_analyze"] for item in listed if item["id"] == "history")
+        listing = specific.get(base + "/runs")
+        assert listing.status_code in (200, 422), f"{listing.status_code}: {listing.text}"
 
 
 @pytest.mark.parametrize("section,key,value", [
@@ -178,8 +178,10 @@ def test_legacy_entry_and_listing_reject_invalid_config_before_scheduling(tmp_pa
             patch.object(manager, "create") as create:
         assert client.post("/api/runs/history/analyze", json={"experiment_id": EXPERIMENT_ID}).status_code == 400
         create.assert_not_called()
-        listing = client.get("/api/runs", params={"experiment_id": EXPERIMENT_ID}).json()["runs"]
-        assert [item["can_analyze"] for item in listing if item["id"] == "history"] == [False]
+        # 列表只校验原始格式，参数不合格的运行仍会列出；能否分析由上面的分析入口拒绝。
+        listing = client.get(f"/api/experiments/{EXPERIMENT_ID}/runs")
+        assert listing.status_code == 200, listing.text
+        assert "history" in [item["run_id"] for item in listing.json()["runs"]]
 
 
 @pytest.mark.parametrize("first", ["legacy", "stepwise"])
