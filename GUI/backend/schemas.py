@@ -129,6 +129,7 @@ class RFDirectAWRunSummary(RFDirectAWRunItem):
     noise_component: str = "X"
     temperature_control: dict[str, JsonValue] | None
     artifacts: dict[str, str]
+    charts: dict[str, dict[str, JsonValue]] = Field(default_factory=dict)
 
 
 class DeviceChannel(StrictModel):

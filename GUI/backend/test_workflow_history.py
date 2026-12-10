@@ -402,3 +402,92 @@ def test_recomputed_artifact_changes_url_and_returns_current_content(history_cli
     current = client.get(endpoint).json()["artifacts"]["results/analysis.json"]
     assert current != previous
     assert client.get(current).json() == {"gain": 2}
+
+# 旧路由实验的摘要端点直接注册在 main.py，图表字段与导出路由不在 workflow_history 通用实现内。
+LEGACY_CHART_EXPERIMENTS = (
+    ("bell-bloom-z-field-calibration", "Bell_Bloom_Z_Field_Calibration"),
+    ("static-sensitivity", "Static_Magnetic_Field_Sensitivity"),
+    ("mx-y-optimal-control-rf-frequency-response", "Mx_Y_Optimal_Control_RF_Frequency_Response"),
+    ("noise-spectrum-xy", "Noise_Spectrum_XY_Ctrl"),
+    ("noise-spectrum-xy-known-noise", "Noise_Spectrum_XY_Ctrl_Known_Noise"),
+    ("noise-spectrum-xy-uncontrolled-probe-am", "Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM"),
+    ("rf-sensitivity-aw", "RF_Field_Sensitivity_AW"),
+    ("rf-sensitivity-aw-known-noise", "RF_Field_Sensitivity_AW_Known_Noise"),
+)
+
+
+def legacy_run_config(experiment_id):
+    """旧路由实验摘要端点各自要求的最小合法运行配置。"""
+    if experiment_id == "bell-bloom-z-field-calibration":
+        return {"experiment_id": experiment_id, "started_at": "1014_120000_charts", "run_tag": "旧路由",
+                "completion_status": "completed", "parameters": {"RUN_TAG": "旧路由"}}
+    if experiment_id == "mx-y-optimal-control-rf-frequency-response":
+        return {"experiment_id": experiment_id, "parameters": {}, "raw_format_version": 1}
+    if experiment_id.startswith("noise-spectrum-xy") or experiment_id == "static-sensitivity":
+        return {"experiment_id": experiment_id, "parameters": {"RUN_TAG": "旧路由"}}
+    # RF 灵敏度新格式资格与真实采集记录一致；known_noise 使用自己的采集方式标识。
+    method = "direct_aw_known_noise" if experiment_id.endswith("known-noise") else "direct_aw_x"
+    return {
+        "experiment_id": experiment_id, "schema_version": 2, "execution_mode": "typed_workflow",
+        "acquisition_method": method, "parameters": {"RUN_TAG": "旧路由"},
+        "completion_status": "completed", "phase_calibration_status": "completed",
+        "xy_phase_calibration": {"converged": True},
+    }
+
+
+@pytest.mark.parametrize(
+    "experiment_id, data_type",
+    LEGACY_CHART_EXPERIMENTS,
+    ids=[experiment_id for experiment_id, _ in LEGACY_CHART_EXPERIMENTS],
+)
+def test_legacy_route_summary_reads_charts_and_exports_static_files(
+    tmp_path, monkeypatch, experiment_id, data_type,
+):
+    from . import main
+
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    run = tmp_path / "data" / data_type / "1014_120000_charts"
+    run.mkdir(parents=True)
+    (run / "experiment_config.yaml").write_text(
+        yaml.safe_dump(legacy_run_config(experiment_id), allow_unicode=True), encoding="utf-8")
+    client = TestClient(main.app)
+    try:
+        prefix = f"/api/experiments/{experiment_id}"
+        empty = client.get(f"{prefix}/runs/{run.name}/summary")
+        assert empty.status_code == 200, empty.text
+        assert empty.json()["charts"] == {}
+
+        save_chart(run, "response")
+        save_chart(run, "preview")
+        (run / "results" / "response.png").write_bytes(b"png-result")
+        (run / "results" / "response.pdf").write_bytes(b"pdf-result")
+        summary = client.get(f"{prefix}/runs/{run.name}/summary")
+        assert summary.status_code == 200, summary.text
+        charts = summary.json()["charts"]
+        assert charts["response"] == {
+            "chart_id": "response",
+            "title": "response 标题",
+            "option": {"xAxis": {"type": "category", "data": ["A", "B"]},
+                       "series": [{"type": "line", "data": [1, 2]}]},
+            "static_name": "response.png",
+            "has_png": True,
+            "has_pdf": True,
+        }
+        assert charts["preview"]["has_png"] is False and charts["preview"]["has_pdf"] is False
+
+        png = client.get(f"{prefix}/runs/{run.name}/charts/response/export?format=png")
+        assert png.status_code == 200, png.text
+        assert png.content == b"png-result"
+        assert png.headers["content-type"].startswith("image/png")
+        pdf = client.get(f"{prefix}/runs/{run.name}/charts/response/export?format=pdf")
+        assert pdf.status_code == 200, pdf.text
+        assert pdf.content == b"pdf-result"
+
+        # 缺静态图、无交互描述文件、非法 chart_id 与不存在的运行都返回 404。
+        assert client.get(f"{prefix}/runs/{run.name}/charts/preview/export?format=png").status_code == 404
+        assert client.get(f"{prefix}/runs/{run.name}/charts/missing/export?format=png").status_code == 404
+        assert client.get(f"{prefix}/runs/{run.name}/charts/bad.id/export?format=png").status_code == 404
+        assert client.get(f"{prefix}/runs/missing/charts/response/export?format=png").status_code == 404
+        assert client.get(f"{prefix}/runs/{run.name}/charts/response/export").status_code == 422
+    finally:
+        client.close()

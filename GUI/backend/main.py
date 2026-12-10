@@ -148,6 +148,7 @@ from .jobs import (
 )
 from .server_runtime import await_shutdown
 from .file_responses import artifact_response
+from .workflow_history import WorkflowChart, chart_export_file, load_run_charts
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
 from .noise_spectrum_xy import XYSessionService, create_router as xy_router
 from .updates import UpdatesService, create_router as updates_router
@@ -469,6 +470,7 @@ class MxYOptimalControlFrequencyRunSummary(BaseModel):
     optimal_response_metadata: dict[str, Any] = Field(default_factory=dict)
     constant_response_metadata: dict[str, Any] = Field(default_factory=dict)
     artifacts: dict[str, str] = Field(default_factory=dict)
+    charts: dict[str, WorkflowChart] = Field(default_factory=dict)
 
 
 class StaticSensitivityRunSummary(BaseModel):
@@ -481,6 +483,7 @@ class StaticSensitivityRunSummary(BaseModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
     analysis: dict[str, Any] = Field(default_factory=dict)
     artifacts: dict[str, str] = Field(default_factory=dict)
+    charts: dict[str, WorkflowChart] = Field(default_factory=dict)
 
 
 class ParameterLayoutBody(BaseModel):
@@ -1727,6 +1730,12 @@ def _read_yaml(path: Path) -> dict[str, Any] | None:
     return loaded if isinstance(loaded, dict) else None
 
 
+def _chart_export(experiment_id: str, run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    """旧路由实验的交互图静态导出；与 workflow_history.add_history_routes 同一契约。"""
+    run_dir = _run_dir(experiment_id, run_id)
+    return artifact_response(chart_export_file(run_dir, chart_id, format))
+
+
 @app.get(
     f"/api/experiments/{MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID}/runs/{{run_id}}/summary",
     response_model=MxYOptimalControlFrequencyRunSummary,
@@ -1737,6 +1746,11 @@ def mx_y_optimal_control_frequency_run_summary(run_id: str):
         MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID,
         run_id,
     )
+
+
+@app.get(f"/api/experiments/{MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def mx_y_optimal_control_frequency_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID, run_id, chart_id, format)
 
 
 def _build_mx_y_optimal_control_frequency_summary(
@@ -1781,6 +1795,7 @@ def _build_mx_y_optimal_control_frequency_summary(
         optimal_response_metadata=optimal if isinstance(optimal, dict) else {},
         constant_response_metadata=constant if isinstance(constant, dict) else {},
         artifacts=artifacts,
+        charts=load_run_charts(run_dir),
     )
 
 
@@ -1866,6 +1881,7 @@ def _build_static_sensitivity_summary(run_id: str) -> StaticSensitivityRunSummar
         parameters=parameters if isinstance(parameters, dict) else {},
         analysis=analysis,
         artifacts=artifacts,
+        charts=load_run_charts(run_dir),
     )
 
 
@@ -1880,6 +1896,11 @@ def static_sensitivity_runs(limit: int = 50, offset: int = 0):
 )
 def static_sensitivity_run_summary(run_id: str):
     return _build_static_sensitivity_summary(run_id)
+
+
+@app.get(f"/api/experiments/{STATIC_SENSITIVITY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def static_sensitivity_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(STATIC_SENSITIVITY_ID, run_id, chart_id, format)
 
 
 NOISE_SPECTRUM_XY_ID = "noise-spectrum-xy"
@@ -1903,6 +1924,11 @@ def noise_spectrum_xy_runs(limit: int = 50, offset: int = 0):
     items.sort(key=lambda item: item["run_id"], reverse=True)
     limit, offset = max(1, min(limit, 200)), max(0, offset)
     return {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+
+
+@app.get(f"/api/experiments/{NOISE_SPECTRUM_XY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def noise_spectrum_xy_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(NOISE_SPECTRUM_XY_ID, run_id, chart_id, format)
 
 
 @app.get(f"/api/experiments/{NOISE_SPECTRUM_XY_ID}/runs/{{run_id}}/summary")
@@ -1942,6 +1968,7 @@ def noise_spectrum_xy_summary(run_id: str):
         "analysis_quality": quality,
         "parameters": parameters,
         "artifacts": artifacts,
+        "charts": load_run_charts(directory),
     }
 
 
@@ -1988,6 +2015,16 @@ def noise_spectrum_xy_probe_am_summary(run_id: str):
     return _noise_spectrum_injection_summary(NOISE_SPECTRUM_XY_PROBE_AM_ID, run_id)
 
 
+@app.get(f"/api/experiments/{NOISE_SPECTRUM_XY_KNOWN_NOISE_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def noise_spectrum_xy_known_noise_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, run_id, chart_id, format)
+
+
+@app.get(f"/api/experiments/{NOISE_SPECTRUM_XY_PROBE_AM_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def noise_spectrum_xy_probe_am_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(NOISE_SPECTRUM_XY_PROBE_AM_ID, run_id, chart_id, format)
+
+
 def _noise_spectrum_injection_summary(experiment_id: str, run_id: str):
     directory = _run_dir(experiment_id, run_id)
     config = _read_yaml(directory / "experiment_config.yaml")
@@ -2024,6 +2061,7 @@ def _noise_spectrum_injection_summary(experiment_id: str, run_id: str):
         "analysis_quality": quality,
         "parameters": parameters,
         "artifacts": artifacts,
+        "charts": load_run_charts(directory),
     }
 
 
@@ -2042,6 +2080,11 @@ def bell_bloom_z_runs(limit: int = 50, offset: int = 0):
     items.sort(key=lambda item: item["timestamp"], reverse=True)
     limit, offset = max(1, min(limit, 200)), max(0, offset)
     return {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+
+
+@app.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def bell_bloom_z_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(BELL_BLOOM_Z_ID, run_id, chart_id, format)
 
 
 @app.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/summary")
@@ -2065,6 +2108,7 @@ def bell_bloom_z_summary(run_id: str):
         "safety_shutdown": config.get("safety_shutdown", {}), "analysis": analysis,
         "artifacts": {path.name: f"/api/runs/{BELL_BLOOM_Z_ID}/{run_id}/artifacts/{path.name}?v={path.stat().st_mtime_ns}"
                       for path in (directory / "results").glob("*") if path.is_file()},
+        "charts": load_run_charts(directory),
     }
 
 
@@ -2184,6 +2228,11 @@ def rf_direct_aw_summary(run_id: str):
     return _rf_aw_summary(RF_DIRECT_AW_ID, run_id)
 
 
+@app.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def rf_direct_aw_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(RF_DIRECT_AW_ID, run_id, chart_id, format)
+
+
 def _rf_aw_summary(experiment_id, run_id):
     identity = RF_RUN_FORMATS[experiment_id]
     _validate_run_identifier(run_id)
@@ -2234,6 +2283,7 @@ def _rf_aw_summary(experiment_id, run_id):
         "response_component": identity.RESPONSE_COMPONENT, "noise_component": "X",
         "temperature_control": config.get("temperature_control"),
         "artifacts": artifacts,
+        "charts": load_run_charts(directory),
     }
 
 
@@ -2330,6 +2380,11 @@ def rf_known_noise_runs(limit: int = 50, offset: int = 0):
 @app.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/summary", response_model=RFDirectAWRunSummary)
 def rf_known_noise_summary(run_id: str):
     return _rf_aw_summary(rf_known_noise_format.EXPERIMENT_ID, run_id)
+
+
+@app.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/charts/{chart_id}/export")
+def rf_known_noise_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    return _chart_export(rf_known_noise_format.EXPERIMENT_ID, run_id, chart_id, format)
 
 
 FRONTEND = ROOT / "GUI" / "frontend" / "dist"
