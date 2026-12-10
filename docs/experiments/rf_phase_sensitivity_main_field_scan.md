@@ -101,7 +101,9 @@ data/rf_phase_sensitivity_main_field_scan/<MMDD_HHMMSS>_<RUN_TAG>/
 
 - `results/phase_sensitivity_main_field_scan_summary.json`：扫描轴、逐点结果、最优点、底噪口径与告警；
 - `results/point_noise_floor.csv`：逐点电流、底噪、标准误、K₀ 与原因；
-- `results/main_field_noise_floor.png`：底噪（含标准误）与 K₀ 随主磁场电流的变化，图中文字用英文。
+- `results/main_field_noise_floor.png`：底噪（含标准误）与 K₀ 随主磁场电流的变化，图中文字用英文；同图成对写 `.pdf` 并写 `main_field_noise_floor.chart.json`（单面板双纵轴交互数据，`chart_id` 为去掉 `.png` 的文件名）供历史页交互查看。
+
+整轮 `results/` 只有上述三个汇总产物及其成对 `.pdf` 与交互数据。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 分析只读已结束（completed/failed/cancelled）的目录；正在写入的目录拒绝读取。采集进程内与离线分析调用同一套点级分析与底噪函数，因此同目录两次计算给出一致结果。
 

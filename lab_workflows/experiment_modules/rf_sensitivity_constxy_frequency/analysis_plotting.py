@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from ...plotting import new_figure, save_figure, set_plot_style
+from ...plotting import new_figure, save_figure_chart, set_plot_style
 from .analysis_algorithms import _windowed_fft_full
 
 def render(responses, fits, config, params, point_data, results_dir):
@@ -103,7 +103,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax1.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig1, results_dir / "frequency_response.png", close=False)
+        save_figure_chart(fig1, results_dir / "frequency_response.png",
+                          title="ConstXY RF field frequency response (direct FFT)")
         print(f"图已保存: {results_dir / 'frequency_response.png'}")
         plt.close("all")
     else:
@@ -221,7 +222,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2, results_dir / "frequency_response_comparison.png", close=False)
+        save_figure_chart(fig2, results_dir / "frequency_response_comparison.png",
+                          title="ConstXY frequency response comparison: FFT, lock-in and hardware demod")
         print(f"图已保存: {results_dir / 'frequency_response_comparison.png'}")
         plt.close("all")
     else:
@@ -249,7 +251,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2b.legend(fontsize=8, loc="best")
         ax2b.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2b, results_dir / "frequency_response_absolute.png", close=False)
+        save_figure_chart(fig2b, results_dir / "frequency_response_absolute.png",
+                          title="ConstXY frequency response absolute amplitude")
         print(f"图已保存: {results_dir / 'frequency_response_absolute.png'}")
         plt.close("all")
     else:
@@ -364,7 +367,8 @@ def render(responses, fits, config, params, point_data, results_dir):
             ax_res.set_xlabel("Frequency (Hz)")
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig_lf, results_dir / "frequency_response_fits.png", close=False)
+        save_figure_chart(fig_lf, results_dir / "frequency_response_fits.png",
+                          title="ConstXY frequency response fits and residuals", interactive=False)
         print(f"图已保存: {results_dir / 'frequency_response_fits.png'}")
         plt.close("all")
     else:
@@ -386,7 +390,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2c.legend(fontsize=8, loc="best")
         ax2c.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2c, results_dir / "fft_vs_offline_lockin_ratio.png", close=False)
+        save_figure_chart(fig2c, results_dir / "fft_vs_offline_lockin_ratio.png",
+                          title="ConstXY FFT versus offline lock-in amplitude ratio")
         print(f"图已保存: {results_dir / 'fft_vs_offline_lockin_ratio.png'}")
         plt.close("all")
     else:
@@ -408,7 +413,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2d.legend(fontsize=8, loc="best")
         ax2d.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2d, results_dir / "hardware_vs_offline_lockin_ratio.png", close=False)
+        save_figure_chart(fig2d, results_dir / "hardware_vs_offline_lockin_ratio.png",
+                          title="ConstXY hardware demod versus offline lock-in amplitude ratio")
         print(f"图已保存: {results_dir / 'hardware_vs_offline_lockin_ratio.png'}")
         plt.close("all")
     else:
@@ -441,7 +447,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2e2.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2e, results_dir / "offline_lockin_phase.png", close=False)
+        save_figure_chart(fig2e, results_dir / "offline_lockin_phase.png",
+                          title="ConstXY offline lock-in magnitude and phase")
         print(f"图已保存: {results_dir / 'offline_lockin_phase.png'}")
         plt.close("all")
     else:
@@ -460,7 +467,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2f.legend(fontsize=8, loc="best")
         ax2f.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2f, results_dir / "hardware_vector_vs_scalar.png", close=False)
+        save_figure_chart(fig2f, results_dir / "hardware_vector_vs_scalar.png",
+                          title="ConstXY hardware demod vector mean versus scalar mean")
         print(f"图已保存: {results_dir / 'hardware_vector_vs_scalar.png'}")
         plt.close("all")
     else:
@@ -484,7 +492,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2g.legend(fontsize=8, loc="best")
         ax2g.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2g, results_dir / "hardware_scalar_over_vector_ratio.png", close=False)
+        save_figure_chart(fig2g, results_dir / "hardware_scalar_over_vector_ratio.png",
+                          title="ConstXY hardware demod scalar over vector ratio")
         print(f"图已保存: {results_dir / 'hardware_scalar_over_vector_ratio.png'}")
         plt.close("all")
     else:
@@ -501,7 +510,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax2h.legend(fontsize=8, loc="best")
         ax2h.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2h, results_dir / "hardware_phase_vector.png", close=False)
+        save_figure_chart(fig2h, results_dir / "hardware_phase_vector.png",
+                          title="ConstXY hardware demod vector phase")
         print(f"图已保存: {results_dir / 'hardware_phase_vector.png'}")
         plt.close("all")
     else:
@@ -529,7 +539,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         ax3.legend(fontsize=8, loc="best")
         ax3.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig3, results_dir / "daq_picked_frequency_error.png", close=False)
+        save_figure_chart(fig3, results_dir / "daq_picked_frequency_error.png",
+                          title="ConstXY picked frequency error diagnostic")
         print(f"图已保存: {results_dir / 'daq_picked_frequency_error.png'}")
         plt.close("all")
     else:
@@ -586,7 +597,8 @@ def render(responses, fits, config, params, point_data, results_dir):
         axes[-1].set_xlabel("Frequency (Hz)")
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig4, results_dir / "response_spectrum_examples.png", close=False)
+        save_figure_chart(fig4, results_dir / "response_spectrum_examples.png",
+                          title="ConstXY response spectra at example drive frequencies", interactive=False)
         print(f"图已保存: {results_dir / 'response_spectrum_examples.png'}")
         plt.close("all")
     else:

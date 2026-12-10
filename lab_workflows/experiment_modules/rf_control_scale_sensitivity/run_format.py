@@ -9,6 +9,8 @@ RESPONSE_COMPONENT = "X"
 RAW_FORMAT_VERSION = 2
 PHASE_CALIBRATION_SCOPE = "per_control_scale"
 POINT_CALIBRATION_STAGES = ("A08", "A09", "A10", "A11", "A12")
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 
 
 def calibration_scope(config):

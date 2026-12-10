@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from ...experiment_runtime import check_cancelled
-from ...plotting import plot_style_context, new_figure, save_figure
+from ...plotting import plot_style_context, new_figure, save_figure_chart
 from . import analysis_steps as shared, run_format
 from .control_phase import load_phase_scan, plot_phase_responses, control_legend
 
@@ -80,8 +80,13 @@ def noise_psd(directory, config, nperseg, *, identity=run_format):
     return results
 
 
+def _save_full_analysis(figure, path):
+    """两面板响应/灵敏度对比图：成对写 PNG/PDF 并输出同名交互数据。"""
+    save_figure_chart(figure, path, title="RF response and sensitivity comparison")
+
+
 def sensitivity_and_plots(directory, config, nperseg, *, identity=run_format, save_plot=None):
-    save_plot = save_plot or save_figure
+    save_plot = save_plot or _save_full_analysis
     analyses, curves, arrays, scans = {}, {}, {}, {}
     inputs = list(control_inputs(directory, config, identity=identity))
     for index, (version, child, child_config) in enumerate(inputs, 1):

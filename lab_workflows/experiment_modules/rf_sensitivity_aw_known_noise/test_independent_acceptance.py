@@ -152,6 +152,13 @@ def test_complete_and_separate_analysis_match_independent_formulas(tmp_path):
         assert_independent_science(directory, 256)
         for name in ("full_analysis.png", "full_analysis.pdf", "z_phase_response_comparison.png", "z_phase_response_comparison.pdf"):
             assert (directory / "results" / name).stat().st_size > 1000
+        # 两面板 full_analysis 同时写历史交互数据；三面板相位对比图只保留 PNG/PDF。
+        chart_path = directory / "results/full_analysis.chart.json"
+        assert chart_path.stat().st_size <= 2 * 1024 * 1024
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == "full_analysis"
+        assert chart["static_name"] == "full_analysis.png" and chart["option"]["series"]
+        assert not (directory / "results/z_phase_response_comparison.chart.json").exists()
     with np.load(full / "results/sensitivity.npz") as first, np.load(staged / "results/sensitivity.npz") as second:
         assert first.files == second.files
         for key in first.files:

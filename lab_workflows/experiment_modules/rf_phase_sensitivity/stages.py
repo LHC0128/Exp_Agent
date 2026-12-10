@@ -51,8 +51,7 @@ ACQUISITION = (
 ANALYSIS = (
     Stage("B01", "相位频响与输入等效噪声分析", "独立分析", (), (),
           artifacts=(run_format.SUMMARY, run_format.TRANSFER_TABLE, run_format.NOISE_TABLE,
-                     run_format.RESPONSE_PLOT, run_format.LOCAL_PLOT,
-                     run_format.TRANSFER_PLOT, run_format.NOISE_PLOT),
+                     *run_format.RESULT_FILES),
           quality_gates=("绘制 A03 含放大插图相图与理论式 (2.2.2) 波形、A04 左相图右理论色散响应；"
                          "A05 零频 √Lorentzian 拟合与 H₀ 归一化频响和 A06 折算相位灵敏度（µrad/√Hz，含全频段 √Lorentzian 回补）"
                          "合并为一张双纵轴图（左轴相位灵敏度、右轴 |H|/H₀），另出一张相位灵敏度单面板图，两图 x 轴均为 log 1–1000 Hz；"

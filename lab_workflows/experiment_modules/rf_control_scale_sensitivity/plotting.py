@@ -4,7 +4,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
-from ...plotting import plot_style_context, save_figure
+from ...plotting import plot_style_context, save_figure_chart
 
 FULL_ANALYSIS_PANELS = (
     ("slope_V_per_nT", "Absolute dispersive slope (V/nT)"),
@@ -12,6 +12,13 @@ FULL_ANALYSIS_PANELS = (
     ("center_Hz", "Lorentzian center frequency (Hz)"),
     ("sensitivity_fT_per_sqrtHz", "Slope-referred sensitivity (fT/√Hz)"),
 )
+
+
+def _save_plot(figure, path, *, title, interactive=True):
+    """交互数据只在图中有可导出数据轴时写；全空诊断图只保留 PNG/PDF。"""
+    axes = [ax for ax in figure.axes if ax.get_visible() and ax.has_data()
+            and getattr(ax, "_colorbar", None) is None]
+    save_figure_chart(figure, path, title=title, interactive=interactive and bool(axes))
 
 
 def waveform_font_family():
@@ -37,9 +44,9 @@ def plot_results(directory, rows, spectra, *, comparison_band_hz=None):
         if comparison_band_hz is not None:
             low, high = comparison_band_hz
             axes[1, 1].set_title(f"Median over {low:g}-{high:g} Hz")
-        for suffix in ("png", "pdf"):
-            save_figure(figure, directory / "results" / f"full_analysis.{suffix}")
-        plt.close(figure)
+        # 2×2 的四面板比较图超过交互模板两个面板上限，只写 PNG/PDF。
+        _save_plot(figure, directory / "results" / "full_analysis.png",
+                   title="Scale comparison: slope, linewidth, center and sensitivity", interactive=False)
         with np.load(directory / "results/fit_source_data.npz", allow_pickle=False) as source:
             for stem, xkey, ykey, fit_xkey, fit_ykey, xlabel, ylabel in (
                 ("response_curves", "_field_nT", "_x_V", "_fit_field_nT", "_fit_x_V", "RF field (nT)", "RF quadrature X (V)"),
@@ -55,9 +62,9 @@ def plot_results(directory, rows, spectra, *, comparison_band_hz=None):
                                   color=line.get_color(), lw=0.9)
                 axis.set(xlabel=xlabel, ylabel=ylabel)
                 axis.legend(prop={"family": legend_family, "size": 6}, ncol=3)
-                for suffix in ("png", "pdf"):
-                    save_figure(figure, directory / "results" / f"{stem}.{suffix}")
-                plt.close(figure)
+                titles = {"response_curves": "Per-scale RF response curves and fits",
+                          "frequency_curves": "Per-scale RF frequency response and fits"}
+                _save_plot(figure, directory / "results" / f"{stem}.png", title=titles[stem])
         figure, axis = plt.subplots(figsize=(7.0, 4.0), layout="constrained")
         for row in rows:
             key = row["key"]
@@ -72,6 +79,5 @@ def plot_results(directory, rows, spectra, *, comparison_band_hz=None):
             axis.legend(prop={"family": legend_family, "size": 6}, ncol=3)
         else:
             axis.text(0.5, 0.5, "Noise acquisition disabled", transform=axis.transAxes, ha="center")
-        for suffix in ("png", "pdf"):
-            save_figure(figure, directory / "results" / f"sensitivity_spectra.{suffix}")
-        plt.close(figure)
+        _save_plot(figure, directory / "results" / "sensitivity_spectra.png",
+                   title="Per-scale slope-referred sensitivity spectra")

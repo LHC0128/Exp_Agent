@@ -748,7 +748,8 @@
         "artifacts": [
           "phase_sensitivity_main_field_scan_summary.json",
           "point_noise_floor.csv",
-          "main_field_noise_floor.png"
+          "main_field_noise_floor.png",
+          "main_field_noise_floor.pdf"
         ],
         "display_parameters": [],
         "quality_gates": [

@@ -158,7 +158,7 @@ data/RF_Control_Scale_Sensitivity/<timestamp>_<tag>/
       experiment_config.yaml   # 本点校相倍率、五步执行状态、扫描／手动相位来源
       raw/                     # 初始/最终 XY 波形、扫描模式的 z_phase_scan.npz、响应/噪声/R 扫频时序
       results/                 # 本点 RF 校相诊断图
-  results/                     # 聚合 CSV/JSON/YAML/NPZ、PNG/PDF
+  results/                     # 聚合 CSV/JSON/YAML/NPZ、PNG/PDF 与交互数据
 ```
 
 参数 schema 为 **2**，原始格式仍为 **v2**，写入 `phase_calibration_scope=per_control_scale`；响应、噪声和带宽数组格式不变。范围参数与实际 `CONTROL_SCALES` 同时写入新运行快照；每点清单、配置及分析指标记录 `control_scale_factor`（控制补偿倍率）和 `effective_control_scale`（扫描 × 补偿），`control_scale` / `scale` 继续表示扫描倍率。旧快照缺少补偿字段时按 1 读取，不改写历史文件。续测比较实际扫描列表、所选控制的有效补偿及其他采集参数；只改变范围表示法不改变点列、或补充显式补偿 1，不视为测量条件变化，改变有效补偿则拒绝复用旧点。
@@ -173,6 +173,7 @@ data/RF_Control_Scale_Sensitivity/<timestamp>_<tag>/
 显式重新分析才归档失效结果，不改原始数据。
 分析版本为 `rf-control-scale-v6-scale-range-factors`；摘要、指标表和 GUI 区分历史 v1 标称校相、v2 逐点 RF 扫描及 v2 共用手动 RF 相位。
 不把旧 v1 数据描述为逐点重新校相，也不把手动模式描述为完成了 RF 相位扫描。
+B04 的 `response_curves`、`frequency_curves`、`sensitivity_spectra` 三张单面板图成对写 PNG/PDF，并写 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页交互查看；2×2 四面板 `full_analysis` 超过交互模板两个面板上限，只保留 PNG/PDF。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 ```powershell
 .\agent_exp_env\Scripts\python.exe experiments/RF_Control_Scale_Sensitivity.py

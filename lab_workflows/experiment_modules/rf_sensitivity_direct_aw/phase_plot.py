@@ -17,7 +17,7 @@ from ...plotting import (
     COLOR_TRAD,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -90,5 +90,6 @@ def plot_z_phase_scan(raw_dir: Path, results_dir: Path, payload: dict[str, Any])
         ax_pair.set_xlim(0.0, 360.0)
 
     filename = "z_phase_scan.png"
-    save_figure(fig, Path(results_dir) / filename)
+    save_figure_chart(fig, Path(results_dir) / filename,
+                      title="Z RF phase scan: demodulator responses and quadrature fit")
     return filename

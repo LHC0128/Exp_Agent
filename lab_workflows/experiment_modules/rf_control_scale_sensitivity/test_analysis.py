@@ -262,12 +262,12 @@ def test_complete_analysis_uses_each_scale_and_preserves_raw(tmp_path, monkeypat
     path = synthetic_run(tmp_path / "run", control_name="常数控制")
     raw = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in path.rglob("*.npz")}
     observed = {}
-    real_save = plotting.save_figure
+    real_save = plotting.save_figure_chart
     def capture(figure, file, **kwargs):
         if Path(file).name == "full_analysis.png":
             observed["figure"] = figure
         return real_save(figure, file, **kwargs)
-    monkeypatch.setattr(plotting, "save_figure", capture)
+    monkeypatch.setattr(plotting, "save_figure_chart", capture)
     with warnings.catch_warnings():
         warnings.filterwarnings("error", message="Glyph .* missing")
         result = analyze(path)
@@ -309,6 +309,25 @@ def test_complete_analysis_uses_each_scale_and_preserves_raw(tmp_path, monkeypat
     previous["fingerprint"]["analysis_version"] = "rf-control-scale-v1"
     (path / "analysis_state.json").write_text(json.dumps(previous), encoding="utf-8")
     assert AnalysisWorkflow(path).states["B01"]["status"] == "stale"
+
+
+def test_scale_analysis_writes_png_pdf_and_chart_sidecars(tmp_path):
+    """B04 的单面板结果图成对写 PNG/PDF 与 <stem>.chart.json；2×2 比较图只写静态图。"""
+    path = synthetic_run(tmp_path / "run")
+    analyze(path)
+    results = path / "results"
+    for name in stages.RESULT_PLOTS:
+        assert (results / name).stat().st_size > 0, name
+        assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
+    # 2×2 比较图超过交互模板两个面板上限，只保留 PNG/PDF。
+    assert not (results / ("full_analysis" + run_format.CHART_SUFFIX)).exists()
+    for name in stages.INTERACTIVE_PLOTS:
+        stem = name.removesuffix(".png")
+        chart_path = results / (stem + run_format.CHART_SUFFIX)
+        assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == stem
+        assert chart["static_name"] == name and chart["title"] and chart["option"]["series"]
 
 
 def test_median_is_not_globally_masked_by_linewidth_or_one_noisy_bin(tmp_path, monkeypatch):

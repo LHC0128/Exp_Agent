@@ -49,11 +49,11 @@ def test_phase_comparison_uses_version_names_and_all_recorded_components(tmp_pat
     config, _ = phase_run(tmp_path)
     scan = phase_plot.load_phase_scan(tmp_path, config)
     saved = []
-    original = phase_plot.save_figure
-    def capture(figure, path):
+    original = phase_plot.shared.save_figure_chart
+    def capture(figure, path, *, title, interactive=True):
         saved.append(figure)
-        return original(figure, path)
-    monkeypatch.setattr(phase_plot, "save_figure", capture)
+        return original(figure, path, title=title, interactive=interactive)
+    monkeypatch.setattr(phase_plot.shared, "save_figure_chart", capture)
     versions = ("常数控制", "默认最优控制")
     scans = dict.fromkeys(versions, scan)
     labels = ["Control 1", "Control 2"]

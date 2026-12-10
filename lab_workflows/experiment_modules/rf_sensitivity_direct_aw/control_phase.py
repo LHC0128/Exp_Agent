@@ -2,7 +2,7 @@
 from pathlib import Path
 import numpy as np
 from ...experiment_runtime import check_cancelled
-from ...plotting import plot_style_context, new_figure, save_figure, style_legend
+from ...plotting import plot_style_context, new_figure, save_figure_chart, style_legend
 from .run_format import manual_rf_phase
 
 
@@ -43,8 +43,13 @@ def load_phase_scan(directory, config):
     return {key: values[order] for key, values in arrays.items()}
 
 
+def _save_phase_comparison(figure, path):
+    """X/Y/R 三面板相位响应图超过交互模板两个面板上限，只保存 PNG/PDF。"""
+    save_figure_chart(figure, path, title="Z RF phase response comparison", interactive=False)
+
+
 def plot_phase_responses(results, scans, *, save_plot=None):
-    save_plot = save_plot or save_figure
+    save_plot = save_plot or _save_phase_comparison
     with plot_style_context("paper"):
         figure, axes = new_figure(nrows=1, ncols=3, width_mm=177.8, height_mm=65)
         for index, (version, data) in enumerate(scans.items(), 1):

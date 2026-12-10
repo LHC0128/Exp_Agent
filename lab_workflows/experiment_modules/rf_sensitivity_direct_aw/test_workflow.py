@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
+import json
 import math
 
 import numpy as np
@@ -262,6 +263,9 @@ def test_complete_run_preserves_trigger_and_signed_phase(rig):
     assert config["rf_phase_calibration"]["points_completed"] == 18
     assert config["z_phase_scan_plot"] == "results/z_phase_scan.png"
     assert (directory / "results/z_phase_scan.png").is_file()
+    chart = json.loads((directory / "results/z_phase_scan.chart.json").read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "z_phase_scan"
+    assert chart["static_name"] == "z_phase_scan.png" and chart["option"]["series"]
     with np.load(directory / "raw/z_phase_scan.npz") as data:
         assert data["selected_phase_deg"] == pytest.approx(37.0)
         assert data["z_rf_amplitude_vpp"] == pytest.approx(rig.params.z_rf_amplitude_init)
