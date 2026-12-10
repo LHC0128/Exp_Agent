@@ -3,6 +3,8 @@
 from dataclasses import asdict
 from lab_workflows.workflow_stages import Stage, initial_states
 
+from .run_format import CHART_SUFFIX
+
 
 EXPERIMENT_ID = "static-sensitivity"
 FINISH_ID = "A13"
@@ -55,6 +57,7 @@ ANALYSIS = (
     Stage("B04", "灵敏度、量程比较与结果图", "独立离线分析", ("B02", "B03"), artifacts=(
         "gs200_current_range_sensitivity.npz", "gs200_current_range_summary.yaml",
         "full_analysiswithoutpump.png", "full_analysiswithoutpump.pdf",
+        "full_analysiswithoutpump" + CHART_SUFFIX,
         "analysis.yaml", "analysis.json", "run_summary.csv"),
           quality_gates=("色散拟合与 PSD 前置有效，各量程平坦段灵敏度均为有限值。",)),
 )

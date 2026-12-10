@@ -15,7 +15,7 @@ import yaml
 
 from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, runtime_run_dir
-from ...plotting import new_figure, save_figure, set_plot_style
+from ...plotting import new_figure, save_figure_chart, set_plot_style
 from lab_workflows.workflow_state import read_state, write_state
 from .models import DetectionChainFrequencyResponseParams
 from .run_format import load_frequency_response, validate_run_identity
@@ -303,7 +303,9 @@ class AnalysisWorkflow:
         ax.grid(True, alpha=0.3)
 
         fig.set_layout_engine("constrained")
-        save_figure(fig, self.results / "frequency_response.png", close=True)
+        # 2x2 四联图超出共享交互图模板（至多两个面板），只保存 PNG/PDF 作为唯一权威展示。
+        save_figure_chart(fig, self.results / "frequency_response.png",
+                          title="Detection chain frequency response", interactive=False)
         self.summary["plot"] = dict(figure="frequency_response.png", panels=[
             "normalized response", "absolute ASD", "baseband response", "relative change"])
         self.summary["status"] = "completed"

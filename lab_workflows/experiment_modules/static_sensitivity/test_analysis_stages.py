@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import yaml
-from . import analysis, analysis_steps
+from . import analysis, analysis_steps, run_format
 from .test_dc_scan import make_run
 from .stages import ANALYSIS, definition
 
@@ -50,10 +50,23 @@ def run_dir(tmp_path):
     return tmp_path
 
 
+def chart_payload(path):
+    """核对最终图交互数据的 v1 契约：同源 PNG 存在、chart_id 与静态图名一致、有曲线。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["chart_id"] == path.name.removesuffix(".chart.json")
+    assert payload["static_name"] == payload["chart_id"] + ".png"
+    assert (path.parent / payload["static_name"]).is_file()
+    assert payload["option"]["series"]
+    return payload
+
+
 def test_complete_and_staged_are_numerically_identical_and_get_is_read_only(run_dir):
     config_path=run_dir / "experiment_config.yaml"
     original=config_path.read_bytes()
     full=analysis.analyze(run_dir)
+    # 双面板结果图同时写同源交互数据，且作为 B04 必需产物登记。
+    chart_payload(run_dir / "results" / ("full_analysiswithoutpump" + run_format.CHART_SUFFIX))
     with np.load(run_dir / "results/gs200_current_range_sensitivity.npz") as data:
         expected={key:data[key] for key in data.files}
     ctx=analysis.AnalysisWorkflow(run_dir)

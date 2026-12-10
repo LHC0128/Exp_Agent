@@ -1,6 +1,7 @@
 """离线算法与分阶段分析：小数组与假仪器生成的真实运行目录。"""
 from __future__ import annotations
 
+import json
 import math
 
 import numpy as np
@@ -18,6 +19,17 @@ REGRESSION_CASES = {
         "tests": ["test_area_tolerance_override_only_reruns_b02", "test_step_metrics_first_order"],
     }},
 }
+
+
+def chart_payload(path):
+    """核对最终图交互数据的 v1 契约：同源 PNG 存在、chart_id 与静态图名一致、有曲线。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["chart_id"] == path.name.removesuffix(".chart.json")
+    assert payload["static_name"] == payload["chart_id"] + ".png"
+    assert (path.parent / payload["static_name"]).is_file()
+    assert payload["option"]["series"]
+    return payload
 
 
 def test_fit_sine_recovers_amplitude_and_phase():
@@ -100,6 +112,12 @@ def test_figures_are_exported_as_png_and_pdf(tmp_path, monkeypatch):
         for suffix in (".png", ".pdf"):
             assert (results / f"{name}{suffix}").is_file(), f"缺少 {name}{suffix}"
     assert not (results / "coil_drive.png").exists()
+    # 单面板幅频、相频图另有同源交互数据。
+    for stem in ("coil_drive_transfer", "coil_drive_phase"):
+        chart_payload(results / f"{stem}.chart.json")
+    # 脉冲图用色标表达脉宽、正弦时域图在本轮为 8 个面板，都超出交互模板表达能力，只保留 PNG/PDF。
+    assert not (results / "coil_drive_pulse.chart.json").exists()
+    assert not (results / "coil_drive_sine.chart.json").exists()
 
 
 def test_pulse_only_run_plots_single_panel_without_sine_trace(tmp_path, monkeypatch):
@@ -113,6 +131,7 @@ def test_pulse_only_run_plots_single_panel_without_sine_trace(tmp_path, monkeypa
     assert summary["transfer"] == []
     results = ctx.directory.root / "results"
     assert (results / "coil_drive_pulse.png").is_file()
+    assert not (results / "coil_drive_pulse.chart.json").exists()
     for name in ("coil_drive_transfer.png", "coil_drive_phase.png", "coil_drive_sine.png"):
         assert not (results / name).exists()
 

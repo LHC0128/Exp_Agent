@@ -89,6 +89,8 @@ learned_notes:
 
 历史页只读列表、快照、分析状态和文件，支持填回参数、重新分析、结果图与下载；填回不自动保存或启动。正在写入的目录拒绝分析。分步分析与旧重新分析共用目录互斥；输入/产物按内容指纹检查，重算归档受影响后继产物，不移动仍在使用的前置或原始文件。
 
+有 `.chart.json` 的最终图在历史页以 ECharts 展示（可缩放、切换图例、读取数据点），PNG/PDF 通过 `GET /api/experiments/z-field-bandwidth/runs/{run_id}/charts/{chart_id}/export?format=png|pdf` 获取；没有交互数据的图与旧运行继续显示 PNG，不批量补生成。
+
 ## 数据、算法与兼容
 
 ```text
@@ -108,6 +110,7 @@ data/Z_Field_Bandwidth_Measurement/<run>/
     frequency_response.npz
     plot_manifest.json
     *.png / *.pdf
+    *.chart.json                # 有交互数据的最终图（见下）
 ```
 
 - 原 Hann 单边振幅 FFT、Welch 最近 bin／局部峰诊断、整数周期软件锁相算法保持。频谱使用每条记录的最终实际采样率，不用请求率或通信率替代。
@@ -116,6 +119,8 @@ data/Z_Field_Bandwidth_Measurement/<run>/
 - 原科学 NPZ 键、带宽别名、逐点掩码和比值统计保留。所有 Python 图使用公共 `paper` 配置和英文标注。
 - 兼容已核实的未标记 schema v1/v2 手工快照及原索引；参数版本变化不改变同一 raw 格式的资格。不识别的身份、版本、索引路径、缺失/非有限波形或新格式未完整抢救点均拒绝，不修改历史来“修复”输入。
 - 早期三份历史仅存 `demod_r_mean_V` 等标量字段、没有 X/Y 矢量均值。沿用原当前分析器的规则：仍分析其 Y/FFT/软件锁相，硬件矢量响应保持缺失，不把标量伪装成矢量；原文件可下载。后期两份历史包含完整矢量/标量链路。
+
+每张结果图成对保存 PNG/PDF；由测量数据画出的单/双面板图同时写同源交互数据 `<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`），供历史页 ECharts 展示。交互数据从同一 Matplotlib Figure 提取，不重算实验量，抽稀由共享导出模块处理；`plot_manifest.json` 记录本轮全部已保存产物。示例谱 `response_spectrum_examples.png` 为每个典型频点保留一个面板，超过两个面板时只保留 PNG/PDF，不写近似交互数据。
 
 ## 结束输出与命令行
 

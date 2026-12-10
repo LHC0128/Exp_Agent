@@ -75,6 +75,17 @@ def independent_welch(v, rate):
     return np.fft.rfftfreq(n, 1 / rate), np.mean(powers, axis=0)
 
 
+def chart_payload(path):
+    """核对最终图交互数据的 v1 契约：同源 PNG 存在、chart_id 与静态图名一致、有曲线。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["chart_id"] == path.name.removesuffix(".chart.json")
+    assert payload["static_name"] == payload["chart_id"] + ".png"
+    assert (path.parent / payload["static_name"]).is_file()
+    assert payload["option"]["series"]
+    return payload
+
+
 class ScopeAnalysisTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="scope-analysis-")
@@ -101,6 +112,8 @@ class ScopeAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(display["voltage_v"][0], .05)
         self.assertTrue((full / "results/waveform_psd.png").read_bytes().startswith(b"\x89PNG"))
         self.assertTrue((full / "results/waveform_psd.pdf").read_bytes().startswith(b"%PDF"))
+        # 时域与 PSD 双面板图写同源交互数据；历史页只读 results/ 顶层的 chart 文件。
+        chart_payload(full / "results" / ("waveform_psd" + run_format.CHART_SUFFIX))
         self.assertEqual(analysis.AnalysisWorkflow(staged).summary["status"], "completed")
 
     def test_missing_prerequisite_quality_failure_and_no_coverage_options(self):

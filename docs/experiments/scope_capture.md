@@ -50,7 +50,7 @@ defaults_file: params/experiments/scope-capture.yaml
 | A05 安全收尾 / 结束会话 | 无 | 停止并断开 SDS；已连接温度开关恢复后断开 | 清理错误写入快照；不应用尚未重跑的新硬件参数 |
 | B01 加载配置与原始波形 | 无 | 读取所选目录，生成 `results/analysis_inputs.json` | 实验身份与 raw 格式合格，等间隔递增时间轴、有限电压与请求元数据有效 |
 | B02 Welch PSD 计算 | B01 | 固定科学算法，保存 `results/psd.npz` 与 `results/psd.json` | 实际采样率为正有限数，PSD 与元数据完整 |
-| B03 显示数据与诊断绘图 | B02 | 生成 `results/display.json` 及 PNG/PDF | 保留窄脉冲与量程诊断，完成后发布显示文件；超量程仍允许导出诊断 |
+| B03 显示数据与诊断绘图 | B02 | 生成 `results/display.json`、PNG/PDF 与同源 `.chart.json` 交互数据 | 保留窄脉冲与量程诊断，完成后发布显示文件；超量程仍允许导出诊断 |
 
 参数在节点内按统一的基础/高级分类编辑，可同时展开多个节点。全部可见字段均有编辑入口；显示方式 `mode` 与历史页时域/频域按钮共用一个值，不使硬件或分析节点失效。本实验没有跨阶段反复使用的可调过程参数，也没有可调分析覆盖值，不人为复制参数入口或增加科学选项。
 
@@ -130,6 +130,7 @@ PSD 使用完整原始电压和实际采样率，频率范围为 DC 至 Nyquist�
 - results/display.json：时域显示数据与实际采样信息。
 - results/psd.npz、results/psd.json：完整单边 PSD 与计算参数。
 - results/waveform_psd.png、results/waveform_psd.pdf：采用 paper 绘图风格的离线结果图，分别用于预览和矢量排版；默认固定画布、不显示网格，遵循[科研绘图规范](../plotting_style.md)。GUI 继续引用 PNG，PSD 数值与分析方法不变。
+- results/waveform_psd.chart.json：与同名 PNG 同源的交互数据（`chart_id=waveform_psd`、`static_name=waveform_psd.png`），从同一 Matplotlib Figure 的时域与 PSD 曲线提取，不重算 PSD 或波形，抽稀由共享导出模块处理；历史页以 ECharts 展示，PNG/PDF 通过 `GET /api/experiments/scope-capture/runs/{run_id}/charts/{chart_id}/export?format=png|pdf` 获取。旧运行没有交互数据时继续显示 PNG，不批量补生成。
 
 采集入口：agent_exp_env\Scripts\python.exe experiments\Scope_Capture.py。
 离线入口：agent_exp_env\Scripts\python.exe experiments\Scope_Capture_plot.py <具体运行目录>。

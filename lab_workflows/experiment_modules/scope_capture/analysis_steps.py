@@ -8,7 +8,7 @@ import numpy as np
 from scipy.signal import welch
 
 from ...experiment_runtime import check_cancelled
-from ...plotting import format_axis, new_figure, save_figure, set_plot_style
+from ...plotting import format_axis, new_figure, save_figure_chart, set_plot_style
 from .run_format import analysis_block_reason
 
 
@@ -161,7 +161,8 @@ def export_display(run_dir: Path, inputs: dict, frequency: np.ndarray, density: 
     format_axis(axes[0], xlabel="Time (s)", ylabel="Voltage (V)")
     axes[1].plot(frequency, density, lw=0.8)
     format_axis(axes[1], xlabel="Frequency (Hz)", ylabel="PSD (V²/Hz)")
-    save_figure(fig, results / "waveform_psd.png")
+    save_figure_chart(fig, results / "waveform_psd.png",
+                      title="Captured waveform and power spectral density")
     check_cancelled()
     # 最后发布显示文件；历史列表只把完整分析视为可绘制。
     _json(results / "display.json", display)

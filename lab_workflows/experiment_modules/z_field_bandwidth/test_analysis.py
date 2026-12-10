@@ -61,6 +61,17 @@ def frozen_inputs(path):
         for p in paths if p.is_file()}
 
 
+def chart_payload(path):
+    """核对最终图交互数据的 v1 契约：同源 PNG 存在、chart_id 与静态图名一致、有曲线。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["chart_id"] == path.name.removesuffix(".chart.json")
+    assert payload["static_name"] == payload["chart_id"] + ".png"
+    assert (path.parent / payload["static_name"]).is_file()
+    assert payload["option"]["series"]
+    return payload
+
+
 def test_original_fft_lockin_and_bandwidth_rules():
     fs=1024; t=np.arange(1024)/fs; y=0.02*np.sin(2*np.pi*100*t+0.3)
     fft=extract_drive_response(y,fs,100)
@@ -77,6 +88,9 @@ def test_complete_and_stepwise_match_and_plots_keep_numeric_inputs(tmp_path):
     full=synthetic_run(tmp_path/"full"); step=synthetic_run(tmp_path/"step")
     before=frozen_inputs(full)
     analysis.analyze(full)
+    # 每个最终图都写同源交互数据；示例谱在此数据下只有两个面板，按交互图导出。
+    for stem in stages.PLOTS:
+        chart_payload(full / "results" / (stem + run_format.CHART_SUFFIX))
     for stage in stages.ANALYSIS:
         analysis.analyze(step,step_ids=[stage.id])
     with np.load(full/"results/frequency_response.npz") as a, np.load(step/"results/frequency_response.npz") as b:
@@ -105,6 +119,10 @@ def test_single_modes_and_bandwidth_diagnostics(tmp_path, mode):
     assert report["acquisition_mode"] == mode
     assert "bandwidth_hardware_demod_r_vector" in report
     assert (run/"results/plot_manifest.json").is_file()
+    if mode == "daq_fft_y":
+        chart_payload(run/"results/frequency_response.chart.json")
+    else:
+        assert not (run/"results/frequency_response.chart.json").exists()
 
 
 def test_legacy_parameters_and_raw_version_independent(tmp_path):

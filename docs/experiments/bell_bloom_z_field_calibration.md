@@ -109,7 +109,10 @@ data/Bell_Bloom_Z_Field_Calibration/<run>/
     frequency_response_fits.png
     z_frequency_calibration.png
     z_frequency_residuals.png
+    z_frequency_calibration.chart.json、z_frequency_residuals.chart.json
 ```
+
+三张结果图复用 Mx Z 标定共享绘图实现，成对保存 PNG/PDF；单面板的标定图与残差图同时写同源交互数据 `<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`），供历史页 ECharts 展示，交互数据从同一 Matplotlib Figure 提取、不重算实验量。多面板频响网格 `frequency_response_fits.png` 为每个 Z 偏置保留一个面板，超出交互模板两个面板上限，只保留 PNG/PDF。本实验不复制绘图代码，无需单独改码。
 
 每次尝试记录时间轴、R、均值、标准差、有效样本数、命令 Z 电压、频率、预测中心、占空比、脉宽、实际采样率和接受状态。索引只包含完整频扫；取消或失败后可手动分析已完成的曲线，不续采未完成曲线。
 

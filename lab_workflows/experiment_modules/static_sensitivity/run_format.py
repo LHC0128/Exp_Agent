@@ -2,6 +2,8 @@
 
 EXPERIMENT_ID = "static-sensitivity"
 RAW_FORMAT_VERSION = 3
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 
 
 def format_block_reason(config):

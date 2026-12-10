@@ -83,6 +83,9 @@ class DetectionChainAnalysisTests(unittest.TestCase):
         self.assertEqual(summary["status"], "completed")
         self.assertTrue((run / "results/analysis_results.npz").is_file())
         self.assertTrue((run / "results/frequency_response.png").is_file())
+        self.assertTrue((run / "results/frequency_response.pdf").is_file())
+        # 四联图超出交互模板的两个面板上限，只保留 PNG/PDF，不写近似交互数据。
+        self.assertFalse((run / "results/frequency_response.chart.json").exists())
         self.assertTrue((run / "results/analysis_summary.json").is_file())
         with np.load(run / "results/analysis_results.npz") as saved:
             normalized = saved["peak_amplitudes_normalized"]
