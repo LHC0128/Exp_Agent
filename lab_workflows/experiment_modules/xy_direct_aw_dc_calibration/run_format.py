@@ -1,9 +1,9 @@
 """采集、独立分析与历史共用身份/原始资格；不改写历史运行。"""
-from pathlib import Path
-import hashlib
 import json
+from pathlib import Path
 import numpy as np
-import yaml
+
+from ...run_identity import SimpleRunFormat
 from .models import XYDirectAWDCCalibrationParams
 
 EXPERIMENT_ID, DATA_TYPE = "xy-direct-aw-dc-calibration", "XY_DirectAW_DC_Calibration"
@@ -14,48 +14,12 @@ RESULT_FILES = ('analysis.json', 'analysis.yaml', 'direct_aw_dc_calibration_curv
                 'direct_aw_dc_calibration_curve.chart.json', 'direct_aw_dc_calibration_residual.chart.json',
                 'direct_aw_sign_symmetry.chart.json')
 
-
-def format_block_reason(config):
-    if not isinstance(config, dict):
-        return "运行配置必须为映射"
-    identity = config.get("experiment_id")
-    kind = config.get("experiment_type", config.get("data_type"))
-    if identity not in (None, EXPERIMENT_ID) or kind not in (None, DATA_TYPE) or identity is None and kind is None:
-        return "运行目录与实验身份不匹配"
-    if config.get("raw_format_version") is not None:
-        return "此实验未发布带版本标记的新原始格式"
-    return None
-
-
-def analysis_block_reason(config):
-    return format_block_reason(config) or ("采集仍在写入，请先安全结束会话" if config.get("completion_status") == "running" else None)
-
-
-def safe_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if root not in path.parents:
-        raise ValueError("输入或产物路径不能越出运行目录")
-    return path
-
-
-def load_config(run_dir):
-    path = safe_path(run_dir, "experiment_config.yaml")
-    # 早期只有 raw 的运行，仍必须通过下面的精确字段与形状检查。
-    config = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {"experiment_id": EXPERIMENT_ID}
-    if reason := analysis_block_reason(config):
-        raise ValueError(reason)
-    return config
-
-
-def signature(path):
-    if not path.is_file():
-        return None
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return [path.stat().st_size, digest.hexdigest()]
+_IDENTITY = SimpleRunFormat(EXPERIMENT_ID, DATA_TYPE, EXPERIMENT_ID + "-stages-v2-sqrt-amplitude")
+format_block_reason = _IDENTITY.format_block_reason
+analysis_block_reason = _IDENTITY.analysis_block_reason
+safe_path = _IDENTITY.safe_path
+load_config = _IDENTITY.load_config
+signature = _IDENTITY.signature
 
 
 def raw_files(run_dir):
@@ -65,12 +29,7 @@ def raw_files(run_dir):
 
 
 def fingerprint(run_dir):
-    config = dict(load_config(run_dir))
-    for key in ("analysis_status", "analysis_error"):
-        config.pop(key, None)
-    config_digest = hashlib.sha256(json.dumps(config, sort_keys=True, default=str, allow_nan=False).encode()).hexdigest()
-    return dict(analysis_version=EXPERIMENT_ID + "-stages-v2-sqrt-amplitude", config=config_digest,
-        raw={p.relative_to(Path(run_dir).resolve()).as_posix(): signature(p) for p in raw_files(run_dir)})
+    return _IDENTITY.fingerprint(run_dir, raw_files(run_dir))
 
 
 def validate_inputs(run_dir):

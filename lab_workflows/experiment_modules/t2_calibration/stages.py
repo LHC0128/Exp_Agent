@@ -1,6 +1,6 @@
 """T2 唯一模块清单；编辑归属与失效范围来自真实业务步骤。"""
 from dataclasses import asdict
-from lab_workflows.workflow_stages import DependencyRules, Stage, initial_states
+from lab_workflows.workflow_stages import DependencyRules, Stage, finish_last_validator, initial_states, stages_definition
 
 RUN_STEP_ID, FINISH_ID = "A06", "A07"
 ACQUISITION = (
@@ -29,22 +29,10 @@ ANALYSIS = (
 
 
 _rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages = _rules.invalidated_stages
-invalidate = _rules.invalidate
-parameter_impacts = _rules.parameter_impacts
-_validate = _rules.validate_selection
-
-
-def validate_selection(stages, states, selected):
-    if FINISH_ID in selected and selected[-1] != FINISH_ID:
-        raise ValueError("安全结束必须最后执行")
-    return _validate(stages, states, selected)
+invalidated_stages, invalidate = _rules.invalidated_stages, _rules.invalidate
+parameter_impacts, validate_selection = _rules.parameter_impacts, finish_last_validator(_rules, FINISH_ID)
 
 
 def definition():
-    def public(stage):
-        return asdict(stage) | {"display_parameters": list(stage.parameters if stage.display_parameters is None else stage.display_parameters)}
-    return dict(run_step_id=RUN_STEP_ID, finish_step_id=FINISH_ID,
-        acquisition=[public(s) for s in ACQUISITION], analysis=[public(s) for s in ANALYSIS],
-        parameter_impacts=dict(acquisition=parameter_impacts(ACQUISITION), analysis=parameter_impacts(ANALYSIS)),
+    return stages_definition(ACQUISITION, ANALYSIS, run_step_id=RUN_STEP_ID, finish_id=FINISH_ID,
         diagram_url="/api/experiments/t2-calibration/workflow/diagram")

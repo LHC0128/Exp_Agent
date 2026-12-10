@@ -2,6 +2,7 @@
 
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.requirements import DIRECT_AW
+from ...experiments.preflight import workflow_preflight
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import XYDirectAWDCCalibrationParams
 
@@ -15,16 +16,7 @@ ADAPTER = TypedWorkflowAdapter(
 )
 
 
-def preflight(values):
-    """运行前复用与分步会话相同的无硬件业务校验。"""
-    errors = ADAPTER.preflight(values)
-    if not errors:
-        from .workflow import preflight as check
-        try:
-            check(ADAPTER._resolved(values), ADAPTER.root)
-        except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
-            errors.append(str(exc))
-    return errors
+preflight = workflow_preflight(ADAPTER)
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/xy_direct_aw_dc_calibration.md",

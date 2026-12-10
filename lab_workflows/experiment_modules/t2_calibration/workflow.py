@@ -8,6 +8,7 @@ import numpy as np
 
 from ...common import find_project_root, load_mapping, WorkflowCancelled, validate_safety_limit
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
+from ...workflow_execution import execute_selected, run_acquisition
 from ...instrument_config import instrument_config_snapshot, validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...experiments.requirements import T2 as REQUIRED_MAPPING_KEYS
@@ -133,43 +134,12 @@ class Workflow:
         return _acquire_fid(*args, **kwargs)
 
     def execute(self, selected):
-        selected = validate_selection(self.stages, self.states, selected)
-        if selected != [FINISH_ID]:
-            self.recheck()
-        if any(item not in ("A01", FINISH_ID) for item in selected) and (
-                self.directory is None or self.run_parameters != self.params.to_external()
-                or RUN_STEP_ID in selected and self.acquired):
-            self._new_directory()
-        self.revision += 1
-        for item in selected:
-            if item == FINISH_ID:
-                self.finish()
-                break
-            check_cancelled()
-            if item != "A01":
-                invalidate(self.stages, self.states, item)
-            self.current_step = item
-            self.states[item] = dict(status="running", error="")
-            failure = None
-            try:
-                self.publish(next(stage.title for stage in self.stages if stage.id == item))
-                self._execute_step(item)
-                self.states[item] = dict(status="completed", error="")
-            except BaseException as exc:
-                failure = exc
-                self.states[item] = dict(status="cancelled" if isinstance(exc, (WorkflowCancelled, KeyboardInterrupt)) else "failed", error=str(exc))
-                raise
-            finally:
-                self.current_step = None
-                try:
-                    self.publish()
-                except Exception as secondary:
-                    if failure is None:
-                        raise
-                    getattr(failure, "add_note", print)(f"状态保存失败：{secondary}")
-        return self.snapshot()
+        return execute_selected(self, selected, validate_selection=validate_selection, invalidate=invalidate,
+            check_cancelled=check_cancelled, cancelled_errors=(WorkflowCancelled, KeyboardInterrupt),
+            finish_id=FINISH_ID, run_step_id=RUN_STEP_ID)
 
     def _execute_step(self, item):
+        """执行 FID 采集的真实业务步骤；A01 只做无硬件参数复检。"""
         if item == "A01":
             self.recheck()
         elif item == "A02":
@@ -249,16 +219,7 @@ class Workflow:
 
 
 def run(params: T2CalibrationParams, *, project_root=None) -> Path:
-    ctx = Workflow(params, project_root=project_root)
-    failure = None
-    try:
-        ctx.execute([stage.id for stage in ACQUISITION if stage.id != FINISH_ID])
-        return ctx.directory.root
-    except BaseException as exc:
-        failure = exc
-        raise
-    finally:
-        ctx.finish(failure)
+    return run_acquisition(Workflow, params, ACQUISITION, FINISH_ID, project_root=project_root)
 
 
 def main() -> int:
