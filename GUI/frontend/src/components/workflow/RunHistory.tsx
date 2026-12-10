@@ -68,7 +68,14 @@ export function useRunHistory<TRun extends { run_id: string }, TSummary extends 
       setList(data);
       if (offset !== 0 || listQuery) return;
       latestCandidate.current = data.runs[0];
-      const value = data.runs[0] ? await api<TSummary>(summaryUrl(data.runs[0].run_id)) : undefined;
+      let value: TSummary | undefined;
+      try {
+        value = data.runs[0] ? await api<TSummary>(summaryUrl(data.runs[0].run_id)) : undefined;
+      } catch (reason) {
+        // 摘要读取失败时清掉旧图并上报，避免把上一条结果误显示为本轮最近一次。
+        if (!disposed) { setLatest(undefined); setError(String(reason)); }
+        return;
+      }
       if (disposed) return;
       setLatest(value);
       if (autoSelectLatest && value && !selectedIdRef.current) {
