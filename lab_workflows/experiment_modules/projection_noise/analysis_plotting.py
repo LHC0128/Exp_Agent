@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import numpy as np
 from ...plotting import (COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE, format_axis,
-    new_figure, save_figure, style_legend)
+    new_figure, save_figure_chart, style_legend)
 
 
 def _plot_overview(
@@ -65,7 +65,7 @@ def _plot_overview(
         xlabel="Frequency (kHz)",
         ylabel=fit_input_label,
     )
-    save_figure(fig, results_dir / filename)
+    save_figure_chart(fig, results_dir / filename, title="Scope PD noise spectra and fit input")
     return filename
 
 
@@ -136,5 +136,7 @@ def _plot_fit(
         xlabel="Frequency (kHz)",
         ylabel="Residual (V²/Hz)",
     )
-    save_figure(fig, results_dir / filename)
+    # 2 个谱面板 + 1 个残差面板共三面板，超出共享交互图模板（至多两个），只写 PNG/PDF。
+    save_figure_chart(fig, results_dir / filename,
+                      title="Spin-noise Lorentzian fit window and residual", interactive=False)
     return filename

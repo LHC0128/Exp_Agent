@@ -208,6 +208,18 @@ class ProbeAMRawAnalysisTests(unittest.TestCase):
                         self.assertGreater(first.stat().st_size, 1000)
                     if name.endswith(".pdf"):
                         self.assertTrue(first.read_bytes().startswith(b"%PDF-"))
+            # 交互模板能表达的图另有同源 .chart.json；二维 PSD 与多面板线形网格只留静态图。
+            for name in ("known_noise_preview", "controlled_uncontrolled_comparison",
+                         "signed_spectral_difference"):
+                chart = json.loads((full / f"results/{name}.chart.json").read_text(encoding="utf-8"))
+                self.assertEqual(chart["schema_version"], 1)
+                self.assertEqual(chart["chart_id"], name)
+                self.assertEqual(chart["static_name"], name + ".png")
+                self.assertTrue(chart["option"]["series"])
+                self.assertEqual((full / "results" / chart["static_name"]).read_bytes()[:8],
+                                 b"\x89PNG\r\n\x1a\n")
+            for name in ("noise_spectrum_2d", "lorentzian_line_shapes"):
+                self.assertFalse((full / f"results/{name}.chart.json").exists(), name)
             wave = np.load(full / "raw/waveform_C0000_off.npy")
             f, reference = welch(wave, fs=20000., nperseg=200, noverlap=100,
                                  window="hann", detrend="constant", scaling="density")

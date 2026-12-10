@@ -4,7 +4,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from ...experiment_runtime import check_cancelled
-from ...plotting import new_figure, save_figure, set_plot_style
+from ...plotting import new_figure, save_figure_chart, set_plot_style
 from lab_workflows.workflow_state import read_state
 from .analysis_steps import output_path, statistics
 
@@ -33,7 +33,8 @@ def render(run_dir):
             ax.set_title(f"Shot Noise Calibration — {channel.upper()} Channel")
             ax.grid(False)
             fig.set_layout_engine("constrained")
-            save_figure(fig, output_path(run_dir, f"results/shot_noise_{channel}.png"))
+            save_figure_chart(fig, output_path(run_dir, f"results/shot_noise_{channel}.png"),
+                              title=f"Shot Noise Calibration — {channel.upper()} Channel")
 
         check_cancelled()
         fig, ax = new_figure(kind="standard", height_mm=65)
@@ -54,7 +55,8 @@ def render(run_dir):
         ax.set_title("ASD and AC RMS")
         ax.grid(False)
         fig.set_layout_engine("constrained")
-        save_figure(fig, output_path(run_dir, "results/asd_vs_rms.png"))
+        save_figure_chart(fig, output_path(run_dir, "results/asd_vs_rms.png"),
+                          title="ASD and AC RMS versus probe control voltage")
 
         check_cancelled()
         fig, ax = new_figure(kind="standard", height_mm=65)
@@ -73,7 +75,8 @@ def render(run_dir):
         ax.set_title("X-Channel PSD — White Noise Check")
         ax.grid(False)
         fig.set_layout_engine("constrained")
-        save_figure(fig, output_path(run_dir, "results/psd_white_noise_check.png"))
+        save_figure_chart(fig, output_path(run_dir, "results/psd_white_noise_check.png"),
+                          title="X-channel PSD white-noise check")
     finally:
         for fig in created:
             plt.close(fig)

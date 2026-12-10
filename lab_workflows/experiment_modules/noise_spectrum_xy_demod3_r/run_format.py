@@ -3,6 +3,8 @@ EXPERIMENT_ID = "noise-spectrum-xy-demod3-r"
 DATA_TYPE = "Noise_Spectrum_XY_Demod3_R"
 RAW_FORMAT_VERSION = 1
 RAW_FILE = "demod3_r_mean_matrix.npz"
+# 结果图的同源交互数据：<stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "X_magnetic_field_AM", "Y_magnetic_field_AM", "Z_magnetic_field", "Time_sequence_2",

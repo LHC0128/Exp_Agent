@@ -210,6 +210,7 @@ results/
   lorentzian_fit.npz
   lorentzian_fit.csv
   scope_psd_overview.png
+  scope_psd_overview.chart.json      # 同源交互数据（chart_id=scope_psd_overview）
   spin_noise_lorentzian_fit.png
   analysis.yaml
   analysis.json
@@ -221,6 +222,12 @@ results/
 
 所有图中坐标轴、图例、标题和注释使用英文。
 
+交互模板能忠实表达的双面板总览图另写同源 `scope_psd_overview.chart.json`
+（`chart_id=scope_psd_overview`、`static_name=scope_psd_overview.png`），交互数据从同一 Matplotlib
+Figure 提取、不重算实验量，供历史页 ECharts 展示。三面板的 `spin_noise_lorentzian_fit` 超出模板上限
+（至多两个面板），只保留 PNG/PDF。旧运行没有 `.chart.json` 时历史页继续显示原 PNG，
+不批量补生成；重新分析后才补齐。
+
 ## 历史数据兼容
 
 若指定运行目录仍包含旧文件：
@@ -230,4 +237,5 @@ raw/waveforms_phase1_light.npz
 raw/waveforms_thermal.npz
 ```
 
-离线入口会自动使用 HF2 X/Y 兼容分析分支，输出 `legacy_psd_spectra.npz` 和兼容图；不会把旧基带数据套入 SDS RF 洛伦兹模型。HF2 仅使用该次运行的 PSD 配置，不读取当前默认值。已验证的未标记 SDS 参数 v2–v6 按原帧格式兼容，schema 1 仅识别上述旧 HF2 双文件；未知 raw 标记或未知未标记版本拒绝。离线 SDS 只读取该次运行参数与标定快照，不要求原主场标定来源目录仍然存在；若早期电流键缺少可用于还原频率的快照，则明确拒绝而不猜频率。
+离线入口会自动使用 HF2 X/Y 兼容分析分支，输出 `legacy_psd_spectra.npz` 和兼容图
+`legacy_projection_noise_psd.png/.pdf` 及同源 `legacy_projection_noise_psd.chart.json`；不会把旧基带数据套入 SDS RF 洛伦兹模型。HF2 仅使用该次运行的 PSD 配置，不读取当前默认值。已验证的未标记 SDS 参数 v2–v6 按原帧格式兼容，schema 1 仅识别上述旧 HF2 双文件；未知 raw 标记或未知未标记版本拒绝。离线 SDS 只读取该次运行参数与标定快照，不要求原主场标定来源目录仍然存在；若早期电流键缺少可用于还原频率的快照，则明确拒绝而不猜频率。

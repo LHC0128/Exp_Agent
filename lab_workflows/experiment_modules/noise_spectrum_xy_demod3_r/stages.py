@@ -1,7 +1,7 @@
 """唯一的执行顺序、节点参数归属与依赖失效定义。"""
 from dataclasses import asdict
 from lab_workflows.workflow_stages import DependencyRules, Stage, initial_states
-from .run_format import EXPERIMENT_ID
+from .run_format import CHART_SUFFIX, EXPERIMENT_ID
 
 FINISH_ID = "A12"
 ANALYSIS_KEYS = ()
@@ -57,7 +57,8 @@ ANALYSIS = (
           artifacts=("calibration.npz", "r_fit_params.npz", "r_spectra.npz"),
           quality_gates=("至少六个脊线标定内点；逐列失败保留 NaN 和掩码，R 不作为 PSD",)),
     Stage("B03", "矩阵、标定与 R 谱绘图导出", "独立分析", ("B02",),
-          artifacts=("demod3_r_matrix.png", "calibration.png", "r_spectra.png", "analysis.json", "analysis.yaml")),
+          artifacts=("demod3_r_matrix.png", "calibration.png", "r_spectra.png",
+                     "calibration" + CHART_SUFFIX, "analysis.json", "analysis.yaml")),
 )
 
 

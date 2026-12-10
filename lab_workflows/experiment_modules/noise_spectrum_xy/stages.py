@@ -3,6 +3,8 @@
 from dataclasses import asdict
 from lab_workflows.workflow_stages import Stage, initial_states
 
+from .run_format import CHART_SUFFIX
+
 
 ACQUISITION = (
     Stage("A01", "启动预检", "启动准备", (), quality_gates=("参数、映射、独立通道与安全限值全部通过预检",)),
@@ -57,8 +59,10 @@ ANALYSIS = (
           ("ANALYSIS_FIT_HALF_WIDTH_HZ",),
           ("popt_fit.npz", "noise_spectra.npz", "noise_spectra.csv", "fit_diagnostics.npz",
            "noise_spectra_extracted.png", "noise_spectra_extracted.pdf",
+           "noise_spectra_extracted" + CHART_SUFFIX,
            "psd_column_diagnostics.png", "psd_column_diagnostics.pdf", "fit_quality.png", "fit_quality.pdf",
-           "background_identifiability.png", "background_identifiability.pdf"),
+           "background_identifiability.png", "background_identifiability.pdf",
+           "background_identifiability" + CHART_SUFFIX),
           display_parameters=("ANALYSIS_FREQUENCY_MIN_HZ", "ANALYSIS_FREQUENCY_MAX_HZ", "ANALYSIS_FIT_HALF_WIDTH_HZ")),
     Stage("B05", "Mx 对照与分析汇总", "Mx 对照与汇总", ("B04",), (), ("global_comparison.npz",),
           display_parameters=("ANALYSIS_FREQUENCY_MIN_HZ", "ANALYSIS_FREQUENCY_MAX_HZ", "ANALYSIS_FIT_HALF_WIDTH_HZ")),

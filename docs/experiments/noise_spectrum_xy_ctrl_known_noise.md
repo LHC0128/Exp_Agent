@@ -303,15 +303,19 @@ data/Noise_Spectrum_XY_Ctrl_Known_Noise/MMDD_HHMM_tag/
   results/
     psd_matrices.npz                # B02 两态 PSD 和成对行号
     known_noise_preview.npz/png/pdf
+    known_noise_preview.chart.json  # 同源交互数据（chart_id=known_noise_preview）
     calibration.npz                # B03 OFF 脊线、杂散掩码和支持区间
     popt_fit.npz                    # B04 两态参数、拒绝原因及质量掩码
     separated_spectra.npz           # B04 保存谱分离数组，供独立 B06 复用
     fit_diagnostics.npz
     dispersion_source.npz/json      # B05 来源曲线、拟合、条件和 SHA-256
     dispersion_scan.png/pdf         # B05 曲线和拟合
+    dispersion_scan.chart.json      # 同源交互数据
     noise_spectra.npz/csv           # B06 测得谱、真值、比值、掩码、两态背景
     controlled_uncontrolled_comparison.png/pdf
+    controlled_uncontrolled_comparison.chart.json
     measured_vs_truth.png/pdf
+    measured_vs_truth.chart.json
     analysis_summary.json
     before_<timestamp>/            # 仅归档受影响阶段产物
 ```
@@ -319,6 +323,11 @@ data/Noise_Spectrum_XY_Ctrl_Known_Noise/MMDD_HHMM_tag/
 B03/B04 还输出二维谱、差分热图、线形拟合及分离响应系数图。新运行没有内置色散 raw；
 旧运行 `raw/dispersion_scan.npz` 和 `dispersion_steps/` 保留只读离线兼容。
 无来源运行可下载 PSD、脊线和谱分离结果，不生成伪增益或伪真值比较。
+每张结果图成对保存 PNG/PDF；交互模板能忠实表达的单/双面板图另写同源 `<stem>.chart.json`
+（`chart_id=<stem>`、`static_name=<stem>.png`），交互数据直接从同一 Matplotlib Figure 提取、
+不重算实验量，供历史页 ECharts 展示。`noise_spectrum_2d`、`differential_psd` 为 QuadMesh 伪彩图，
+`lorentzian_line_shapes` 为按分析列展开的多面板网格（默认 8 个面板），超出模板表达能力，
+三者只保留 PNG/PDF。旧运行没有 `.chart.json` 时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 离线分析只读取保存的采集旁文件；实际采样率不一致时拒绝合并 PSD，旧数据继续使用本轮配置中的实际速率。
 
 历史架构图记录撤下时的工作区草稿，源码未提交冻结，不绑定旧 commit；

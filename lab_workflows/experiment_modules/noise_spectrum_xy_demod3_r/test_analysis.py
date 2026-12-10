@@ -67,6 +67,8 @@ def no_render(monkeypatch):
         for name in analysis.PLOTS:
             for suffix in ("png", "pdf"):
                 (run / "results" / f"{name}.{suffix}").write_bytes(b"numerical-test")
+        # B03 产物清单含标定图的同源交互数据；占位内容足以通过产物存在与签名检查。
+        (run / "results" / "calibration.chart.json").write_bytes(b"{}")
     monkeypatch.setattr(analysis.analysis_plotting, "render", render)
 
 
@@ -238,6 +240,13 @@ def test_real_subprocess_full_plots_and_required_run_directory(tmp_path):
     for name in analysis.PLOTS:
         assert (run / "results" / (name + ".png")).read_bytes().startswith(b"\x89PNG")
         assert (run / "results" / (name + ".pdf")).read_bytes().startswith(b"%PDF")
+    # 标定图为单面板散点/拟合，写同源交互数据；色图矩阵与 2x2 参数面板只留静态图。
+    chart = json.loads((run / "results/calibration.chart.json").read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "calibration"
+    assert chart["static_name"] == "calibration.png" and chart["option"]["series"]
+    assert (run / "results" / chart["static_name"]).read_bytes().startswith(b"\x89PNG")
+    for name in ("demod3_r_matrix", "r_spectra"):
+        assert not (run / "results" / (name + ".chart.json")).exists(), name
     result = subprocess.run([sys.executable, "-X", "utf8", str(root / "experiments/Noise_Spectrum_XY_Demod3_R_plot.py")],
         cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert result.returncode != 0 and "run_dir" in result.stderr

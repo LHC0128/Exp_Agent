@@ -135,6 +135,12 @@ def test_original_scientific_arrays_and_fit_unchanged(tmp_path, legacy):
     for name in stages.PLOTS:
         assert (run / f"results/{name}.png").stat().st_size > 100
         assert (run / f"results/{name}.pdf").stat().st_size > 100
+    # 四张结果图均为单/双 Y 轴面板，交互模板可忠实表达，另写同源 <stem>.chart.json。
+    for name in stages.PLOTS:
+        chart = json.loads((run / f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and chart["option"]["series"]
+        assert (run / "results" / chart["static_name"]).read_bytes().startswith(b"\x89PNG")
     assert yaml.safe_load((run / "results/analysis.yaml").read_text())["method"] == "Welch PSD->ASD flat median->ASD^2 fit"
 
 

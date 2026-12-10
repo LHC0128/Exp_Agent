@@ -19,6 +19,8 @@ from . import analysis_steps, stages
 from .models import NoiseSpectrumXYProbeAMParams
 
 ANALYSIS_VERSION = "probe-am-staged-v3"
+# 结果图的同源交互数据；阶段清单被 GUI 工作流夹具镜像，这里按同名静态图推导，避免改动清单。
+CHART_SUFFIX = ".chart.json"
 OPTION_KEYS = {"bin_width_hz": "ANALYSIS_BIN_WIDTH_HZ", "frequency_min_hz": "ANALYSIS_FREQUENCY_MIN_HZ",
                "frequency_max_hz": "ANALYSIS_FREQUENCY_MAX_HZ", "fit_half_width_hz": "ANALYSIS_FIT_HALF_WIDTH_HZ"}
 SUMMARY_KEYS = {"B02": ("psd",), "B03": ("calibration",), "B04": ("fit_quality", "interpretation")}
@@ -125,6 +127,8 @@ class AnalysisWorkflow:
     def _archive_from(self, item):
         affected = stages.invalidated_stages(stages.ANALYSIS, item)
         names = {name for stage in affected for name in stage.artifacts}
+        # 交互数据不在阶段清单里，按同名静态图推导，重算时与 PNG/PDF 一起归档。
+        names |= {name.removesuffix(".png") + CHART_SUFFIX for name in names if name.endswith(".png")}
         files = [path for path in self.results.iterdir() if path.is_file() and path.name in names]
         if files:
             backup = self.results / ("before_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f"))

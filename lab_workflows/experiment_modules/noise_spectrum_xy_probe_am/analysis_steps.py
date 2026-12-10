@@ -1,7 +1,7 @@
 """Probe AM 两态谱计算、移动脊线、谱分离与有符号差谱；无硬件依赖。"""
 import numpy as np
 
-from ...plotting import format_axis, new_figure, save_figure
+from ...plotting import format_axis, new_figure, save_figure_chart
 from ..noise_spectrum_xy.processing import SEPARATION_METHOD, fit_local_spectra, locate_ridge
 from ..noise_spectrum_xy_known_noise.analysis_core import (
     _reason_counts,
@@ -56,7 +56,10 @@ def _plot_signed_difference(results, f, n_off, delta, valid, controlled_off, del
         right_handles, right_labels = difference_axis.get_legend_handles_labels()
         ax.legend(handles + right_handles, labels + right_labels, loc="best")
         ax.set_title(title)
-    save_figure(fig, results / "signed_spectral_difference.png")
+    # 两态都没有通过验收的频点时没有可展示曲线，交互图只留静态诊断图。
+    save_figure_chart(fig, results / "signed_spectral_difference.png",
+                      title="OFF baseline and signed ON minus OFF difference",
+                      interactive=bool(np.any(valid) or np.any(controlled_valid)))
 
 
 def step_B01(ctx):

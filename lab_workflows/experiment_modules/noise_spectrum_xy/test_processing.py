@@ -130,7 +130,7 @@ class NoiseSpectrumXYProcessingTest(TestCase):
         )
         figures = {}
 
-        def capture_plot(fig, path):
+        def capture_plot(fig, path, **kwargs):
             from matplotlib import pyplot as plt
             figures[path.name] = [
                 (line.get_label(), line.get_marker())
