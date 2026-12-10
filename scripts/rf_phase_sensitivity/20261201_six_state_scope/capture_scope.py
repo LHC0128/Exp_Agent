@@ -3,54 +3,23 @@ from __future__ import annotations
 import math
 import time
 from typing import Any
-from lab_workflows.instrument_config import load_device_definitions
-from capture_common import CHANNELS, CH_CONTROL, CH_DETECTOR, CH_TRIGGER, StudyContext
+from capture_common import CHANNELS, CH_CONTROL, CH_DETECTOR, CH_TRIGGER
+from _rf_scope_scope import scope_definition as _scope_definition
+from _rf_scope_scope import scope_snapshot as _shared_scope_snapshot
 
 
 # ---------------------------------------------------------------- 示波器
 
 
-def _scope_definition(ctx: StudyContext, device_id: str) -> dict[str, Any]:
-    library = load_device_definitions(ctx.root)
-    defn = library.get(device_id)
-    if defn is None:
-        raise ValueError(f"设备库缺少示波器 {device_id}")
-    if defn.instrument != "oscilloscope":
-        raise ValueError(f"{device_id} 不是示波器：{defn.instrument}")
-    return defn.to_config()
-
-
 def _scope_snapshot(scope: Any) -> dict[str, Any]:
-    channels = {}
-    for ch in (1, 2, 3, 4):
-        try:
-            channels[ch] = dict(
-                enabled=bool(scope.get_channel_state(ch)),
-                scale=float(scope.get_channel_scale(ch)),
-                offset=float(scope.get_channel_offset(ch)),
-                coupling=scope.get_channel_coupling(ch).strip(),
-                probe=float(scope.get_channel_probe(ch)),
-                impedance=str(scope.get_channel_impedance(ch)),
-            )
-        except Exception as exc:  # 只读快照，读不到就记下来，不改变仪器
-            channels[ch] = {"error": str(exc)}
     try:
         depth = scope.get_memory_depth().strip()
     except Exception as exc:
         depth = f"error: {exc}"
-    return dict(
-        idn=scope.idn().strip(),
-        timebase_scale=float(scope.get_timebase_scale()),
-        timebase_delay=float(scope.get_timebase_delay()),
-        trigger_mode=scope.get_trigger_mode().strip(),
-        trigger_source=scope.get_trigger_source().strip(),
-        trigger_slope=scope.get_trigger_slope().strip(),
-        trigger_level=float(scope.get_trigger_level()),
-        sampling_rate=float(scope.get_sampling_rate()),
+    return _shared_scope_snapshot(scope, extra_fields=dict(
         memory_depth=depth,
         acquire_type=scope.get_acquire_type().strip(),
-        channels=channels,
-    )
+    ))
 
 
 def _prepare_scope_channels(scope: Any, before: dict[str, Any]) -> dict[str, Any]:

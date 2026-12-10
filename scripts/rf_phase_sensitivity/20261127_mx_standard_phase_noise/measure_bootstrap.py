@@ -9,3 +9,8 @@ except ImportError:
     _REPO_ROOT = Path(__file__).resolve().parents[3]
     if str(_REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(_REPO_ROOT))
+
+# 同分组共享模块（_rf_scope_*) 位于上一级 rf_phase_sensitivity 目录。
+_RF_SCRIPT_DIR = Path(__file__).resolve().parents[1]
+if str(_RF_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_RF_SCRIPT_DIR))

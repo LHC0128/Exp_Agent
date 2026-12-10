@@ -4,137 +4,20 @@ import argparse
 import time
 from typing import Any
 import numpy as np
-from sds_acquisition.config import AcquisitionConfig, ChannelConfig, TriggerConfig
+from sds_acquisition.config import AcquisitionConfig
 from lab_workflows.experiment_modules.rf_phase_sensitivity import preparation
-from lab_workflows.instrument_config import load_device_definitions
 from lab_workflows.steps.coil_drive_chain import sleep
 from _px_bias_map_scope_common import PX_CHANNEL, StudyContext, TRIGGER_CHANNEL
 from _px_bias_map_scope_devices import _set_bias
-
-
-# ---------------------------------------------------------------- 示波器
-
-
-def _scope_definition(ctx: StudyContext, device_id: str) -> dict[str, Any]:
-    library = load_device_definitions(ctx.root)
-    defn = library.get(device_id)
-    if defn is None:
-        raise ValueError(f"设备库缺少示波器 {device_id}")
-    if defn.instrument != "oscilloscope":
-        raise ValueError(f"{device_id} 不是示波器：{defn.instrument}")
-    return defn.to_config()
-
-
-def _scope_snapshot(scope: Any) -> dict[str, Any]:
-    channels = {}
-    for ch in (1, 2, 3, 4):
-        try:
-            channels[ch] = dict(
-                enabled=bool(scope.get_channel_state(ch)),
-                scale=float(scope.get_channel_scale(ch)),
-                offset=float(scope.get_channel_offset(ch)),
-                coupling=scope.get_channel_coupling(ch).strip(),
-                probe=float(scope.get_channel_probe(ch)),
-                impedance=str(scope.get_channel_impedance(ch)),
-            )
-        except Exception as exc:
-            channels[ch] = {"error": str(exc)}
-    return dict(
-        idn=scope.idn().strip(),
-        timebase_scale=float(scope.get_timebase_scale()),
-        timebase_delay=float(scope.get_timebase_delay()),
-        trigger_mode=scope.get_trigger_mode().strip(),
-        trigger_source=scope.get_trigger_source().strip(),
-        trigger_slope=scope.get_trigger_slope().strip(),
-        trigger_level=float(scope.get_trigger_level()),
-        sampling_rate=float(scope.get_sampling_rate()),
-        channels=channels,
-    )
-
-
-def _prepare_scope_channels(scope: Any, before: dict[str, Any], *, monitor_channel: int = 0,
-                            monitor_scale: float = 0.5, monitor_offset: float = 0.0) -> dict[str, Any]:
-    chosen = {}
-    wanted = [PX_CHANNEL, TRIGGER_CHANNEL]
-    if monitor_channel:
-        wanted.append(int(monitor_channel))
-    for ch in wanted:
-        info = before["channels"].get(ch) or {}
-        if not info.get("enabled"):
-            default_scale = (0.2 if ch == PX_CHANNEL else float(monitor_scale) if ch == monitor_channel else 1.0)
-            scope.set_channel_state(ch, True)
-            scope.set_channel_scale(ch, default_scale)
-            scope.set_channel_offset(ch, float(monitor_offset) if ch == monitor_channel else 0.0)
-            scope.set_channel_coupling(ch, "DC")
-            info = dict(enabled=True, scale=default_scale,
-                        offset=float(monitor_offset) if ch == monitor_channel else 0.0, coupling="DC",
-                        probe=1.0, impedance="ONEMeg", defaulted=True)
-        if monitor_channel and ch == int(monitor_channel) and not info.get("defaulted"):
-            scope.set_channel_scale(ch, float(monitor_scale))
-            scope.set_channel_offset(ch, float(monitor_offset))
-            info = dict(info, scale=float(monitor_scale), offset=float(monitor_offset))
-        chosen[ch] = info
-    return chosen
-
-
-def _acquisition_config(window_s: float, rate: float, channels: dict[int, dict[str, Any]],
-                        trigger_level: float, enabled: set[int] | None = None) -> AcquisitionConfig:
-    enabled_channels = set(enabled or {PX_CHANNEL, TRIGGER_CHANNEL})
-    return AcquisitionConfig(
-        sampling_rate=rate,
-        sampling_time=window_s,
-        channels=[
-            ChannelConfig(number=ch,
-                          enabled=ch in enabled_channels,
-                          scale=float(channels[ch]["scale"]) if ch in channels else 1.0,
-                          offset=float(channels[ch]["offset"]) if ch in channels else 0.0,
-                          coupling=str(channels[ch].get("coupling", "DC")) if ch in channels else "DC",
-                          probe=float(channels[ch].get("probe", 1.0)) if ch in channels else 1.0,
-                          impedance=str(channels[ch].get("impedance", "ONEMeg")) if ch in channels else "ONEMeg")
-            for ch in (1, 2, 3, 4)
-        ],
-        trigger=TriggerConfig(mode="AUTO", source=f"C{TRIGGER_CHANNEL}", slope="RISing", level=trigger_level),
-        acquire_delay=0.1,
-    )
-
-
-def _restore_scope(scope: Any, before: dict[str, Any]) -> list[str]:
-    errors: list[str] = []
-    for ch in (1, 2, 3, 4):
-        info = before["channels"].get(ch) or {}
-        if "error" in info:
-            continue
-        try:
-            scope.set_channel_state(ch, bool(info["enabled"]))
-        except Exception as exc:
-            errors.append(f"恢复 C{ch} 开关: {exc}")
-    try:
-        scope.set_trigger_mode(before["trigger_mode"])
-        scope.set_trigger_level(before["trigger_level"])
-        scope.set_timebase_scale(before["timebase_scale"])
-        scope.set_timebase_delay(before["timebase_delay"])
-    except Exception as exc:
-        errors.append(f"恢复时基/触发: {exc}")
-    return errors
+from _rf_scope_scope import acquisition_config as _acquisition_config
+from _rf_scope_scope import freeze_frame as _freeze_frame
+from _rf_scope_scope import prepare_scope_channels as _prepare_scope_channels
+from _rf_scope_scope import restore_scope as _restore_scope
+from _rf_scope_scope import scope_definition as _scope_definition
+from _rf_scope_scope import scope_snapshot as _scope_snapshot
 
 
 # ---------------------------------------------------------------- 采集
-
-
-
-def _freeze_frame(scope: Any) -> None:
-    """按示波器当前时基/深度冻结一帧（只布防-触发-停止，不读回）。"""
-    scope.set_trigger_mode("SINGle")
-    scope.trigger_run()
-    if not scope.wait_for_trigger(0.02, 2.0):
-        scope.set_trigger_mode("AUTO")
-        scope.write(":TFORce")
-        deadline = time.monotonic() + 5.0
-        while scope.trigger_status() != "Stop":
-            if time.monotonic() > deadline:
-                raise TimeoutError("冻结帧等待 STOP 超时")
-            time.sleep(0.05)
-    scope.trigger_stop()
 
 
 def _read_frozen(acq: Any, tdiv: float) -> tuple[Any, Any]:
