@@ -6,6 +6,7 @@ import time
 import pytest
 import yaml
 from fastapi import FastAPI
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_z_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_z_field_calibration.test_workflow import copy_config, small_params
@@ -223,7 +224,7 @@ def test_legacy_reanalysis_and_stage_api_share_the_same_directory_lock(client, m
     monkeypatch.setattr(main, "ROOT", client.root)
     monkeypatch.setattr(main, "manager", client.manager)
     monkeypatch.setattr(main, "_workflow_session_services", lambda: [client.service])
-    route = next(route for route in main.app.routes if getattr(route, "path", None) == "/api/runs/{run_id}/analyze")
+    route = next(route for route in iter_route_contexts(main.app.routes) if route.path == "/api/runs/{run_id}/analyze")
     client.app.add_api_route(route.path, route.endpoint, methods=["POST"])
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 10)])

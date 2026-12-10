@@ -4,6 +4,7 @@ import time
 import pytest
 import yaml
 from fastapi import FastAPI
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.preparation import preflight
@@ -252,7 +253,7 @@ def test_active_scan_cancellation_preserves_real_partial_files_and_recovers(clie
 
 def test_main_app_exposes_this_service_without_overriding_legacy_summary():
     from . import main
-    routes = {route.path: route for route in main.app.routes if hasattr(route, "path")}
+    routes = {route.path: route for route in iter_route_contexts(main.app.routes) if route.path is not None}
     with TestClient(main.app) as http:
         assert http.get(BASE + "/workflow").status_code == 200
         assert http.get(BASE + "/sessions/active").status_code == 200
