@@ -81,6 +81,14 @@ const node = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由提供8/3节点，缺前置不补选，显式执行与安全结束", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -163,13 +171,13 @@ it("Tab保留草稿，历史快照填回不保存不启动，预检失败阻止�
 it("两个目录分析草稿与下一次参数隔离，保存默认值不写历史覆盖", async () => {
   page(); const next = await node("B01");
   fireEvent.change(next.getByLabelText("Welch 分段点数"), { target: { value: "256" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("Welch 分段点数")).toHaveValue(64));
   fireEvent.change(screen.getByLabelText("Welch 分段点数"), { target: { value: "32" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("Welch 分段点数")).toHaveValue(128));
   fireEvent.change(screen.getByLabelText("Welch 分段点数"), { target: { value: "16" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("Welch 分段点数")).toHaveValue(32));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");
   const saved = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;

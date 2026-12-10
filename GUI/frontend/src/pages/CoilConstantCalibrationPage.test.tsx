@@ -74,6 +74,14 @@ const node = async (id: string) => {
 };
 const label = (id: string) => `${id} ${flow.acquisition.find(s => s.id === id)!.title}`;
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由提供 11/4 节点，缺前置拒绝，可单独执行并安全结束", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -117,7 +125,7 @@ it("预检失败阻止完整运行，历史填回不保存不启动", async () =
 it("历史目录的零场拟合下限覆盖值独立于下一次实验参数", async () => {
   page(); const next = await node("B03");
   fireEvent.change(next.getByLabelText("零场不拟合下限 (Hz)"), { target: { value: "5500" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   const field = () => within(screen.getByRole("region", { name: `B03 ${flow.analysis[2].title} 参数`, hidden: true }))
     .getByLabelText("零场不拟合下限 (Hz)");
   await waitFor(() => expect(field()).toHaveValue(4000));

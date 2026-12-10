@@ -71,6 +71,14 @@ const editor = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由保留双 Tab、完整可见参数与本实验质量门槛", async () => {
   page();
   await screen.findByRole("checkbox", { name: /A04/ });
@@ -141,7 +149,7 @@ it("下一次分析参数保存不混入历史目录，无覆盖的目录仍可�
   page();
   const next = await editor("B02");
   fireEvent.change(next.getByLabelText("Y RF 线圈标定系数 (nT/Vpp)"), { target: { value: "2000" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await screen.findByText(/正在编辑 .* 的分析参数/);
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await waitFor(() => expect(mockApi.mock.calls.some(([url]) => url === `${BASE}/defaults`)).toBe(true));

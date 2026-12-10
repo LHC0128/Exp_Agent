@@ -83,6 +83,14 @@ const node = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由加载12/3节点，缺前置拒绝且不补选，显式执行与结束", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -174,7 +182,7 @@ it("具体目录没有分析覆盖，切换对象和保存默认值不污染下�
   page(); const scan = await node("A11");
   fireEvent.change(scan.getByLabelText("运行标签"), { target: { value: "next-draft" } });
   for (const run of [old, other, old]) {
-    fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: run.run_id } });
+    await chooseAnalysisTarget(run.run_id);
     await waitFor(() => expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled());
   }
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");

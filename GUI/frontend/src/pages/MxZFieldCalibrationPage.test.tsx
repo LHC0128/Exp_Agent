@@ -114,6 +114,14 @@ const editor = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由进入两列流程，缺前置拒绝，选择执行和结束使用本实验会话", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -172,19 +180,19 @@ it("历史分析草稿与下一次参数隔离，保存默认值不包含历史�
   page();
   const next = await editor("B03");
   fireEvent.change(next.getByLabelText("线性标定最低 R²"), { target: { value: "0.9" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.98));
   fireEvent.change(screen.getByLabelText("线性标定最低 R²"), { target: { value: "0.95" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.97));
   fireEvent.change(screen.getByLabelText("线性标定最低 R²"), { target: { value: "0.96" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.9));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.95));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.96));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.95));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");
