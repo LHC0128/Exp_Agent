@@ -14,7 +14,7 @@
       "frontend_files": 191,
       "production_files": 1148,
       "test_files": 321,
-      "lines": 246051
+      "lines": 246475
     },
     "metrics": {
       "long_files": {
@@ -33,7 +33,7 @@
         "lines": 44
       },
       "large_functions": {
-        "production": 192,
+        "production": 190,
         "tests": 17
       }
     }
@@ -178,7 +178,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
-      "lines": 854,
+      "lines": 887,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -186,6 +186,13 @@
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
       "lines": 848,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
+      "lines": 846,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -247,8 +254,8 @@
       "area": "lab_workflows"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "lines": 753,
+      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py",
+      "lines": 758,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -331,6 +338,13 @@
       "area": "GUI/frontend"
     },
     {
+      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py",
+      "lines": 619,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "GUI/backend/test_workflow_history.py",
       "lines": 608,
       "language": "python",
@@ -343,13 +357,6 @@
       "language": "python",
       "category": "production",
       "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py",
-      "lines": 606,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "lab_workflows/test_experiment_validation.py",
@@ -450,13 +457,6 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py",
-      "lines": 558,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
       "path": "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py",
       "lines": 557,
       "language": "python",
@@ -543,6 +543,13 @@
     {
       "path": "lab_workflows/experiment_modules/t2_calibration/analysis_steps.py",
       "lines": 537,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py",
+      "lines": 531,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -812,13 +819,6 @@
       "language": "python",
       "category": "production",
       "area": "lab_workflows/steps"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py",
-      "lines": 446,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "tools/test_lab_client.py",
@@ -12542,8 +12542,8 @@
         },
         {
           "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-          "start": 745,
-          "end": 752
+          "start": 728,
+          "end": 735
         },
         {
           "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py",
@@ -12957,51 +12957,6 @@
     }
   ],
   "large_functions": [
-    {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
-      "line": 204,
-      "name": "fit_responses",
-      "kind": "function",
-      "lines": 651,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py",
-      "line": 9,
-      "name": "render",
-      "kind": "function",
-      "lines": 597,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py",
-      "line": 10,
-      "name": "render",
-      "kind": "function",
-      "lines": 436,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py",
-      "line": 150,
-      "name": "calculate_bandwidth",
-      "kind": "function",
-      "lines": 409,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "line": 362,
-      "name": "analyze_core",
-      "kind": "function",
-      "lines": 392,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
     {
       "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
       "line": 264,
@@ -13570,6 +13525,15 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
+      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
+      "line": 761,
+      "name": "fit_responses",
+      "kind": "function",
+      "lines": 127,
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "lab_workflows/experiment_modules/test_direct_aw_migration.py",
       "line": 82,
       "name": "install_fake",
@@ -13793,6 +13757,15 @@
       "lines": 109,
       "category": "production",
       "area": "tools"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
+      "line": 739,
+      "name": "analyze_core",
+      "kind": "function",
+      "lines": 108,
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -14701,6 +14674,15 @@
       "kind": "function",
       "lines": 83,
       "category": "test",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py",
+      "line": 537,
+      "name": "calculate_bandwidth",
+      "kind": "function",
+      "lines": 83,
+      "category": "production",
       "area": "lab_workflows/experiment_modules"
     },
     {
