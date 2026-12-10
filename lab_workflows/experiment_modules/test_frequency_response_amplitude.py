@@ -89,7 +89,7 @@ def test_direct_aw_dc_persists_new_width_definitions(tmp_path, monkeypatch):
         records.append(dict(xy_envelope_voltage_V=0.5, z_freq_Hz=frequency, subdir=".", file=name))
     (raw / "frequency_index.json").write_text(json.dumps(records), encoding="utf-8")
     monkeypatch.setattr(dc_steps, "fit_bloch_response", lambda *args: {"success": False, "rmse_V": np.nan})
-    monkeypatch.setattr(dc_steps, "save_figure", lambda figure, *args, **kwargs: plt.close(figure))
+    monkeypatch.setattr(dc_steps, "save_figure_chart", lambda figure, *args, **kwargs: plt.close(figure))
     dc_steps.evaluate(tmp_path)
     for name, loader in (("analysis.json", json.loads), ("analysis.yaml", yaml.safe_load)):
         row = loader((tmp_path / "results" / name).read_text(encoding="utf-8"))["per_voltage"][0]
