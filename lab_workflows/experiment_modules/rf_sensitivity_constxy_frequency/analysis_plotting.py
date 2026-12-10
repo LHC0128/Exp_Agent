@@ -6,50 +6,47 @@ import matplotlib.pyplot as plt
 from ...plotting import new_figure, save_figure_chart, set_plot_style
 from .analysis_algorithms import _windowed_fft_full
 
-def render(responses, fits, config, params, point_data, results_dir):
-    set_plot_style("paper")
+
+def _safe_norm(a):
+    """按峰值归一化；无有效正值时原样返回。"""
+    m = np.nanmax(a) if np.any(np.isfinite(a)) else 0
+    return a / m if m > 0 else a
+
+
+def _pick_fit(single, double):
+    """优先双 Lorentzian 拟合，回落到单 Lorentzian。"""
+def _pick_fit(single, double):
+    if double is not None and double.get("success"):
+        return double, "double"
+    if single is not None and single.get("success"):
+        return single, "single"
+    return None, None
+
+
+def _response_presence(responses, acquisition_mode):
+    """三组响应是否存在：direct FFT / 硬件 demod_r / 离线锁相。"""
+    return {
+        "daq": (acquisition_mode in ("daq_fft_y", "both")
+                and len(responses['freqs_daq']) > 0),
+        "dR": (acquisition_mode in ("demod_r", "both")
+               and len(responses['freqs_dR']) > 0),
+        "li": (len(responses['freqs_li']) > 0 and np.any(responses['li_valid'])),
+    }
+
+
+def _plot_daq_amplitude(responses, fits, params, config, results_dir):
+    """图 1：daq_fft_y 幅频特性（suspicious 点与基线标注）。"""
     acquisition_mode = params.acquisition_mode
-    LARMOR_FREQ_HZ = config.get("xy_const_field", {}).get("LARMOR_FREQ_Hz")
-    signal_pts = [p for p in point_data if not p["is_baseline"]]
-    DAQ_RESPONSE_METHOD = params.daq_response_method
-    FIT_MODEL = params.fit_model
-    LARMOR_FREQ_HZ = params.larmor_freq_hz
-    MAX_PICK_FREQ_ERROR_HZ = params.max_pick_freq_error_hz
-    Z_RF_AMPLITUDE = params.z_rf_amplitude
-    records_daq = responses['records_daq']
-    baseline_amp = responses['baseline_amp']
     freqs_daq = responses['freqs_daq']
     amps_raw = responses['amps_raw']
     amps_corr = responses['amps_corr']
-    freq_errors = responses['freq_errors']
-    freqs_dR = responses['freqs_dR']
-    R_vec = responses['R_vec']
-    R_scalar = responses['R_scalar']
-    phase_vec_deg = responses['phase_vec_deg']
-    freqs_li = responses['freqs_li']
-    li_r = responses['li_r']
-    li_phase_deg = responses['li_phase_deg']
-    li_valid = responses['li_valid']
+    baseline_amp = responses['baseline_amp']
     is_susp_daq = fits['is_susp_daq']
     bandwidth_daq_corr = fits['bandwidth_daq_corr']
-    bandwidth_daq_fft = fits['bandwidth_daq_fft']
-    bandwidth_offline_lockin = fits['bandwidth_offline_lockin']
-    bandwidth_hardware_demod_r_vector = fits['bandwidth_hardware_demod_r_vector']
-    lorentzian_daq_fft = fits['lorentzian_daq_fft']
-    lorentzian_offline_lockin = fits['lorentzian_offline_lockin']
-    lorentzian_hardware_demod_r = fits['lorentzian_hardware_demod_r']
-    doublelorentzian_daq_fft = fits['doublelorentzian_daq_fft']
-    doublelorentzian_offline_lockin = fits['doublelorentzian_offline_lockin']
-    doublelorentzian_hardware_demod_r = fits['doublelorentzian_hardware_demod_r']
-    ratio_fft_li = fits['ratio_fft_li']
-    ratio_hw_li = fits['ratio_hw_li']
-    common_freqs = fits['common_freqs']
-    common_hw = fits['common_hw']
-    stat_fft_li = fits['stat_fft_li']
-    stat_hw_li = fits['stat_hw_li']
+    DAQ_RESPONSE_METHOD = params.daq_response_method
     Z_RF_AMPLITUDE = (config.get("freq_sweep", {})
                       .get("Z_RF_AMPLITUDE_Vpp", 0.01))
-
+    LARMOR_FREQ_HZ = params.larmor_freq_hz
     # ---- 图 1: daq_fft_y 幅频特性 ----
     if acquisition_mode in ("daq_fft_y", "both") and len(freqs_daq) > 0:
         fig1, ax1 = new_figure(kind="wide", height_mm=65)
@@ -110,107 +107,140 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 daq_fft_y 单图 (无数据)")
 
-    # ---- 图 2: 三组响应归一化对比 (normalized) ----
-    have_daq = (acquisition_mode in ("daq_fft_y", "both")
-                and len(freqs_daq) > 0)
-    have_dR = (acquisition_mode in ("demod_r", "both")
-               and len(freqs_dR) > 0)
-    have_li = (len(freqs_li) > 0 and np.any(li_valid))
-    if have_daq or have_dR or have_li:
-        def _safe_norm(a):
-            m = np.nanmax(a) if np.any(np.isfinite(a)) else 0
-            return a / m if m > 0 else a
 
+def _plot_normalized_curves(ax2, responses, fits, params):
+    """图 2a：三组响应归一化对比的数据曲线，返回绘制的曲线数。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses['freqs_daq']
+    amps_corr = responses['amps_corr']
+    is_susp_daq = fits['is_susp_daq']
+    freqs_li = responses['freqs_li']
+    li_r = responses['li_r']
+    li_valid = responses['li_valid']
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
+    n_curves = 0
+    if have_daq:
+        nonsusp = (~is_susp_daq if is_susp_daq is not None
+                   else np.ones_like(freqs_daq, bool))
+        norm_daq = _safe_norm(amps_corr)
+        ax2.plot(freqs_daq[nonsusp], norm_daq[nonsusp], "o-",
+                 color="C0", lw=1.2, ms=4,
+                 label="direct FFT (y_V → nearest bin)")
+        if np.any(~nonsusp):
+            ax2.plot(freqs_daq[~nonsusp], norm_daq[~nonsusp], "x",
+                     color="C0", ms=8, mew=2, alpha=0.5,
+                     label=f"FFT suspicious (n={int(np.sum(~nonsusp))})")
+        n_curves += 1
+    if have_li:
+        valid_li = li_valid & np.isfinite(li_r)
+        norm_li = _safe_norm(li_r)
+        ax2.plot(freqs_li[valid_li], norm_li[valid_li], "^-",
+                 color="C2", lw=1.2, ms=4,
+                 label="offline lock-in (y_V → software demod)")
+        if np.any(~valid_li):
+            ax2.plot(freqs_li[~valid_li], norm_li[~valid_li], "x",
+                     color="C2", ms=8, mew=2, alpha=0.5,
+                     label=f"LI invalid (n={int(np.sum(~valid_li))})")
+        n_curves += 1
+    if have_dR:
+        norm_dR = _safe_norm(R_vec)
+        ax2.plot(freqs_dR, norm_dR, "s-", color="C3", lw=1.2, ms=4,
+                 label="hardware demod_r (vector mean)")
+        n_curves += 1
+    if n_curves == 0:
+        print("⚠ 跳过归一化对比图 (无可用响应)")
+    return n_curves
+
+
+def _plot_fit_overlays(ax2, responses, fits, params):
+    """图 2a：归一化坐标上的拟合曲线与 peak 标注。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses['freqs_daq']
+    amps_corr = responses['amps_corr']
+    freqs_li = responses['freqs_li']
+    li_r = responses['li_r']
+    li_valid = responses['li_valid']
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    lorentzian_daq_fft = fits['lorentzian_daq_fft']
+    lorentzian_offline_lockin = fits['lorentzian_offline_lockin']
+    lorentzian_hardware_demod_r = fits['lorentzian_hardware_demod_r']
+    doublelorentzian_daq_fft = fits['doublelorentzian_daq_fft']
+    doublelorentzian_offline_lockin = fits['doublelorentzian_offline_lockin']
+    doublelorentzian_hardware_demod_r = fits['doublelorentzian_hardware_demod_r']
+    bandwidth_daq_fft = fits['bandwidth_daq_fft']
+    bandwidth_offline_lockin = fits['bandwidth_offline_lockin']
+    bandwidth_hardware_demod_r_vector = fits['bandwidth_hardware_demod_r_vector']
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
+    # ---- 拟合曲线 (在归一化坐标上叠加): 优先双 Lorentzian, 回落到单 Lorentzian ----
+
+    fit_pairs = [
+        (have_daq, "C0",
+         _pick_fit(lorentzian_daq_fft, doublelorentzian_daq_fft),
+         amps_corr if have_daq else None, "FFT"),
+        (have_li,  "C2",
+         _pick_fit(lorentzian_offline_lockin, doublelorentzian_offline_lockin),
+         li_r if have_li else None, "LI"),
+        (have_dR,  "C3",
+         _pick_fit(lorentzian_hardware_demod_r, doublelorentzian_hardware_demod_r),
+         R_vec if have_dR else None, "HW"),
+    ]
+    for present, color, picked, resp, tag in fit_pairs:
+        if not present:
+            continue
+        fit, kind = picked
+        if fit is None:
+            continue
+        fgrid = fit["fit_curve_freqs"]
+        fit_vals = fit["fit_curve_values"]
+        # 归一化到与对应数据相同的 peak
+        if resp is None or not np.any(np.isfinite(resp)):
+            continue
+        peak_data = float(np.nanmax(resp))
+        peak_fit = float(np.nanmax(fit_vals))
+        if peak_fit <= 0 or peak_data <= 0:
+            continue
+        norm_fit = fit_vals * (peak_data / peak_fit)  # 与数据曲线对齐 peak
+        if kind == "double":
+            lbl = (f"Double-Lorentzian fit ({tag}): "
+                   f"Ω={fit['Omega_Ctrl_Hz']:.1f}±{fit['Omega_unc_Hz']:.1f} Hz, "
+                   f"Γ={fit['Gamma_Hz']:.2f}±{fit['Gamma_unc_Hz']:.2f} Hz")
+        else:
+            lbl = (f"Sqrt-Lorentzian fit ({tag}): "
+                   f"f0={fit['f0_Hz']:.1f} Hz, "
+                   f"3 dB width={fit['fwhm_Hz']:.1f}±{fit['fwhm_unc_Hz']:.1f} Hz")
+        ax2.plot(fgrid, _safe_norm(norm_fit), "--", color=color,
+                 lw=1.0, alpha=0.7, label=lbl)
+
+    # peak 标注
+    for bw, color, tag in [
+        (bandwidth_daq_fft, "C0", "FFT"),
+        (bandwidth_offline_lockin, "C2", "LI"),
+        (bandwidth_hardware_demod_r_vector, "C3", "HW vec"),
+    ]:
+        if bw["peak_freq_Hz"] is not None:
+            ax2.axvline(bw["peak_freq_Hz"], color=color,
+                        ls="--", lw=0.7, alpha=0.5,
+                        label=f"Peak ({tag}): {bw['peak_freq_Hz']:.1f} Hz")
+
+
+
+def _plot_normalized_comparison(responses, fits, params, results_dir):
+    """图 2a：归一化对比（数据曲线 + 拟合 + peak + 保存）。"""
+    acquisition_mode = params.acquisition_mode
+    FIT_MODEL = params.fit_model
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
+    if have_daq or have_dR or have_li:
         fig2, ax2 = new_figure(kind="wide", height_mm=65)
-        n_curves = 0
-        if have_daq:
-            nonsusp = (~is_susp_daq if is_susp_daq is not None
-                       else np.ones_like(freqs_daq, bool))
-            norm_daq = _safe_norm(amps_corr)
-            ax2.plot(freqs_daq[nonsusp], norm_daq[nonsusp], "o-",
-                     color="C0", lw=1.2, ms=4,
-                     label="direct FFT (y_V → nearest bin)")
-            if np.any(~nonsusp):
-                ax2.plot(freqs_daq[~nonsusp], norm_daq[~nonsusp], "x",
-                         color="C0", ms=8, mew=2, alpha=0.5,
-                         label=f"FFT suspicious (n={int(np.sum(~nonsusp))})")
-            n_curves += 1
-        if have_li:
-            valid_li = li_valid & np.isfinite(li_r)
-            norm_li = _safe_norm(li_r)
-            ax2.plot(freqs_li[valid_li], norm_li[valid_li], "^-",
-                     color="C2", lw=1.2, ms=4,
-                     label="offline lock-in (y_V → software demod)")
-            if np.any(~valid_li):
-                ax2.plot(freqs_li[~valid_li], norm_li[~valid_li], "x",
-                         color="C2", ms=8, mew=2, alpha=0.5,
-                         label=f"LI invalid (n={int(np.sum(~valid_li))})")
-            n_curves += 1
-        if have_dR:
-            norm_dR = _safe_norm(R_vec)
-            ax2.plot(freqs_dR, norm_dR, "s-", color="C3", lw=1.2, ms=4,
-                     label="hardware demod_r (vector mean)")
-            n_curves += 1
+        n_curves = _plot_normalized_curves(ax2, responses, fits, params)
         if n_curves == 0:
             print("⚠ 跳过归一化对比图 (无可用响应)")
-
-        # ---- 拟合曲线 (在归一化坐标上叠加): 优先双 Lorentzian, 回落到单 Lorentzian ----
-        def _pick_fit(single, double):
-            if double is not None and double.get("success"):
-                return double, "double"
-            if single is not None and single.get("success"):
-                return single, "single"
-            return None, None
-
-        fit_pairs = [
-            (have_daq, "C0",
-             _pick_fit(lorentzian_daq_fft, doublelorentzian_daq_fft),
-             amps_corr if have_daq else None, "FFT"),
-            (have_li,  "C2",
-             _pick_fit(lorentzian_offline_lockin, doublelorentzian_offline_lockin),
-             li_r if have_li else None, "LI"),
-            (have_dR,  "C3",
-             _pick_fit(lorentzian_hardware_demod_r, doublelorentzian_hardware_demod_r),
-             R_vec if have_dR else None, "HW"),
-        ]
-        for present, color, picked, resp, tag in fit_pairs:
-            if not present:
-                continue
-            fit, kind = picked
-            if fit is None:
-                continue
-            fgrid = fit["fit_curve_freqs"]
-            fit_vals = fit["fit_curve_values"]
-            # 归一化到与对应数据相同的 peak
-            if resp is None or not np.any(np.isfinite(resp)):
-                continue
-            peak_data = float(np.nanmax(resp))
-            peak_fit = float(np.nanmax(fit_vals))
-            if peak_fit <= 0 or peak_data <= 0:
-                continue
-            norm_fit = fit_vals * (peak_data / peak_fit)  # 与数据曲线对齐 peak
-            if kind == "double":
-                lbl = (f"Double-Lorentzian fit ({tag}): "
-                       f"Ω={fit['Omega_Ctrl_Hz']:.1f}±{fit['Omega_unc_Hz']:.1f} Hz, "
-                       f"Γ={fit['Gamma_Hz']:.2f}±{fit['Gamma_unc_Hz']:.2f} Hz")
-            else:
-                lbl = (f"Sqrt-Lorentzian fit ({tag}): "
-                       f"f0={fit['f0_Hz']:.1f} Hz, "
-                       f"3 dB width={fit['fwhm_Hz']:.1f}±{fit['fwhm_unc_Hz']:.1f} Hz")
-            ax2.plot(fgrid, _safe_norm(norm_fit), "--", color=color,
-                     lw=1.0, alpha=0.7, label=lbl)
-
-        # peak 标注
-        for bw, color, tag in [
-            (bandwidth_daq_fft, "C0", "FFT"),
-            (bandwidth_offline_lockin, "C2", "LI"),
-            (bandwidth_hardware_demod_r_vector, "C3", "HW vec"),
-        ]:
-            if bw["peak_freq_Hz"] is not None:
-                ax2.axvline(bw["peak_freq_Hz"], color=color,
-                            ls="--", lw=0.7, alpha=0.5,
-                            label=f"Peak ({tag}): {bw['peak_freq_Hz']:.1f} Hz")
-
+        _plot_fit_overlays(ax2, responses, fits, params)
         ax2.set_xlabel("Z RF field drive frequency (Hz)")
         ax2.set_ylabel("Normalized response (a.u.)")
         title_main = ("ConstXY Frequency Response Comparison — "
@@ -229,6 +259,20 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过归一化对比图 (无数据)")
 
+
+def _plot_absolute_amplitude(responses, params, results_dir):
+    """图 2b：三组响应绝对幅值（log scale）。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses['freqs_daq']
+    amps_corr = responses['amps_corr']
+    freqs_li = responses['freqs_li']
+    li_r = responses['li_r']
+    li_valid = responses['li_valid']
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    baseline_amp = responses['baseline_amp']
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
     # ---- 图 2b: 三组响应绝对幅值 (log scale) ----
     if have_daq or have_dR or have_li:
         fig2b, ax2b = new_figure(kind="wide", height_mm=65)
@@ -258,8 +302,26 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过绝对幅值对比图 (无数据)")
 
-    # ---- 图 2b-LT: Lorentzian 拟合 + 残差 (三组响应, 各一个 subplot) ----
-    # 优先使用双 Lorentzian 拟合 (物理模型), 否则回落到单 Lorentzian
+
+def _build_lorentzian_panels(responses, fits, params):
+    """图 2b-LT：为三组响应挑选可用的单/双 Lorentzian 拟合。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses['freqs_daq']
+    amps_corr = responses['amps_corr']
+    freqs_li = responses['freqs_li']
+    li_r = responses['li_r']
+    li_valid = responses['li_valid']
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    is_susp_daq = fits['is_susp_daq']
+    lorentzian_daq_fft = fits['lorentzian_daq_fft']
+    lorentzian_offline_lockin = fits['lorentzian_offline_lockin']
+    lorentzian_hardware_demod_r = fits['lorentzian_hardware_demod_r']
+    doublelorentzian_daq_fft = fits['doublelorentzian_daq_fft']
+    doublelorentzian_offline_lockin = fits['doublelorentzian_offline_lockin']
+    doublelorentzian_hardware_demod_r = fits['doublelorentzian_hardware_demod_r']
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
     def _pick_for_panel(single, double):
         if double is not None and double.get("success"):
             return double, "double"
@@ -289,83 +351,96 @@ def render(responses, fits, config, params, point_data, results_dir):
             panels_lt.append(("hardware demod_r",
                                freqs_dR, R_vec, None,
                                fit_pick, kind_pick, "C3"))
+    return panels_lt
 
-    if panels_lt:
-        fig_lf, axes_lf = new_figure(nrows=len(panels_lt), ncols=2, kind="wide", height_mm=max(65, 55 * (len(panels_lt))), gridspec_kw={"width_ratios": [3, 1]}, squeeze=False)
-        for ax_row, (tag, freqs, resp, susp, fit, kind, color) in zip(
-                axes_lf, panels_lt):
+
+def _plot_fit_panel(ax_fit, tag, freqs, resp, susp, fit, kind, color, params):
+    """图 2b-LT：单行数据点与拟合曲线，返回有效频点与响应。"""
+    LARMOR_FREQ_HZ = params.larmor_freq_hz
+    # 用与 -3 dB 同样的 valid+suspicious 过滤
+    valid = np.isfinite(freqs) & np.isfinite(resp)
+    if susp is not None and len(susp) == len(freqs):
+        valid = valid & ~np.asarray(susp, dtype=bool)
+    f_v = np.asarray(freqs, dtype=float)[valid]
+    r_v = np.asarray(resp, dtype=float)[valid]
+    # 拟合曲线
+    f_fit = fit["fit_curve_freqs"]
+    r_fit = fit["fit_curve_values"]
+    # 数据曲线
+    ax_fit.plot(f_v, r_v, "o", color=color, ms=4, label=f"{tag} data")
+    if kind == "double":
+        ax_fit.plot(f_fit, r_fit, "-", color=color, lw=1.4,
+                    label=(f"Double-Lorentzian fit:\n"
+                           f"  Ω_Ctrl={fit['Omega_Ctrl_Hz']:.1f}"
+                           f"±{fit['Omega_unc_Hz']:.1f} Hz\n"
+                           f"  Γ={fit['Gamma_Hz']:.2f}"
+                           f"±{fit['Gamma_unc_Hz']:.2f} Hz\n"
+                           f"  C=({fit['offset_V']:.2e}"
+                           f"±{fit['offset_unc_V']:.1e}) V"))
+        ax_fit.axvline(fit["Omega_Ctrl_Hz"], color=color,
+                       ls="--", lw=0.7, alpha=0.5,
+                       label=f"Ω_Ctrl={fit['Omega_Ctrl_Hz']:.1f} Hz")
+        if LARMOR_FREQ_HZ is not None:
+            ax_fit.axvline(LARMOR_FREQ_HZ, color="magenta", ls=":",
+                           lw=0.6, alpha=0.5,
+                           label=f"LARMOR set={LARMOR_FREQ_HZ:.1f} Hz")
+    else:
+        ax_fit.plot(f_fit, r_fit, "-", color=color, lw=1.4,
+                    label=(f"Sqrt-Lorentzian fit: "
+                           f"f0={fit['f0_Hz']:.1f}±{fit['f0_unc_Hz']:.1f} Hz, "
+                           f"3 dB width={fit['fwhm_Hz']:.1f}±"
+                           f"{fit['fwhm_unc_Hz']:.1f} Hz"))
+        threshold = fit["A"] / np.sqrt(2.0)
+        ax_fit.axhline(threshold, color="gray", ls=":", lw=0.6,
+                       label=f"-3 dB amplitude = {threshold:.3e}")
+        ax_fit.axvline(fit["f0_Hz"], color=color,
+                       ls="--", lw=0.7, alpha=0.5)
+        ax_fit.axvline(fit["f0_Hz"] - fit["fwhm_Hz"] / 2,
+                       color=color, ls=":", lw=0.6, alpha=0.4)
+        ax_fit.axvline(fit["f0_Hz"] + fit["fwhm_Hz"] / 2,
+                       color=color, ls=":", lw=0.6, alpha=0.4,
+                       label=f"3 dB half-width = {fit['fwhm_Hz']/2:.1f} Hz")
+    ax_fit.set_ylabel("Amplitude (V)")
+    fit_label = "Bloch amplitude" if kind == "double" else "Sqrt-Lorentzian amplitude"
+    ax_fit.set_title(f"{tag} — {fit_label} fit "
+                     f"(residual std={fit['residual_std']:.2e})")
+    ax_fit.legend(fontsize=7, loc="best")
+    ax_fit.grid(False)
+    return f_v, r_v
+
+
+def _plot_residual_panel(ax_res, f_v, r_v, fit, kind, color):
+    """图 2b-LT：残差面板。"""
+    # 残差
+    if kind == "double":
+        num = np.sqrt(fit["Gamma_Hz"] ** 2 + f_v ** 2)
+        d1 = fit["Gamma_Hz"] ** 2 - f_v ** 2 + fit["Omega_Ctrl_Hz"] ** 2
+        d2 = 4.0 * fit["Gamma_Hz"] ** 2 * f_v ** 2
+        den = np.sqrt(d1 * d1 + d2)
+        r_model = fit["offset_V"] + fit["P0"] * num / np.maximum(den, 1e-12)
+    else:
+        r_model = (fit["A"] * fit["hwhm_Hz"]
+                   / np.hypot(f_v - fit["f0_Hz"], fit["hwhm_Hz"]))
+    residual = r_v - r_model
+    ax_res.axhline(0, color="black", lw=0.8)
+    ax_res.axhline(fit["residual_std"], color="gray", ls=":", lw=0.5,
+                   alpha=0.6)
+    ax_res.axhline(-fit["residual_std"], color="gray", ls=":", lw=0.5,
+                   alpha=0.6)
+    ax_res.plot(f_v, residual, "o", color=color, ms=3)
+    ax_res.set_ylabel("residual")
+    ax_res.grid(False)
+    ax_res.set_xlabel("Frequency (Hz)")
+
+
+def _plot_fit_residuals(panels, params, results_dir):
+    """图 2b-LT：拟合与残差网格，保存 PNG/PDF。"""
+    if panels:
+        fig_lf, axes_lf = new_figure(nrows=len(panels), ncols=2, kind="wide", height_mm=max(65, 55 * (len(panels))), gridspec_kw={"width_ratios": [3, 1]}, squeeze=False)
+        for ax_row, (tag, freqs, resp, susp, fit, kind, color) in zip(axes_lf, panels):
             ax_fit, ax_res = ax_row
-            # 用与 -3 dB 同样的 valid+suspicious 过滤
-            valid = np.isfinite(freqs) & np.isfinite(resp)
-            if susp is not None and len(susp) == len(freqs):
-                valid = valid & ~np.asarray(susp, dtype=bool)
-            f_v = np.asarray(freqs, dtype=float)[valid]
-            r_v = np.asarray(resp, dtype=float)[valid]
-            # 拟合曲线
-            f_fit = fit["fit_curve_freqs"]
-            r_fit = fit["fit_curve_values"]
-            # 数据曲线
-            ax_fit.plot(f_v, r_v, "o", color=color, ms=4, label=f"{tag} data")
-            if kind == "double":
-                ax_fit.plot(f_fit, r_fit, "-", color=color, lw=1.4,
-                            label=(f"Double-Lorentzian fit:\n"
-                                   f"  Ω_Ctrl={fit['Omega_Ctrl_Hz']:.1f}"
-                                   f"±{fit['Omega_unc_Hz']:.1f} Hz\n"
-                                   f"  Γ={fit['Gamma_Hz']:.2f}"
-                                   f"±{fit['Gamma_unc_Hz']:.2f} Hz\n"
-                                   f"  C=({fit['offset_V']:.2e}"
-                                   f"±{fit['offset_unc_V']:.1e}) V"))
-                ax_fit.axvline(fit["Omega_Ctrl_Hz"], color=color,
-                               ls="--", lw=0.7, alpha=0.5,
-                               label=f"Ω_Ctrl={fit['Omega_Ctrl_Hz']:.1f} Hz")
-                if LARMOR_FREQ_HZ is not None:
-                    ax_fit.axvline(LARMOR_FREQ_HZ, color="magenta", ls=":",
-                                   lw=0.6, alpha=0.5,
-                                   label=f"LARMOR set={LARMOR_FREQ_HZ:.1f} Hz")
-            else:
-                ax_fit.plot(f_fit, r_fit, "-", color=color, lw=1.4,
-                            label=(f"Sqrt-Lorentzian fit: "
-                                   f"f0={fit['f0_Hz']:.1f}±{fit['f0_unc_Hz']:.1f} Hz, "
-                                   f"3 dB width={fit['fwhm_Hz']:.1f}±"
-                                   f"{fit['fwhm_unc_Hz']:.1f} Hz"))
-                threshold = fit["A"] / np.sqrt(2.0)
-                ax_fit.axhline(threshold, color="gray", ls=":", lw=0.6,
-                               label=f"-3 dB amplitude = {threshold:.3e}")
-                ax_fit.axvline(fit["f0_Hz"], color=color,
-                               ls="--", lw=0.7, alpha=0.5)
-                ax_fit.axvline(fit["f0_Hz"] - fit["fwhm_Hz"] / 2,
-                               color=color, ls=":", lw=0.6, alpha=0.4)
-                ax_fit.axvline(fit["f0_Hz"] + fit["fwhm_Hz"] / 2,
-                               color=color, ls=":", lw=0.6, alpha=0.4,
-                               label=f"3 dB half-width = {fit['fwhm_Hz']/2:.1f} Hz")
-            ax_fit.set_ylabel("Amplitude (V)")
-            fit_label = "Bloch amplitude" if kind == "double" else "Sqrt-Lorentzian amplitude"
-            ax_fit.set_title(f"{tag} — {fit_label} fit "
-                             f"(residual std={fit['residual_std']:.2e})")
-            ax_fit.legend(fontsize=7, loc="best")
-            ax_fit.grid(False)
-
-            # 残差
-            if kind == "double":
-                num = np.sqrt(fit["Gamma_Hz"] ** 2 + f_v ** 2)
-                d1 = fit["Gamma_Hz"] ** 2 - f_v ** 2 + fit["Omega_Ctrl_Hz"] ** 2
-                d2 = 4.0 * fit["Gamma_Hz"] ** 2 * f_v ** 2
-                den = np.sqrt(d1 * d1 + d2)
-                r_model = fit["offset_V"] + fit["P0"] * num / np.maximum(den, 1e-12)
-            else:
-                r_model = (fit["A"] * fit["hwhm_Hz"]
-                           / np.hypot(f_v - fit["f0_Hz"], fit["hwhm_Hz"]))
-            residual = r_v - r_model
-            ax_res.axhline(0, color="black", lw=0.8)
-            ax_res.axhline(fit["residual_std"], color="gray", ls=":", lw=0.5,
-                           alpha=0.6)
-            ax_res.axhline(-fit["residual_std"], color="gray", ls=":", lw=0.5,
-                           alpha=0.6)
-            ax_res.plot(f_v, residual, "o", color=color, ms=3)
-            ax_res.set_ylabel("residual")
-            ax_res.grid(False)
-            ax_res.set_xlabel("Frequency (Hz)")
-
+            f_v, r_v = _plot_fit_panel(ax_fit, tag, freqs, resp, susp, fit, kind, color, params)
+            _plot_residual_panel(ax_res, f_v, r_v, fit, kind, color)
         plt.gcf().set_layout_engine("constrained")
         save_figure_chart(fig_lf, results_dir / "frequency_response_fits.png",
                           title="ConstXY frequency response fits and residuals", interactive=False)
@@ -374,6 +449,12 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 Lorentzian 拟合图（无拟合成功的曲线）")
 
+
+def _plot_fft_lockin_ratio(fits, results_dir):
+    """图 2c：direct FFT / offline lock-in 比值。"""
+    ratio_fft_li = fits['ratio_fft_li']
+    common_freqs = fits['common_freqs']
+    stat_fft_li = fits['stat_fft_li']
     # ---- 图 2c: direct FFT / offline lock-in 比值 ----
     if len(ratio_fft_li) > 0 and len(common_freqs) > 0:
         valid = np.isfinite(ratio_fft_li) & (ratio_fft_li > 0)
@@ -397,6 +478,12 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 FFT / lock-in 比值图 (无交集)")
 
+
+def _plot_hardware_ratio(fits, results_dir):
+    """图 2d：hardware demod_r / offline lock-in 比值。"""
+    ratio_hw_li = fits['ratio_hw_li']
+    common_hw = fits['common_hw']
+    stat_hw_li = fits['stat_hw_li']
     # ---- 图 2d: hardware demod_r / offline lock-in 比值 ----
     if len(ratio_hw_li) > 0 and len(common_hw) > 0:
         valid = np.isfinite(ratio_hw_li) & (ratio_hw_li > 0)
@@ -420,6 +507,14 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 hardware / lock-in 比值图 (无交集)")
 
+
+def _plot_lockin_phase(responses, params, results_dir):
+    """图 2e：offline lock-in 幅值与相位。"""
+    freqs_li = responses['freqs_li']
+    li_r = responses['li_r']
+    li_phase_deg = responses['li_phase_deg']
+    li_valid = responses['li_valid']
+    baseline_amp = responses['baseline_amp']
     # ---- 图 2e: offline lock-in 相位 ----
     if len(freqs_li) > 0 and np.any(li_valid):
         valid = li_valid & np.isfinite(li_phase_deg)
@@ -454,6 +549,15 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 offline lock-in 相位图 (无数据)")
 
+
+def _plot_vector_vs_scalar(responses, params, results_dir):
+    """图 2f：硬件 demod_r 的 vector mean 与 scalar mean。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    R_scalar = responses['R_scalar']
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2f: hardware vector vs scalar ----
     if have_dR and len(R_vec) > 0 and len(R_scalar) > 0:
         fig2f, ax2f = new_figure(kind="wide", height_mm=65)
@@ -474,6 +578,15 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 hardware vector vs scalar 图 (无数据)")
 
+
+def _plot_scalar_vector_ratio(responses, params, results_dir):
+    """图 2g：硬件 demod_r 的 scalar / vector 比值。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses['freqs_dR']
+    R_vec = responses['R_vec']
+    R_scalar = responses['R_scalar']
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2g: hardware scalar / vector ratio ----
     if have_dR and len(R_vec) > 0 and len(R_scalar) > 0:
         ratio_sv = R_scalar / R_vec
@@ -499,6 +612,14 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 hardware scalar/vector 比值图 (无数据)")
 
+
+def _plot_hardware_phase(responses, params, results_dir):
+    """图 2h：硬件 demod_r 的 vector 相位。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses['freqs_dR']
+    phase_vec_deg = responses['phase_vec_deg']
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2h: hardware vector phase ----
     if have_dR and len(phase_vec_deg) > 0:
         fig2h, ax2h = new_figure(kind="wide", height_mm=65)
@@ -517,6 +638,14 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 hardware vector phase 图 (无数据)")
 
+
+def _plot_picked_frequency_error(responses, fits, params, results_dir):
+    """图 3：picked_freq 与 drive_freq 的偏差诊断。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses['freqs_daq']
+    freq_errors = responses['freq_errors']
+    is_susp_daq = fits['is_susp_daq']
+    MAX_PICK_FREQ_ERROR_HZ = params.max_pick_freq_error_hz
     # ---- 图 3: 诊断图 — picked_freq 与 drive_freq 的偏差 ----
     if (acquisition_mode in ("daq_fft_y", "both")
             and len(freqs_daq) > 0 and len(freq_errors) > 0):
@@ -546,6 +675,12 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过 picked_freq 诊断图 (无数据)")
 
+
+def _plot_spectrum_examples(responses, params, point_data, results_dir):
+    """图 4：典型频点谱示意。"""
+    acquisition_mode = params.acquisition_mode
+    signal_pts = [p for p in point_data if not p["is_baseline"]]
+    records_daq = responses['records_daq']
     # ---- 图 4: 典型频点谱示意 ----
     example_freqs = []
     if len(signal_pts) >= 3:
@@ -604,3 +739,20 @@ def render(responses, fits, config, params, point_data, results_dir):
     else:
         print("⚠ 跳过典型频点谱图 (无 daq_fft_y 数据)")
 
+
+def render(responses, fits, config, params, point_data, results_dir):
+    """保留原十二组响应、拟合残差、比值、相位及典型谱图。"""
+    set_plot_style("paper")
+    _plot_daq_amplitude(responses, fits, params, config, results_dir)
+    _plot_normalized_comparison(responses, fits, params, results_dir)
+    _plot_absolute_amplitude(responses, params, results_dir)
+    _plot_fit_residuals(_build_lorentzian_panels(responses, fits, params),
+                        params, results_dir)
+    _plot_fft_lockin_ratio(fits, results_dir)
+    _plot_hardware_ratio(fits, results_dir)
+    _plot_lockin_phase(responses, params, results_dir)
+    _plot_vector_vs_scalar(responses, params, results_dir)
+    _plot_scalar_vector_ratio(responses, params, results_dir)
+    _plot_hardware_phase(responses, params, results_dir)
+    _plot_picked_frequency_error(responses, fits, params, results_dir)
+    _plot_spectrum_examples(responses, params, point_data, results_dir)
