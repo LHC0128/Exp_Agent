@@ -10,15 +10,15 @@
   },
   "summary": {
     "scope": {
-      "python_files": 1272,
+      "python_files": 1278,
       "frontend_files": 191,
-      "production_files": 1142,
+      "production_files": 1148,
       "test_files": 321,
-      "lines": 246371
+      "lines": 246051
     },
     "metrics": {
       "long_files": {
-        "production": 85,
+        "production": 84,
         "tests": 53
       },
       "duplicate_blocks": {
@@ -27,10 +27,10 @@
         "removable_lines": 10097
       },
       "unused_definitions": {
-        "count": 21,
-        "functions": 21,
+        "count": 3,
+        "functions": 3,
         "classes": 0,
-        "lines": 364
+        "lines": 44
       },
       "large_functions": {
         "production": 192,
@@ -73,7 +73,7 @@
     },
     {
       "path": "GUI/backend/main.py",
-      "lines": 1365,
+      "lines": 1364,
       "language": "python",
       "category": "production",
       "area": "GUI/backend"
@@ -87,7 +87,7 @@
     },
     {
       "path": "tools/report_builder/obsidian_md.py",
-      "lines": 1322,
+      "lines": 1317,
       "language": "python",
       "category": "production",
       "area": "tools"
@@ -171,21 +171,21 @@
     },
     {
       "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-      "lines": 940,
+      "lines": 927,
       "language": "python",
       "category": "production",
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "lines": 902,
+      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
+      "lines": 854,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
-      "lines": 854,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
+      "lines": 848,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -350,13 +350,6 @@
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/current_feedback.py",
-      "lines": 602,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows"
     },
     {
       "path": "lab_workflows/test_experiment_validation.py",
@@ -625,13 +618,6 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "GUI/backend/legacy_history_api.py",
-      "lines": 511,
-      "language": "python",
-      "category": "production",
-      "area": "GUI/backend"
-    },
-    {
       "path": "lab_workflows/steps/scope_waveform.py",
       "lines": 507,
       "language": "python",
@@ -658,6 +644,13 @@
       "language": "python",
       "category": "test",
       "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/current_feedback.py",
+      "lines": 488,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows"
     },
     {
       "path": "lab_workflows/experiment_modules/rf_control_scale_sensitivity/test_analysis.py",
@@ -1414,8 +1407,8 @@
       "occurrences": [
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 574,
-          "end": 592
+          "start": 561,
+          "end": 579
         },
         {
           "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -3378,8 +3371,8 @@
       "occurrences": [
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 278,
-          "end": 289
+          "start": 265,
+          "end": 276
         },
         {
           "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -4889,8 +4882,8 @@
         },
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 586,
-          "end": 596
+          "start": 573,
+          "end": 583
         },
         {
           "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
@@ -5061,8 +5054,8 @@
         },
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 611,
-          "end": 621
+          "start": 598,
+          "end": 608
         },
         {
           "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
@@ -7751,15 +7744,15 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "GUI/backend/legacy_history_api.py",
+        "GUI/backend/legacy_history/_shared.py",
         "GUI/backend/rf_aw_extra_api.py",
         "GUI/backend/runs_api.py"
       ],
       "occurrences": [
         {
-          "path": "GUI/backend/legacy_history_api.py",
-          "start": 67,
-          "end": 79
+          "path": "GUI/backend/legacy_history/_shared.py",
+          "start": 10,
+          "end": 22
         },
         {
           "path": "GUI/backend/rf_aw_extra_api.py",
@@ -7768,8 +7761,8 @@
         },
         {
           "path": "GUI/backend/runs_api.py",
-          "start": 109,
-          "end": 121
+          "start": 62,
+          "end": 74
         }
       ],
       "preview": [
@@ -8445,8 +8438,8 @@
         },
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 554,
-          "end": 562
+          "start": 541,
+          "end": 549
         },
         {
           "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
@@ -11515,8 +11508,8 @@
         },
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 614,
-          "end": 623
+          "start": 601,
+          "end": 610
         },
         {
           "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -12885,8 +12878,8 @@
       "occurrences": [
         {
           "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 610,
-          "end": 617
+          "start": 597,
+          "end": 604
         },
         {
           "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -12939,148 +12932,12 @@
   ],
   "unused_definitions": [
     {
-      "path": "lab_workflows/current_feedback.py",
-      "line": 244,
-      "name": "load_current_frequency_response",
-      "kind": "function",
-      "area": "lab_workflows",
-      "lines": 55
-    },
-    {
-      "path": "lab_workflows/current_feedback.py",
-      "line": 566,
-      "name": "regularized_inverse_update",
-      "kind": "function",
-      "area": "lab_workflows",
-      "lines": 37
-    },
-    {
-      "path": "lab_workflows/experiment_modules/coil_constant_calibration/acquisition.py",
-      "line": 226,
-      "name": "_runtime_frequency_limit",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 3
-    },
-    {
-      "path": "lab_workflows/experiment_modules/coil_constant_calibration/excitation.py",
-      "line": 79,
-      "name": "set_z_current_drive",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 4
-    },
-    {
-      "path": "lab_workflows/experiment_modules/coil_constant_calibration/scan.py",
-      "line": 17,
-      "name": "quick_center_hz",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 32
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 119,
-      "name": "fit_dispersive_response",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 31
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 288,
-      "name": "central_linear_fit",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 19
-    },
-    {
       "path": "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py",
       "line": 161,
       "name": "analyze_calibration",
       "kind": "function",
       "area": "lab_workflows/experiment_modules",
       "lines": 9
-    },
-    {
-      "path": "lab_workflows/experiment_modules/z_chain_stability/processing.py",
-      "line": 37,
-      "name": "pulse_area_equivalent_us",
-      "kind": "function",
-      "area": "lab_workflows/experiment_modules",
-      "lines": 3
-    },
-    {
-      "path": "lab_workflows/steps/arbitrary.py",
-      "line": 51,
-      "name": "load_control_waveform",
-      "kind": "function",
-      "area": "lab_workflows/steps",
-      "lines": 9
-    },
-    {
-      "path": "lab_workflows/steps/run_finish.py",
-      "line": 28,
-      "name": "finalize_run_safety",
-      "kind": "function",
-      "area": "lab_workflows/steps",
-      "lines": 57
-    },
-    {
-      "path": "lab_workflows/steps/state.py",
-      "line": 43,
-      "name": "snapshot_generator_output",
-      "kind": "function",
-      "area": "lab_workflows/steps",
-      "lines": 16
-    },
-    {
-      "path": "scripts/_shared/rf_amplitude_scan_common.py",
-      "line": 285,
-      "name": "read_table_csv",
-      "kind": "function",
-      "area": "scripts/_shared",
-      "lines": 16
-    },
-    {
-      "path": "scripts/pi_width_scan/20261118_pi_width_investigation/10_tail_compensation/compmodel.py",
-      "line": 125,
-      "name": "ideal_tail",
-      "kind": "function",
-      "area": "scripts/pi_width_scan",
-      "lines": 5
-    },
-    {
-      "path": "scripts/pi_width_scan/20261118_pi_width_investigation/10_tail_compensation/compmodel.py",
-      "line": 132,
-      "name": "rotation_angle",
-      "kind": "function",
-      "area": "scripts/pi_width_scan",
-      "lines": 6
-    },
-    {
-      "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-      "line": 184,
-      "name": "_wait_scope_stable",
-      "kind": "function",
-      "area": "scripts/rf_phase_sensitivity",
-      "lines": 11
-    },
-    {
-      "path": "scripts/rf_phase_sensitivity/20261209_y_rf_dc_bias/measure_scope.py",
-      "line": 151,
-      "name": "validate_trigger",
-      "kind": "function",
-      "area": "scripts/rf_phase_sensitivity",
-      "lines": 5
-    },
-    {
-      "path": "scripts/rf_phase_sensitivity/20261209_y_rf_dc_bias/measure_scope.py",
-      "line": 164,
-      "name": "choose_scale",
-      "kind": "function",
-      "area": "scripts/rf_phase_sensitivity",
-      "lines": 8
     },
     {
       "path": "src/lockin_amplifier/demod.py",
@@ -13097,14 +12954,6 @@
       "kind": "function",
       "area": "src",
       "lines": 17
-    },
-    {
-      "path": "tools/report_builder/obsidian_md.py",
-      "line": 1050,
-      "name": "_split_slide_pages",
-      "kind": "function",
-      "area": "tools",
-      "lines": 3
     }
   ],
   "large_functions": [
@@ -13281,7 +13130,7 @@
     },
     {
       "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-      "line": 416,
+      "line": 403,
       "name": "run_capture",
       "kind": "function",
       "lines": 213,
@@ -13497,7 +13346,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 686,
+      "line": 632,
       "name": "detect_flat_sensitivity_band",
       "kind": "function",
       "lines": 151,
@@ -13650,7 +13499,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 354,
+      "line": 300,
       "name": "adaptive_zero_point_absolute_linear_fit",
       "kind": "function",
       "lines": 132,
@@ -13659,7 +13508,7 @@
     },
     {
       "path": "lab_workflows/current_feedback.py",
-      "line": 398,
+      "line": 341,
       "name": "load_corrected_control_waveform",
       "kind": "function",
       "lines": 131,
@@ -13704,7 +13553,7 @@
     },
     {
       "path": "scripts/rf_phase_sensitivity/20261209_y_rf_dc_bias/measure_scope.py",
-      "line": 185,
+      "line": 167,
       "name": "main",
       "kind": "function",
       "lines": 129,
@@ -13803,7 +13652,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 563,
+      "line": 509,
       "name": "_detect_flat_band_variant",
       "kind": "function",
       "lines": 121,
@@ -13974,7 +13823,7 @@
     },
     {
       "path": "tools/report_builder/obsidian_md.py",
-      "line": 1115,
+      "line": 1110,
       "name": "parse_slides_markdown",
       "kind": "function",
       "lines": 107,
@@ -14127,7 +13976,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/coil_constant_calibration/acquisition.py",
-      "line": 273,
+      "line": 268,
       "name": "measure_scan",
       "kind": "function",
       "lines": 100,
@@ -14154,7 +14003,7 @@
     },
     {
       "path": "tools/report_builder/obsidian_md.py",
-      "line": 1224,
+      "line": 1219,
       "name": "draft_slides_from_report",
       "kind": "function",
       "lines": 99,
@@ -14226,7 +14075,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 152,
+      "line": 119,
       "name": "fit_absolute_dispersive_response",
       "kind": "function",
       "lines": 96,
@@ -14280,7 +14129,7 @@
     },
     {
       "path": "lab_workflows/current_feedback.py",
-      "line": 301,
+      "line": 244,
       "name": "load_aw_frequency_response",
       "kind": "function",
       "lines": 95,
