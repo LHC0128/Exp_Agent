@@ -267,6 +267,26 @@ def _load_charts(run_path: Path) -> dict[str, dict[str, Any]]:
     return charts
 
 
+def load_run_charts(run_path) -> dict[str, dict]:
+    """历史摘要读取交互图；与 add_history_routes 的 summary 共用同一契约。
+
+    只读 results/ 顶层 <stem>.chart.json，校验 schema、chart_id、static_name 与文件边界；
+    旧路由据此补充 charts 字段，避免各实验自行解析 JSON。
+    """
+    return _load_charts(Path(run_path).resolve())
+
+
+def chart_export_file(run_path, chart_id: str, format: Literal["png", "pdf"]) -> Path:
+    """导出交互图对应的静态 PNG/PDF；不存在时抛 404，由调用方注册为下载路由。"""
+    if not _CHART_ID_PATTERN.fullmatch(chart_id):
+        raise HTTPException(404, "图表不存在")
+    results = _chart_results_directory(Path(run_path).resolve())
+    artifact = _chart_file(results, f"{chart_id}.{format}") if results is not None else None
+    if artifact is None:
+        raise HTTPException(404, "图表静态文件不存在，请先重新分析")
+    return artifact
+
+
 def run_summary(service, run_id: str, *, config_reader=read_config):
     path = service.run_directory(run_id, allow_running=True)
     config = config_reader(path / "experiment_config.yaml")
@@ -348,13 +368,7 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
 
     @router.get("/runs/{run_id}/charts/{chart_id}/export")
     def chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
-        if not _CHART_ID_PATTERN.fullmatch(chart_id):
-            raise HTTPException(404, "图表不存在")
         path = service.run_directory(run_id, allow_running=True)
-        results = _chart_results_directory(path)
-        artifact = _chart_file(results, f"{chart_id}.{format}") if results is not None else None
-        if artifact is None:
-            raise HTTPException(404, "图表静态文件不存在，请先重新分析")
-        return artifact_response(artifact)
+        return artifact_response(chart_export_file(path, chart_id, format))
 
     return router
