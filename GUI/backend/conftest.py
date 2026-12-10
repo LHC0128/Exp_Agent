@@ -1,0 +1,22 @@
+"""后端测试共享夹具：隔离进程级单例，避免用例间状态泄漏。"""
+
+from __future__ import annotations
+
+import pytest
+
+from . import main
+
+# `backend/__main__.main()` 会把硬件策略写入模块级 `manager` 单例；测试里调用启动入口后
+# 必须恢复，否则同一 worker 的后续用例被 `_dev_backend()` 判成开发后端，历史运行改名、
+# 删除被 403 `dev_data_protected` 拒绝。单独跑某一文件时不会遇到，`-n auto` 多文件混跑才复现。
+_MANAGER_SINGLETON_ATTRS = ("hardware_policy", "data_write_policy")
+
+
+@pytest.fixture(autouse=True)
+def isolate_backend_manager_singleton():
+    """每个后端用例结束后恢复 `manager` 单例的策略字段。"""
+    manager = main.manager
+    saved = {name: getattr(manager, name) for name in _MANAGER_SINGLETON_ATTRS}
+    yield
+    for name, value in saved.items():
+        setattr(manager, name, value)
