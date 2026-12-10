@@ -1,5 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function BperpNullPage() {
-  return <WorkflowExperimentPage experimentId="bperp-null" />;
-}
+export const BperpNullPage = workflowPage("bperp-null");

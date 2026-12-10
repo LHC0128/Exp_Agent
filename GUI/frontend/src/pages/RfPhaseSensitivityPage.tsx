@@ -1,5 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function RfPhaseSensitivityPage() {
-  return <WorkflowExperimentPage experimentId="rf-phase-sensitivity" />;
-}
+export const RfPhaseSensitivityPage = workflowPage("rf-phase-sensitivity");

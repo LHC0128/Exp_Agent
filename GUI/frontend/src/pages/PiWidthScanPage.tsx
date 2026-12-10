@@ -1,5 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function PiWidthScanPage() {
-  return <WorkflowExperimentPage experimentId="pi-width-scan" />;
-}
+export const PiWidthScanPage = workflowPage("pi-width-scan");

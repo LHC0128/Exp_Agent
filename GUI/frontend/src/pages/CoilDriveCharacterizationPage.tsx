@@ -1,8 +1,4 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-const analysisParameterKeys = { AREA_TOLERANCE: "AREA_TOLERANCE" };
-
-export function CoilDriveCharacterizationPage() {
-  return <WorkflowExperimentPage experimentId="coil-drive-characterization"
-    analysisParameterKeys={analysisParameterKeys} />;
-}
+export const CoilDriveCharacterizationPage = workflowPage("coil-drive-characterization",
+  { analysisParameterKeys: { AREA_TOLERANCE: "AREA_TOLERANCE" } });

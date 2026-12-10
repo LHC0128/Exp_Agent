@@ -1,10 +1,5 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-const analysisParameterKeys = Object.fromEntries([
-  "WELCH_NPERSEG", "FIT_HALF_WIDTH_HZ",
-].map(key => [key, key]));
-
-export function ProjectionNoisePage() {
-  return <WorkflowExperimentPage experimentId="projection-noise"
- analysisParameterKeys={analysisParameterKeys} />;
-}
+export const ProjectionNoisePage = workflowPage("projection-noise", {
+  analysisParameterKeys: Object.fromEntries(["WELCH_NPERSEG", "FIT_HALF_WIDTH_HZ"].map(key => [key, key])),
+});

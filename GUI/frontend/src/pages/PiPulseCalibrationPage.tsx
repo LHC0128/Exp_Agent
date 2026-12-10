@@ -1,5 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function PiPulseCalibrationPage() {
-  return <WorkflowExperimentPage experimentId="pi-pulse-calibration" />;
-}
+export const PiPulseCalibrationPage = workflowPage("pi-pulse-calibration");

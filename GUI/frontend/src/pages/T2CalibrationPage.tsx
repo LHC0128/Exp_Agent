@@ -1,6 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function T2CalibrationPage() {
-  return <WorkflowExperimentPage experimentId="t2-calibration"
-    analysisParameterPrefix="" />;
-}
+export const T2CalibrationPage = workflowPage("t2-calibration", { analysisParameterPrefix: "" });

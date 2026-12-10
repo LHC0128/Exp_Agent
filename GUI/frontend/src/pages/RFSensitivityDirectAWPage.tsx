@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ExperimentViewTabs, type ExperimentView } from "../components/ExperimentViewTabs";
 import { api } from "../api";
 import { PageHead } from "../components/PageHead";
-import { recoverableJob, useExperimentTask, useRequestedJobId } from "../components/experimentNavigation";
+import { useExperimentTask } from "../components/experimentNavigation";
+import { useExperimentSetup } from "../components/workflow/useExperimentSetup";
 import { useParameterGuard, useUnsavedChanges } from "../components/NavigationGuard";
 import { JobView } from "../components/JobView";
 import { useJobActivity } from "../components/JobActivity";
@@ -11,15 +12,15 @@ import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPa
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
 import { RunHistoryView, runStatusLabel, useRunHistory } from "../components/workflow/RunHistory";
 import { HistoryCharts, isReplacedChartImage, replacedChartImages, type HistoryChartMap } from "../components/HistoryCharts";
-import { defaultParameterLayout, sameParameterLayout, validatedParameterLayout } from "./experimentHelpers";
-import type { ExperimentDefinition, ExperimentSchema, Job, JobSummary, ParameterLayout, ParameterValues } from "../types/api";
+import { ArtifactLinks, ResultFigures } from "../components/workflow/RunResult";
+import { jobTerminal, sameParameterLayout } from "./experimentHelpers";
+import type { Job, ParameterValues } from "../types/api";
 import type { components } from "../types/openapi";
 import "./zawClosedLoop.css";
 import "./rfDirectAW.css";
 
 const analysisParameterKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_policy: "NOISE_OUTLIER_POLICY",
   band_min_hz: "SENSITIVITY_BAND_MIN_HZ", band_max_hz: "SENSITIVITY_BAND_MAX_HZ" };
-const terminal = (job: Job | undefined) => Boolean(job && ["completed", "failed", "cancelled"].includes(job.status));
 type RunList = components["schemas"]["RFDirectAWRunsResponse"];
 type RunItem = components["schemas"]["RFDirectAWRunItem"];
 type Summary = components["schemas"]["RFDirectAWRunSummary"] & { charts?: HistoryChartMap };
@@ -94,8 +95,10 @@ function Result({ value, experimentId }: { value: Summary; experimentId: string 
         <a href={image} download={`${version}_full_analysis.png`}><img src={image} alt={label} loading="lazy" /></a>
       </figure> : null;
     })}
-    <details><summary>全部结果图</summary>{["response_curve.png", "noise_psd.png", "sensitivity.png"].filter(name => value.artifacts[name] && !isReplacedChartImage(name, replaced)).map(name => <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption><img src={value.artifacts[name]} alt={name} /></figure>)}</details>
-    <p className="xy-artifact-links">{Object.entries(value.artifacts).filter(([name]) => !name.startsWith("controls/") && /\.(npz|json|yaml|pdf|csv)$/.test(name)).map(([name, url]) => <a key={name} href={url} download>{name}</a>)}</p>
+    <details><summary>全部结果图</summary><ResultFigures artifacts={value.artifacts} charts={value.charts}
+      figures={["response_curve.png", "noise_psd.png", "sensitivity.png"].map(name => ({ name, caption: name }))} /></details>
+    <ArtifactLinks artifacts={value.artifacts}
+      filter={(name) => !name.startsWith("controls/") && /\.(npz|json|yaml|pdf|csv)$/.test(name)} />
     <details><summary>校相与安全收尾诊断</summary><pre>{JSON.stringify({ xy_phase_calibration: value.xy_phase_calibration, safety_shutdown: value.safety_shutdown }, null, 2)}</pre></details>
     <details><summary>实际采样率与锁相回读</summary><pre>{JSON.stringify({ actual_rates: value.actual_rates, stage_frequencies: value.stage_frequencies, response: value.hf2_response_snapshot, calibration: value.hf2_calibration_snapshot, noise: value.hf2_noise_snapshot }, null, 2)}</pre></details>
   </div>;
@@ -109,11 +112,6 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
   const title = isKnownNoise ? "已知噪声下 RF 灵敏度（DirectAW）" : "RF 灵敏度（DirectAW）";
   const responseLabel = "X 响应";
   const [tab, setTab] = useState<ExperimentView>("run");
-  const [definition, setDefinition] = useState<ExperimentDefinition>();
-  const [fields, setFields] = useState<ExperimentSchema["fields"]>([]);
-  const [values, setValues] = useState<ParameterValues>({});
-  const [layout, setLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
-  const [savedLayout, setSavedLayout] = useState(layout);
   const [session, setSession] = useState<XYSession>();
   const [job, setJob] = useState<Job>();
   const [analysisJob, setAnalysisJob] = useState<Job>();
@@ -130,10 +128,17 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
   const [historyNotice, setHistoryNotice] = useState("");
   const [runDirectoryChange, setRunDirectoryChange] = useState<{ from: string; to: string | null }>();
   const [comparisonInvalidated, setComparisonInvalidated] = useState(false);
+  // 定义、字段、默认参数与布局由共享 hook 读取；刷新页面后按对比/分析/运行顺序恢复进行中的任务。
+  const { definition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout } =
+    useExperimentSetup({ experimentId: ID, normalizeParameters: commonTriggerParameters, alwaysUseParameterLayout: true, setError, recover: [
+      { kind: "comparison", apply: job => { setComparisonJob(job); setHistoryView("comparison"); } },
+      { kind: "analysis", apply: setAnalysisJob },
+      { apply: setJob },
+    ] });
   const { hardwareBusy } = useJobActivity();
-  const jobActive = Boolean(job && !terminal(job));
-  const analysisActive = Boolean(analysisJob && !terminal(analysisJob));
-  const comparisonActive = Boolean(comparisonJob && !terminal(comparisonJob));
+  const jobActive = Boolean(job && !jobTerminal(job));
+  const analysisActive = Boolean(analysisJob && !jobTerminal(analysisJob));
+  const comparisonActive = Boolean(comparisonJob && !jobTerminal(comparisonJob));
   const sessionBusy = Boolean(session && session.status !== "closed" && (session.status !== "waiting" || session.pending_request));
   const controls = useRunControls({ experimentId: ID, values, layout, normalize: commonTriggerParameters, setError, setJob,
     onSaved: (schema, confirmed) => { setSavedLayout(confirmed); setFields(schema.fields); } });
@@ -157,43 +162,6 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
   useParameterGuard(fields, values, layout, savedLayout, session && session.status !== "closed" ? session.parameters as ParameterValues : undefined);
   useUnsavedChanges(Boolean(renamingId && renameName));
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob, setComparisonJob, setSelectedId: history.setSelectedId, setHistoryView });
-  const requestedJobId = useRequestedJobId();
-
-  useEffect(() => {
-    let disposed = false;
-    Promise.all([
-      api<ExperimentDefinition>(BASE),
-      api<ExperimentSchema>(`${BASE}/schema`),
-      api<JobSummary[]>("/api/jobs")
-    ]).then(async ([def, schema, jobs]) => {
-      if (disposed) return;
-      setDefinition(def);
-      setFields(schema.fields);
-      setValues(commonTriggerParameters(Object.fromEntries(schema.fields.map(field => [field.name, field.default]))));
-      const initial = validatedParameterLayout(schema.fields, schema.parameter_layout) ?? defaultParameterLayout(schema.fields);
-      setLayout(initial);
-      setSavedLayout(initial);
-      const activeComparison = recoverableJob(jobs, ID, requestedJobId, "comparison");
-      if (activeComparison) {
-        const recovered = await api<Job>(`/api/jobs/${activeComparison.id}`);
-        if (!disposed) {
-          setComparisonJob(recovered);
-          setHistoryView("comparison");
-        }
-      }
-      const activeAnalysis = recoverableJob(jobs, ID, requestedJobId, "analysis");
-      if (activeAnalysis) {
-        const recovered = await api<Job>(`/api/jobs/${activeAnalysis.id}`);
-        if (!disposed) setAnalysisJob(recovered);
-      }
-      const active = recoverableJob(jobs, ID, requestedJobId);
-      if (active) {
-        const recovered = await api<Job>(`/api/jobs/${active.id}`);
-        if (!disposed) setJob(recovered);
-      }
-    }).catch(reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; };
-  }, [BASE, ID]);
 
   useEffect(() => {
     if (comparisonJob?.status !== "completed") return;

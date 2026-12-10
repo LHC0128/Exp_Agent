@@ -1,5 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function ZChainStabilityPage() {
-  return <WorkflowExperimentPage experimentId="z-chain-stability" />;
-}
+export const ZChainStabilityPage = workflowPage("z-chain-stability");

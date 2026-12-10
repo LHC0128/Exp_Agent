@@ -1,6 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function XYDirectAWDCCalibrationPage() {
-  return <WorkflowExperimentPage experimentId="xy-direct-aw-dc-calibration"
-    analysisParameterPrefix="" />;
-}
+export const XYDirectAWDCCalibrationPage = workflowPage("xy-direct-aw-dc-calibration", { analysisParameterPrefix: "" });

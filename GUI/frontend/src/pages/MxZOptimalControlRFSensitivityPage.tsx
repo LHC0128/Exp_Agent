@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { ArtifactLinks, ResultFigures, RunResultHeader } from "../components/workflow/RunResult";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
 
 const statuses: Record<string, string> = { completed: "完成", quality_failed: "质量未通过", failed: "失败",
@@ -21,7 +22,8 @@ function Result({ value }: { value: WorkflowRunSummary }) {
     return () => { disposed = true; };
   }, [reportUrl, value.run_id, value.analysis_error]);
   return <div className="zaw-latest">
-    <p>{value.run_id} · {value.timestamp} · 采集：{status(value.completion_status)} · 分析：{status(value.analysis_status)}</p>
+    <RunResultHeader inline runId={value.run_id} timestamp={value.timestamp}
+      completionStatus={value.completion_status} analysisStatus={value.analysis_status} statusLabel={status} />
     {value.analysis_error && <p role="alert">{value.analysis_error}</p>}
     {error && <p role="alert">{error}</p>}
     {report && <details open><summary>校相、拟合、灵敏度与剩磁诊断</summary>
@@ -30,9 +32,9 @@ function Result({ value }: { value: WorkflowRunSummary }) {
       </pre>
     </details>}
     {!Object.keys(artifacts).length && <p>本次运行暂无结果文件。</p>}
-    {Object.entries(artifacts).filter(([name]) => name.endsWith(".png")).map(([name, url]) =>
-      <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption><img src={url} alt={name} loading="lazy" /></figure>)}
-    <p className="xy-artifact-links">{Object.entries(artifacts).map(([name, url]) => <a key={name} href={url} download>{name}</a>)}</p>
+    <ResultFigures artifacts={artifacts} replaceCharts={false}
+      figures={Object.keys(artifacts).filter(name => name.endsWith(".png")).map(name => ({ name, caption: name }))} />
+    <ArtifactLinks artifacts={artifacts} />
   </div>;
 }
 

@@ -1,6 +1,3 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function RFConstXYFrequencyPage() {
-  return <WorkflowExperimentPage experimentId="rf-sensitivity-constxy-frequency"
-    analysisParameterPrefix="" />;
-}
+export const RFConstXYFrequencyPage = workflowPage("rf-sensitivity-constxy-frequency", { analysisParameterPrefix: "" });

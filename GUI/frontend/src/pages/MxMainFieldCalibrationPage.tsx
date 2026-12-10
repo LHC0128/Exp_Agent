@@ -1,7 +1,7 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-export function MxMainFieldCalibrationPage() {
-  return <WorkflowExperimentPage experimentId="mx-main-field-calibration"
-    analysisParameterKeys={{ GYROMAGNETIC_RATIO_HZ_PER_NT: "GYROMAGNETIC_RATIO_HZ_PER_NT",
-      LINEAR_R_SQUARED_MIN: "LINEAR_R_SQUARED_MIN" }} />;
-}
+export const MxMainFieldCalibrationPage = workflowPage("mx-main-field-calibration", {
+  analysisParameterKeys: {
+    GYROMAGNETIC_RATIO_HZ_PER_NT: "GYROMAGNETIC_RATIO_HZ_PER_NT",
+    LINEAR_R_SQUARED_MIN: "LINEAR_R_SQUARED_MIN",
+  } });

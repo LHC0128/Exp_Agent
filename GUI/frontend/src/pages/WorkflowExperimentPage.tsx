@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ExperimentViewTabs, type ExperimentView } from "../components/ExperimentViewTabs";
 
 import { api } from "../api";
@@ -6,18 +6,18 @@ import { useJobActivity } from "../components/JobActivity";
 import { JobView } from "../components/JobView";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
-import { RunHistoryView, runStatusLabel, useRunHistory } from "../components/workflow/RunHistory";
+import { RunHistoryView, useRunHistory } from "../components/workflow/RunHistory";
+import { HistoryCharts } from "../components/HistoryCharts";
+import { DefaultRunResult } from "../components/workflow/RunResult";
 import { InteractiveChart, type WorkflowChart } from "../components/InteractiveChart";
 import { PageHead } from "../components/PageHead";
-import { recoverableJob, useExperimentTask, useRequestedJobId } from "../components/experimentNavigation";
+import { useExperimentTask } from "../components/experimentNavigation";
+import { useExperimentSetup } from "../components/workflow/useExperimentSetup";
+import { useAnalysisRuns } from "../components/workflow/useAnalysisRuns";
 import { useParameterGuard } from "../components/NavigationGuard";
-import type {
-  ExperimentDefinition, ExperimentSchema, Job, JobSummary, ParameterLayout, ParameterValues, SchemaField,
-} from "../types/api";
+import type { Job, ParameterValues, SchemaField } from "../types/api";
 import type { components } from "../types/openapi";
-import {
-  defaultParameterLayout, historyParameterValues, sameParameterLayout, validatedParameterLayout,
-} from "./experimentHelpers";
+import { historyParameterValues, sameParameterLayout } from "./experimentHelpers";
 import "./zawClosedLoop.css";
 
 export type WorkflowRunItem = components["schemas"]["WorkflowRunItem"];
@@ -64,75 +64,22 @@ type Props = {
 };
 const identity = (values: ParameterValues) => values;
 const active = (job?: Job) => Boolean(job && ["queued", "running"].includes(job.status));
-const IMAGE_ARTIFACT = /\.(png|jpe?g|webp|gif)$/i;
-const PDF_ARTIFACT = /\.pdf$/i;
-const INTERNAL_CHART_ARTIFACT = /\.chart\.json$/i;
-const artifactBasename = (name: string) => name.split(/[\\/]/).pop() ?? name;
-
-function chartExportUrl(experimentId: string, runId: string, chartId: string, format: "png" | "pdf") {
-  return `/api/experiments/${encodeURIComponent(experimentId)}/runs/${encodeURIComponent(runId)}/charts/${encodeURIComponent(chartId)}/export?format=${format}`;
-}
-
-function WorkflowCharts({ summary, experimentId }: { summary: WorkflowRunSummary; experimentId: string }) {
-  const charts = Object.entries(summary.charts ?? {});
-  if (!charts.length) return null;
-  return <>{charts.map(([chartId, chart]) => {
-    const title = chart.title || chart.chart_id || chartId;
-    return <figure className="zaw-figure zaw-interactive-figure" key={chartId}>
-      <figcaption>{title}</figcaption>
-      <InteractiveChart option={chart.option} ariaLabel={title} />
-      <div className="zaw-chart-downloads">
-        {chart.has_png && <a className="zaw-chart-download" href={chartExportUrl(experimentId, summary.run_id, chart.chart_id || chartId, "png")}
-          aria-label={`下载 ${title} PNG`} download>PNG</a>}
-        {chart.has_pdf && <a className="zaw-chart-download" href={chartExportUrl(experimentId, summary.run_id, chart.chart_id || chartId, "pdf")}
-          aria-label={`下载 ${title} PDF`} download>PDF</a>}
-      </div>
-    </figure>;
-  })}</>;
-}
-
-function DefaultResult({ summary, hasAnalysis, experimentId }: { summary: WorkflowRunSummary; hasAnalysis: boolean; experimentId: string }) {
-  const artifacts = summary.artifacts ?? {};
-  const replacedImages = new Set(Object.values(summary.charts ?? {}).map(chart => artifactBasename(chart.static_name)).filter(Boolean));
-  const images = Object.entries(artifacts).filter(([name]) => IMAGE_ARTIFACT.test(name) && !replacedImages.has(artifactBasename(name)));
-  const files = Object.entries(artifacts).filter(([name]) => !IMAGE_ARTIFACT.test(name) && !INTERNAL_CHART_ARTIFACT.test(name));
-  const chartCount = Object.keys(summary.charts ?? {}).length;
-  return <div className="zaw-latest">
-    <p>{summary.run_id} · {summary.timestamp} · 采集：{runStatusLabel(summary.completion_status)}{hasAnalysis && <> · 分析：{runStatusLabel(summary.analysis_status)}</>}</p>
-    {summary.analysis_error && <p role="alert">{summary.analysis_error}</p>}
-    {!Object.keys(artifacts).length && !chartCount && <p>本次运行暂无结果文件。</p>}
-    <WorkflowCharts summary={summary} experimentId={experimentId} />
-    {images.map(([name, url]) =>
-      <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption>
-        <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={name} loading="lazy" /></a>
-      </figure>)}
-    {files.length > 0 && <p className="xy-artifact-links">{files.map(([name, url]) => PDF_ARTIFACT.test(name)
-      ? <a key={name} href={url} target="_blank" rel="noreferrer">{name}</a>
-      : <a key={name} href={url} download>{name}</a>)}</p>}
-  </div>;
-}
-
 export function WorkflowExperimentPage({ experimentId,
   analysisParameterPrefix, analysisParameterKeys, normalizeParameters = identity,
   renderResult, hasAnalysis = true, eyebrow = "EXPERIMENT", mapFields, renderPreview,
   startLabel, fillBack, analysisRunFilter, renderLatest, renderHistory }: Props) {
   const BASE = `/api/experiments/${experimentId}`;
   const [tab, setTab] = useState<ExperimentView>("run");
-  const [definition, setDefinition] = useState<ExperimentDefinition>();
-  const [fields, setFields] = useState<ExperimentSchema["fields"]>([]);
-  const [values, setValues] = useState<ParameterValues>({});
-  const [layout, setLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
-  const [savedLayout, setSavedLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
   const [job, setJob] = useState<Job>();
   const [analysisJob, setAnalysisJob] = useState<Job>();
   const [session, setSession] = useState<XYSession>();
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<ParameterValues>({});
   const [derivedError, setDerivedError] = useState("");
-  const [analysisRuns, setAnalysisRuns] = useState<WorkflowRunItem[]>([]);
-  const analysisRunsLoaded = useRef(false);
-  const analysisRunsRequest = useRef<Promise<void> | undefined>(undefined);
-  const analysisRunsVersion = useRef(0);
+  // 定义、字段、默认参数与布局由共享 hook 读取；刷新页面后恢复进行中的运行与重新分析。
+  const { definition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout } =
+    useExperimentSetup({ experimentId, normalizeParameters, setError,
+      recover: [{ apply: setJob }, { kind: "analysis", apply: setAnalysisJob }] });
   const { hardwareBusy } = useJobActivity();
   const controls = useRunControls({ experimentId, values, layout, setError, setJob,
     onSaved: (schema, confirmed) => { setSavedLayout(confirmed); setFields(schema.fields); } });
@@ -143,66 +90,18 @@ export function WorkflowExperimentPage({ experimentId,
   const parametersBusy = jobActive && (!live || session?.status !== "waiting" || Boolean(session?.pending_request));
   const history = useRunHistory<WorkflowRunItem, WorkflowRunSummary>({ experimentId,
     reloadKeys: [job?.status, analysisJob?.status], setError });
-  const analysisRunsRefreshKey = useRef(JSON.stringify([history.refreshKey, job?.status, analysisJob?.status]));
+  const { analysisRuns, loadAnalysisRuns } = useAnalysisRuns({ experimentId, enabled: hasAnalysis,
+    refreshKey: JSON.stringify([history.refreshKey, job?.status, analysisJob?.status]), setError });
   useParameterGuard(fields, values, layout, savedLayout, live ? session?.parameters as ParameterValues : undefined);
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob, setSelectedId: history.setSelectedId });
-  const requestedJobId = useRequestedJobId();
   const result = (summary: WorkflowRunSummary) => renderResult
-    ? <><WorkflowCharts summary={summary} experimentId={experimentId} />{renderResult(summary)}</>
-    : <DefaultResult summary={summary} hasAnalysis={hasAnalysis} experimentId={experimentId} />;
+    ? <><HistoryCharts charts={summary.charts} experimentId={experimentId} runId={summary.run_id} />{renderResult(summary)}</>
+    : <DefaultRunResult summary={summary} hasAnalysis={hasAnalysis} experimentId={experimentId} />;
   const formFields = mapFields ? mapFields(fields, values) : fields;
   const busy = parametersBusy || starting || saving;
   const historyBusy = jobActive || starting || live;
   const openRun = (runId: string) => { history.setSelectedId(runId); setTab("history"); };
   const openRunTab = (runId?: string) => { if (runId) history.setSelectedId(runId); setTab("run"); };
-
-  useEffect(() => {
-    let disposed = false;
-    void Promise.all([
-      api<ExperimentDefinition>(BASE), api<ExperimentSchema>(`${BASE}/schema`), api<JobSummary[]>("/api/jobs"),
-    ]).then(async ([def, schema, jobs]) => {
-      if (disposed) return;
-      setDefinition(def); setFields(schema.fields);
-      setValues(normalizeParameters(Object.fromEntries(schema.fields.map(field => [field.name, field.default]))));
-      const saved = schema.parameter_layout_saved ? validatedParameterLayout(schema.fields, schema.parameter_layout) : undefined;
-      const initial = saved ?? defaultParameterLayout(schema.fields);
-      setLayout(initial); setSavedLayout(initial);
-      const recovered = recoverableJob(jobs, experimentId, requestedJobId);
-      if (recovered) {
-        const full = await api<Job>(`/api/jobs/${recovered.id}`);
-        if (!disposed) setJob(full);
-      }
-      // 刷新页面后恢复进行中的重新分析，保持其进度显示与按钮互斥。
-      const analysis = recoverableJob(jobs, experimentId, requestedJobId, "analysis");
-      if (analysis) {
-        const full = await api<Job>(`/api/jobs/${analysis.id}`);
-        if (!disposed) setAnalysisJob(full);
-      }
-    }).catch(reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; };
-  }, [BASE, experimentId, normalizeParameters]);
-
-  useEffect(() => {
-    // 运行或分析状态变化后，下次打开分析候选时再读取，不阻塞页面初始化。
-    const key = JSON.stringify([history.refreshKey, job?.status, analysisJob?.status]);
-    if (analysisRunsRefreshKey.current === key) return;
-    analysisRunsRefreshKey.current = key;
-    analysisRunsLoaded.current = false;
-    analysisRunsVersion.current += 1;
-  }, [history.refreshKey, job?.status, analysisJob?.status]);
-
-  const loadAnalysisRuns = useCallback(() => {
-    if (!hasAnalysis || analysisRunsLoaded.current) return;
-    if (!analysisRunsRequest.current) {
-      const version = analysisRunsVersion.current;
-      analysisRunsRequest.current = api<{ runs: WorkflowRunItem[]; total: number }>(`${BASE}/runs?limit=500&offset=0`).then(data => {
-        if (version === analysisRunsVersion.current) {
-          setAnalysisRuns(data.runs);
-          analysisRunsLoaded.current = true;
-        }
-      }).catch(reason => { setError(String(reason)); }).finally(() => { analysisRunsRequest.current = undefined; });
-    }
-  }, [BASE, hasAnalysis, setError]);
 
   useEffect(() => {
     if (!fields.length) return;

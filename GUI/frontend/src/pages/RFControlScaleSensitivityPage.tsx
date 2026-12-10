@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { ArtifactLinks, ResultFigure } from "../components/workflow/RunResult";
 import { runStatusLabel } from "../components/workflow/RunHistory";
 import type { ParameterValues, SchemaField } from "../types/api";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
@@ -43,8 +44,9 @@ function Result({ value }: { value: WorkflowRunSummary }) {
     {error && <p className="alert error">{error}</p>}
     {metrics?.sensitivity_assumption && <p className="alert">{metrics.sensitivity_assumption}</p>}
     {metrics?.points && <div style={{ overflowX: "auto" }}><table><thead><tr><th>控制</th><th>扫描倍率</th><th>补偿倍率</th><th>实际总倍率</th><th>色散拟合斜率 V/nT</th><th>洛伦兹中心频率 Hz</th><th>色散 HWHM Hz</th><th>场等效噪声 fT/√Hz</th><th>剔除/总条数</th><th>状态</th></tr></thead><tbody>{metrics.points.map(row => <tr key={row.control + row.scale}><td>{row.control}</td><td>{row.scale}</td><td>{number(row.control_scale_factor ?? 1)}</td><td>{number(row.effective_control_scale ?? row.scale)}</td><td>{number(row.slope_V_per_nT)}</td><td>{number(row.center_Hz)}</td><td>{number(row.dispersive_hwhm_Hz)}</td><td>{number(row.sensitivity_fT_per_sqrtHz)}</td><td>{row.noise_records_total === undefined ? "—" : `${row.noise_records_rejected ?? 0}/${row.noise_records_total}`}</td><td>{row.valid ? row.band_exceeds_lorentzian_hwhm ? "有效（频带超过洛伦兹 HWHM）" : "有效" : row.rejection_reason ?? "无效"}</td></tr>)}</tbody></table></div>}
-    {Object.entries(artifacts).filter(([name]) => name.endsWith(".png")).map(([name, url]) => <figure key={name} className="zaw-figure"><figcaption>{name}</figcaption><a href={url} download><img src={url} alt={name} loading="lazy" /></a></figure>)}
-    <p className="xy-artifact-links">{Object.entries(artifacts).filter(([name]) => !name.endsWith(".png")).map(([name, url]) => <a key={name} href={url} download>{name}</a>)}</p>
+    {Object.entries(artifacts).filter(([name]) => name.endsWith(".png")).map(([name, url]) =>
+      <a key={name} href={url} download><ResultFigure src={url} caption={name} alt={name} /></a>)}
+    <ArtifactLinks artifacts={artifacts} filter={(name) => !name.endsWith(".png")} />
   </div>;
 }
 

@@ -5,27 +5,23 @@ import { api } from "../api";
 import { JobView } from "../components/JobView";
 import { useJobActivity } from "../components/JobActivity";
 import { PageHead } from "../components/PageHead";
-import { recoverableJob, useExperimentTask, useRequestedJobId } from "../components/experimentNavigation";
+import { useExperimentTask } from "../components/experimentNavigation";
+import { useExperimentSetup } from "../components/workflow/useExperimentSetup";
 import { useParameterGuard } from "../components/NavigationGuard";
 import { ScopePlot } from "../components/ScopePlot";
 import { seriesPalette, useThemeName } from "../chartTheme";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
-import type {
-  ExperimentDefinition, ExperimentSchema, Job, JobSummary, ParameterLayout, ParameterValues,
-  RunSummary, RunsResponse,
-} from "../types/api";
+import { ArtifactLinks, ResultFigure, RunResultHeader } from "../components/workflow/RunResult";
+import { useRunHistory } from "../components/workflow/RunHistory";
+import type { Job, ParameterValues, RunSummary, RunsResponse } from "../types/api";
 import type { WorkflowRunSummary } from "./WorkflowExperimentPage";
-import {
-  defaultParameterLayout, historyParameterValues, sameParameterLayout,
-  validatedParameterLayout,
-} from "./experimentHelpers";
+import { historyParameterValues, jobTerminal, sameParameterLayout } from "./experimentHelpers";
 import "./zawClosedLoop.css";
 import "./scopeCapture.css";
 
 const ID = "scope-capture";
 const BASE = `/api/experiments/${ID}`;
-const terminal = (job: Job | undefined) => Boolean(job && ["completed", "failed", "cancelled"].includes(job.status));
 const statusLabels: Record<string, string> = {
   completed: "完成", failed: "失败", cancelled: "已取消", running: "运行中",
   not_started: "未分析", quality_failed: "质量未通过", stale: "需重算", unknown: "未记录",
@@ -43,34 +39,29 @@ type RecordData = { display: Display; spectrum: Spectrum };
 function LatestResult({ value }: { value: WorkflowRunSummary }) {
   const artifacts = value.artifacts ?? {};
   return <div className="zaw-latest">
-    <p><strong>{value.run_id}</strong> · {value.timestamp} · 采集：{status(value.completion_status)} · 分析：{status(value.analysis_status)}</p>
+    <RunResultHeader inline strong runId={value.run_id} timestamp={value.timestamp}
+      completionStatus={value.completion_status} analysisStatus={value.analysis_status} statusLabel={status} />
     {value.analysis_error && <p role="alert">{value.analysis_error}</p>}
     {artifacts["results/waveform_psd.png"]
-      ? <figure className="zaw-figure"><figcaption>波形与 Welch PSD</figcaption>
-          <img src={artifacts["results/waveform_psd.png"]} alt="results/waveform_psd.png" loading="lazy" /></figure>
+      ? <ResultFigure src={artifacts["results/waveform_psd.png"]} caption="波形与 Welch PSD" alt="results/waveform_psd.png" />
       : <p className="zaw-empty">本次运行暂无结果图；完成后在历史页叠加比较波形。</p>}
-    <p className="xy-artifact-links">{Object.entries(artifacts).map(([name, url]) =>
-      <a key={name} href={url} download>{name}</a>)}</p>
+    <ArtifactLinks artifacts={artifacts} />
   </div>;
 }
 
 export function ScopeCapturePage() {
   const [tab, setTab] = useState<ExperimentView>("run");
-  const [definition, setDefinition] = useState<ExperimentDefinition>();
-  const [fields, setFields] = useState<ExperimentSchema["fields"]>([]);
-  const [values, setValues] = useState<ParameterValues>({});
-  const [layout, setLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
-  const [savedLayout, setSavedLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
   const [job, setJob] = useState<Job>();
   const [analysisJob, setAnalysisJob] = useState<Job>();
   const [session, setSession] = useState<XYSession>();
   const [error, setError] = useState("");
+  // 定义、字段、默认参数与布局由共享 hook 读取；刷新页面后恢复进行中的运行任务。
+  const { definition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout } =
+    useExperimentSetup({ experimentId: ID, setError, recover: [{ apply: setJob }] });
   const [workflowRefresh, setWorkflowRefresh] = useState(0);
-  const [workflowRuns, setWorkflowRuns] = useState<{ run_id: string; completion_status: string }[]>([]);
-  const [latest, setLatest] = useState<WorkflowRunSummary>();
   const { hardwareBusy } = useJobActivity();
-  const jobActive = Boolean(job && !terminal(job));
-  const analysisActive = Boolean(analysisJob && !terminal(analysisJob));
+  const jobActive = Boolean(job && !jobTerminal(job));
+  const analysisActive = Boolean(analysisJob && !jobTerminal(analysisJob));
   const sessionActive = Boolean(session && session.status !== "closed");
   const controls = useRunControls({ experimentId: ID, values, layout, setError, setJob, onStarted: () => setWorkflowRefresh(value => value + 1),
     onSaved: (schema, confirmed) => { setSavedLayout(confirmed); setFields(schema.fields); } });
@@ -78,7 +69,11 @@ export function ScopeCapturePage() {
   const parametersBusy = jobActive && (!sessionActive || session?.status !== "waiting" || Boolean(session?.pending_request));
   useParameterGuard(fields, values, layout, savedLayout, sessionActive ? session?.parameters as ParameterValues : undefined);
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob });
-  const requestedJobId = useRequestedJobId();
+  // 流程图的历史候选与最近一次结果由共享 hook 读取；自定义历史列表（通用运行记录）另走 /api/runs。
+  const workflowHistory = useRunHistory<{ run_id: string; completion_status: string }, WorkflowRunSummary>({
+    experimentId: ID, reloadKeys: [workflowRefresh, job?.status, analysisJob?.status], setError });
+  const workflowRuns = workflowHistory.list.runs;
+  const latest = workflowHistory.latest;
 
   // 历史 Tab：通用运行记录 + 多曲线叠加比较（时域/频域、超量程诊断）。
   const [history, setHistory] = useState<RunSummary[]>([]);
@@ -100,30 +95,10 @@ export function ScopeCapturePage() {
   const [reset, setReset] = useState(0);
   const alive = useRef(true);
 
-  useEffect(() => {
-    let disposed = false;
-    void Promise.all([
-      api<ExperimentDefinition>(BASE), api<ExperimentSchema>(`${BASE}/schema`), api<JobSummary[]>("/api/jobs"),
-    ]).then(async ([def, schema, jobs]) => {
-      if (disposed) return;
-      setDefinition(def); setFields(schema.fields);
-      setValues(Object.fromEntries(schema.fields.map(field => [field.name, field.default])));
-      const saved = schema.parameter_layout_saved ? validatedParameterLayout(schema.fields, schema.parameter_layout) : undefined;
-      const initial = saved ?? defaultParameterLayout(schema.fields);
-      setLayout(initial); setSavedLayout(initial);
-      const recovered = recoverableJob(jobs, ID, requestedJobId);
-      if (recovered) {
-        const full = await api<Job>(`/api/jobs/${recovered.id}`);
-        if (!disposed) setJob(full);
-      }
-    }).catch(reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; };
-  }, []);
-
   useEffect(() => { try { localStorage.setItem(colorKey, JSON.stringify(colors)); } catch { /* 浏览器禁用存储时保留本次会话颜色。 */ } }, [colors]);
 
   useEffect(() => {
-    if (terminal(analysisJob)) {
+    if (jobTerminal(analysisJob)) {
       setRecords({});
       setWorkflowRefresh(value => value + 1);
     }
@@ -141,18 +116,6 @@ export function ScopeCapturePage() {
     refresh().catch(reason => setError(String(reason)));
     return () => { alive.current = false; };
   }, [refresh, job?.status, analysisJob?.status]);
-
-  useEffect(() => {
-    let disposed = false;
-    void api<{ runs: { run_id: string; completion_status: string }[]; total: number }>(`${BASE}/runs?limit=50&offset=0`)
-      .then(data => { if (!disposed) setWorkflowRuns(data.runs); })
-      .catch(() => { /* 工作流历史不可用时流程面板退化为空列表。 */ });
-    void api<{ runs: { run_id: string }[] }>(`${BASE}/runs?limit=1&offset=0`).then(async data => {
-      const value = data.runs[0] ? await api<WorkflowRunSummary>(`${BASE}/runs/${encodeURIComponent(data.runs[0].run_id)}/summary`) : undefined;
-      if (!disposed) setLatest(value);
-    }).catch(reason => { if (!disposed) setError(String(reason)); });
-    return () => { disposed = true; };
-  }, [BASE, workflowRefresh, job?.status, analysisJob?.status]);
 
   useEffect(() => {
     let disposed = false;

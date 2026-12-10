@@ -1,8 +1,4 @@
-import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
+import { workflowPage } from "./workflowPage";
 
-const analysisParameterKeys = { POST_DARK_TIME_S: "POST_DARK_TIME_S" };
-
-export function BBDutyScanBurstPage() {
-  return <WorkflowExperimentPage experimentId="bb-duty-scan-burst"
-    analysisParameterKeys={analysisParameterKeys} />;
-}
+export const BBDutyScanBurstPage = workflowPage("bb-duty-scan-burst",
+  { analysisParameterKeys: { POST_DARK_TIME_S: "POST_DARK_TIME_S" } });
