@@ -1,7 +1,7 @@
 """工作流阶段描述与显式结束节点的依赖规则，不连接仪器。"""
 
 from collections.abc import Mapping, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 
@@ -20,6 +20,30 @@ class Stage:
 
 def initial_states(stages):
     return {stage.id: {"status": "pending", "error": ""} for stage in stages}
+
+
+def stages_definition(acquisition, analysis, *, run_step_id, finish_id, diagram_url):
+    """生成 GUI 清单声明；展示参数缺省时沿用参数，失效范围按结束节点规则计算。"""
+    def public(stage):
+        return asdict(stage) | {"display_parameters": list(
+            stage.parameters if stage.display_parameters is None else stage.display_parameters)}
+    impacts = DependencyRules(finish_id=finish_id).parameter_impacts
+    return dict(run_step_id=run_step_id, finish_step_id=finish_id,
+        acquisition=[public(stage) for stage in acquisition], analysis=[public(stage) for stage in analysis],
+        parameter_impacts=dict(acquisition=impacts(acquisition), analysis=impacts(analysis)),
+        diagram_url=diagram_url)
+
+
+def finish_last_validator(rules, finish_id):
+    """返回先校验结束节点位置、再交给依赖规则的 validate_selection。
+
+    结束节点位置判定必须先于选择有效性，保持各实验清单模块原有报错顺序。
+    """
+    def validate_selection(stages, states, selected):
+        if finish_id in selected and selected[-1] != finish_id:
+            raise ValueError("安全结束必须最后执行")
+        return rules.validate_selection(stages, states, selected)
+    return validate_selection
 
 
 @dataclass(frozen=True)
