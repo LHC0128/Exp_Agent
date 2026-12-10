@@ -1,30 +1,23 @@
 """Mx Z 灵敏度分步会话、历史与只读科学诊断。"""
-from fastapi import HTTPException
 import json
-from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.definition import ADAPTER
-from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.preparation import preflight
-from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.analysis import AnalysisWorkflow
+
+from fastapi import HTTPException
+
+from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity import run_format
 from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.analysis_steps import plain
-from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity import stages, run_format
+
+from .session_factory import DeclaredSessionService, RunFormatGate
 from .workflow_history import read_config
-from .workflow_sessions import WorkflowSessionService, create_router as workflow_router, conflict
+from .workflow_sessions import create_router as workflow_router
 
 
-class MxZOptimalControlRFSessionService(WorkflowSessionService):
-    def __init__(self, root, manager):
-        super().__init__(root, manager, adapter=ADAPTER, preflight=preflight, stages=stages,
-            analysis_workflow=AnalysisWorkflow,
-            session_module="lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.session",
-            diagram_file="lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.excalidraw")
-
-    def run_directory(self, run_id, *, allow_running=False):
-        path = super().run_directory(run_id, allow_running=True)
-        config = read_config(path / "experiment_config.yaml")
-        if reason := run_format.format_block_reason(config):
-            raise HTTPException(422, reason)
-        if not allow_running and (reason := run_format.analysis_block_reason(config)):
-            raise conflict(reason, "run_unavailable")
-        return path
+class MxZOptimalControlRFSessionService(RunFormatGate, DeclaredSessionService):
+    experiment = "mx_z_optimal_control_rf_sensitivity"
+    run_format = run_format
+    format_always = True
+    analysis_when_readonly = True
+    analysis_error_code = "run_unavailable"
+    parent_allow_running = True
 
 
 def create_router(service, *, include_history=True):

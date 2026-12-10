@@ -1,24 +1,24 @@
 """示波器采集的会话与独立分析接口配置。"""
 from fastapi import HTTPException
+
+from lab_workflows.experiment_modules.scope_capture import run_format, workflow
 from lab_workflows.experiment_modules.scope_capture.definition import ADAPTER
-from lab_workflows.experiment_modules.scope_capture.analysis import AnalysisWorkflow
-from lab_workflows.experiment_modules.scope_capture import stages, workflow, run_format
+
+from .session_factory import DeclaredSessionService
 from .workflow_history import read_config
-from .workflow_sessions import WorkflowSessionService, create_router, conflict
+from .workflow_sessions import conflict, create_router
 
 
-def preflight(values, root):
+def _preflight(values, root):
     """会话服务契约：返回以参数对象开头的元组；复用工作流的映射条件检查。"""
     params = ADAPTER._resolved(values) if isinstance(values, dict) else values
     return workflow.preflight(params, root)
 
 
-class ScopeCaptureSessionService(WorkflowSessionService):
-    def __init__(self, root, manager):
-        super().__init__(root, manager, adapter=ADAPTER, preflight=preflight, stages=stages,
-            analysis_workflow=AnalysisWorkflow,
-            session_module="lab_workflows.experiment_modules.scope_capture.session",
-            diagram_file="lab_workflows/experiment_modules/scope_capture/示波器采集.excalidraw")
+class ScopeCaptureSessionService(DeclaredSessionService):
+    experiment = "scope_capture"
+    diagram = "示波器采集.excalidraw"
+    preflight = staticmethod(_preflight)
 
     def run_directory(self, run_id, *, allow_running=False):
         path = super().run_directory(run_id, allow_running=True)
