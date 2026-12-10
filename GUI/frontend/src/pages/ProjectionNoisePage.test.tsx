@@ -28,6 +28,14 @@ const makeSession = () => ({ session_id: "projection-session", job_id: "projecti
   outputs: { "Pump 载波": "保持当前状态（本实验不写入）", "Pump 门控": "保持当前状态（本实验不写入）", 温控: "ON" },
   steps: Object.fromEntries(flow.acquisition.map(stage => [stage.id, { status: "pending", error: "" }])) });
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   current = null; preflightOk = true; metadata = true; legacy = false; savedLayout = initialLayout();
   mockApi.mockReset();
@@ -171,15 +179,15 @@ it("两个历史目录与下一次分析草稿隔离，保存默认值不写历�
     name: "B02 Welch、洛伦兹诊断与结果图 参数", hidden: true,
   })).getByLabelText("拟合频带半宽 (Hz)");
   fireEvent.change(fitWidth(), { target: { value: "500" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(fitWidth()).toHaveValue(800));
   fireEvent.change(fitWidth(), { target: { value: "810" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(fitWidth()).toHaveValue(900));
   fireEvent.change(fitWidth(), { target: { value: "910" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(fitWidth()).toHaveValue(500));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(fitWidth()).toHaveValue(810));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");
@@ -193,7 +201,7 @@ it("两个历史目录与下一次分析草稿隔离，保存默认值不写历�
 
 it("旧HF2目录不显示或提交SDS分析参数，仍可选择真实兼容分析节点", async () => {
   legacy = true; page(); await node("B02");
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.queryByRole("region", {
     name: "B02 Welch、洛伦兹诊断与结果图 参数", hidden: true,
   })).not.toBeInTheDocument());

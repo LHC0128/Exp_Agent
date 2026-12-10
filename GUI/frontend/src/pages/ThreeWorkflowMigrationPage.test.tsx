@@ -44,6 +44,14 @@ describe.each(experiments)("$id 真实路由", ({ id, fixture, shared, first, se
     return within(region);
   };
 
+  /** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+  const chooseAnalysisTarget = async (value: string) => {
+    const select = await screen.findByLabelText("分析操作对象");
+    fireEvent.focus(select);
+    if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+    fireEvent.change(select, { target: { value } });
+  };
+
   beforeEach(() => {
     mocked.mockReset(); session = null; preflightOk = true; metadata = true; savedLayout = layout();
     mocked.mockImplementation(async (url, options) => {
@@ -145,7 +153,7 @@ describe.each(experiments)("$id 真实路由", ({ id, fixture, shared, first, se
     fireEvent.click(screen.getByRole("tab", { name: "历史" })); fireEvent.click(screen.getByRole("button", { name: "填回参数" }));
     expect(tag).toHaveValue("historical");
     expect(mocked.mock.calls.some(([url, opt]) => url === `${BASE}/runs` && opt?.method === "POST")).toBe(false);
-    fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "old" } });
+    await chooseAnalysisTarget("old");
     const selectAnalysis = screen.getByRole("button", { name: "全选分析步骤" });
     await waitFor(() => expect(selectAnalysis).toBeEnabled()); fireEvent.click(selectAnalysis);
     const analyze = screen.getByRole("button", { name: "运行所选分析" });

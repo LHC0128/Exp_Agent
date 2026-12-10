@@ -42,6 +42,14 @@ const openParameters = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   activeSession = null;
   preflightFailure = false;
@@ -161,7 +169,7 @@ it("两列流程来自后端定义，缺少前置时拒绝且不自动补齐选�
 it("分阶段分析绑定历史目录，独立于等待中的硬件会话", async () => {
   activeSession = makeSession();
   renderPage();
-  fireEvent.change(await screen.findByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "全选分析步骤" }));
   const run = screen.getByRole("button", { name: "运行所选分析" });
@@ -252,7 +260,7 @@ it("分类保存回读保留值，历史分析无覆盖参数且不会污染下�
   const parameters = await openParameters("A07");
   fireEvent.change(parameters.getByLabelText("运行标签"), { target: { value: "next-default" } });
   fireEvent.click(parameters.getByRole("button", { name: "运行标签 移至高级参数" }));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled());
   for (const stage of analysisStages) expect(screen.queryByLabelText(`${stage.id} ${stage.title} 参数`)).not.toBeInTheDocument();
   const flowRegion = screen.getByRole("region", { name: "交互实验流程图" });
@@ -324,7 +332,7 @@ it("分析质量失败显示真实诊断，并拒绝单独执行缺少有效前�
     return original(url, options);
   });
   renderPage();
-  fireEvent.change(await screen.findByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   expect(await screen.findByText("无有效谱峰点，无法归一化")).toBeVisible();
   expect(screen.getByText("质量未通过")).toBeVisible();
   fireEvent.click(screen.getByLabelText("B03 响应曲线绘图与汇总"));

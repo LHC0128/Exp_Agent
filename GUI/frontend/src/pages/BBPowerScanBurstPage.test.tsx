@@ -22,6 +22,14 @@ const makeSession = () => ({ session_id: "bb-session", job_id: "bb-job", status:
   parameters: parameters(), pending_request: null, outputs: { 时序: "输出/Burst/SYNC 保持开启", 温控: "5 V DC + ON" },
   steps: Object.fromEntries(flow.acquisition.map(s => [s.id, { status: "pending", error: "" }])) });
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   current = null; preflightOk = true; metadata = true; savedLayout = layout();
   mockApi.mockReset();
@@ -157,13 +165,13 @@ it("两个历史目录分析草稿隔离，保存默认值只写下一次参数�
   page(); const next = await node("B02");
   const dark = () => within(screen.getByRole("region", { name: `B02 ${flow.analysis[1].title} 参数`, hidden: true })).getByLabelText("暗弛豫窗口 (s)");
   fireEvent.change(next.getByLabelText("暗弛豫窗口 (s)"), { target: { value: "0.019" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(dark()).toHaveValue(0.015));
   fireEvent.change(dark(), { target: { value: "0.014" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(dark()).toHaveValue(0.017));
   fireEvent.change(dark(), { target: { value: "0.016" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(dark()).toHaveValue(0.014));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");
   const saved = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;

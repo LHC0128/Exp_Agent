@@ -22,6 +22,14 @@ const makeSession = () => ({ session_id: "z-bandwidth-session", job_id: "z-bandw
   parameters: parameters(), pending_request: null, outputs: { Pump: "ON", XY: "ON", 温控: "ON" },
   steps: Object.fromEntries(flow.acquisition.map(s => [s.id, { status: "pending", error: "" }])) });
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   current = null; preflightOk = true; metadata = true; savedLayout = layout();
   mockApi.mockReset();
@@ -163,13 +171,13 @@ it("Tab保留草稿，历史快照填回不保存不启动，预检失败阻止�
 it("两个目录分析草稿与下一次参数隔离，保存默认值不写历史覆盖", async () => {
   page(); const next = await node("B01");
   fireEvent.change(next.getByLabelText("频率拾取误差门槛 (Hz)"), { target: { value: "256" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("频率拾取误差门槛 (Hz)")).toHaveValue(20));
   fireEvent.change(screen.getByLabelText("频率拾取误差门槛 (Hz)"), { target: { value: "32" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("频率拾取误差门槛 (Hz)")).toHaveValue(40));
   fireEvent.change(screen.getByLabelText("频率拾取误差门槛 (Hz)"), { target: { value: "16" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("频率拾取误差门槛 (Hz)")).toHaveValue(32));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");
   const saved = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;
@@ -182,12 +190,12 @@ it("两个目录分析草稿与下一次参数隔离，保存默认值不写历�
 
 it("历史分析布尔选项独立，下一次实验不受污染", async () => {
   page(); await node("B02");
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("带宽排除可疑频点")).toHaveValue("true"));
   fireEvent.change(screen.getByLabelText("带宽排除可疑频点"), { target: { value: "false" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("带宽排除可疑频点")).toHaveValue("true"));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("带宽排除可疑频点")).toHaveValue("false"));
 });
 

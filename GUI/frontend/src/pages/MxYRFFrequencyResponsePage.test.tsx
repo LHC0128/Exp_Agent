@@ -44,6 +44,14 @@ const makeSession = (through = 0) => ({
   pending_request: null, demod_mode: through >= 7 ? "response" : "unknown",
 });
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   activeSession = null;
   preflightOk = true;
@@ -203,16 +211,16 @@ it("历史分析覆盖与下一次参数隔离，分析覆盖使用本实验三�
   page();
   const next = await editor("B02");
   fireEvent.change(next.getByLabelText("拟合最低 R²"), { target: { value: "0.9" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   // 切换操作对象后分析节点先卸载再按历史覆盖重建，必须重新按文档查询。
   await waitFor(() => expect(screen.getByLabelText("拟合最低 R²")).toHaveValue(0.2));
   fireEvent.change(screen.getByLabelText("拟合最低 R²"), { target: { value: "0.4" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: otherSummary.run_id } });
+  await chooseAnalysisTarget(otherSummary.run_id);
   await waitFor(() => expect(screen.getByLabelText("拟合最低 R²")).toHaveValue(0.6));
   fireEvent.change(screen.getByLabelText("拟合最低 R²"), { target: { value: "0.55" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("拟合最低 R²")).toHaveValue(0.9));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByLabelText("拟合最低 R²")).toHaveValue(0.4));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");

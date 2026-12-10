@@ -26,6 +26,14 @@ const makeSession = () => ({ session_id: "scope-session", job_id: "scope-job", s
   parameters: parameters(), pending_request: null, outputs: { "Y RF": "OFF", 温控: "ON" },
   steps: Object.fromEntries(flow.acquisition.map(stage => [stage.id, { status: "pending", error: "" }])) });
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   current = null; preflightOk = true; metadata = true; savedLayout = initialLayout();
   mockApi.mockReset();
@@ -175,15 +183,15 @@ it("两个历史目录与下一次分析草稿相互隔离，保存默认值不�
   page();
   const next = await node("B02");
   fireEvent.change(next.getByLabelText("拟合线宽初值 (Hz)"), { target: { value: "5" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("拟合线宽初值 (Hz)")).toHaveValue(8));
   fireEvent.change(screen.getByLabelText("拟合线宽初值 (Hz)"), { target: { value: "11" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("拟合线宽初值 (Hz)")).toHaveValue(9));
   fireEvent.change(screen.getByLabelText("拟合线宽初值 (Hz)"), { target: { value: "12" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("拟合线宽初值 (Hz)")).toHaveValue(5));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("拟合线宽初值 (Hz)")).toHaveValue(11));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");
