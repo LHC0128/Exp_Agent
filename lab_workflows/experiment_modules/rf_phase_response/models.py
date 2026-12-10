@@ -7,6 +7,7 @@ STOP/STEP_DEG`` 给出整周相位网格，共享扫描把 Demod 4 解调相位�
 
 旧键 ``Y_RF_PHASE_DEG``、``RF_DIRECTION``、``N_REPEAT``、``TEMP_GROUP_SIZE``、
 ``AMPLIFIER_*``、``Z_PEAK_CURRENT_MA`` 保留用于读取旧配置与历史快照；新采集不再使用它们。
+这些键标记为 ``visible=False``：参数 schema 与 GUI 不再展示，快照与旧配置读写仍保留。
 ``Z_PULSE_VPP`` 是 DG 高阻档写入幅度，线圈电流按已知回路电阻估算、不是直接测量值，
 拖尾补偿默认关闭（只发原升余弦 ±脉冲）。
 """
@@ -59,7 +60,7 @@ class RfPhaseResponseParams(ExperimentParams):
 
     # ---- Z 向脉冲与驱动链路 ----
     z_peak_current_ma: float = parameter(default=190.0, external_name="Z_PEAK_CURRENT_MA", label="Z 脉冲峰值电流",
-        unit="mA", minimum=0.1, group="basic",
+        unit="mA", minimum=0.1, group="basic", visible=False,
         description="仅功放链路的历史目标值；DG 直驱时电流按 Z_PULSE_VPP 与回路电阻估算，本键只用于读旧配置。")
     z_pulse_vpp: float = parameter(default=20.0, external_name="Z_PULSE_VPP", label="Z 脉冲幅度",
         unit="Vpp", minimum=1e-6, maximum=20.0, group="basic",
@@ -84,18 +85,18 @@ class RfPhaseResponseParams(ExperimentParams):
         description="慢分量的一阶时间常数；补偿尾的衰减时间 τc = s_f·τe。")
     # 以下 AMPLIFIER_* 只在旧配置/历史快照里保留；DG 直驱路径不写也不使用功放设置。
     amplifier_gain_db: float = parameter(default=20.0, external_name="AMPLIFIER_GAIN_DB", label="功放增益",
-        unit="dB", minimum=0, maximum=20,
+        unit="dB", minimum=0, maximum=20, visible=False,
         description="历史功放链路的目标增益；DG 直驱时不使用，仅用于读旧配置。")
     amplifier_input_impedance_ohm: float = parameter(default=1_000_000.0,
         external_name="AMPLIFIER_INPUT_IMPEDANCE_OHM", label="功放输入阻抗", unit="Ω",
-        options=((50.0, "50 Ω"), (1_000_000.0, "1 MΩ")),
+        options=((50.0, "50 Ω"), (1_000_000.0, "1 MΩ")), visible=False,
         description="历史功放链路参数；DG 直驱时不使用。")
     amplifier_output_impedance_ohm: float = parameter(default=50.0,
         external_name="AMPLIFIER_OUTPUT_IMPEDANCE_OHM", label="功放输出阻抗", unit="Ω",
-        options=((50.0, "50 Ω"), (1.0, "1 Ω")),
+        options=((50.0, "50 Ω"), (1.0, "1 Ω")), visible=False,
         description="历史功放链路参数；DG 直驱时不使用，回路电阻改计 Z_DRIVE_SOURCE_IMPEDANCE_OHM。")
     amplifier_write_settings: bool = parameter(default=True, external_name="AMPLIFIER_WRITE_SETTINGS",
-        label="连接时写入功放设置",
+        label="连接时写入功放设置", visible=False,
         description="历史功放链路参数；DG 直驱时不使用。")
     z_drive_source_impedance_ohm: float = parameter(default=50.0,
         external_name="Z_DRIVE_SOURCE_IMPEDANCE_OHM", label="DG 源阻抗", unit="Ω",
@@ -139,11 +140,11 @@ class RfPhaseResponseParams(ExperimentParams):
 
     # ---- 历史相位参数（新采集不再使用） ----
     rf_direction: str = parameter(default="Y", external_name="RF_DIRECTION", label="射频方向",
-        options=(("Y", "Y 向（默认）"), ("X", "X 向")),
+        options=(("Y", "Y 向（默认）"), ("X", "X 向")), visible=False,
         description="历史键：旧采集按此选择射频 burst 所在横向线圈；新采集射频固定由 MFLI Out1 输出到 Y，"
                     "本键只用于读取旧配置。")
     y_rf_phase_deg: float = parameter(default=0.0, external_name="Y_RF_PHASE_DEG", label="历史射频参考相位",
-        unit="°", minimum=0.0, maximum=360.0,
+        unit="°", minimum=0.0, maximum=360.0, visible=False,
         description="历史键：旧采集 A02 起振时的 burst 相位；新采集载波相位由共享扫描逐点写入，本键只用于读旧配置。")
     y_rf_phase_start_deg: float = parameter(default=0.0, external_name="Y_RF_PHASE_START_DEG",
         label="相位扫描起点", unit="°", minimum=0.0, maximum=360.0, group="basic")
@@ -153,10 +154,10 @@ class RfPhaseResponseParams(ExperimentParams):
     y_rf_phase_step_deg: float = parameter(default=10.0, external_name="Y_RF_PHASE_STEP_DEG",
         label="相位扫描步进", unit="°", minimum=1e-3, group="basic")
     n_repeat: int = parameter(default=1, external_name="N_REPEAT", label="历史每点重复次数",
-        minimum=1, maximum=200,
+        minimum=1, maximum=200, visible=False,
         description="历史键：旧采集每个相位的重复读数次数；新采集每点只取一帧、逐点独立温控，本键只用于读旧配置。")
     temp_group_size: int = parameter(default=2, external_name="TEMP_GROUP_SIZE", label="历史温控分组点数",
-        minimum=1, maximum=200,
+        minimum=1, maximum=200, visible=False,
         description="历史键：旧采集每关闭温控一次连续采集的读数个数；新采集每点独立进出温控窗口，"
                     "本键只用于读旧配置。")
     set_tec_target: bool = parameter(default=False, external_name="SET_TEC_TARGET", label="下发 TEC 目标温度")

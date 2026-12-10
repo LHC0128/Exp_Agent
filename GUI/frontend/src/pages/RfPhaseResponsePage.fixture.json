@@ -73,18 +73,6 @@
       "read_only": false
     },
     {
-      "name": "Z_PEAK_CURRENT_MA",
-      "label": "Z 脉冲峰值电流",
-      "type": "number",
-      "default": 190.0,
-      "unit": "mA",
-      "group": "basic",
-      "minimum": 0.1,
-      "maximum": null,
-      "description": "仅功放链路的历史目标值；DG 直驱时电流按 Z_PULSE_VPP 与回路电阻估算，本键只用于读旧配置。",
-      "read_only": false
-    },
-    {
       "name": "Z_PULSE_VPP",
       "label": "Z 脉冲幅度",
       "type": "number",
@@ -154,74 +142,6 @@
       "minimum": 0.001,
       "maximum": 1000.0,
       "description": "慢分量的一阶时间常数；补偿尾的衰减时间 τc = s_f·τe。",
-      "read_only": false
-    },
-    {
-      "name": "AMPLIFIER_GAIN_DB",
-      "label": "功放增益",
-      "type": "number",
-      "default": 20.0,
-      "unit": "dB",
-      "group": "advanced",
-      "minimum": 0,
-      "maximum": 20,
-      "description": "历史功放链路的目标增益；DG 直驱时不使用，仅用于读旧配置。",
-      "read_only": false
-    },
-    {
-      "name": "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-      "label": "功放输入阻抗",
-      "type": "number",
-      "default": 1000000.0,
-      "unit": "Ω",
-      "group": "advanced",
-      "minimum": null,
-      "maximum": null,
-      "description": "历史功放链路参数；DG 直驱时不使用。",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1000000.0,
-          "label": "1 MΩ"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-      "label": "功放输出阻抗",
-      "type": "number",
-      "default": 50.0,
-      "unit": "Ω",
-      "group": "advanced",
-      "minimum": null,
-      "maximum": null,
-      "description": "历史功放链路参数；DG 直驱时不使用，回路电阻改计 Z_DRIVE_SOURCE_IMPEDANCE_OHM。",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1.0,
-          "label": "1 Ω"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_WRITE_SETTINGS",
-      "label": "连接时写入功放设置",
-      "type": "boolean",
-      "default": true,
-      "unit": "",
-      "group": "advanced",
-      "minimum": null,
-      "maximum": null,
-      "description": "历史功放链路参数；DG 直驱时不使用。",
       "read_only": false
     },
     {
@@ -382,40 +302,6 @@
       "read_only": false
     },
     {
-      "name": "RF_DIRECTION",
-      "label": "射频方向",
-      "type": "string",
-      "default": "Y",
-      "unit": "",
-      "group": "advanced",
-      "minimum": null,
-      "maximum": null,
-      "description": "历史键：旧采集按此选择射频 burst 所在横向线圈；新采集射频固定由 MFLI Out1 输出到 Y，本键只用于读取旧配置。",
-      "read_only": false,
-      "options": [
-        {
-          "value": "Y",
-          "label": "Y 向（默认）"
-        },
-        {
-          "value": "X",
-          "label": "X 向"
-        }
-      ]
-    },
-    {
-      "name": "Y_RF_PHASE_DEG",
-      "label": "历史射频参考相位",
-      "type": "number",
-      "default": 0.0,
-      "unit": "°",
-      "group": "advanced",
-      "minimum": 0.0,
-      "maximum": 360.0,
-      "description": "历史键：旧采集 A02 起振时的 burst 相位；新采集载波相位由共享扫描逐点写入，本键只用于读旧配置。",
-      "read_only": false
-    },
-    {
       "name": "Y_RF_PHASE_START_DEG",
       "label": "相位扫描起点",
       "type": "number",
@@ -449,30 +335,6 @@
       "minimum": 0.001,
       "maximum": null,
       "description": "",
-      "read_only": false
-    },
-    {
-      "name": "N_REPEAT",
-      "label": "历史每点重复次数",
-      "type": "integer",
-      "default": 1,
-      "unit": "",
-      "group": "advanced",
-      "minimum": 1,
-      "maximum": 200,
-      "description": "历史键：旧采集每个相位的重复读数次数；新采集每点只取一帧、逐点独立温控，本键只用于读旧配置。",
-      "read_only": false
-    },
-    {
-      "name": "TEMP_GROUP_SIZE",
-      "label": "历史温控分组点数",
-      "type": "integer",
-      "default": 2,
-      "unit": "",
-      "group": "advanced",
-      "minimum": 1,
-      "maximum": 200,
-      "description": "历史键：旧采集每关闭温控一次连续采集的读数个数；新采集每点独立进出温控窗口，本键只用于读旧配置。",
       "read_only": false
     },
     {
