@@ -55,6 +55,9 @@ def test_figure_chart_keeps_twin_axis_and_skips_colorbar():
 
     option = figure_option(figure, "Twin")
     assert len(option["grid"]) == 2
+    assert [axis["gridIndex"] for axis in option["xAxis"]] == [0, 1]
+    # 左面板有 twinx，两个纵轴都绑在 grid 0；右面板的纵轴绑 grid 1。
+    assert [axis["gridIndex"] for axis in option["yAxis"]] == [0, 0, 1]
     assert option["yAxis"][1]["name"] == "Gain"
     assert option["yAxis"][1]["position"] == "right"
     assert {item["name"] for item in option["series"]} == {"left", "right", "axis 2 points"}

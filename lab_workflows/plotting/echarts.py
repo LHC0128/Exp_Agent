@@ -80,12 +80,13 @@ def _decimate(x_values, y_values, *, log_x: bool):
     return downsample_lttb(x_valid, y_valid, MAX_POINTS_PER_SERIES)
 
 
-def _axis(ax: Axes, *, y: bool):
-    """按 Matplotlib 实际范围建轴，避免自动推断把范围撑到无效值上。"""
+def _axis(ax: Axes, *, y: bool, grid_index: int):
+    """按 Matplotlib 实际范围建轴，并把轴绑到对应面板。"""
     axis = ax.yaxis if y else ax.xaxis
     logarithmic = axis.get_scale() == "log"
     result = {"type": "log" if logarithmic else "value", "name": axis.get_label_text(),
-              "nameLocation": "middle", "nameGap": 40 if y else 30, "axisLabel": {"hideOverlap": True}}
+              "gridIndex": grid_index, "nameLocation": "middle", "nameGap": 40 if y else 30,
+              "axisLabel": {"hideOverlap": True}}
     limits = ax.get_ylim() if y else ax.get_xlim()
     low, high = (float(value) for value in limits)
     if logarithmic and np.isfinite(low) and np.isfinite(high) and high > low:
@@ -256,8 +257,8 @@ def figure_option(figure: Figure, title: str):
                    "itemGap": 10, "textStyle": {"fontSize": 11}},
         "tooltip": {"trigger": "item", "confine": True},
         "grid": grids,
-        "xAxis": [_axis(group[0], y=False) for group in groups],
-        "yAxis": [_axis(ax, y=True) for group in groups for ax in group],
+        "xAxis": [_axis(group[0], y=False, grid_index=index) for index, group in enumerate(groups)],
+        "yAxis": [_axis(ax, y=True, grid_index=index) for index, group in enumerate(groups) for ax in group],
         "dataZoom": [{"type": "inside", "xAxisIndex": list(range(len(groups))), "filterMode": "none"},
                      {"type": "slider", "xAxisIndex": list(range(len(groups))), "bottom": 14, "height": 18}],
         "series": series,
