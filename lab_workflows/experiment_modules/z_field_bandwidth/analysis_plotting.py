@@ -2,7 +2,7 @@
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
-from lab_workflows.plotting import set_plot_style, new_figure, save_figure
+from lab_workflows.plotting import set_plot_style, new_figure, save_figure_chart
 from matplotlib import pyplot as plt
 from .analysis_algorithms import _windowed_fft_full
 
@@ -108,7 +108,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax1.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig1, results_dir / "frequency_response.png", close=False)
+        save_figure_chart(fig1, results_dir / "frequency_response.png",
+                          title="Z field frequency response (daq_fft_y)")
         pass
         plt.close("all")
     else:
@@ -176,7 +177,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2, results_dir / "frequency_response_comparison.png", close=False)
+        save_figure_chart(fig2, results_dir / "frequency_response_comparison.png",
+                          title="Frequency response comparison: direct FFT, offline lock-in and hardware demod")
         pass
         plt.close("all")
     else:
@@ -204,7 +206,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2b.legend(fontsize=8, loc="best")
         ax2b.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2b, results_dir / "frequency_response_absolute.png", close=False)
+        save_figure_chart(fig2b, results_dir / "frequency_response_absolute.png",
+                          title="Frequency response absolute amplitude comparison")
         pass
         plt.close("all")
     else:
@@ -226,7 +229,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2c.legend(fontsize=8, loc="best")
         ax2c.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2c, results_dir / "fft_vs_offline_lockin_ratio.png", close=False)
+        save_figure_chart(fig2c, results_dir / "fft_vs_offline_lockin_ratio.png",
+                          title="Direct FFT vs offline lock-in amplitude ratio")
         pass
         plt.close("all")
     else:
@@ -248,7 +252,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2d.legend(fontsize=8, loc="best")
         ax2d.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2d, results_dir / "hardware_vs_offline_lockin_ratio.png", close=False)
+        save_figure_chart(fig2d, results_dir / "hardware_vs_offline_lockin_ratio.png",
+                          title="Hardware demod R vs offline lock-in amplitude ratio")
         pass
         plt.close("all")
     else:
@@ -281,7 +286,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2e2.grid(False)
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2e, results_dir / "offline_lockin_phase.png", close=False)
+        save_figure_chart(fig2e, results_dir / "offline_lockin_phase.png",
+                          title="Offline lock-in magnitude and phase vs drive frequency")
         pass
         plt.close("all")
     else:
@@ -300,7 +306,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2f.legend(fontsize=8, loc="best")
         ax2f.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2f, results_dir / "hardware_vector_vs_scalar.png", close=False)
+        save_figure_chart(fig2f, results_dir / "hardware_vector_vs_scalar.png",
+                          title="Hardware demod R: vector mean vs scalar mean")
         pass
         plt.close("all")
     else:
@@ -323,7 +330,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2g.legend(fontsize=8, loc="best")
         ax2g.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2g, results_dir / "hardware_scalar_over_vector_ratio.png", close=False)
+        save_figure_chart(fig2g, results_dir / "hardware_scalar_over_vector_ratio.png",
+                          title="Hardware demod R scalar / vector ratio")
         pass
         plt.close("all")
     else:
@@ -340,7 +348,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax2h.legend(fontsize=8, loc="best")
         ax2h.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig2h, results_dir / "hardware_phase_vector.png", close=False)
+        save_figure_chart(fig2h, results_dir / "hardware_phase_vector.png",
+                          title="Hardware demod R vector phase vs drive frequency")
         pass
         plt.close("all")
     else:
@@ -368,7 +377,8 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         ax3.legend(fontsize=8, loc="best")
         ax3.grid(False)
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig3, results_dir / "daq_picked_frequency_error.png", close=False)
+        save_figure_chart(fig3, results_dir / "daq_picked_frequency_error.png",
+                          title="daq_fft_y picked frequency error diagnostic")
         pass
         plt.close("all")
     else:
@@ -425,7 +435,10 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
         axes[-1].set_xlabel("Frequency (Hz)")
 
         plt.gcf().set_layout_engine("constrained")
-        save_figure(fig4, results_dir / "response_spectrum_examples.png", close=False)
+        # 示例谱按典型频点逐行堆叠；超过两个面板时交互模板无法忠实表达，只保存静态图。
+        save_figure_chart(fig4, results_dir / "response_spectrum_examples.png",
+                          title="Response spectrum examples at representative drive frequencies",
+                          interactive=len(example_freqs) <= 2)
         pass
         plt.close("all")
     else:

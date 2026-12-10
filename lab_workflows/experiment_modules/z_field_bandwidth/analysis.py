@@ -9,6 +9,7 @@ from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from lab_workflows.workflow_state import read_state, write_state
 from . import analysis_steps as steps, analysis_plotting
+from .run_format import CHART_SUFFIX
 from .stages import ANALYSIS, ANALYSIS_KEYS, PLOTS, invalidate, invalidated_stages, validate_selection
 from lab_workflows.workflow_stages import initial_states
 
@@ -69,7 +70,7 @@ class AnalysisWorkflow:
     def _names(self, item):
         names = list(next(stage.artifacts for stage in self.stages if stage.id == item))
         if item == "B03":
-            names += [name+suffix for name in PLOTS for suffix in (".png", ".pdf")]
+            names += [name+suffix for name in PLOTS for suffix in (".png", ".pdf", CHART_SUFFIX)]
         return names
 
     def _archive(self, item):

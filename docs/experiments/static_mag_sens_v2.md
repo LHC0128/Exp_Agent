@@ -148,6 +148,7 @@ data/Static_Magnetic_Field_Sensitivity/<时间戳>_<tag>/
     gs200_current_range_summary.yaml
     full_analysiswithoutpump.png
     full_analysiswithoutpump.pdf
+    full_analysiswithoutpump.chart.json
     analysis.yaml
     analysis.json
     run_summary.csv
@@ -165,7 +166,7 @@ data/Static_Magnetic_Field_Sensitivity/<时间戳>_<tag>/
 
 灵敏度仍为 `sqrt(PSD_Y)/|dY/dB|`，并使用既有有限线宽响应校正和平坦频段统计。因为噪声保持 Z 输出关闭，而换算斜率取拟合中心，当 V0 明显偏离零时需复核中心增益是否代表实际噪声工作点；本次不自动对准工作点。
 
-质量指标及拒绝原因写入 `dispersion_fit.npz` 和摘要。沿用既有有效点至少 7 个、R² 不低于 0.85、γ 相对不确定度不高于 0.5 等判据，不调整阈值。质量未通过时 B02 标记 `quality_failed`，保留拟合诊断和拒绝原因并拒绝 B04；拟合参数、中心斜率或噪声平坦段不可用也报告分析失败，不输出有效灵敏度。采集节点的读数质量失败同样显示 `quality_failed` 并阻断依赖它的后继。节点门槛来自实际校验，原图旁注与界面保持一致。图展示逐点 X/Y/R 和完整线形拟合，使用[科研绘图规范](../plotting_style.md)的 `paper` 配置，英文标注，并保留历史预览使用的 PNG 名称。
+质量指标及拒绝原因写入 `dispersion_fit.npz` 和摘要。沿用既有有效点至少 7 个、R² 不低于 0.85、γ 相对不确定度不高于 0.5 等判据，不调整阈值。质量未通过时 B02 标记 `quality_failed`，保留拟合诊断和拒绝原因并拒绝 B04；拟合参数、中心斜率或噪声平坦段不可用也报告分析失败，不输出有效灵敏度。采集节点的读数质量失败同样显示 `quality_failed` 并阻断依赖它的后继。节点门槛来自实际校验，原图旁注与界面保持一致。图展示逐点 X/Y/R 和完整线形拟合，使用[科研绘图规范](../plotting_style.md)的 `paper` 配置，英文标注，并保留历史预览使用的 PNG 名称。双面板结果图同时写同源交互数据 `full_analysiswithoutpump.chart.json`（`chart_id=full_analysiswithoutpump`、`static_name=full_analysiswithoutpump.png`），供历史页 ECharts 展示；交互数据从同一 Figure 提取，不重算实验量，抽稀由共享导出模块处理。
 
 ## GUI 与旧数据边界
 
@@ -200,7 +201,7 @@ data/Static_Magnetic_Field_Sensitivity/<时间戳>_<tag>/
 
 分析列可操作“下一次实验（自动分析设置）”或具体运行目录。下一次实验与采集共享同键设置；具体历史目录仅支持独立覆盖有限正数 `z_v_to_nt`，执行所选分析时生效，存入该目录的 `analysis_state.json`。修改只使 B02、B04 失效，B03 保持有效；不修改采集参数快照、默认参数或下一次实验草稿。历史节点只展示这一后端支持的覆盖字段；即使正在编辑历史分析，顶部保存默认值仍只保存下一次实验参数和统一布局。
 
-分阶段记录包含配置、实际输入文件及产物指纹，噪声实际采样率旁文件也参与指纹；旁文件新增、改变或删除后需从 B01 重建，不能复用旧 PSD。原始文件、快照或产物改变后不能复用过期前置。重算归档受影响结果到 `results/before_<时间>/`，不移动仍有效的前置。正在写入的目录拒绝分析；分阶段分析和历史“重新分析”共用目录互斥。已有原始格式 3 数据无阶段记录时从 B01 重建，更早格式继续仅查看已有结果。可编辑原图为[静磁场灵敏度.excalidraw](../../lab_workflows/experiment_modules/static_sensitivity/静磁场灵敏度.excalidraw)，运行页提供下载；静态架构展示已撤下并归档。
+分阶段记录包含配置、实际输入文件及产物指纹，噪声实际采样率旁文件也参与指纹；旁文件新增、改变或删除后需从 B01 重建，不能复用旧 PSD。原始文件、快照或产物改变后不能复用过期前置。重算归档受影响结果到 `results/before_<时间>/`，不移动仍有效的前置。正在写入的目录拒绝分析；分阶段分析和历史“重新分析”共用目录互斥。有交互数据的结果图在历史页以 ECharts 展示（可缩放、切换图例、读取数据点），PNG/PDF 通过 `GET /api/experiments/static-sensitivity/runs/{run_id}/charts/{chart_id}/export?format=png|pdf` 获取；旧运行没有 `.chart.json` 时继续显示 PNG，不批量补生成，重新分析后才补齐。已有原始格式 3 数据无阶段记录时从 B01 重建，更早格式继续仅查看已有结果。可编辑原图为[静磁场灵敏度.excalidraw](../../lab_workflows/experiment_modules/static_sensitivity/静磁场灵敏度.excalidraw)，运行页提供下载；静态架构展示已撤下并归档。
 
 旧格式运行目录不迁移、不改原始文件；现有历史查看功能保留已有参数、图和结果，但旧格式不能填回或用新分析器重新分析。本次不增加旧配置或历史运行转换。没有运行状态的历史显示 `unknown`，不推定为完成；重新分析 API 在排队前拒绝旧格式。旧 `params/static_sensitivity.yaml` 仅留档，不再读取；旧独立参数/启动层已移除，`LAB_STATIC_*` 环境变量与旧命令行参数会明确报错。
 

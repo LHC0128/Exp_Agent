@@ -279,7 +279,7 @@ def _width_ticks(widths_us: Sequence[float]) -> list[float]:
 def plot_magnitude(summary: dict[str, Any], path: Path) -> Path:
     """传递系数 |I_pk/V_drive,pk| 随频率的单张图，含 −3 dB 参考线与交点。"""
     from lab_workflows.plotting import (COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                                        plot_style_context, save_figure, style_legend)
+                                        plot_style_context, save_figure_chart, style_legend)
 
     _use_file_backend()
     transfer = list(summary.get("transfer") or [])
@@ -298,12 +298,12 @@ def plot_magnitude(summary: dict[str, Any], path: Path) -> Path:
                       label=f"$f_{{-3\\,\\mathrm{{dB}}}}$ = {bandwidth * 1e-3:.4g} kHz")
         format_axis(axis, xlabel="Frequency (Hz)", ylabel=r"$|I_\mathrm{pk}/V_\mathrm{drive,pk}|$ (mA/V)")
         style_legend(axis, loc="lower left", fontsize=7)
-        return save_figure(figure, path)
+        return save_figure_chart(figure, path, title="Coil drive transfer function: current per drive voltage")
 
 
 def plot_phase(summary: dict[str, Any], path: Path) -> Path:
     """电流相对同步沿的相位单张图；相位跨频点展开，避免 −180° 跳变。"""
-    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure_chart
 
     _use_file_backend()
     transfer = list(summary.get("transfer") or [])
@@ -315,7 +315,7 @@ def plot_phase(summary: dict[str, Any], path: Path) -> Path:
         figure, axis = new_figure()
         axis.semilogx(frequency, phase, "o-", color=COLOR_OPTIMAL)
         format_axis(axis, xlabel="Frequency (Hz)", ylabel="Phase vs sync edge (deg)")
-        return save_figure(figure, path)
+        return save_figure_chart(figure, path, title="Coil drive current phase vs frequency")
 
 
 def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
@@ -326,7 +326,7 @@ def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
     """
     import matplotlib as mpl
 
-    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure
+    from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure_chart
 
     _use_file_backend()
     ordered = sorted(traces, key=lambda item: item[0])
@@ -362,7 +362,9 @@ def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
                       transform=axis.transAxes, va="top", ha="left", fontsize=7,
                       bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor="none", alpha=0.75))
         format_axis(axis, xlabel="Time from sync edge (µs)", ylabel="Coil current (mA)")
-        return save_figure(figure, path)
+        # 交互模板不采集色标与色条，脉宽这一维信息会丢失；保留 PNG/PDF 作为唯一权威展示。
+        return save_figure_chart(figure, path, title="Rectangular pulse current response and step fits",
+                                 interactive=False)
 
 
 def plot_summary(summary: dict[str, Any], step_traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
@@ -390,7 +392,7 @@ def plot_sine_frames(traces: Sequence[SineTrace], path: Path) -> Path:
     记录窗长度与偏移取自各帧自身的时间轴，不假设触发居中。
     """
     from lab_workflows.plotting import (COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure,
-                                        plot_style_context, save_figure)
+                                        plot_style_context, save_figure_chart)
 
     _use_file_backend()
     traces = list(traces)
@@ -431,4 +433,6 @@ def plot_sine_frames(traces: Sequence[SineTrace], path: Path) -> Path:
         if panels.size:
             handles, labels = panels[0].get_legend_handles_labels()
             figure.legend(handles, labels, loc="outside upper center", ncol=2, fontsize=7)
-        return save_figure(figure, path)
+        # 逐频点网格按行堆叠，超过两个面板时交互模板无法忠实表达，只保存静态图。
+        return save_figure_chart(figure, path, title="Sine sweep time-domain diagnostics",
+                                 interactive=len(traces) <= 2)

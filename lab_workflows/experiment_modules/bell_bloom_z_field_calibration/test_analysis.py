@@ -43,6 +43,17 @@ REGRESSION_CASES = {
 }
 
 
+def chart_payload(path):
+    """核对最终图交互数据的 v1 契约：同源 PNG 存在、chart_id 与静态图名一致、有曲线。"""
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["chart_id"] == path.name.removesuffix(".chart.json")
+    assert payload["static_name"] == payload["chart_id"] + ".png"
+    assert (path.parent / payload["static_name"]).is_file()
+    assert payload["option"]["series"]
+    return payload
+
+
 def test_complete_and_staged_analysis_share_calibration_and_archive_only_dependents(rig):
     directory = workflow.run(rig.params)
     original_parameters = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"]
@@ -51,6 +62,10 @@ def test_complete_and_staged_analysis_share_calibration_and_archive_only_depende
     assert full["K_Z_Hz_per_V"] == pytest.approx(1000, rel=1e-4)
     ctx = analysis.AnalysisWorkflow(directory)
     assert ctx.states["B04"]["status"] == "completed"
+    # 三图复用 Mx Z 标定共享绘图：单面板标定/残差图已有同源交互数据，多面板频响网格只保留 PNG/PDF。
+    for stem in ("z_frequency_calibration", "z_frequency_residuals"):
+        chart_payload(directory / "results" / (stem + ".chart.json"))
+    assert not (directory / "results/frequency_response_fits.chart.json").exists()
     ctx.execute(["B01", "B02", "B03", "B04"])
     split = json.loads((directory / "results/analysis.json").read_text(encoding="utf-8"))
     assert split["f_0V_Hz"] == full["f_0V_Hz"]

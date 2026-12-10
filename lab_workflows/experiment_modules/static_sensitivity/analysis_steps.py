@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from lab_workflows.plotting import new_figure, plot_style_context, save_figure
+from lab_workflows.plotting import new_figure, plot_style_context, save_figure_chart
 from sensitivity_analysis import compute_sensitivity, fit_dispersive, write_run_record
 from sensitivity_analysis.fitting import _dispersive, DispersionFitResult
 from dataclasses import asdict, fields
@@ -246,7 +246,8 @@ def sensitivity_and_plots(run_dir, config, z_v_to_nt):
         visible = (freq >= 0.5) & (freq <= max(fit_result.f_larmor_Hz * 2, 1000))
         curves = np.concatenate([np.asarray(item.sens_corrected)[visible] for item in sensitivity] + [best.sens_raw[visible]])
         axis_sensitivity.set_ylim(0.8 * float(np.nanmin(curves)), 20 * best.sens_flat); axis_sensitivity.grid(True, alpha=0.3, which="both"); axis_sensitivity.legend(fontsize=8)
-        save_figure(figure, results / "full_analysiswithoutpump.png")
+        save_figure_chart(figure, results / "full_analysiswithoutpump.png",
+                          title="Static sensitivity: DC dispersion scan and sensitivity spectrum")
     timestamp = str(config.get("timestamp", run_dir.name)); run_tag = str(config.get("run_tag", "sens"))
     params = {"Pump_laser_power": _value(values, "pump_laser_power", 0.0), "Probe_laser_power": _value(values, "probe_laser_power", 0.0), "X_magnetic_field": _value(values, "x_magnetic_field", 0.0), "Y_magnetic_field": _value(values, "y_magnetic_field", 0.0), "main_magnetic_field": _value(values, "main_magnetic_field", 0.0), "temperature": _value(values, "temperature", 0.0), "PUMP_MOD_DUTY": _value(values, "pump_mod_duty", 0.0), "PUMP_MOD_AMPLITUDE": _value(values, "pump_mod_amplitude", 0.0), "GS200_current_range_A": float(range_set[best_index]), "GS200_current_range_actual_A": float(range_actual[best_index])}
     write_run_record(run_dir, params, fit_result, best, summary_path=results / "run_summary.csv", timestamp=timestamp, run_tag=run_tag, n_avg=n_avg, freq_resolution_Hz=float(freq[1] - freq[0]))
