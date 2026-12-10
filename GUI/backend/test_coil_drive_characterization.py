@@ -115,7 +115,9 @@ def test_session_steps_analysis_history_and_finish(client):
     assert runs["total"] == 1
     summary = client.get(f"{BASE}/runs/{run_id}/summary").json()
     assert summary["parameters"]["PULSE_WIDTHS_US"] == [5.0, 20.0, 100.0]
-    assert "results/coil_drive.png" in summary["artifacts"]
+    # 分析图已拆成脉冲/正弦/传递函数单图；未跑 A04 时只有脉冲图成对导出。
+    assert {"results/coil_drive_pulse.png", "results/coil_drive_pulse.pdf"} <= set(summary["artifacts"])
+    assert "results/coil_drive.png" not in summary["artifacts"]
     assert client.get(BASE + "/runs/..%2Fescape/summary").status_code == 404
 
 

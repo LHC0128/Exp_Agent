@@ -100,7 +100,7 @@ class SetupsAPITests(unittest.TestCase):
             "objects": [], "current": {"links": [], "settings": []}, "targets": {},
         })
         self.assertEqual(saved_wiring.status_code, 200, saved_wiring.text)
-        self.assertEqual(saved_wiring.json()["schema_version"], 3)
+        self.assertEqual(saved_wiring.json()["schema_version"], 4)
 
     def test_patch_renames_archives_and_restores_setup(self):
         registry, setup_id = self.create_setup()

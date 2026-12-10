@@ -7,6 +7,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from lab_workflows.staged_workflow import serve_session
+from lab_workflows.steps import DeviceSession
+
 from .workflow_sessions import WorkflowSessionService, XYFlow, create_router
 from pydantic import ValidationError
 
@@ -26,7 +29,8 @@ def test_explicit_roles_survive_real_workflow_api(name, tmp_path):
     assert registered.data_type == service.adapter.data_type
     assert registered.execution_mode == "typed_workflow"
     session = import_module(service.session_module)
-    assert callable(session.main)
+    # 会话子进程统一以 `python -m <模块>` 启动：或显式 main()，或在 __main__ 保护里直接 serve_session。
+    assert callable(getattr(session, "main", None)) or session.serve_session is serve_session
     assert callable(session.Workflow.execute)
     assert callable(session.Workflow.finish)
     if service.analysis_workflow is not None:
@@ -56,8 +60,11 @@ def test_model_editors_and_parameter_impacts_match_existing_invalidation(name, t
     definition = service.stages.definition()
     editors = {key for stages in (definition["acquisition"], definition["analysis"])
         for stage in stages for key in stage["display_parameters"]}
+    claimed = {key for stages in (definition["acquisition"], definition["analysis"])
+        for stage in stages for key in stage["parameters"]}
     visible = {key for key, item in model.items() if item.metadata.get("visible", True)}
-    assert visible <= editors
+    # 为读旧配置保留的可见兼容键不参与工作流编辑；工作流自有的可见参数必须在某个阶段的编辑器里。
+    assert visible & claimed <= editors
     assert editors <= model.keys()
     for column, stages in (("acquisition", service.stages.ACQUISITION), ("analysis", service.stages.ANALYSIS)):
         impacts = definition["parameter_impacts"][column]
@@ -87,6 +94,8 @@ def test_real_parameter_application_merges_impacts_without_execution(name, tmp_p
     ctx.params_type = service.adapter.params_type
     ctx.params = ctx.params_type()
     ctx.root, ctx.devices, ctx.current_step, ctx.revision = tmp_path, {}, None, 0
+    # 绕过 __init__ 隔离预检；补齐 __init__ 中 validate_update 会读取的会话状态。
+    ctx.device_session, ctx.active, ctx.closed = DeviceSession(), False, False
     ctx.recheck = ctx._check_configuration = lambda: None
     notices = []
     ctx.publish = lambda *args: notices.append(args)

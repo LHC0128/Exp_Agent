@@ -124,7 +124,7 @@
       "name": "Z_TAIL_COMP_ENABLED",
       "label": "Z 拖尾补偿",
       "type": "boolean",
-      "default": false,
+      "default": true,
       "unit": "",
       "group": "basic",
       "minimum": null,
