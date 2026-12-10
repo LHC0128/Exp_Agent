@@ -100,6 +100,14 @@ const label = (key: string) => {
   return field.label + (field.unit ? ` (${field.unit})` : "");
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由提供两列流程、顶部操作、原图和缺前置拒绝", async () => {
   page();
   const node = await editor("A08");
@@ -176,15 +184,14 @@ it("两个历史目录与下一次实验的分析草稿隔离，默认保存不�
   page();
   const b = await editor("B02");
   fireEvent.change(b.getByLabelText(label("LOW_FREQ_SKIP_HZ")), { target: { value: "5" } });
-  const choose = screen.getByLabelText("分析操作对象");
-  fireEvent.change(choose, { target: { value: histories[0].run_id } });
+  await chooseAnalysisTarget(histories[0].run_id);
   await waitFor(() => expect(screen.getByLabelText(label("LOW_FREQ_SKIP_HZ"))).toHaveValue(8));
   fireEvent.change(screen.getByLabelText(label("LOW_FREQ_SKIP_HZ")), { target: { value: "11" } });
-  fireEvent.change(choose, { target: { value: histories[1].run_id } });
+  await chooseAnalysisTarget(histories[1].run_id);
   await waitFor(() => expect(screen.getByLabelText(label("LOW_FREQ_SKIP_HZ"))).toHaveValue(9));
-  fireEvent.change(choose, { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText(label("LOW_FREQ_SKIP_HZ"))).toHaveValue(5));
-  fireEvent.change(choose, { target: { value: histories[0].run_id } });
+  await chooseAnalysisTarget(histories[0].run_id);
   await waitFor(() => expect(screen.getByLabelText(label("LOW_FREQ_SKIP_HZ"))).toHaveValue(11));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");

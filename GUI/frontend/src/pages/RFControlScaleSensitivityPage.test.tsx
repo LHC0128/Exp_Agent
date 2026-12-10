@@ -158,6 +158,7 @@ it("分析候选独立于历史分页，保留前500条中的已完成运行", a
   });
   await show();
   const choices = () => within(screen.getByLabelText("分析操作对象")).getAllByRole("option").map(option => (option as HTMLOptionElement).value);
+  fireEvent.focus(screen.getByLabelText("分析操作对象"));
   await waitFor(() => expect(choices()).toContain("saved-58"));
   expect(choices()).toContain("saved-0");
   expect(choices()).not.toContain("saved-59");

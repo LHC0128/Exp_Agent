@@ -74,6 +74,14 @@ const node = async (id: string) => {
 };
 const label = (id: string) => `${id} ${flow.acquisition.find(s => s.id === id)!.title}`;
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由提供 6/2 节点，缺前置拒绝，扫频与脉冲可单独执行后安全结束", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -135,7 +143,7 @@ it("历史填回不保存不启动，预检失败阻止完整运行", async () =
 it("历史目录的面积容差覆盖值独立于下一次实验参数", async () => {
   page(); const next = await node("B02");
   fireEvent.change(next.getByLabelText("脉冲面积/平台容差"), { target: { value: "0.03" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   const field = () => within(screen.getByRole("region", { name: `B02 ${flow.analysis[1].title} 参数`, hidden: true }))
     .getByLabelText("脉冲面积/平台容差");
   await waitFor(() => expect(field()).toHaveValue(0.05));

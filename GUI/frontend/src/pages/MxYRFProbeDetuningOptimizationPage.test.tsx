@@ -85,6 +85,14 @@ const node = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由加载本实验清单和原图，缺前置拒绝，选择执行与结束保留依赖语义", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -175,15 +183,15 @@ it("两个历史目录与下一次分析草稿相互隔离，保存默认值不�
   page();
   const next = await node("B02");
   fireEvent.change(next.getByLabelText("平坦段搜索最低频率 (Hz)"), { target: { value: "5" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("平坦段搜索最低频率 (Hz)")).toHaveValue(8));
   fireEvent.change(screen.getByLabelText("平坦段搜索最低频率 (Hz)"), { target: { value: "11" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(screen.getByLabelText("平坦段搜索最低频率 (Hz)")).toHaveValue(9));
   fireEvent.change(screen.getByLabelText("平坦段搜索最低频率 (Hz)"), { target: { value: "12" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("平坦段搜索最低频率 (Hz)")).toHaveValue(5));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(screen.getByLabelText("平坦段搜索最低频率 (Hz)")).toHaveValue(11));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");

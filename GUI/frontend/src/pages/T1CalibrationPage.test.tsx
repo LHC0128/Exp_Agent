@@ -78,6 +78,14 @@ const node = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由运行历史、8/3节点、依赖拒绝不补选、显式执行及 X 场关闭结束", async () => {
   page(); await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
   expect(screen.getByRole("tab", { name: "运行" })).toHaveAttribute("aria-selected", "true");
@@ -147,11 +155,11 @@ it("历史目录独立分析草稿、跨目录恢复、保存只写下一次参�
   page(); const next = await node("B02");
   const bound = () => within(screen.getByRole("region", { name: `B02 ${flow.analysis[1].title} 参数`, hidden: true })).getByLabelText("T1 拟合上限 (s)");
   fireEvent.change(next.getByLabelText("T1 拟合上限 (s)"), { target: { value: ".45" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } }); await waitFor(() => expect(bound()).toHaveValue(.3));
+  await chooseAnalysisTarget(old.run_id); await waitFor(() => expect(bound()).toHaveValue(.3));
   fireEvent.change(bound(), { target: { value: ".32" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } }); await waitFor(() => expect(bound()).toHaveValue(.4));
+  await chooseAnalysisTarget(other.run_id); await waitFor(() => expect(bound()).toHaveValue(.4));
   fireEvent.change(bound(), { target: { value: ".42" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } }); await waitFor(() => expect(bound()).toHaveValue(.32));
+  await chooseAnalysisTarget(old.run_id); await waitFor(() => expect(bound()).toHaveValue(.32));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");
   const saved = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;
   expect(JSON.parse(String(saved[1]?.body)).parameters.T1_MAX_S).toBe(.45);
