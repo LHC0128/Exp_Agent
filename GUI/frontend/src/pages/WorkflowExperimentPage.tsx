@@ -20,7 +20,7 @@ import type { components } from "../types/openapi";
 import { historyParameterValues, sameParameterLayout } from "./experimentHelpers";
 import "./zawClosedLoop.css";
 
-export type WorkflowRunItem = components["schemas"]["WorkflowRunItem"];
+export type WorkflowRunItem = components["schemas"]["WorkflowRunListEntry"];
 export type WorkflowRunSummary = Omit<components["schemas"]["WorkflowRunSummary"], "parameters" | "charts"> & {
   parameters: ParameterValues;
   charts?: Record<string, WorkflowChart>;

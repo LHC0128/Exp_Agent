@@ -8,7 +8,6 @@ import os
 import re
 from pathlib import Path
 from threading import Lock
-from types import SimpleNamespace
 from typing import Any, Callable, Literal
 from urllib.parse import quote
 from uuid import uuid4
@@ -31,8 +30,14 @@ class WorkflowRunItem(StrictModel):
     completion_status: str
 
 
+class WorkflowRunListEntry(WorkflowRunItem):
+    """按实验历史列表条目：结果文件顶层文件名，供前端判定可叠加与待分析。"""
+
+    artifacts: list[str] = Field(default_factory=list)
+
+
 class WorkflowRuns(StrictModel):
-    runs: list[WorkflowRunItem]
+    runs: list[WorkflowRunListEntry]
     total: int
 
 
@@ -131,12 +136,9 @@ def _cached_history(cache_key):
         return _HISTORY_CACHE.get(cache_key)
 
 
-def _history_index_path(root: Path, base: Path, namespace: str = "") -> Path:
-    """索引文件名包含缓存命名空间：同一数据目录可按实验并存多套限制不同的快照。"""
-    key = os.path.normcase(str(base))
-    if namespace:
-        key += "\0" + namespace
-    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
+def _history_index_path(root: Path, base: Path) -> Path:
+    """按数据目录命名索引文件；同一目录的运行摘要只有一套。"""
+    digest = hashlib.sha1(os.path.normcase(str(base)).encode("utf-8")).hexdigest()[:16]
     return root / _HISTORY_INDEX_DIRECTORY / f"{digest}.json"
 
 
@@ -177,13 +179,6 @@ def _write_history_index(path: Path, base: Path, items) -> None:
             temporary.unlink()
         except OSError:
             pass
-
-
-def _run_modified_at(run_path: Path) -> float:
-    try:
-        return run_path.stat().st_mtime
-    except OSError:
-        return 0.0
 
 
 def _artifact_names(run_path: Path) -> list[str]:
@@ -232,30 +227,11 @@ class RunHistoryRules:
         return cls(identity.format_block_reason, identity.analysis_block_reason,
                    _history_config_reader(config_reader))
 
-    @classmethod
-    def from_new_run_format(cls, identity) -> "RunHistoryRules":
-        """新格式实验按 is_new_run 列入，旧格式仍可查看诊断但不进入列表。"""
-        def list_reason(config):
-            return "" if identity.is_new_run(config) else "不是当前格式的新运行"
-        return cls(list_reason, identity.analysis_block_reason, _history_config_reader())
 
-    @classmethod
-    def from_analysis(cls, analysis_reason) -> "RunHistoryRules":
-        """原始格式不设限、只用独立分析器自身判据的实验。"""
-        return cls(lambda _config: "", analysis_reason, _history_config_reader())
-
-    @classmethod
-    def unconstrained(cls) -> "RunHistoryRules":
-        return cls(lambda _config: "", lambda _config: "", _history_config_reader())
-
-
-def _history_page(items, limit, offset, *, base: Path | None = None, by_modified: bool = False,
+def _history_page(items, limit, offset, *, base: Path | None = None,
                   decorate: Callable[[Path, dict[str, Any]], dict[str, Any]] | None = None):
     valid = [item for _, _, item in items.values() if item is not None]
-    if by_modified and base is not None:
-        valid.sort(key=lambda item: _run_modified_at(base / item["run_id"]), reverse=True)
-    else:
-        valid.sort(key=lambda item: item["run_id"], reverse=True)
+    valid.sort(key=lambda item: item["run_id"], reverse=True)
     page = valid[offset:offset + limit]
     if decorate is not None and base is not None:
         page = [decorate(base / item["run_id"], item) for item in page]
@@ -357,60 +333,30 @@ def _reconcile_history_items(service, base: Path, config_reader, previous, finge
     return items
 
 
-class DefinitionHistoryService:
-    """把实验定义适配成 list_runs 需要的只读来源；不启动会话、不持有任务。
-
-    资格规则全部来自 RunHistoryRules，与按实验历史共用同一判定入口。
-    """
-
-    def __init__(self, root, definition, rules: RunHistoryRules):
-        self._root = Path(root)
-        self.definition = definition
-        self.rules = rules
-        self.adapter = SimpleNamespace(id=definition.id, data_type=definition.data_type)
-
-    def root(self) -> Path:
-        return self._root
-
-    def run_directory(self, run_id: str, *, allow_running: bool = False) -> Path:
-        base = history_list_base() or (data_root(self._root) / self.adapter.data_type).resolve()
-        path = (base / str(run_id)).resolve()
-        if path.parent != base or not path.is_dir():
-            raise HTTPException(404, "运行目录不存在")
-        config = self.rules.config_reader(path / "experiment_config.yaml")
-        if config.get("experiment_id") not in (None, self.adapter.id):
-            raise HTTPException(422, "运行目录与实验不匹配")
-        if reason := self.rules.block_reason(config, allow_running=allow_running):
-            raise HTTPException(422, reason)
-        return path
-
-
 def list_runs(service, limit: int, offset: int, *, config_reader=read_config, refresh: bool = False,
-              namespace: str = "", by_modified: bool = False,
               decorate: Callable[[Path, dict[str, Any]], dict[str, Any]] | None = None):
     """运行列表：目录指纹是唯一有效性依据，未变化的运行一律复用摘要。
 
     内存快照与 tmp/history-index 落盘索引都按 (目录名, 配置 mtime, 配置大小) 校验，
     因此同一份未变化的运行只解析一次；进程重启后从索引直接装配列表，
     refresh 只跳过内存快照，仍复用落盘索引里未变化的条目。
-    namespace 区分同一数据目录上限制不同的快照；by_modified/decorate 供通用运行列表
-    在分页后补充修改时间排序与产物、分析资格，按实验历史保持原有顺序与响应。
+    decorate 在分页后补充列表专属字段，按实验历史保持既有顺序与响应。
     """
     root = Path(service.root())
     base = (data_root(root) / service.adapter.data_type).resolve()
-    cache_key = (base, id(config_reader), namespace)
+    cache_key = (base, id(config_reader))
     fingerprint = _history_fingerprint(base)
     entry = _cached_history(cache_key)
     if not refresh and entry is not None and entry.fingerprint == fingerprint:
-        return _history_page(entry.items, limit, offset, base=base, by_modified=by_modified, decorate=decorate)
+        return _history_page(entry.items, limit, offset, base=base, decorate=decorate)
 
     # 同一实验的并发未命中只更新一次；新增或变化的目录单独重读，未变化目录复用摘要。
     with _history_lock(base):
         fingerprint = _history_fingerprint(base)
         entry = _cached_history(cache_key)
         if not refresh and entry is not None and entry.fingerprint == fingerprint:
-            return _history_page(entry.items, limit, offset, base=base, by_modified=by_modified, decorate=decorate)
-        index_path = _history_index_path(root, base, namespace)
+            return _history_page(entry.items, limit, offset, base=base, decorate=decorate)
+        index_path = _history_index_path(root, base)
         previous = _read_history_index(index_path, base)
         base_token = _LIST_BASE.set(base)
         try:
@@ -424,44 +370,18 @@ def list_runs(service, limit: int, offset: int, *, config_reader=read_config, re
             _HISTORY_CACHE[cache_key] = _HistoryCacheEntry(fingerprint, items)
             _HISTORY_INDEX_FILES.add(index_path)
         _write_history_index(index_path, base, items)
-    return _history_page(items, limit, offset, base=base, by_modified=by_modified, decorate=decorate)
+    return _history_page(items, limit, offset, base=base, decorate=decorate)
 
 
-def list_definition_runs(root, definition, rules: RunHistoryRules | None, limit: int, offset: int, *,
-                         refresh: bool = False):
-    """通用运行列表：与按实验历史共用 list_runs 缓存与资格判定。
+def add_artifacts(path: Path, item: dict[str, Any]) -> dict[str, Any]:
+    """按实验历史列表补充运行目录 results/ 顶层文件名；不改分页与其他字段。"""
+    return {**item, "artifacts": _artifact_names(path)}
 
-    只对当前页补充结果文件、分析资格与修改时间；按修改时间倒序分页保持通用历史约定。
-    """
-    page_size = max(1, min(limit, 200))
-    page_start = max(0, offset)
-    if definition is None:
-        return {"total": 0, "offset": page_start, "limit": page_size, "runs": []}
-    rules = rules or RunHistoryRules.unconstrained()
-    service = DefinitionHistoryService(root, definition, rules)
 
-    def decorate(path: Path, item: dict[str, Any]) -> dict[str, Any]:
-        can_analyze = definition.analysis_runner is not None
-        if can_analyze:
-            try:
-                config = rules.config_reader(path / "experiment_config.yaml")
-            except HTTPException:
-                can_analyze = False
-            else:
-                can_analyze = not rules.analysis_reason(config)
-        return {
-            "id": item["run_id"],
-            "experiment_id": definition.id,
-            "experiment_title": definition.title,
-            "path": str(path),
-            "artifacts": _artifact_names(path),
-            "can_analyze": can_analyze,
-            "modified_at": _run_modified_at(path),
-        }
-
-    page = list_runs(service, page_size, page_start, config_reader=rules.config_reader, refresh=refresh,
-                     namespace=f"api-runs:{definition.id}", by_modified=True, decorate=decorate)
-    return {"total": page["total"], "offset": page_start, "limit": page_size, "runs": page["runs"]}
+def list_history_runs(service, limit: int, offset: int, *, config_reader=read_config, refresh: bool = False):
+    """按实验历史列表：统一补充产物文件名，供前端判定可叠加与待分析。"""
+    return list_runs(service, limit, offset, config_reader=config_reader, refresh=refresh,
+                     decorate=add_artifacts)
 
 
 def _chart_results_directory(run_path: Path) -> Path | None:
@@ -612,7 +532,7 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
 
     @router.get("/runs", response_model=WorkflowRuns)
     def runs(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-        return list_runs(service, limit, offset, refresh=history_refresh_requested(request))
+        return list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
 
     @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
     def summary(run_id: str):

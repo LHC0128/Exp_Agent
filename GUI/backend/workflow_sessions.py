@@ -15,7 +15,8 @@ from lab_workflows.setups import bound_setup
 from .file_responses import artifact_response
 from .schemas import StrictModel
 from .workflow_history import (
-    WorkflowRuns, WorkflowRunSummary, history_list_base, history_refresh_requested, list_runs, read_config, run_summary,
+    WorkflowRuns, WorkflowRunSummary, history_list_base, history_refresh_requested, list_history_runs, read_config,
+    run_summary,
 )
 from lab_workflows.common import data_root
 
@@ -364,7 +365,7 @@ def create_router(service, *, include_history=False):
     if include_history:
         @router.get("/runs", response_model=WorkflowRuns)
         def runs(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-            return list_runs(service, limit, offset, refresh=history_refresh_requested(request))
+            return list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
 
         @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
         def summary(run_id: str):

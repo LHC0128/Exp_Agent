@@ -150,9 +150,7 @@ from .jobs import (
 )
 from .server_runtime import await_shutdown
 from .file_responses import artifact_response
-from .workflow_history import (
-    RunHistoryRules, WorkflowChart, chart_export_file, list_definition_runs, load_run_charts,
-)
+from .workflow_history import WorkflowChart, chart_export_file, load_run_charts
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
 from .noise_spectrum_xy import XYSessionService, create_router as xy_router
 from .updates import UpdatesService, create_router as updates_router
@@ -245,26 +243,6 @@ from .schemas import (
     ZArbitrarySourceItem,
     ZArbitraryStatus,
 )
-
-
-# 运行历史资格规则：通用 GET /api/runs 与按实验历史共用同一判定，组装只在这里发生。
-HISTORY_RULES: dict[str, RunHistoryRules] = {}
-for _identity in WORKFLOW_RUN_FORMATS.values():
-    HISTORY_RULES[_identity.EXPERIMENT_ID] = RunHistoryRules.from_run_format(
-        _identity, getattr(_identity, "read_config", None))
-for _identity in RF_RUN_FORMATS.values():
-    HISTORY_RULES[_identity.EXPERIMENT_ID] = RunHistoryRules.from_new_run_format(_identity)
-HISTORY_RULES[STATIC_SENSITIVITY_ID] = RunHistoryRules.from_analysis(static_analysis_block_reason)
-HISTORY_RULES[xy_format.EXPERIMENT_ID] = RunHistoryRules.from_analysis(xy_format.analysis_block_reason)
-HISTORY_RULES[NOISE_SPECTRUM_XY_KNOWN_NOISE_ID] = RunHistoryRules.from_analysis(
-    known_noise_analysis_block_reason)
-
-
-def _history_rules(definition):
-    """实验声明了 run_format 时以注册表为准，其余旧路由实验用上表覆盖。"""
-    if definition.run_history is not None:
-        return RunHistoryRules.from_run_format(definition.run_history.run_format)
-    return HISTORY_RULES.get(definition.id)
 
 
 from contextlib import asynccontextmanager
@@ -1457,14 +1435,6 @@ def _is_existing_file(path: Path) -> bool:
         return path.is_file()
     except OSError:
         return False
-
-
-@app.get("/api/runs")
-def runs(experiment_id: str, limit: int = 50, offset: int = 0):
-    # 只按实验过滤查询：跨全部实验扫描要逐个解析上万份配置，不应作为在线接口提供。
-    definition = next((item for item in list_experiments() if item.id == experiment_id), None)
-    return list_definition_runs(ROOT, definition, _history_rules(definition) if definition else None,
-                                limit, offset)
 
 
 def _run_dir(experiment_id: str, run_id: str) -> Path:

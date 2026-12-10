@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ExperimentViewTabs, type ExperimentView } from "../components/ExperimentViewTabs";
 import { ChartNoAxesCombined, Eye, EyeOff, Play, RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
 import { api } from "../api";
@@ -14,8 +14,8 @@ import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPa
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
 import { ArtifactLinks, ResultFigure, RunResultHeader } from "../components/workflow/RunResult";
 import { useRunHistory } from "../components/workflow/RunHistory";
-import type { Job, ParameterValues, RunSummary, RunsResponse } from "../types/api";
-import type { WorkflowRunSummary } from "./WorkflowExperimentPage";
+import type { Job, ParameterValues } from "../types/api";
+import type { WorkflowRunItem, WorkflowRunSummary } from "./WorkflowExperimentPage";
 import { historyParameterValues, jobTerminal, sameParameterLayout } from "./experimentHelpers";
 import "./zawClosedLoop.css";
 import "./scopeCapture.css";
@@ -69,15 +69,16 @@ export function ScopeCapturePage() {
   const parametersBusy = jobActive && (!sessionActive || session?.status !== "waiting" || Boolean(session?.pending_request));
   useParameterGuard(fields, values, layout, savedLayout, sessionActive ? session?.parameters as ParameterValues : undefined);
   useExperimentTask({ ready: fields.length > 0, setTab, setJob, setAnalysisJob });
-  // 流程图的历史候选与最近一次结果由共享 hook 读取；自定义历史列表（通用运行记录）另走 /api/runs。
-  const workflowHistory = useRunHistory<{ run_id: string; completion_status: string }, WorkflowRunSummary>({
-    experimentId: ID, reloadKeys: [workflowRefresh, job?.status, analysisJob?.status], setError });
-  const workflowRuns = workflowHistory.list.runs;
-  const latest = workflowHistory.latest;
+  // 流程图候选、最近一次与历史 Tab 叠加共用按实验历史；产物字段由同一接口返回。
+  const [historyPageSize, setHistoryPageSize] = useState(50);
+  const historyState = useRunHistory<WorkflowRunItem, WorkflowRunSummary>({
+    experimentId: ID, pageSize: historyPageSize,
+    reloadKeys: [workflowRefresh, job?.status, analysisJob?.status], setError });
+  const runs = historyState.list.runs;
+  const total = historyState.list.total;
+  const latest = historyState.latest;
 
-  // 历史 Tab：通用运行记录 + 多曲线叠加比较（时域/频域、超量程诊断）。
-  const [history, setHistory] = useState<RunSummary[]>([]);
-  const [total, setTotal] = useState(0);
+  // 历史 Tab：历史运行记录 + 多曲线叠加比较（时域/频域、超量程诊断）。
   const [selected, setSelected] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   const [records, setRecords] = useState<Record<string, RecordData>>({});
@@ -93,7 +94,6 @@ export function ScopeCapturePage() {
   const [spectrumYAxisLog, setSpectrumYAxisLog] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reset, setReset] = useState(0);
-  const alive = useRef(true);
 
   useEffect(() => { try { localStorage.setItem(colorKey, JSON.stringify(colors)); } catch { /* 浏览器禁用存储时保留本次会话颜色。 */ } }, [colors]);
 
@@ -104,23 +104,10 @@ export function ScopeCapturePage() {
     }
   }, [analysisJob?.id, analysisJob?.status]);
 
-  const refresh = useCallback(async (offset = 0) => {
-    const result = await api<RunsResponse>("/api/runs?experiment_id=scope-capture&limit=50&offset=" + offset);
-    if (!alive.current) return;
-    setHistory(old => offset ? [...old, ...result.runs.filter(r => !old.some(o => o.id === r.id))] : result.runs);
-    setTotal(result.total);
-  }, []);
-
-  useEffect(() => {
-    alive.current = true;
-    refresh().catch(reason => setError(String(reason)));
-    return () => { alive.current = false; };
-  }, [refresh, job?.status, analysisJob?.status]);
-
   useEffect(() => {
     let disposed = false;
     if (job?.kind?.startsWith("analysis:") && ["queued", "running"].includes(job.status)) return;
-    const missing = selected.filter(id => !records[id] && history.find(h => h.id === id)?.artifacts.includes("display.json"));
+    const missing = selected.filter(id => !records[id] && runs.find(run => run.run_id === id)?.artifacts?.includes("display.json"));
     if (!missing.length) { setLoading(false); return; }
     setLoading(true);
     void Promise.all(missing.map(async id => {
@@ -131,7 +118,7 @@ export function ScopeCapturePage() {
       .catch(reason => { if (!disposed) setError("历史数据加载失败：" + String(reason)); })
       .finally(() => { if (!disposed) setLoading(false); });
     return () => { disposed = true; };
-  }, [selected, records, history, job?.kind, job?.status]);
+  }, [selected, records, runs, job?.kind, job?.status]);
 
 
   const switchMode = (mode: string) => {
@@ -152,7 +139,7 @@ export function ScopeCapturePage() {
         setColors(old => { const next = { ...old }; delete next[id]; return next; });
       }
     } catch (reason) { setError(String(reason)); }
-    finally { await refresh().catch(reason => setError(String(reason))); setWorkflowRefresh(value => value + 1); setStarting(false); }
+    finally { setWorkflowRefresh(value => value + 1); setStarting(false); }
   };
 
   const reanalyze = async () => {
@@ -202,7 +189,7 @@ export function ScopeCapturePage() {
         setNotice={setNotice} parametersDisabled={parametersBusy || starting || saving} values={values} setValues={setValues}
         session={session} setSession={setSession} job={job} setJob={setJob}
         analysisJob={analysisJob} setAnalysisJob={setAnalysisJob} hardwareBusy={hardwareBusy}
-        runs={workflowRuns} setError={setError} onRefresh={setWorkflowRefresh}
+        runs={runs} setError={setError} onRefresh={setWorkflowRefresh}
         experimentId={ID}>
         <RunControls controls={controls} canEdit={!parametersBusy && fields.length > 0}
           canStart={!jobActive && !hardwareBusy && !analysisActive && fields.length > 0}
@@ -248,21 +235,21 @@ export function ScopeCapturePage() {
           </section>
           <div className="scope-controls">
             <section className="scope-history"><div className="scope-section-head"><h2>历史 <small>{total}</small></h2><div>
-              <button className="scope-icon" title="刷新历史" aria-label="刷新历史" disabled={starting} onClick={() => void refresh().catch(reason => setError(String(reason)))}><RefreshCw size={16} /></button>
+              <button className="scope-icon" title="刷新历史" aria-label="刷新历史" disabled={starting} onClick={historyState.reload}><RefreshCw size={16} /></button>
               <button className="scope-icon" title="重新分析选定数据" aria-label="重新分析选定数据" disabled={selected.length !== 1 || starting || jobActive || analysisActive} onClick={() => void reanalyze()}><ChartNoAxesCombined size={16} /></button>
               <button className="scope-icon danger" title="删除选定历史数据" aria-label="删除选定历史数据" disabled={!selected.length || starting} onClick={() => void remove()}><Trash2 size={16} /></button></div></div>
-              <div className="scope-history-list">{history.map(item => <div className="scope-history-row" key={item.id}>
-                <input type="checkbox" aria-label={"选择 " + item.id} checked={selected.includes(item.id)} disabled={starting}
-                  onChange={e => { setError(""); setSelected(old => e.target.checked ? [...old, item.id] : old.filter(id => id !== item.id)); }} />
-                <div className="scope-history-name" title={item.id}>{item.id}<small>{item.artifacts.includes("display.json") ? "C" + (records[item.id]?.display.channel || "·") : "待分析"}</small></div>
-                <input type="color" aria-label={"颜色 " + item.id} value={colorFor(item.id)} onChange={e => setColors(old => ({ ...old, [item.id]: e.target.value }))} />
-                <button className="scope-icon" title={hidden.includes(item.id) ? "显示" : "隐藏"} aria-label={(hidden.includes(item.id) ? "显示 " : "隐藏 ") + item.id}
-                  disabled={!selected.includes(item.id)} onClick={() => setHidden(old => old.includes(item.id) ? old.filter(id => id !== item.id) : [...old, item.id])}>
-                  {hidden.includes(item.id) ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+              <div className="scope-history-list">{runs.map(item => <div className="scope-history-row" key={item.run_id}>
+                <input type="checkbox" aria-label={"选择 " + item.run_id} checked={selected.includes(item.run_id)} disabled={starting}
+                  onChange={e => { setError(""); setSelected(old => e.target.checked ? [...old, item.run_id] : old.filter(id => id !== item.run_id)); }} />
+                <div className="scope-history-name" title={item.run_id}>{item.run_id}<small>{item.artifacts?.includes("display.json") ? "C" + (records[item.run_id]?.display.channel || "·") : "待分析"}</small></div>
+                <input type="color" aria-label={"颜色 " + item.run_id} value={colorFor(item.run_id)} onChange={e => setColors(old => ({ ...old, [item.run_id]: e.target.value }))} />
+                <button className="scope-icon" title={hidden.includes(item.run_id) ? "显示" : "隐藏"} aria-label={(hidden.includes(item.run_id) ? "显示 " : "隐藏 ") + item.run_id}
+                  disabled={!selected.includes(item.run_id)} onClick={() => setHidden(old => old.includes(item.run_id) ? old.filter(id => id !== item.run_id) : [...old, item.run_id])}>
+                  {hidden.includes(item.run_id) ? <EyeOff size={16} /> : <Eye size={16} />}</button>
               </div>)}</div>
-              {!history.length && <p className="scope-muted">暂无历史数据</p>}
-              {history.length < total && <button className="secondary compact" disabled={starting}
-                onClick={() => void refresh(history.length).catch(reason => setError(String(reason)))}>加载更多</button>}
+              {!runs.length && <p className="scope-muted">暂无历史数据</p>}
+              {runs.length < total && historyPageSize < 500 && <button className="secondary compact" disabled={starting}
+                onClick={() => setHistoryPageSize(size => size + 50)}>加载更多</button>}
             </section>
             <section className="scope-settings">
               <h2>历史操作</h2>

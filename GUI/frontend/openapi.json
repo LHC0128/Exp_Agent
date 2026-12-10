@@ -22782,70 +22782,6 @@
         }
       }
     },
-    "/api/runs": {
-      "get": {
-        "summary": "Runs",
-        "operationId": "runs_api_runs_get",
-        "parameters": [
-          {
-            "name": "experiment_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Experiment Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/runs/{experiment_id}/{run_id}/wiring": {
       "get": {
         "summary": "Run Wiring",
@@ -23133,6 +23069,65 @@
         }
       }
     },
+    "/api/experiments/mx-y-optimal-control-rf-frequency-response/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Mx Y Optimal Control Frequency Chart Export",
+        "operationId": "mx_y_optimal_control_frequency_chart_export_api_experiments_mx_y_optimal_control_rf_frequency_response_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/static-sensitivity/runs": {
       "get": {
         "summary": "Static Sensitivity Runs",
@@ -23220,6 +23215,65 @@
         }
       }
     },
+    "/api/experiments/static-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Static Sensitivity Chart Export",
+        "operationId": "static_sensitivity_chart_export_api_experiments_static_sensitivity_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/noise-spectrum-xy/runs": {
       "get": {
         "summary": "Noise Spectrum Xy Runs",
@@ -23243,6 +23297,65 @@
               "type": "integer",
               "default": 0,
               "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/noise-spectrum-xy/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Noise Spectrum Xy Chart Export",
+        "operationId": "noise_spectrum_xy_chart_export_api_experiments_noise_spectrum_xy_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
             }
           }
         ],
@@ -23475,6 +23588,124 @@
         }
       }
     },
+    "/api/experiments/noise-spectrum-xy-known-noise/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Noise Spectrum Xy Known Noise Chart Export",
+        "operationId": "noise_spectrum_xy_known_noise_chart_export_api_experiments_noise_spectrum_xy_known_noise_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/noise-spectrum-xy-uncontrolled-probe-am/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Noise Spectrum Xy Probe Am Chart Export",
+        "operationId": "noise_spectrum_xy_probe_am_chart_export_api_experiments_noise_spectrum_xy_uncontrolled_probe_am_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/bell-bloom-z-field-calibration/runs": {
       "get": {
         "summary": "Bell Bloom Z Runs",
@@ -23498,6 +23729,65 @@
               "type": "integer",
               "default": 0,
               "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/bell-bloom-z-field-calibration/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Bell Bloom Z Chart Export",
+        "operationId": "bell_bloom_z_chart_export_api_experiments_bell_bloom_z_field_calibration_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
             }
           }
         ],
@@ -23842,6 +24132,65 @@
         }
       }
     },
+    "/api/experiments/rf-sensitivity-aw/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Rf Direct Aw Chart Export",
+        "operationId": "rf_direct_aw_chart_export_api_experiments_rf_sensitivity_aw_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/rf-sensitivity-aw/runs/{run_id}/controls/{version}/artifacts/{name}": {
       "get": {
         "summary": "Rf Direct Aw Control Artifact",
@@ -24107,6 +24456,65 @@
                 "schema": {
                   "$ref": "#/components/schemas/RFDirectAWRunSummary"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/charts/{chart_id}/export": {
+      "get": {
+        "summary": "Rf Known Noise Chart Export",
+        "operationId": "rf_known_noise_chart_export_api_experiments_rf_sensitivity_aw_known_noise_runs__run_id__charts__chart_id__export_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "png",
+                "pdf"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -28083,6 +28491,13 @@
             },
             "type": "object",
             "title": "Artifacts"
+          },
+          "charts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkflowChart"
+            },
+            "type": "object",
+            "title": "Charts"
           }
         },
         "type": "object",
@@ -28601,6 +29016,16 @@
             },
             "type": "object",
             "title": "Artifacts"
+          },
+          "charts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Charts"
           }
         },
         "additionalProperties": false,
@@ -29401,6 +29826,13 @@
             },
             "type": "object",
             "title": "Artifacts"
+          },
+          "charts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/WorkflowChart"
+            },
+            "type": "object",
+            "title": "Charts"
           }
         },
         "type": "object",
@@ -30252,7 +30684,7 @@
         ],
         "title": "WorkflowChart"
       },
-      "WorkflowRunItem": {
+      "WorkflowRunListEntry": {
         "properties": {
           "run_id": {
             "type": "string",
@@ -30269,6 +30701,13 @@
           "completion_status": {
             "type": "string",
             "title": "Completion Status"
+          },
+          "artifacts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Artifacts"
           }
         },
         "additionalProperties": false,
@@ -30279,7 +30718,8 @@
           "run_tag",
           "completion_status"
         ],
-        "title": "WorkflowRunItem"
+        "title": "WorkflowRunListEntry",
+        "description": "按实验历史列表条目：结果文件顶层文件名，供前端判定可叠加与待分析。"
       },
       "WorkflowRunSummary": {
         "properties": {
@@ -30344,7 +30784,7 @@
         "properties": {
           "runs": {
             "items": {
-              "$ref": "#/components/schemas/WorkflowRunItem"
+              "$ref": "#/components/schemas/WorkflowRunListEntry"
             },
             "type": "array",
             "title": "Runs"

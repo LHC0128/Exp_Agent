@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
 import type { components } from "../../types/openapi";
 
-export type AnalysisRunItem = components["schemas"]["WorkflowRunItem"];
+export type AnalysisRunItem = components["schemas"]["WorkflowRunListEntry"];
 
 /**
  * 分析操作对象候选（历史运行）的按需加载。

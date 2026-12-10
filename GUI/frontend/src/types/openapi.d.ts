@@ -9257,23 +9257,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Runs */
-        get: operations["runs_api_runs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runs/{experiment_id}/{run_id}/wiring": {
         parameters: {
             query?: never;
@@ -9388,6 +9371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/mx-y-optimal-control-rf-frequency-response/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mx Y Optimal Control Frequency Chart Export */
+        get: operations["mx_y_optimal_control_frequency_chart_export_api_experiments_mx_y_optimal_control_rf_frequency_response_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/static-sensitivity/runs": {
         parameters: {
             query?: never;
@@ -9422,6 +9422,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/static-sensitivity/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Static Sensitivity Chart Export */
+        get: operations["static_sensitivity_chart_export_api_experiments_static_sensitivity_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/noise-spectrum-xy/runs": {
         parameters: {
             query?: never;
@@ -9431,6 +9448,23 @@ export interface paths {
         };
         /** Noise Spectrum Xy Runs */
         get: operations["noise_spectrum_xy_runs_api_experiments_noise_spectrum_xy_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/noise-spectrum-xy/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Noise Spectrum Xy Chart Export */
+        get: operations["noise_spectrum_xy_chart_export_api_experiments_noise_spectrum_xy_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9524,6 +9558,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/noise-spectrum-xy-known-noise/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Noise Spectrum Xy Known Noise Chart Export */
+        get: operations["noise_spectrum_xy_known_noise_chart_export_api_experiments_noise_spectrum_xy_known_noise_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/noise-spectrum-xy-uncontrolled-probe-am/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Noise Spectrum Xy Probe Am Chart Export */
+        get: operations["noise_spectrum_xy_probe_am_chart_export_api_experiments_noise_spectrum_xy_uncontrolled_probe_am_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/bell-bloom-z-field-calibration/runs": {
         parameters: {
             query?: never;
@@ -9533,6 +9601,23 @@ export interface paths {
         };
         /** Bell Bloom Z Runs */
         get: operations["bell_bloom_z_runs_api_experiments_bell_bloom_z_field_calibration_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/bell-bloom-z-field-calibration/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bell Bloom Z Chart Export */
+        get: operations["bell_bloom_z_chart_export_api_experiments_bell_bloom_z_field_calibration_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9660,6 +9745,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/rf-sensitivity-aw/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rf Direct Aw Chart Export */
+        get: operations["rf_direct_aw_chart_export_api_experiments_rf_sensitivity_aw_runs__run_id__charts__chart_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/rf-sensitivity-aw/runs/{run_id}/controls/{version}/artifacts/{name}": {
         parameters: {
             query?: never;
@@ -9754,6 +9856,23 @@ export interface paths {
         };
         /** Rf Known Noise Summary */
         get: operations["rf_known_noise_summary_api_experiments_rf_sensitivity_aw_known_noise_runs__run_id__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/charts/{chart_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rf Known Noise Chart Export */
+        get: operations["rf_known_noise_chart_export_api_experiments_rf_sensitivity_aw_known_noise_runs__run_id__charts__chart_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10951,6 +11070,10 @@ export interface components {
             artifacts?: {
                 [key: string]: string;
             };
+            /** Charts */
+            charts?: {
+                [key: string]: components["schemas"]["WorkflowChart"];
+            };
         };
         /** ParameterLayoutBody */
         ParameterLayoutBody: {
@@ -11172,6 +11295,12 @@ export interface components {
             /** Artifacts */
             artifacts: {
                 [key: string]: string;
+            };
+            /** Charts */
+            charts?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["JsonValue"];
+                };
             };
         };
         /** RFDirectAWRunsResponse */
@@ -11412,6 +11541,10 @@ export interface components {
             /** Artifacts */
             artifacts?: {
                 [key: string]: string;
+            };
+            /** Charts */
+            charts?: {
+                [key: string]: components["schemas"]["WorkflowChart"];
             };
         };
         /** TagAssignmentBody */
@@ -11727,8 +11860,11 @@ export interface components {
             /** Has Pdf */
             has_pdf: boolean;
         };
-        /** WorkflowRunItem */
-        WorkflowRunItem: {
+        /**
+         * WorkflowRunListEntry
+         * @description 按实验历史列表条目：结果文件顶层文件名，供前端判定可叠加与待分析。
+         */
+        WorkflowRunListEntry: {
             /** Run Id */
             run_id: string;
             /** Timestamp */
@@ -11737,6 +11873,8 @@ export interface components {
             run_tag: string;
             /** Completion Status */
             completion_status: string;
+            /** Artifacts */
+            artifacts?: string[];
         };
         /** WorkflowRunSummary */
         WorkflowRunSummary: {
@@ -11768,7 +11906,7 @@ export interface components {
         /** WorkflowRuns */
         WorkflowRuns: {
             /** Runs */
-            runs: components["schemas"]["WorkflowRunItem"][];
+            runs: components["schemas"]["WorkflowRunListEntry"][];
             /** Total */
             total: number;
         };
@@ -29734,39 +29872,6 @@ export interface operations {
             };
         };
     };
-    runs_api_runs_get: {
-        parameters: {
-            query?: {
-                experiment_id?: string | null;
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     run_wiring_api_runs__experiment_id___run_id__wiring_get: {
         parameters: {
             query?: never;
@@ -29962,6 +30067,40 @@ export interface operations {
             };
         };
     };
+    mx_y_optimal_control_frequency_chart_export_api_experiments_mx_y_optimal_control_rf_frequency_response_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     static_sensitivity_runs_api_experiments_static_sensitivity_runs_get: {
         parameters: {
             query?: {
@@ -30025,6 +30164,40 @@ export interface operations {
             };
         };
     };
+    static_sensitivity_chart_export_api_experiments_static_sensitivity_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     noise_spectrum_xy_runs_api_experiments_noise_spectrum_xy_runs_get: {
         parameters: {
             query?: {
@@ -30033,6 +30206,40 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    noise_spectrum_xy_chart_export_api_experiments_noise_spectrum_xy_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -30214,6 +30421,74 @@ export interface operations {
             };
         };
     };
+    noise_spectrum_xy_known_noise_chart_export_api_experiments_noise_spectrum_xy_known_noise_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    noise_spectrum_xy_probe_am_chart_export_api_experiments_noise_spectrum_xy_uncontrolled_probe_am_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     bell_bloom_z_runs_api_experiments_bell_bloom_z_field_calibration_runs_get: {
         parameters: {
             query?: {
@@ -30222,6 +30497,40 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bell_bloom_z_chart_export_api_experiments_bell_bloom_z_field_calibration_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -30474,6 +30783,40 @@ export interface operations {
             };
         };
     };
+    rf_direct_aw_chart_export_api_experiments_rf_sensitivity_aw_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rf_direct_aw_control_artifact_api_experiments_rf_sensitivity_aw_runs__run_id__controls__version__artifacts__name__get: {
         parameters: {
             query?: never;
@@ -30655,6 +30998,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RFDirectAWRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rf_known_noise_chart_export_api_experiments_rf_sensitivity_aw_known_noise_runs__run_id__charts__chart_id__export_get: {
+        parameters: {
+            query: {
+                format: "png" | "pdf";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

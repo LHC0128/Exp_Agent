@@ -10,7 +10,7 @@ from fastapi import HTTPException, Query
 from lab_workflows.common import data_root
 
 from .workflow_history import (
-    WorkflowRunSummary, WorkflowRuns, history_list_base, list_runs, read_config, run_summary,
+    WorkflowRunSummary, WorkflowRuns, history_list_base, list_history_runs, read_config, run_summary,
 )
 from .workflow_sessions import WorkflowSessionService, conflict, create_router as workflow_router
 
@@ -98,7 +98,7 @@ def history_router(service):
 
     @router.get("/runs", response_model=WorkflowRuns)
     def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-        return list_runs(service, limit, offset, config_reader=config_reader)
+        return list_history_runs(service, limit, offset, config_reader=config_reader)
 
     @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
     def summary(run_id: str):

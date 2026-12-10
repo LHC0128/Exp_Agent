@@ -560,26 +560,6 @@ export type ExperimentCatalogConfig = {
   experiment_titles: Record<string, string>;
 };
 
-export type RunSummary = {
-  id: string;
-  experiment_id: string;
-  experiment_title: string;
-  path: string;
-  artifacts: string[];
-  can_analyze: boolean;
-  modified_at: number;
-};
-
-export type RunsResponse = {
-  total: number;
-  offset: number;
-  limit: number;
-  runs: RunSummary[];
-};
-
-export type RunWiringResponse = import("./openapi").components["schemas"]["RunWiringResponse"];
-export type WiringPlan = import("./openapi").components["schemas"]["WiringPlan"];
-
 // 任意波模块契约从后端 OpenAPI 生成，避免手写字段漂移。
 export type ZArbitrarySettings = import("./openapi").components["schemas"]["ZArbitrarySettingsBody"];
 export type ZArbitraryPreview = import("./openapi").components["schemas"]["ZArbitraryPreview"];
