@@ -40,6 +40,14 @@ const openParameters = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 const renderPage = () => render(
   <MemoryRouter initialEntries={["/experiments/noise-spectrum-xy-known-noise"]}>
     <Routes><Route path="/experiments/:experimentId" element={<ExperimentPage />} /></Routes>
@@ -183,15 +191,15 @@ it("未选来源显示等待，历史目录与下一次实验分别保留分析�
   renderPage();
   const next = await openParameters("B05");
   fireEvent.change(next.getByLabelText("静磁场标定曲线"), { target: { value: "static-v3" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   expect(await screen.findByText(/谱分离已完成，待选择标定曲线后执行/)).toBeVisible();
   const first = await openParameters("B05");
   expect(first.getByLabelText("静磁场标定曲线")).toHaveValue("");
   fireEvent.change(first.getByLabelText("静磁场标定曲线"), { target: { value: "other-v3" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "other-known-run" } });
+  await chooseAnalysisTarget("other-known-run");
   const second = await openParameters("B05");
   fireEvent.change(second.getByLabelText("静磁场标定曲线"), { target: { value: "static-v3" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   const restored = await openParameters("B05");
   expect(restored.getByLabelText("静磁场标定曲线")).toHaveValue("other-v3");
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
@@ -410,16 +418,16 @@ it("下一次分析与采集同键同步，历史草稿只影响所选目录", a
   const daq = await openParameters("A12"), next = await openParameters("B02");
   fireEvent.change(next.getByLabelText("频率格间距 (Hz)"), { target: { value: "32" } });
   expect(daq.getByLabelText("频率格间距 (Hz)")).toHaveValue(32);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   const history = await openParameters("B02");
   fireEvent.change(history.getByLabelText("频率格间距 (Hz)"), { target: { value: "64" } });
   expect(daq.getByLabelText("频率格间距 (Hz)")).toHaveValue(32);
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("参数与布局已保存");
   expect(defaults.ANALYSIS_BIN_WIDTH_HZ).toBe(32);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toHaveValue(32);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toHaveValue(64);
 });
 
@@ -429,7 +437,7 @@ it("执行中禁止修改采集和下一次参数，历史分析保持独立", a
   const scan = await openParameters("A13");
   await waitFor(() => expect(scan.getByLabelText("运行标签")).toBeDisabled());
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toBeEnabled();
 });
 

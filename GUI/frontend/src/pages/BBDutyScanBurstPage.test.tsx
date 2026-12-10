@@ -81,6 +81,14 @@ const node = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由提供8/3节点，缺前置不补选，显式执行与安全结束", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -165,17 +173,17 @@ it("共享暗段参数、两个历史目录草稿与下一次参数隔离", asyn
   fireEvent.change(next.getByLabelText("暗弛豫记录/拟合时长 (s)"), { target: { value: "0.015" } });
   const prepared = await node("A06");
   expect(prepared.getByLabelText("暗弛豫记录/拟合时长 (s)")).toHaveValue(0.015);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   const field = () => {
     const region = screen.getByRole("region", { name: `B02 ${flow.analysis[1].title} 参数`, hidden: true });
     return within(region).getByLabelText("暗弛豫记录/拟合时长 (s)");
   };
   await waitFor(() => expect(field()).toHaveValue(0.003));
   fireEvent.change(field(), { target: { value: "0.002" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: other.run_id } });
+  await chooseAnalysisTarget(other.run_id);
   await waitFor(() => expect(field()).toHaveValue(0.004));
   fireEvent.change(field(), { target: { value: "0.001" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: old.run_id } });
+  await chooseAnalysisTarget(old.run_id);
   await waitFor(() => expect(field()).toHaveValue(0.002));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" })); await screen.findByText("已保存");
   const saved = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;

@@ -46,6 +46,14 @@ const openParameters = async (id: string) => {
   return within(region);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   activeSession = null;
   extraRuns = [];
@@ -168,7 +176,7 @@ it("刷新恢复会话与参数，空闲时可修改，应用后显示失效节�
 it("分阶段分析绑定历史目录，独立于等待中的硬件会话", async () => {
   activeSession = makeSession();
   renderPage();
-  fireEvent.change(await screen.findByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "全选分析步骤" }));
   const run = screen.getByRole("button", { name: "运行所选分析" });
@@ -368,26 +376,25 @@ it("新实验与各历史目录保留独立草稿，保存默认值和分析请�
   fireEvent.change(psd.getByLabelText("频率格间距 (Hz)"), { target: { value: "24" } });
   const daq = await openParameters("A11");
   expect(daq.getByLabelText("频率格间距 (Hz)")).toHaveValue(24);
-  const target = screen.getByLabelText("分析操作对象");
-  fireEvent.change(target, { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   psd = await openParameters("B02");
   expect(psd.getByLabelText("频率格间距 (Hz)")).toHaveValue(12);
   fireEvent.change(psd.getByLabelText("频率格间距 (Hz)"), { target: { value: "30" } });
   expect(daq.getByLabelText("频率格间距 (Hz)")).toHaveValue(24);
-  fireEvent.change(target, { target: { value: extraRuns[0].run_id } });
+  await chooseAnalysisTarget(extraRuns[0].run_id);
   psd = await openParameters("B02");
   expect(psd.getByLabelText("频率格间距 (Hz)")).toHaveValue(12);
   fireEvent.change(psd.getByLabelText("频率格间距 (Hz)"), { target: { value: "40" } });
-  fireEvent.change(target, { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   psd = await openParameters("B02");
   expect(psd.getByLabelText("频率格间距 (Hz)")).toHaveValue(30);
-  fireEvent.change(target, { target: { value: "" } });
+  await chooseAnalysisTarget("");
   psd = await openParameters("B02");
   expect(psd.getByLabelText("频率格间距 (Hz)")).toHaveValue(24);
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("参数与布局已保存");
   expect(defaults.ANALYSIS_BIN_WIDTH_HZ).toBe(24);
-  fireEvent.change(target, { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await openParameters("B02");
   fireEvent.click(screen.getByRole("button", { name: "全选分析步骤" }));
   fireEvent.click(screen.getByRole("button", { name: "运行所选分析" }));
@@ -405,7 +412,7 @@ it("历史分析草稿按后端分析范围预览，恢复原值后清除提示"
     return response;
   });
   renderPage();
-  fireEvent.change(await screen.findByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   const ridge = await openParameters("B03");
   fireEvent.click(ridge.getByText("高级参数（2）"));
   fireEvent.change(ridge.getByLabelText("分析频带下限 (Hz)"), { target: { value: "10" } });
@@ -428,7 +435,7 @@ it("采集执行中锁定采集与新实验参数，历史分析仍可独立编�
   await waitFor(() => expect(scan.getByLabelText("运行标签")).toBeDisabled());
   const future = await openParameters("B02");
   expect(future.getByLabelText("频率格间距 (Hz)")).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   const history = await openParameters("B02");
   expect(history.getByLabelText("频率格间距 (Hz)")).toBeEnabled();
   expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled();
