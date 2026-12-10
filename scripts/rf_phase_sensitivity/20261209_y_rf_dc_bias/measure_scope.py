@@ -24,7 +24,6 @@ from lab_workflows.instrument_config import load_device_definitions  # noqa: E40
 
 DEVICE_ID = "rigol_dho900_192_168_124_21"
 READ_DELAY_S = 1.5  # 与线圈驱动链路实验一致：STOP 后等待波形缓冲可读
-SCALES = (0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
 
 
 def snapshot(scope) -> dict:
@@ -148,27 +147,10 @@ def wait_stable_depth(scope) -> tuple[float, float]:
     raise TimeoutError("示波器深度/采样率未稳定")
 
 
-def validate_trigger(values: np.ndarray, label: str) -> None:
-    low, high = float(np.min(values)), float(np.max(values))
-    p2p = high - low
-    if not (-5.0 <= low <= high <= 6.0 and 0.1 <= p2p <= 5.5):
-        raise ValueError(f"{label} CH3 幅值异常：{low:g}…{high:g} V")
-
-
 def validate_ch4(values: np.ndarray, label: str) -> None:
     low, high = float(np.min(values)), float(np.max(values))
     if not (-5.0 <= low <= high <= 5.0 and 0.001 <= high - low <= 5.0):
         raise ValueError(f"{label} CH4 幅值异常：{low:g}…{high:g} V")
-
-
-def choose_scale(values: np.ndarray) -> float:
-    low, high = float(np.min(values)), float(np.max(values))
-    p2p = high - low
-    required = max(p2p / 6.0, max(abs(low), abs(high)) / 4.5)
-    for scale in SCALES:
-        if scale >= required:
-            return scale
-    raise ValueError(f"CH4 信号幅度 {low:g}…{high:g} V 超出示波器量程")
 
 
 def fit_dc(time_s: np.ndarray, voltage_v: np.ndarray, frequency_hz: float) -> tuple[float, float]:

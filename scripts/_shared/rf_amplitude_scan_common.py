@@ -282,24 +282,6 @@ def write_table_csv(path: Path, table: list[dict[str, Any]]) -> None:
                              row["run_dir"].name])
 
 
-def read_table_csv(path: Path) -> list[dict[str, Any]]:
-    """读回 write_table_csv 写出的对照表。"""
-    if not Path(path).is_file():
-        raise SystemExit(f"缺少对照表：{path}")
-    rows = []
-    for raw in csv.DictReader(Path(path).open(encoding="utf-8")):
-        rows.append(dict(
-            vpp_v=float(raw["rf_vpp_v"]),
-            vpp_mv=float(raw["rf_vpp_v"]) * 1e3,
-            k0_v_per_rad=float(raw["k0_v_per_rad"]),
-            k0_mv_per_rad=float(raw["k0_v_per_rad"]) * 1e3,
-            bands={name: float(raw[name]) for name in BAND_ORDER},
-            asd_x_k0=float(raw["asd_x_k0"]),
-            quality=raw["quality_passed"],
-        ))
-    return sorted(rows, key=lambda row: row["vpp_v"])
-
-
 def print_table(configuration: str, table: list[dict[str, Any]]) -> None:
     """在终端打印对照表。"""
     print(f"{'Vpp/mV':>7s} {'K0/mV·rad⁻¹':>12s} {'3–50':>8s} {'10–100':>8s} {'3–203':>8s} "

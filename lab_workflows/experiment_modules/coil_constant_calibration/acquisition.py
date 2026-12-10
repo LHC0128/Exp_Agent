@@ -223,11 +223,6 @@ def _acquire_valid_r_point(ctx, point_dir, file_stem, metadata) -> tuple[dict, i
         f"{file_stem} 连续 {p.r_point_max_attempts} 次 std(R) > {p.r_bad_point_std_threshold_v:.6g} V")
 
 
-def _runtime_frequency_limit(ctx) -> float:
-    capabilities = getattr(ctx.devices["hf2"], "capabilities", {}) or {}
-    return float(capabilities.get("max_frequency_hz", np.inf))
-
-
 def _checked_axis(frequencies: list[float], label: str) -> list[float]:
     """频率轴必须全为正且不超过锁相上限；越界直接中止。"""
     if not frequencies:

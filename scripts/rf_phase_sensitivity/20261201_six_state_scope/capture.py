@@ -181,19 +181,6 @@ def _wait_stopped(scope: Any, timeout_s: float = 3.0) -> None:
         time.sleep(0.05)
 
 
-def _wait_scope_stable(scope: Any, timeout_s: float = 4.0, interval_s: float = 0.2) -> tuple[str, float]:
-    """轮询（存储深度, 采样率）直到连续两次一致；超时返回最后一次回读，不做相等校验。"""
-    previous = (scope.get_memory_depth().strip(), float(scope.get_sampling_rate()))
-    deadline = time.monotonic() + max(0.2, float(timeout_s))
-    while time.monotonic() < deadline:
-        time.sleep(interval_s)
-        current = (scope.get_memory_depth().strip(), float(scope.get_sampling_rate()))
-        if current == previous:
-            return current
-        previous = current
-    return previous
-
-
 def _freeze_frame(scope: Any) -> None:
     """SINGle 布防并等一帧结束；CH3 没有触发沿时用 SINGle + 强制触发拿到一帧。
 

@@ -120,18 +120,3 @@ def response(width, A=0.0, tau_c=25.0, d_nt=2.0, **kw):
     jx = (harm(*simulate(d_nt * NT, 0, width, A, tau_c, **kw)) - harm(*simulate(-d_nt * NT, 0, width, A, tau_c, **kw))) / (2 * d_nt)
     jy = (harm(*simulate(0, d_nt * NT, width, A, tau_c, **kw)) - harm(*simulate(0, -d_nt * NT, width, A, tau_c, **kw))) / (2 * d_nt)
     return c0, jx, jy
-
-
-def ideal_tail(width, s_f=S_F, tau_e=TAU_E):
-    """使脉冲后 z 场为零的尾：A = (1−s_f)/s_f · LP(I)(w)，τc = s_f·τe（不含尾时的 LP 近似）。"""
-    i = drive(width, 0.0)
-    lp = lowpass(i, tau_e)
-    return (1 - s_f) / s_f * float(np.interp(width, TU, lp)), s_f * tau_e
-
-
-def rotation_angle(width, A=0.0, tau_c=25.0, current_ma=190.0, window=None):
-    """+π 半周期内 z 场的转角（rad）；window 给出只积分到的时刻。"""
-    _, z, _ = fields(width, A, tau_c)
-    peak = TWO_PI * K * current_ma * 1e-6
-    m = TU < (PERIOD / 2 if window is None else window)
-    return peak * np.trapezoid(z[m], TU[m])

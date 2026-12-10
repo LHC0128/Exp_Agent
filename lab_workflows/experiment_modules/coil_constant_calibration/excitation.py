@@ -1,4 +1,4 @@
-"""Pump 连续载波、Y RF/R 解调准备与 Z 线圈驱动设置；导入不连接仪器。"""
+"""Pump 连续载波与 Y RF/R 解调准备；导入不连接仪器。"""
 from __future__ import annotations
 
 from typing import Any
@@ -6,8 +6,6 @@ from typing import Any
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 
 from ...common import validate_safety_limit
-from ...steps.coil_drive_chain import set_dc
-from .run_format import SOURCE_KEY
 
 
 def set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
@@ -74,9 +72,3 @@ def stop_y_rf(ctx) -> None:
     xy = ctx.devices.get("xy_field")
     if xy is not None and "y_rf" in ctx.channels:
         xy.set_output(False, channel=ctx.channels["y_rf"])
-
-
-def set_z_current_drive(ctx, volts: float) -> float:
-    """写 Z 通道 DC 电平（功放输入），先过 Z_magnetic_field 安全限值。"""
-    set_dc(ctx, volts, SOURCE_KEY)
-    return float(volts)

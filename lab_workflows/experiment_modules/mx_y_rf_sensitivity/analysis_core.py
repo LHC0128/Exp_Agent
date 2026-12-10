@@ -116,39 +116,6 @@ def _quality(
     return r_squared, rmse, tuple(float(item) for item in uncertainty), relative, tuple(reasons)
 
 
-def fit_dispersive_response(
-    x: np.ndarray,
-    y: np.ndarray,
-    *,
-    r_squared_min: float = 0.85,
-    relative_gamma_uncertainty_max: float = 0.5,
-) -> FitResult:
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    valid = np.isfinite(x) & np.isfinite(y)
-    x, y = x[valid], y[valid]
-    if x.size < 5:
-        return FitResult("dispersive", False, (0.0, 0.0, 0.0, 0.0), (np.nan,) * 4, 0.0, np.nan, np.nan, ("有效点不足 5",))
-    span = float(np.ptp(x))
-    gamma0 = max(span / 4.0, np.finfo(float).eps)
-    amplitude0 = float(np.ptp(y) * gamma0)
-    p0 = (amplitude0, gamma0, float(x[np.argmin(np.abs(y - np.median(y)))]), float(np.median(y)))
-    try:
-        popt, pcov = curve_fit(dispersive_response, x, y, p0=p0, maxfev=30000)
-        popt[1] = abs(popt[1])
-        predicted = dispersive_response(x, *popt)
-        quality = _quality(
-            x, y, predicted, popt, pcov,
-            r_squared_min=r_squared_min,
-            relative_gamma_uncertainty_max=relative_gamma_uncertainty_max,
-            require_center_inside=True,
-            minimum_gamma=max(span * 1e-9, 1e-15),
-        )
-        return FitResult("dispersive", not quality[-1], tuple(map(float, popt)), quality[2], quality[0], quality[1], quality[3], quality[4])
-    except Exception as exc:
-        return FitResult("dispersive", False, (0.0, 0.0, 0.0, 0.0), (np.nan,) * 4, 0.0, np.nan, np.nan, (f"拟合异常: {exc}",))
-
-
 def fit_absolute_dispersive_response(
     x: np.ndarray,
     y: np.ndarray,
@@ -283,27 +250,6 @@ def fit_lorentzian_response(
         return FitResult("lorentzian", not quality[-1], tuple(map(float, popt)), quality[2], quality[0], quality[1], quality[3], quality[4])
     except Exception as exc:
         return FitResult("lorentzian", False, (0.0, 0.0, 0.0, 0.0), (np.nan,) * 4, 0.0, np.nan, np.nan, (f"拟合异常: {exc}",))
-
-
-def central_linear_fit(
-    x: np.ndarray,
-    y: np.ndarray,
-    *,
-    center: float,
-    gamma: float,
-    gamma_fraction: float,
-) -> dict[str, Any]:
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    mask = np.isfinite(x) & np.isfinite(y) & (np.abs(x - center) <= gamma_fraction * gamma)
-    if np.count_nonzero(mask) < 3:
-        return {"success": False, "slope": float("nan"), "intercept": float("nan"), "r_squared": float("nan"), "n_points": int(np.count_nonzero(mask)), "mask": mask}
-    slope, intercept = np.polyfit(x[mask], y[mask], 1)
-    predicted = slope * x[mask] + intercept
-    ss_res = float(np.sum((y[mask] - predicted) ** 2))
-    ss_tot = float(np.sum((y[mask] - np.mean(y[mask])) ** 2))
-    r_squared = 1.0 - ss_res / ss_tot if ss_tot > 1e-30 else 0.0
-    return {"success": True, "slope": float(slope), "intercept": float(intercept), "r_squared": r_squared, "n_points": int(np.count_nonzero(mask)), "mask": mask}
 
 
 def central_absolute_linear_fit(
