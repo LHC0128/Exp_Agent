@@ -81,15 +81,24 @@ def _decimate(x_values, y_values, *, log_x: bool):
 
 
 def _axis(ax: Axes, *, y: bool):
+    """按 Matplotlib 实际范围建轴，避免自动推断把范围撑到无效值上。"""
     axis = ax.yaxis if y else ax.xaxis
-    result = {"type": "log" if axis.get_scale() == "log" else "value", "name": axis.get_label_text(),
-              "nameLocation": "middle", "nameGap": 32 if y else 26, "axisLabel": {"hideOverlap": True}}
-    if y:
-        result["scale"] = True
-        if ax.yaxis.get_ticks_position() == "right":
-            result["position"] = "right"
-    else:
-        result["min"], result["max"] = (float(value) for value in ax.get_xlim())
+    logarithmic = axis.get_scale() == "log"
+    result = {"type": "log" if logarithmic else "value", "name": axis.get_label_text(),
+              "nameLocation": "middle", "nameGap": 40 if y else 30, "axisLabel": {"hideOverlap": True}}
+    limits = ax.get_ylim() if y else ax.get_xlim()
+    low, high = (float(value) for value in limits)
+    if np.isfinite(low) and np.isfinite(high) and high > low:
+        if logarithmic and low <= 0:
+            positive = [float(line.get_ydata().min()) for line in ax.lines
+                        if line.get_ydata().size and np.isfinite(line.get_ydata().min())
+                        and float(line.get_ydata().min()) > 0]
+            if not positive:
+                return result
+            low = min(positive)
+        result["min"], result["max"] = low, high
+    if y and ax.yaxis.get_ticks_position() == "right":
+        result["position"] = "right"
     return result
 
 
@@ -152,12 +161,12 @@ def figure_option(figure: Figure, title: str):
     groups = _grid_groups(axes)
     if len(groups) > 2:
         raise ValueError(f"当前交互图模板最多支持两个面板：{len(groups)}")
-    # 单面板占满宽度；双面板左右各留纵轴标签位，避免两个面板的轴名挤在中间。
+    # 单面板占满宽度；双面板上下堆叠、各占满宽度，窄卡片里也能读清坐标轴。
     if len(groups) == 1:
-        grids = [{"left": "9%", "width": "84%", "top": 96, "bottom": 74}]
+        grids = [{"left": "9%", "width": "84%", "top": 112, "bottom": 64}]
     else:
-        grids = [{"left": "9%", "width": "38%", "top": 96, "bottom": 74},
-                 {"left": "58%", "width": "38%", "top": 96, "bottom": 74}]
+        grids = [{"left": "9%", "width": "84%", "top": "18%", "height": "30%"},
+                 {"left": "9%", "width": "84%", "top": "58%", "height": "30%"}]
     series = []
     visual_maps = []
     decimated = False
@@ -228,11 +237,11 @@ def figure_option(figure: Figure, title: str):
                     target["markArea"] = {"silent": True, "itemStyle": {"color": "#999999", "opacity": 0.12}, "data": areas}
             y_index += 1
     title_option = {"text": title, "left": "center", "top": 6, "textStyle": {"fontSize": 14}}
-    legend_top = 30
+    legend_top = 34
     if decimated:
         title_option["subtext"] = _DOWNSAMPLE_NOTE
         title_option["subtextStyle"] = {"fontSize": 11, "color": "#777777"}
-        legend_top = 50
+        legend_top = 58
     return {
         "animation": False,
         "color": ["#1f77b4", "#d55e00", "#009e73", "#cc3311", "#9467bd"],

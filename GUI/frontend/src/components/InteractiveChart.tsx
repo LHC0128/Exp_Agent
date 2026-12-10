@@ -97,9 +97,20 @@ export function InteractiveChart({ option, ariaLabel, className }: InteractiveCh
     };
   }, []);
 
-  useEffect(() => {
-    chart.current?.setOption(themedOption(option), { notMerge: true });
-  }, [option, theme]);
+  // 上下堆叠的双面板需要更高画布，否则两个面板会被压扁。
+  const gridCount = Array.isArray(option.grid) ? option.grid.length : 1;
+  const gridsRef = useRef(gridCount);
 
-  return <div ref={host} className={["interactive-chart", className].filter(Boolean).join(" ")} role="img" aria-label={ariaLabel} />;
+  useEffect(() => {
+    const instance = chart.current;
+    if (!instance) return;
+    instance.setOption(themedOption(option), { notMerge: true });
+    if (gridsRef.current !== gridCount) {
+      gridsRef.current = gridCount;
+      instance.resize();
+    }
+  }, [option, theme, gridCount]);
+
+  return <div ref={host} className={["interactive-chart", className].filter(Boolean).join(" ")}
+    style={gridCount > 1 ? { height: 760 } : undefined} role="img" aria-label={ariaLabel} />;
 }

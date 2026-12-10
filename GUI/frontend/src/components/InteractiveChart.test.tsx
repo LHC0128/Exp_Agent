@@ -66,6 +66,15 @@ describe("InteractiveChart", () => {
     expect(chart.setOption.mock.lastCall?.[1]).toEqual({ notMerge: true });
   });
 
+  it("双面板使用更高画布，单面板保持默认高度", () => {
+    const { container, rerender } = render(<InteractiveChart option={option} ariaLabel="双面板" />);
+    const host = container.querySelector<HTMLElement>(".interactive-chart");
+    expect(host?.style.height).toBe("760px");
+
+    rerender(<InteractiveChart option={{ series: [{ type: "line", data: [[1, 2]] }] }} ariaLabel="单面板" />);
+    expect(container.querySelector<HTMLElement>(".interactive-chart")?.style.height).toBe("");
+  });
+
   it("注册并保留散点颜色映射 visualMap 的 dimension=2 配置", () => {
     const coloredOption: EChartsOption = {
       visualMap: { dimension: 2, min: 0, max: 360, inRange: { color: ["#1f4fb0", "#d9730d"] } },
@@ -103,7 +112,7 @@ describe("InteractiveChart", () => {
     expect(observer.observe).toHaveBeenCalledTimes(1);
     act(() => observer.callback?.([], {} as ResizeObserver));
     expect(chart.resize).toHaveBeenCalledTimes(1);
-    rerender(<InteractiveChart option={{ series: [] }} ariaLabel="历史交互图" />);
+    rerender(<InteractiveChart option={{ grid: [{}, {}], series: [] }} ariaLabel="历史交互图" />);
     expect(chart.setOption.mock.lastCall?.[0].series).toEqual([]);
     unmount();
     expect(observer.disconnect).toHaveBeenCalledTimes(1);
