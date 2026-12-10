@@ -55,5 +55,6 @@
 - [主要参数的实验标定（论文节选）](主要参数实验标定.md)
 - [历史分析与绘图入口](legacy_analysis_plotting.md)
 - [锁相实验兼容性](legacy_lockin_experiments.md)
+- [代码健康度基线与度量工具](code_health.md)
 - [实验方案模板](experiment_template.md)
 - [历史实验代码归档与恢复说明](../old/experiments/README.md)
