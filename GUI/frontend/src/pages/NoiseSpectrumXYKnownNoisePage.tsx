@@ -1,5 +1,6 @@
 import { historyParameterValues } from "./experimentHelpers";
 import { ScopePlot } from "../components/ScopePlot";
+import { isReplacedChartImage, replacedChartImages } from "../components/HistoryCharts";
 import { runStatusLabel } from "../components/workflow/RunHistory";
 import {
   WorkflowExperimentPage, type RenderPreviewContext, type WorkflowRunSummary,
@@ -94,7 +95,8 @@ const format = (value: number | null | undefined, digits = 3) =>
   value == null || !Number.isFinite(value) ? "—" : value.toFixed(digits);
 
 function Result({ value, probeAm }: { value: RunSummary; probeAm: boolean }) {
-  const figures = Object.entries(figureLabels).filter(([name]) => value.artifacts[name]);
+  const replaced = replacedChartImages(value.charts);
+  const figures = Object.entries(figureLabels).filter(([name]) => value.artifacts[name] && !isReplacedChartImage(name, replaced));
   const files = downloadable.filter((name) => value.artifacts[name]);
   const comparison = value.analysis_quality?.comparison;
   return (
@@ -148,7 +150,7 @@ function Result({ value, probeAm }: { value: RunSummary; probeAm: boolean }) {
           支持 {value.analysis_quality.calibration.support_points} 个控制点。
         </p>)}
       {value.analysis_quality?.warnings?.map((warning) => <p key={warning}>{warning}</p>)}
-      {!figures.length && <p className="zaw-empty">本次运行暂无结果图。</p>}
+      {!figures.length && !Object.keys(value.charts ?? {}).length && <p className="zaw-empty">本次运行暂无结果图。</p>}
       {figures.map(([name, label], index) => (
         <figure className="zaw-figure" key={name}>
           <figcaption>{label}</figcaption>

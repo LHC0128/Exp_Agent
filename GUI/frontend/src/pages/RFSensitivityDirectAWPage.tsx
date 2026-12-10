@@ -10,6 +10,7 @@ import { useJobActivity } from "../components/JobActivity";
 import { WorkflowPanel, type XYSession } from "../components/workflow/WorkflowPanel";
 import { LatestResultPanel, RunControls, useRunControls } from "../components/workflow/RunControls";
 import { RunHistoryView, runStatusLabel, useRunHistory } from "../components/workflow/RunHistory";
+import { HistoryCharts, isReplacedChartImage, replacedChartImages, type HistoryChartMap } from "../components/HistoryCharts";
 import { defaultParameterLayout, sameParameterLayout, validatedParameterLayout } from "./experimentHelpers";
 import type { ExperimentDefinition, ExperimentSchema, Job, JobSummary, ParameterLayout, ParameterValues } from "../types/api";
 import type { components } from "../types/openapi";
@@ -21,7 +22,7 @@ const analysisParameterKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_po
 const terminal = (job: Job | undefined) => Boolean(job && ["completed", "failed", "cancelled"].includes(job.status));
 type RunList = components["schemas"]["RFDirectAWRunsResponse"];
 type RunItem = components["schemas"]["RFDirectAWRunItem"];
-type Summary = components["schemas"]["RFDirectAWRunSummary"];
+type Summary = components["schemas"]["RFDirectAWRunSummary"] & { charts?: HistoryChartMap };
 type ComparisonRun = components["schemas"]["RFDirectAWComparisonRun"];
 type ComparisonResult = { runs: ComparisonRun[]; warnings: string[]; artifacts: Record<string, string> };
 const invalidLegend = (legend = "") => /[\u3400-\u9fff\uf900-\ufaff\x00-\x1f\x7f]/.test(legend);
@@ -50,8 +51,10 @@ function historyParameters(values: ParameterValues, multiControl: boolean): Para
 
 type NoiseQuality = { n_records?: number; n_accepted?: number; n_rejected?: number; reason?: string; policy?: string };
 
-function Result({ value }: { value: Summary }) {
+function Result({ value, experimentId }: { value: Summary; experimentId: string }) {
   const component = value.response_component ?? "X";
+  const replaced = replacedChartImages(value.charts);
+  const chartCount = Object.keys(value.charts ?? {}).length;
   const controls = value.analysis?.controls as Record<string, { response_fit?: { slope_V_per_nT?: number }; sensitivity?: { flat_median_fT_per_sqrtHz?: number }; noise_rejection?: NoiseQuality }> | undefined;
   const quality = value.analysis?.noise_rejection as NoiseQuality | undefined;
   const caption = component === "R" ? "R 标定 / X 噪声与 RF 灵敏度" : "X 响应与 RF 灵敏度";
@@ -77,7 +80,10 @@ function Result({ value }: { value: Summary }) {
     {typeof quality?.n_records === "number" && <p>PSD 异常谱筛选：保留 {quality.n_accepted}／{quality.n_records} 条，剔除 {quality.n_rejected} 条。{quality.reason}原始数据、未剔除均值和逐记录清单均保留。</p>}
     {typeof sensitivity?.flat_median_fT_per_sqrtHz === "number" && <p>灵敏度中位数：{sensitivity.flat_median_fT_per_sqrtHz.toPrecision(5)} fT/√Hz（{correctionText}）</p>}
     {component === "R" && <p className="alert">换算假定响应与噪声频率的增益一致；增益一致性和等效线宽补偿待实测验证。</p>}
-    {value.artifacts["full_analysis.png"] ? <figure className="zaw-figure"><figcaption>{caption}</figcaption><img src={value.artifacts["full_analysis.png"]} alt={caption} /></figure> : <p className="zaw-empty">本次运行暂无结果图。</p>}
+    <HistoryCharts charts={value.charts} experimentId={experimentId} runId={value.run_id} />
+    {value.artifacts["full_analysis.png"] && !isReplacedChartImage("full_analysis.png", replaced)
+      ? <figure className="zaw-figure"><figcaption>{caption}</figcaption><img src={value.artifacts["full_analysis.png"]} alt={caption} /></figure>
+      : !chartCount && <p className="zaw-empty">本次运行暂无结果图。</p>}
     {value.artifacts["z_phase_response_comparison.png"] && <figure className="zaw-figure"><figcaption>各控制版本的 Z RF 相位响应</figcaption><img src={value.artifacts["z_phase_response_comparison.png"]} alt="各控制版本的 Z RF 相位响应" /></figure>}
     {controls && Object.keys(controls).map(version => {
       const image = value.artifacts[`controls/${version}/full_analysis.png`];
@@ -88,7 +94,7 @@ function Result({ value }: { value: Summary }) {
         <a href={image} download={`${version}_full_analysis.png`}><img src={image} alt={label} loading="lazy" /></a>
       </figure> : null;
     })}
-    <details><summary>全部结果图</summary>{["response_curve.png", "noise_psd.png", "sensitivity.png"].filter(name => value.artifacts[name]).map(name => <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption><img src={value.artifacts[name]} alt={name} /></figure>)}</details>
+    <details><summary>全部结果图</summary>{["response_curve.png", "noise_psd.png", "sensitivity.png"].filter(name => value.artifacts[name] && !isReplacedChartImage(name, replaced)).map(name => <figure className="zaw-figure" key={name}><figcaption>{name}</figcaption><img src={value.artifacts[name]} alt={name} /></figure>)}</details>
     <p className="xy-artifact-links">{Object.entries(value.artifacts).filter(([name]) => !name.startsWith("controls/") && /\.(npz|json|yaml|pdf|csv)$/.test(name)).map(([name, url]) => <a key={name} href={url} download>{name}</a>)}</p>
     <details><summary>校相与安全收尾诊断</summary><pre>{JSON.stringify({ xy_phase_calibration: value.xy_phase_calibration, safety_shutdown: value.safety_shutdown }, null, 2)}</pre></details>
     <details><summary>实际采样率与锁相回读</summary><pre>{JSON.stringify({ actual_rates: value.actual_rates, stage_frequencies: value.stage_frequencies, response: value.hf2_response_snapshot, calibration: value.hf2_calibration_snapshot, noise: value.hf2_noise_snapshot }, null, 2)}</pre></details>
@@ -304,12 +310,12 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
               {isKnownNoise && <p>注入噪声 ON：{String(values.NOISE_BAND_STARTS_HZ ?? "—")} → {String(values.NOISE_BAND_STOPS_HZ ?? "—")} Hz，实际噪声幅度自动对齐设计 PSD（V²/Hz）；控制版本：{String(values.CONTROL_WAVEFORM_FILES ?? "—")}。零 RF 保留噪声。</p>}
             </div>} />
       </WorkflowPanel>
-        <LatestResultPanel latest={history.latest} render={value => <Result value={value} />}
+        <LatestResultPanel latest={history.latest} render={value => <Result value={value} experimentId={ID} />}
           onOpen={runId => { history.setSelectedId(runId); setHistoryView("single"); setTab("history"); }} />
     </div>
     <div id="rf-aw-panel-history" role="tabpanel" aria-labelledby="rf-aw-tab-history" hidden={tab !== "history"}>
       {historyNotice && <p role="status">{historyNotice}</p>}
-      <RunHistoryView history={history} fields={fields} renderResult={value => <Result value={value} />}
+      <RunHistoryView history={history} fields={fields} renderResult={value => <Result value={value} experimentId={ID} />}
         refreshDisabled={Boolean(managingRun)}
         listTools={canManageRuns && <label className="rf-aw-starred-filter"><input type="checkbox" checked={starredOnly} disabled={Boolean(managingRun)} onChange={event => { setStarredOnly(event.target.checked); history.setOffset(0); }} />仅显示星标</label>}
         runRowClassName={`rf-aw-run-row${canManageRuns ? " with-star" : ""}`}

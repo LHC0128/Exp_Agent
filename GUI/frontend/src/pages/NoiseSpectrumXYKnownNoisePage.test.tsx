@@ -14,6 +14,8 @@ vi.mock("../components/JobView", () => ({
     ? <button onClick={() => onUpdate({ ...job, status: "completed" })}>完成测试任务</button>
     : null,
 }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 
 const mockApi = vi.mocked(api);
 const BASE = "/api/experiments/noise-spectrum-xy-known-noise";
@@ -429,4 +431,24 @@ it("执行中禁止修改采集和下一次参数，历史分析保持独立", a
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
   expect((await openParameters("B02")).getByLabelText("频率格间距 (Hz)")).toBeEnabled();
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, charts: {
+    measured_vs_truth: {
+      chart_id: "measured_vs_truth", title: "测得谱与真值谱交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "measured_vs_truth.png", has_png: true, has_pdf: true,
+    },
+  } };
+  renderPage();
+  fireEvent.click(await screen.findByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "测得谱与真值谱交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "测得谱与真值谱对比" })).not.toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 测得谱与真值谱交互图 PNG" })).toHaveAttribute("href",
+    `/api/experiments/noise-spectrum-xy-known-noise/runs/${summary.run_id}/charts/measured_vs_truth/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 测得谱与真值谱交互图 PDF" })).toHaveAttribute("href",
+    `/api/experiments/noise-spectrum-xy-known-noise/runs/${summary.run_id}/charts/measured_vs_truth/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

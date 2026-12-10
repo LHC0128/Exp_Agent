@@ -2,9 +2,10 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { api } from "../api";
 import type { Job, ParameterValues, SchemaField } from "../types/api";
 import { useRunHistory } from "./workflow/RunHistory";
+import { HistoryCharts, isReplacedChartImage, replacedChartImages, type HistoryChartMap } from "./HistoryCharts";
 
 type Run = { run_id: string; timestamp: string; run_tag: string; completion_status: string };
-type Summary = Run & { parameters: ParameterValues; analysis: Record<string, unknown>; artifacts?: Record<string, string> };
+type Summary = Run & { parameters: ParameterValues; analysis: Record<string, unknown>; artifacts?: Record<string, string>; charts?: HistoryChartMap };
 type Props = {
   experimentId: string;
   fields: SchemaField[];
@@ -22,6 +23,7 @@ export function StaticSensitivityHistory({ experimentId, fields, busy, analysisJ
     experimentId, reloadKeys: [busy, analysisJob?.status], setError, autoSelectLatest: false,
   });
   const selected = history.selected;
+  const replaced = replacedChartImages(selected?.charts);
   const analysisActive = Boolean(analysisJob && ["queued", "running"].includes(analysisJob.status));
   const oldFormat = Boolean(selected && !("dispersion_duration_s" in selected.parameters));
   useEffect(() => {
@@ -68,8 +70,9 @@ export function StaticSensitivityHistory({ experimentId, fields, busy, analysisJ
           <div className="zaw-metric"><small>最佳量程</small><span className="zaw-metric-value">{String(selected.analysis.best_range_label ?? "—")}</span></div>
           <div className="zaw-metric"><small>灵敏度</small><span className="zaw-metric-value">{formatNumber(selected.analysis.sensitivity_flat_fT_per_sqrt_Hz)} fT/√Hz</span></div>
         </div>
+        <HistoryCharts charts={selected.charts} experimentId={experimentId} runId={selected.run_id} />
         <div className="zaw-run-details-figures">{Object.entries(selected.artifacts ?? {})
-          .filter(([name]) => name.endsWith(".png") && selected.analysis.success !== false)
+          .filter(([name]) => name.endsWith(".png") && selected.analysis.success !== false && !isReplacedChartImage(name, replaced))
           .map(([name, url]) => <figure key={name}><figcaption>{name}</figcaption><img src={url} alt={name} loading="lazy" /></figure>)}</div>
         <div className="zaw-parameter-table"><h4>实验参数（{Object.keys(selected.parameters).length} 项）</h4><table><tbody>
           {Object.entries(selected.parameters).map(([key, value]) => {

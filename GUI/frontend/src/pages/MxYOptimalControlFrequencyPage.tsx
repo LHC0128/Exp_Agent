@@ -7,6 +7,7 @@ import {
   readCalibration,
   type MxYOptimalControlFrequencyRunSummary,
 } from "../components/MxYOptimalControlFrequency/types";
+import { isReplacedChartImage, replacedChartImages } from "../components/HistoryCharts";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
 
 const ANALYSIS_KEYS = {};
@@ -27,6 +28,7 @@ const text = (value: unknown): string => {
 function Result({ summary }: { summary: Summary }) {
   const artifacts = summary.artifacts ?? {};
   const calibration = readCalibration(summary.calibration ?? {});
+  const replaced = replacedChartImages(summary.charts);
   const comparison = artifacts[COMPARISON_PNG];
   const heatmap = artifacts[PHASE_FREQUENCY_PNG];
   const optimal = summary.optimal_response_metadata ?? {};
@@ -85,7 +87,7 @@ function Result({ summary }: { summary: Summary }) {
           </table>
         </details>
       )}
-      {comparison && (
+      {comparison && !isReplacedChartImage(COMPARISON_PNG, replaced) && (
         <figure className="zaw-figure">
           <figcaption>
             {summary.comparison_enabled ? "最优控制中位数 vs 常数控制对照" : "最优控制中位数曲线"}
@@ -93,7 +95,7 @@ function Result({ summary }: { summary: Summary }) {
           <img src={comparison} alt="RF 频率响应曲线" loading="lazy" />
         </figure>
       )}
-      {heatmap && (
+      {heatmap && !isReplacedChartImage(PHASE_FREQUENCY_PNG, replaced) && (
         <figure className="zaw-figure">
           <figcaption>相位-频率热图</figcaption>
           <img src={heatmap} alt="相位-频率热图" loading="lazy" />

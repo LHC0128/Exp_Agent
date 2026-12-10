@@ -13,6 +13,8 @@ vi.mock("../components/JobView", () => ({
     ? <button onClick={() => onUpdate({ ...job, status: "completed" })}>完成测试任务</button>
     : null,
 }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 
 const mockApi = vi.mocked(api);
 const BASE = "/api/experiments/noise-spectrum-xy-uncontrolled-probe-am";
@@ -482,4 +484,24 @@ it("校相质量失败显示原因并拒绝依赖步骤，旧历史填回缺省�
   expect((await openParameters("A12")).getByLabelText("注入 Z 已知可控噪声")).toHaveValue("false");
   expect((await openParameters("A14")).getByLabelText("运行标签")).toHaveValue("old-probe-history");
   expect(mockApi.mock.calls.some(([url]) => url.endsWith("/defaults") || url === `${BASE}/runs`)).toBe(false);
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, charts: {
+    signed_spectral_difference: {
+      chart_id: "signed_spectral_difference", title: "有符号差分谱交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "signed_spectral_difference.png", has_png: true, has_pdf: true,
+    },
+  } };
+  renderPage();
+  fireEvent.click(await screen.findByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "有符号差分谱交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "受控响应与不可控背景的基线和有符号差谱（双 Y 轴）" })).not.toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 有符号差分谱交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/signed_spectral_difference/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 有符号差分谱交互图 PDF" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/signed_spectral_difference/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

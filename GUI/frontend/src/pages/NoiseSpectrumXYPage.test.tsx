@@ -13,6 +13,8 @@ vi.mock("../components/JobView", () => ({
     ? <button onClick={() => onUpdate({ ...job, status: "completed" })}>完成测试任务</button>
     : null,
 }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 
 const mockApi = vi.mocked(api);
 const BASE = "/api/experiments/noise-spectrum-xy";
@@ -489,3 +491,25 @@ it("多参数应用失败保留草稿和原完成状态", async () => {
   expect(activeSession.parameters.TEMP_SWITCH_ON_SETTLE_S).toBe(2);
   expect(screen.getAllByText("应用草稿后预计需重跑。")).toHaveLength(6);
 });
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  const charts = {
+    noise_spectra_extracted: {
+      chart_id: "noise_spectra_extracted", title: "受控与不可控噪声谱",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "noise_spectra_extracted.png", has_png: true, has_pdf: true,
+    },
+  };
+  summary = { ...summary, charts };
+  renderPage();
+  fireEvent.click(await screen.findByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "受控与不可控噪声谱" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "提取的可控与不可控噪声谱" })).not.toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 受控与不可控噪声谱 PNG" })).toHaveAttribute("href",
+    `/api/experiments/noise-spectrum-xy/runs/${summary.run_id}/charts/noise_spectra_extracted/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 受控与不可控噪声谱 PDF" })).toHaveAttribute("href",
+    `/api/experiments/noise-spectrum-xy/runs/${summary.run_id}/charts/noise_spectra_extracted/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
+});
+
