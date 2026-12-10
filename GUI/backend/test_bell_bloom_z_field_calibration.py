@@ -6,11 +6,23 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.definition import ADAPTER
+from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.preparation import preflight
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.test_workflow import copy_config, small_params
 from .jobs import JobManager
 from .bell_bloom_z_field_calibration import BellBloomZFieldCalibrationSessionService, create_router
 
 BASE = "/api/experiments/bell-bloom-z-field-calibration"
+# 设备库中的 DG4000 Pump/时序信号源（LHC 装置在用）；王湾装置现在的 Pump/时序仍是 DG900。
+DG4000_PUMP_DEVICE = "dg4e222800868"
+
+
+def use_dg4000_pump(root):
+    """只改写 pytest 临时根里的映射副本，让预检用 DG4000 装置；真实 params/ 不动。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for key in ("Pump_modulation", "Time_sequence"):
+        config["mapping"][key]["device_id"] = DG4000_PUMP_DEVICE
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
 def wait(predicate):
@@ -25,6 +37,7 @@ def wait(predicate):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     copy_config(tmp_path)
+    use_dg4000_pump(tmp_path)
     diagram = tmp_path / "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/workflow.excalidraw"
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
@@ -78,6 +91,17 @@ def steps(client, session_id, ids):
     value = client.service.get(session_id)
     assert value["error"] is None, value
     return value
+
+
+def test_preflight_rejects_dg900_pump_mapping_and_accepts_test_dg4000_mapping(tmp_path):
+    # 王湾真实映射仍把 Pump/Time 指向 DG900：实验定义继续要求 DG4000，预检必须拒绝。
+    copy_config(tmp_path)
+    with pytest.raises(ValueError, match="Pump_modulation 需要已确认的 DG4000 硬件方案"):
+        preflight(small_params(), tmp_path)
+    use_dg4000_pump(tmp_path)
+    _, mapping = preflight(small_params(), tmp_path)
+    assert mapping["Pump_modulation"]["model"] == "DG4000"
+    assert mapping["Time_sequence"]["model"] == "DG4000"
 
 
 def test_real_child_dependency_revision_lock_refresh_and_finish(client):
