@@ -13,6 +13,8 @@ SCOPE = ("SDS_SAMPLE_RATE", "SDS_PD_CHANNEL", "SDS_TRIG_CHANNEL", "SDS_VOLT_SCAL
          "SDS_TRIG_LEVEL", "SDS_TRIG_SLOPE", "SDS_TIMEBASE_DELAY_S", "PRE_BASELINE_TIME_S", "POST_DARK_TIME_S")
 PLOTS = ("transient_fit_duty_examples_pub", "rpump_eff_vs_duty_cycle_pub", "gamma_rates_vs_duty_cycle_pub",
          "transient_fit_zoom_pub", "residuals_diagnostics_pub")
+# 单/双面板图另写同源 chart；三面板瞬态示例与含热图的残差诊断只留 PNG/PDF。
+INTERACTIVE_PLOTS = ("rpump_eff_vs_duty_cycle_pub", "gamma_rates_vs_duty_cycle_pub", "transient_fit_zoom_pub")
 ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (), quality_gates=("不连接硬件；占空比按比例输入、百分比限值校验，拒绝独立通道冲突",)),
     Stage("A02", "连接设备与可选锁相初始化", "准备", ("A01",), ("USE_HF2_MONITOR",),
@@ -42,7 +44,8 @@ ANALYSIS = (
         ("fits.npz", "analysis_pub.yaml", "analysis_pub.json"),
         quality_gates=("保留原 tau 误差及速率误差限幅、可疑点规则与加权线性拟合；质量失败保存诊断但阻止后继出图",)),
     Stage("B03", "瞬态、泵浦率、速率分量及残差图导出", "独立分析", ("B02",),
-        artifacts=tuple(name + suffix for name in PLOTS for suffix in (".png", ".pdf"))),
+        artifacts=tuple(name + suffix for name in PLOTS for suffix in (".png", ".pdf"))
+                  + tuple(name + ".chart.json" for name in INTERACTIVE_PLOTS)),
 )
 
 

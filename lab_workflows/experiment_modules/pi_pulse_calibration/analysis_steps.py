@@ -163,7 +163,7 @@ def scan_report(run_dir, params):
 def _plot_scan(run_dir, summary, points):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
@@ -178,16 +178,20 @@ def _plot_scan(run_dir, summary, points):
         axis.axvline(summary["predicted_width_us"], color="0.3", ls="-.", lw=0.8)
         format_axis(axis, xlabel="Pulse width (us)", ylabel=r"Pulse angle $|\theta|/\pi$")
         axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/scan_fit.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/scan_fit.png"),
+                          title="Pulse angle vs pulse width")
 
 
 def _plot_unavailable(run_dir, message):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import new_figure, plot_style_context, save_figure
+    from ...plotting import new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
         axis.text(0.5, 0.5, message, ha="center", va="center", transform=axis.transAxes, fontsize=8)
         axis.set_axis_off()
-        save_figure(figure, output_path(run_dir, "results/scan_fit.png"))
+        target = output_path(run_dir, "results/scan_fit.png")
+        # 占位图没有数据轴，不产 chart；删除上一轮同名的过期交互数据。
+        target.with_suffix(".chart.json").unlink(missing_ok=True)
+        save_figure_chart(figure, target, title="Pi pulse scan unavailable", interactive=False)

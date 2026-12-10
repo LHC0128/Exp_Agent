@@ -7,7 +7,10 @@ import yaml
 from .models import T2CalibrationParams
 
 EXPERIMENT_ID, DATA_TYPE = "t2-calibration", "T2_Calibration"
-RESULT_FILES = ("T2_fid_analysis.png", "T2_results.yaml", "T2_vs_probe_power.png", "inv_T2_vs_probe_power.png", "T2_all_fid_curves.png", "T2_all_fid_curves_0_10ms.png", "analysis.yaml")
+# 每张结果图成对写 PNG/PDF；单/双面板诊断图另有 <stem>.chart.json 交互数据（历史页只读 results/ 顶层）。
+RESULT_FILES = ("T2_fid_analysis.png", "T2_results.yaml", "T2_vs_probe_power.png", "inv_T2_vs_probe_power.png",
+                "T2_all_fid_curves.png", "T2_all_fid_curves_0_10ms.png", "analysis.yaml",
+                "T2_vs_probe_power.chart.json", "inv_T2_vs_probe_power.chart.json")
 
 
 def format_block_reason(config):

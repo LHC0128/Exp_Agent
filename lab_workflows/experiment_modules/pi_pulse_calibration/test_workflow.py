@@ -196,6 +196,12 @@ class AnalysisTest(unittest.TestCase):
         self.assertIn("width_pi 是在当前", summary["note"])
         self.assertTrue((self.run_dir / "results" / "scan_summary.json").is_file())
         self.assertTrue((self.run_dir / "results" / "scan_fit.png").is_file())
+        chart = json.loads((self.run_dir / "results" / "scan_fit.chart.json").read_text(encoding="utf-8"))
+        self.assertEqual(chart["schema_version"], 1)
+        self.assertEqual(chart["chart_id"], "scan_fit")
+        self.assertEqual(chart["static_name"], "scan_fit.png")
+        self.assertTrue((self.run_dir / "results" / chart["static_name"]).is_file())
+        self.assertTrue(chart["option"]["series"])
 
     def test_missing_scan_writes_placeholder(self):
         _, params = analysis_steps.load_config(self.run_dir)
@@ -203,6 +209,8 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(summary["rows"], 0)
         self.assertIn("reason", summary)
         self.assertTrue((self.run_dir / "results" / "scan_fit.png").is_file())
+        # 占位图没有数据轴，不产 chart。
+        self.assertFalse((self.run_dir / "results" / "scan_fit.chart.json").exists())
 
 
 class ParamsTest(unittest.TestCase):

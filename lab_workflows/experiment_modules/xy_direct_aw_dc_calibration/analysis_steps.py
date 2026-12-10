@@ -9,7 +9,7 @@ from scipy import optimize as scipy_optimize
 from scipy import signal as scipy_signal
 import yaml
 from lab_workflows.experiment_runtime import runtime_run_dir
-from lab_workflows.plotting import COLOR_GRAY, COLOR_OPTIMAL, COLOR_ORANGE, COLOR_PURPLE, COLOR_TRAD, PAPER_WIDE, format_axis, new_figure, save_figure, set_plot_style, style_legend
+from lab_workflows.plotting import COLOR_GRAY, COLOR_OPTIMAL, COLOR_ORANGE, COLOR_PURPLE, COLOR_TRAD, PAPER_WIDE, format_axis, new_figure, save_figure_chart, set_plot_style, style_legend
 EXPERIMENT_TYPE = 'XY_DirectAW_DC_Calibration'
 OFFLINE_LOCKIN_USE_INTEGER_CYCLES = True
 FIT_MIN_POINTS = 6
@@ -369,7 +369,8 @@ def evaluate(run_dir):
     ax1.axvline(0.0, color=COLOR_GRAY, linestyle='--')
     format_axis(ax1, xlabel='DirectAW constant envelope voltage (V)', ylabel='Response peak frequency (Hz)')
     style_legend(ax1)
-    save_figure(fig1, results_dir / 'direct_aw_dc_calibration_curve.png')
+    save_figure_chart(fig1, results_dir / 'direct_aw_dc_calibration_curve.png',
+                      title="DirectAW DC calibration: envelope voltage vs peak frequency")
     fig2, ax2 = new_figure()
     if absolute_fit['success']:
         abs_prediction = absolute_fit['slope_Hz_per_V'] * np.abs(envelope_values) + absolute_fit['intercept_Hz']
@@ -382,7 +383,12 @@ def evaluate(run_dir):
         abs_residual = np.full_like(peak_freq_Hz, np.nan)
     format_axis(ax2, xlabel='DirectAW constant envelope voltage (V)', ylabel='Absolute-fit residual (Hz)')
     style_legend(ax2)
-    save_figure(fig2, results_dir / 'direct_aw_dc_calibration_residual.png')
+    residual_path = results_dir / 'direct_aw_dc_calibration_residual.png'
+    if not absolute_fit['success']:
+        residual_path.with_suffix(".chart.json").unlink(missing_ok=True)
+    # 拟合失败时残差图没有可导出的数据轴，只保存 PNG/PDF 并删除过期 chart。
+    save_figure_chart(fig2, residual_path, title="Absolute-fit residual",
+                      interactive=bool(absolute_fit['success']))
     available_examples = []
     for target in EXAMPLE_VOLTAGES_V:
         idx = int(np.argmin(np.abs(envelope_values - target)))
@@ -407,7 +413,9 @@ def evaluate(run_dir):
         ax.set_title(f'''Envelope = {voltage:+.2f} V, center = {fit['center_Hz']:.1f} Hz''')
         style_legend(ax)
     format_axis(axes3[-1], xlabel='Z RF frequency (Hz)')
-    save_figure(fig3, results_dir / 'direct_aw_frequency_response_examples.png')
+    # 每个包络电压一个面板的示例网格，超出交互模板两个面板上限，只保存静态图。
+    save_figure_chart(fig3, results_dir / 'direct_aw_frequency_response_examples.png',
+                      title="DirectAW frequency responses at representative envelopes", interactive=False)
     fig4, (ax4a, ax4b) = new_figure(figsize=(PAPER_WIDE[0], 2.0 * PAPER_WIDE[1]), nrows=2, ncols=1, sharex=True)
     if pair_rows:
         pair_abs_v = np.array([row['abs_voltage_V'] for row in pair_rows])
@@ -423,7 +431,12 @@ def evaluate(run_dir):
     if pair_rows:
         style_legend(ax4a)
     format_axis(ax4b, xlabel='Absolute envelope voltage (V)', ylabel='f(+V) - f(-V) (Hz)')
-    save_figure(fig4, results_dir / 'direct_aw_sign_symmetry.png')
+    symmetry_path = results_dir / 'direct_aw_sign_symmetry.png'
+    if not pair_rows:
+        symmetry_path.with_suffix(".chart.json").unlink(missing_ok=True)
+    # 没有正负配对点时两个面板都没有数据，只保存静态图。
+    save_figure_chart(fig4, symmetry_path, title="DirectAW sign symmetry",
+                      interactive=bool(pair_rows))
 
     def fit_summary_for_voltage(voltage, result):
         fit = result['primary_fit']

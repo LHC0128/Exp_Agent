@@ -13,6 +13,8 @@ SCOPE = ("SDS_SAMPLE_RATE", "SDS_PD_CHANNEL", "SDS_TRIG_CHANNEL", "SDS_VOLT_SCAL
 SCAN = ("RUN_TAG", "PUMP_POWER", "ACQ_REPEATS", "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_DELAY_S", "VERT_DIVS", "SCALE_MIN", "SCALE_MAX")
 PLOT_NAMES = ("transient_fit_examples_pub", "rpump_eff_vs_pump_power_pub", "gamma_rates_vs_pump_power_pub",
               "transient_fit_zoom_pub", "residuals_diagnostics_pub")
+# 单/双面板图另写同源 chart；三面板瞬态示例与含热图的残差诊断只留 PNG/PDF。
+INTERACTIVE_PLOTS = ("rpump_eff_vs_pump_power_pub", "gamma_rates_vs_pump_power_pub", "transient_fit_zoom_pub")
 ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (), quality_gates=("无硬件预检；扫描轴、输出限值、独立物理通道及触发窗口有效",)),
     Stage("A02", "连接设备与可选锁相初始化", "准备", ("A01",), ("USE_HF2_MONITOR",),
@@ -39,7 +41,8 @@ ANALYSIS = (
           ("fit_points.npz", "analysis_pub.yaml", "analysis_pub.json", "analysis.yaml", "analysis.json"),
           quality_gates=("保留原 3 参数包络建立及 5 参数全振荡暗弛豫拟合；失败/低质量仍导出 NaN 和诊断，不伪造质量通过",)),
     Stage("B03", "有效泵浦率、速率与残差图", "独立分析", ("B02",),
-          artifacts=tuple(name+suffix for name in PLOT_NAMES for suffix in (".png", ".pdf"))+("plot_manifest.json",)),
+          artifacts=tuple(name+suffix for name in PLOT_NAMES for suffix in (".png", ".pdf"))
+                    + tuple(name+".chart.json" for name in INTERACTIVE_PLOTS)+("plot_manifest.json",)),
 )
 
 

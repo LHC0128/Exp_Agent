@@ -291,19 +291,20 @@ def _draw_null_panel(axis, figure, x_mv, y_mv, values, fit, null, label, bias_mv
 def _plot_null_map(run_dir, x_mv, y_mv, values, fit, null, *, filename, label, bias_mv):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
         _draw_null_panel(axis, figure, x_mv, y_mv, values, fit, null, label, bias_mv)
-        save_figure(figure, output_path(run_dir, filename))
+        # 零点图是 pcolormesh 热图叠加等高线，交互模板不能用色图忠实表达，只保存静态图。
+        save_figure_chart(figure, output_path(run_dir, filename), title=f"{label} null map", interactive=False)
 
 
 def _plot_component_maps(run_dir, x_mv, y_mv, c2, fit2, null2, c1, fit1, null1, bias_mv):
     """2f 与 1f 两张零点图并排，便于直接比较两个零点。"""
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import new_figure, plot_style_context, save_figure
+    from ...plotting import new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axes = new_figure(ncols=2)
@@ -311,14 +312,15 @@ def _plot_component_maps(run_dir, x_mv, y_mv, c2, fit2, null2, c1, fit1, null1, 
                          colorbar_label="|c2| at 10 kHz (mV)")
         _draw_null_panel(axes[1], figure, x_mv, y_mv, c1, fit1, null1, "1f", bias_mv, fontsize=6.5,
                          colorbar_label="|c1| at 5 kHz (mV)")
-        save_figure(figure, output_path(run_dir, "results/component_maps.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/component_maps.png"),
+                          title="2f and 1f component null maps", interactive=False)
 
 
 def _plot_complex_plane(run_dir, x_mv, y_mv, c2, fit):
     """复平面图：实测 c2 与拟合仿射网格；原点在图中即为零点。"""
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure_chart
 
     a, b, c = fit["coef"][0], fit["coef"][1], fit["coef"][2]
     with plot_style_context("paper"):
@@ -335,13 +337,14 @@ def _plot_complex_plane(run_dir, x_mv, y_mv, c2, fit):
         axis.plot(0.0, 0.0, marker="+", ms=12, mew=1.6, color="k", zorder=4, label="c2 = 0")
         format_axis(axis, xlabel="Re c2 (mV)", ylabel="Im c2 (mV)")
         axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/complex_plane.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/complex_plane.png"),
+                          title="Complex plane: measured c2 and affine fit")
 
 
 def _plot_residuals(run_dir, x_mv, y_mv, fit, bias_mv):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     bx, by = float(bias_mv[0]), float(bias_mv[1])
     residual = fit["residual"] * 1000.0
@@ -354,4 +357,5 @@ def _plot_residuals(run_dir, x_mv, y_mv, fit, bias_mv):
         format_axis(left, xlabel="X compensation voltage (mV)", ylabel="residual (mV)")
         format_axis(right, xlabel="Y compensation voltage (mV)", ylabel="residual (mV)")
         left.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/residuals.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/residuals.png"),
+                          title="Complex-plane fit residuals")

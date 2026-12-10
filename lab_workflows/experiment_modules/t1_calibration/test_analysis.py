@@ -76,6 +76,13 @@ def test_whole_staged_numeric_figures_and_raw_preserved(tmp_path):
     expected = ["T1_vs_probe_power", "inv_T1_vs_probe_power", "T1_all_decay_curves"]
     for name in expected:
         assert (one/f"results/{name}.png").is_file() and (one/f"results/{name}.pdf").is_file()
+    # 单/双面板图另有同源 chart；衰减概览是多面板网格，只落静态图。
+    for name in ("T1_vs_probe_power", "inv_T1_vs_probe_power"):
+        chart = json.loads((one/f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and (one/f"results/{name}.png").is_file()
+        assert chart["option"]["series"]
+    assert not (one/"results/T1_all_decay_curves.chart.json").exists()
     assert ctx.snapshot()["options"] == {"T1_MIN_S": .0005, "T1_MAX_S": .5}
 
 
@@ -102,6 +109,11 @@ def test_old_summary_only_and_raw_only_single(tmp_path):
     result = analysis.analyze(single)
     assert result["T1"] == pytest.approx(.025, rel=.001) and frozen_inputs(single) == before
     assert (single/"results/PDB_T1_decay.png").is_file() and (single/"results/T1_fit_residual.pdf").is_file()
+    for name in ("PDB_T1_decay", "T1_fit_residual"):
+        chart = json.loads((single/f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and (single/f"results/{name}.png").is_file()
+        assert chart["option"]["series"]
 
 
 def test_fingerprint_changed_options_archive_only_successors(tmp_path):

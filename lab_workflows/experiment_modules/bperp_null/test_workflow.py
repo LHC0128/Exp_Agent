@@ -228,6 +228,16 @@ class AnalysisTest(unittest.TestCase):
             self.assertAlmostEqual(offset[0], -12.0, places=6)
             self.assertAlmostEqual(offset[1], 5.0, places=6)
             self.assertTrue(summary["c2"]["signal_ok"])
+            # 复平面与残差是单/双面板数据图，另有同源 chart；热图零点图只落静态图。
+            for name in ("complex_plane", "residuals"):
+                chart = json.loads((root / "results" / f"{name}.chart.json").read_text(encoding="utf-8"))
+                self.assertEqual(chart["schema_version"], 1)
+                self.assertEqual(chart["chart_id"], name)
+                self.assertEqual(chart["static_name"], name + ".png")
+                self.assertTrue((root / "results" / chart["static_name"]).is_file())
+                self.assertTrue(chart["option"]["series"])
+            for name in ("null_map", "null_map_1f", "component_maps"):
+                self.assertFalse((root / "results" / f"{name}.chart.json").exists())
 
     def test_next_run_yaml_written(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -76,6 +76,14 @@ def test_complete_stepwise_and_archive_preserve_inputs(tmp_path):
     assert frozen_inputs(split)==before
     for name in stages.PLOT_NAMES:
         assert (split/f"results/{name}.png").is_file() and (split/f"results/{name}.pdf").is_file()
+    # 单/双面板图另有同源 chart；三面板瞬态示例与含热图的残差诊断只落静态图。
+    for name in ("rpump_eff_vs_pump_power_pub", "gamma_rates_vs_pump_power_pub", "transient_fit_zoom_pub"):
+        chart=json.loads((split/f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"]==1 and chart["chart_id"]==name
+        assert chart["static_name"]==name+".png" and (split/f"results/{chart['static_name']}").is_file()
+        assert chart["option"]["series"]
+    for name in ("transient_fit_examples_pub", "residuals_diagnostics_pub"):
+        assert not (split/f"results/{name}.chart.json").exists()
     old=ctx.revision
     with pytest.raises(ValueError,match="修订"): ctx.execute(["B03"],old-1)
     changed=analysis.AnalysisWorkflow(split,{"POST_DARK_TIME_S":.018})

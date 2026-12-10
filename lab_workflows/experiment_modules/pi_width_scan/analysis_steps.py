@@ -501,7 +501,7 @@ def _write_unavailable(summary, run_dir, reason, *, plot_message, write_points=F
 def _plot_scan(run_dir, summary, points, fit):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     widths = np.array([item["width_us"] for item in points], dtype=float)
     means = np.array([item["r_mean_v"] for item in points], dtype=float)
@@ -520,14 +520,15 @@ def _plot_scan(run_dir, summary, points, fit):
                      label=f"predicted {summary['predicted_width_us']:.3f} us")
         format_axis(axis, xlabel="Pulse width (us)", ylabel="R (V)")
         axis.legend(loc="best", fontsize=7)
-        save_figure(figure, output_path(run_dir, "results/r_vs_width.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/r_vs_width.png"),
+                          title="R vs pulse width")
 
 
 def _plot_harmonics(run_dir, summary, points, peak, null):
     """多相位结果写进 r_vs_width.png：上图各相位的 R，下图 |c0|、|c+1|、|c−1| 与定峰结果。"""
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     widths = np.array([item["width_us"] for item in points], dtype=float)
     phases = summary["rf_phases_deg"]
@@ -560,17 +561,21 @@ def _plot_harmonics(run_dir, summary, points, peak, null):
         bottom.plot([], [], "--", color="0.7", label=f"predicted {summary['predicted_width_us']:.3f} us")
         format_axis(bottom, xlabel="Pulse width (us)", ylabel="Harmonic amplitude (V)")
         bottom.legend(loc="best", fontsize=6)
-        save_figure(figure, output_path(run_dir, "results/r_vs_width.png"))
+        save_figure_chart(figure, output_path(run_dir, "results/r_vs_width.png"),
+                          title="Harmonic decomposition vs pulse width")
 
 
 def _plot_unavailable(run_dir, message):
     import matplotlib
     matplotlib.use("Agg")
-    from ...plotting import new_figure, plot_style_context, save_figure
+    from ...plotting import new_figure, plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         figure, axis = new_figure()
         axis.text(0.5, 0.5, message, ha="center", va="center", transform=axis.transAxes, fontsize=8,
                   wrap=True)
         axis.set_axis_off()
-        save_figure(figure, output_path(run_dir, "results/r_vs_width.png"))
+        target = output_path(run_dir, "results/r_vs_width.png")
+        # 占位图没有数据轴，不产 chart；删除上一轮同名的过期交互数据。
+        target.with_suffix(".chart.json").unlink(missing_ok=True)
+        save_figure_chart(figure, target, title="Pi width scan unavailable", interactive=False)

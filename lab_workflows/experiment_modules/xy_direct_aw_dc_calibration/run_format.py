@@ -7,7 +7,12 @@ import yaml
 from .models import XYDirectAWDCCalibrationParams
 
 EXPERIMENT_ID, DATA_TYPE = "xy-direct-aw-dc-calibration", "XY_DirectAW_DC_Calibration"
-RESULT_FILES = ('analysis.json', 'analysis.yaml', 'direct_aw_dc_calibration_curve.png', 'direct_aw_dc_calibration_residual.png', 'direct_aw_dc_calibration_results.npz', 'direct_aw_frequency_response_examples.png', 'direct_aw_sign_symmetry.png')
+# 每张结果图成对写 PNG/PDF；单/双面板图另有 <stem>.chart.json 交互数据（历史页只读 results/ 顶层）。
+RESULT_FILES = ('analysis.json', 'analysis.yaml', 'direct_aw_dc_calibration_curve.png',
+                'direct_aw_dc_calibration_residual.png', 'direct_aw_dc_calibration_results.npz',
+                'direct_aw_frequency_response_examples.png', 'direct_aw_sign_symmetry.png',
+                'direct_aw_dc_calibration_curve.chart.json', 'direct_aw_dc_calibration_residual.chart.json',
+                'direct_aw_sign_symmetry.chart.json')
 
 
 def format_block_reason(config):

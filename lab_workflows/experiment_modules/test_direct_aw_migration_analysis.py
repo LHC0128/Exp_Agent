@@ -88,6 +88,15 @@ def test_full_stepwise_numerical_and_readonly(tmp_path, module):
         assert actual["calibration_models"]==result["calibration_models"]
     assert frozen(directory)==before
     assert all(Path(p).stat().st_size for p in actual["artifacts"])
+    if not module.startswith("rf_"):
+        # 单/双面板图另有同源 chart；逐电压示例网格超出交互模板两个面板上限，只落静态图。
+        for stem in ("direct_aw_dc_calibration_curve", "direct_aw_dc_calibration_residual",
+                     "direct_aw_sign_symmetry"):
+            chart=json.loads((directory/f"results/{stem}.chart.json").read_text(encoding="utf-8"))
+            assert chart["schema_version"]==1 and chart["chart_id"]==stem
+            assert chart["static_name"]==stem+".png"
+            assert (directory/f"results/{stem}.png").is_file() and chart["option"]["series"]
+        assert not (directory/"results/direct_aw_frequency_response_examples.chart.json").exists()
 
 
 @pytest.mark.parametrize("module", MODULES)

@@ -186,6 +186,10 @@ data/T1_Calibration/MMDD_HHMM_tag/
     analysis.json
     plot_manifest.json
     *.png / *.pdf
+    T1_vs_probe_power.chart.json
+    inv_T1_vs_probe_power.chart.json
+    PDB_T1_decay.chart.json
+    T1_fit_residual.chart.json
   analysis_state.json
 ```
 
@@ -215,6 +219,7 @@ $$
 单点保留 `PDB_T1_decay`、`T1_fit_residual`；扫描保留 `T1_vs_probe_power`、
 `inv_T1_vs_probe_power`、`T1_all_decay_curves`，条件不满足时只生成适用图。
 全部使用 [公共 paper 科研绘图规范](../plotting_style.md) 的英文标注、PNG/PDF；衰减概览最多三列，保留全部功率点。
+单/双面板图（`T1_vs_probe_power`、`inv_T1_vs_probe_power`、`PDB_T1_decay`、`T1_fit_residual`）另写同名 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示；`T1_all_decay_curves` 按功率点扩展面板列，超出交互模板两个面板上限，只写 PNG/PDF。旧运行没有 `.chart.json` 时历史页回退显示原 PNG，重新分析后才补齐。
 
 历史兼容基于已验证结构而非“没有版本号就猜新版”：支持旧配置单点、带波形扫描和只有 T1 序列的旧扫描；
 旧扫描缺波形时沿用已保存 T1/误差，明确标注未重拟合，不虚构衰减图或应用拟合界限。

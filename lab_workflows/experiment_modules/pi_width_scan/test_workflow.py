@@ -396,6 +396,11 @@ class AcquisitionTest(unittest.TestCase):
                                TRUE_R_MAX_V * math.cos(math.radians(4.5)), places=9)
         self.assertEqual(ctx.state["phase_source"], "stage")
         self.assertTrue((ctx.directory.results / "phase_vs_phase.png").is_file())
+        chart = json.loads((ctx.directory.results / "phase_vs_phase.chart.json").read_text(encoding="utf-8"))
+        self.assertEqual(chart["schema_version"], 1)
+        self.assertEqual(chart["chart_id"], "phase_vs_phase")
+        self.assertEqual(chart["static_name"], "phase_vs_phase.png")
+        self.assertTrue(chart["option"]["series"])
         # 只跑 A03 时只产出相位曲线，不写扫描表。
         self.assertFalse((ctx.directory.raw / "scan.csv").exists())
         self.assertFalse((ctx.directory.raw / "R_4_0.csv").exists())
@@ -905,6 +910,11 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(point["c_minus1"]["abs_v"], abs(cm), delta=5e-5)
         self.assertAlmostEqual(summary["ratio_to_electrical"], summary["tau_pi_us"] / 5.122, places=9)
         self.assertTrue((self.run_dir / "results" / "r_vs_width.png").is_file())
+        chart = json.loads((self.run_dir / "results" / "r_vs_width.chart.json").read_text(encoding="utf-8"))
+        self.assertEqual(chart["schema_version"], 1)
+        self.assertEqual(chart["chart_id"], "r_vs_width")
+        self.assertEqual(chart["static_name"], "r_vs_width.png")
+        self.assertTrue(chart["option"]["series"])
 
     def test_harmonic_peak_at_scan_edge_is_poor(self):
         self.write_config(fast_params(z_pulse_width_start_us=2.0, z_pulse_width_stop_us=5.0))
@@ -990,6 +1000,10 @@ class AnalysisTest(unittest.TestCase):
         self.assertNotIn("signal_low", summary)
         self.assertTrue((self.run_dir / "results" / "scan_summary.json").is_file())
         self.assertTrue((self.run_dir / "results" / "r_vs_width.png").is_file())
+        chart = json.loads((self.run_dir / "results" / "r_vs_width.chart.json").read_text(encoding="utf-8"))
+        self.assertEqual(chart["schema_version"], 1)
+        self.assertEqual(chart["chart_id"], "r_vs_width")
+        self.assertTrue(chart["option"]["series"])
 
     def test_poor_fit_is_flagged_with_reason(self):
         rows = []
@@ -1030,6 +1044,8 @@ class AnalysisTest(unittest.TestCase):
         self.assertIn("raw/scan.csv", summary["reason"])
         self.assertEqual(summary["fit_quality"], "unavailable")
         self.assertTrue((self.run_dir / "results" / "r_vs_width.png").is_file())
+        # 占位图没有数据轴，不产 chart。
+        self.assertFalse((self.run_dir / "results" / "r_vs_width.chart.json").exists())
 
     def test_too_few_widths_writes_reason(self):
         rows = [[4.0, repeat, "0.1", "0.0", "2026-01-01T00:00:00+08:00", "0.05", "5000", "190", "25.0"]
