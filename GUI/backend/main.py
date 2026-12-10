@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import shutil
 from pathlib import Path
-from threading import Lock
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -145,7 +143,6 @@ from lab_workflows.z_arbitrary_control import (
     ZArbitraryControlService, ZArbitrarySettings, list_sources, preview_source,
 )
 
-from . import run_index
 from .jobs import (
     DevHardwareDisabled, Job, RestartInProgressError, ShutdownInProgressError, manager,
 )
@@ -1430,6 +1427,14 @@ async def job_events(job_id: str, request: Request):
     )
 
 
+def _is_existing_dir(path: Path) -> bool:
+    """目录存在性判断，并发删除时返回 False 而不是抛异常。"""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
 def _is_existing_file(path: Path) -> bool:
     """文件存在性判断，并发删除时返回 False 而不是抛异常。"""
     try:
@@ -1438,144 +1443,82 @@ def _is_existing_file(path: Path) -> bool:
         return False
 
 
-_RUNS_LOCK = Lock()
-_RUNS_INDEX_SIGNATURE: str | None = None
-
-
-def _runs_index_signature() -> str:
-    """运行列表索引签名；实验清单或门控函数变化后旧索引自动失效。"""
-    global _RUNS_INDEX_SIGNATURE
-    if _RUNS_INDEX_SIGNATURE is None:
-        functions: list[Callable] = [_run_verdict]
-        for identity in WORKFLOW_RUN_FORMATS.values():
-            reader = getattr(identity, "read_config", None)
-            if reader is not None:
-                functions.append(reader)
-            functions.extend((identity.format_block_reason, identity.analysis_block_reason))
-        for identity in RF_RUN_FORMATS.values():
-            functions.extend((identity.is_new_run, identity.analysis_block_reason))
-        functions.extend((
-            static_format_block_reason, static_analysis_block_reason,
-            xy_format.analysis_block_reason, known_noise_analysis_block_reason,
-        ))
-        definitions_token = "|".join(
-            f"{definition.id}:{definition.data_type}:{int(bool(definition.analysis_runner))}"
-            for definition in list_experiments()
-        )
-        _RUNS_INDEX_SIGNATURE = run_index.signature(definitions_token, tuple(functions))
-    return _RUNS_INDEX_SIGNATURE
-
-
-def _run_needs_config(definition) -> bool:
-    """该实验的运行资格是否需要读取 experiment_config.yaml。"""
-    return (definition.id in WORKFLOW_RUN_FORMATS or definition.id in RF_RUN_FORMATS
-            or definition.id == STATIC_SENSITIVITY_ID
-            or definition.id == xy_format.EXPERIMENT_ID
-            or definition.id == NOISE_SPECTRUM_XY_KNOWN_NOISE_ID)
-
-
-def _run_verdict(definition, path: Path) -> tuple[bool, bool]:
-    """返回 (是否列入列表, 是否可分析)；门控顺序与响应语义与原实现一致。"""
-    can_analyze = definition.analysis_runner is not None
-    if definition.id in WORKFLOW_RUN_FORMATS:
-        identity = WORKFLOW_RUN_FORMATS[definition.id]
-        config = run_index.read_list_config(
-            path / "experiment_config.yaml", getattr(identity, "read_config", _read_yaml))
-        if identity.format_block_reason(config):
-            return False, can_analyze
-        can_analyze = can_analyze and not identity.analysis_block_reason(config)
-    if definition.id in RF_RUN_FORMATS:
-        identity = RF_RUN_FORMATS[definition.id]
-        config = run_index.read_gate_config(path / "experiment_config.yaml", _read_yaml)
-        if not identity.is_new_run(config):
-            return False, can_analyze
-        can_analyze = can_analyze and not identity.analysis_block_reason(config)
-    if definition.id == STATIC_SENSITIVITY_ID:
-        config = run_index.read_gate_config(path / "experiment_config.yaml", _read_yaml)
-        if config and config.get("experiment_id") not in (None, definition.id):
-            return False, can_analyze
-        can_analyze = can_analyze and not static_analysis_block_reason(config)
-    if definition.id == xy_format.EXPERIMENT_ID:
-        config = run_index.read_gate_config(path / "experiment_config.yaml", _read_yaml)
-        can_analyze = can_analyze and not xy_format.analysis_block_reason(config)
-    if definition.id == NOISE_SPECTRUM_XY_KNOWN_NOISE_ID:
-        config = run_index.read_gate_config(path / "experiment_config.yaml", _read_yaml)
-        can_analyze = can_analyze and not known_noise_analysis_block_reason(config)
-    return True, can_analyze
-
-
 @app.get("/api/runs")
 def runs(experiment_id: str | None = None, limit: int = 50, offset: int = 0):
     definitions = [
         definition for definition in list_experiments()
         if experiment_id is None or definition.id == experiment_id
     ]
+    result = []
+    for definition in definitions:
+        base = data_root(ROOT) / definition.data_type
+        try:
+            if not base.exists():
+                continue
+            candidates = [
+                item for item in base.iterdir()
+                if _is_existing_dir(item)
+            ]
+        except OSError:
+            # 数据基目录被并发清理时跳过，不让整个列表请求失败。
+            continue
+        for path in candidates:
+            try:
+                modified_at = path.stat().st_mtime
+            except OSError:
+                # 运行目录被并发删除时跳过该目录，不让整个接口返回 500。
+                continue
+            results_dir = path / "results"
+            try:
+                artifacts = (
+                    [
+                        item.name for item in results_dir.iterdir()
+                        if _is_existing_file(item)
+                    ]
+                    if _is_existing_dir(results_dir)
+                    else []
+                )
+            except OSError:
+                artifacts = []
+            can_analyze = definition.analysis_runner is not None
+            if definition.id in WORKFLOW_RUN_FORMATS:
+                identity = WORKFLOW_RUN_FORMATS[definition.id]
+                config = getattr(identity, "read_config", _read_yaml)(path / "experiment_config.yaml")
+                if identity.format_block_reason(config):
+                    continue
+                can_analyze = can_analyze and not identity.analysis_block_reason(config)
+            if definition.id in RF_RUN_FORMATS:
+                identity = RF_RUN_FORMATS[definition.id]
+                config = _read_yaml(path / "experiment_config.yaml")
+                if not identity.is_new_run(config):
+                    continue
+                can_analyze = can_analyze and not identity.analysis_block_reason(config)
+            if definition.id == STATIC_SENSITIVITY_ID:
+                config = _read_yaml(path / "experiment_config.yaml")
+                if config and config.get("experiment_id") not in (None, definition.id):
+                    continue
+                can_analyze = can_analyze and not static_analysis_block_reason(config)
+            if definition.id == xy_format.EXPERIMENT_ID:
+                config = _read_yaml(path / "experiment_config.yaml")
+                can_analyze = can_analyze and not xy_format.analysis_block_reason(config)
+            if definition.id == NOISE_SPECTRUM_XY_KNOWN_NOISE_ID:
+                config = _read_yaml(path / "experiment_config.yaml")
+                can_analyze = can_analyze and not known_noise_analysis_block_reason(config)
+            result.append({
+                "id": path.name,
+                "experiment_id": definition.id,
+                "experiment_title": definition.title,
+                "path": str(path),
+                "artifacts": artifacts,
+                "can_analyze": can_analyze,
+                "modified_at": modified_at,
+            })
+    result.sort(key=lambda item: item["modified_at"], reverse=True)
+    total = len(result)
     page_size = max(1, min(limit, 200))
     page_start = max(0, offset)
-    if not definitions:
-        # 与原实现一致：没有匹配实验时不解析数据根。
-        return {"total": 0, "offset": page_start, "limit": page_size, "runs": []}
-    base_root = data_root(ROOT)
-    index = run_index.open_index(ROOT, base_root, _runs_index_signature())
-    result = []
-    with _RUNS_LOCK:
-        for definition in definitions:
-            needs_config = _run_needs_config(definition)
-            base = base_root / definition.data_type
-            try:
-                with os.scandir(base) as scanned:
-                    candidates = [entry for entry in scanned if entry.is_dir()]
-            except OSError:
-                # 数据基目录被并发清理时跳过，不让整个列表请求失败。
-                index.replace(definition.data_type, definition.id, {})
-                continue
-            cached_section = index.section(definition.data_type, definition.id)
-            section = {}
-            for candidate in candidates:
-                try:
-                    # 与原实现一致：目录 mtime 取整份 stat，scandir 缓存值在新建目录上可能相差 1 ms。
-                    modified_at = os.stat(candidate.path).st_mtime
-                except OSError:
-                    # 运行目录被并发删除时跳过该目录，不让整个接口返回 500。
-                    continue
-                path = Path(candidate.path)
-                cached = cached_section.get(candidate.name)
-                config_fingerprint = None
-                if needs_config:
-                    config_fingerprint = run_index.config_fingerprint(path / "experiment_config.yaml")
-                    if cached is not None and cached.config_fingerprint == config_fingerprint:
-                        listed, can_analyze = cached.listed, cached.can_analyze
-                    else:
-                        listed, can_analyze = _run_verdict(definition, path)
-                else:
-                    listed, can_analyze = True, definition.analysis_runner is not None
-                if not listed:
-                    # 被过滤的运行只缓存门控结果；产物名单不影响响应。
-                    section[candidate.name] = run_index.RunEntry(
-                        config_fingerprint, False, can_analyze, None, ())
-                    continue
-                results_dir = path / "results"
-                results_mtime_ns = run_index.directory_mtime_ns(results_dir)
-                if cached is not None and cached.results_mtime_ns == results_mtime_ns:
-                    artifacts = cached.artifacts
-                else:
-                    artifacts = run_index.list_artifacts(results_dir)
-                section[candidate.name] = run_index.RunEntry(
-                    config_fingerprint, True, can_analyze, results_mtime_ns, artifacts)
-                result.append({
-                    "id": candidate.name,
-                    "experiment_id": definition.id,
-                    "experiment_title": definition.title,
-                    "path": str(path),
-                    "artifacts": list(artifacts),
-                    "can_analyze": can_analyze,
-                    "modified_at": modified_at,
-                })
-            index.replace(definition.data_type, definition.id, section)
-        index.save()
-    result.sort(key=lambda item: item["modified_at"], reverse=True)
     return {
-        "total": len(result),
+        "total": total,
         "offset": page_start,
         "limit": page_size,
         "runs": result[page_start:page_start + page_size],
