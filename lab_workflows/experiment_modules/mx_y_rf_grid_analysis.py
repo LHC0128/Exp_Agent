@@ -240,24 +240,14 @@ def _ranking_item(
     return item
 
 
-def analyze_mx_y_rf_grid(
+def _load_grid_axes(
     run_dir: Path,
-    *,
     params_type: type[ParamsT],
     spec: GridAnalysisSpec,
-    evaluate_point: Callable[..., dict[str, Any]],
-    plot_full_analysis: Callable[..., str | None],
-) -> dict[str, Any]:
-    """分析任意两条控制轴组成的 Mx Y RF 完整灵敏度网格。"""
-    run_dir = Path(run_dir).resolve()
-    raw_dir = run_dir / "raw"
-    results_dir = run_dir / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
-    point_results_dir = results_dir / "points"
-    point_results_dir.mkdir(parents=True, exist_ok=True)
+) -> tuple[ParamsT, dict[str, Any], dict[str, Any], np.ndarray, np.ndarray]:
+    """读取运行参数与点清单，返回两条坐标轴。"""
     params, config = _load_params(run_dir, params_type)
-
-    manifest_path = raw_dir / "point_manifest.yaml"
+    manifest_path = run_dir / "raw" / "point_manifest.yaml"
     if not manifest_path.exists():
         raise FileNotFoundError(f"缺少点状态清单: {manifest_path}")
     with manifest_path.open(encoding="utf-8") as stream:
@@ -270,20 +260,192 @@ def analyze_mx_y_rf_grid(
         manifest[spec.inner.manifest_key],
         dtype=float,
     )
-    shape = (len(outer_axis), len(inner_axis))
-    sensitivity_matrix = np.full(shape, np.nan, dtype=float)
-    slope_matrix = np.full(shape, np.nan, dtype=float)
-    zero_point_sensitivity_matrix = np.full(shape, np.nan, dtype=float)
-    zero_point_slope_matrix = np.full(shape, np.nan, dtype=float)
-    hwhm_matrix = np.full(shape, np.nan, dtype=float)
-    valid_matrix = np.zeros(shape, dtype=bool)
-    zero_point_valid_matrix = np.zeros(shape, dtype=bool)
-    status_matrix = np.full(shape, "pending", dtype="<U32")
-    extra_matrices = {
-        field: np.full(shape, np.nan, dtype=float)
-        for field in spec.point_record_fields
+    return params, config, manifest, outer_axis, inner_axis
+
+
+def _new_grid_matrices(
+    spec: GridAnalysisSpec,
+    shape: tuple[int, int],
+) -> dict[str, Any]:
+    """创建结果矩阵、验收掩码与逐点字段矩阵。"""
+    return {
+        "sensitivity": np.full(shape, np.nan, dtype=float),
+        "slope": np.full(shape, np.nan, dtype=float),
+        "zero_point_sensitivity": np.full(shape, np.nan, dtype=float),
+        "zero_point_slope": np.full(shape, np.nan, dtype=float),
+        "hwhm": np.full(shape, np.nan, dtype=float),
+        "valid": np.zeros(shape, dtype=bool),
+        "zero_point_valid": np.zeros(shape, dtype=bool),
+        "status": np.full(shape, "pending", dtype="<U32"),
+        "extra": {
+            field: np.full(shape, np.nan, dtype=float)
+            for field in spec.point_record_fields
+        },
     }
 
+
+def _fill_point_record(
+    matrices: dict[str, Any],
+    spec: GridAnalysisSpec,
+    record: dict[str, Any],
+    outer_index: int,
+    inner_index: int,
+    status: str,
+) -> None:
+    """把点清单中的采集状态与附加字段写入矩阵。"""
+    matrices["status"][outer_index, inner_index] = status
+    for field, matrix in matrices["extra"].items():
+        value = record.get(field)
+        if isinstance(value, (int, float)):
+            matrix[outer_index, inner_index] = float(value)
+
+
+def _has_complete_point_files(
+    point_raw: Path,
+    params: ExperimentParams,
+) -> bool:
+    """判断单点原始幅度扫描与全部噪声文件是否齐全。"""
+    return (
+        (point_raw / "amplitude_scan.npz").exists()
+        and all(
+            (point_raw / f"noise_{index:03d}.npz").exists()
+            for index in range(params.noise_n_avg)
+        )
+    )
+
+
+def _evaluate_grid_point(
+    point_raw: Path,
+    params: ExperimentParams,
+    record: dict[str, Any],
+    status: str,
+    *,
+    evaluate_point: Callable[..., dict[str, Any]],
+) -> tuple[dict[str, Any] | None, str | None]:
+    """计算单点评价；采集未完成时给出无效原因。"""
+    evaluation = None
+    analysis_error = None
+    if status == "completed" or _has_complete_point_files(point_raw, params):
+        try:
+            evaluation = evaluate_point(
+                point_raw,
+                params,
+                include_rejected_fit_diagnostics=True,
+            )
+        except Exception as exc:
+            analysis_error = f"单点分析失败: {exc}"
+    else:
+        analysis_error = (
+            str(record.get("reason"))
+            if record.get("reason")
+            else f"采集状态为 {status}"
+        )
+    return evaluation, analysis_error
+
+
+def _write_grid_point_plot(
+    results_dir: Path,
+    point_dir: Path,
+    params: ExperimentParams,
+    spec: GridAnalysisSpec,
+    key: str,
+    evaluation: dict[str, Any],
+    summary: dict[str, Any],
+    plot_full_analysis: Callable[..., str | None],
+) -> str | None:
+    """按单点评价画完整分析图并返回相对路径。"""
+    if not (
+        "sensitivity" in evaluation
+        and "corrected_ft_per_sqrt_hz" in evaluation["sensitivity"]
+    ):
+        return None
+    quality_label = (
+        "VALID"
+        if evaluation["valid"]
+        else "DIAGNOSTIC ONLY - INVALID"
+    )
+    point_plot = plot_full_analysis(
+        results_dir=point_dir,
+        params=params,
+        amplitude_vpp=evaluation["amplitude_vpp"],
+        r_mean_v=evaluation["r_mean_v"],
+        fit_mask=evaluation["fit_mask"],
+        bad_point_mask=evaluation["bad_point_mask"],
+        response_fit=evaluation["response_fit"],
+        primary_slope=evaluation["primary_slope"],
+        frequency_hz=evaluation["frequency_hz"],
+        sensitivity=evaluation["sensitivity"],
+        hwhm_hz=evaluation["hwhm_hz"],
+        filename="full_analysis.png",
+        title=(
+            f"{spec.outer.point_label} "
+            f"{summary[spec.outer.coordinate_key]:.3f} V, "
+            f"{spec.inner.point_label} "
+            f"{summary[spec.inner.coordinate_key]:.3f} V | "
+            f"{quality_label}"
+        ),
+    )
+    if not point_plot:
+        return None
+    relative_plot = f"points/{key}/{point_plot}"
+    summary["full_analysis_file"] = relative_plot
+    return relative_plot
+
+
+def _update_grid_matrices(
+    matrices: dict[str, Any],
+    evaluation: dict[str, Any] | None,
+    outer_index: int,
+    inner_index: int,
+) -> None:
+    """把已成功响应拟合的单点结果填入矩阵；其余点保持 NaN。"""
+    if evaluation is None or not evaluation["response_fit"].success:
+        return
+    matrices["slope"][outer_index, inner_index] = float(
+        evaluation["primary_slope"]
+    )
+    if evaluation["hwhm_hz"] is not None:
+        matrices["hwhm"][outer_index, inner_index] = float(
+            evaluation["hwhm_hz"]
+        )
+    if evaluation["valid"]:
+        value = float(
+            evaluation["sensitivity"]["flat_median_ft_per_sqrt_hz"]
+        )
+        if np.isfinite(value):
+            matrices["sensitivity"][outer_index, inner_index] = value
+            matrices["valid"][outer_index, inner_index] = True
+    zero_point_linear = evaluation.get("zero_point_linear")
+    if zero_point_linear and zero_point_linear["success"]:
+        matrices["zero_point_slope"][outer_index, inner_index] = float(
+            evaluation["zero_point_slope"]
+        )
+    if evaluation.get("zero_point_valid"):
+        zero_point_value = float(
+            evaluation["zero_point_sensitivity"][
+                "flat_median_ft_per_sqrt_hz"
+            ]
+        )
+        if np.isfinite(zero_point_value):
+            matrices["zero_point_sensitivity"][
+                outer_index,
+                inner_index,
+            ] = zero_point_value
+            matrices["zero_point_valid"][outer_index, inner_index] = True
+
+
+def _analyze_grid_points(
+    raw_dir: Path,
+    point_results_dir: Path,
+    params: ExperimentParams,
+    spec: GridAnalysisSpec,
+    manifest: dict[str, Any],
+    matrices: dict[str, Any],
+    *,
+    evaluate_point: Callable[..., dict[str, Any]],
+    plot_full_analysis: Callable[..., str | None],
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]], list[str]]:
+    """逐点评价、画图并落盘单点分析，返回汇总与矩阵更新所需结果。"""
     summaries: list[dict[str, Any]] = []
     evaluations: dict[str, dict[str, Any]] = {}
     point_full_analysis_files: list[str] = []
@@ -291,37 +453,24 @@ def analyze_mx_y_rf_grid(
         outer_index = int(record[spec.outer.index_key])
         inner_index = int(record[spec.inner.index_key])
         status = str(record.get("status", "pending"))
-        status_matrix[outer_index, inner_index] = status
-        for field, matrix in extra_matrices.items():
-            value = record.get(field)
-            if isinstance(value, (int, float)):
-                matrix[outer_index, inner_index] = float(value)
-        point_raw = raw_dir / "points" / key
-        has_complete_files = (
-            (point_raw / "amplitude_scan.npz").exists()
-            and all(
-                (point_raw / f"noise_{index:03d}.npz").exists()
-                for index in range(params.noise_n_avg)
-            )
+        _fill_point_record(
+            matrices,
+            spec,
+            record,
+            outer_index,
+            inner_index,
+            status,
         )
-        evaluation = None
-        analysis_error = None
-        if status == "completed" or has_complete_files:
-            try:
-                evaluation = evaluate_point(
-                    point_raw,
-                    params,
-                    include_rejected_fit_diagnostics=True,
-                )
-                evaluations[key] = evaluation
-            except Exception as exc:
-                analysis_error = f"单点分析失败: {exc}"
-        else:
-            analysis_error = (
-                str(record.get("reason"))
-                if record.get("reason")
-                else f"采集状态为 {status}"
-            )
+        point_raw = raw_dir / "points" / key
+        evaluation, analysis_error = _evaluate_grid_point(
+            point_raw,
+            params,
+            record,
+            status,
+            evaluate_point=evaluate_point,
+        )
+        if evaluation is not None:
+            evaluations[key] = evaluation
         summary = _point_summary(
             key=key,
             record=record,
@@ -332,40 +481,18 @@ def analyze_mx_y_rf_grid(
         summaries.append(summary)
         point_dir = point_results_dir / key
         point_dir.mkdir(parents=True, exist_ok=True)
-        if (
-            evaluation is not None
-            and "sensitivity" in evaluation
-            and "corrected_ft_per_sqrt_hz" in evaluation["sensitivity"]
-        ):
-            quality_label = (
-                "VALID"
-                if evaluation["valid"]
-                else "DIAGNOSTIC ONLY - INVALID"
+        if evaluation is not None:
+            relative_plot = _write_grid_point_plot(
+                point_results_dir.parent,
+                point_dir,
+                params,
+                spec,
+                key,
+                evaluation,
+                summary,
+                plot_full_analysis,
             )
-            point_plot = plot_full_analysis(
-                results_dir=point_dir,
-                params=params,
-                amplitude_vpp=evaluation["amplitude_vpp"],
-                r_mean_v=evaluation["r_mean_v"],
-                fit_mask=evaluation["fit_mask"],
-                bad_point_mask=evaluation["bad_point_mask"],
-                response_fit=evaluation["response_fit"],
-                primary_slope=evaluation["primary_slope"],
-                frequency_hz=evaluation["frequency_hz"],
-                sensitivity=evaluation["sensitivity"],
-                hwhm_hz=evaluation["hwhm_hz"],
-                filename="full_analysis.png",
-                title=(
-                    f"{spec.outer.point_label} "
-                    f"{summary[spec.outer.coordinate_key]:.3f} V, "
-                    f"{spec.inner.point_label} "
-                    f"{summary[spec.inner.coordinate_key]:.3f} V | "
-                    f"{quality_label}"
-                ),
-            )
-            if point_plot:
-                relative_plot = f"points/{key}/{point_plot}"
-                summary["full_analysis_file"] = relative_plot
+            if relative_plot:
                 point_full_analysis_files.append(relative_plot)
         (point_dir / "analysis.yaml").write_text(
             yaml.safe_dump(
@@ -375,40 +502,25 @@ def analyze_mx_y_rf_grid(
             ),
             encoding="utf-8",
         )
-        if evaluation is None or not evaluation["response_fit"].success:
-            continue
-        slope_matrix[outer_index, inner_index] = float(
-            evaluation["primary_slope"]
+        _update_grid_matrices(
+            matrices,
+            evaluation,
+            outer_index,
+            inner_index,
         )
-        if evaluation["hwhm_hz"] is not None:
-            hwhm_matrix[outer_index, inner_index] = float(
-                evaluation["hwhm_hz"]
-            )
-        if evaluation["valid"]:
-            value = float(
-                evaluation["sensitivity"]["flat_median_ft_per_sqrt_hz"]
-            )
-            if np.isfinite(value):
-                sensitivity_matrix[outer_index, inner_index] = value
-                valid_matrix[outer_index, inner_index] = True
-        zero_point_linear = evaluation.get("zero_point_linear")
-        if zero_point_linear and zero_point_linear["success"]:
-            zero_point_slope_matrix[outer_index, inner_index] = float(
-                evaluation["zero_point_slope"]
-            )
-        if evaluation.get("zero_point_valid"):
-            zero_point_value = float(
-                evaluation["zero_point_sensitivity"][
-                    "flat_median_ft_per_sqrt_hz"
-                ]
-            )
-            if np.isfinite(zero_point_value):
-                zero_point_sensitivity_matrix[
-                    outer_index,
-                    inner_index,
-                ] = zero_point_value
-                zero_point_valid_matrix[outer_index, inner_index] = True
+    return summaries, evaluations, point_full_analysis_files
 
+
+def _grid_rankings(
+    summaries: list[dict[str, Any]],
+    spec: GridAnalysisSpec,
+) -> tuple[
+    list[dict[str, Any]],
+    dict[str, Any] | None,
+    list[dict[str, Any]],
+    dict[str, Any] | None,
+]:
+    """按平坦中位灵敏度排序普通与零点两套候选。"""
     ranking = sorted(
         (
             _ranking_item(item, spec, zero_point=False)
@@ -418,7 +530,6 @@ def analyze_mx_y_rf_grid(
         ),
         key=lambda item: item["flat_median_ft_per_sqrt_hz"],
     )
-    best = ranking[0] if ranking else None
     zero_point_ranking = sorted(
         (
             _ranking_item(item, spec, zero_point=True)
@@ -430,50 +541,64 @@ def analyze_mx_y_rf_grid(
         ),
         key=lambda item: item["flat_median_ft_per_sqrt_hz"],
     )
-    zero_point_best = zero_point_ranking[0] if zero_point_ranking else None
+    return (
+        ranking,
+        ranking[0] if ranking else None,
+        zero_point_ranking,
+        zero_point_ranking[0] if zero_point_ranking else None,
+    )
 
+
+def _save_grid_results(
+    results_dir: Path,
+    spec: GridAnalysisSpec,
+    outer_axis: np.ndarray,
+    inner_axis: np.ndarray,
+    matrices: dict[str, Any],
+) -> list[str]:
+    """保存优化矩阵与五张热图，返回热图文件名清单。"""
     np.savez(
         results_dir / "optimization.npz",
         **{
             spec.outer.manifest_key: outer_axis,
             spec.inner.manifest_key: inner_axis,
-            "flat_median_ft_per_sqrt_hz": sensitivity_matrix,
-            "primary_slope_v_per_vpp": slope_matrix,
+            "flat_median_ft_per_sqrt_hz": matrices["sensitivity"],
+            "primary_slope_v_per_vpp": matrices["slope"],
             "zero_point_flat_median_ft_per_sqrt_hz": (
-                zero_point_sensitivity_matrix
+                matrices["zero_point_sensitivity"]
             ),
-            "zero_point_slope_v_per_vpp": zero_point_slope_matrix,
-            "amplitude_equivalent_hwhm_hz": hwhm_matrix,
-            "valid_mask": valid_matrix,
-            "zero_point_valid_mask": zero_point_valid_matrix,
-            "acquisition_status": status_matrix,
-            **extra_matrices,
+            "zero_point_slope_v_per_vpp": matrices["zero_point_slope"],
+            "amplitude_equivalent_hwhm_hz": matrices["hwhm"],
+            "valid_mask": matrices["valid"],
+            "zero_point_valid_mask": matrices["zero_point_valid"],
+            "acquisition_status": matrices["status"],
+            **matrices["extra"],
         },
     )
     heatmaps = (
         (
             "sensitivity_heatmap.png",
-            sensitivity_matrix,
+            matrices["sensitivity"],
             "Sensitivity (fT/√Hz)",
         ),
         (
             "slope_heatmap.png",
-            slope_matrix,
+            matrices["slope"],
             "Response slope (V/Vpp)",
         ),
         (
             "zero_point_sensitivity_heatmap.png",
-            zero_point_sensitivity_matrix,
+            matrices["zero_point_sensitivity"],
             "Zero-point sensitivity (fT/√Hz)",
         ),
         (
             "zero_point_slope_heatmap.png",
-            zero_point_slope_matrix,
+            matrices["zero_point_slope"],
             "Zero-point data slope (V/Vpp)",
         ),
         (
             "hwhm_heatmap.png",
-            hwhm_matrix,
+            matrices["hwhm"],
             "Amplitude-equivalent HWHM (Hz)",
         ),
     )
@@ -487,7 +612,18 @@ def analyze_mx_y_rf_grid(
             outer_label=spec.outer.axis_label,
             colorbar_label=colorbar_label,
         )
+    return [filename for filename, _, _ in heatmaps]
 
+
+def _plot_grid_best_points(
+    results_dir: Path,
+    params: ExperimentParams,
+    evaluations: dict[str, dict[str, Any]],
+    best: dict[str, Any] | None,
+    zero_point_best: dict[str, Any] | None,
+    plot_full_analysis: Callable[..., str | None],
+) -> tuple[str | None, str | None]:
+    """画最优点与零点最优点完整分析图。"""
     best_plot = None
     if best is not None:
         evaluation = evaluations[best["key"]]
@@ -525,8 +661,26 @@ def analyze_mx_y_rf_grid(
             slope_method_label="Zero-point slope",
             local_slope_fit=evaluation["zero_point_linear"],
         )
+    return best_plot, zero_point_best_plot
 
-    result = {
+
+def _grid_result_payload(
+    run_dir: Path,
+    config: dict[str, Any],
+    spec: GridAnalysisSpec,
+    matrices: dict[str, Any],
+    best: dict[str, Any] | None,
+    ranking: list[dict[str, Any]],
+    zero_point_best: dict[str, Any] | None,
+    zero_point_ranking: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+    point_full_analysis_files: list[str],
+    heatmap_files: list[str],
+    best_plot: str | None,
+    zero_point_best_plot: str | None,
+) -> dict[str, Any]:
+    """组装优化结果载荷；文件清单与排序保持原顺序。"""
+    return {
         "success": best is not None,
         "experiment_id": config.get(
             "experiment_id",
@@ -534,8 +688,10 @@ def analyze_mx_y_rf_grid(
         ),
         "run_dir": str(run_dir),
         "objective": "minimize flat_median_ft_per_sqrt_hz",
-        "valid_point_count": int(np.count_nonzero(valid_matrix)),
-        "total_point_count": int(valid_matrix.size),
+        "valid_point_count": int(
+            np.count_nonzero(matrices["valid"])
+        ),
+        "total_point_count": int(matrices["valid"].size),
         "best_point": best,
         "ranking": ranking,
         "zero_point_method": {
@@ -548,7 +704,7 @@ def analyze_mx_y_rf_grid(
             "objective": "minimize flat_median_ft_per_sqrt_hz",
             "success": zero_point_best is not None,
             "valid_point_count": int(
-                np.count_nonzero(zero_point_valid_matrix)
+                np.count_nonzero(matrices["zero_point_valid"])
             ),
             "best_point": zero_point_best,
             "ranking": zero_point_ranking,
@@ -558,7 +714,7 @@ def analyze_mx_y_rf_grid(
         "plot_profile": "paper",
         "files": [
             "optimization.npz",
-            *(filename for filename, _, _ in heatmaps),
+            *heatmap_files,
             *point_full_analysis_files,
             *([best_plot] if best_plot else []),
             *(
@@ -568,6 +724,72 @@ def analyze_mx_y_rf_grid(
             ),
         ],
     }
+
+
+def analyze_mx_y_rf_grid(
+    run_dir: Path,
+    *,
+    params_type: type[ParamsT],
+    spec: GridAnalysisSpec,
+    evaluate_point: Callable[..., dict[str, Any]],
+    plot_full_analysis: Callable[..., str | None],
+) -> dict[str, Any]:
+    """分析任意两条控制轴组成的 Mx Y RF 完整灵敏度网格。"""
+    run_dir = Path(run_dir).resolve()
+    results_dir = run_dir / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    point_results_dir = results_dir / "points"
+    point_results_dir.mkdir(parents=True, exist_ok=True)
+    params, config, manifest, outer_axis, inner_axis = _load_grid_axes(
+        run_dir, params_type, spec
+    )
+    matrices = _new_grid_matrices(spec, (len(outer_axis), len(inner_axis)))
+    summaries, evaluations, point_full_analysis_files = (
+        _analyze_grid_points(
+            run_dir / "raw",
+            point_results_dir,
+            params,
+            spec,
+            manifest,
+            matrices,
+            evaluate_point=evaluate_point,
+            plot_full_analysis=plot_full_analysis,
+        )
+    )
+    ranking, best, zero_point_ranking, zero_point_best = _grid_rankings(
+        summaries,
+        spec,
+    )
+    heatmap_files = _save_grid_results(
+        results_dir,
+        spec,
+        outer_axis,
+        inner_axis,
+        matrices,
+    )
+    best_plot, zero_point_best_plot = _plot_grid_best_points(
+        results_dir,
+        params,
+        evaluations,
+        best,
+        zero_point_best,
+        plot_full_analysis,
+    )
+    result = _grid_result_payload(
+        run_dir,
+        config,
+        spec,
+        matrices,
+        best,
+        ranking,
+        zero_point_best,
+        zero_point_ranking,
+        summaries,
+        point_full_analysis_files,
+        heatmap_files,
+        best_plot,
+        zero_point_best_plot,
+    )
     serializable = _builtin(result)
     (results_dir / "optimization.yaml").write_text(
         yaml.safe_dump(serializable, allow_unicode=True, sort_keys=False),
