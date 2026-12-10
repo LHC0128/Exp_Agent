@@ -1,0 +1,63 @@
+"""bell-bloom-z-field-calibration 的旧路由历史：运行列表、摘要与图表导出。"""
+
+from __future__ import annotations
+
+import json
+from typing import Literal
+
+from fastapi import HTTPException
+
+from lab_workflows.common import data_root
+
+from ..run_paths import chart_export, run_dir
+from ..workflow_history import load_run_charts
+from ._shared import router, runtime
+
+BELL_BLOOM_Z_ID = "bell-bloom-z-field-calibration"
+
+
+@router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs")
+def bell_bloom_z_runs(limit: int = 50, offset: int = 0):
+    rt = runtime()
+    base = data_root(rt.root()) / rt.experiment_or_404(BELL_BLOOM_Z_ID).data_type
+    items = []
+    for path in base.glob("*/experiment_config.yaml"):
+        config = rt.read_yaml(path) or {}
+        if config.get("experiment_id") == BELL_BLOOM_Z_ID and {"started_at", "run_tag", "completion_status"} <= config.keys():
+            items.append({"run_id": path.parent.name, "timestamp": config["started_at"],
+                          "run_tag": config["run_tag"], "completion_status": config["completion_status"]})
+    items.sort(key=lambda item: item["timestamp"], reverse=True)
+    limit, offset = max(1, min(limit, 200)), max(0, offset)
+    return {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+
+
+@router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
+def bell_bloom_z_chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):
+    rt = runtime()
+    return chart_export(rt, BELL_BLOOM_Z_ID, run_id, chart_id, format)
+
+
+@router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/summary")
+def bell_bloom_z_summary(run_id: str):
+    rt = runtime()
+    directory = run_dir(rt, BELL_BLOOM_Z_ID, run_id)
+    config = rt.read_yaml(directory / "experiment_config.yaml") or {}
+    if config.get("experiment_id") != BELL_BLOOM_Z_ID:
+        raise HTTPException(404, "不是 Bell Bloom Z 标定运行")
+    if not {"started_at", "run_tag", "completion_status", "parameters"} <= config.keys():
+        raise HTTPException(409, "运行配置正在更新，请刷新后重试")
+    analysis_path = directory / "results" / "analysis.yaml"
+    analysis = rt.read_yaml(analysis_path) if analysis_path.is_file() else None
+    # 拟合失败产生的 NaN 在 API 边界转换为 null，保留磁盘诊断原值。
+    analysis = json.loads(json.dumps(analysis), parse_constant=lambda _: None)
+    return {
+        "run_id": run_id, "timestamp": config["started_at"], "run_tag": config["run_tag"],
+        "completion_status": config["completion_status"], "parameters": config["parameters"],
+        "analysis_status": config.get("analysis_status", "not_started"),
+        "failure_reason": config.get("failure_reason", ""),
+        "analysis_error": config.get("analysis_error", ""),
+        "safety_shutdown": config.get("safety_shutdown", {}), "analysis": analysis,
+        "artifacts": {path.name: f"/api/runs/{BELL_BLOOM_Z_ID}/{run_id}/artifacts/{path.name}?v={path.stat().st_mtime_ns}"
+                      for path in (directory / "results").glob("*") if path.is_file()},
+        "charts": load_run_charts(directory),
+    }

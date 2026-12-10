@@ -24,7 +24,7 @@ from lab_workflows.experiment_modules.rf_sensitivity_direct_aw import run_format
 from lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise import run_format as rf_known_noise_format
 
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
-from .runs_api import (
+from .run_paths import (
     RF_RUN_FORMATS,
     Runtime,
     assert_run_idle,

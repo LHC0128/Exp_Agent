@@ -94,20 +94,19 @@ from .jobs import (
     DevHardwareDisabled, Job, RestartInProgressError, ShutdownInProgressError, manager,
 )
 from .server_runtime import await_shutdown
-from .runs_api import (
-    AnalysisBody,
+from .run_paths import (
     Runtime,
     WORKFLOW_RUN_FORMATS,
+    read_yaml as _read_yaml,
+)
+from .runs_api import (
+    AnalysisBody,
     _create_analysis_job,
     analyze_run,
     create_router as runs_router,
-    read_yaml as _read_yaml,
 )
-from .legacy_history_api import (
-    bell_bloom_z_runs,
-    bell_bloom_z_summary,
-    create_router as legacy_history_router,
-)
+from .legacy_history import create_router as legacy_history_router
+from .legacy_history.bell_bloom_z import bell_bloom_z_runs, bell_bloom_z_summary
 from .rf_aw_extra_api import _rf_direct_aw_comparison_dir, create_router as rf_aw_router
 from .noise_spectrum_xy import XYSessionService, create_router as xy_router
 from .updates import UpdatesService, create_router as updates_router
