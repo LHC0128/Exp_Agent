@@ -16,7 +16,7 @@ from sensitivity_analysis import compute_sensitivity
 from sensitivity_analysis.fitting import LARMOR_PER_NT
 
 from ...experiment_runtime import check_cancelled, report_runtime_progress
-from ...plotting import new_figure, plot_style_context, save_figure
+from ...plotting import new_figure, plot_style_context, save_figure_chart
 from . import run_format
 from ..mx_y_rf_sensitivity.analysis_core import absolute_dispersive_response, fit_absolute_dispersive_response, fit_lorentzian_response, lorentzian_response
 
@@ -322,32 +322,35 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
         axis.legend(fontsize=8)
 
     with plot_style_context("paper"):
-        for name, draw in (("response_curve.png", response_plot), ("sensitivity.png", sensitivity_plot)):
+        # 单/双面板结果图同时写 PNG、PDF 与 <stem>.chart.json，供历史页交互查看。
+        for name, title, draw in (
+                ("response_curve.png", f"RF demodulator {component} calibration and X noise", response_plot),
+                ("sensitivity.png", f"{component} calibration / X noise sensitivity", sensitivity_plot)):
             check_cancelled()
             figure, axis = new_figure(layout="constrained")
             draw(axis)
-            save_figure(figure, output / name)
+            save_figure_chart(figure, output / name, title=title)
         figure, axis = new_figure(layout="constrained")
         if quality["n_rejected"]:
             axis.loglog(frequency[frequency > 0], before[frequency > 0], "--", label="All records")
         axis.loglog(frequency[frequency > 0], average[frequency > 0], label=f"Accepted records ({int(keep.sum())}/{len(keep)})")
         axis.set(xlabel="Frequency (Hz)", ylabel="X noise PSD (V²/Hz)")
         axis.legend(fontsize=8)
-        save_figure(figure, output / "noise_psd.png")
+        save_figure_chart(figure, output / "noise_psd.png", title="X noise PSD (accepted records)")
         check_cancelled()
         figure, axes = new_figure(nrows=2, height_ratios=(1.2, 1), width_mm=177.8, height_mm=130, layout="constrained")
         response_plot(axes[0])
         sensitivity_plot(axes[1])
-        save_figure(figure, output / "full_analysis.png")
+        save_figure_chart(figure, output / "full_analysis.png",
+                          title=f"{component} calibration and X noise sensitivity")
         if bandwidth is not None:
             with np.load(directory / "raw" / "bandwidth_data.npz", allow_pickle=False) as data:
                 frequency_bw = np.asarray(data["frequency_Hz"], dtype=float)
                 response_bw = np.asarray(data["demod3_r_V"], dtype=float)
-            for extension in ("png", "pdf"):
-                check_cancelled()
-                figure, axis = new_figure(layout="constrained")
-                bandwidth_plot(axis)
-                save_figure(figure, output / f"bandwidth_fit.{extension}")
+            check_cancelled()
+            figure, axis = new_figure(layout="constrained")
+            bandwidth_plot(axis)
+            save_figure_chart(figure, output / "bandwidth_fit.png", title="R bandwidth sqrt-Lorentzian fit")
     report_runtime_progress("analysis", "离线分析完成", 100)
     return analysis
 

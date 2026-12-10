@@ -1,5 +1,4 @@
-"""已知噪声的多控制分析入口，共用独立控制分析及审计产物。"""
-from ...plotting import save_figure
+"""已知噪声的多控制分析入口，共用独立控制分析、审计产物与父模块结果图落盘。"""
 from ..rf_sensitivity_direct_aw import control_analysis
 from . import run_format
 
@@ -21,4 +20,4 @@ def noise_psd(directory, config, nperseg):
 
 
 def sensitivity_and_plots(directory, config, nperseg, *, identity=run_format):
-    return control_analysis.sensitivity_and_plots(directory, config, nperseg, identity=identity, save_plot=save_figure)
+    return control_analysis.sensitivity_and_plots(directory, config, nperseg, identity=identity)

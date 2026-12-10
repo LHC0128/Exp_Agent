@@ -7,7 +7,14 @@ import yaml
 from .models import RFDirectAWFrequencyParams
 
 EXPERIMENT_ID, DATA_TYPE = "rf-sensitivity-direct-aw-frequency", "RF_Field_Sensitivity_AW_FreqSweep_DirectAW"
-RESULT_FILES = ('analysis.json', 'analysis.yaml', 'freq_phase_heatmap.png', 'freq_response_amplitude.png', 'freq_response_amplitude_robust.png', 'freq_response_phase.png', 'phase_scan_cv.png')
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
+RESULT_FILES = ('analysis.json', 'analysis.yaml',
+                'freq_phase_heatmap.png', 'freq_phase_heatmap.pdf',
+                'freq_response_amplitude.png', 'freq_response_amplitude.pdf', 'freq_response_amplitude.chart.json',
+                'freq_response_amplitude_robust.png', 'freq_response_amplitude_robust.pdf',
+                'freq_response_phase.png', 'freq_response_phase.pdf', 'freq_response_phase.chart.json',
+                'phase_scan_cv.png', 'phase_scan_cv.pdf', 'phase_scan_cv.chart.json')
 
 
 def format_block_reason(config):

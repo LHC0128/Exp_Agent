@@ -28,7 +28,8 @@ RESPONSE_PNG = run_format.RESPONSE_PLOT
 LOCAL_PNG = run_format.LOCAL_PLOT
 TRANSFER_PNG = run_format.TRANSFER_PLOT
 NOISE_PNG = run_format.NOISE_PLOT
-ARTIFACTS = (SUMMARY, TRANSFER_CSV, NOISE_CSV, RESPONSE_PNG, LOCAL_PNG, TRANSFER_PNG, NOISE_PNG)
+ARTIFACTS = (SUMMARY, TRANSFER_CSV, NOISE_CSV, *run_format.RESULT_FILES)
+CHART_FILES = run_format.CHART_FILES
 
 # 音调拟合（含工频与 5 kHz 载波泄漏模型）、Welch 谱、√Lorentzian 归一化与绘图实现都在
 # z_chain_common；这里保留旧名字供测试、历史脚本与产物列名使用。
@@ -646,30 +647,43 @@ phase_transfer_figure = spectrum_plot.phase_transfer_figure
 
 
 
+def _save_result_figure(figure, path, title):
+    """交互数据只在图中有可导出数据轴时写；全空诊断图只保留 PNG/PDF。"""
+    from ...plotting import save_figure_chart
+
+    axes = [ax for ax in figure.axes if ax.get_visible() and ax.has_data()
+            and getattr(ax, "_colorbar", None) is None]
+    save_figure_chart(figure, path, title=title, interactive=bool(axes))
+
+
 def _plots(directory, rows, accepted, summary, frequency, phase, band_ids, phase_lor, *,
            coarse_data=None, local_data=None):
-    from ...plotting import plot_style_context
+    from ...plotting import plot_style_context, save_figure_chart
 
     with plot_style_context("paper"):
         # --- Fig 1: A03 整周相位响应（coarse_figure 复用同一绘制逻辑） ---
+        # 相图含色标和可能的 X 放大插图，超出交互模板的可表达范围，只保存 PNG/PDF。
         fig = coarse_figure(coarse_data)
-        fig.savefig(directory / RESPONSE_PNG, dpi=240)
+        save_figure_chart(fig, directory / RESPONSE_PNG,
+                          title="A03: full-cycle phase portrait and X/Y waveforms", interactive=False)
         check_cancelled()
 
         # --- Fig 2: A04 局部标定（local_figure 复用同一绘制逻辑） ---
         fig = local_figure(local_data)
-        fig.savefig(directory / LOCAL_PNG, dpi=240)
+        save_figure_chart(fig, directory / LOCAL_PNG,
+                          title="A04: local phase portrait and Eq. (2.2.2) response", interactive=False)
         check_cancelled()
 
         # --- Fig 3: A05/A06 合并双纵轴图（左轴相位灵敏度、右轴归一化频响） ---
         fig = phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
-        fig.savefig(directory / TRANSFER_PNG, dpi=240)
+        _save_result_figure(fig, directory / TRANSFER_PNG,
+                            "A05/A06: phase sensitivity ASD and normalized transfer gain")
         check_cancelled()
 
         # --- Fig 4: A06 相位灵敏度单面板（µrad/√Hz） ---
         fig = phase_noise_figure(frequency, phase, phase_lor, band_ids, summary,
                                  title="A06: Phase sensitivity spectrum")
-        fig.savefig(directory / NOISE_PNG, dpi=240)
+        _save_result_figure(fig, directory / NOISE_PNG, "A06: Phase sensitivity spectrum")
 
 
 def analyze_frames(run_dir, config, params, expected_fingerprint):
@@ -802,8 +816,14 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
         check_cancelled()
         if fingerprint(run_dir) != expected_fingerprint:
             raise ValueError("离线分析期间输入发生变化，请重新执行 B01")
-        for name in ARTIFACTS:
-            (temporary / name).replace(output_path(run_dir, f"results/{name}"))
+        generated_charts = {name for name in CHART_FILES if (temporary / name).is_file()}
+        for name in (*ARTIFACTS, *generated_charts):
+            source = temporary / name
+            if source.is_file():
+                source.replace(output_path(run_dir, f"results/{name}"))
+        # 本次没有数据可交互的结果图不保留上次分析的交互数据，避免与最新 PNG 不一致。
+        for name in set(CHART_FILES) - generated_charts:
+            output_path(run_dir, f"results/{name}").unlink(missing_ok=True)
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
     return {key: value for key, value in summary.items() if key != "input_fingerprint"}

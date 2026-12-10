@@ -334,15 +334,25 @@ def publish_summary(run_dir, config, params, result, *, expected_fingerprint) ->
     staging = results / f".main-field-analysis-{uuid4().hex[:8]}"
     staging.mkdir()
     try:
+        from ...plotting import save_figure_chart
+
         write_state(staging / SUMMARY, summary)
         fig = floor_figure(points, optimum)
-        fig.savefig(staging / FLOOR_PLOT, dpi=240)
+        axes = [ax for ax in fig.axes if ax.get_visible() and ax.has_data()
+                and getattr(ax, "_colorbar", None) is None]
+        save_figure_chart(fig, staging / FLOOR_PLOT,
+                          title="Phase sensitivity floor and K0 versus main field current",
+                          interactive=bool(axes))
         check_cancelled()
         if fingerprint(root) != expected_fingerprint:
             raise ValueError("离线分析期间输入发生变化，请重新执行 B01")
-        for name in ARTIFACTS:
+        generated_chart = (staging / run_format.FLOOR_CHART).is_file()
+        for name in (*ARTIFACTS, *((run_format.FLOOR_CHART,) if generated_chart else ())):
             if (staging / name).is_file():
                 (staging / name).replace(output_path(root, f"results/{name}"))
+        # 本次没有可画数据时删除上次分析的交互数据，避免与最新 PNG 不一致。
+        if not generated_chart:
+            output_path(root, f"results/{run_format.FLOOR_CHART}").unlink(missing_ok=True)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     return {key: value for key, value in summary.items() if key != "input_fingerprint"}

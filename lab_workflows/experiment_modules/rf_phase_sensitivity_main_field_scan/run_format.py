@@ -23,7 +23,11 @@ REQUIRED_MAPPING_KEYS = point_format.REQUIRED_MAPPING_KEYS
 SUMMARY = "phase_sensitivity_main_field_scan_summary.json"
 POINT_TABLE = "point_noise_floor.csv"
 FLOOR_PLOT = "main_field_noise_floor.png"
-ARTIFACTS = (SUMMARY, POINT_TABLE, FLOOR_PLOT)
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
+# 底噪图成对写 PNG/PDF；交互数据只在图中有可导出数据时生成，单独列出。
+ARTIFACTS = (SUMMARY, POINT_TABLE, FLOOR_PLOT, "main_field_noise_floor.pdf")
+FLOOR_CHART = "main_field_noise_floor" + CHART_SUFFIX
 
 POINT_CONFIG = "experiment_config.yaml"
 POINTS_PARENT = "raw"

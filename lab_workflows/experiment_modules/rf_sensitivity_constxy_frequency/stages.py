@@ -1,7 +1,7 @@
 """ConstXY 唯一执行清单、节点编辑归属及真实参数失效范围。"""
 from dataclasses import asdict
 from lab_workflows.workflow_stages import DependencyRules, Stage, initial_states
-from .run_format import EXPERIMENT_ID
+from .run_format import CHART_SUFFIX, EXPERIMENT_ID
 
 FINISH_ID = "A11"
 RESPONSE_KEYS = ("DAQ_RESPONSE_METHOD", "LOCAL_PEAK_REL_WINDOW", "MAX_PICK_FREQ_ERROR_HZ", "OFFLINE_LOCKIN_USE_INTEGER_CYCLES")
@@ -22,6 +22,9 @@ SCAN = ("RUN_TAG", "ACQUISITION_MODE", "Z_RF_FREQ_START", "Z_RF_FREQ_STOP", "Z_R
 PLOTS = ("frequency_response", "frequency_response_comparison", "frequency_response_absolute", "frequency_response_fits",
     "fft_vs_offline_lockin_ratio", "hardware_vs_offline_lockin_ratio", "offline_lockin_phase", "hardware_vector_vs_scalar",
     "hardware_scalar_over_vector_ratio", "hardware_phase_vector", "daq_picked_frequency_error", "response_spectrum_examples")
+# 拟合网格（最多 3×2 面板）与典型频点谱图（最多 4 面板）超过交互模板两个面板上限，只写 PNG/PDF。
+STATIC_PLOTS = ("frequency_response_fits", "response_spectrum_examples")
+INTERACTIVE_PLOTS = tuple(name for name in PLOTS if name not in STATIC_PLOTS)
 ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (), quality_gates=("无硬件预检；双主电压回环仅允许 HF2，拒绝 MFLI",)),
     Stage("A02", "连接设备与输入初始化", "准备", ("A01",), quality_gates=("按资源复用；不占用 rf_coil 别名；TEC 串口失败告警跳过",)),

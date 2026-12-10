@@ -6,7 +6,7 @@ import json
 import numpy as np
 import yaml
 from lab_workflows.experiment_runtime import runtime_run_dir
-from lab_workflows.plotting import COLOR_GRAY, COLOR_GREEN, COLOR_OPTIMAL, COLOR_PURPLE, COLOR_TRAD, format_axis, new_figure, save_figure, set_plot_style, style_legend
+from lab_workflows.plotting import COLOR_GRAY, COLOR_GREEN, COLOR_OPTIMAL, COLOR_PURPLE, COLOR_TRAD, format_axis, new_figure, save_figure, save_figure_chart, set_plot_style, style_legend
 import matplotlib
 EXPERIMENT_TYPE = 'RF_Field_Sensitivity_AW_FreqSweep_DirectAW'
 PRIMARY_RESPONSE_METHOD = 'r_median'
@@ -110,8 +110,10 @@ def evaluate(run_dir):
     ax1.plot(valid_freqs, r_median, '.-', color=COLOR_OPTIMAL, label='R median over phase')
     format_axis(ax1, xlabel='Z RF frequency (Hz)', ylabel='Demod3 response (V)')
     style_legend(ax1)
-    save_figure(fig1, results_dir / 'freq_response_amplitude.png', close=False)
-    save_figure(fig1, results_dir / 'freq_response_amplitude_robust.png')
+    # 同图重复输出的 robust 版本只保留 PNG/PDF；交互数据按主文件名提供。
+    save_figure(fig1, results_dir / 'freq_response_amplitude_robust.png', close=False)
+    save_figure_chart(fig1, results_dir / 'freq_response_amplitude.png',
+                      title='Z RF frequency response amplitude (median over phase)')
     print(f'''图已保存: {results_dir / 'freq_response_amplitude.png'}''')
     fig2, ax2 = new_figure(kind='wide')
     ax2.plot(valid_freqs, r_max_phase, '.-', color=COLOR_GREEN, label='Legacy phase at R_max')
@@ -121,7 +123,8 @@ def evaluate(run_dir):
     ax2.axvline(primary_peak['freq_Hz'], color=COLOR_GRAY, linestyle='--')
     format_axis(ax2, xlabel='Z RF frequency (Hz)', ylabel='Phase (deg)')
     style_legend(ax2)
-    save_figure(fig2, results_dir / 'freq_response_phase.png')
+    save_figure_chart(fig2, results_dir / 'freq_response_phase.png',
+                      title='Z RF frequency response phase')
     print(f'''图已保存: {results_dir / 'freq_response_phase.png'}''')
     fig3, ax3 = new_figure(kind='square')
     phase_ext = np.concatenate([phases - 360, phases, phases + 360])
@@ -134,12 +137,15 @@ def evaluate(run_dir):
     format_axis(ax3, xlabel='Z RF phase (deg)', ylabel='Z RF frequency (Hz)')
     cb = fig3.colorbar(im, ax=ax3)
     cb.set_label('R (V)')
-    save_figure(fig3, results_dir / 'freq_phase_heatmap.png')
+    # 二维色图（QuadMesh）超出交互模板表达范围，只保留 PNG/PDF。
+    save_figure_chart(fig3, results_dir / 'freq_phase_heatmap.png',
+                      title='R amplitude versus RF phase and frequency', interactive=False)
     print(f'''图已保存: {results_dir / 'freq_phase_heatmap.png'}''')
     fig4, ax4 = new_figure()
     ax4.plot(valid_freqs, r_cv, '.-', color=COLOR_TRAD)
     format_axis(ax4, xlabel='Z RF frequency (Hz)', ylabel='std(R over phase) / mean(R)')
-    save_figure(fig4, results_dir / 'phase_scan_cv.png')
+    save_figure_chart(fig4, results_dir / 'phase_scan_cv.png',
+                      title='Response coefficient of variation across phase')
     print(f'''图已保存: {results_dir / 'phase_scan_cv.png'}''')
     analysis = {'experiment_type': EXPERIMENT_TYPE, 'data_dir': str(DATA_DIR), 'method': f'''Primary response = {PRIMARY_RESPONSE_METHOD}; R_max is retained only as legacy diagnostic''', 'n_frequencies': int(len(freqs)), 'n_valid_frequencies': int(len(valid_freqs)), 'invalid_freq_Hz': invalid_freqs.tolist(), 'n_phases': int(len(phases)), 'fixed_Z_RF_amplitude_Vpp': config.get('freq_sweep', {}).get('Z_RF_AMPLITUDE_Vpp', None), 'freq_range_Hz': [float(freqs[0]), float(freqs[-1])], 'phase_range_deg': [float(phases[0]), float(phases[-1])], 'primary_response_method': PRIMARY_RESPONSE_METHOD, 'primary_peak_response': {'freq_Hz': primary_peak['freq_Hz'], 'R_V': primary_peak['R_V']}, 'primary_bandwidth': {'f_low_Hz': primary_peak['f_low_Hz'], 'f_high_Hz': primary_peak['f_high_Hz'], 'bandwidth_Hz': primary_peak['bandwidth_Hz'], 'Q_factor': primary_peak['Q_factor'], 'criterion': '-3dB (primary response / sqrt(2))'}, 'legacy_r_max_peak_response': {'freq_Hz': legacy_peak['freq_Hz'], 'R_V': legacy_peak['R_V'], 'phase_deg_raw': float(r_max_phase[int(np.nanargmax(r_max_legacy))])}, 'phase_scan_diagnostic': {'median_cv': float(np.nanmedian(r_cv)), 'max_cv': float(np.nanmax(r_cv))}, 'freq_response': {'freq_Hz': valid_freqs.tolist(), 'R_V_primary': primary_response.tolist(), 'R_V_mean': r_mean.tolist(), 'R_V_median': r_median.tolist(), 'R_V_coherent': coherent.tolist(), 'R_V_max_legacy': r_max_legacy.tolist(), 'phase_deg_r_max_legacy_raw': r_max_phase.tolist(), 'phase_deg_r_max_legacy_unwrapped': r_max_phase_unwrapped.tolist(), 'phase_deg_coherent': coherent_phase_deg.tolist(), 'phase_cv': r_cv.tolist()}}
     analysis_path = results_dir / 'analysis.yaml'

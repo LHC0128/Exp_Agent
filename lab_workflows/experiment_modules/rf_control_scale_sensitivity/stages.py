@@ -1,6 +1,6 @@
 """每个控制 × Scale 原子执行校相、RF 相位设置与测量，外层只共享固定准备。"""
 from dataclasses import replace
-from .run_format import POINT_CALIBRATION_STAGES
+from .run_format import CHART_SUFFIX, POINT_CALIBRATION_STAGES
 from ..rf_sensitivity_direct_aw import stages as shared
 from ..rf_sensitivity_direct_aw.stages import FINISH_ID, invalidated_stages, invalidate, validate_selection, parameter_impacts
 from lab_workflows.workflow_stages import Stage, initial_states
@@ -25,6 +25,11 @@ ACQUISITION = tuple(replace(stage, artifacts=(),
     Stage("A15", "响应恢复与本轮安全收尾", "逐点完整测量与结束", ("A13",)),
     Stage(FINISH_ID, "安全收尾 / 结束会话", "逐点完整测量与结束", ()),
 )
+# B04 的单面板结果图成对写 PNG/PDF，另有 <stem>.chart.json 交互数据；2×2 比较图只写静态图。
+RESULT_PLOTS = ("full_analysis.png", "response_curves.png", "frequency_curves.png", "sensitivity_spectra.png")
+INTERACTIVE_PLOTS = ("response_curves.png", "frequency_curves.png", "sensitivity_spectra.png")
+RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
+                       *(name.removesuffix(".png") + CHART_SUFFIX for name in INTERACTIVE_PLOTS))
 ANALYSIS = (
     Stage("B01", "校验已封存的控制 × Scale 原始数据", "独立离线分析", (),
           quality_gates=("实验身份及完整清单有效；v2 逐点校相和扫描／手动 RF 相位一致，v1 按历史标称校相规则校验",)),
@@ -35,9 +40,7 @@ ANALYSIS = (
           ("psd_index.json", "psd_data.npz", "noise_record_quality.csv", "noise_rejection_summary.json")),
     Stage("B04", "斜率、色散线宽、中心频率与灵敏度比较", "独立离线分析", ("B03",),
           ("SENSITIVITY_BAND_MIN_HZ", "SENSITIVITY_BAND_MAX_HZ"),
-          ("analysis.json", "analysis.yaml", "metrics.csv", "sensitivity.npz",
-           "full_analysis.png", "full_analysis.pdf", "response_curves.png", "response_curves.pdf",
-           "frequency_curves.png", "frequency_curves.pdf", "sensitivity_spectra.png", "sensitivity_spectra.pdf")),
+          ("analysis.json", "analysis.yaml", "metrics.csv", "sensitivity.npz", *RESULT_FIGURE_FILES)),
 )
 
 

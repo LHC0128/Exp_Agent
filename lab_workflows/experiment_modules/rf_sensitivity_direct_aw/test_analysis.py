@@ -52,6 +52,23 @@ REGRESSION_CASES = {
 }
 
 
+def chart_assertions(results: Path):
+    """结果图成对写 PNG/PDF，单/双面板图另有名称与 schema 合规的交互数据。"""
+    from . import run_format
+    from .stages import RESULT_FIGURE_FILES
+    for name in ("response_curve.png", "sensitivity.png", "noise_psd.png", "full_analysis.png"):
+        assert (results / name).stat().st_size > 0, name
+        assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
+    for name in RESULT_FIGURE_FILES:
+        if name.endswith(run_format.CHART_SUFFIX) and (results / name).is_file():
+            assert (results / name).stat().st_size <= 2 * 1024 * 1024, name
+            chart = json.loads((results / name).read_text(encoding="utf-8"))
+            stem = name.removesuffix(run_format.CHART_SUFFIX)
+            assert chart["schema_version"] == 1 and chart["chart_id"] == stem
+            assert chart["static_name"] == stem + ".png"
+            assert chart["title"] and chart["option"]["series"]
+
+
 def synthetic_run(directory: Path, *, demod_idx=3) -> tuple[dict, float]:
     (directory / "raw").mkdir(parents=True)
     params = replace(RFSensitivityDirectAWParams(), rf_amp_points=41, noise_n_avg=2, noise_nperseg=400, demod3_idx=demod_idx)
@@ -140,6 +157,7 @@ def test_x_slope_psd_sensitivity_and_artifacts(tmp_path):
     assert result["frequency_response_correction"]["hwhm_Hz"] == pytest.approx(hwhm_hz, rel=1e-5)
     for name in ("response_curve.png", "noise_psd.png", "sensitivity.png", "full_analysis.png", "analysis.yaml", "analysis.json"):
         assert (tmp_path / "results" / name).stat().st_size > 100
+    chart_assertions(tmp_path / "results")
 
 
 def write_bandwidth(directory, *, gamma=300.0, center=3000.0, demod_idx=3, mode="frequency_sweep"):
@@ -178,8 +196,10 @@ def test_bandwidth_fit_overrides_dispersive_hwhm(tmp_path):
         assert data["f_larmor_Hz"] == pytest.approx(300.0, rel=1e-3)
         assert data["bandwidth_hwhm_Hz"] == pytest.approx(300.0, rel=1e-3)
         assert np.isnan(data["gamma_nT"])
-    for name in ("bandwidth_fit.png", "bandwidth_fit.pdf"):
+    for name in ("bandwidth_fit.png", "bandwidth_fit.pdf", "bandwidth_fit.chart.json"):
         assert (tmp_path / "results" / name).stat().st_size > 100
+    chart = json.loads((tmp_path / "results/bandwidth_fit.chart.json").read_text(encoding="utf-8"))
+    assert chart["chart_id"] == "bandwidth_fit" and chart["option"]["series"]
 
 
 @pytest.mark.parametrize("change", ["missing_r", "partial", "shape", "non_finite"])

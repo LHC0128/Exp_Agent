@@ -4,6 +4,8 @@ from .models import RFConstXYFrequencyParams
 EXPERIMENT_ID = "rf-sensitivity-constxy-frequency"
 DATA_TYPE = "RF_Field_Sensitivity_ConstXY_FreqSweep"
 RAW_FORMAT_VERSION = 1
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Z_magnetic_field", "Time_sequence_2", "X_magnetic_field", "Y_magnetic_field",
     "X_magnetic_field_AM", "Y_magnetic_field_AM", "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
     "Time_sequence", "Temp_Switch", "temperature", "lockin_demod0")

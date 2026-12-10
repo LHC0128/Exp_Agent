@@ -8,8 +8,9 @@ import os
 from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from lab_workflows.workflow_state import read_state, write_state
-from . import analysis_steps as steps, analysis_plotting
-from .stages import ANALYSIS, ANALYSIS_KEYS, PLOTS, invalidate, invalidated_stages, validate_selection
+from . import analysis_steps as steps, analysis_plotting, run_format
+from .stages import (ANALYSIS, ANALYSIS_KEYS, INTERACTIVE_PLOTS, PLOTS, invalidate,
+                     invalidated_stages, validate_selection)
 from lab_workflows.workflow_stages import initial_states
 
 
@@ -70,6 +71,7 @@ class AnalysisWorkflow:
         names = list(next(stage.artifacts for stage in self.stages if stage.id == item))
         if item == "B03":
             names += [name+suffix for name in PLOTS for suffix in (".png", ".pdf")]
+            names += [name + run_format.CHART_SUFFIX for name in INTERACTIVE_PLOTS]
         return names
 
     def _archive(self, item):

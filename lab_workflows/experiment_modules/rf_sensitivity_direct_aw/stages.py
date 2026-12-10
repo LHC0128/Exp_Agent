@@ -1,6 +1,7 @@
 """DirectAW 的唯一流程清单、参数归属和依赖失效规则。"""
 from dataclasses import asdict, replace
 from lab_workflows.workflow_stages import Stage, initial_states
+from .run_format import CHART_SUFFIX
 
 
 FINISH_ID = "A16"
@@ -41,7 +42,8 @@ ACQUISITION = (
     Stage("A11", "控制 AM 与 Z RF 触发相位扫描（可跳过）", "四级相位校准", ("A10",),
           ("Z_PHASE_SCAN_ENABLED", "Z_PHASE_SCAN_START_DEG", "Z_PHASE_SCAN_STOP_DEG", "Z_PHASE_SCAN_STEP_DEG",
            "TEMP_GROUP_SIZE", "SYSTEM_SETTLE_S", "SCAN_POINT_DURATION_S"),
-          ("raw/z_phase_scan.npz", "results/z_phase_scan.png", "results/z_phase_scan.pdf"),
+          ("raw/z_phase_scan.npz", "results/z_phase_scan.png", "results/z_phase_scan.pdf",
+           "results/z_phase_scan" + CHART_SUFFIX),
           display_parameters=("Z_PHASE_SCAN_ENABLED", "Z_BURST_PHASE_INIT",
                               "Z_PHASE_SCAN_START_DEG", "Z_PHASE_SCAN_STOP_DEG", "Z_PHASE_SCAN_STEP_DEG",
                               "Z_RF_AMPLITUDE_INIT", *SCAN)),
@@ -75,6 +77,14 @@ MULTI_ACQUISITION = tuple(replace(stage,
 SINGLE_ACQUISITION = ACQUISITION
 ACQUISITION = MULTI_ACQUISITION
 
+# B04 的单/双面板结果图成对写 PNG/PDF，另有 <stem>.chart.json 交互数据。
+RESULT_PLOTS = ("response_curve.png", "sensitivity.png", "noise_psd.png", "full_analysis.png",
+                "bandwidth_fit.png")
+RESULT_FIGURE_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS),
+                       *(name.removesuffix(".png") + CHART_SUFFIX for name in RESULT_PLOTS))
+# 整轮多控制只汇总 full_analysis；三面板相位对比图超过交互模板两个面板上限，只写静态图。
+MULTI_RESULT_FIGURE_FILES = ("full_analysis.png", "full_analysis.pdf", "full_analysis" + CHART_SUFFIX,
+                             "z_phase_response_comparison.png", "z_phase_response_comparison.pdf")
 ANALYSIS = (
     Stage("B01", "加载配置与校验原始数据", "独立离线分析", (),
           quality_gates=("实验身份、原始格式、响应及噪声数据资格有效，采集已封存",)),
@@ -83,17 +93,14 @@ ANALYSIS = (
           ("NOISE_NPERSEG", "NOISE_OUTLIER_POLICY", "SENSITIVITY_BAND_MIN_HZ", "SENSITIVITY_BAND_MAX_HZ"),
           ("psd_avg.npz", "noise_rejection_summary.json", "noise_record_quality.csv")),
     Stage("B04", "RF 灵敏度、频响补偿与结果图", "独立离线分析", ("B03",), artifacts=(
-        "sensitivity.npz", "analysis.yaml", "analysis.json", "bandwidth_fit.png", "bandwidth_fit.pdf",
-        "response_curve.png", "response_curve.pdf",
-        "noise_psd.png", "noise_psd.pdf", "sensitivity.png", "sensitivity.pdf", "full_analysis.png", "full_analysis.pdf")),
+        "sensitivity.npz", "analysis.yaml", "analysis.json", *RESULT_FIGURE_FILES)),
 )
 
 
 MULTI_ANALYSIS = tuple(replace(stage,
     artifacts={"B01": (), "B02": ("response_fits.json",),
         "B03": ("psd_index.json", "noise_rejection_summary.json", "noise_record_quality.csv"),
-        "B04": ("sensitivity.npz", "analysis.yaml", "analysis.json", "full_analysis.png", "full_analysis.pdf",
-            "z_phase_response_comparison.png", "z_phase_response_comparison.pdf")}[stage.id],
+        "B04": ("sensitivity.npz", "analysis.yaml", "analysis.json", *MULTI_RESULT_FIGURE_FILES)}[stage.id],
 ) for stage in ANALYSIS)
 SINGLE_ANALYSIS = ANALYSIS
 ANALYSIS = MULTI_ANALYSIS

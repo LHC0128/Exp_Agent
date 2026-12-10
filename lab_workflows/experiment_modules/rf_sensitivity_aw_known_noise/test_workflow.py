@@ -266,12 +266,13 @@ def test_manual_rf_phase_is_shared_without_moving_injected_noise(known_rig, monk
 
 def test_two_controls_complete_and_analyze_without_sources(known_rig, monkeypatch):
     figures = []
-    original = analysis_steps.save_figure
-    def capture(figure, path):
+    from ..rf_sensitivity_direct_aw import control_analysis
+    original = control_analysis.save_figure_chart
+    def capture(figure, path, *, title, interactive=True):
         if path.name == "full_analysis.png":
             figures.append(figure)
-        return original(figure, path)
-    monkeypatch.setattr(analysis_steps, "save_figure", capture)
+        return original(figure, path, title=title, interactive=interactive)
+    monkeypatch.setattr(control_analysis, "save_figure_chart", capture)
     directory = workflow.run(known_rig.params, project_root=known_rig.tmp_path)
     config = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
     assert config["schema_version"] == RFSensitivityKnownNoiseParams.schema_version

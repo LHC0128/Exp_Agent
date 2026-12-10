@@ -10,6 +10,8 @@ SIGNAL_CHAIN = "Demod0 Y -> AuxOut2 -> Signal Input2 -> Demod3 X"
 RESPONSE_COMPONENT = "X"
 ACQUISITION_METHOD = "direct_aw_x"
 COMPARISON_JOB_KIND = f"comparison:{EXPERIMENT_ID}"
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 COMPARISON_FILES = ("full_analysis_comparison.png", "full_analysis_comparison.pdf")
 
 

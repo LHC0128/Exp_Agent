@@ -33,6 +33,14 @@ TRANSFER_TABLE = "phase_transfer.csv"
 TRANSFER_PLOT = "phase_transfer.png"
 NOISE_TABLE = "phase_noise.csv"
 NOISE_PLOT = "phase_noise.png"
+# 每张结果图成对写 PNG/PDF；A05/A06 的单面板双纵轴图另有 <stem>.chart.json 交互数据。
+# A03 整周相图与 A04 局部标定图含色标和可能的 X 放大插图，交互模板不能忠实表达，只写 PNG/PDF。
+CHART_SUFFIX = ".chart.json"
+RESULT_PLOTS = (RESPONSE_PLOT, LOCAL_PLOT, TRANSFER_PLOT, NOISE_PLOT)
+INTERACTIVE_PLOTS = (TRANSFER_PLOT, NOISE_PLOT)
+# 结果为每图成对 PNG/PDF；交互数据只在图中存在可导出数据时生成，因此单独列出。
+RESULT_FILES = (*RESULT_PLOTS, *(name.replace(".png", ".pdf") for name in RESULT_PLOTS))
+CHART_FILES = tuple(name.removesuffix(".png") + CHART_SUFFIX for name in INTERACTIVE_PLOTS)
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v"), "scope": ("time_s", "reference_v", "coil_v")}
 _MAX_POINTS = 5_000_000
 _LEGACY_V1_ADDED_KEYS = frozenset({"DEMOD0_DYNAMIC_TC", "DEMOD0_DYNAMIC_RATE"})

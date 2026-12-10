@@ -107,7 +107,7 @@ data/RF_Field_Sensitivity_AW_Known_Noise/<timestamp>_<tag>/
     experiment_config.yaml
     raw/                  # 该版本响应、噪声、校相及逐点 Z 合成波形
     results/              # 该版本独立分析结果
-  results/                # 聚合摘要、NPZ 与多版本对比 PNG/PDF
+  results/                # 聚合摘要、NPZ、多版本对比 PNG/PDF 与 full_analysis 交互数据
 ```
 
 A13B 保持 `BW_FREQ_START`、`BW_FREQ_STOP`、`BW_FREQ_POINTS` 定义的原始等间隔网格，只跳过与当前 `Z_RF_FREQ` 相同的频点（绝对容差 1e-6 Hz），不补点、不重分配步进，实际测量点数可能少于设定点数；跳过后不足 5 点时预检拒绝。A13 幅度标定仍使用原载频。新带宽文件和采集元数据记录 `skipped_z_rf_frequency_Hz`，离线分析按跳过后的完整网格校验；历史文件缺少此标记时仍按原完整网格点数规则处理，不自动重解释或删除历史点。
@@ -119,5 +119,7 @@ A13B 保持 `BW_FREQ_START`、`BW_FREQ_STOP`、`BW_FREQ_POINTS` 定义的原始�
 离线分析兼容本实验参数 `schema_version` 为 2、3、4 的运行；版本 4 取消手动噪声幅度参数，响应与噪声原始记录仍沿用既有格式。父运行和各控制子运行均核对实验身份、采集方法、采集完成与校相通过状态，分析使用各自保存的参数，不迁移或降级历史配置。
 
 多版本响应、灵敏度及相位图使用英文图例：ASCII 控制名直接显示，中文等非 ASCII 名称按本轮选择顺序显示为 `Control N`；目录、配置和 GUI 保留原名，摘要的 `plot_label` 记录对应图例。聚合 `full_analysis.png` / `.pdf` 仅展示 RF 响应与灵敏度两幅图，各子运行的噪声 PSD 结果仍保存。开启扫描时，离线分析从各子运行的 A11 `raw/z_phase_scan.npz` 绘制 `z_phase_response_comparison.png` / `.pdf`，按相位排序，在 X、Y、R 三个面板中叠加全部控制版本；不依赖采集阶段已经生成的相位图片。关闭扫描时不生成扫描 NPZ 及相位图，摘要记录 `rf_phase_scan_status=skipped` 和各版本的手动相位来源，响应和灵敏度分析照常进行。B01 必须同时核对父子运行的共用设置、`mode=manual`、`scan_skipped=true`、零扫描点及响应文件实际正负相位；不能仅因缺少扫描文件就认定为手动模式。旧记录缺开关时仍按扫描校验，缺文件或记录损坏会报错。响应、噪声数组格式和历史参数版本不变。
+
+每张结果图成对保存 PNG/PDF；聚合 `full_analysis` 为两面板图，另写 `full_analysis.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页交互查看，各控制子运行的响应、灵敏度及噪声图同样成对输出并可交互。三面板 `z_phase_response_comparison` 超过交互模板两个面板上限，只保留 PNG/PDF。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 运行分析结果与历史 Tab 除聚合响应/灵敏度图和实际存在的 Z RF 相位响应对比图外，按控制版本逐张展示 `controls/<版本>/results/full_analysis.png`：上半幅同时绘制 X、Y、R 响应，叠加 X 色散拟合、斜率和线宽注释；下半幅绘制原始/补偿灵敏度、平坦频带及其中位数。页面按控制版本标注图名，点击图片下载 PNG，旁边提供该版本 PDF 下载，下载文件名包含版本名称；缺失结果不会显示损坏的图片链接。指标、参数快照与诊断仍可查看，支持填回参数和重新分析。具体目录的 Welch 段长、异常谱策略和评分频带分析草稿与下一次实验参数隔离，保存默认值不写回历史采集配置。单次运行内支持多控制对比。

@@ -751,7 +751,11 @@
           "phase_response.png",
           "local_calibration.png",
           "phase_transfer.png",
-          "phase_noise.png"
+          "phase_noise.png",
+          "phase_response.pdf",
+          "local_calibration.pdf",
+          "phase_transfer.pdf",
+          "phase_noise.pdf"
         ],
         "display_parameters": [],
         "quality_gates": [

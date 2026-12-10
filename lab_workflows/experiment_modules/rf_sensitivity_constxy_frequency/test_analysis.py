@@ -106,6 +106,30 @@ def test_complete_and_stepwise_match_and_plots_keep_numeric_inputs(tmp_path):
     assert analysis.AnalysisWorkflow(full).snapshot()["summary"]["status"] == "completed"
 
 
+def test_plot_products_publish_png_pdf_and_chart_sidecars(tmp_path):
+    """单/双面板图成对写 PNG/PDF 与 <stem>.chart.json；多面板网格与典型谱图只写静态图。"""
+    run=synthetic_run(tmp_path/"run")
+    analysis.analyze(run)
+    results=run/"results"
+    present=[name for name in stages.PLOTS if (results/(name+".png")).is_file()]
+    assert {"frequency_response","frequency_response_comparison","offline_lockin_phase"} <= set(present)
+    for name in present:
+        assert (results/(name+".pdf")).stat().st_size>0,name
+    # 拟合网格（最多 3×2 面板）与典型频点谱图（最多 4 面板）超出两个面板上限。
+    for name in stages.STATIC_PLOTS:
+        assert not (results/(name+run_format.CHART_SUFFIX)).exists(),name
+    interactive=[name for name in stages.INTERACTIVE_PLOTS if name in present]
+    assert len(interactive)>=3
+    for name in interactive:
+        chart_path=results/(name+run_format.CHART_SUFFIX)
+        assert chart_path.stat().st_size<=2*1024*1024,name
+        chart=json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"]==1 and chart["chart_id"]==name
+        assert chart["static_name"]==name+".png" and chart["title"] and chart["option"]["series"]
+    manifest=json.loads((results/"plot_manifest.json").read_text(encoding="utf-8"))
+    assert {name+run_format.CHART_SUFFIX for name in interactive} <= set(manifest["artifacts"])
+
+
 @pytest.mark.parametrize("mode", ["daq_fft_y","demod_r"])
 def test_single_modes_and_empty_fit_diagnostics(tmp_path, mode):
     run=synthetic_run(tmp_path/mode,mode=mode)

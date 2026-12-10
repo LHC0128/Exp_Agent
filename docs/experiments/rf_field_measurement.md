@@ -313,7 +313,7 @@ data/RF_Field_Sensitivity_AW/<run_id>/
       noise_rejection_summary.json
       sensitivity.npz
       analysis.yaml
-      full_analysis.png
+      full_analysis.png|.pdf|.chart.json
   results/
     response_fits.json
     psd_index.json
@@ -322,11 +322,13 @@ data/RF_Field_Sensitivity_AW/<run_id>/
     sensitivity.npz             # 各控制键带名称前缀
     analysis.yaml
     analysis.json
-    full_analysis.png          # 多控制响应与灵敏度汇总
-    z_phase_response_comparison.png # 仅扫描相位时存在
+    full_analysis.png|.pdf|.chart.json      # 多控制响应与灵敏度汇总
+    z_phase_response_comparison.png|.pdf    # 仅扫描相位时存在；三面板只写静态图
 ```
 
 多控制响应、灵敏度及相位汇总图使用英文图例：ASCII 控制名直接显示，中文等非 ASCII 名称按本轮选择顺序显示为 `Control N`；目录、配置及 GUI 保留原始名称，摘要的 `plot_label` 记录对应图例。
+
+每张结果图成对保存 PNG/PDF；不超过两个面板的图另写 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名、`static_name` 指向同目录 PNG），历史页据此显示 ECharts 交互图；各控制子目录 `results/` 的结果图同样成对输出并带交互数据。整轮多控制的 `z_phase_response_comparison` 为 X/Y/R 三面板、超过交互模板两个面板上限，只保留 PNG/PDF。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 运行配置保存新格式标记、采集/校相/分析状态、触发来源、正负 RF 相位、校相历史、
 RF 相位来源（扫描/手动）、跳过标记及最终相位、响应定长采集信息（时长、实际采样率、温控分组点数）、实际响应/噪声采样率、HF2 节点回读和安全收尾报告。
@@ -334,7 +336,7 @@ RF 相位来源（扫描/手动）、跳过标记及最终相位、响应定长�
 `hf2_noise_snapshot`、`hf2_final_snapshot` 分别记录噪声配置和收尾后的 HF2 设置。
 `raw/z_phase_scan.npz` 保存成对扫描相位轴、每点 R/X/Y 时序与均值/标准差及正交拟合
 中间量；跳过扫描时不生成该 NPZ 及相位 PNG/PDF，分析仍可读取完整响应与噪声数据。
-`results/z_phase_scan.png` 上幅为 R/X/Y 随相位曲线，下幅为成对同相/正交分量
+`results/z_phase_scan.png`（两面板，另写 `z_phase_scan.chart.json` 交互数据）上幅为 R/X/Y 随相位曲线，下幅为成对同相/正交分量
 与拟合及选定相位，拟合失败时仅绘制实测曲线。原始响应包含有符号磁场轴、每点 X/Y/R 均值与
 标准差、逐点时序矩阵、相位、采样时长与实际采样率；`raw/bandwidth_data.npz`（仅扫频测线宽模式）
 保存频率轴、扫频幅度、每点 X/Y/R 均值与标准差、时序矩阵、逐点实际采样率 `point_actual_rate_Sa_s` 和恢复频率标记；保留 `actual_rate_Sa_s` 记录最近采集点的速率。噪声 NPZ 包含 `noise_x_V`、`actual_rate_Sa_s`、Demod 索引和信号路径。

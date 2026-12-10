@@ -122,7 +122,7 @@ data/RF_Field_Sensitivity_ConstXY_FreqSweep/<run_id>/
     analysis.yaml
     frequency_response.npz
     plot_manifest.json
-    *.png / *.pdf
+    *.png / *.pdf / *.chart.json
 ```
 
 保留原频点文件名、Y／time／最终实际率、硬件 X/Y/R/theta 数组及矢量／标量统计字段，新增每点完整性标志和恢复后才写的采集元数据。新 raw 格式独立为 v1，不与参数 schema v2 混用；新索引以不含 pickle 的 JSON 为权威，NPZ 为旧工具兼容。明确识别旧未标记格式的实验身份、`freq_sweep`、`xy_const_field`、两路解调配置及原索引／波形结构；不把任意缺标记目录猜作新格式。五份既有 ConstXY 运行属于此兼容范围。旧手工配置由模型统一迁移，未记录的字段使用模型回退，不宣称已知当年未保存的实际设置。历史原件不重写。
@@ -130,5 +130,7 @@ data/RF_Field_Sensitivity_ConstXY_FreqSweep/<run_id>/
 科学算法保留整段 Hann FFT／原 Welch 提取选项、原频率误差可疑点、整数周期软件锁相，以及 `sqrt(mean(X)^2 + mean(Y)^2)` 主响应和 `mean(R)` 正偏置诊断。−3 dB 带宽保持原离散阈值范围，不新增插值。单峰改为平方根洛伦兹幅度模型 `R(f)=A·γ/√((f−f0)²+γ²)`，原 Bloch 双峰模型本来就是传递函数模，保持不变。优化重启、固定随机种子、参数与不确定度及原图名保持；单峰旧 `hwhm_Hz`／`fwhm_Hz` 分别保留 γ／2γ，明确为功率半高宽／幅度 −3 dB 宽，新增幅度半高宽 `√3γ`／全宽 `2√3γ` 及对应不确定度。绘图与残差同步新模型，−3 dB 线不标为幅度半高线。JSON／YAML 与 `frequency_response.npz` 均记录单峰模型、宽度定义、幅度半高宽及其不确定度；NPZ 按 `lorentzian_<取值方式>_` 前缀保存，旧 `fit_model` 选择键不变。拟合失败仍保存原因，不等于科学质量通过。历史数据与已有结果不自动重算或改写，见[频率响应拟合清单](../frequency_response_fitting.md)。
 
 每个分析阶段保存内容 SHA 指纹、参数和修订；原始输入、配置或产物被改动即失效。重算只归档所选阶段和后继产物到 `results/before_*`，B03 重画不移动仍使用的 B01/B02 数值输入；缺失或坏输入在归档旧科学结果前拒绝。读取历史分析状态不写配置，覆盖值只写 `analysis_state.json`；采集仍在写入的目录拒绝分析，整次和分步重分析共享目录锁。
+
+每张结果图成对保存 PNG/PDF；不超过两个面板的图另写 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）并记入 `plot_manifest.json`，供历史页交互查看。`frequency_response_fits`（每路响应一行拟合与残差，最多 3×2 面板）与 `response_spectrum_examples`（最多 4 个频点面板）超过交互模板两个面板上限，只保留 PNG/PDF。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 本次自动化验证使用假仪器和临时副本；真实触发线、时钟物理锁定、回环接线、断联后的物理输出和绝对增益仍需现场确认。

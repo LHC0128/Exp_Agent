@@ -251,7 +251,8 @@ def test_real_analysis_subprocess_publishes_all_products(tmp_path):
     assert child.returncode == 0, child.stderr + child.stdout
     assert "__LAB_PROGRESS__" in child.stdout
     assert analysis.AnalysisWorkflow(run).snapshot()["steps"]["B01"]["status"] == "completed"
-    assert {path.name for path in (run / "results").iterdir()} == set(stages.ANALYSIS[0].artifacts) == set(steps.ARTIFACTS)
+    assert {path.name for path in (run / "results").iterdir()} == (
+        set(stages.ANALYSIS[0].artifacts) | set(steps.CHART_FILES)) == (set(steps.ARTIFACTS) | set(steps.CHART_FILES))
     assert all((run / "results" / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
                for name in (steps.RESPONSE_PNG, steps.LOCAL_PNG, steps.TRANSFER_PNG, steps.NOISE_PNG))
     assert all(path.read_bytes() == value for path, value in inputs.items())
@@ -474,6 +475,26 @@ def test_phase_figures_use_1000hz_twin_axis_and_single_panel():
     assert float(np.max(extrapolation[0].get_xdata())) == pytest.approx(1000.0)
 
 
+def test_result_figures_publish_png_pdf_and_chart_sidecars(tmp_path):
+    """A05/A06 单面板图成对写 PNG/PDF 与 <stem>.chart.json；A03/A04 相图只写静态图。"""
+    run = tmp_path / "charts"
+    _synthetic_run(run)
+    analysis.analyze(run)
+    results = run / "results"
+    for name in run_format.RESULT_PLOTS:
+        assert (results / name).stat().st_size > 0, name
+        assert (results / name.replace(".png", ".pdf")).stat().st_size > 0, name
+    for name in (run_format.RESPONSE_PLOT, run_format.LOCAL_PLOT):
+        assert not (results / (name.removesuffix(".png") + run_format.CHART_SUFFIX)).exists(), name
+    for name in run_format.INTERACTIVE_PLOTS:
+        stem = name.removesuffix(".png")
+        chart_path = results / (stem + run_format.CHART_SUFFIX)
+        assert chart_path.stat().st_size <= 2 * 1024 * 1024, name
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == stem
+        assert chart["static_name"] == name and chart["title"] and chart["option"]["series"]
+
+
 def test_all_low_clean_snr_still_refers_phase_noise_with_advisory_plot(tmp_path):
     """所有频点 clean SNR 仍低于门槛时：照常输出折算相位噪声，只标 advisory，不扣留。"""
     _synthetic_run(tmp_path, low_snr=(5., 10., 20., 40., 80.))
@@ -544,7 +565,9 @@ def test_empty_partial_run_writes_no_fake_observations(tmp_path):
     summary = analysis.analyze(tmp_path)
     assert summary["result_status"] == "no_usable_data" and not summary["noise"]["detector_spectrum_available"]
     assert not _csv(tmp_path, steps.TRANSFER_CSV) and not _csv(tmp_path, steps.NOISE_CSV)
-    assert all((tmp_path / "results" / name).stat().st_size > 0 for name in steps.ARTIFACTS)
+    assert all((tmp_path / "results" / name).stat().st_size > 0 for name in steps.ARTIFACTS
+               if not name.endswith(run_format.CHART_SUFFIX))
+    assert not (tmp_path / "results" / ("phase_noise" + run_format.CHART_SUFFIX)).exists()
 
 
 @pytest.mark.parametrize("invalid", [dict(completion_status="running"), dict(experiment_id="other"), dict(raw_format_version=99)])

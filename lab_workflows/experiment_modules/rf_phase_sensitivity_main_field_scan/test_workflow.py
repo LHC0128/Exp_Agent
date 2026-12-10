@@ -527,9 +527,13 @@ def test_analysis_entrypoint_subprocess_publishes_artifacts(rig):
                            capture_output=True, text=True, encoding="utf-8", timeout=900)
     assert child.returncode == 0, child.stderr + child.stdout
     assert PROGRESS_PREFIX in child.stdout
-    assert {path.name for path in (run_dir / "results").iterdir()} == set(run_format.ARTIFACTS)
+    assert {path.name for path in (run_dir / "results").iterdir()} == set(run_format.ARTIFACTS) | {run_format.FLOOR_CHART}
     png_header = bytes.fromhex("89504e470d0a1a0a")
     assert (run_dir / "results" / run_format.FLOOR_PLOT).read_bytes().startswith(png_header)
+    chart = json.loads((run_dir / "results" / ("main_field_noise_floor" + run_format.CHART_SUFFIX))
+                       .read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "main_field_noise_floor"
+    assert chart["static_name"] == run_format.FLOOR_PLOT and chart["option"]["series"]
 
     summary = json.loads((run_dir / "results" / run_format.SUMMARY).read_text(encoding="utf-8"))
     assert summary["result_status"] == "complete" and summary["optimum"]["current_ma"] in SCAN_CURRENTS

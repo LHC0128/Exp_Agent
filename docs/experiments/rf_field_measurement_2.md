@@ -133,10 +133,11 @@ data/RF_Field_Sensitivity_AW_FreqSweep_DirectAW/<时间戳_tag>/
     input_manifest.json
     analysis.yaml
     analysis.json
-    freq_response_amplitude.png
-    freq_response_phase.png
-    freq_phase_heatmap.png
-    phase_scan_cv.png
+    freq_response_amplitude.png|.pdf|.chart.json
+    freq_response_amplitude_robust.png|.pdf     # 同图的 robust 版本，只写静态图
+    freq_response_phase.png|.pdf|.chart.json
+    freq_phase_heatmap.png|.pdf                # 二维色图，只写静态图
+    phase_scan_cv.png|.pdf|.chart.json
   analysis_state.json
 ```
 
@@ -152,6 +153,7 @@ data/RF_Field_Sensitivity_AW_FreqSweep_DirectAW/<时间戳_tag>/
 采集薄入口：`experiments/RF_Field_Sensitivity_AW_FreqSweep_DirectAW.py`；
 分析薄入口：`experiments/RF_Field_Sensitivity_AW_FreqSweep_plot.py`。
 离线模块显式接收运行目录，不回退 `latest`，不依赖当前工作目录，也不改写历史 raw。
+每张结果图成对保存 PNG/PDF；单面板的 `freq_response_amplitude`、`freq_response_phase`、`phase_scan_cv` 另写 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页交互查看。`freq_phase_heatmap` 是二维色图（QuadMesh），模板不能忠实表达，只保留 PNG/PDF；与 `freq_response_amplitude` 内容相同的 `freq_response_amplitude_robust` 只写静态图，交互数据按主文件名提供。旧运行没有交互数据时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 `experiments/RF_Field_Sensitivity_AW_FreqSweep_compare.py` 继续读取多个明确运行的
 `results/analysis.json` 比较幅频响应，不连接仪器；比较对象与输出由该脚本参数区指定。

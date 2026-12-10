@@ -369,13 +369,16 @@
         "metrics.csv",
         "sensitivity.npz",
         "full_analysis.png",
-        "full_analysis.pdf",
         "response_curves.png",
-        "response_curves.pdf",
         "frequency_curves.png",
-        "frequency_curves.pdf",
         "sensitivity_spectra.png",
-        "sensitivity_spectra.pdf"
+        "full_analysis.pdf",
+        "response_curves.pdf",
+        "frequency_curves.pdf",
+        "sensitivity_spectra.pdf",
+        "response_curves.chart.json",
+        "frequency_curves.chart.json",
+        "sensitivity_spectra.chart.json"
       ],
       "display_parameters": [
         "SENSITIVITY_BAND_MIN_HZ",

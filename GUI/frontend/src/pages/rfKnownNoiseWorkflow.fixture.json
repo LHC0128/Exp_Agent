@@ -277,7 +277,8 @@
       "artifacts": [
         "controls/*/raw/z_phase_scan.npz",
         "controls/*/results/z_phase_scan.png",
-        "controls/*/results/z_phase_scan.pdf"
+        "controls/*/results/z_phase_scan.pdf",
+        "controls/*/results/z_phase_scan.chart.json"
       ],
       "display_parameters": [
         "Z_PHASE_SCAN_ENABLED",
