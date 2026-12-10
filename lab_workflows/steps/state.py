@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Iterator
+from typing import Callable, Iterator
 
 
 @dataclass(slots=True)
@@ -38,21 +38,3 @@ def guarded_state() -> Iterator[StateGuard]:
         yield guard
     finally:
         guard.restore()
-
-
-def snapshot_generator_output(guard: StateGuard, device: Any, channel: int, label: str) -> None:
-    """记录输出状态；可查询时同时记录 DC 电平。"""
-    output = device.get_output(channel)
-    voltage = None
-    if hasattr(device, "get_dc_voltage"):
-        try:
-            voltage = device.get_dc_voltage(channel)
-        except Exception:
-            voltage = None
-
-    def restore() -> None:
-        if voltage is not None and hasattr(device, "setup_dc"):
-            device.setup_dc(voltage, channel=channel)
-        device.set_output(output, channel=channel)
-
-    guard.add(label, restore)

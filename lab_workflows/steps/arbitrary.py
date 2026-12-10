@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -46,17 +45,6 @@ def upload_arbitrary(device: Any, spec: ArbitraryWaveformSpec) -> None:
         output=False,
     )
     device.set_output(bool(spec.output), channel=spec.channel)
-
-
-def load_control_waveform(path: Path) -> np.ndarray:
-    values = np.loadtxt(path, delimiter=",")
-    values = np.asarray(values, dtype=float).reshape(-1)
-    if not np.all(np.isfinite(values)):
-        raise ValueError(f"控制波形包含无效值: {path}")
-    peak = float(np.max(np.abs(values)))
-    if peak > 1.0 + 1e-12:
-        raise ValueError(f"控制波形未归一化到 [-1, 1]: peak={peak}")
-    return values
 
 
 @dataclass(slots=True)

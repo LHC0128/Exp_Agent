@@ -1047,11 +1047,6 @@ def _split_slide_pages_with_lines(text: str) -> list[tuple[int, int, str]]:
     return pages
 
 
-def _split_slide_pages(body: str) -> list[str]:
-    """在围栏代码块之外按独立 `---` 行切分幻灯片页面。"""
-    return [raw for _s, _e, raw in _split_slide_pages_with_lines(body)]
-
-
 def _extract_notes_block(slide_md: str) -> tuple[str, str]:
     """提取 `::: notes ... :::` 演讲者备注块。"""
     pattern = re.compile(r"(?ms)^:::\s*notes\s*\r?\n(.*?)\r?\n:::\s*$")

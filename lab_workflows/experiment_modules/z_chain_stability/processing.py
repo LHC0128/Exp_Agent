@@ -34,11 +34,6 @@ def pulse_waveform(period_us: float, width_us: float, edge_us: float, points: in
     return np.clip(wave, -1.0, 1.0)
 
 
-def pulse_area_equivalent_us(period_us: float, width_us: float, edge_us: float) -> float:
-    """单个升余弦脉冲的等效面积（µs）：(width − edge)。"""
-    return width_us - edge_us
-
-
 def segment_pulses(time_s, current_a, *, period_s: float, width_s: float, tail_s: float,
                    threshold_fraction: float = 0.1) -> list[dict]:
     """把一段实测电流切成一个个脉冲，返回符号、起点、积分面积与基线。
