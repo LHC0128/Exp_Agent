@@ -141,6 +141,7 @@ data/Noise_Spectrum_XY_Demod3_R/MMDD_HHMMSS_demod3_r/
     r_spectra.npz
     demod3_r_matrix.png / .pdf
     calibration.png / .pdf
+    calibration.chart.json      # 标定图的同源交互数据（chart_id=calibration）
     r_spectra.png / .pdf
     analysis.yaml
     analysis.json
@@ -160,6 +161,11 @@ data/Noise_Spectrum_XY_Demod3_R/MMDD_HHMMSS_demod3_r/
 不通过插值伪造有效结果。原四参数 `gamma_Hz`、`fit_amplitude`、`r_baseline_V`、
 `frequency_offset_Hz` 及原科学图保持。平均 R 是幅度（V），模型改为
 `R(Ω)=C+F·√((γ²+w²)/((γ²−w²+(Ω+δw)²)²+4w²γ²))`，不再使用传递函数模平方；初值随模型同步。γ 是 Bloch 弛豫参数，不能直接解释为控制频率轴的 HWHM。新结果记录模型及 γ 定义；相邻二维 PSD 噪声分离仍使用模平方，不随本次修改。历史数据与已有结果不自动重算或改写，见[频率响应拟合清单](../frequency_response_fitting.md)。分析完成与列拟合是否有效分别表达。
+每张结果图成对保存 PNG/PDF；交互模板能忠实表达的标定图另写同源 `calibration.chart.json`
+（`chart_id=calibration`、`static_name=calibration.png`），交互数据从同一 Matplotlib Figure 提取、
+不重算实验量，供历史页 ECharts 展示。均值 R 矩阵为 AxesImage 色图，四参数曲线为 2×2 四面板网格，
+超出模板表达能力，二者只保留 PNG/PDF。旧运行没有 `.chart.json` 时历史页继续显示原 PNG，
+不批量补生成；重新分析后才补齐。
 
 分析列可选择“下一次实验”或具体已结束目录。此实验没有额外分析覆盖参数；具体目录只使用其
 采集快照与 raw，切换目录不改变下一次实验参数。运行中的目录禁止分析；完整分析与分阶段分析

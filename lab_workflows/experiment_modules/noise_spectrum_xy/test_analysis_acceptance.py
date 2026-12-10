@@ -102,6 +102,14 @@ def test_real_waveforms_full_and_staged_science_match(tmp_path):
     for name in ("noise_spectrum_2d", "calibration", "noise_spectra_extracted", "background_identifiability"):
         for suffix in ("png", "pdf"):
             assert (full / f"results/{name}.{suffix}").stat().st_size > 1000
+    # 单面板/双 Y 轴图同时写同源 <stem>.chart.json；二维色图与四面板诊断只留 PNG/PDF。
+    for name in ("noise_spectra_extracted", "background_identifiability"):
+        chart = json.loads((full / f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and chart["option"]["series"]
+        assert (full / "results" / chart["static_name"]).read_bytes().startswith(b"\x89PNG")
+    for name in ("noise_spectrum_2d", "calibration", "psd_column_diagnostics", "fit_quality"):
+        assert not (full / f"results/{name}.chart.json").exists(), name
 
 
 @pytest.mark.parametrize("identity,version", [("noise-spectrum-xy-known-noise", 1),

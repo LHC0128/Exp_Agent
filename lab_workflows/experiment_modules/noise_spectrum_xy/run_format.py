@@ -8,6 +8,8 @@ import numpy as np
 EXPERIMENT_ID = "noise-spectrum-xy"
 DATA_TYPE = "Noise_Spectrum_XY_Ctrl"
 RAW_FORMAT_VERSION = 1
+# 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
+CHART_SUFFIX = ".chart.json"
 
 
 def require_supported_format(config):

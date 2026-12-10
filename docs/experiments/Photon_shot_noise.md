@@ -255,6 +255,12 @@ LIA 解调后信号已在 DC 附近（Larmor 分量被移至零频），频谱�
 
 结果图统一通过 `lab_workflows.plotting` 的 `paper` 配置导出同名 PNG（300 dpi）和 PDF；原 PNG 文件名继续用于历史预览。默认固定画布，英文标注，图幅和导出约定见[科研绘图规范](../plotting_style.md)。重新分析生成新图，原始数据和数值结果字段保持原有契约。
 
+四张结果图均为单/双 Y 轴面板，交互模板可忠实表达，另写同源交互数据
+`results/<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`，如
+`shot_noise_x.chart.json`、`asd_vs_rms.chart.json`）。交互数据直接从同一 Matplotlib Figure 的
+坐标轴、曲线与误差线提取，不重新计算实验量，供历史页 ECharts 展示。旧运行没有 `.chart.json`
+时历史页继续显示原 PNG，不批量补生成；重新分析后才补齐。
+
 当前离线入口为 `experiments/Photon_shot_noise_plot.py`，**必须显式指定运行目录**，不再自动选择 latest：
 
 ```powershell

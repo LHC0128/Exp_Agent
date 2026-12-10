@@ -73,7 +73,7 @@ class AnalysisWorkflow:
             return [self.results / "projection_inputs.json"]
         patterns = ("psd_spectra.npz", "lorentzian_fit.*", "scope_psd_overview.*", "spin_noise_lorentzian_fit.*",
                     "analysis.*", "legacy_psd_spectra.npz", "legacy_projection_noise_psd.*", "legacy_analysis.*",
-                    "projection_analysis.json")
+                    "*.chart.json", "projection_analysis.json")
         return sorted({path for pattern in patterns for path in self.results.glob(pattern) if path.is_file()})
 
     def _archive(self, item):

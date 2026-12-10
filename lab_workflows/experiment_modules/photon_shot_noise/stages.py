@@ -1,7 +1,7 @@
 """执行顺序、节点编辑归属和参数失效的唯一清单。"""
 from dataclasses import asdict
 from lab_workflows.workflow_stages import DependencyRules, Stage, initial_states
-from .run_format import EXPERIMENT_ID
+from .run_format import CHART_SUFFIX, EXPERIMENT_ID
 
 FINISH_ID = "A08"
 ANALYSIS_KEYS = ("PSD_NPERSEG", "FLAT_FREQ_FRACTION", "FIT_START_IDX")
@@ -40,7 +40,8 @@ ANALYSIS = (
           ("FIT_START_IDX",), ("fit_summary.json",),
           quality_gates=("X/Y 各至少三个有限且权重为正的不同功率点；失败保存诊断并阻断出图",)),
     Stage("B03", "ASD、RMS 和白噪声图表导出", "独立分析", ("B02",),
-          artifacts=tuple(name + suffix for name in PLOTS for suffix in (".png", ".pdf")) + ("analysis.yaml",)),
+          artifacts=tuple(name + suffix for name in PLOTS
+                          for suffix in (".png", ".pdf", CHART_SUFFIX)) + ("analysis.yaml",)),
 )
 
 

@@ -22,7 +22,7 @@ from ...plotting import (
     COLOR_TRAD,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -90,10 +90,10 @@ def compute_psd(run_dir, config, options):
     )
 
 
-def save_plot(fig, path):
+def save_plot(fig, path, *, title, interactive=True):
     # 统一绘图默认已使用 constrained layout，不重复切换布局引擎。
-    # save_figure 默认成对导出并关闭画布，无需再调用 pyplot。
-    save_figure(fig, path)
+    # 交互数据与成对 PNG/PDF 一步落盘并关闭画布；模板表达不了的图只留静态图。
+    save_figure_chart(fig, path, title=title, interactive=interactive)
 
 
 def _interpolate_for_plot(x, y, valid):
@@ -133,7 +133,9 @@ def plot_noise_spectrum_2d(results, matrix, frequency, control_axis, *, calibrat
         "Calibrated control frequency (kHz)" if calibrated else "Sine peak voltage (V)"))
     ax.set_ylim(axis[0], axis[-1])
     fig.colorbar(mesh, ax=ax).set_label(r"$\log_{10}$ PSD (V$^2$/Hz)")
-    save_plot(fig, results / "noise_spectrum_2d.png")
+    # 二维色图为 QuadMesh，交互模板不采集，保留 PNG/PDF 作为唯一权威展示。
+    save_plot(fig, results / "noise_spectrum_2d.png",
+              title="Noise PSD across control axis", interactive=False)
 
 
 def plot_ridge(results, matrix, frequency, voltage, ridge):
@@ -149,7 +151,9 @@ def plot_ridge(results, matrix, frequency, voltage, ridge):
     axes[1].scatter(ridge["f_cal"] / 1000, ridge["V_cal"], s=5, color=COLOR_GRAY,
                     label="Accepted peaks")
     style_legend(axes[1], loc="upper left")
-    save_plot(fig, results/"calibration.png")
+    # 两幅伪彩图均为 QuadMesh，交互模板不采集。
+    save_plot(fig, results/"calibration.png",
+              title="PSD ridge contrast and control-axis calibration", interactive=False)
     plot_noise_spectrum_2d(results, matrix, frequency, ridge["omega_ctrl"], calibrated=True)
 
 
@@ -175,7 +179,8 @@ def plot_fit(results, matrix, frequency, control, fit):
     handles, labels = ax_control.get_legend_handles_labels()
     right_handles, right_labels = ax_background.get_legend_handles_labels()
     ax_control.legend(handles + right_handles, labels + right_labels, loc="best", frameon=False)
-    save_plot(fig, results/"noise_spectra_extracted.png")
+    save_plot(fig, results/"noise_spectra_extracted.png",
+              title="Controlled response and background noise spectra")
     fig, axes = new_figure(kind="wide", height_mm=110, nrows=2, ncols=2)
     good = np.flatnonzero(fit["fit_mask"])
     if good.size:
@@ -187,7 +192,9 @@ def plot_fit(results, matrix, frequency, control, fit):
             ax.text(.03, .95, f"f = {frequency[j] / 1000:.2f} kHz",
                     transform=ax.transAxes, va="top")
             style_legend(ax, loc="best")
-    save_plot(fig, results/"psd_column_diagnostics.png")
+    # 2x2 四面板超出共享交互图模板（至多两个面板）。
+    save_plot(fig, results/"psd_column_diagnostics.png",
+              title="PSD column diagnostics and local fits", interactive=False)
     fig, axes = new_figure(kind="wide", height_mm=110, nrows=2, ncols=2)
     frac = (matrix-fit["model_matrix"])/fit["model_matrix"]
     axes[0,0].pcolormesh(frequency/1000,control/1000,np.ma.masked_invalid(frac),
@@ -201,7 +208,8 @@ def plot_fit(results, matrix, frequency, control, fit):
     for ax,i,label in [(axes[1,0],0,"Linewidth (Hz)"),(axes[1,1],3,"Frequency offset (Hz)")]:
         ax.plot(frequency[good]/1000,fit["popt"][good,i],".",ms=2)
         format_axis(ax, xlabel="Frequency (kHz)", ylabel=label)
-    save_plot(fig,results/"fit_quality.png")
+    save_plot(fig,results/"fit_quality.png",
+              title="Fit residual and linewidth quality", interactive=False)
 
 
 def plot_background_diagnostic(results, frequency, fit):
@@ -217,7 +225,8 @@ def plot_background_diagnostic(results, frequency, fit):
                     ms=3, color=color, label=label)
     format_axis(ax, xlabel="Frequency (kHz)", ylabel="Background PSD N_S1 (V²/Hz)")
     style_legend(ax, loc="best")
-    save_plot(fig, results / "background_identifiability.png")
+    save_plot(fig, results / "background_identifiability.png",
+              title="Model background versus independent plateau")
 
 
 class AnalysisWorkflow:

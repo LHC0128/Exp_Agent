@@ -258,6 +258,10 @@ def test_legacy_hf2_uses_original_psd_branch_not_rf_lorentzian(tmp_path):
     assert result["acquisition_backend"] == "legacy_hf2_demod_xy" and result["success"]
     assert (run / "results/legacy_psd_spectra.npz").is_file()
     assert (run / "results/legacy_projection_noise_psd.pdf").is_file()
+    # 双面板兼容图为交互模板可表达的图，输出同源交互数据。
+    chart = json.loads((run / "results/legacy_projection_noise_psd.chart.json").read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "legacy_projection_noise_psd"
+    assert chart["static_name"] == "legacy_projection_noise_psd.png" and chart["option"]["series"]
     assert not (run / "results/lorentzian_fit.npz").exists()
 
 
@@ -279,17 +283,19 @@ def test_junction_results_cannot_archive_raw(tmp_path):
 
 def test_failed_fit_plot_uses_english_annotations_and_real_png_pdf(tmp_path, monkeypatch):
     from . import analysis_plotting as plotting
-    original = plotting.save_figure
-    def save(fig, path):
+    original = plotting.save_figure_chart
+    def save(fig, path, *, title, interactive=True):
         texts = [text.get_text() for axes in fig.axes for text in axes.texts]
         assert texts and all(not any(0x4E00 <= ord(c) <= 0x9FFF for c in text) for text in texts)
-        return original(fig, path)
-    monkeypatch.setattr(plotting, "save_figure", save)
+        return original(fig, path, title=title, interactive=interactive)
+    monkeypatch.setattr(plotting, "save_figure_chart", save)
     frequency = np.linspace(500, 1500, 30)
     plotting._plot_fit(tmp_path, frequency, None, np.ones(30), np.ones(30),
         dict(success=False, fit_mask=np.ones(30, dtype=bool), reason="模拟中文诊断"), fit_input_label="Field-on PSD (V²/Hz)")
     assert (tmp_path / "spin_noise_lorentzian_fit.png").stat().st_size > 0
     assert (tmp_path / "spin_noise_lorentzian_fit.pdf").stat().st_size > 0
+    # 三面板拟合图超出交互模板（至多两个面板），只落 PNG/PDF。
+    assert not (tmp_path / "spin_noise_lorentzian_fit.chart.json").exists()
 
 
 def test_actual_thin_cli_requires_directory_and_creates_png_pdf(tmp_path):
@@ -301,3 +307,8 @@ def test_actual_thin_cli_requires_directory_and_creates_png_pdf(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     for name in ("analysis.json", "scope_psd_overview.png", "scope_psd_overview.pdf", "spin_noise_lorentzian_fit.png", "spin_noise_lorentzian_fit.pdf"):
         assert (run / "results" / name).stat().st_size > 0
+    # 双面板总览图写交互数据；三面板拟合图只留静态图。
+    chart = json.loads((run / "results/scope_psd_overview.chart.json").read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "scope_psd_overview"
+    assert chart["static_name"] == "scope_psd_overview.png" and chart["option"]["series"]
+    assert not (run / "results/spin_noise_lorentzian_fit.chart.json").exists()

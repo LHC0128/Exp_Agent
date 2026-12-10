@@ -107,6 +107,15 @@ def test_real_waveforms_full_and_staged_science_match(tmp_path):
                  "noise_spectra_extracted", "dispersion_scan", "controlled_uncontrolled_comparison", "measured_vs_truth"):
         for suffix in ("png", "pdf"):
             assert (full / f"results/{name}.{suffix}").stat().st_size > 1000
+    # 单/双面板图另写同源 <stem>.chart.json；伪彩图与多面板线形网格只留 PNG/PDF。
+    for name in ("known_noise_preview", "noise_spectra_extracted", "dispersion_scan",
+                 "controlled_uncontrolled_comparison", "measured_vs_truth"):
+        chart = json.loads((full / f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and chart["option"]["series"]
+        assert (full / "results" / chart["static_name"]).read_bytes().startswith(b"\x89PNG")
+    for name in ("noise_spectrum_2d", "differential_psd", "lorentzian_line_shapes"):
+        assert not (full / f"results/{name}.chart.json").exists(), name
 
 
 def test_real_quality_failure_keeps_diagnostics_and_blocks_summary(tmp_path):

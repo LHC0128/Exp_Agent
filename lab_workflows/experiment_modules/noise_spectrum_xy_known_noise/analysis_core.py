@@ -24,7 +24,7 @@ from ...plotting import (
     COLOR_TRAD,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -155,9 +155,9 @@ def compute_psd_matrix(run_dir: Path, config: dict, options: dict, suffix: str):
     return matrix, frequency, voltage, np.asarray(valid_rows, int), info
 
 
-def save_plot(fig, path):
-    # save_figure 默认关闭画布，分析器不直接使用 pyplot。
-    save_figure(fig, path)
+def save_plot(fig, path, *, title, interactive=True):
+    # 交互数据与成对 PNG/PDF 一步落盘并关闭画布；模板表达不了的图只留静态图。
+    save_figure_chart(fig, path, title=title, interactive=interactive)
 
 
 def plot_two_dimensional(results, matrix, frequency, voltage, ridge, name, title,
@@ -202,7 +202,8 @@ def plot_two_dimensional(results, matrix, frequency, voltage, ridge, name, title
         bar.ax.yaxis.set_major_locator(LogLocator(base=10, numticks=7))
         bar.ax.yaxis.set_minor_formatter(NullFormatter())
         bar.ax.yaxis.set_major_formatter(matplotlib.ticker.LogFormatterMathtext(base=10))
-    save_plot(fig, results/name)
+    # 控制幅度 × 频率伪彩图为 QuadMesh，交互模板不采集，保留 PNG/PDF 作为唯一权威展示。
+    save_plot(fig, results/name, title=title, interactive=False)
 
 
 def plot_differential_response(results, frequency, a_diff, good):
@@ -217,7 +218,10 @@ def plot_differential_response(results, frequency, a_diff, good):
     ax.set_title("Absolute differential response coefficient")
     ax.grid(True, which="major", alpha=0.22)
     style_legend(ax, loc="best")
-    save_plot(fig, results/"noise_spectra_extracted.png")
+    # 没有通过验收的频点时曲线为空，交互图无可展示数据，只落静态诊断图。
+    save_plot(fig, results/"noise_spectra_extracted.png",
+              title="Absolute differential response coefficient",
+              interactive=bool(np.any(visible)))
 
 
 def select_line_shape_columns(frequency, selectable, count):
@@ -291,7 +295,9 @@ def plot_line_shapes(results, frequency, control, psd_on, psd_off, popt_on, popt
             style_legend(ax, loc="upper right", fontsize=6.5)
     for ax in axes.ravel()[columns.size:]:
         ax.set_visible(False)
-    save_plot(fig, results/"lorentzian_line_shapes.png")
+    # 洛伦兹线形按列网格展开（默认 8 个面板），超出共享交互图模板上限，只写 PNG/PDF。
+    save_plot(fig, results/"lorentzian_line_shapes.png",
+              title="Lorentzian line shapes across control amplitude", interactive=False)
 
 
 def plot_controlled_uncontrolled(results, frequency, controlled_on, controlled_off,
@@ -325,7 +331,8 @@ def plot_controlled_uncontrolled(results, frequency, controlled_on, controlled_o
     axes[1].set_title("Resolved background: injection OFF vs ON")
     axes[1].grid(True, which="major", alpha=0.22)
     style_legend(axes[1], loc="lower left")
-    save_plot(fig, results/"controlled_uncontrolled_comparison.png")
+    save_plot(fig, results/"controlled_uncontrolled_comparison.png",
+              title="Controlled response and resolved background: injection OFF vs ON")
 
 
 def plot_comparison(results, frequency, s_meas, s_truth, criteria_mask, good, pass_low, pass_high):
@@ -361,7 +368,8 @@ def plot_comparison(results, frequency, s_meas, s_truth, criteria_mask, good, pa
     axes[1].axhline(0, color=COLOR_GRAY, lw=.6)
     axes[1].grid(True, which="major", alpha=0.22)
     style_legend(axes[1], loc="best")
-    save_plot(fig, results/"measured_vs_truth.png")
+    save_plot(fig, results/"measured_vs_truth.png",
+              title="Measured versus truth spectrum and acceptance ratio")
 
 
 def plot_dispersion(results, offsets, y_means, curve=None,
@@ -387,7 +395,7 @@ def plot_dispersion(results, offsets, y_means, curve=None,
                 label="Center linear fit (legacy)")
     format_axis(ax, xlabel="Z bias offset (mV)", ylabel="Demodulator Y (V)")
     style_legend(ax, loc="best")
-    save_plot(fig, results/"dispersion_scan.png")
+    save_plot(fig, results/"dispersion_scan.png", title="Dispersion line shape and fit")
 
 
 def save_known_noise_preview(results: Path, run_dir: Path, known: dict, bin_width_hz: float) -> None:
@@ -444,6 +452,7 @@ def save_known_noise_preview(results: Path, run_dir: Path, known: dict, bin_widt
     axes[1].set_title("Target and calculated noise spectrum")
     axes[1].grid(True, which="major", alpha=0.22)
     style_legend(axes[1], loc="best")
-    save_plot(fig, results / "known_noise_preview.png")
+    save_plot(fig, results / "known_noise_preview.png",
+              title="Known noise arbitrary waveform and PSD preview")
 
 

@@ -13,7 +13,7 @@ from scipy import signal as scipy_signal
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from lab_workflows.plotting import new_figure, save_figure, set_plot_style
+from lab_workflows.plotting import new_figure, save_figure_chart, set_plot_style
 
 
 def _builtin(value: Any) -> Any:
@@ -112,7 +112,7 @@ def analyze_legacy(run_dir: Path) -> dict[str, Any]:
     axes[1].grid(False)
     fig.set_layout_engine("constrained")
     figure_name = "legacy_projection_noise_psd.png"
-    save_figure(fig, results_dir / figure_name, close=False)
+    save_figure_chart(fig, results_dir / figure_name, title="Legacy HF2 projection-noise PSD")
     plt.close(fig)
 
     payload = {
@@ -128,7 +128,8 @@ def analyze_legacy(run_dir: Path) -> dict[str, Any]:
         },
         "files": ["legacy_psd_spectra.npz", figure_name],
     }
-    payload["files"].extend(["legacy_analysis.yaml", "legacy_analysis.json"])
+    payload["files"].extend([figure_name.removesuffix(".png") + ".chart.json",
+                             "legacy_analysis.yaml", "legacy_analysis.json"])
     with (results_dir / "legacy_analysis.yaml").open("w", encoding="utf-8") as stream:
         yaml.safe_dump(_builtin(payload), stream, allow_unicode=True, sort_keys=False)
     with (results_dir / "legacy_analysis.json").open("w", encoding="utf-8") as stream:

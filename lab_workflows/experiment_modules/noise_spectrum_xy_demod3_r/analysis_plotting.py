@@ -5,7 +5,7 @@ import numpy as np
 matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
 from ...plotting import (
     COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE, format_axis, new_figure,
-    save_figure, set_plot_style, style_legend,
+    save_figure_chart, set_plot_style, style_legend,
 )
 from .analysis_steps import output_path
 
@@ -23,7 +23,9 @@ def render(run_dir, data):
         extent=[float(frequencies[0]), float(frequencies[-1]), float(control[0]), float(control[-1])], cmap="viridis")
     format_axis(ax, xlabel="Demod3 frequency (Hz)", ylabel="Calibrated control frequency (Hz)")
     fig.colorbar(image, ax=ax, label="Mean R (V)")
-    save_figure(fig, output_path(run_dir, "results/demod3_r_matrix.png"))
+    # 均值 R 矩阵为 AxesImage 色图，交互模板不采集，保留 PNG/PDF 作为唯一权威展示。
+    save_figure_chart(fig, output_path(run_dir, "results/demod3_r_matrix.png"),
+                      title="Mean R matrix across control and Demod3 frequency", interactive=False)
 
     fig, ax = new_figure()
     inlier = cal["inlier_mask"]
@@ -35,7 +37,8 @@ def render(run_dir, data):
     ax.plot(line, cal["slope_Hz_per_V"] * line + cal["intercept_Hz"], color=COLOR_GRAY, label="Robust linear fit")
     format_axis(ax, xlabel="DirectAW envelope (V)", ylabel="Ridge frequency (Hz)")
     style_legend(ax)
-    save_figure(fig, output_path(run_dir, "results/calibration.png"))
+    save_figure_chart(fig, output_path(run_dir, "results/calibration.png"),
+                      title="Robust ridge calibration of control frequency")
 
     fig, axes = new_figure(figsize=(PAPER_WIDE[0], 2 * PAPER_WIDE[1]), nrows=2, ncols=2, sharex=True)
     for ax, (index, label) in zip(axes.flat, enumerate(
@@ -44,4 +47,6 @@ def render(run_dir, data):
         format_axis(ax, ylabel=label)
     for ax in axes[-1]:
         format_axis(ax, xlabel="Demod3 frequency (Hz)")
-    save_figure(fig, output_path(run_dir, "results/r_spectra.png"))
+    # 2x2 四参数面板超出共享交互图模板（至多两个面板）。
+    save_figure_chart(fig, output_path(run_dir, "results/r_spectra.png"),
+                      title="Bloch amplitude fit parameters versus Demod3 frequency", interactive=False)

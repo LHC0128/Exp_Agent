@@ -440,11 +440,13 @@ data/Noise_Spectrum_XY_Ctrl/
       calibration.png           # 标定图（散点 + 拟合 + PSD 伪彩图 + 验证）
       noise_spectrum_2d.png/.pdf # 标定前按扫描电压绘图；通过后改用标定控制频率，失败仍保留
       noise_spectra_extracted.png # 提取的可控/不可控噪声谱
+      noise_spectra_extracted.chart.json # 同源交互数据（chart_id=noise_spectra_extracted）
       psd_column_diagnostics.png # 实测局部剖面与模型对照
       fit_quality.png          # 残差、留出误差、线宽与频移
       fit_diagnostics.npz      # 分析频带内实测矩阵、模型及杂散掩码
       global_comparison.npz    # Mx 共同线宽二维模型对照
       background_identifiability.png/.pdf # 模型背景与独立远端平台的来源对比
+      background_identifiability.chart.json # 同源交互数据（chart_id=background_identifiability）
       analysis_summary.json    # 分析版本、参数、数据清单和质量状态
       before_<timestamp>/     # 每次重分析前归档的旧顶层产物
 ```
@@ -461,6 +463,13 @@ GUI 的运行结果及历史详情在分析失败时仍展示已有二维图和�
 或所选频带为空时不能生成二维图，摘要记录具体原因。
 
 结果图统一通过 `lab_workflows.plotting` 的 `paper` 配置导出同名 PNG（300 dpi）和 PDF；原 PNG 文件名继续用于历史预览。默认固定画布，英文标注，图幅和导出约定见[科研绘图规范](../plotting_style.md)。重分析先归档旧顶层产物，保留原始波形、采集配置和已有诊断子目录。分析谱、CSV、标定与拟合诊断仅保存所选分析频带中的正频率，去掉 0 Hz；完整原始 Welch 频率轴（含 0 Hz）保留在 `psd_matrix.npz`，原始波形和运行配置不改写。`noise_spectra_extracted.png` 使用双 y 轴同时显示可控响应系数 `S_beta` 与不可控/背景噪声谱 `N_S1`；低频边界点使用同一分量的普通散点，不再添加三角标记或 `Low-frequency edge` 图例。背景诊断图按模型背景/远端平台分组，边界方法仍记录在 NPZ、CSV 和分析摘要中。为减少视觉空白，仅在图层中对两条谱的内部缺口做对数线性插值，接受点仍以散点标出，`noise_spectra.npz`、CSV 和质量掩码保持原始 NaN，不把插值结果用于定量分析。
+
+当前格式的每张结果图成对保存 PNG/PDF；交互模板能忠实表达的单面板/双 Y 轴图另写同源
+`<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`），供历史页 ECharts 交互展示。
+交互数据直接从同一 Matplotlib Figure 提取，不重算实验量，抽稀由共享导出模块处理。
+交互模板不采集 QuadMesh、也不能容纳超过两个面板，因此 `noise_spectrum_2d`、`calibration`、
+`psd_column_diagnostics`、`fit_quality` 只保留 PNG/PDF。旧运行没有 `.chart.json` 时历史页
+继续显示原 PNG，不批量补生成；重新分析后才补齐。
 
 每个频率点的 PSD 与控制强度的关系用洛伦兹函数拟合，输出参数：
 
