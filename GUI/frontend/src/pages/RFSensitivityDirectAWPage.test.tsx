@@ -371,7 +371,7 @@ it("历史列表支持分页", async () => {
   await screen.findByLabelText("运行标签");
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
   fireEvent.click(await screen.findByRole("button", { name: "下一页" }));
-  await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${BASE}/runs?limit=50&offset=50`));
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith(`${BASE}/runs?limit=50&offset=50`, undefined));
   expect(await screen.findByRole("button", { name: "1008_older" })).toBeVisible();
 });
 

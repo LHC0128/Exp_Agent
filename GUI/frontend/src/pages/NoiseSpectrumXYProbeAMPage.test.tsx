@@ -108,6 +108,14 @@ const openPreview = async () => {
   return within(details);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 const renderPage = () => render(
   <MemoryRouter initialEntries={["/experiments/noise-spectrum-xy-uncontrolled-probe-am"]}>
     <Routes><Route path="/experiments/:experimentId" element={<ExperimentPage />} /></Routes>
@@ -413,7 +421,7 @@ it("下一次与两个历史目录的分析草稿隔离，切换 Tab 保留，�
   fireEvent.change(analysis.getByLabelText("频率格间距 (Hz)"), { target: { value: "60" } });
   expect(daq.getByLabelText("频率格间距 (Hz)")).toHaveValue(60);
   const choose = async (run: string, value: number) => {
-    fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: run } });
+    await chooseAnalysisTarget(run);
     const node = await openParameters("B02");
     await waitFor(() => expect(node.getByLabelText("频率格间距 (Hz)")).toHaveValue(value));
     return node;

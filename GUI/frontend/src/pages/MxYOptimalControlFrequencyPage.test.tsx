@@ -152,6 +152,14 @@ const advanced = (node: Awaited<ReturnType<typeof editor>>) => {
   if (summary && !summary.closest("details")!.open) fireEvent.click(summary);
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 it("真实路由双Tab、全字段节点归属和质量门槛，保留专属图与冻结来源", async () => {
   page();
   await waitFor(() => expect(screen.getByRole("button", { name: "创建分步会话" })).toBeEnabled());
@@ -222,7 +230,7 @@ it("对照条件字段保值；历史独立分析无覆盖参数；原图与填�
   expect(source.queryByLabelText("常数控制目标 Larmor 频率 (Hz)")).not.toBeInTheDocument();
   fireEvent.change(source.getByLabelText("启用常数 Z 控制对照"), { target: { value: "true" } });
   expect(source.getByLabelText("常数控制目标 Larmor 频率 (Hz)")).toHaveValue(1234);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByRole("button", { name: "全选分析步骤" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "全选分析步骤" }));
   fireEvent.click(screen.getByRole("button", { name: "运行所选分析" }));

@@ -31,6 +31,15 @@ const editor = async (id: string) => {
   if (!details.open) fireEvent.click(details.querySelector("summary")!);
   return within(region);
 };
+
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 const renderPage = () => render(<MemoryRouter initialEntries={["/experiments/bell-bloom-z-field-calibration"]}><Routes><Route path="/experiments/:experimentId" element={<ExperimentPage />} /></Routes></MemoryRouter>);
 
 beforeEach(() => {
@@ -150,7 +159,7 @@ it("活动任务在切换 Tab 后仍可完成并刷新最近结果", async () =>
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
   fireEvent.click(screen.getByRole("tab", { name: "运行" }));
   fireEvent.click(screen.getByRole("button", { name: "完成测试任务" }));
-  await waitFor(() => expect(mockApi.mock.calls.filter(([url]) => url === `${BASE}/runs?limit=1&offset=0`).length).toBeGreaterThan(2));
+  await waitFor(() => expect(mockApi.mock.calls.filter(([url]) => url === `${BASE}/runs?limit=50&offset=0`).length).toBeGreaterThan(2));
 });
 
 it("预检失败不会启动采集，空历史可浏览", async () => {
@@ -211,12 +220,12 @@ it("历史分析覆盖独立保留，保存默认值与历史填回不串改下�
   renderPage();
   const next = await editor("B03");
   fireEvent.change(next.getByLabelText("线性标定最低 R²"), { target: { value: "0.9" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.95));
   fireEvent.change(screen.getByLabelText("线性标定最低 R²"), { target: { value: "0.98" } });
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.9));
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.98));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("参数与布局已保存");
@@ -279,20 +288,19 @@ it("两个历史目录的分析草稿独立，切换主Tab仍保留", async () =
   });
   renderPage();
   await editor("B03");
-  const target = screen.getByLabelText("分析操作对象");
-  fireEvent.change(target, { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.95));
   fireEvent.change(screen.getByLabelText("线性标定最低 R²"), { target: { value: "0.96" } });
-  fireEvent.change(target, { target: { value: second.run_id } });
+  await chooseAnalysisTarget(second.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.95));
   fireEvent.change(screen.getByLabelText("线性标定最低 R²"), { target: { value: "0.97" } });
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
   fireEvent.click(screen.getByRole("tab", { name: "运行" }));
-  fireEvent.change(target, { target: { value: summary.run_id } });
+  await chooseAnalysisTarget(summary.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.96));
-  fireEvent.change(target, { target: { value: second.run_id } });
+  await chooseAnalysisTarget(second.run_id);
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.97));
-  fireEvent.change(target, { target: { value: "" } });
+  await chooseAnalysisTarget("");
   await waitFor(() => expect(screen.getByLabelText("线性标定最低 R²")).toHaveValue(0.8));
 });
 

@@ -44,6 +44,14 @@ const renderPage = async () => {
   return view;
 };
 
+/** 分析候选按需加载：先聚焦下拉框触发读取，等目标运行出现后再切换。 */
+const chooseAnalysisTarget = async (value: string) => {
+  const select = await screen.findByLabelText("分析操作对象");
+  fireEvent.focus(select);
+  if (value) await waitFor(() => expect(within(select).getAllByRole("option").map(option => (option as HTMLOptionElement).value)).toContain(value));
+  fireEvent.change(select, { target: { value } });
+};
+
 beforeEach(() => {
   mockApi.mockReset(); sources = []; vi.stubGlobal("EventSource", MockEventSource);
   activeSession = null; preflightOk = true; applyError = oldMetadata = false; savedLayout = undefined;
@@ -179,7 +187,7 @@ it("缺少前置拒绝，参数应用失败保留草稿，空闲安全结束", a
 it("历史小写换算覆盖独立保留，B03 只读，保存只取下一次实验参数", async () => {
   await renderPage();
   edit("B02", "Z 场换算系数 (nT/V)", "3600");
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "test_dc" } });
+  await chooseAnalysisTarget("test_dc");
   await waitFor(() => expect(within(node("B02")).getByLabelText("Z 场换算系数 (nT/V)")).toHaveValue(1950));
   expect(within(node("B03")).queryByLabelText("单次噪声时长 (s)")).toBeNull();
   edit("B02", "Z 场换算系数 (nT/V)", "3900");
@@ -188,10 +196,10 @@ it("历史小写换算覆盖独立保留，B03 只读，保存只取下一次实
   expect(within(node("B03")).queryByText(/应用草稿后预计需重跑/)).toBeNull();
   fireEvent.click(tab("历史")); fireEvent.click(tab("运行"));
   expect(within(node("B02")).getByLabelText("Z 场换算系数 (nT/V)")).toHaveValue(3900);
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "second" } });
+  await chooseAnalysisTarget("second");
   await waitFor(() => expect(within(node("B02")).getByLabelText("Z 场换算系数 (nT/V)")).toHaveValue(2100));
   edit("B02", "Z 场换算系数 (nT/V)", "4200");
-  fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "test_dc" } });
+  await chooseAnalysisTarget("test_dc");
   await waitFor(() => expect(within(node("B02")).getByLabelText("Z 场换算系数 (nT/V)")).toHaveValue(3900));
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("已保存");
