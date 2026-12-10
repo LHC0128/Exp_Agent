@@ -194,8 +194,8 @@ def test_main_routes_discovery_and_lifespan_registration():
     assert main._experiment_public(DEFINITION)["id"] == ID
 
 
-def test_generic_runs_listing_includes_scope_noise_runs(tmp_path, monkeypatch):
-    # 全部历史接口按 WORKFLOW_RUN_FORMATS 筛选；本实验缺 format_block_reason 时整个列表 500。
+def test_main_history_listing_includes_scope_noise_runs(tmp_path, monkeypatch):
+    # 按实验历史列表按运行格式资格筛选，采集未收尾的运行仍可查看诊断。
     from . import main
     monkeypatch.setattr(main, "ROOT", tmp_path)
     from lab_workflows.experiment_modules.mx_main_field_scope_noise_spectrum import run_format
@@ -204,14 +204,13 @@ def test_generic_runs_listing_includes_scope_noise_runs(tmp_path, monkeypatch):
     running = synthetic_run(data / "1112_110000_running")
     config_path = running / "experiment_config.yaml"
     config_path.write_text(config_path.read_text(encoding="utf8").replace("completion_status: completed", "completion_status: running"), encoding="utf8")
-    response = TestClient(main.app).get("/api/runs", params={"experiment_id": ID})
+    response = TestClient(main.app).get(BASE + "/runs")
     assert response.status_code == 200, response.text
-    listed = {run["id"]: run for run in response.json()["runs"]}
-    assert set(listed) == {completed.name, running.name}
-    assert listed[completed.name]["can_analyze"] is True
-    assert listed[running.name]["can_analyze"] is False
-    # 跨全部实验的总列表已下线：必须显式指定实验，避免一次扫描上万份配置。
-    assert TestClient(main.app).get("/api/runs").status_code == 422
+    assert {run["run_id"] for run in response.json()["runs"]} == {completed.name, running.name}
+    # 采集未收尾的运行仍进入列表，但独立分析被运行状态门拒绝。
+    assert TestClient(main.app).get(f"{BASE}/runs/{running.name}/analysis").status_code == 409
+    # 跨全部实验的通用运行列表已删除，只剩按实验历史入口。
+    assert TestClient(main.app).get("/api/runs").status_code == 404
 
 
 def test_every_workflow_run_format_exposes_both_block_reasons():

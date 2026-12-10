@@ -245,7 +245,7 @@ def test_real_main_and_specialized_history_reject_invalid_format_without_job(cli
     assert client.get(f"{BASE}/runs/{run_id}/analysis").status_code == 422
     assert client.get(BASE + "/runs").json()["runs"] == []
     with TestClient(main.app) as http:
-        assert http.get(f"/api/runs?experiment_id={ADAPTER.id}").json()["runs"] == []
+        assert http.get(BASE + "/runs").json()["runs"] == []
         response = http.post(f"/api/runs/{run_id}/analyze", json={"experiment_id": ADAPTER.id})
         assert response.status_code == 422, response.text
         assert http.get(f"/api/runs/{ADAPTER.id}/{run_id}/artifacts/analysis.json").status_code == 422
@@ -269,7 +269,8 @@ def test_real_main_keeps_verified_history_and_running_conflict(client, monkeypat
     response = client.get(f"{BASE}/runs/{directory.name}/analysis")
     assert response.status_code == 409 and response.headers["X-Error-Code"] == "run_busy"
     with TestClient(main.app) as http:
-        assert http.get(f"/api/runs?experiment_id={ADAPTER.id}").json()["runs"][0]["can_analyze"] is False
+        # 运行中的运行仍进入按实验历史，但独立分析被运行状态门拒绝。
+        assert [item["run_id"] for item in http.get(BASE + "/runs").json()["runs"]] == [directory.name]
         response = http.post(f"/api/runs/{directory.name}/analyze", json={"experiment_id": ADAPTER.id})
         assert response.status_code == 409 and response.headers["X-Error-Code"] == "run_busy"
     assert not client.manager.jobs

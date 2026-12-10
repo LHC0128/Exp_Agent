@@ -49,8 +49,6 @@ def test_history_summary_missing_results_and_invalid_ids(client, tmp_path, schem
     assert client.get(BASE + "/runs/missing/summary").status_code == 404
     assert client.get(BASE + "/runs/bad%5Cname/summary").status_code in (400, 404, 422)
     assert before == (path / "experiment_config.yaml").read_bytes()
-    generic = client.get("/api/runs", params={"experiment_id": run_format.EXPERIMENT_ID}).json()
-    assert generic["total"] == 1
 
 
 def test_workflow_download_and_schema_are_hardware_free(client):

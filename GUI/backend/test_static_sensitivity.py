@@ -81,10 +81,6 @@ def test_main_and_staged_api_share_raw_format_qualification(client,tmp_path,monk
     create_run(tmp_path,"unmarked-future",schema_version=99)
     create=Mock(return_value=SimpleNamespace(public=lambda:{"id":"qualified-analysis","status":"queued"}))
     monkeypatch.setattr(main.manager,"create",create)
-    response=client.get("/api/runs?experiment_id=static-sensitivity")
-    assert response.status_code==200,response.text
-    available={run["id"]:run["can_analyze"] for run in response.json()["runs"]}
-    assert available=={"future-params":True,"unknown-raw":False,"unmarked-future":False}
     assert client.get(BASE+"/runs/future-params/analysis").status_code==200
     assert client.post("/api/runs/future-params/analyze",json={"experiment_id":"static-sensitivity"}).status_code==200
     assert create.call_args.args[0]=="analysis:static-sensitivity:future-params"

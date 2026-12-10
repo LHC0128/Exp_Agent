@@ -155,8 +155,8 @@ def test_shared_static_history_keeps_main_and_blocks_archived_alias_access(clien
             "experiment_id": experiment_id, "experiment_type": "Static_Magnetic_Field_Sensitivity",
         }), encoding="utf-8")
         (path / "results/record.txt").write_text("保留原始历史", encoding="utf-8")
-    result = client.get("/api/runs?experiment_id=static-sensitivity").json()
-    assert result["total"] == 1 and result["runs"][0]["id"] == "main_run"
+    result = client.get("/api/experiments/static-sensitivity/runs").json()
+    assert result["total"] == 1 and result["runs"][0]["run_id"] == "main_run"
     archived = base / "local_batch"
     before = {path: path.read_bytes() for path in archived.rglob("*") if path.is_file()}
     with patch.object(main.manager, "create", side_effect=AssertionError("归档批次不得借主实验启动分析")):
@@ -203,7 +203,7 @@ def test_cards_survive_old_catalog_and_cannot_be_restored_without_code(client, t
         assert path.parent.parent.name in active_types, "全局历史不应读取独占归档目录"
         return json.loads(path.read_text(encoding="utf-8"))
     with patch.object(main, "_read_yaml", side_effect=read_shared_config):
-        # 跨实验列表已改为按实验查询；归档实验的旧地址直接 410，不暴露其历史。
+        # 通用运行列表已删除；归档实验的旧地址仍由归档中间件直接 410，不暴露其历史。
         response = client.get("/api/runs", params={"experiment_id": experiment_id})
         assert response.status_code == 410
 

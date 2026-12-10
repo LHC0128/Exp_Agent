@@ -186,7 +186,7 @@ def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, mon
     assert BASE+"/sessions/{session_id}/finish" in main.app.openapi()["paths"]
     run = legacy_numpy_run(client.root / "data/bb_rpump_duty_scan_burst/generic")
     before = frozen_inputs(run)
-    assert any(item["id"] == run.name for item in http.get("/api/runs?experiment_id=" + ID).json()["runs"])
+    assert any(item["run_id"] == run.name for item in http.get(BASE + "/runs").json()["runs"])
     execute, entered, release = ADAPTER._execute, Event(), Event()
     def blocked(module, **kwargs):
         entered.set()

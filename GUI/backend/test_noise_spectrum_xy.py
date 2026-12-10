@@ -157,9 +157,10 @@ class XYSessionAPITest(unittest.TestCase):
             scan_params={"xy_envelope_voltage_V": [0.0, 1.0]},
             hf2_daq={"actual_rate_Sa_s": 8192.0, "DAQ_duration_s": 1.0, "nperseg": 256})
 
-    def test_generic_can_analyze_matches_sine_format_and_input_qualification(self):
-        """通用历史的按钮资格必须和正式分析 B01 使用同一输入边界。"""
+    def test_can_analyze_matches_sine_format_and_input_qualification(self):
+        """独立分析入口必须和正式分析 B01 使用同一输入边界；通用列表已删除。"""
         from copy import deepcopy
+        from types import SimpleNamespace
         from . import main
         from lab_workflows.experiment_modules.noise_spectrum_xy.run_format import (
             require_supported_format, validate_analysis_inputs,
@@ -190,19 +191,24 @@ class XYSessionAPITest(unittest.TestCase):
             run = self.root / "data/Noise_Spectrum_XY_Ctrl" / name
             run.mkdir(parents=True)
             (run / "experiment_config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
-        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root):
-            response = client.get("/api/runs?experiment_id=noise-spectrum-xy&limit=200")
-            self.assertEqual(response.status_code, 200, response.text)
-            actual = {item["id"]: item["can_analyze"] for item in response.json()["runs"]}
+        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), \
+                patch.object(main, "manager", self.manager), patch.object(main, "xy_sessions", self.service):
             for name, config in configs.items():
-                with self.subTest(name=name):
+                with self.subTest(name=name), patch.object(self.manager, "create", return_value=SimpleNamespace(
+                        public=lambda: {"id": "qualification-job", "status": "queued"})) as create:
                     try:
                         require_supported_format(config)
                         validate_analysis_inputs(config)
                         expected = config.get("completion_status") != "running"
                     except ValueError:
                         expected = False
-                    self.assertEqual(actual[name], expected)
+                    response = client.post(f"/api/runs/{name}/analyze", json={"experiment_id": "noise-spectrum-xy"})
+                    if expected:
+                        self.assertEqual(response.status_code, 200, response.text)
+                        create.assert_called_once()
+                    else:
+                        self.assertIn(response.status_code, (400, 409, 422), response.text)
+                        create.assert_not_called()
         self.assertFalse(self.manager.jobs)
 
     def test_legacy_reanalysis_rejects_ineligible_sine_before_creating_job(self):

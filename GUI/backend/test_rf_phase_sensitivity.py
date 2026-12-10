@@ -129,11 +129,6 @@ def test_history_lists_only_own_format_and_serves_existing_readonly_artifacts(cl
     assert history.status_code == 200, history.text
     assert {item["run_id"] for item in history.json()["runs"]} == {"history", "running", "unknown"}
     assert history.json()["total"] == 3
-    generic = client.get("/api/runs", params={"experiment_id": ID})
-    assert generic.status_code == 200, generic.text
-    assert {item["id"]: item["can_analyze"] for item in generic.json()["runs"]} == {
-        "history": True, "running": False, "unknown": False,
-    }
     response = client.get(f"{BASE}/runs/history/summary")
     assert response.status_code == 200, response.text
     summary = response.json()

@@ -48,9 +48,8 @@ def test_history_filters_before_pagination(client, tmp_path):
     page = client.get(f"{BASE}/runs?limit=1&offset=1").json()
     assert page["total"] == 2
     assert page["runs"][0]["run_id"] == "1009_110000_older"
-    generic = client.get(f"/api/runs?experiment_id={EXPERIMENT_ID}").json()
-    assert generic["total"] == 2
-    assert next(item for item in generic["runs"] if "failed" in item["id"])["can_analyze"] is False
+    failed = client.get(f"{BASE}/runs/1009_120000_failed/summary").json()
+    assert failed["can_analyze"] is False
 
 
 def test_snapshot_and_missing_results_are_read_only(client, tmp_path, monkeypatch):

@@ -231,9 +231,10 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         run = make_run(self.root / "data/Scope_Capture", "valid")
         with patch.multiple(main, ROOT=self.root, manager=self.manager, scope_capture_sessions=self.service), \
                 TestClient(main.app) as client:
-            listing = client.get("/api/runs?experiment_id=scope-capture")
+            listing = client.get(f"{BASE}/runs")
             self.assertEqual(listing.status_code, 200, listing.text)
-            self.assertEqual(listing.json()["runs"][0]["id"], "valid")
+            self.assertEqual(listing.json()["runs"][0]["run_id"], "valid")
+            self.assertIsInstance(listing.json()["runs"][0]["artifacts"], list)
             state = self.client.get(f"{BASE}/runs/valid/analysis").json()
             first = self.client.post(f"{BASE}/runs/valid/analysis", json=dict(revision=state["revision"],
                 step_ids=["B01", "B02", "B03"]))
@@ -259,13 +260,13 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
                 refused = client.post("/api/runs/valid/analyze", json={"experiment_id": ADAPTER.id})
                 self.assertEqual(refused.status_code, expected, refused.text)
                 self.assertEqual(len(self.manager.jobs), count)
-                listing = client.get("/api/runs?experiment_id=scope-capture").json()["runs"]
+                listing = client.get(f"{BASE}/runs").json()["runs"]
                 if expected == 422:
                     self.assertEqual(listing, [])
                     self.assertEqual(client.get("/api/runs/scope-capture/valid/artifacts/waveform_psd.png").status_code, 422)
                 else:
-                    self.assertEqual(len(listing), 1)
-                    self.assertFalse(listing[0]["can_analyze"])
+                    self.assertEqual([item["run_id"] for item in listing], ["valid"])
+                    self.assertEqual(client.get(f"{BASE}/runs/valid/analysis").status_code, 409)
 
     def test_analysis_subprocess_real_chain_and_directory_mutex(self):
         identity = self.create()

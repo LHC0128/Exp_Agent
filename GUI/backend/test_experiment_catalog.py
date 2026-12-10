@@ -171,7 +171,8 @@ class ExperimentCatalogTests(unittest.TestCase):
             self.assertEqual(kind, "experiment:fake-legacy")
             self.assertEqual(run(SimpleNamespace(cancellation=None)), {"ok": True})
         self.by_id["fake-legacy"].experiment_runner.assert_called_once()
-        self.assertEqual(self.client.get("/api/runs?experiment_id=fake-legacy").status_code, 200)
+        # 通用运行列表已删除；未接历史路由的实验没有专属历史接口。
+        self.assertEqual(self.client.get("/api/runs?experiment_id=fake-legacy").status_code, 404)
 
 
 if __name__ == "__main__":

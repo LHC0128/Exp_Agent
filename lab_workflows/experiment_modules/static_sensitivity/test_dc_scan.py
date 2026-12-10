@@ -576,10 +576,6 @@ class DCScanTests(unittest.TestCase):
             response = client.post("/api/runs/test_dc/analyze", json={"experiment_id": "static-sensitivity"})
             self.assertEqual(response.status_code, 200)
             self.assertFalse(create.call_args.kwargs["hardware_required"])
-            runs = client.get("/api/runs?experiment_id=static-sensitivity").json()["runs"]
-            can_analyze = {run["id"]: run["can_analyze"] for run in runs}
-            self.assertFalse(can_analyze["test_old"])
-            self.assertTrue(can_analyze["test_dc"])
 
     def test_legacy_config_is_not_silently_ignored(self):
         with patch.dict(os.environ, {"LAB_STATIC_CONFIG": "params/static_sensitivity.yaml"}), patch.object(preparation, "connect_devices") as connect:

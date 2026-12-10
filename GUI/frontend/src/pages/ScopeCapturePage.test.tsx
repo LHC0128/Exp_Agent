@@ -24,14 +24,11 @@ const makeSession = (completed = false) => ({ session_id: "scope-session", job_i
   steps: Object.fromEntries(acquisition.map(stage => [stage.id,
     { status: completed && stage.id !== "A05" ? "completed" : "pending", error: "" }])),
   outputs: { "SDS": "已连接", "温控开关": "5 V ON" } });
-const workflowRuns = { runs: [{ run_id: "1015_0900_scope", run_tag: "scope", timestamp: "1015_0900",
-  completion_status: "completed" }], total: 1 };
-const genericRuns = { total: 2, offset: 0, limit: 50, runs: [
-  { id: "1015_0900_scope", experiment_id: "scope-capture", experiment_title: "示波器采集",
-    path: "data/Scope_Capture/1015_0900_scope", artifacts: ["display.json", "psd.json", "psd.npz", "waveform_psd.png"],
-    can_analyze: true, modified_at: 1 },
-  { id: "1015_0930_scope", experiment_id: "scope-capture", experiment_title: "示波器采集",
-    path: "data/Scope_Capture/1015_0930_scope", artifacts: [], can_analyze: true, modified_at: 2 }] };
+const runsPage = { runs: [
+  { run_id: "1015_0900_scope", run_tag: "scope", timestamp: "1015_0900", completion_status: "completed",
+    artifacts: ["display.json", "psd.json", "psd.npz", "waveform_psd.png"] },
+  { run_id: "1015_0930_scope", run_tag: "scope", timestamp: "1015_0930", completion_status: "completed",
+    artifacts: [] }], total: 2 };
 const summary = () => ({ run_id: "1015_0900_scope", run_tag: "scope", timestamp: "1015_0900",
   completion_status: "completed", analysis_status: "completed", analysis_error: "",
   parameters: { ...params(), duration_s: 0.02, run_tag: "restored" },
@@ -46,13 +43,13 @@ let activeSession: any;
 let preflightOk: boolean;
 let savedLayout: typeof layout;
 let savedValues: ReturnType<typeof params>;
-let remaining: typeof genericRuns.runs;
+let remaining: typeof runsPage.runs;
 
 beforeEach(() => {
   localStorage.clear();
   activeSession = null; preflightOk = true;
   savedLayout = { basic: [...layout.basic], advanced: [...layout.advanced] }; savedValues = params();
-  remaining = [...genericRuns.runs];
+  remaining = [...runsPage.runs];
   mockApi.mockReset();
   mockApi.mockImplementation(async (url, options) => {
     if (url === BASE) return { title: "示波器采集", description: "单通道时域采集与软件 Welch PSD。", wiring_notes: [], safety_notes: [] } as never;
@@ -63,14 +60,13 @@ beforeEach(() => {
     if (url === `${BASE}/workflow`) return fixture.flow as never;
     if (url === `${BASE}/sessions/active`) return activeSession as never;
     if (url === "/api/jobs/scope-job") return { id: "scope-job", kind: "session:scope-capture", status: activeSession?.status === "closed" ? "completed" : "running", events: [] } as never;
-    if (String(url).startsWith(`${BASE}/runs?`)) return workflowRuns as never;
+    if (String(url).startsWith(`${BASE}/runs?`)) return { ...runsPage, runs: remaining, total: remaining.length } as never;
     if (String(url).endsWith("/1015_0900_scope/summary")) return summary() as never;
     if (String(url).endsWith("/1015_0900_scope/analysis") && !options?.method) return {
       run_id: "1015_0900_scope", revision: 0, options: {}, summary: { status: "not_started" },
       steps: Object.fromEntries(fixture.flow.analysis.map(stage => [stage.id, { status: "pending", error: "" }])) } as never;
     if (String(url).endsWith("/1015_0900_scope/analysis") && options?.method === "POST") return {
       id: "analysis-job", kind: "analysis:scope-capture:1015_0900_scope", status: "completed", events: [] } as never;
-    if (String(url).startsWith("/api/runs?experiment_id=scope-capture")) return { ...genericRuns, runs: remaining, total: remaining.length } as never;
     if (String(url).includes("/artifacts/display.json")) return display() as never;
     if (String(url).includes("/artifacts/psd.json")) return spectrum() as never;
     if (url === `${BASE}/derive`) return { values: {} } as never;
@@ -102,7 +98,7 @@ beforeEach(() => {
       outputs: { "SDS": "STOP；已断开", "温控开关": "5 V ON；已断开" } };
     if (String(url).endsWith("/analyze") && options?.method === "POST") return { id: "analysis-job", status: "completed", events: [] } as never;
     if (options?.method === "DELETE") {
-      remaining = remaining.filter(run => !String(url).endsWith(run.id));
+      remaining = remaining.filter(run => !String(url).endsWith(run.run_id));
       return { ok: true } as never;
     }
     throw new Error(`未模拟 ${url} ${options?.method ?? ""}`);
@@ -294,7 +290,7 @@ it("历史分析无覆盖字段，切换目录不污染下一次实验，保存�
 });
 
 it("两个历史目录的真实曲线分别传入绘图组件，颜色隐藏和频谱坐标切换保持对象隔离", async () => {
-  remaining = genericRuns.runs.map(run => ({ ...run, artifacts: ["display.json", "psd.json"] }));
+  remaining = runsPage.runs.map(run => ({ ...run, artifacts: ["display.json", "psd.json"] }));
   const original = mockApi.getMockImplementation()!;
   mockApi.mockImplementation(async (url, options) => {
     if (String(url).includes("/1015_0930_scope/artifacts/display.json")) return {
