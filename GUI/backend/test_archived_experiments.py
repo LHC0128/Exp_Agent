@@ -203,7 +203,9 @@ def test_cards_survive_old_catalog_and_cannot_be_restored_without_code(client, t
         assert path.parent.parent.name in active_types, "全局历史不应读取独占归档目录"
         return json.loads(path.read_text(encoding="utf-8"))
     with patch.object(main, "_read_yaml", side_effect=read_shared_config):
-        assert client.get("/api/runs").json()["total"] == 0
+        # 跨实验列表已改为按实验查询；归档实验的旧地址直接 410，不暴露其历史。
+        response = client.get("/api/runs", params={"experiment_id": experiment_id})
+        assert response.status_code == 410
 
 
 def test_archived_card_metadata_is_editable_without_touching_parameters(client):

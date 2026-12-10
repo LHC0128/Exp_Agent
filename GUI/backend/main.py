@@ -1444,11 +1444,9 @@ def _is_existing_file(path: Path) -> bool:
 
 
 @app.get("/api/runs")
-def runs(experiment_id: str | None = None, limit: int = 50, offset: int = 0):
-    definitions = [
-        definition for definition in list_experiments()
-        if experiment_id is None or definition.id == experiment_id
-    ]
+def runs(experiment_id: str, limit: int = 50, offset: int = 0):
+    # 只按实验过滤查询：跨全部实验扫描要逐个解析上万份配置，不应作为在线接口提供。
+    definitions = [definition for definition in list_experiments() if definition.id == experiment_id]
     result = []
     for definition in definitions:
         base = data_root(ROOT) / definition.data_type

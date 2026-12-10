@@ -210,7 +210,8 @@ def test_generic_runs_listing_includes_scope_noise_runs(tmp_path, monkeypatch):
     assert set(listed) == {completed.name, running.name}
     assert listed[completed.name]["can_analyze"] is True
     assert listed[running.name]["can_analyze"] is False
-    assert TestClient(main.app).get("/api/runs").status_code == 200
+    # 跨全部实验的总列表已下线：必须显式指定实验，避免一次扫描上万份配置。
+    assert TestClient(main.app).get("/api/runs").status_code == 422
 
 
 def test_every_workflow_run_format_exposes_both_block_reasons():
