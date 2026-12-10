@@ -10,21 +10,21 @@
   },
   "summary": {
     "scope": {
-      "python_files": 1254,
-      "frontend_files": 184,
-      "production_files": 1117,
+      "python_files": 1265,
+      "frontend_files": 191,
+      "production_files": 1135,
       "test_files": 321,
-      "lines": 246636
+      "lines": 246682
     },
     "metrics": {
       "long_files": {
-        "production": 83,
+        "production": 84,
         "tests": 53
       },
       "duplicate_blocks": {
-        "count": 329,
-        "lines": 3477,
-        "removable_lines": 11473
+        "count": 320,
+        "lines": 3399,
+        "removable_lines": 10986
       },
       "unused_definitions": {
         "count": 21,
@@ -66,17 +66,10 @@
   "long_files": [
     {
       "path": "GUI/backend/main.py",
-      "lines": 2399,
+      "lines": 2336,
       "language": "python",
       "category": "production",
       "area": "GUI/backend"
-    },
-    {
-      "path": "lab_workflows/instrument_control.py",
-      "lines": 2242,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows"
     },
     {
       "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
@@ -338,6 +331,13 @@
       "area": "GUI/frontend"
     },
     {
+      "path": "GUI/backend/workflow_history.py",
+      "lines": 634,
+      "language": "python",
+      "category": "production",
+      "area": "GUI/backend"
+    },
+    {
       "path": "GUI/backend/test_workflow_history.py",
       "lines": 608,
       "language": "python",
@@ -583,6 +583,13 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
+      "path": "lab_workflows/instrument_control/targets.py",
+      "lines": 518,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows"
+    },
+    {
       "path": "GUI/frontend/src/components/instruments/CurrentSourceEditor.tsx",
       "lines": 515,
       "language": "frontend",
@@ -658,13 +665,6 @@
       "language": "frontend",
       "category": "production",
       "area": "GUI/frontend"
-    },
-    {
-      "path": "GUI/backend/workflow_history.py",
-      "lines": 484,
-      "language": "python",
-      "category": "production",
-      "area": "GUI/backend"
     },
     {
       "path": "src/dho900/acquire.py",
@@ -766,6 +766,13 @@
     },
     {
       "path": "lab_workflows/experiment_validation.py",
+      "lines": 458,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows"
+    },
+    {
+      "path": "lab_workflows/instrument_control/apply.py",
       "lines": 458,
       "language": "python",
       "category": "production",
@@ -3196,37 +3203,6 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 31,
-          "end": 44
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 30,
-          "end": 43
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 30,
-          "end": 43
-        }
-      ],
-      "preview": [
-        "def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):",
-        "return list_runs(service, limit, offset)",
-        "@router.get(\"/runs/{run_id}/summary\", response_model=WorkflowRunSummary)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
         "experiments/optimize_scan.py",
         "experiments/optimize_scan_round2.py",
         "experiments/quick_test_scan.py"
@@ -5065,55 +5041,6 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 19,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 18,
-          "end": 30
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 17,
-          "end": 29
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 17,
-          "end": 29
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 17,
-          "end": 29
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 17,
-          "end": 29
-        }
-      ],
-      "preview": [
-        "def run_directory(self, run_id, *, allow_running=False):",
-        "path = super().run_directory(run_id, allow_running=allow_running)",
-        "config = read_config(path / \"experiment_config.yaml\")"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
         "lab_workflows/experiment_modules/bb_duty_scan_burst/workflow.py",
         "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
         "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
@@ -6748,67 +6675,6 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 20,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 21,
-          "end": 32
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 20,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 20,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 20,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 20,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 20,
-          "end": 31
-        }
-      ],
-      "preview": [
-        "reason = run_format.format_block_reason(config) if allow_running else run_format.analysis_block_reason(config)",
-        "if reason:",
-        "raise HTTPException(422, reason)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
         "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
         "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py",
         "lab_workflows/experiment_modules/photon_shot_noise/analysis.py",
@@ -8323,6 +8189,37 @@
       ]
     },
     {
+      "language": "frontend",
+      "lines": 9,
+      "files": [
+        "GUI/frontend/src/pages/MxYRFPowerOptimizationPage.tsx",
+        "GUI/frontend/src/pages/MxYRFProbeDetuningOptimizationPage.tsx",
+        "GUI/frontend/src/pages/MxYRFSensitivityPage.tsx"
+      ],
+      "occurrences": [
+        {
+          "path": "GUI/frontend/src/pages/MxYRFPowerOptimizationPage.tsx",
+          "start": 4,
+          "end": 12
+        },
+        {
+          "path": "GUI/frontend/src/pages/MxYRFProbeDetuningOptimizationPage.tsx",
+          "start": 4,
+          "end": 12
+        },
+        {
+          "path": "GUI/frontend/src/pages/MxYRFSensitivityPage.tsx",
+          "start": 4,
+          "end": 12
+        }
+      ],
+      "preview": [
+        "analysisParameterKeys: {",
+        "FIT_R_SQUARED_MIN: \"FIT_R_SQUARED_MIN\",",
+        "FIT_RELATIVE_GAMMA_UNCERTAINTY_MAX: \"FIT_RELATIVE_GAMMA_UNCERTAINTY_MAX\","
+      ]
+    },
+    {
       "language": "python",
       "lines": 9,
       "files": [
@@ -9093,237 +8990,6 @@
         ")",
         "_rules = DependencyRules(finish_id=FINISH_ID)",
         "invalidated_stages = _rules.invalidated_stages"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/coil_constant_calibration.py",
-        "GUI/backend/coil_drive_characterization.py",
-        "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/projection_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/coil_constant_calibration.py",
-          "start": 34,
-          "end": 43
-        },
-        {
-          "path": "GUI/backend/coil_drive_characterization.py",
-          "start": 34,
-          "end": 43
-        },
-        {
-          "path": "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-          "start": 20,
-          "end": 29
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 28,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/projection_noise.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 26,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 26,
-          "end": 35
-        }
-      ],
-      "preview": [
-        "def create_router(service):",
-        "router = workflow_router(service)",
-        "@router.get(\"/runs\", response_model=WorkflowRuns)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/coil_constant_calibration.py",
-        "GUI/backend/coil_drive_characterization.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/projection_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/coil_constant_calibration.py",
-          "start": 31,
-          "end": 42
-        },
-        {
-          "path": "GUI/backend/coil_drive_characterization.py",
-          "start": 31,
-          "end": 42
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 25,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 24,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/projection_noise.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 23,
-          "end": 34
-        }
-      ],
-      "preview": [
-        "return path",
-        "def create_router(service):",
-        "router = workflow_router(service)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/projection_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 24,
-          "end": 35
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 23,
-          "end": 34
-        },
-        {
-          "path": "GUI/backend/projection_noise.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 22,
-          "end": 33
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 22,
-          "end": 33
-        }
-      ],
-      "preview": [
-        "raise HTTPException(422, reason)",
-        "return path",
-        "def create_router(service):"
       ]
     },
     {
@@ -10482,61 +10148,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "GUI/backend/coil_constant_calibration.py",
-        "GUI/backend/coil_drive_characterization.py",
-        "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/coil_constant_calibration.py",
-          "start": 35,
-          "end": 44
-        },
-        {
-          "path": "GUI/backend/coil_drive_characterization.py",
-          "start": 35,
-          "end": 44
-        },
-        {
-          "path": "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-          "start": 21,
-          "end": 30
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 29,
-          "end": 38
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 28,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 27,
-          "end": 36
-        }
-      ],
-      "preview": [
-        "router = workflow_router(service)",
-        "@router.get(\"/runs\", response_model=WorkflowRuns)",
-        "def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
         "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
         "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
@@ -11461,92 +11072,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/projection_noise.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/projection_noise.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 27,
-          "end": 36
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 27,
-          "end": 36
-        }
-      ],
-      "preview": [
-        "router = workflow_router(service)",
-        "@router.get(\"/runs\", response_model=WorkflowRuns)",
-        "def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-        "GUI/backend/noise_spectrum_xy_demod3_r.py",
-        "GUI/backend/photon_shot_noise.py",
-        "GUI/backend/rf_sensitivity_constxy_frequency.py",
-        "GUI/backend/z_field_bandwidth.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/mx_main_field_scope_noise_spectrum.py",
-          "start": 23,
-          "end": 31
-        },
-        {
-          "path": "GUI/backend/noise_spectrum_xy_demod3_r.py",
-          "start": 31,
-          "end": 39
-        },
-        {
-          "path": "GUI/backend/photon_shot_noise.py",
-          "start": 30,
-          "end": 38
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_constxy_frequency.py",
-          "start": 29,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/z_field_bandwidth.py",
-          "start": 29,
-          "end": 37
-        }
-      ],
-      "preview": [
-        "@router.get(\"/runs\", response_model=WorkflowRuns)",
-        "def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):",
-        "return list_runs(service, limit, offset)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/analysis/direct_aw_analysis.py",
         "lab_workflows/experiment_modules/detection_chain_frequency_response/analysis.py",
         "lab_workflows/experiment_modules/noise_spectrum_xy/analysis.py",
@@ -12020,43 +11545,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "GUI/backend/bb_power_scan_burst.py",
-        "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-        "GUI/backend/t1_calibration.py",
-        "GUI/backend/xy_direct_aw_dc_calibration.py"
-      ],
-      "occurrences": [
-        {
-          "path": "GUI/backend/bb_power_scan_burst.py",
-          "start": 29,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/rf_sensitivity_direct_aw_frequency.py",
-          "start": 29,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/t1_calibration.py",
-          "start": 29,
-          "end": 37
-        },
-        {
-          "path": "GUI/backend/xy_direct_aw_dc_calibration.py",
-          "start": 29,
-          "end": 37
-        }
-      ],
-      "preview": [
-        "@router.get(\"/runs\", response_model=WorkflowRuns)",
-        "def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):",
-        "return list_runs(service, limit, offset)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/experiment_modules/bb_duty_scan_burst/definition.py",
         "lab_workflows/experiment_modules/bb_power_scan_burst/definition.py",
         "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/definition.py",
@@ -12302,8 +11790,8 @@
         },
         {
           "path": "lab_workflows/experiment_modules/rf_phase_response/models.py",
-          "start": 104,
-          "end": 111
+          "start": 105,
+          "end": 112
         }
       ],
       "preview": [
@@ -15092,8 +14580,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/instrument_control.py",
-      "line": 102,
+      "path": "lab_workflows/instrument_control/generator.py",
+      "line": 13,
       "name": "_read_modulation",
       "kind": "function",
       "lines": 115,
@@ -15353,8 +14841,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/instrument_control.py",
-      "line": 1847,
+      "path": "lab_workflows/instrument_control/current_source.py",
+      "line": 199,
       "name": "_normalize_6221_waveform",
       "kind": "function",
       "lines": 99,
@@ -15533,8 +15021,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/instrument_control.py",
-      "line": 1723,
+      "path": "lab_workflows/instrument_control/apply.py",
+      "line": 95,
       "name": "_apply_generator_connected",
       "kind": "function",
       "lines": 94,
@@ -16127,8 +15615,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/instrument_control.py",
-      "line": 2035,
+      "path": "lab_workflows/instrument_control/targets.py",
+      "line": 311,
       "name": "apply_control_target_current_source",
       "kind": "function",
       "lines": 81,
