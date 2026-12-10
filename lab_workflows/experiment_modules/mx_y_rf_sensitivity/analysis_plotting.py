@@ -359,31 +359,14 @@ def analyze(
     )
 
 
-def analyze_core(
-    run_dir: Path,
-    params: MxYRFParams,
-    config: dict[str, Any],
-    *,
-    ignore_relative_gamma_uncertainty: bool,
-    initial_center: float | None,
-    evaluation: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """执行 RF 灵敏度分析核心；参数和配置由调用方读取并校验。"""
-    raw_dir = run_dir / "raw"
-    results_dir = run_dir / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
 
-    evaluation = evaluation if evaluation is not None else evaluate_mx_y_rf_point(
-        raw_dir,
-        params,
-        ignore_relative_gamma_uncertainty=ignore_relative_gamma_uncertainty,
-        initial_center=initial_center,
-    )
+
+def _write_failed_response_fit(results_dir, evaluation):
+    """幅度色散拟合失败时保存实测数据图与诊断，并按原错误文案抛出。"""
     amplitude_vpp = evaluation["amplitude_vpp"]
     r_mean_v = evaluation["r_mean_v"]
     r_std_v = evaluation["r_std_v"]
     bad_point_mask = evaluation["bad_point_mask"]
-    fit_mask = evaluation["fit_mask"]
     response_fit = evaluation["response_fit"]
     response_result = evaluation["response_result"]
     if not response_fit.success:
@@ -410,25 +393,23 @@ def analyze_core(
         raise RuntimeError(
             "幅度色散拟合质量不合格: " + "；".join(response_fit.rejection_reasons)
         )
-    if evaluation["invalid_reasons"] and params.linewidth_mode == "frequency_sweep":
-        raise RuntimeError("；".join(evaluation["invalid_reasons"]))
+
+
+def _save_numeric_products(results_dir, evaluation):
+    """保存响应拟合、噪声 PSD 与灵敏度 NPZ 数值产物。"""
+    amplitude_vpp = evaluation["amplitude_vpp"]
+    r_mean_v = evaluation["r_mean_v"]
+    r_std_v = evaluation["r_std_v"]
+    bad_point_mask = evaluation["bad_point_mask"]
+    response_fit = evaluation["response_fit"]
     primary_slope = evaluation["primary_slope"]
-    linear = evaluation["linear"]
-    slope_difference = evaluation["slope_difference"]
-    warnings = evaluation["warnings"]
-    frequency_scan_hz = evaluation["frequency_scan_hz"]
-    frequency_response_v = evaluation["frequency_response_v"]
-    linewidth_fit = evaluation["linewidth_fit"]
-    hwhm_hz = evaluation["hwhm_hz"]
-    linewidth_result = evaluation["linewidth_result"]
-    rates = evaluation["noise_rates"]
-    frequency_hz = evaluation["frequency_hz"]
-    psd_r = evaluation["psd_r"]
-    sensitivity = evaluation["sensitivity"]
     zero_point_linear = evaluation["zero_point_linear"]
     zero_point_slope = evaluation["zero_point_slope"]
+    frequency_hz = evaluation["frequency_hz"]
+    psd_r = evaluation["psd_r"]
+    rates = evaluation["noise_rates"]
+    sensitivity = evaluation["sensitivity"]
     zero_point_sensitivity = evaluation["zero_point_sensitivity"]
-
     np.savez(
         results_dir / "response_fit.npz",
         signed_amplitude_vpp=amplitude_vpp,
@@ -466,6 +447,16 @@ def analyze_core(
             **zero_point_sensitivity,
         )
 
+
+def _plot_amplitude_response(results_dir, evaluation):
+    """图：Demod R 随带符号 Y RF 幅值的色散响应与中心线性拟合。"""
+    amplitude_vpp = evaluation["amplitude_vpp"]
+    r_mean_v = evaluation["r_mean_v"]
+    fit_mask = evaluation["fit_mask"]
+    bad_point_mask = evaluation["bad_point_mask"]
+    response_fit = evaluation["response_fit"]
+    linear = evaluation["linear"]
+    zero_point_linear = evaluation["zero_point_linear"]
     dense_amplitude = np.linspace(
         float(amplitude_vpp.min()),
         float(amplitude_vpp.max()),
@@ -533,6 +524,12 @@ def analyze_core(
     save_figure_chart(fig, results_dir / "amplitude_response.png",
                       title="Demod R versus signed Y RF amplitude")
 
+
+def _plot_frequency_linewidth(results_dir, evaluation):
+    """图：Y RF 频率响应与 sqrt-Lorentzian 线宽拟合（仅频率扫描模式）。"""
+    frequency_scan_hz = evaluation["frequency_scan_hz"]
+    frequency_response_v = evaluation["frequency_response_v"]
+    linewidth_fit = evaluation["linewidth_fit"]
     if (
         frequency_scan_hz is not None
         and frequency_response_v is not None
@@ -570,6 +567,11 @@ def analyze_core(
         save_figure_chart(fig, results_dir / "frequency_linewidth.png",
                           title="Y RF frequency response and sqrt-Lorentzian fit")
 
+
+def _plot_noise_psd(results_dir, evaluation):
+    """图：Demod R 噪声幅度谱密度。"""
+    frequency_hz = evaluation["frequency_hz"]
+    psd_r = evaluation["psd_r"]
     positive = frequency_hz > 0
     fig, ax = new_figure()
     ax.loglog(
@@ -587,6 +589,21 @@ def analyze_core(
     style_legend(ax)
     save_figure_chart(fig, results_dir / "noise_psd.png", title="Demod R amplitude spectral density")
 
+
+def _plot_full_analyses(results_dir, params, evaluation):
+    """图：完整灵敏度分析与零基点方法全图，返回两个文件名。"""
+    amplitude_vpp = evaluation["amplitude_vpp"]
+    r_mean_v = evaluation["r_mean_v"]
+    fit_mask = evaluation["fit_mask"]
+    bad_point_mask = evaluation["bad_point_mask"]
+    response_fit = evaluation["response_fit"]
+    primary_slope = evaluation["primary_slope"]
+    frequency_hz = evaluation["frequency_hz"]
+    sensitivity = evaluation["sensitivity"]
+    hwhm_hz = evaluation["hwhm_hz"]
+    zero_point_linear = evaluation["zero_point_linear"]
+    zero_point_slope = evaluation["zero_point_slope"]
+    zero_point_sensitivity = evaluation["zero_point_sensitivity"]
     full_analysis_file = _plot_full_analysis(
         results_dir=results_dir,
         params=params,
@@ -619,7 +636,161 @@ def analyze_core(
             slope_method_label="Zero-point slope",
             local_slope_fit=zero_point_linear,
         )
+    return full_analysis_file, zero_point_full_analysis_file
 
+
+def _zero_point_method_result(evaluation):
+    """零基点方法结果段（全局色散拟合定位 V0，实测斜率回归）。"""
+    zero_point_linear = evaluation["zero_point_linear"]
+    zero_point_sensitivity = evaluation["zero_point_sensitivity"]
+    zero_point_slope = evaluation["zero_point_slope"]
+    return {
+    "name": "adaptive_zero_point_absolute_linear",
+    "description": (
+        "Global dispersive fit locates V0; the slope is regressed "
+        "from at least five nearest measured R-versus-|V-V0| points "
+        "with at least two points on each side."
+    ),
+    "valid": evaluation["zero_point_valid"],
+    "invalid_reasons": evaluation["zero_point_invalid_reasons"],
+    "slope_v_per_vpp": zero_point_slope,
+    "linear_fit": {
+        key: value
+        for key, value in zero_point_linear.items()
+        if key != "mask"
+    },
+    "flat_median_vpp_per_sqrt_hz": (
+        zero_point_sensitivity[
+            "flat_median_vpp_per_sqrt_hz"
+        ]
+        if zero_point_sensitivity is not None
+        else None
+    ),
+    "flat_median_ft_per_sqrt_hz": (
+        zero_point_sensitivity.get(
+            "flat_median_ft_per_sqrt_hz"
+        )
+        if zero_point_sensitivity is not None
+        else None
+    ),
+    "flat_detection": (
+        {
+            "success": zero_point_sensitivity[
+                "flat_detection_success"
+            ],
+            "reason": zero_point_sensitivity[
+                "flat_detection_reason"
+            ],
+            "flat_band_hz": (
+                zero_point_sensitivity["flat_band_hz"].tolist()
+                if bool(
+                    zero_point_sensitivity[
+                        "flat_detection_success"
+                    ]
+                )
+                else None
+            ),
+        }
+        if zero_point_sensitivity is not None
+        else None
+    ),
+    }
+
+
+def _flat_detection_section(sensitivity):
+    """平坦灵敏度带检测结果段。"""
+    return {
+    "success": sensitivity["flat_detection_success"],
+    "reason": sensitivity["flat_detection_reason"],
+    "candidate_count": sensitivity[
+        "flat_detection_candidate_count"
+    ],
+    "median_cv": sensitivity["flat_detection_median_cv"],
+    "median_p10_p90_span": sensitivity[
+        "flat_detection_median_p10_p90_span"
+    ],
+    "drift": sensitivity["flat_detection_drift"],
+    "relative_mad": sensitivity[
+        "flat_detection_relative_mad"
+    ],
+    "rise_sigma": sensitivity["flat_detection_rise_sigma"],
+    "low_boundary_p10_p90_hz": sensitivity[
+        "flat_detection_low_boundary_p10_p90_hz"
+    ],
+    "high_boundary_p10_p90_hz": sensitivity[
+        "flat_detection_high_boundary_p10_p90_hz"
+    ],
+    }
+
+
+def _write_analysis_files(results_dir, result):
+    """把最终分析结果写入 analysis.yaml 与 analysis.json。"""
+    (results_dir / "analysis.yaml").write_text(
+        yaml.safe_dump(_builtin(result), allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    (results_dir / "analysis.json").write_text(
+        json.dumps(_builtin(result), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+
+def analyze_core(
+    run_dir: Path,
+    params: MxYRFParams,
+    config: dict[str, Any],
+    *,
+    ignore_relative_gamma_uncertainty: bool,
+    initial_center: float | None,
+    evaluation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """执行 RF 灵敏度分析核心；参数和配置由调用方读取并校验。"""
+    raw_dir = run_dir / "raw"
+    results_dir = run_dir / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+
+    evaluation = evaluation if evaluation is not None else evaluate_mx_y_rf_point(
+        raw_dir,
+        params,
+        ignore_relative_gamma_uncertainty=ignore_relative_gamma_uncertainty,
+        initial_center=initial_center,
+    )
+    amplitude_vpp = evaluation["amplitude_vpp"]
+    r_mean_v = evaluation["r_mean_v"]
+    r_std_v = evaluation["r_std_v"]
+    bad_point_mask = evaluation["bad_point_mask"]
+    fit_mask = evaluation["fit_mask"]
+    response_fit = evaluation["response_fit"]
+    response_result = evaluation["response_result"]
+    _write_failed_response_fit(results_dir, evaluation)
+    if evaluation["invalid_reasons"] and params.linewidth_mode == "frequency_sweep":
+        raise RuntimeError("；".join(evaluation["invalid_reasons"]))
+    primary_slope = evaluation["primary_slope"]
+    linear = evaluation["linear"]
+    slope_difference = evaluation["slope_difference"]
+    warnings = evaluation["warnings"]
+    frequency_scan_hz = evaluation["frequency_scan_hz"]
+    frequency_response_v = evaluation["frequency_response_v"]
+    linewidth_fit = evaluation["linewidth_fit"]
+    hwhm_hz = evaluation["hwhm_hz"]
+    linewidth_result = evaluation["linewidth_result"]
+    rates = evaluation["noise_rates"]
+    frequency_hz = evaluation["frequency_hz"]
+    psd_r = evaluation["psd_r"]
+    sensitivity = evaluation["sensitivity"]
+    zero_point_linear = evaluation["zero_point_linear"]
+    zero_point_slope = evaluation["zero_point_slope"]
+    zero_point_sensitivity = evaluation["zero_point_sensitivity"]
+    # ---- 数值产物 ----
+    _save_numeric_products(results_dir, evaluation)
+    # ---- 科学图 ----
+    _plot_amplitude_response(results_dir, evaluation)
+    _plot_frequency_linewidth(results_dir, evaluation)
+    _plot_noise_psd(results_dir, evaluation)
+    full_analysis_file, zero_point_full_analysis_file = _plot_full_analyses(
+        results_dir, params, evaluation)
+    # ---- 结果与落盘 ----
     result = {
         "success": True,
         "experiment_id": config.get("experiment_id", "mx-y-rf-sensitivity"),
@@ -635,57 +806,7 @@ def analyze_core(
             key: value for key, value in linear.items() if key != "mask"
         },
         "relative_slope_difference": slope_difference,
-        "zero_point_method": {
-            "name": "adaptive_zero_point_absolute_linear",
-            "description": (
-                "Global dispersive fit locates V0; the slope is regressed "
-                "from at least five nearest measured R-versus-|V-V0| points "
-                "with at least two points on each side."
-            ),
-            "valid": evaluation["zero_point_valid"],
-            "invalid_reasons": evaluation["zero_point_invalid_reasons"],
-            "slope_v_per_vpp": zero_point_slope,
-            "linear_fit": {
-                key: value
-                for key, value in zero_point_linear.items()
-                if key != "mask"
-            },
-            "flat_median_vpp_per_sqrt_hz": (
-                zero_point_sensitivity[
-                    "flat_median_vpp_per_sqrt_hz"
-                ]
-                if zero_point_sensitivity is not None
-                else None
-            ),
-            "flat_median_ft_per_sqrt_hz": (
-                zero_point_sensitivity.get(
-                    "flat_median_ft_per_sqrt_hz"
-                )
-                if zero_point_sensitivity is not None
-                else None
-            ),
-            "flat_detection": (
-                {
-                    "success": zero_point_sensitivity[
-                        "flat_detection_success"
-                    ],
-                    "reason": zero_point_sensitivity[
-                        "flat_detection_reason"
-                    ],
-                    "flat_band_hz": (
-                        zero_point_sensitivity["flat_band_hz"].tolist()
-                        if bool(
-                            zero_point_sensitivity[
-                                "flat_detection_success"
-                            ]
-                        )
-                        else None
-                    ),
-                }
-                if zero_point_sensitivity is not None
-                else None
-            ),
-        },
+        "zero_point_method": _zero_point_method_result(evaluation),
         "linewidth": linewidth_result,
         "actual_noise_rates_sa_s": rates,
         "flat_band_hz": (
@@ -693,28 +814,7 @@ def analyze_core(
             if bool(sensitivity["flat_detection_success"])
             else None
         ),
-        "flat_detection": {
-            "success": sensitivity["flat_detection_success"],
-            "reason": sensitivity["flat_detection_reason"],
-            "candidate_count": sensitivity[
-                "flat_detection_candidate_count"
-            ],
-            "median_cv": sensitivity["flat_detection_median_cv"],
-            "median_p10_p90_span": sensitivity[
-                "flat_detection_median_p10_p90_span"
-            ],
-            "drift": sensitivity["flat_detection_drift"],
-            "relative_mad": sensitivity[
-                "flat_detection_relative_mad"
-            ],
-            "rise_sigma": sensitivity["flat_detection_rise_sigma"],
-            "low_boundary_p10_p90_hz": sensitivity[
-                "flat_detection_low_boundary_p10_p90_hz"
-            ],
-            "high_boundary_p10_p90_hz": sensitivity[
-                "flat_detection_high_boundary_p10_p90_hz"
-            ],
-        },
+        "flat_detection": _flat_detection_section(sensitivity),
         "flat_median_vpp_per_sqrt_hz": sensitivity[
             "flat_median_vpp_per_sqrt_hz"
         ],
@@ -742,12 +842,5 @@ def analyze_core(
             ),
         ],
     }
-    (results_dir / "analysis.yaml").write_text(
-        yaml.safe_dump(_builtin(result), allow_unicode=True, sort_keys=False),
-        encoding="utf-8",
-    )
-    (results_dir / "analysis.json").write_text(
-        json.dumps(_builtin(result), ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    _write_analysis_files(results_dir, result)
     return result

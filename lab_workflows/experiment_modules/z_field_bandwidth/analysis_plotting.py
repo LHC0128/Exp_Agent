@@ -7,58 +7,35 @@ from matplotlib import pyplot as plt
 from .analysis_algorithms import _windowed_fft_full
 
 
-def render(responses, bandwidth, config, params, point_data, results_dir):
-    set_plot_style("paper")
+def _safe_norm(a):
+    """按峰值归一化；无有效正值时原样返回。"""
+def _safe_norm(a):
+    m = np.nanmax(a) if np.any(np.isfinite(a)) else 0
+    return a / m if m > 0 else a
+
+
+def _response_presence(responses, acquisition_mode):
+    """三组响应是否存在：direct FFT / 硬件 demod_r / 离线锁相。"""
+    return {
+        "daq": (acquisition_mode in ("daq_fft_y", "both")
+                and len(responses['freqs_daq']) > 0),
+        "dR": (acquisition_mode in ("demod_r", "both")
+               and len(responses['freqs_dR']) > 0),
+        "li": (len(responses['freqs_li']) > 0 and np.any(responses['li_valid'])),
+    }
+
+
+def _plot_daq_amplitude(responses, bandwidth, params, config, results_dir):
+    """图 1：daq_fft_y 幅频特性（suspicious 点与基线标注）。"""
     acquisition_mode = params.acquisition_mode
-    DAQ_RESPONSE_METHOD = params.daq_response_method
-    LOCAL_PEAK_REL_WINDOW = params.local_peak_rel_window
-    MAX_PICK_FREQ_ERROR_HZ = params.max_pick_freq_error_hz
-    EXCLUDE_SUSPICIOUS_FOR_BANDWIDTH = params.exclude_suspicious_for_bandwidth
-    OFFLINE_LOCKIN_USE_INTEGER_CYCLES = params.offline_lockin_use_integer_cycles
-    records_daq = responses["records_daq"]
-    records_demod_r = responses["records_demod_r"]
-    records_offline_lockin = responses["records_offline_lockin"]
-    baseline_amp = responses["baseline_amp"]
     freqs_daq = responses["freqs_daq"]
     amps_raw = responses["amps_raw"]
     amps_corr = responses["amps_corr"]
-    picked_freqs = responses["picked_freqs"]
-    freq_errors = responses["freq_errors"]
-    is_suspicious_arr = responses["is_suspicious_arr"]
-    freqs_dR = responses["freqs_dR"]
-    R_vec = responses["R_vec"]
-    R_scalar = responses["R_scalar"]
-    R_scalar_std = responses["R_scalar_std"]
-    X_mean = responses["X_mean"]
-    Y_mean = responses["Y_mean"]
-    phase_vec_deg = responses["phase_vec_deg"]
-    phase_vec_rad = responses["phase_vec_rad"]
-    freqs_li = responses["freqs_li"]
-    li_x = responses["li_x"]
-    li_y = responses["li_y"]
-    li_r = responses["li_r"]
-    li_phase_deg = responses["li_phase_deg"]
-    li_phase_rad = responses["li_phase_rad"]
-    li_n_cycles = responses["li_n_cycles"]
-    li_n_samples = responses["li_n_samples"]
-    li_valid = responses["li_valid"]
+    baseline_amp = responses["baseline_amp"]
     is_susp_daq = bandwidth["is_susp_daq"]
-    bandwidth_daq_raw = bandwidth["bandwidth_daq_raw"]
     bandwidth_daq_corr = bandwidth["bandwidth_daq_corr"]
-    bandwidth_daq_fft = bandwidth["bandwidth_daq_fft"]
-    bandwidth_offline_lockin = bandwidth["bandwidth_offline_lockin"]
-    bandwidth_hardware_demod_r_vector = bandwidth["bandwidth_hardware_demod_r_vector"]
-    bandwidth_hardware_demod_r_scalar = bandwidth["bandwidth_hardware_demod_r_scalar"]
-    bandwidth_hardware_demod_r = bandwidth["bandwidth_hardware_demod_r"]
-    bandwidth_dR = bandwidth["bandwidth_dR"]
-    ratio_fft_li = bandwidth["ratio_fft_li"]
-    ratio_hw_li = bandwidth["ratio_hw_li"]
-    common_freqs = bandwidth["common_freqs"]
-    common_hw = bandwidth["common_hw"]
-    stat_fft_li = bandwidth["stat_fft_li"]
-    stat_hw_li = bandwidth["stat_hw_li"]
+    DAQ_RESPONSE_METHOD = params.daq_response_method
     Z_DRIVE_AMPLITUDE = config.get("freq_sweep", {}).get("Z_DRIVE_AMPLITUDE_Vpp", params.z_drive_amplitude)
-    signal_pts = [p for p in point_data if not p["is_baseline"]]
     # ---- 图 1: daq_fft_y 幅频特性 ----
     if acquisition_mode in ("daq_fft_y", "both") and len(freqs_daq) > 0:
         fig1, ax1 = new_figure(kind="wide", height_mm=65)
@@ -115,61 +92,80 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
-    # ---- 图 2: 三组响应归一化对比 (normalized) ----
-    have_daq = (acquisition_mode in ("daq_fft_y", "both")
-                and len(freqs_daq) > 0)
-    have_dR = (acquisition_mode in ("demod_r", "both")
-               and len(freqs_dR) > 0)
-    have_li = (len(freqs_li) > 0 and np.any(li_valid))
+
+def _plot_normalized_curves(ax2, responses, bandwidth, params):
+    """图 2a：三组响应归一化对比的数据曲线，返回绘制的曲线数。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses["freqs_daq"]
+    amps_corr = responses["amps_corr"]
+    is_susp_daq = bandwidth["is_susp_daq"]
+    freqs_li = responses["freqs_li"]
+    li_r = responses["li_r"]
+    li_valid = responses["li_valid"]
+    freqs_dR = responses["freqs_dR"]
+    R_vec = responses["R_vec"]
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
+    n_curves = 0
+    if have_daq:
+        nonsusp = (~is_susp_daq if is_susp_daq is not None
+                   else np.ones_like(freqs_daq, bool))
+        norm_daq = _safe_norm(amps_corr)
+        ax2.plot(freqs_daq[nonsusp], norm_daq[nonsusp], "o-",
+                 color="C0", lw=1.2, ms=4,
+                 label="direct FFT (y_V → nearest bin)")
+        if np.any(~nonsusp):
+            ax2.plot(freqs_daq[~nonsusp], norm_daq[~nonsusp], "x",
+                     color="C0", ms=8, mew=2, alpha=0.5,
+                     label=f"FFT suspicious (n={int(np.sum(~nonsusp))})")
+        n_curves += 1
+    if have_li:
+        valid_li = li_valid & np.isfinite(li_r)
+        norm_li = _safe_norm(li_r)
+        ax2.plot(freqs_li[valid_li], norm_li[valid_li], "^-",
+                 color="C2", lw=1.2, ms=4,
+                 label="offline lock-in (y_V → software demod)")
+        if np.any(~valid_li):
+            ax2.plot(freqs_li[~valid_li], norm_li[~valid_li], "x",
+                     color="C2", ms=8, mew=2, alpha=0.5,
+                     label=f"LI invalid (n={int(np.sum(~valid_li))})")
+        n_curves += 1
+    if have_dR:
+        norm_dR = _safe_norm(R_vec)
+        ax2.plot(freqs_dR, norm_dR, "s-", color="C3", lw=1.2, ms=4,
+                 label="hardware demod_r (vector mean)")
+        n_curves += 1
+    if n_curves == 0:
+        pass
+    return n_curves
+
+
+def _annotate_peaks(ax2, bandwidth):
+    """图 2a：三路带宽 peak 的竖线标注。"""
+    bandwidth_daq_fft = bandwidth["bandwidth_daq_fft"]
+    bandwidth_offline_lockin = bandwidth["bandwidth_offline_lockin"]
+    bandwidth_hardware_demod_r_vector = bandwidth["bandwidth_hardware_demod_r_vector"]
+    # peak 标注
+    for bw, color, tag in [
+        (bandwidth_daq_fft, "C0", "FFT"),
+        (bandwidth_offline_lockin, "C2", "LI"),
+        (bandwidth_hardware_demod_r_vector, "C3", "HW vec"),
+    ]:
+        if bw["peak_freq_Hz"] is not None:
+            ax2.axvline(bw["peak_freq_Hz"], color=color,
+                        ls="--", lw=0.7, alpha=0.5,
+                        label=f"Peak ({tag}): {bw['peak_freq_Hz']:.1f} Hz")
+
+
+def _plot_normalized_comparison(responses, bandwidth, params, results_dir):
+    """图 2a：归一化对比（数据曲线 + peak + 保存）。"""
+    acquisition_mode = params.acquisition_mode
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
     if have_daq or have_dR or have_li:
-        def _safe_norm(a):
-            m = np.nanmax(a) if np.any(np.isfinite(a)) else 0
-            return a / m if m > 0 else a
-
         fig2, ax2 = new_figure(kind="wide", height_mm=65)
-        n_curves = 0
-        if have_daq:
-            nonsusp = (~is_susp_daq if is_susp_daq is not None
-                       else np.ones_like(freqs_daq, bool))
-            norm_daq = _safe_norm(amps_corr)
-            ax2.plot(freqs_daq[nonsusp], norm_daq[nonsusp], "o-",
-                     color="C0", lw=1.2, ms=4,
-                     label="direct FFT (y_V → nearest bin)")
-            if np.any(~nonsusp):
-                ax2.plot(freqs_daq[~nonsusp], norm_daq[~nonsusp], "x",
-                         color="C0", ms=8, mew=2, alpha=0.5,
-                         label=f"FFT suspicious (n={int(np.sum(~nonsusp))})")
-            n_curves += 1
-        if have_li:
-            valid_li = li_valid & np.isfinite(li_r)
-            norm_li = _safe_norm(li_r)
-            ax2.plot(freqs_li[valid_li], norm_li[valid_li], "^-",
-                     color="C2", lw=1.2, ms=4,
-                     label="offline lock-in (y_V → software demod)")
-            if np.any(~valid_li):
-                ax2.plot(freqs_li[~valid_li], norm_li[~valid_li], "x",
-                         color="C2", ms=8, mew=2, alpha=0.5,
-                         label=f"LI invalid (n={int(np.sum(~valid_li))})")
-            n_curves += 1
-        if have_dR:
-            norm_dR = _safe_norm(R_vec)
-            ax2.plot(freqs_dR, norm_dR, "s-", color="C3", lw=1.2, ms=4,
-                     label="hardware demod_r (vector mean)")
-            n_curves += 1
-        if n_curves == 0:
-            pass
-
-        # peak 标注
-        for bw, color, tag in [
-            (bandwidth_daq_fft, "C0", "FFT"),
-            (bandwidth_offline_lockin, "C2", "LI"),
-            (bandwidth_hardware_demod_r_vector, "C3", "HW vec"),
-        ]:
-            if bw["peak_freq_Hz"] is not None:
-                ax2.axvline(bw["peak_freq_Hz"], color=color,
-                            ls="--", lw=0.7, alpha=0.5,
-                            label=f"Peak ({tag}): {bw['peak_freq_Hz']:.1f} Hz")
-
+        _plot_normalized_curves(ax2, responses, bandwidth, params)
+        _annotate_peaks(ax2, bandwidth)
         ax2.set_xlabel("Z field drive frequency (Hz)")
         ax2.set_ylabel("Normalized response (a.u.)")
         ax2.set_title("Frequency Response Comparison — direct FFT vs offline lock-in vs hardware demod_r")
@@ -184,6 +180,20 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_absolute_amplitude(responses, params, results_dir):
+    """图 2b：三组响应绝对幅值（log scale）。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses["freqs_daq"]
+    amps_corr = responses["amps_corr"]
+    freqs_li = responses["freqs_li"]
+    li_r = responses["li_r"]
+    li_valid = responses["li_valid"]
+    freqs_dR = responses["freqs_dR"]
+    R_vec = responses["R_vec"]
+    baseline_amp = responses["baseline_amp"]
+    present = _response_presence(responses, acquisition_mode)
+    have_daq, have_dR, have_li = present["daq"], present["dR"], present["li"]
     # ---- 图 2b: 三组响应绝对幅值 (log scale) ----
     if have_daq or have_dR or have_li:
         fig2b, ax2b = new_figure(kind="wide", height_mm=65)
@@ -213,6 +223,12 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_fft_lockin_ratio(bandwidth, results_dir):
+    """图 2c：direct FFT / offline lock-in 比值。"""
+    ratio_fft_li = bandwidth["ratio_fft_li"]
+    common_freqs = bandwidth["common_freqs"]
+    stat_fft_li = bandwidth["stat_fft_li"]
     # ---- 图 2c: direct FFT / offline lock-in 比值 ----
     if len(ratio_fft_li) > 0 and len(common_freqs) > 0:
         valid = np.isfinite(ratio_fft_li) & (ratio_fft_li > 0)
@@ -236,6 +252,12 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_hardware_ratio(bandwidth, results_dir):
+    """图 2d：hardware demod_r / offline lock-in 比值。"""
+    ratio_hw_li = bandwidth["ratio_hw_li"]
+    common_hw = bandwidth["common_hw"]
+    stat_hw_li = bandwidth["stat_hw_li"]
     # ---- 图 2d: hardware demod_r / offline lock-in 比值 ----
     if len(ratio_hw_li) > 0 and len(common_hw) > 0:
         valid = np.isfinite(ratio_hw_li) & (ratio_hw_li > 0)
@@ -259,6 +281,14 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_lockin_phase(responses, params, results_dir):
+    """图 2e：offline lock-in 幅值与相位。"""
+    freqs_li = responses["freqs_li"]
+    li_r = responses["li_r"]
+    li_phase_deg = responses["li_phase_deg"]
+    li_valid = responses["li_valid"]
+    baseline_amp = responses["baseline_amp"]
     # ---- 图 2e: offline lock-in 相位 ----
     if len(freqs_li) > 0 and np.any(li_valid):
         valid = li_valid & np.isfinite(li_phase_deg)
@@ -293,6 +323,15 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_vector_vs_scalar(responses, params, results_dir):
+    """图 2f：硬件 demod_r 的 vector mean 与 scalar mean。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses["freqs_dR"]
+    R_vec = responses["R_vec"]
+    R_scalar = responses["R_scalar"]
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2f: hardware vector vs scalar ----
     if have_dR and len(R_vec) > 0 and len(R_scalar) > 0:
         fig2f, ax2f = new_figure(kind="wide", height_mm=65)
@@ -313,6 +352,15 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_scalar_vector_ratio(responses, params, results_dir):
+    """图 2g：硬件 demod_r 的 scalar / vector 比值。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses["freqs_dR"]
+    R_vec = responses["R_vec"]
+    R_scalar = responses["R_scalar"]
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2g: hardware scalar / vector ratio ----
     if have_dR and len(R_vec) > 0 and len(R_scalar) > 0:
         ratio_sv = R_scalar / R_vec
@@ -337,6 +385,14 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_hardware_phase(responses, params, results_dir):
+    """图 2h：硬件 demod_r 的 vector 相位。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_dR = responses["freqs_dR"]
+    phase_vec_deg = responses["phase_vec_deg"]
+    present = _response_presence(responses, acquisition_mode)
+    have_dR = present["dR"]
     # ---- 图 2h: hardware vector phase ----
     if have_dR and len(phase_vec_deg) > 0:
         fig2h, ax2h = new_figure(kind="wide", height_mm=65)
@@ -355,6 +411,14 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_picked_frequency_error(responses, bandwidth, params, results_dir):
+    """图 3：picked_freq 与 drive_freq 的偏差诊断。"""
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = responses["freqs_daq"]
+    freq_errors = responses["freq_errors"]
+    is_susp_daq = bandwidth["is_susp_daq"]
+    MAX_PICK_FREQ_ERROR_HZ = params.max_pick_freq_error_hz
     # ---- 图 3: 诊断图 — picked_freq 与 drive_freq 的偏差 ----
     if (acquisition_mode in ("daq_fft_y", "both")
             and len(freqs_daq) > 0 and len(freq_errors) > 0):
@@ -384,6 +448,12 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def _plot_spectrum_examples(responses, params, point_data, results_dir):
+    """图 4：典型频点谱示意。"""
+    acquisition_mode = params.acquisition_mode
+    signal_pts = [p for p in point_data if not p["is_baseline"]]
+    records_daq = responses["records_daq"]
     # ---- 图 4: 典型频点谱示意 ----
     example_freqs = []
     if len(signal_pts) >= 3:
@@ -444,3 +514,18 @@ def render(responses, bandwidth, config, params, point_data, results_dir):
     else:
         pass
 
+
+def render(responses, bandwidth, config, params, point_data, results_dir):
+    """保留原 Z 带宽科学图与英文标注；统一 paper 样式、无交互窗口。"""
+    set_plot_style("paper")
+    _plot_daq_amplitude(responses, bandwidth, params, config, results_dir)
+    _plot_normalized_comparison(responses, bandwidth, params, results_dir)
+    _plot_absolute_amplitude(responses, params, results_dir)
+    _plot_fft_lockin_ratio(bandwidth, results_dir)
+    _plot_hardware_ratio(bandwidth, results_dir)
+    _plot_lockin_phase(responses, params, results_dir)
+    _plot_vector_vs_scalar(responses, params, results_dir)
+    _plot_scalar_vector_ratio(responses, params, results_dir)
+    _plot_hardware_phase(responses, params, results_dir)
+    _plot_picked_frequency_error(responses, bandwidth, params, results_dir)
+    _plot_spectrum_examples(responses, params, point_data, results_dir)
