@@ -1,5 +1,6 @@
 schema_version: 3
 archived_experiments:
+- noise-spectrum-xy-demod3-r
 - static-sensitivity-optimize-local
 - mx-keithley-6221-main-field-calibration
 - mx-keithley-6221-optimal-control-rf-sensitivity
@@ -50,7 +51,7 @@ tags:
 - id: tag-7e1da2cb
   label: 噪声谱测量
 - id: tag-1f7ca2d6
-  label: 放大器线圈
+  label: 脉冲射频磁力仪
 assignments:
   bell-bloom-z-field-calibration: verification
   mx-y-rf-sensitivity: calibration
@@ -106,7 +107,7 @@ assignments:
   z-aw-current-waveform-scope-check: tag-2c49075e
   z-aw-closed-loop-waveform-correction: star
   scope-capture: star
-  static-sensitivity: star
+  static-sensitivity: measurement
   detection-chain-frequency-response: tag-7e1da2cb
   rf-sensitivity-aw-r: star
   rf-sensitivity-aw-known-noise: star
@@ -119,6 +120,8 @@ assignments:
   bperp-null: tag-1f7ca2d6
   rf-phase-response: tag-1f7ca2d6
   rf-phase-sensitivity: tag-1f7ca2d6
+  mx-standard-rf-phase-sensitivity: tag-1f7ca2d6
+  rf-phase-sensitivity-main-field-scan: tag-1f7ca2d6
 experiment_descriptions:
   bell-bloom-z-field-calibration: 扫描 Z DC 与 Pump 调制/解调频率，仅采集 Demod0 R，以平方根洛伦兹幅度模型拟合共振中心并标定带符号
     Hz/V；γ 为幅度 −3 dB 半宽，新结果明确宽度定义，历史结果不自动改写。运行页按节点编辑、应用并显式重跑，完整运行共用步骤；历史分析覆盖与下一次实验设置独立。每个频点配置后关闭温控，按
@@ -186,10 +189,10 @@ experiment_descriptions:
     TEC。各结束路径恢复初态 PZT/扫描及已执行的光功率基准，辅助场归零关闭，保持主场与 Pump。 分步角色由清单声明，状态与产物以执行记录为准。
   mx-main-field-calibration: 运行页按节点编辑参数并分步执行，历史目录独立分阶段分析；在 Mx 构型下扫描 GS200 主场电流和 Y
     RF 频率，由离线平方根洛伦兹幅度模型拟合中心并标定 Hz/mA 和 nT/mA；γ 为幅度 −3 dB 半宽，新结果明确模型和宽度定义，历史结果不自动改写。
-    Y 射频源可选 MFLI Signal Output 1（MF-MOD 载波，Demod 1 / Osc 1 产生）或 DG4000 rf_coil 通道，两种模式的原子读出都固定 Demod 4 / Osc 4。
-    锁相设备在设备库中全系统统一选择；启动前检查输入通道和工作频率兼容性。 锁相输入初始化统一关闭 50 Ω 与 AC 耦合，后续配置保持高阻和 DC 耦合。
-    解调时序复用设备库自动／DAQ／Scope：HF2 自动用 DAQ，MFLI 请求 >70 kSa/s 自动用 Scope；频谱按最终实际率计算。 配置完成后关闭温控并按
-    SYSTEM_SETTLE_S 稳定，采集至内存，恢复温控后保存；TEC 可连接时仅下发 UI 目标温度。 分步角色由清单声明，状态与产物以执行记录为准。
+    Y 射频源可选 MFLI Signal Output 1（MF-MOD 载波，Demod 1 / Osc 1 产生）或 DG4000 rf_coil 通道，两种模式的原子读出都固定
+    Demod 4 / Osc 4。 锁相设备在设备库中全系统统一选择；启动前检查输入通道和工作频率兼容性。 锁相输入初始化统一关闭 50 Ω 与 AC 耦合，后续配置保持高阻和
+    DC 耦合。 解调时序复用设备库自动／DAQ／Scope：HF2 自动用 DAQ，MFLI 请求 >70 kSa/s 自动用 Scope；频谱按最终实际率计算。
+    配置完成后关闭温控并按 SYSTEM_SETTLE_S 稳定，采集至内存，恢复温控后保存；TEC 可连接时仅下发 UI 目标温度。 分步角色由清单声明，状态与产物以执行记录为准。
   mx-keithley-6221-main-field-calibration: 已归档，GUI 仅保留卡片；代码位于 old/experiments/。原方案：Keithley
     6221 独占 Z 主线圈并按可配置电流轴扫描，使用可选固定电流档位，按预测中心附近的 Y RF 共振频扫标定自由斜率和截距；GS200 必须物理断开并由程序归零关闭。
     锁相设备在设备库中全系统统一选择；启动前检查输入通道和工作频率兼容性。 锁相输入初始化统一关闭 50 Ω 与 AC 耦合，后续配置保持高阻和 DC 耦合。
