@@ -10,15 +10,15 @@
   },
   "summary": {
     "scope": {
-      "python_files": 1278,
+      "python_files": 1293,
       "frontend_files": 191,
-      "production_files": 1148,
+      "production_files": 1163,
       "test_files": 321,
-      "lines": 246475
+      "lines": 247553
     },
     "metrics": {
       "long_files": {
-        "production": 84,
+        "production": 82,
         "tests": 53
       },
       "duplicate_blocks": {
@@ -33,7 +33,7 @@
         "lines": 44
       },
       "large_functions": {
-        "production": 190,
+        "production": 187,
         "tests": 17
       }
     }
@@ -93,13 +93,6 @@
       "area": "tools"
     },
     {
-      "path": "src/signal_generator/dg4000.py",
-      "lines": 1239,
-      "language": "python",
-      "category": "production",
-      "area": "src"
-    },
-    {
       "path": "lab_workflows/experiment_modules/pi_width_scan/test_workflow.py",
       "lines": 1177,
       "language": "python",
@@ -142,18 +135,18 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
+      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
+      "lines": 1019,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
       "lines": 1007,
       "language": "python",
       "category": "production",
       "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "src/signal_generator/dg900.py",
-      "lines": 999,
-      "language": "python",
-      "category": "production",
-      "area": "src"
     },
     {
       "path": "lab_workflows/experiment_modules/rf_phase_sensitivity/test_workflow.py",
@@ -175,6 +168,13 @@
       "language": "python",
       "category": "production",
       "area": "scripts/rf_phase_sensitivity"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
+      "lines": 924,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
@@ -219,6 +219,13 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
+      "path": "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
+      "lines": 806,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py",
       "lines": 788,
       "language": "python",
@@ -233,20 +240,6 @@
       "area": "GUI/backend"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "lines": 785,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-      "lines": 777,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
       "path": "lab_workflows/instrument_config.py",
       "lines": 763,
       "language": "python",
@@ -256,6 +249,13 @@
     {
       "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py",
       "lines": 758,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/noise_spectrum_xy/processing.py",
+      "lines": 746,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -375,13 +375,6 @@
     {
       "path": "lab_workflows/experiment_modules/projection_noise/analysis_steps.py",
       "lines": 595,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
-      "lines": 584,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -692,13 +685,6 @@
       "lines": 477,
       "language": "python",
       "category": "test",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/noise_spectrum_xy/processing.py",
-      "lines": 477,
-      "language": "python",
-      "category": "production",
       "area": "lab_workflows/experiment_modules"
     },
     {
@@ -6174,7 +6160,7 @@
       "files": [
         "src/gs200/instrument.py",
         "src/sds_acquisition/instrument.py",
-        "src/signal_generator/dg4000.py"
+        "src/signal_generator/dg4000_io.py"
       ],
       "occurrences": [
         {
@@ -6188,9 +6174,9 @@
           "end": 76
         },
         {
-          "path": "src/signal_generator/dg4000.py",
-          "start": 104,
-          "end": 114
+          "path": "src/signal_generator/dg4000_io.py",
+          "start": 23,
+          "end": 33
         }
       ],
       "preview": [
@@ -8505,8 +8491,8 @@
         },
         {
           "path": "src/signal_generator/dg4000.py",
-          "start": 75,
-          "end": 84
+          "start": 83,
+          "end": 92
         }
       ],
       "preview": [
@@ -11550,13 +11536,13 @@
         },
         {
           "path": "src/signal_generator/dg4000.py",
-          "start": 78,
-          "end": 86
+          "start": 86,
+          "end": 94
         },
         {
           "path": "src/signal_generator/dg900.py",
-          "start": 138,
-          "end": 146
+          "start": 151,
+          "end": 159
         }
       ],
       "preview": [
@@ -12958,42 +12944,6 @@
   ],
   "large_functions": [
     {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "line": 264,
-      "name": "_acquire_phase_scan",
-      "kind": "function",
-      "lines": 368,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
-      "line": 243,
-      "name": "analyze_mx_y_rf_grid",
-      "kind": "function",
-      "lines": 342,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/noise_spectrum_xy/processing.py",
-      "line": 141,
-      "name": "fit_local_spectra",
-      "kind": "function",
-      "lines": 337,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-      "line": 313,
-      "name": "_fit_global",
-      "kind": "function",
-      "lines": 304,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
       "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
       "line": 732,
       "name": "analyze_study",
@@ -13265,7 +13215,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-      "line": 619,
+      "line": 766,
       "name": "evaluate",
       "kind": "function",
       "lines": 159,
@@ -13420,6 +13370,15 @@
       "path": "lab_workflows/experiment_modules/mx_z_field_calibration/workflow.py",
       "line": 309,
       "name": "run_calibration",
+      "kind": "function",
+      "lines": 137,
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
+      "line": 730,
+      "name": "_acquire_phase_scan",
       "kind": "function",
       "lines": 137,
       "category": "production",
@@ -14273,7 +14232,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "line": 634,
+      "line": 868,
       "name": "_acquire_amplitude_scan",
       "kind": "function",
       "lines": 91,
