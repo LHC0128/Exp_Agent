@@ -10,27 +10,27 @@
   },
   "summary": {
     "scope": {
-      "python_files": 1293,
+      "python_files": 1357,
       "frontend_files": 191,
-      "production_files": 1163,
+      "production_files": 1227,
       "test_files": 321,
-      "lines": 247553
+      "lines": 248364
     },
     "metrics": {
       "long_files": {
-        "production": 82,
+        "production": 71,
         "tests": 53
       },
       "duplicate_blocks": {
-        "count": 306,
-        "lines": 3154,
-        "removable_lines": 10097
+        "count": 305,
+        "lines": 3144,
+        "removable_lines": 10067
       },
       "unused_definitions": {
-        "count": 3,
-        "functions": 3,
+        "count": 4,
+        "functions": 4,
         "classes": 0,
-        "lines": 44
+        "lines": 53
       },
       "large_functions": {
         "production": 187,
@@ -65,13 +65,6 @@
   },
   "long_files": [
     {
-      "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-      "lines": 1395,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
-    },
-    {
       "path": "GUI/backend/main.py",
       "lines": 1364,
       "language": "python",
@@ -79,32 +72,11 @@
       "area": "GUI/backend"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-      "lines": 1357,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "tools/report_builder/obsidian_md.py",
-      "lines": 1317,
-      "language": "python",
-      "category": "production",
-      "area": "tools"
-    },
-    {
       "path": "lab_workflows/experiment_modules/pi_width_scan/test_workflow.py",
       "lines": 1177,
       "language": "python",
       "category": "test",
       "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-      "lines": 1152,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
     },
     {
       "path": "lab_workflows/experiment_modules/mx_keithley_6221_optimal_control_rf_sensitivity/phase.py",
@@ -128,27 +100,6 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-      "lines": 1021,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "lines": 1019,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-      "lines": 1007,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
-    },
-    {
       "path": "lab_workflows/experiment_modules/rf_phase_sensitivity/test_workflow.py",
       "lines": 948,
       "language": "python",
@@ -163,36 +114,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-      "lines": 927,
-      "language": "python",
-      "category": "production",
-      "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-      "lines": 924,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
       "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py",
       "lines": 887,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "lines": 848,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "lines": 846,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -1015,31 +938,31 @@
       "language": "python",
       "lines": 27,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 422,
-          "end": 448
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 98,
+          "end": 124
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 390,
-          "end": 416
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 87,
+          "end": 113
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 248,
-          "end": 274
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 89,
+          "end": 115
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 273,
-          "end": 299
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 91,
+          "end": 117
         }
       ],
       "preview": [
@@ -1194,31 +1117,31 @@
       "language": "python",
       "lines": 21,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 202,
-          "end": 224
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 16,
+          "end": 38
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 319,
-          "end": 342
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 16,
+          "end": 39
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 179,
-          "end": 201
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 20,
+          "end": 42
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 203,
-          "end": 226
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 21,
+          "end": 44
         }
       ],
       "preview": [
@@ -1262,25 +1185,25 @@
       "language": "python",
       "lines": 21,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 360,
-          "end": 380
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 57,
+          "end": 77
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 219,
-          "end": 239
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 60,
+          "end": 80
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 244,
-          "end": 264
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 62,
+          "end": 82
         }
       ],
       "preview": [
@@ -1293,25 +1216,25 @@
       "language": "python",
       "lines": 20,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 91,
-          "end": 112
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+          "start": 13,
+          "end": 34
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 328,
-          "end": 349
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+          "start": 18,
+          "end": 39
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 375,
-          "end": 396
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
+          "start": 18,
+          "end": 39
         }
       ],
       "preview": [
@@ -1386,25 +1309,25 @@
       "language": "python",
       "lines": 18,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 561,
-          "end": 579
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 279,
+          "end": 297
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 702,
-          "end": 720
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 214,
+          "end": 232
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 654,
-          "end": 672
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 141,
+          "end": 159
         }
       ],
       "preview": [
@@ -1510,25 +1433,25 @@
       "language": "python",
       "lines": 17,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 223,
-          "end": 243
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 155,
+          "end": 175
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 87,
-          "end": 107
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 39,
+          "end": 59
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 124,
-          "end": 144
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 58,
+          "end": 78
         }
       ],
       "preview": [
@@ -1541,25 +1464,25 @@
       "language": "python",
       "lines": 17,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 336,
-          "end": 352
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 33,
+          "end": 49
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 195,
-          "end": 211
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 36,
+          "end": 52
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 220,
-          "end": 236
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 38,
+          "end": 54
         }
       ],
       "preview": [
@@ -1949,25 +1872,25 @@
       "language": "python",
       "lines": 15,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 229,
-          "end": 245
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 43,
+          "end": 59
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 208,
-          "end": 224
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 49,
+          "end": 65
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 233,
-          "end": 249
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 51,
+          "end": 67
         }
       ],
       "preview": [
@@ -2277,10 +2200,10 @@
       "lines": 13,
       "files": [
         "scripts/_devices/z_pulse_on_hold.py",
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
@@ -2289,24 +2212,24 @@
           "end": 70
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 158,
-          "end": 170
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+          "start": 96,
+          "end": 108
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 286,
-          "end": 298
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 218,
+          "end": 230
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 143,
-          "end": 155
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 95,
+          "end": 107
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 180,
-          "end": 192
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 114,
+          "end": 126
         }
       ],
       "preview": [
@@ -2972,31 +2895,31 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 116,
-          "end": 128
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+          "start": 54,
+          "end": 66
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 236,
-          "end": 248
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 168,
+          "end": 180
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 100,
-          "end": 112
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 52,
+          "end": 64
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 137,
-          "end": 149
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 71,
+          "end": 83
         }
       ],
       "preview": [
@@ -3290,7 +3213,7 @@
       "files": [
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/acquisition_steps.py",
         "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py",
-        "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py"
+        "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_points.py"
       ],
       "occurrences": [
         {
@@ -3304,9 +3227,9 @@
           "end": 115
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-          "start": 91,
-          "end": 102
+          "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_points.py",
+          "start": 86,
+          "end": 97
         }
       ],
       "preview": [
@@ -3320,8 +3243,8 @@
       "lines": 12,
       "files": [
         "scripts/_devices/z_pulse_on_hold.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
@@ -3330,14 +3253,14 @@
           "end": 75
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 149,
-          "end": 160
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 101,
+          "end": 112
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 186,
-          "end": 197
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 120,
+          "end": 131
         }
       ],
       "preview": [
@@ -3350,25 +3273,25 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 265,
-          "end": 276
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+          "start": 187,
+          "end": 198
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 411,
-          "end": 422
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+          "start": 101,
+          "end": 112
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 449,
-          "end": 460
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
+          "start": 92,
+          "end": 103
         }
       ],
       "preview": [
@@ -3412,25 +3335,25 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 271,
-          "end": 282
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 203,
+          "end": 214
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 128,
-          "end": 139
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 80,
+          "end": 91
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 165,
-          "end": 176
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 99,
+          "end": 110
         }
       ],
       "preview": [
@@ -4226,8 +4149,8 @@
       "lines": 11,
       "files": [
         "scripts/_devices/scope_frozen_capture_example.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
       ],
       "occurrences": [
         {
@@ -4236,14 +4159,14 @@
           "end": 57
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 437,
-          "end": 447
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+          "start": 127,
+          "end": 137
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 475,
-          "end": 485
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
+          "start": 118,
+          "end": 128
         }
       ],
       "preview": [
@@ -4409,10 +4332,10 @@
       "lines": 10,
       "files": [
         "lab_workflows/experiment_modules/mx_main_field_calibration/analysis_steps.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_steps.py",
         "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
+        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
         "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_steps.py",
         "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py",
         "lab_workflows/experiment_modules/projection_noise/analysis_steps.py",
@@ -4425,9 +4348,9 @@
           "end": 21
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-          "start": 127,
-          "end": 136
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
+          "start": 111,
+          "end": 120
         },
         {
           "path": "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_steps.py",
@@ -4440,9 +4363,9 @@
           "end": 54
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-          "start": 38,
-          "end": 47
+          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
+          "start": 17,
+          "end": 26
         },
         {
           "path": "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_steps.py",
@@ -4848,43 +4771,43 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 1073,
-          "end": 1082
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+          "start": 117,
+          "end": 126
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 314,
-          "end": 324
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 137,
+          "end": 147
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 573,
-          "end": 583
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 291,
+          "end": 301
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1277,
-          "end": 1287
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 201,
+          "end": 211
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 714,
-          "end": 724
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 226,
+          "end": 236
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 666,
-          "end": 676
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 153,
+          "end": 163
         }
       ],
       "preview": [
@@ -5026,37 +4949,37 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 334,
-          "end": 344
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 157,
+          "end": 167
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 598,
-          "end": 608
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 316,
+          "end": 326
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1297,
-          "end": 1307
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 221,
+          "end": 231
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 741,
-          "end": 751
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 253,
+          "end": 263
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 692,
-          "end": 702
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 179,
+          "end": 189
         }
       ],
       "preview": [
@@ -5365,31 +5288,31 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 141,
-          "end": 150
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+          "start": 79,
+          "end": 88
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 268,
-          "end": 277
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 200,
+          "end": 209
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 125,
-          "end": 134
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 77,
+          "end": 86
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 162,
-          "end": 171
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 96,
+          "end": 105
         }
       ],
       "preview": [
@@ -5402,74 +5325,37 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 226,
-          "end": 237
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 40,
+          "end": 51
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 346,
-          "end": 357
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 43,
+          "end": 54
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 205,
-          "end": 216
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 46,
+          "end": 57
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 230,
-          "end": 241
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 48,
+          "end": 59
         }
       ],
       "preview": [
         "return route.device",
         "device = ctx.device_session.connect(",
         "\"pump\","
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 53,
-          "end": 62
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 50,
-          "end": 59
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 72,
-          "end": 81
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 67,
-          "end": 76
-        }
-      ],
-      "preview": [
-        "COLOR_BROWN,",
-        "COLOR_GRAY,",
-        "COLOR_GREEN,"
       ]
     },
     {
@@ -6096,25 +5982,25 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 138,
-          "end": 147
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+          "start": 76,
+          "end": 85
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 122,
-          "end": 131
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 74,
+          "end": 83
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 159,
-          "end": 168
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 93,
+          "end": 102
         }
       ],
       "preview": [
@@ -6127,25 +6013,25 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 410,
-          "end": 419
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 107,
+          "end": 116
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 268,
-          "end": 277
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 109,
+          "end": 118
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 293,
-          "end": 302
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 111,
+          "end": 120
         }
       ],
       "preview": [
@@ -7201,9 +7087,9 @@
       "lines": 9,
       "files": [
         "lab_workflows/experiment_modules/mx_main_field_calibration/analysis_steps.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
         "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
+        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
         "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_steps.py"
       ],
       "occurrences": [
@@ -7213,9 +7099,9 @@
           "end": 25
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-          "start": 130,
-          "end": 140
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
+          "start": 114,
+          "end": 124
         },
         {
           "path": "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py",
@@ -7223,9 +7109,9 @@
           "end": 58
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-          "start": 41,
-          "end": 51
+          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
+          "start": 20,
+          "end": 30
         },
         {
           "path": "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_steps.py",
@@ -7656,31 +7542,31 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 1063,
-          "end": 1071
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+          "start": 107,
+          "end": 115
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1266,
-          "end": 1274
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 190,
+          "end": 198
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 684,
-          "end": 692
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 196,
+          "end": 204
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 644,
-          "end": 652
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 131,
+          "end": 139
         }
       ],
       "preview": [
@@ -7693,31 +7579,31 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 317,
-          "end": 326
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 140,
+          "end": 149
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1280,
-          "end": 1289
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 204,
+          "end": 213
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 717,
-          "end": 726
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 229,
+          "end": 238
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 669,
-          "end": 678
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 156,
+          "end": 165
         }
       ],
       "preview": [
@@ -8412,25 +8298,25 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py"
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 294,
-          "end": 302
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 117,
+          "end": 125
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 541,
-          "end": 549
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 259,
+          "end": 267
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1256,
-          "end": 1265
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 180,
+          "end": 189
         }
       ],
       "preview": [
@@ -8443,25 +8329,25 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 119,
-          "end": 127
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
+          "start": 41,
+          "end": 49
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 352,
-          "end": 360
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
+          "start": 42,
+          "end": 50
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 399,
-          "end": 407
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
+          "start": 42,
+          "end": 50
         }
       ],
       "preview": [
@@ -10114,8 +10000,8 @@
         },
         {
           "path": "lab_workflows/workflow_stages.py",
-          "start": 90,
-          "end": 97
+          "start": 103,
+          "end": 110
         }
       ],
       "preview": [
@@ -10417,7 +10303,7 @@
       "lines": 8,
       "files": [
         "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_steps.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
         "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py",
         "lab_workflows/experiment_modules/photon_shot_noise/analysis_steps.py",
         "lab_workflows/experiment_modules/projection_noise/analysis_steps.py"
@@ -10429,9 +10315,9 @@
           "end": 49
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-          "start": 59,
-          "end": 66
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
+          "start": 43,
+          "end": 50
         },
         {
           "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py",
@@ -11333,16 +11219,16 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
         "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py",
         "lab_workflows/experiment_modules/photon_shot_noise/analysis_steps.py",
         "lab_workflows/experiment_modules/projection_noise/analysis_steps.py"
       ],
       "occurrences": [
         {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-          "start": 56,
-          "end": 65
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py",
+          "start": 40,
+          "end": 49
         },
         {
           "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py",
@@ -11444,31 +11330,31 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 239,
-          "end": 246
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 53,
+          "end": 60
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 359,
-          "end": 366
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
+          "start": 56,
+          "end": 63
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 218,
-          "end": 225
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 59,
+          "end": 66
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 243,
-          "end": 250
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 61,
+          "end": 68
         }
       ],
       "preview": [
@@ -11481,31 +11367,31 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 337,
-          "end": 346
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 160,
+          "end": 169
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 601,
-          "end": 610
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 319,
+          "end": 328
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 744,
-          "end": 753
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 256,
+          "end": 265
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 695,
-          "end": 704
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 182,
+          "end": 191
         }
       ],
       "preview": [
@@ -12517,7 +12403,7 @@
       "lines": 8,
       "files": [
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_steps.py",
-        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
+        "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
         "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py"
       ],
       "occurrences": [
@@ -12527,9 +12413,9 @@
           "end": 298
         },
         {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-          "start": 728,
-          "end": 735
+          "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py",
+          "start": 218,
+          "end": 225
         },
         {
           "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py",
@@ -12733,25 +12619,25 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+        "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 1072,
-          "end": 1079
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+          "start": 116,
+          "end": 123
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-          "start": 312,
-          "end": 320
+          "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+          "start": 135,
+          "end": 143
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1275,
-          "end": 1283
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 199,
+          "end": 207
         }
       ],
       "preview": [
@@ -12764,56 +12650,25 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 157,
-          "end": 164
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+          "start": 109,
+          "end": 116
         },
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 285,
-          "end": 292
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+          "start": 192,
+          "end": 199
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 179,
-          "end": 186
-        }
-      ],
-      "preview": [
-        "def _load_params(root: Path, args: argparse.Namespace) -> RfPhaseSensitivityParams:",
-        "defaults_path = root / \"params\" / \"experiments\" / f\"{run_format.EXPERIMENT_ID}.yaml\"",
-        "base = RfPhaseSensitivityParams.from_yaml(defaults_path)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 1065,
-          "end": 1072
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 1268,
-          "end": 1275
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 646,
-          "end": 653
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 133,
+          "end": 140
         }
       ],
       "preview": [
@@ -12826,25 +12681,56 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-          "start": 421,
-          "end": 428
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
+          "start": 95,
+          "end": 102
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 247,
-          "end": 254
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 217,
+          "end": 224
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 272,
-          "end": 279
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 113,
+          "end": 120
+        }
+      ],
+      "preview": [
+        "def _load_params(root: Path, args: argparse.Namespace) -> RfPhaseSensitivityParams:",
+        "defaults_path = root / \"params\" / \"experiments\" / f\"{run_format.EXPERIMENT_ID}.yaml\"",
+        "base = RfPhaseSensitivityParams.from_yaml(defaults_path)"
+      ]
+    },
+    {
+      "language": "python",
+      "lines": 8,
+      "files": [
+        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
+      ],
+      "occurrences": [
+        {
+          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
+          "start": 97,
+          "end": 104
+        },
+        {
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
+          "start": 88,
+          "end": 95
+        },
+        {
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
+          "start": 90,
+          "end": 97
         }
       ],
       "preview": [
@@ -12857,25 +12743,25 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-          "start": 597,
-          "end": 604
+          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+          "start": 315,
+          "end": 322
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 740,
-          "end": 747
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+          "start": 252,
+          "end": 259
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 691,
-          "end": 698
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+          "start": 178,
+          "end": 185
         }
       ],
       "preview": [
@@ -12888,25 +12774,25 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-        "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-        "scripts/rf_phase_sensitivity/px_field_states_scope.py"
+        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-          "start": 250,
-          "end": 260
+          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
+          "start": 182,
+          "end": 192
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-          "start": 114,
-          "end": 124
+          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
+          "start": 66,
+          "end": 76
         },
         {
-          "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-          "start": 151,
-          "end": 161
+          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
+          "start": 85,
+          "end": 95
         }
       ],
       "preview": [
@@ -12917,6 +12803,14 @@
     }
   ],
   "unused_definitions": [
+    {
+      "path": "lab_workflows/workflow_stages.py",
+      "line": 51,
+      "name": "bind_rules",
+      "kind": "function",
+      "area": "lab_workflows",
+      "lines": 9
+    },
     {
       "path": "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py",
       "line": 161,
@@ -12944,8 +12838,8 @@
   ],
   "large_functions": [
     {
-      "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-      "line": 732,
+      "path": "scripts/rf_phase_sensitivity/_noise_breakdown_analysis.py",
+      "line": 19,
       "name": "analyze_study",
       "kind": "function",
       "lines": 284,
@@ -12998,8 +12892,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-      "line": 511,
+      "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
+      "line": 23,
       "name": "run_capture",
       "kind": "function",
       "lines": 246,
@@ -13034,8 +12928,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture.py",
-      "line": 403,
+      "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
+      "line": 121,
       "name": "run_capture",
       "kind": "function",
       "lines": 213,
@@ -13043,8 +12937,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/noise_breakdown_6states.py",
-      "line": 1116,
+      "path": "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py",
+      "line": 40,
       "name": "run_capture",
       "kind": "function",
       "lines": 200,
@@ -13088,8 +12982,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-      "line": 779,
+      "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_analysis.py",
+      "line": 81,
       "name": "analyze_study",
       "kind": "function",
       "lines": 187,
@@ -13097,8 +12991,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "line": 66,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_figures_full.py",
+      "line": 28,
       "name": "_plot_full_analysis",
       "kind": "function",
       "lines": 185,
@@ -13169,8 +13063,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_field_states_scope.py",
-      "line": 537,
+      "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py",
+      "line": 24,
       "name": "run_capture",
       "kind": "function",
       "lines": 173,
@@ -13205,8 +13099,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-      "line": 192,
+      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
+      "line": 15,
       "name": "run_capture",
       "kind": "function",
       "lines": 160,
@@ -13215,7 +13109,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py",
-      "line": 766,
+      "line": 66,
       "name": "evaluate",
       "kind": "function",
       "lines": 159,
@@ -13223,8 +13117,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-      "line": 480,
+      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_analysis.py",
+      "line": 17,
       "name": "analyze_study",
       "kind": "function",
       "lines": 159,
@@ -13250,8 +13144,8 @@
       "area": "lab_workflows/steps"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 632,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_flat_band.py",
+      "line": 182,
       "name": "detect_flat_sensitivity_band",
       "kind": "function",
       "lines": 151,
@@ -13322,8 +13216,8 @@
       "area": "lab_workflows/steps"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-      "line": 762,
+      "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_analysis.py",
+      "line": 55,
       "name": "analyze_study",
       "kind": "function",
       "lines": 141,
@@ -13376,8 +13270,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "line": 730,
+      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_calibration.py",
+      "line": 160,
       "name": "_acquire_phase_scan",
       "kind": "function",
       "lines": 137,
@@ -13385,8 +13279,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-      "line": 1183,
+      "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_analysis.py",
+      "line": 14,
       "name": "analyze_study",
       "kind": "function",
       "lines": 137,
@@ -13403,8 +13297,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-      "line": 1047,
+      "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_drift.py",
+      "line": 169,
       "name": "analyze_interleave",
       "kind": "function",
       "lines": 134,
@@ -13412,8 +13306,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 300,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_linear.py",
+      "line": 55,
       "name": "adaptive_zero_point_absolute_linear_fit",
       "kind": "function",
       "lines": 132,
@@ -13475,8 +13369,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure.py",
-      "line": 978,
+      "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py",
+      "line": 22,
       "name": "run_capture",
       "kind": "function",
       "lines": 128,
@@ -13556,8 +13450,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "line": 140,
+      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_outliers.py",
+      "line": 16,
       "name": "_reacquire_phase_outliers_once",
       "kind": "function",
       "lines": 122,
@@ -13574,8 +13468,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 509,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_flat_band.py",
+      "line": 59,
       "name": "_detect_flat_band_variant",
       "kind": "function",
       "lines": 121,
@@ -13709,8 +13603,8 @@
       "area": "lab_workflows/steps"
     },
     {
-      "path": "tools/report_builder/obsidian_md.py",
-      "line": 883,
+      "path": "tools/report_builder/obsidian_md/report.py",
+      "line": 98,
       "name": "parse_report_markdown",
       "kind": "function",
       "lines": 109,
@@ -13719,7 +13613,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "line": 739,
+      "line": 72,
       "name": "analyze_core",
       "kind": "function",
       "lines": 108,
@@ -13727,8 +13621,8 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/px_bias_map_scope.py",
-      "line": 891,
+      "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_drift.py",
+      "line": 13,
       "name": "analyze_drift",
       "kind": "function",
       "lines": 108,
@@ -13754,8 +13648,8 @@
       "area": "scripts/rf_phase_response"
     },
     {
-      "path": "tools/report_builder/obsidian_md.py",
-      "line": 1110,
+      "path": "tools/report_builder/obsidian_md/slides.py",
+      "line": 139,
       "name": "parse_slides_markdown",
       "kind": "function",
       "lines": 107,
@@ -13934,8 +13828,8 @@
       "area": "lab_workflows"
     },
     {
-      "path": "tools/report_builder/obsidian_md.py",
-      "line": 1219,
+      "path": "tools/report_builder/obsidian_md/draft.py",
+      "line": 11,
       "name": "draft_slides_from_report",
       "kind": "function",
       "lines": 99,
@@ -14006,8 +13900,8 @@
       "area": "tools"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py",
-      "line": 119,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_curves.py",
+      "line": 115,
       "name": "fit_absolute_dispersive_response",
       "kind": "function",
       "lines": 96,
@@ -14231,8 +14125,8 @@
       "area": "src"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py",
-      "line": 868,
+      "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_amplitude.py",
+      "line": 27,
       "name": "_acquire_amplitude_scan",
       "kind": "function",
       "lines": 91,
@@ -14267,8 +14161,8 @@
       "area": "scripts/RF_Field_Sensitivity_AW"
     },
     {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py",
-      "line": 253,
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_figures_response.py",
+      "line": 23,
       "name": "_plot_measured_amplitude_response",
       "kind": "function",
       "lines": 89,
@@ -14303,8 +14197,8 @@
       "area": "scripts/mx_standard_rf_phase_sensitivity"
     },
     {
-      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan.py",
-      "line": 659,
+      "path": "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_figures.py",
+      "line": 26,
       "name": "_write_figures",
       "kind": "function",
       "lines": 89,
@@ -14384,8 +14278,8 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "tools/report_builder/obsidian_md.py",
-      "line": 498,
+      "path": "tools/report_builder/obsidian_md/renderer.py",
+      "line": 135,
       "name": "_render_chart_card",
       "kind": "method",
       "lines": 88,
