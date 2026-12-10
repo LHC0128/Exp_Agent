@@ -97,6 +97,8 @@ def _axis(ax: Axes, *, y: bool):
             if not positive:
                 return result
             low = min(positive)
+        # 极小的有效值会把范围撑到十几decade，曲线被压成一条线：限制最多显示六个decade。
+        low = max(low, high * 1e-6)
         result["min"], result["max"] = low, high
     elif y:
         # 线性轴交给 ECharts 自适应，避免把长小数刻度写进图面。
@@ -165,12 +167,12 @@ def figure_option(figure: Figure, title: str):
     groups = _grid_groups(axes)
     if len(groups) > 2:
         raise ValueError(f"当前交互图模板最多支持两个面板：{len(groups)}")
-    # 单面板占满宽度；双面板上下堆叠、各占满宽度，窄卡片里也能读清坐标轴。
+    # 单面板占满宽度；双面板上下堆叠，几何用像素，避免画布高度变化时百分比错位。
     if len(groups) == 1:
         grids = [{"left": "9%", "width": "84%", "top": 112, "bottom": 64}]
     else:
-        grids = [{"left": "9%", "width": "84%", "top": "18%", "height": "30%"},
-                 {"left": "9%", "width": "84%", "top": "58%", "height": "30%"}]
+        grids = [{"left": "9%", "width": "84%", "top": 132, "height": 240},
+                 {"left": "9%", "width": "84%", "top": 430, "height": 240}]
     series = []
     visual_maps = []
     decimated = False
