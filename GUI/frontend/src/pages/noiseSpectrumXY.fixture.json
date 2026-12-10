@@ -560,6 +560,8 @@
     ]
   },
   "flow": {
+    "run_step_id": "A12",
+    "finish_step_id": "A14",
     "acquisition": [
       {
         "id": "A01",
@@ -929,12 +931,14 @@
           "fit_diagnostics.npz",
           "noise_spectra_extracted.png",
           "noise_spectra_extracted.pdf",
+          "noise_spectra_extracted.chart.json",
           "psd_column_diagnostics.png",
           "psd_column_diagnostics.pdf",
           "fit_quality.png",
           "fit_quality.pdf",
           "background_identifiability.png",
-          "background_identifiability.pdf"
+          "background_identifiability.pdf",
+          "background_identifiability.chart.json"
         ],
         "display_parameters": [
           "ANALYSIS_FREQUENCY_MIN_HZ",
@@ -1319,8 +1323,6 @@
         ]
       }
     },
-    "run_step_id": "A12",
-    "finish_step_id": "A14",
     "diagram_url": "/api/experiments/noise-spectrum-xy/workflow/diagram"
   }
 }

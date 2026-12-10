@@ -1,4 +1,6 @@
 {
+  "run_step_id": "A13",
+  "finish_step_id": "A15",
   "acquisition": [
     {
       "id": "A01",
@@ -356,7 +358,8 @@
         "psd_matrices.npz",
         "known_noise_preview.npz",
         "known_noise_preview.png",
-        "known_noise_preview.pdf"
+        "known_noise_preview.pdf",
+        "known_noise_preview.chart.json"
       ],
       "display_parameters": [
         "ANALYSIS_BIN_WIDTH_HZ",
@@ -407,7 +410,8 @@
         "lorentzian_line_shapes.png",
         "lorentzian_line_shapes.pdf",
         "noise_spectra_extracted.png",
-        "noise_spectra_extracted.pdf"
+        "noise_spectra_extracted.pdf",
+        "noise_spectra_extracted.chart.json"
       ],
       "display_parameters": [
         "ANALYSIS_FIT_HALF_WIDTH_HZ"
@@ -430,7 +434,8 @@
         "dispersion_source.npz",
         "dispersion_source.json",
         "dispersion_scan.png",
-        "dispersion_scan.pdf"
+        "dispersion_scan.pdf",
+        "dispersion_scan.chart.json"
       ],
       "display_parameters": [
         "ANALYSIS_DISPERSION_SOURCE_RUN"
@@ -457,7 +462,9 @@
         "controlled_uncontrolled_comparison.png",
         "controlled_uncontrolled_comparison.pdf",
         "measured_vs_truth.png",
-        "measured_vs_truth.pdf"
+        "measured_vs_truth.pdf",
+        "controlled_uncontrolled_comparison.chart.json",
+        "measured_vs_truth.chart.json"
       ],
       "display_parameters": [
         "RATIO_PASS_LOW",
@@ -906,7 +913,5 @@
       ]
     }
   },
-  "run_step_id": "A13",
-  "finish_step_id": "A15",
   "diagram_url": "/api/experiments/noise-spectrum-xy-known-noise/workflow/diagram"
 }

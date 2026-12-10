@@ -70,7 +70,9 @@ def test_summary_migrates_legacy_snapshot_and_keeps_response_shape(client):
 
     summary = http.get(BASE + "/runs/1005_legacy/summary").json()
     assert set(summary) == {"run_id", "timestamp", "run_tag", "completion_status",
-                            "analysis_status", "analysis_error", "parameters", "artifacts"}
+                            "analysis_status", "analysis_error", "parameters", "artifacts", "charts"}
+    assert summary["charts"] == {}
+
     assert summary["parameters"]["RUN_TAG"] == "旧运行"
     assert summary["parameters"]["PUMP_POWER"] == 2.0
     assert summary["parameters"]["FIXED_PARAMS.laser_power"] == 1.5
