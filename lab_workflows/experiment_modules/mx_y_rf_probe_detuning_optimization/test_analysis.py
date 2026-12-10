@@ -78,6 +78,19 @@ def run_dir(tmp_path):
     return synthetic_run(tmp_path / "run")
 
 
+def _assert_chart(directory, name):
+    """复用 mx_y_rf_sensitivity 绘图入口的结果图在 results 顶层带同名交互数据。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + ".chart.json")
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
+
+
 def raw_bytes(path):
     return {str(p.relative_to(path)): p.read_bytes() for p in (path / "raw").rglob("*") if p.is_file()}
 
@@ -89,6 +102,7 @@ def test_original_grid_and_new_stepwise_science_are_identical(run_dir, tmp_path)
         spec=analysis.GRID_SPEC, evaluate_point=evaluate_mx_y_rf_point, plot_full_analysis=_plot_full_analysis)
     before, parameters = raw_bytes(run_dir), (run_dir / "experiment_config.yaml").read_bytes()
     actual = analysis.analyze(run_dir)
+    _assert_chart(run_dir, "best_point_full_analysis.png")
     assert actual["best_point"] == expected["best_point"]
     assert actual["ranking"] == expected["ranking"]
     assert json.dumps(actual["points"], sort_keys=True) == json.dumps(expected["points"], sort_keys=True)

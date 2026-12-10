@@ -3,6 +3,9 @@ EXPERIMENT_ID = "mx-z-optimal-control-rf-sensitivity"
 DATA_TYPE = "Mx_Z_Optimal_Control_RF_Sensitivity"
 RAW_FORMAT_VERSION = 1
 
+# 与分析结果静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
+CHART_SUFFIX = ".chart.json"
+
 
 def format_block_reason(config):
     if not isinstance(config, dict) or not isinstance(config.get("parameters"), dict):

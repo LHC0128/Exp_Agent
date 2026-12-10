@@ -18,7 +18,7 @@ from ...plotting import (
     figure_size,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -212,7 +212,8 @@ def _plot_quadrature_phase_calibration(
     ax_pair.set_xlim(0.0, 360.0)
     style_legend(ax_pair)
     filename = "phase_calibration.png"
-    save_figure(fig, Path(results_dir) / filename)
+    save_figure_chart(fig, Path(results_dir) / filename,
+                      title="Quadrature phase calibration: demod means and paired responses")
     return filename
 
 
@@ -325,5 +326,6 @@ def plot_phase_calibration(
     ax.set_xlim(0.0, 360.0)
     style_legend(ax)
     filename = "phase_calibration.png"
-    save_figure(fig, Path(results_dir) / filename)
+    save_figure_chart(fig, Path(results_dir) / filename,
+                      title="Y RF burst phase calibration and fitted response")
     return filename

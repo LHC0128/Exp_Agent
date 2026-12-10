@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from ...experiment_runtime import runtime_run_dir
-from ...plotting import new_figure, save_figure, set_plot_style, format_axis
+from ...plotting import format_axis, new_figure, save_figure_chart, set_plot_style
 from . import run_format
 
 EXPERIMENT_ID = "mx-y-optimal-control-rf-frequency-response"
@@ -107,7 +107,9 @@ def _plot_heatmap(path: Path, phase_deg, frequency_hz, r_mean_v) -> None:
     image = axis.pcolormesh(phase_deg, frequency_hz, np.ma.masked_invalid(r_mean_v), shading="nearest", cmap="viridis", rasterized=True)
     format_axis(axis, xlabel="Y RF burst phase (deg)", ylabel="Y RF frequency (Hz)")
     figure.colorbar(image, ax=axis, label="Demod0 R (V)")
-    save_figure(figure, path)
+    # 相位-频率诊断图是二维色图，交互模板不采集 QuadMesh，只保存 PNG/PDF。
+    save_figure_chart(figure, path, title="Demod0 R versus Y RF burst phase and frequency",
+                      interactive=False)
 
 def _plot_comparison(path: Path, frequency_hz, optimal_v, constant_v) -> None:
     set_plot_style("paper")
@@ -116,7 +118,7 @@ def _plot_comparison(path: Path, frequency_hz, optimal_v, constant_v) -> None:
     axis.plot(frequency_hz, constant_v, "s-", markersize=3, label="Constant control (phase 0 deg)")
     format_axis(axis, xlabel="Y RF frequency (Hz)", ylabel="Demod0 R (V)")
     axis.legend(loc="best")
-    save_figure(figure, path)
+    save_figure_chart(figure, path, title="Optimal versus constant control RF frequency response")
 
 def report(run_dir: str | Path) -> dict[str, object]:
     """生成相位中位数、常数控制对照曲线与相位-频率诊断热图。"""

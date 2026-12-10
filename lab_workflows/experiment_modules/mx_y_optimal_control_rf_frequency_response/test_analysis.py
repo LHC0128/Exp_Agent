@@ -1,6 +1,7 @@
 """独立公式、内容指纹、归档前资格与参数/历史只读边界。"""
 from pathlib import Path
 import hashlib
+import json
 import os
 import shutil
 import numpy as np
@@ -28,6 +29,19 @@ REGRESSION_CASES = {
         }
     }
 }
+
+
+def _assert_chart(directory, name):
+    """结果图带同名交互数据：Schema v1、静态名指向真实 PNG、series 非空。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + run_format.CHART_SUFFIX)
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
 
 
 def build_run(root, comparison=True, schema=3, raw_version=1):
@@ -66,6 +80,9 @@ def test_full_and_stepwise_preserve_independent_phase_median_and_constant_curve(
         report = yaml.safe_load((directory / "results/analysis.yaml").read_text(encoding="utf-8"))
         assert report["constant_control"]["response_v"] == [.1, .2, .3]
         assert (directory / "results/rf_frequency_response_comparison.pdf").is_file()
+        _assert_chart(directory, "rf_frequency_response_comparison.png")
+        # 相位-频率热图是二维色图，交互模板不采集 QuadMesh，只保留 PNG/PDF。
+        assert not (directory / "results/r_phase_frequency.chart.json").exists()
     assert yaml.safe_load((one / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"] == original
     with pytest.raises(ValueError, match="没有可调"):
         analysis.AnalysisWorkflow(one, {"FIT_R_SQUARED_MIN": .1})
@@ -138,6 +155,8 @@ def test_parameter_schema_independent_of_explicit_raw_format(tmp_path, schema, v
     if allowed:
         analysis.analyze(directory)
         assert not (directory / "results/rf_frequency_response_comparison.png").exists()
+        assert not (directory / "results/rf_frequency_response_comparison.chart.json").exists()
+        assert not (directory / "results/r_phase_frequency.chart.json").exists()
     else:
         with pytest.raises(ValueError):
             analysis.AnalysisWorkflow(directory)

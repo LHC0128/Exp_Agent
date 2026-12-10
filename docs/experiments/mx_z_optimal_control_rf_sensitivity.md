@@ -251,6 +251,14 @@ data/Mx_Z_Optimal_Control_RF_Sensitivity/<run>/
 `phase_calibration.png`、`analysis.yaml` 和 `analysis.json`，不会生成
 `amplitude_scan.npz`、`noise_*.npz` 或 RF 灵敏度分析图。
 
+分析结果图在 PNG/PDF 之外写同源交互数据 `results/<stem>.chart.json`（`chart_id=<stem>`、
+`static_name=<stem>.png`），供历史页 ECharts 交互展示，数据从同一 Matplotlib Figure 提取、
+不重新计算实验量。`phase_calibration.png` 的两种版式（正交校相两面板与旧单面板）都可交互；
+`amplitude_response.png`、`noise_psd.png`、`full_analysis.png` 与有效时的
+`full_analysis_zero_point.png` 复用 `mx-y-rf-sensitivity` 的绘图入口，交互数据随父模块一起落盘。
+剩磁模式只有 `phase_calibration.chart.json`。旧运行没有交互数据时历史页继续显示原 PNG，
+不批量补生成；用户主动重新分析后才补齐。
+
 ## 安全结束状态
 
 正常、取消和异常路径均保持 `Z_magnetic_field` 当前最优控制波形和

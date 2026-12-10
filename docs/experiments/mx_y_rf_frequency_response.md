@@ -158,6 +158,11 @@ S 对幅度平方应成线性关系，分析器用线性回归诊断并报告斜
   多幅度时的 S–Vpp² 线性诊断）、`frequency_response.png`（各幅度数据点与拟合
   曲线叠加，paper 配置，英文标注）、`s_vs_amplitude.png`（多幅度时）。
 
+- 两张结果图都通过 `lab_workflows.plotting` 的 paper 样式成对保存 PNG/PDF；当前格式的每张图同时输出同名交互数据
+  `results/<stem>.chart.json`（`chart_id=<stem>`、`static_name=<stem>.png`）供历史页 ECharts 交互展示，
+  交互数据从同一 Figure 提取、不重新计算实验量。单幅度时不生成 `s_vs_amplitude.png`，也就没有它的交互数据；
+  旧运行没有交互数据时历史页继续显示原 PNG，重新分析后才补齐。
+
 原始数据位于 `data/Mx_Y_RF_Frequency_Response/<run>/raw/`，结果位于同一运行目录的
 `results/`。采集和离线分析入口分别为 `experiments/Mx_Y_RF_Frequency_Response.py`
 与 `experiments/Mx_Y_RF_Frequency_Response_plot.py`。

@@ -17,7 +17,7 @@ from .analysis_core import fit_bloch_response
 from .analysis_steps import AnalysisQualityError
 from .models import MxYRFFrequencyResponseParams
 from .stages import definition
-from .test_analysis_stages import build_run
+from .test_analysis_stages import _assert_chart, build_run
 from .test_workflow import assert_safe, copy_config, install_rig
 
 
@@ -270,6 +270,8 @@ def test_historical_copy_full_staged_and_existing_arrays_match(tmp_path, record_
         assert yaml.safe_load((target / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"] == config["parameters"]
         assert (target / "results/frequency_response.png").is_file()
         assert (target / "results/s_vs_amplitude.png").is_file()
+        for name in ("frequency_response.png", "s_vs_amplitude.png"):
+            _assert_chart(target, name)
     after = {p.relative_to(source).as_posix(): (hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns)
         for p in source.rglob("*") if p.is_file()}
     assert after == before

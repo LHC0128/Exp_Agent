@@ -123,6 +123,12 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 所有图使用 `lab_workflows.plotting` 的 `paper` 样式，图中文字为英文。
 
+`rf_frequency_response_comparison.png` 是单面板曲线图，PNG/PDF 之外同时写同源交互数据
+`results/rf_frequency_response_comparison.chart.json`（`chart_id=rf_frequency_response_comparison`、
+`static_name` 指向同名 PNG）供历史页 ECharts 展示，数据从同一 Figure 提取、不重算实验量。
+`r_phase_frequency.png` 是相位-频率二维色图（QuadMesh），交互模板无法忠实表达，只保留 PNG/PDF，
+历史页回退显示静态图；旧运行没有交互数据时同样回退 PNG，重新分析后才补齐。
+
 ## 专属 GUI
 
 本实验清单显式声明 `run_step_id=A04`、`finish_step_id=A12`，不按编号或位置猜测角色。旧服务缺字段时阻止新分步执行，仍可恢复任务、取消和安全结束；“执行完成”不代表科学质量合格，诊断提示不新增硬件阻断。产物只按执行记录展示，不补造链接或回写历史元数据。共享参数失效、多参数合并及历史草稿隔离规则见 [GUI 分步契约](../../GUI/README.md#分步流程契约与兼容)。

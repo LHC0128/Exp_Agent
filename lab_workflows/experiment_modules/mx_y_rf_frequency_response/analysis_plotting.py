@@ -6,7 +6,7 @@ import matplotlib
 import numpy as np
 from ...plotting import (
     COLOR_GRAY, COLOR_OPTIMAL, COLOR_TRAD, PAPER_WIDE, blues_gradient,
-    format_axis, new_figure, save_figure, set_plot_style, style_legend,
+    format_axis, new_figure, save_figure_chart, set_plot_style, style_legend,
 )
 from .analysis_core import bloch_response
 
@@ -74,7 +74,8 @@ def _plot_frequency_response(
     )
     if amplitude_vpp.size > 1:
         style_legend(ax, fontsize=7, ncol=2)
-    save_figure(fig, results_dir / "frequency_response.png")
+    save_figure_chart(fig, results_dir / "frequency_response.png",
+                      title="Mx Y RF frequency response: Bloch fits per amplitude")
 
 
 def _plot_saturation_scaling(
@@ -122,4 +123,5 @@ def _plot_saturation_scaling(
         ylabel="Saturation S",
     )
     style_legend(ax, fontsize=7.5)
-    save_figure(fig, results_dir / "s_vs_amplitude.png")
+    save_figure_chart(fig, results_dir / "s_vs_amplitude.png",
+                      title="Saturation S versus squared Y RF amplitude")

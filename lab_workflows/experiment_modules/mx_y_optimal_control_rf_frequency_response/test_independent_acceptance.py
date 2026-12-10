@@ -16,7 +16,7 @@ from ...common import WorkflowCancelled, find_project_root
 from . import analysis, analysis_steps, workflow
 from .models import MxYOptimalControlRFFrequencyResponseParams
 from .stages import ACQUISITION, ANALYSIS, definition
-from .test_analysis import build_run
+from .test_analysis import _assert_chart, build_run
 from .test_workflow import assert_safe, copy_config, install_rig, through
 
 
@@ -213,6 +213,8 @@ def test_offline_thin_entry_runs_real_child_and_keeps_raw_and_acquisition_parame
         np.testing.assert_array_equal(data["response_median_v"], [2., 5., 8.])
     assert all((directory / "results" / name).is_file() for name in ("r_phase_frequency.png", "r_phase_frequency.pdf",
         "rf_frequency_response_comparison.png", "rf_frequency_response_comparison.pdf", "analysis.json"))
+    _assert_chart(directory, "rf_frequency_response_comparison.png")
+    assert not (directory / "results/r_phase_frequency.chart.json").exists()
     assert {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (directory / "raw").iterdir()} == raw
     assert yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"] == params
 

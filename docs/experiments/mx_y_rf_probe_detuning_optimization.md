@@ -144,6 +144,14 @@ data/Mx_Y_RF_Probe_Detuning_Optimization/<run>/
 
 两种方法分别输出矩阵、排名和最优点，目标均为最小化 `flat_median_ft_per_sqrt_hz`。固定 Probe 时矩阵退化为单列 PZT 结果，热图、排名和最优点文件格式保持不变。质量无效点只保留诊断图，不进入有效矩阵或排名。分析器只写入建议工作点，不连接仪器，也不会自动应用最优设置。
 
+逐点双面板完整分析图与最优点图复用 `mx-y-rf-sensitivity` 的绘图入口，PNG/PDF 之外同时写同源交互数据
+`results/best_point_full_analysis.chart.json` 与有效时的 `results/best_zero_point_full_analysis.chart.json`
+（`chart_id` 为去掉 `.png` 的文件名、`static_name` 指向同名 PNG）供历史页 ECharts 展示，
+数据从同一 Figure 提取、不重算实验量。五张矩阵热图是二维色图，交互模板不采集 QuadMesh，只保留 PNG/PDF；
+`results/points/<point>/full_analysis.chart.json` 位于子目录，历史接口只读 `results/` 顶层，不参与历史展示。
+零点方法无效时不生成 `best_zero_point_full_analysis.png`，其交互数据同样不生成；旧运行没有交互数据时
+历史页回退显示原 PNG，重新分析后才补齐。
+
 ## 交互流程图与运行/历史
 
 本实验清单显式声明 `run_step_id=A07`、`finish_step_id=A09`，不按编号或位置猜测角色。旧服务缺字段时阻止新分步执行，仍可恢复任务、取消和安全结束；“执行完成”不代表科学质量合格，诊断提示不新增硬件阻断。产物只按执行记录展示，不补造链接或回写历史元数据。共享参数失效、多参数合并及历史草稿隔离规则见 [GUI 分步契约](../../GUI/README.md#分步流程契约与兼容)。

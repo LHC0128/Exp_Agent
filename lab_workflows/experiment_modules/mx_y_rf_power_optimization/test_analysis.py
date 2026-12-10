@@ -41,6 +41,19 @@ REGRESSION_CASES = {
 }
 
 
+def _assert_chart(directory, name):
+    """复用 mx_y_rf_sensitivity 绘图入口的结果图在 results 顶层带同名交互数据。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + ".chart.json")
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
+
+
 def digest_tree(path):
     return {p.relative_to(path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in path.rglob("*") if p.is_file()}
@@ -84,6 +97,8 @@ def test_original_full_and_staged_science_are_identical_and_reads_do_not_write(r
     result = ctx.execute(["B03"])
     assert result["ranking"] == old["ranking"] and result["best_point"] == old["best_point"]
     assert result["zero_point_method"] == old["zero_point_method"]
+    for name in ("best_point_full_analysis.png", "best_zero_point_full_analysis.png"):
+        _assert_chart(run_dir, name)
     with np.load(run_dir / "results/optimization.npz") as data:
         assert set(data.files) == set(expected)
         for key, value in expected.items():

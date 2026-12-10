@@ -34,6 +34,19 @@ REGRESSION_CASES = {
 }
 
 
+def _assert_chart(directory, name):
+    """结果图带同名交互数据：Schema v1、静态名指向真实 PNG、series 非空。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + run_format.CHART_SUFFIX)
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
+
+
 def _digest_tree(path):
     return {p.relative_to(path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in path.rglob("*") if p.is_file()}
@@ -92,6 +105,7 @@ def test_full_and_staged_science_and_independent_welch(run_dir, tmp_path):
     np.testing.assert_allclose(sensitivity["corrected_vpp_per_sqrt_hz"], raw_equivalent * correction, rtol=1e-12)
     np.testing.assert_allclose(sensitivity["corrected_ft_per_sqrt_hz"], raw_equivalent * correction * 1517.79147 * 1e6, rtol=1e-12)
     assert (run_dir / "results/phase_calibration.png").is_file()
+    _assert_chart(run_dir, "phase_calibration.png")
 
 
 def test_archive_content_fingerprint_and_bad_input_preserve_products(run_dir):
@@ -133,6 +147,8 @@ def test_quality_failed_keeps_measured_plot_and_blocks_successor(run_dir):
     assert ctx.states["B02"]["status"] == "quality_failed"
     assert ctx.states["B03"]["status"] != "completed"
     assert (run_dir / "results/amplitude_response.png").is_file()
+    # 幅度响应图复用 mx_y_rf_sensitivity 的绘制入口，交互数据随父模块一起落盘。
+    _assert_chart(run_dir, "amplitude_response.png")
     assert (run_dir / "results/evaluation_diagnostics.yaml").is_file()
 
 

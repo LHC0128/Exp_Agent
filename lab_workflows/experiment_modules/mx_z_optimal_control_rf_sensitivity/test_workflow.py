@@ -341,6 +341,10 @@ def test_cross_phase_retry_and_quadrature_quality_block(rig):
     assert ctx.states["A05"]["status"] != "completed"
     assert (ctx.directory.results / "phase_calibration.yaml").is_file()
     assert (ctx.directory.results / "phase_calibration.png").is_file()
+    chart = json.loads((ctx.directory.results / "phase_calibration.chart.json").read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1 and chart["chart_id"] == "phase_calibration"
+    assert chart["static_name"] == "phase_calibration.png" and chart["option"]["series"]
+    assert (ctx.directory.results / chart["static_name"]).is_file()
     ctx.finish()
 
 

@@ -154,6 +154,13 @@ data/Mx_Y_RF_Power_Optimization/<run>/
 
 离线分析逐点复用 `mx-y-rf-sensitivity` 的绝对值色散拟合、PSD、幅度等效 HWHM 和自动平坦段识别。每个采集完整的功率点都会在 `results/points/<point>/full_analysis.png` 生成双面板完整分析图；上图标题同时标出 Pump/Probe 控制电压和质量状态。被严格质量门槛拒绝的点仍会继续计算仅供排障的诊断谱，标题标为 `DIAGNOSTIC ONLY - INVALID`，其数值不会写入有效矩阵、不会参与排序。
 
+逐点分析图与最优点图复用 `mx-y-rf-sensitivity` 的双面板完整分析绘图入口，PNG/PDF 之外同时写同源交互数据
+`results/best_point_full_analysis.chart.json` 与有效时的 `results/best_zero_point_full_analysis.chart.json`
+（`chart_id` 为去掉 `.png` 的文件名、`static_name` 指向同名 PNG）供历史页 ECharts 展示，
+数据从同一 Figure 提取、不重算实验量。五张矩阵热图是二维色图，交互模板不采集 QuadMesh，只保留 PNG/PDF；
+`results/points/<point>/full_analysis.chart.json` 位于子目录，历史接口只读 `results/` 顶层，不参与历史展示。
+旧运行没有交互数据时历史页回退显示原 PNG，重新分析后才补齐。
+
 原方法保持不变：只有响应拟合成功且平坦段识别成功的点才参与 `ranking`，目标为最小化 `flat_median_ft_per_sqrt_hz`。
 
 额外的零点实测数据斜率法使用全局色散拟合确定 V0，在零点两侧各取至少 2 个最近实测点并补足至少 5 点，通过 R 对 |V-V0| 的局部回归计算斜率。它独立输出：

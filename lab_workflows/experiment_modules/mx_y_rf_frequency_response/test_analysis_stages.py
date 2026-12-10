@@ -1,5 +1,6 @@
 """离线分析分步会话、质量阻断、指纹失效与历史隔离的回归。"""
 from pathlib import Path
+import json
 import os
 import shutil
 
@@ -46,6 +47,19 @@ REGRESSION_CASES = {
         }
     }
 }
+
+
+def _assert_chart(directory, name):
+    """结果图带同名交互数据：Schema v1、静态名指向真实 PNG、series 非空。"""
+    stem = Path(name).stem
+    chart_path = directory / "results" / (stem + run_format.CHART_SUFFIX)
+    assert chart_path.is_file(), f"缺少交互数据 {chart_path.name}"
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))
+    assert chart["schema_version"] == 1
+    assert chart["chart_id"] == stem
+    assert chart["static_name"] == name
+    assert (directory / "results" / chart["static_name"]).is_file()
+    assert chart["option"]["series"]
 
 
 def build_run(root, *, amplitudes=(0.01, 0.02, 0.03), points=41, noise=1e-4, seed=7,
@@ -117,6 +131,8 @@ def test_full_analysis_recovers_bloch_parameters_and_reports_split(tmp_path):
     for name in ("bloch_fit.npz", "fit_diagnostics.yaml", "frequency_response.png",
                  "s_vs_amplitude.png", "analysis.yaml", "analysis.json"):
         assert (run_dir / "results" / name).is_file(), name
+    for name in ("frequency_response.png", "s_vs_amplitude.png"):
+        _assert_chart(run_dir, name)
     state = AnalysisWorkflow(run_dir).snapshot()
     assert state["steps"]["B03"]["status"] == "completed"
     assert (run_dir / "raw/frequency_response.npz").read_bytes() == raw_bytes
@@ -129,7 +145,10 @@ def test_single_amplitude_skips_saturation_plot(tmp_path):
     result = analyze(run_dir)
     assert result["success"] and len(result["per_amplitude"]) == 1
     assert (run_dir / "results/frequency_response.png").is_file()
+    _assert_chart(run_dir, "frequency_response.png")
+    # 单幅度不画 S–Vpp² 诊断图，也就不写它的交互数据。
     assert not (run_dir / "results/s_vs_amplitude.png").exists()
+    assert not (run_dir / "results/s_vs_amplitude.chart.json").exists()
     assert result["saturation_scaling"]["success"] is False
 
 
