@@ -9,8 +9,12 @@
 ```text
 signal_generator/
   __init__.py        # 包级公开导出
-  dg4000.py          # DG4000Instrument：DG4000 专属指令与驱动实现
-  dg900.py           # DG900Instrument：DG900 Pro 专属指令与驱动实现
+  dg4000.py          # DG4000Instrument 主类：构造、连接、系统命令与通信恢复
+  dg4000_*.py        # DG4000 按职责拆分的 mixin：底层 I/O、波形、输出、调制、
+                     #   扫描与脉冲串、任意波、便捷配置
+  dg900.py           # DG900Instrument 主类：构造、连接、系统命令与通信恢复
+  dg900_*.py         # DG900 按职责拆分的 mixin：底层 I/O、波形 DC、调制、Burst、
+                     #   输出与时钟、任意波、文件、便捷配置
   types.py           # 波形、调制、Burst、单位等公共参数类型
   protocol.py        # 工作流使用的共同接口协议与能力描述
   config.py          # 单台配置、多台配置及 YAML 读写和应用
@@ -29,8 +33,9 @@ signal_generator/
 1. 阅读 [__init__.py](__init__.py)，了解公开导出的类；阅读
    [protocol.py](protocol.py) 与 [types.py](types.py)，了解共同接口和参数类型。
 2. 在 [dg4000.py](dg4000.py) 或 [dg900.py](dg900.py) 中先看构造函数、
-   `_ch()`、`connect()`、`_ensure_connected()`、`write()` 和 `query()`，
-   理解资源、默认通道和通信路径，再查目标功能的方法。
+   `connect()`、`_ch()` 与通信恢复方法，理解资源与默认通道；再看
+   `dg4000_io.py`/`dg900_io.py` 的 `_ensure_connected()`、`write()` 与
+   `query()`，最后按职责到对应 `dg4000_*.py`/`dg900_*.py` 查找目标功能的方法。
 3. 阅读 [config.py](config.py) 的 `SignalGeneratorConfig.apply_to()`，
    查看配置如何调用具体驱动。`MultiGeneratorSetup.apply_all()` 按 resource
    匹配调用方提供的实例，不负责发现设备或选择型号。
