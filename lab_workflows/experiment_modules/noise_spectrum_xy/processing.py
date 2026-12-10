@@ -138,9 +138,10 @@ def locate_ridge(matrix, frequency, voltage):
                 coverage=float(coverage), half_slopes=np.asarray(half_slopes))
 
 
-def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, support_range,
-                      *, full_range=False, allow_boundary_fits=False):
-    """正值模型与留出验证；可选地恢复低频边界固定形状与单侧背景。"""
+def _validate_local_spectra_inputs(
+    matrix, frequency, control, spur_mask, half_width_hz, support_range
+):
+    """校验拟合输入并统一为浮点/布尔数组，保持原错误文案。"""
     matrix, frequency, control = (np.asarray(value, float) for value in (matrix, frequency, control))
     spur_mask = np.asarray(spur_mask, bool)
     if (matrix.shape != (control.size, frequency.size) or frequency.size < 2
@@ -151,7 +152,11 @@ def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, supp
             or not np.isfinite(half_width_hz) or half_width_hz <= 0
             or not np.isfinite(support_range).all() or support_range[0] >= support_range[1]):
         raise ValueError("拟合需要正值 PSD、匹配矩阵及递增有限坐标和有效支持范围")
-    n = len(frequency)
+    return matrix, frequency, control, spur_mask
+
+
+def _new_local_spectra_arrays(n, matrix):
+    """创建逐频点参数、验收掩码与模型矩阵。"""
     parameters = np.full((n, 4), np.nan)
     uncertainties = np.full_like(parameters, np.nan)
     valid = np.zeros(n, bool)
@@ -163,16 +168,227 @@ def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, supp
     residual_score, cv_score = np.full(n, np.nan), np.full(n, np.nan)
     model = np.full_like(matrix, np.nan)
     fit_mode = np.full(n, "rejected", dtype="U32")
+    return {
+        "parameters": parameters,
+        "uncertainties": uncertainties,
+        "valid": valid,
+        "background_valid": background_valid,
+        "background_reasons": background_reasons,
+        "tail_counts": tail_counts,
+        "tail_score": tail_score,
+        "reasons": reasons,
+        "residual_score": residual_score,
+        "cv_score": cv_score,
+        "model": model,
+        "fit_mode": fit_mode,
+        "background": None,
+        "background_method": None,
+        "background_plateau_relative_spread": None,
+    }
+
+
+def _column_covariance(fit, x, full_range):
+    """估计参数协方差；全范围时先归一化雅可比列。"""
+    if full_range:
+        norms = np.linalg.norm(fit.jac, axis=0)
+        if np.any(norms == 0):
+            return None
+        normalized = fit.jac / norms
+        if np.linalg.matrix_rank(normalized) < 4:
+            return None
+        covariance = np.linalg.pinv(normalized.T@normalized) / np.outer(norms, norms)
+        covariance *= np.sum(fit.fun**2)/max(1,len(x)-4)
+        return covariance
+    return np.linalg.pinv(fit.jac.T@fit.jac) * np.sum(fit.fun**2)/max(1,len(x)-4)
+
+
+def _accept_local_background(
+    arrays,
+    j,
+    f,
+    x,
+    y,
+    p,
+    *,
+    prediction,
+    baseline,
+    evaluate,
+    solve,
+    background_unstable,
+):
+    """全范围拟合的尾部背景锚点与整块留出验收。"""
+    tail = prediction-baseline <= baseline
+    arrays["tail_counts"][j] = int(tail.sum())
+    if arrays["tail_counts"][j] < 8:
+        arrays["background_valid"][j], arrays["background_reasons"][j] = False, "no_background_anchor"
+    elif background_unstable or arrays["uncertainties"][j,2] > .5*arrays["parameters"][j,2]:
+        arrays["background_valid"][j], arrays["background_reasons"][j] = False, "background_unresolved"
+    else:
+        ordered = np.argsort(abs(x-f))
+        held_out = np.zeros(len(x), bool)
+        held_out[ordered[-max(8, len(x)//5):]] = True
+        held = solve(x[~held_out], y[~held_out], p)
+        pred = evaluate(held.x, x[held_out])
+        arrays["tail_score"][j] = np.median(abs(y[held_out]-pred)/pred) if held.success else np.inf
+        if arrays["tail_score"][j] > .4:
+            arrays["background_valid"][j], arrays["background_reasons"][j] = False, "unstable_tail_holdout"
+
+
+def _validate_local_column(
+    arrays,
+    j,
+    f,
+    x,
+    y,
+    peak_region,
+    scale,
+    *,
+    fit,
+    p,
+    peak_error,
+    evaluate,
+    solve,
+    full_range,
+):
+    """留出验证、背景与协方差验收；拒绝时记录原因。"""
+    gamma, height, baseline, offset = p
+    errors, amplitudes, backgrounds = [], [], []
+    for parity in (0, 1):
+        train = np.arange(len(x)) % 2 == parity
+        held = solve(x[train], y[train], p)
+        pred = evaluate(held.x, x[~train])
+        error = abs(y[~train]-pred)/pred
+        errors.append(max(np.median(error), np.median(error[peak_region[~train]]))
+                      if held.success else np.inf)
+        amplitudes.append(held.x[1]*4*held.x[0]**2)
+        backgrounds.append(held.x[2])
+    arrays["cv_score"][j] = max(errors)
+    if arrays["cv_score"][j] > .4 or abs(amplitudes[0]-amplitudes[1])/max(height*4*gamma**2,1e-30) > .6:
+        arrays["reasons"][j] = "unstable_holdout"
+        return
+    background_unstable = abs(backgrounds[0]-backgrounds[1])/max(baseline,1e-30) > .5
+    if not full_range and (baseline < .1*np.percentile(y,20) or background_unstable):
+        arrays["reasons"][j] = "background_unresolved"
+        return
+    if height <= .2*baseline:
+        arrays["reasons"][j] = "weak_peak"
+        return
+    covariance = _column_covariance(fit, x, full_range)
+    if covariance is None:
+        arrays["reasons"][j] = "singular_parameters"
+        return
+    transform = np.array([[1,0,0,0],[8*height*gamma*scale,4*gamma**2*scale,0,0],
+                          [0,0,scale,0],[0,0,0,1]])
+    arrays["uncertainties"][j] = np.sqrt(np.maximum(np.diag(transform@covariance@transform.T),0))
+    if (arrays["uncertainties"][j,1] > .5*arrays["parameters"][j,1]
+            or (not full_range and arrays["uncertainties"][j,2] > .5*arrays["parameters"][j,2])):
+        arrays["reasons"][j] = "large_parameter_uncertainty"
+        return
+    arrays["valid"][j], arrays["reasons"][j] = True, "accepted"
+    arrays["fit_mode"][j] = "four_parameter"
+    arrays["background_valid"][j], arrays["background_reasons"][j] = True, "accepted"
+    if full_range:
+        _accept_local_background(
+            arrays,
+            j,
+            f,
+            x,
+            y,
+            p,
+            prediction=evaluate(p, x),
+            baseline=baseline,
+            evaluate=evaluate,
+            solve=solve,
+            background_unstable=background_unstable,
+        )
+
+
+def _fit_local_column(
+    arrays,
+    matrix,
+    control,
+    j,
+    f,
+    *,
+    half_width_hz,
+    support_range,
+    full_range,
+    gamma_min,
+):
+    """拟合单个频点；拒绝时只记录原因，异常按原逻辑标记数值失败。"""
+    selected = ((control >= support_range[0]) & (control <= support_range[1])
+                if full_range else abs(control-f) <= half_width_hz)
+    x, y = control[selected], matrix[selected, j]
+    peak_region = abs(x-f) <= half_width_hz
+    if peak_region.sum() < 12 or min(np.sum(peak_region & (x < f)), np.sum(peak_region & (x > f))) < 4:
+        arrays["reasons"][j] = "insufficient_two_sided_points"
+        return
+    scale = np.median(y)
+    y = y/scale
+    if np.max(y) < 1.4 * np.median(y):
+        arrays["reasons"][j] = "weak_peak"
+        return
+    bounds = ([gamma_min, 0, 1e-12 if full_range else 1e-6, -half_width_hz/2],
+              [half_width_hz/2, np.inf, np.inf, half_width_hz/2])
+
+    def evaluate(p, axis):
+        # 用峰高而非极大 A 做数值优化，最终换回原模型的 A。
+        gamma, height, baseline, offset = p
+        return lorentzian_vs_control(axis, gamma, height*4*gamma**2, baseline, offset, f)
+
+    def solve(xx, yy, start):
+        return least_squares(lambda p: np.log(evaluate(p, xx))-np.log(yy), start,
+                             bounds=bounds, x_scale="jac", loss="soft_l1", f_scale=0.2,
+                             max_nfev=250)
+
+    gamma0 = np.clip(400, 1.2*gamma_min, .4*half_width_hz)
+    start = [gamma0, max(np.max(y)-np.median(y), .1), max(np.median(y), .01), 0]
+    try:
+        fit = solve(x, y, start)
+        p = fit.x
+        prediction = evaluate(p, x)
+        arrays["residual_score"][j] = np.median(abs(y-prediction)/prediction)
+        peak_error = np.median(abs(y[peak_region]-prediction[peak_region])/prediction[peak_region])
+        gamma, height, baseline, offset = p
+        arrays["parameters"][j] = [gamma, height*4*gamma**2*scale, baseline*scale, offset]
+        arrays["model"][selected, j] = prediction*scale
+        if not fit.success or gamma <= 1.05*gamma_min or gamma >= .49*half_width_hz or abs(offset) >= .48*half_width_hz:
+            arrays["reasons"][j] = "optimizer_or_bound"
+            return
+        if max(arrays["residual_score"][j], peak_error) > .3:
+            arrays["reasons"][j] = "large_residual"
+            return
+        _validate_local_column(
+            arrays, j, f, x, y, peak_region, scale,
+            fit=fit, p=p, peak_error=peak_error,
+            evaluate=evaluate, solve=solve, full_range=full_range,
+        )
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+        arrays["valid"][j], arrays["background_valid"][j] = False, False
+        arrays["background_reasons"][j] = "numerical_failure"
+        arrays["reasons"][j] = "numerical_failure"
+
+
+def _fit_local_columns(
+    arrays,
+    matrix,
+    frequency,
+    control,
+    spur_mask,
+    *,
+    half_width_hz,
+    support_range,
+    full_range,
+    allow_boundary_fits,
+    gamma_min,
+):
+    """逐频点拟合四参数峰值模型并记录拒绝原因。"""
     edge_indices = []
-    step = float(np.median(np.diff(control)))
-    gamma_min = max(0.5*step, float(np.median(np.diff(frequency))))
-    if half_width_hz <= 4 * gamma_min:
-        raise ValueError("局部拟合窗口相对控制轴步长过窄")
     for j, f in enumerate(frequency):
         if j % 50 == 0:
             check_cancelled()
         if spur_mask[j]:
-            reasons[j] = "fixed_spur"
+            arrays["reasons"][j] = "fixed_spur"
             continue
         margin = 0 if full_range else half_width_hz
         if full_range and allow_boundary_fits and frequency[0] <= f < support_range[0]:
@@ -180,265 +396,258 @@ def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, supp
             continue
         if not support_range[0] + margin <= f <= support_range[1] - margin:
             continue
-        selected = ((control >= support_range[0]) & (control <= support_range[1])
-                    if full_range else abs(control-f) <= half_width_hz)
-        x, y = control[selected], matrix[selected, j]
-        peak_region = abs(x-f) <= half_width_hz
-        if peak_region.sum() < 12 or min(np.sum(peak_region & (x < f)), np.sum(peak_region & (x > f))) < 4:
-            reasons[j] = "insufficient_two_sided_points"
-            continue
-        scale = np.median(y)
-        y = y/scale
-        if np.max(y) < 1.4 * np.median(y):
-            reasons[j] = "weak_peak"
-            continue
-        bounds = ([gamma_min, 0, 1e-12 if full_range else 1e-6, -half_width_hz/2],
-                  [half_width_hz/2, np.inf, np.inf, half_width_hz/2])
-
-        def evaluate(p, axis):
-            # 用峰高而非极大 A 做数值优化，最终换回原模型的 A。
-            gamma, height, baseline, offset = p
-            return lorentzian_vs_control(axis, gamma, height*4*gamma**2, baseline, offset, f)
-
-        def solve(xx, yy, start):
-            return least_squares(lambda p: np.log(evaluate(p, xx))-np.log(yy), start,
-                                 bounds=bounds, x_scale="jac", loss="soft_l1", f_scale=0.2,
-                                 max_nfev=250)
-
-        gamma0 = np.clip(400, 1.2*gamma_min, .4*half_width_hz)
-        start = [gamma0, max(np.max(y)-np.median(y), .1), max(np.median(y), .01), 0]
-        try:
-            fit = solve(x, y, start)
-            p = fit.x
-            prediction = evaluate(p, x)
-            residual_score[j] = np.median(abs(y-prediction)/prediction)
-            peak_error = np.median(abs(y[peak_region]-prediction[peak_region])/prediction[peak_region])
-            gamma, height, baseline, offset = p
-            parameters[j] = [gamma, height*4*gamma**2*scale, baseline*scale, offset]
-            model[selected, j] = prediction*scale
-            if not fit.success or gamma <= 1.05*gamma_min or gamma >= .49*half_width_hz or abs(offset) >= .48*half_width_hz:
-                reasons[j] = "optimizer_or_bound"
-                continue
-            if max(residual_score[j], peak_error) > .3:
-                reasons[j] = "large_residual"
-                continue
-            # 连同响应参数重新拟合留出训练子集，不以全数据响应冒充独立验证。
-            errors, amplitudes, backgrounds = [], [], []
-            for parity in (0, 1):
-                train = np.arange(len(x)) % 2 == parity
-                held = solve(x[train], y[train], p)
-                pred = evaluate(held.x, x[~train])
-                error = abs(y[~train]-pred)/pred
-                errors.append(max(np.median(error), np.median(error[peak_region[~train]]))
-                              if held.success else np.inf)
-                amplitudes.append(held.x[1]*4*held.x[0]**2)
-                backgrounds.append(held.x[2])
-            cv_score[j] = max(errors)
-            if cv_score[j] > .4 or abs(amplitudes[0]-amplitudes[1])/max(height*4*gamma**2,1e-30) > .6:
-                reasons[j] = "unstable_holdout"
-                continue
-            background_unstable = abs(backgrounds[0]-backgrounds[1])/max(baseline,1e-30) > .5
-            if not full_range and (baseline < .1*np.percentile(y,20) or background_unstable):
-                reasons[j] = "background_unresolved"
-                continue
-            if height <= .2*baseline:
-                reasons[j] = "weak_peak"
-                continue
-            if full_range:
-                # 先归一化雅可比列，避免强峰/微弱底座的量纲差令伪逆丢弃参数方向。
-                norms = np.linalg.norm(fit.jac, axis=0)
-                if np.any(norms == 0):
-                    reasons[j] = "singular_parameters"
-                    continue
-                normalized = fit.jac / norms
-                if np.linalg.matrix_rank(normalized) < 4:
-                    reasons[j] = "singular_parameters"
-                    continue
-                covariance = np.linalg.pinv(normalized.T@normalized) / np.outer(norms, norms)
-                covariance *= np.sum(fit.fun**2)/max(1,len(x)-4)
-            else:
-                covariance = np.linalg.pinv(fit.jac.T@fit.jac) * np.sum(fit.fun**2)/max(1,len(x)-4)
-            transform = np.array([[1,0,0,0],[8*height*gamma*scale,4*gamma**2*scale,0,0],
-                                  [0,0,scale,0],[0,0,0,1]])
-            uncertainties[j] = np.sqrt(np.maximum(np.diag(transform@covariance@transform.T),0))
-            if (uncertainties[j,1] > .5*parameters[j,1]
-                    or (not full_range and uncertainties[j,2] > .5*parameters[j,2])):
-                reasons[j] = "large_parameter_uncertainty"
-                continue
-            valid[j], reasons[j] = True, "accepted"
-            fit_mode[j] = "four_parameter"
-            background_valid[j], background_reasons[j] = True, "accepted"
-            if full_range:
-                # 尾部至少有 8 点由底座主导；强磁尾巴尚未下降到本底时只报告峰参数。
-                tail = prediction-baseline <= baseline
-                tail_counts[j] = int(tail.sum())
-                if tail_counts[j] < 8:
-                    background_valid[j], background_reasons[j] = False, "no_background_anchor"
-                elif background_unstable or uncertainties[j,2] > .5*parameters[j,2]:
-                    background_valid[j], background_reasons[j] = False, "background_unresolved"
-                else:
-                    # 整块远端留出：防止交错留出遗漏平滑的尾部模型误差。
-                    ordered = np.argsort(abs(x-f))
-                    held_out = np.zeros(len(x), bool)
-                    held_out[ordered[-max(8, len(x)//5):]] = True
-                    held = solve(x[~held_out], y[~held_out], p)
-                    pred = evaluate(held.x, x[held_out])
-                    tail_score[j] = np.median(abs(y[held_out]-pred)/pred) if held.success else np.inf
-                    if tail_score[j] > .4:
-                        background_valid[j], background_reasons[j] = False, "unstable_tail_holdout"
-        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-            valid[j], background_valid[j] = False, False
-            background_reasons[j] = "numerical_failure"
-            reasons[j] = "numerical_failure"
-    # 脊线首端没有左侧控制点时，四参数拟合无法独立确定线宽和峰位。
-    # 低频边界改用扫描内部已验收频点的线宽/偏移作固定形状，只拟合响应幅度和背景，
-    # 并单独记录模式；这不是把脊线支持范围外的数据外推。
-    if full_range and allow_boundary_fits and edge_indices:
-        reference_indices = np.flatnonzero(
-            valid
-            & (frequency >= support_range[0])
-            & np.isfinite(parameters[:, 0])
-            & np.isfinite(parameters[:, 3])
+        _fit_local_column(
+            arrays, matrix, control, j, f,
+            half_width_hz=half_width_hz,
+            support_range=support_range,
+            full_range=full_range,
+            gamma_min=gamma_min,
         )
-        if reference_indices.size >= 12:
-            reference_indices = reference_indices[: min(40, reference_indices.size)]
-            gamma_ref = float(np.median(parameters[reference_indices, 0]))
-            offset_ref = float(np.median(parameters[reference_indices, 3]))
-            gamma_ref_uncertainty = max(
-                step,
-                1.4826
-                * float(np.median(abs(parameters[reference_indices, 0] - gamma_ref))),
-            )
-            offset_ref_uncertainty = max(
-                step,
-                1.4826
-                * float(np.median(abs(parameters[reference_indices, 3] - offset_ref))),
-            )
-            for j in edge_indices:
-                f = frequency[j]
-                if j % 50 == 0:
-                    check_cancelled()
-                x, raw_y = control, matrix[:, j]
-                scale = float(np.median(raw_y))
-                y = raw_y / scale
-                peak_region = abs(x - f) <= half_width_hz
-                if peak_region.sum() < 12:
-                    reasons[j] = "insufficient_edge_points"
-                    background_reasons[j] = "insufficient_edge_points"
-                    continue
+    return edge_indices
 
-                def evaluate_edge(p, axis):
-                    height, baseline = np.exp(p)
-                    return lorentzian_vs_control(
-                        axis,
-                        gamma_ref,
-                        height * 4 * gamma_ref**2,
-                        baseline,
-                        offset_ref,
-                        f,
-                    )
 
-                def solve_edge(xx, yy, start):
-                    return least_squares(
-                        lambda p: np.log(evaluate_edge(p, xx)) - np.log(yy),
-                        start,
-                        bounds=([-30.0, -30.0], [30.0, 10.0]),
-                        x_scale="jac",
-                        loss="soft_l1",
-                        f_scale=0.2,
-                        max_nfev=250,
-                    )
+def _boundary_reference_parameters(arrays, frequency, support_range, step):
+    """取扫描内部已验收频点的线宽/偏移中位数作为边界固定形状。"""
+    parameters = arrays["parameters"]
+    reference_indices = np.flatnonzero(
+        arrays["valid"]
+        & (frequency >= support_range[0])
+        & np.isfinite(parameters[:, 0])
+        & np.isfinite(parameters[:, 3])
+    )
+    if reference_indices.size < 12:
+        return None
+    reference_indices = reference_indices[: min(40, reference_indices.size)]
+    gamma_ref = float(np.median(parameters[reference_indices, 0]))
+    offset_ref = float(np.median(parameters[reference_indices, 3]))
+    gamma_ref_uncertainty = max(
+        step,
+        1.4826
+        * float(np.median(abs(parameters[reference_indices, 0] - gamma_ref))),
+    )
+    offset_ref_uncertainty = max(
+        step,
+        1.4826
+        * float(np.median(abs(parameters[reference_indices, 3] - offset_ref))),
+    )
+    return gamma_ref, offset_ref, gamma_ref_uncertainty, offset_ref_uncertainty
 
-                start = np.log([
-                    max(np.max(y) - np.median(y), 0.1),
-                    max(np.median(y), 0.01),
-                ])
-                try:
-                    fit = solve_edge(x, y, start)
-                    p = fit.x
-                    prediction = evaluate_edge(p, x)
-                    residual_score[j] = np.median(abs(y - prediction) / prediction)
-                    height, baseline = np.exp(p)
-                    amplitude = height * 4 * gamma_ref**2 * scale
-                    background_level = baseline * scale
-                    parameters[j] = [gamma_ref, amplitude, background_level, offset_ref]
-                    fit_mode[j] = "edge_fixed_shape"
-                    model[:, j] = prediction * scale
 
-                    errors, amplitudes, backgrounds = [], [], []
-                    for parity in (0, 1):
-                        train = np.arange(len(x)) % 2 == parity
-                        held = solve_edge(x[train], y[train], p)
-                        pred = evaluate_edge(held.x, x[~train])
-                        errors.append(
-                            np.median(abs(y[~train] - pred) / pred)
-                            if held.success
-                            else np.inf
-                        )
-                        held_height, held_baseline = np.exp(held.x)
-                        amplitudes.append(held_height * 4 * gamma_ref**2)
-                        backgrounds.append(held_baseline)
-                    cv_score[j] = max(errors)
-                    amplitude_change = abs(amplitudes[0] - amplitudes[1]) / max(
-                        height * 4 * gamma_ref**2, 1e-30
-                    )
-                    if (
-                        not fit.success
-                        or max(residual_score[j], cv_score[j]) > 0.25
-                        or amplitude_change > 0.6
-                    ):
-                        reasons[j] = "edge_shape_unstable"
-                        background_reasons[j] = "edge_shape_unstable"
-                        continue
+def _validate_boundary_column(
+    arrays,
+    j,
+    f,
+    x,
+    y,
+    p,
+    *,
+    fit,
+    prediction,
+    baseline,
+    amplitude,
+    background_level,
+    evaluate_edge,
+    solve_edge,
+    gamma_ref,
+    gamma_ref_uncertainty,
+    offset_ref_uncertainty,
+):
+    """边界固定形状拟合的留出、协方差与背景验收。"""
+    errors, amplitudes, backgrounds = [], [], []
+    for parity in (0, 1):
+        train = np.arange(len(x)) % 2 == parity
+        held = solve_edge(x[train], y[train], p)
+        pred = evaluate_edge(held.x, x[~train])
+        errors.append(np.median(abs(y[~train] - pred) / pred) if held.success else np.inf)
+        held_height, held_baseline = np.exp(held.x)
+        amplitudes.append(held_height * 4 * gamma_ref**2)
+        backgrounds.append(held_baseline)
+    arrays["cv_score"][j] = max(errors)
+    amplitude_change = abs(amplitudes[0] - amplitudes[1]) / max(np.exp(p)[0] * 4 * gamma_ref**2, 1e-30)
+    if (not fit.success or max(arrays["residual_score"][j], arrays["cv_score"][j]) > 0.25
+            or amplitude_change > 0.6):
+        arrays["reasons"][j] = "edge_shape_unstable"
+        arrays["background_reasons"][j] = "edge_shape_unstable"
+        return
+    covariance = np.linalg.pinv(fit.jac.T @ fit.jac)
+    covariance *= np.sum(fit.fun**2) / max(1, len(x) - 2)
+    parameter_errors = np.sqrt(np.maximum(np.diag(covariance), 0.0))
+    arrays["uncertainties"][j] = [
+        gamma_ref_uncertainty,
+        amplitude * parameter_errors[0],
+        background_level * parameter_errors[1],
+        offset_ref_uncertainty,
+    ]
+    if arrays["uncertainties"][j, 1] > 0.5 * amplitude:
+        arrays["reasons"][j] = "edge_large_parameter_uncertainty"
+        arrays["background_reasons"][j] = "edge_large_parameter_uncertainty"
+        return
+    arrays["valid"][j], arrays["reasons"][j] = True, "accepted_edge_fixed_shape"
+    arrays["background_valid"][j], arrays["background_reasons"][j] = True, "accepted"
+    tail = prediction - baseline <= baseline
+    arrays["tail_counts"][j] = int(tail.sum())
+    if arrays["tail_counts"][j] < 8:
+        arrays["background_valid"][j] = False
+        arrays["background_reasons"][j] = "no_background_anchor"
+    elif arrays["uncertainties"][j, 2] > 0.5 * background_level:
+        arrays["background_valid"][j] = False
+        arrays["background_reasons"][j] = "background_unresolved"
+    else:
+        ordered = np.argsort(abs(x - f))
+        held_out = np.zeros(len(x), bool)
+        held_out[ordered[-max(8, len(x) // 5) :]] = True
+        held = solve_edge(x[~held_out], y[~held_out], p)
+        pred = evaluate_edge(held.x, x[held_out])
+        arrays["tail_score"][j] = (
+            np.median(abs(y[held_out] - pred) / pred)
+            if held.success
+            else np.inf
+        )
+        if arrays["tail_score"][j] > 0.4:
+            arrays["background_valid"][j] = False
+            arrays["background_reasons"][j] = "unstable_tail_holdout"
 
-                    covariance = np.linalg.pinv(fit.jac.T @ fit.jac)
-                    covariance *= np.sum(fit.fun**2) / max(1, len(x) - 2)
-                    parameter_errors = np.sqrt(
-                        np.maximum(np.diag(covariance), 0.0)
-                    )
-                    uncertainties[j] = [
-                        gamma_ref_uncertainty,
-                        amplitude * parameter_errors[0],
-                        background_level * parameter_errors[1],
-                        offset_ref_uncertainty,
-                    ]
-                    if uncertainties[j, 1] > 0.5 * amplitude:
-                        reasons[j] = "edge_large_parameter_uncertainty"
-                        background_reasons[j] = "edge_large_parameter_uncertainty"
-                        continue
 
-                    valid[j], reasons[j] = True, "accepted_edge_fixed_shape"
-                    background_valid[j], background_reasons[j] = True, "accepted"
-                    tail = prediction - baseline <= baseline
-                    tail_counts[j] = int(tail.sum())
-                    if tail_counts[j] < 8:
-                        background_valid[j] = False
-                        background_reasons[j] = "no_background_anchor"
-                    elif uncertainties[j, 2] > 0.5 * background_level:
-                        background_valid[j] = False
-                        background_reasons[j] = "background_unresolved"
-                    else:
-                        ordered = np.argsort(abs(x - f))
-                        held_out = np.zeros(len(x), bool)
-                        held_out[ordered[-max(8, len(x) // 5) :]] = True
-                        held = solve_edge(x[~held_out], y[~held_out], p)
-                        pred = evaluate_edge(held.x, x[held_out])
-                        tail_score[j] = (
-                            np.median(abs(y[held_out] - pred) / pred)
-                            if held.success
-                            else np.inf
-                        )
-                        if tail_score[j] > 0.4:
-                            background_valid[j] = False
-                            background_reasons[j] = "unstable_tail_holdout"
-                except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-                    valid[j], background_valid[j] = False, False
-                    reasons[j] = "edge_numerical_failure"
-                    background_reasons[j] = "edge_numerical_failure"
+def _fit_boundary_column(
+    arrays,
+    matrix,
+    control,
+    j,
+    f,
+    *,
+    half_width_hz,
+    gamma_ref,
+    offset_ref,
+    gamma_ref_uncertainty,
+    offset_ref_uncertainty,
+):
+    """低频边界固定形状拟合；拒绝时记录边界专用原因。"""
+    x, raw_y = control, matrix[:, j]
+    scale = float(np.median(raw_y))
+    y = raw_y / scale
+    peak_region = abs(x - f) <= half_width_hz
+    if peak_region.sum() < 12:
+        arrays["reasons"][j] = "insufficient_edge_points"
+        arrays["background_reasons"][j] = "insufficient_edge_points"
+        return
 
+    def evaluate_edge(p, axis):
+        height, baseline = np.exp(p)
+        return lorentzian_vs_control(axis, gamma_ref, height * 4 * gamma_ref**2, baseline, offset_ref, f)
+
+    def solve_edge(xx, yy, start):
+        return least_squares(
+            lambda p: np.log(evaluate_edge(p, xx)) - np.log(yy),
+            start,
+            bounds=([-30.0, -30.0], [30.0, 10.0]),
+            x_scale="jac",
+            loss="soft_l1",
+            f_scale=0.2,
+            max_nfev=250,
+        )
+
+    start = np.log([
+        max(np.max(y) - np.median(y), 0.1),
+        max(np.median(y), 0.01),
+    ])
+    try:
+        fit = solve_edge(x, y, start)
+        p = fit.x
+        prediction = evaluate_edge(p, x)
+        arrays["residual_score"][j] = np.median(abs(y - prediction) / prediction)
+        height, baseline = np.exp(p)
+        amplitude = height * 4 * gamma_ref**2 * scale
+        background_level = baseline * scale
+        arrays["parameters"][j] = [gamma_ref, amplitude, background_level, offset_ref]
+        arrays["fit_mode"][j] = "edge_fixed_shape"
+        arrays["model"][:, j] = prediction * scale
+        _validate_boundary_column(
+            arrays,
+            j,
+            f,
+            x,
+            y,
+            p,
+            fit=fit,
+            prediction=prediction,
+            baseline=baseline,
+            amplitude=amplitude,
+            background_level=background_level,
+            evaluate_edge=evaluate_edge,
+            solve_edge=solve_edge,
+            gamma_ref=gamma_ref,
+            gamma_ref_uncertainty=gamma_ref_uncertainty,
+            offset_ref_uncertainty=offset_ref_uncertainty,
+        )
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+        arrays["valid"][j], arrays["background_valid"][j] = False, False
+        arrays["reasons"][j] = "edge_numerical_failure"
+        arrays["background_reasons"][j] = "edge_numerical_failure"
+
+
+def _restore_boundary_columns(
+    arrays,
+    matrix,
+    frequency,
+    control,
+    edge_indices,
+    *,
+    half_width_hz,
+    support_range,
+    step,
+):
+    """低频边界改用已验收频点的固定线宽/偏移，只拟合幅度与背景。"""
+    reference = _boundary_reference_parameters(
+        arrays,
+        frequency,
+        support_range,
+        step,
+    )
+    if reference is None:
+        return
+    (
+        gamma_ref,
+        offset_ref,
+        gamma_ref_uncertainty,
+        offset_ref_uncertainty,
+    ) = reference
+    for j in edge_indices:
+        f = frequency[j]
+        if j % 50 == 0:
+            check_cancelled()
+        _fit_boundary_column(
+            arrays,
+            matrix,
+            control,
+            j,
+            f,
+            half_width_hz=half_width_hz,
+            gamma_ref=gamma_ref,
+            offset_ref=offset_ref,
+            gamma_ref_uncertainty=gamma_ref_uncertainty,
+            offset_ref_uncertainty=offset_ref_uncertainty,
+        )
+
+
+def _apply_background_plateaus(
+    arrays,
+    matrix,
+    frequency,
+    control,
+    spur_mask,
+    *,
+    half_width_hz,
+    support_range,
+    full_range,
+    allow_boundary_fits,
+):
+    """全范围拟合失败时用远端平台独立估计背景。"""
+    n = len(frequency)
+    parameters = arrays["parameters"]
+    background_valid = arrays["background_valid"]
     background = parameters[:, 2].copy()
     background_method = np.where(background_valid, "lorentzian_fit", "rejected").astype("U32")
-    background_method[background_valid & (fit_mode == "edge_fixed_shape")] = "edge_fixed_shape"
+    background_method[background_valid & (arrays["fit_mode"] == "edge_fixed_shape")] = "edge_fixed_shape"
     plateau_spread = np.full(n, np.nan)
     if full_range:
         support_control = (control >= support_range[0]) & (control <= support_range[1])
@@ -449,15 +658,15 @@ def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, supp
             edge_frequency = allow_boundary_fits and frequency[0] <= f < support_range[0]
             in_domain = edge_frequency or support_range[0] <= f <= support_range[1]
             if spur_mask[j] or not in_domain:
-                background_reasons[j] = "fixed_spur" if spur_mask[j] else "outside_ridge_support"
+                arrays["background_reasons"][j] = "fixed_spur" if spur_mask[j] else "outside_ridge_support"
                 continue
             control_mask = np.ones(control.size, bool) if edge_frequency else support_control
             level, count, error, spread, reason = _background_plateau(
                 control[control_mask], matrix[control_mask, j], f, half_width_hz,
                 allow_one_sided=allow_boundary_fits)
             plateau_spread[j] = spread
-            tail_counts[j], tail_score[j] = count, error
-            background_reasons[j] = reason
+            arrays["tail_counts"][j], arrays["tail_score"][j] = count, error
+            arrays["background_reasons"][j] = reason
             if reason in ("accepted", "accepted_one_sided_edge"):
                 background[j], background_valid[j] = level, True
                 background_method[j] = (
@@ -465,13 +674,73 @@ def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, supp
                     if edge_frequency or reason == "accepted_one_sided_edge"
                     else "off_resonance_plateau"
                 )
-    return dict(popt=parameters, perr=uncertainties, fit_mask=valid,
-                background_fit_mask=background_valid, background_rejection_reason=background_reasons,
-                background_method=background_method, background_plateau_relative_spread=plateau_spread,
-                background_anchor_points=tail_counts, tail_holdout_relative_error=tail_score,
-                interpolated_mask=np.zeros(n, bool), rejection_reason=reasons,
-                median_relative_residual=residual_score, holdout_relative_error=cv_score,
-                fit_mode=fit_mode, edge_fit_mask=(fit_mode == "edge_fixed_shape") & valid,
-                model_matrix=model,
+    arrays["background"] = background
+    arrays["background_method"] = background_method
+    arrays["background_plateau_relative_spread"] = plateau_spread
+
+
+def _local_spectra_result(arrays, n):
+    """按原键序输出拟合结果。"""
+    parameters = arrays["parameters"]
+    valid = arrays["valid"]
+    background_valid = arrays["background_valid"]
+    background = arrays["background"]
+    return dict(popt=parameters, perr=arrays["uncertainties"], fit_mask=valid,
+                background_fit_mask=background_valid, background_rejection_reason=arrays["background_reasons"],
+                background_method=arrays["background_method"], background_plateau_relative_spread=arrays["background_plateau_relative_spread"],
+                background_anchor_points=arrays["tail_counts"], tail_holdout_relative_error=arrays["tail_score"],
+                interpolated_mask=np.zeros(n, bool), rejection_reason=arrays["reasons"],
+                median_relative_residual=arrays["residual_score"], holdout_relative_error=arrays["cv_score"],
+                fit_mode=arrays["fit_mode"], edge_fit_mask=(arrays["fit_mode"] == "edge_fixed_shape") & valid,
+                model_matrix=arrays["model"],
                 S_beta=np.where(valid, parameters[:,1], np.nan),
                 N_S1=np.where(background_valid, background, np.nan))
+
+
+def fit_local_spectra(matrix, frequency, control, spur_mask, half_width_hz, support_range,
+                      *, full_range=False, allow_boundary_fits=False):
+    """正值模型与留出验证；可选地恢复低频边界固定形状与单侧背景。"""
+    matrix, frequency, control, spur_mask = _validate_local_spectra_inputs(
+        matrix, frequency, control, spur_mask, half_width_hz, support_range
+    )
+    n = len(frequency)
+    arrays = _new_local_spectra_arrays(n, matrix)
+    step = float(np.median(np.diff(control)))
+    gamma_min = max(0.5*step, float(np.median(np.diff(frequency))))
+    if half_width_hz <= 4 * gamma_min:
+        raise ValueError("局部拟合窗口相对控制轴步长过窄")
+    edge_indices = _fit_local_columns(
+        arrays,
+        matrix,
+        frequency,
+        control,
+        spur_mask,
+        half_width_hz=half_width_hz,
+        support_range=support_range,
+        full_range=full_range,
+        allow_boundary_fits=allow_boundary_fits,
+        gamma_min=gamma_min,
+    )
+    if full_range and allow_boundary_fits and edge_indices:
+        _restore_boundary_columns(
+            arrays,
+            matrix,
+            frequency,
+            control,
+            edge_indices,
+            half_width_hz=half_width_hz,
+            support_range=support_range,
+            step=step,
+        )
+    _apply_background_plateaus(
+        arrays,
+        matrix,
+        frequency,
+        control,
+        spur_mask,
+        half_width_hz=half_width_hz,
+        support_range=support_range,
+        full_range=full_range,
+        allow_boundary_fits=allow_boundary_fits,
+    )
+    return _local_spectra_result(arrays, n)
