@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, FlaskConical, History, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
+import { Activity, FlaskConical, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -16,7 +16,6 @@ const InstrumentsPage = lazy(() => import("../pages/InstrumentsPage").then((modu
 const DevicePortsPage = lazy(() => import("../pages/DevicePortsPage").then((module) => ({ default: module.DevicePortsPage })));
 const WiringPage = lazy(() => import("../pages/WiringPage").then((module) => ({ default: module.WiringPage })));
 const OverviewPage = lazy(() => import("../pages/OverviewPage").then((module) => ({ default: module.OverviewPage })));
-const RunsPage = lazy(() => import("../pages/RunsPage").then((module) => ({ default: module.RunsPage })));
 const UpdatesPage = lazy(() => import("../pages/UpdatesPage").then((module) => ({ default: module.UpdatesPage })));
 const InstrumentMonitorPage = lazy(() => import("../pages/InstrumentMonitorPage").then((module) => ({ default: module.InstrumentMonitorPage })));
 const ToolsPage = lazy(() => import("../pages/ToolsPage").then((module) => ({ default: module.ToolsPage })));
@@ -27,7 +26,6 @@ const nav = [
   ["/monitor", "仪器监控", Activity],
   ["/tools", "功能模块", Wrench],
   ["/experiments", "实验中心", FlaskConical],
-  ["/runs", "历史数据", History],
   ["/updates", "检查更新", RefreshCw],
 ] as const;
 
@@ -136,7 +134,6 @@ export function Layout() {
                 <Route path="/experiments" element={<ExperimentCatalogPage />} />
                 <Route path="/experiments/:experimentId" element={<ExperimentPage />} />
                 <Route path="/experiment" element={<Navigate to="/experiments/static-sensitivity" replace />} />
-                <Route path="/runs" element={<RunsPage />} />
                 <Route path="/updates" element={<UpdatesPage />} />
               </Routes>
             </Suspense>

@@ -18,10 +18,6 @@ vi.mock("../pages/ExperimentPage", () => {
   routes.loaded.push("experiment");
   return { ExperimentPage: () => <h1>测试实验配置 {useParams().experimentId}</h1> };
 });
-vi.mock("../pages/RunsPage", () => {
-  routes.loaded.push("runs");
-  return { RunsPage: () => <h1>测试历史</h1> };
-});
 vi.mock("../pages/ToolsPage", async () => {
   routes.loaded.push("tools");
   await routes.toolsReady;
