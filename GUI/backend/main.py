@@ -82,7 +82,6 @@ from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.run_format import
     COMPARISON_FILES as RF_DIRECT_AW_COMPARISON_FILES,
     COMPARISON_JOB_KIND as RF_DIRECT_AW_COMPARISON_KIND,
     EXPERIMENT_ID as RF_DIRECT_AW_ID,
-    analysis_block_reason as rf_direct_aw_analysis_block_reason,
     comparison_block_reason as rf_direct_aw_comparison_block_reason,
     is_new_run as is_rf_direct_aw_run,
     normalize_comparison_runs,
@@ -112,6 +111,9 @@ from lab_workflows.experiment_modules.bb_power_scan_burst import run_format as b
 from lab_workflows.experiment_modules.bb_duty_scan_burst import run_format as bb_duty_format
 from lab_workflows.experiment_modules.coil_drive_characterization import run_format as coil_drive_format
 from lab_workflows.experiment_modules.z_field_bandwidth import run_format as z_bandwidth_format
+STATIC_SENSITIVITY_ID = "static-sensitivity"
+NOISE_SPECTRUM_XY_KNOWN_NOISE_ID = "noise-spectrum-xy-known-noise"
+NOISE_SPECTRUM_XY_PROBE_AM_ID = "noise-spectrum-xy-uncontrolled-probe-am"
 RF_RUN_FORMATS = {rf_aw_format.EXPERIMENT_ID: rf_aw_format, rf_known_noise_format.EXPERIMENT_ID: rf_known_noise_format}
 WORKFLOW_RUN_FORMATS = {item.EXPERIMENT_ID: item for item in (
     t1_format, rf_direct_frequency_format, xy_dc_format,
@@ -148,7 +150,9 @@ from .jobs import (
 )
 from .server_runtime import await_shutdown
 from .file_responses import artifact_response
-from .workflow_history import WorkflowChart, chart_export_file, load_run_charts
+from .workflow_history import (
+    RunHistoryRules, WorkflowChart, chart_export_file, list_definition_runs, load_run_charts,
+)
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
 from .noise_spectrum_xy import XYSessionService, create_router as xy_router
 from .updates import UpdatesService, create_router as updates_router
@@ -241,6 +245,26 @@ from .schemas import (
     ZArbitrarySourceItem,
     ZArbitraryStatus,
 )
+
+
+# 运行历史资格规则：通用 GET /api/runs 与按实验历史共用同一判定，组装只在这里发生。
+HISTORY_RULES: dict[str, RunHistoryRules] = {}
+for _identity in WORKFLOW_RUN_FORMATS.values():
+    HISTORY_RULES[_identity.EXPERIMENT_ID] = RunHistoryRules.from_run_format(
+        _identity, getattr(_identity, "read_config", None))
+for _identity in RF_RUN_FORMATS.values():
+    HISTORY_RULES[_identity.EXPERIMENT_ID] = RunHistoryRules.from_new_run_format(_identity)
+HISTORY_RULES[STATIC_SENSITIVITY_ID] = RunHistoryRules.from_analysis(static_analysis_block_reason)
+HISTORY_RULES[xy_format.EXPERIMENT_ID] = RunHistoryRules.from_analysis(xy_format.analysis_block_reason)
+HISTORY_RULES[NOISE_SPECTRUM_XY_KNOWN_NOISE_ID] = RunHistoryRules.from_analysis(
+    known_noise_analysis_block_reason)
+
+
+def _history_rules(definition):
+    """实验声明了 run_format 时以注册表为准，其余旧路由实验用上表覆盖。"""
+    if definition.run_history is not None:
+        return RunHistoryRules.from_run_format(definition.run_history.run_format)
+    return HISTORY_RULES.get(definition.id)
 
 
 from contextlib import asynccontextmanager
@@ -1427,14 +1451,6 @@ async def job_events(job_id: str, request: Request):
     )
 
 
-def _is_existing_dir(path: Path) -> bool:
-    """目录存在性判断，并发删除时返回 False 而不是抛异常。"""
-    try:
-        return path.is_dir()
-    except OSError:
-        return False
-
-
 def _is_existing_file(path: Path) -> bool:
     """文件存在性判断，并发删除时返回 False 而不是抛异常。"""
     try:
@@ -1446,81 +1462,9 @@ def _is_existing_file(path: Path) -> bool:
 @app.get("/api/runs")
 def runs(experiment_id: str, limit: int = 50, offset: int = 0):
     # 只按实验过滤查询：跨全部实验扫描要逐个解析上万份配置，不应作为在线接口提供。
-    definitions = [definition for definition in list_experiments() if definition.id == experiment_id]
-    result = []
-    for definition in definitions:
-        base = data_root(ROOT) / definition.data_type
-        try:
-            if not base.exists():
-                continue
-            candidates = [
-                item for item in base.iterdir()
-                if _is_existing_dir(item)
-            ]
-        except OSError:
-            # 数据基目录被并发清理时跳过，不让整个列表请求失败。
-            continue
-        for path in candidates:
-            try:
-                modified_at = path.stat().st_mtime
-            except OSError:
-                # 运行目录被并发删除时跳过该目录，不让整个接口返回 500。
-                continue
-            results_dir = path / "results"
-            try:
-                artifacts = (
-                    [
-                        item.name for item in results_dir.iterdir()
-                        if _is_existing_file(item)
-                    ]
-                    if _is_existing_dir(results_dir)
-                    else []
-                )
-            except OSError:
-                artifacts = []
-            can_analyze = definition.analysis_runner is not None
-            if definition.id in WORKFLOW_RUN_FORMATS:
-                identity = WORKFLOW_RUN_FORMATS[definition.id]
-                config = getattr(identity, "read_config", _read_yaml)(path / "experiment_config.yaml")
-                if identity.format_block_reason(config):
-                    continue
-                can_analyze = can_analyze and not identity.analysis_block_reason(config)
-            if definition.id in RF_RUN_FORMATS:
-                identity = RF_RUN_FORMATS[definition.id]
-                config = _read_yaml(path / "experiment_config.yaml")
-                if not identity.is_new_run(config):
-                    continue
-                can_analyze = can_analyze and not identity.analysis_block_reason(config)
-            if definition.id == STATIC_SENSITIVITY_ID:
-                config = _read_yaml(path / "experiment_config.yaml")
-                if config and config.get("experiment_id") not in (None, definition.id):
-                    continue
-                can_analyze = can_analyze and not static_analysis_block_reason(config)
-            if definition.id == xy_format.EXPERIMENT_ID:
-                config = _read_yaml(path / "experiment_config.yaml")
-                can_analyze = can_analyze and not xy_format.analysis_block_reason(config)
-            if definition.id == NOISE_SPECTRUM_XY_KNOWN_NOISE_ID:
-                config = _read_yaml(path / "experiment_config.yaml")
-                can_analyze = can_analyze and not known_noise_analysis_block_reason(config)
-            result.append({
-                "id": path.name,
-                "experiment_id": definition.id,
-                "experiment_title": definition.title,
-                "path": str(path),
-                "artifacts": artifacts,
-                "can_analyze": can_analyze,
-                "modified_at": modified_at,
-            })
-    result.sort(key=lambda item: item["modified_at"], reverse=True)
-    total = len(result)
-    page_size = max(1, min(limit, 200))
-    page_start = max(0, offset)
-    return {
-        "total": total,
-        "offset": page_start,
-        "limit": page_size,
-        "runs": result[page_start:page_start + page_size],
-    }
+    definition = next((item for item in list_experiments() if item.id == experiment_id), None)
+    return list_definition_runs(ROOT, definition, _history_rules(definition) if definition else None,
+                                limit, offset)
 
 
 def _run_dir(experiment_id: str, run_id: str) -> Path:
@@ -1828,9 +1772,6 @@ def _mx_y_optimal_control_frequency_runs(page_size: int, offset: int) -> dict[st
     }
 
 
-STATIC_SENSITIVITY_ID = "static-sensitivity"
-
-
 def _static_sensitivity_runs(limit: int, offset: int) -> dict[str, Any]:
     definition = _experiment_or_404(STATIC_SENSITIVITY_ID)
     base = (data_root(ROOT) / definition.data_type).resolve()
@@ -1968,10 +1909,6 @@ def noise_spectrum_xy_summary(run_id: str):
         "artifacts": artifacts,
         "charts": load_run_charts(directory),
     }
-
-
-NOISE_SPECTRUM_XY_KNOWN_NOISE_ID = "noise-spectrum-xy-known-noise"
-NOISE_SPECTRUM_XY_PROBE_AM_ID = "noise-spectrum-xy-uncontrolled-probe-am"
 
 
 @app.get(f"/api/experiments/{NOISE_SPECTRUM_XY_KNOWN_NOISE_ID}/runs")
