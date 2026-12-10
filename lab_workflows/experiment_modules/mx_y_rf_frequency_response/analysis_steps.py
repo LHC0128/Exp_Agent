@@ -1,6 +1,8 @@
 """分阶段分析的输入校验、布洛赫拟合与结果报告；数值算法与完整分析共用。"""
 from __future__ import annotations
 
+from ...experiments import analysis_steps_helpers
+
 import json
 import math
 from pathlib import Path
@@ -36,16 +38,7 @@ def plain(value):
     return value
 
 
-def _builtin(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {str(key): _builtin(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_builtin(item) for item in value]
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, np.generic):
-        return value.item()
-    return value
+_builtin = analysis_steps_helpers.builtin_value
 
 
 def load_params(run_dir, params_type=MxYRFFrequencyResponseParams):

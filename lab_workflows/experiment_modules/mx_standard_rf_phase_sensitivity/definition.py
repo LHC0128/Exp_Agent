@@ -1,26 +1,17 @@
 """Mx 标准射频相位灵敏度测量的注册定义；导入不连接设备。"""
 from ...experiments.contracts import ExperimentDefinition, RunHistory
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
 from .models import MxStandardRfPhaseSensitivityParams
 from .preparation import preflight
 
 
-class Adapter(TypedWorkflowAdapter):
+class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
+
     """预检与默认值保存都走本实验的无硬件预检，避免只校验字段不含映射与限值。"""
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
-        return []
-
-    def save_defaults(self, values):
-        params = self._resolved(values)
-        preflight(params, self.root)
-        params.save_yaml(self.defaults_path)
-
 
 MODULE = "lab_workflows.experiment_modules.mx_standard_rf_phase_sensitivity"
 ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxStandardRfPhaseSensitivityParams,

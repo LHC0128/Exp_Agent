@@ -19,3 +19,26 @@ def workflow_preflight(adapter):
         return errors
 
     return preflight
+
+
+class WorkflowPreflightMixin:
+    """适配器预检复用工作流模块同一份无硬件业务校验，异常按原契约转成错误列表。"""
+
+    _workflow_preflight = None
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
+
+    def preflight(self, values):
+        try:
+            self._workflow_preflight(self._resolved(values), self.root)
+        except self.preflight_errors as exc:
+            return [str(exc)]
+        return []
+
+
+class WorkflowDefaultsMixin(WorkflowPreflightMixin):
+    """默认值保存也先过工作流预检，避免绕过业务边界。"""
+
+    def save_defaults(self, values):
+        params = self._resolved(values)
+        self._workflow_preflight(params, self.root)
+        params.save_yaml(self.defaults_path)

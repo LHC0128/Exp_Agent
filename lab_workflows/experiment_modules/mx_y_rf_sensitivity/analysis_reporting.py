@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ...experiments import analysis_steps_helpers
+
 import json
 from pathlib import Path
 from typing import Any
@@ -14,16 +16,7 @@ from .analysis_figures_response import _plot_measured_amplitude_response
 from .models import MxYRFParams
 
 
-def _builtin(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {str(key): _builtin(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_builtin(item) for item in value]
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, np.generic):
-        return value.item()
-    return value
+_builtin = analysis_steps_helpers.builtin_value
 
 
 def _load_params(

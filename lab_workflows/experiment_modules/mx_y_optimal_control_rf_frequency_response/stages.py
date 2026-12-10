@@ -1,6 +1,6 @@
 """本实验真实模块、依赖、参数归属和质量门槛。"""
 from dataclasses import asdict
-from lab_workflows.workflow_stages import DependencyRules, Stage, initial_states
+from lab_workflows.workflow_stages import Stage, initial_states, bind_rules, stages_definition
 
 
 FINISH_ID = "A12"
@@ -43,17 +43,9 @@ ANALYSIS = (
 )
 
 
-_rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages = _rules.invalidated_stages
-invalidate = _rules.invalidate
-parameter_impacts = _rules.parameter_impacts
-validate_selection = _rules.validate_selection
+invalidated_stages, invalidate, parameter_impacts, validate_selection = bind_rules(FINISH_ID, check_finish=False)
 
 
 def definition():
-    def public(stage):
-        return asdict(stage) | {"display_parameters": list(stage.parameters if stage.display_parameters is None else stage.display_parameters)}
-    return dict(run_step_id="A04", finish_step_id=FINISH_ID,
-        acquisition=[public(stage) for stage in ACQUISITION], analysis=[public(stage) for stage in ANALYSIS],
-        parameter_impacts={"acquisition": parameter_impacts(ACQUISITION), "analysis": parameter_impacts(ANALYSIS)},
+    return stages_definition(ACQUISITION, ANALYSIS, run_step_id="A04", finish_id=FINISH_ID,
         diagram_url="/api/experiments/mx-y-optimal-control-rf-frequency-response/workflow/diagram")

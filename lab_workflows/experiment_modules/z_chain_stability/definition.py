@@ -2,6 +2,7 @@
 from ...common import WorkflowCancelled, emit
 from ...experiments.contracts import ExperimentDefinition, RunHistory
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
 from .models import ZChainStabilityParams
 from .preparation import preflight
@@ -17,18 +18,9 @@ DESCRIPTION = (
 )
 
 
-class ZChainStabilityAdapter(TypedWorkflowAdapter):
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
-
-    def save_defaults(self, values):
-        params = self._resolved(values)
-        preflight(params, self.root)
-        params.save_yaml(self.defaults_path)
+class ZChainStabilityAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
 
     def analyze(self, run_dir, progress=None, *, cancellation=None):
         if cancellation and cancellation.cancelled:

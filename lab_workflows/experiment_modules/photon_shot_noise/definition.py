@@ -1,6 +1,7 @@
 """光子散粒噪声的正式强类型定义；导入、schema 和预检均不连接硬件。"""
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowPreflightMixin
 from ...acquisition_policy import migrate_system_settle
 from ...common import emit, WorkflowCancelled
 from .models import PhotonShotNoiseParams
@@ -18,7 +19,10 @@ DESCRIPTION = (
 )
 
 
-class PhotonShotNoiseAdapter(TypedWorkflowAdapter):
+class PhotonShotNoiseAdapter(WorkflowPreflightMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
+
     def _resolved(self, values):
         migrated = migrate_system_settle(values, self.params_type.system_settle_legacy_defaults)
         return self.params_type.from_external(self.defaults().to_external() | migrated)
@@ -31,14 +35,6 @@ class PhotonShotNoiseAdapter(TypedWorkflowAdapter):
         self._execute(self.analysis_module, run_dir=run_dir, progress=progress, cancellation=cancellation)
         results = run_dir / "results"
         return {"run_dir": str(run_dir), "artifacts": [str(p) for p in results.iterdir() if p.is_file()]}
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
-
 
 ADAPTER = PhotonShotNoiseAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, PhotonShotNoiseParams,
     "lab_workflows.experiment_modules.photon_shot_noise.workflow",

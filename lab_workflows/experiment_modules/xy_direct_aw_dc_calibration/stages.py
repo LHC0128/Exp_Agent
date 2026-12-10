@@ -1,6 +1,6 @@
 """本实验唯一执行清单；展示归属独立于后端失效范围。"""
 from dataclasses import asdict
-from lab_workflows.workflow_stages import DependencyRules, Stage, finish_last_validator, initial_states, stages_definition
+from lab_workflows.workflow_stages import Stage, initial_states, stages_definition, bind_rules
 RUN_STEP_ID, FINISH_ID = "A06", "A07"
 ACQUISITION = (
     Stage("A01", '参数、映射、波形与输出安全预检', '准备', (), (), display_parameters=(), quality_gates=('不连接仪器；参数、通道、波形和安全限值有效',)),
@@ -16,9 +16,7 @@ ANALYSIS = (
     Stage("B02", '逐电压响应拟合、杂散排除与正负支路标定', "独立分析", ("B01",), quality_gates=("科学质量单独记录；失败模型保留诊断，不伪造合格结果",)),
 )
 
-_rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages, invalidate = _rules.invalidated_stages, _rules.invalidate
-parameter_impacts, validate_selection = _rules.parameter_impacts, finish_last_validator(_rules, FINISH_ID)
+invalidated_stages, invalidate, parameter_impacts, validate_selection = bind_rules(FINISH_ID)
 
 def definition():
     return stages_definition(ACQUISITION, ANALYSIS, run_step_id=RUN_STEP_ID, finish_id=FINISH_ID,

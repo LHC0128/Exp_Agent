@@ -19,17 +19,18 @@ WINDOW_PSD_FRAMES = 300
 WINDOW_PSD_POINTS = 2048
 
 
-class AnalysisQualityError(ValueError):
-    """输入或拟合不满足分析条件；诊断仍保存。"""
+from ...experiments.analysis_steps_helpers import AnalysisQualityError  # noqa: E402
+from ...experiments import analysis_steps_helpers
+
+AnalysisQualityError = analysis_steps_helpers.AnalysisQualityError
 
 
 def output_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if path != root and root not in path.parents:
-        raise ValueError("输入或产物路径越出运行目录")
-    return path
+    return analysis_steps_helpers.output_path(run_dir, name)
 
+
+def load_config(run_dir):
+    return analysis_steps_helpers.load_config(run_dir, run_format)
 
 def load_config(run_dir):
     config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))

@@ -3,26 +3,23 @@
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.requirements import NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowPreflightMixin
 from .models import NoiseSpectrumXYKnownNoiseParams
 from .calibration_source import source_choices
 from .preparation import preflight
 import json
 
 
-class KnownNoiseAdapter(TypedWorkflowAdapter):
+class KnownNoiseAdapter(WorkflowPreflightMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
+
     def schema(self):
         schema = super().schema()
         for field in schema["fields"]:
             if field["name"] == "ANALYSIS_DISPERSION_SOURCE_RUN":
                 field["options"] = [dict(value="", label="待选择标定曲线"), *source_choices(self.root)]
         return schema
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
 
     def analyze(self, run_dir, progress, *, cancellation=None):
         result = super().analyze(run_dir, progress, cancellation=cancellation)

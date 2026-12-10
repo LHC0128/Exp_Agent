@@ -9,26 +9,17 @@ import yaml
 from ...experiment_runtime import check_cancelled
 from . import run_format, fitting
 from .stages import ANALYSIS_KEYS
+from ...experiments import analysis_steps_helpers
 
-
-class AnalysisQualityError(ValueError):
-    """拟合质量不足；诊断仍保存，后继不得伪装完成。"""
+AnalysisQualityError = analysis_steps_helpers.AnalysisQualityError
 
 
 def output_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if path != root and root not in path.parents:
-        raise ValueError("输入或产物路径越出运行目录")
-    return path
+    return analysis_steps_helpers.output_path(run_dir, name)
 
 
 def load_config(run_dir):
-    config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))
-    if reason := run_format.analysis_block_reason(config):
-        raise ValueError(reason)
-    return config, run_format.parameters(config)
-
+    return analysis_steps_helpers.load_config(run_dir, run_format)
 
 def resolve_options(base, options):
     if unknown := options.keys() - set(ANALYSIS_KEYS):

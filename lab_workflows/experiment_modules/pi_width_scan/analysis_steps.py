@@ -25,7 +25,10 @@ import numpy as np
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common.analysis import decompose, harmonic_matrix
 from . import run_format
+from ...experiments import analysis_steps_helpers
 from .stages import ANALYSIS_KEYS
+
+AnalysisQualityError = analysis_steps_helpers.AnalysisQualityError
 
 # 单点离开拟合曲线超过 3 倍标准误即不保留；残差 RMS 超过 3 倍中位标准误即判拟合质量差。
 KEEP_SIGMA = 3.0
@@ -39,24 +42,12 @@ PEAK_HALF_WINDOW = 3
 HARMONIC_KEYS = ("c0", "c_plus1", "c_minus1")
 
 
-class AnalysisQualityError(ValueError):
-    """输入或拟合不满足分析条件；诊断仍保存。"""
-
-
 def output_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if path != root and root not in path.parents:
-        raise ValueError("输入或产物路径越出运行目录")
-    return path
+    return analysis_steps_helpers.output_path(run_dir, name)
 
 
 def load_config(run_dir):
-    config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))
-    if reason := run_format.analysis_block_reason(config):
-        raise ValueError(reason)
-    return config, run_format.parameters(config)
-
+    return analysis_steps_helpers.load_config(run_dir, run_format)
 
 def resolve_options(base, options):
     """本实验没有独立分析覆盖值；出现未知键时明确拒绝。"""

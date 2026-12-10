@@ -1,6 +1,7 @@
 """多控制 Scale RF 响应与灵敏度的正式注册。"""
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowPreflightMixin
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
 from ..rf_sensitivity_direct_aw.definition import analyze_runner
 from .models import RFControlScaleParams
@@ -8,7 +9,10 @@ from .preparation import preflight
 from . import run_format
 
 
-class ScaleAdapter(TypedWorkflowAdapter):
+class ScaleAdapter(WorkflowPreflightMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError, PermissionError)
+
     def _resolved(self, values):
         if "CONTROL_SCALES" in values:
             migrated = RFControlScaleParams.migrate_external(values, 1)
@@ -18,14 +22,6 @@ class ScaleAdapter(TypedWorkflowAdapter):
 
     def derive(self, values):
         return RFControlScaleParams.derive_external(values)
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
-            return [str(exc)]
-
 
 ADAPTER = ScaleAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, RFControlScaleParams,
     "lab_workflows.experiment_modules.rf_control_scale_sensitivity.workflow",

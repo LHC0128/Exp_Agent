@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from .models import CoilDriveCharacterizationParams
+from ...experiments import run_format_helpers
 
 EXPERIMENT_ID = "coil-drive-characterization"
 DATA_TYPE = "coil_drive_characterization"
@@ -20,10 +21,7 @@ FRAME_KINDS = ("zero_off", "zero_on", "gain_check", "sine", "pulse")
 
 
 def read_config(path):
-    try:
-        return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return None
+    return run_format_helpers.read_config(path)
 
 
 def parameters(config) -> CoilDriveCharacterizationParams:
@@ -35,25 +33,13 @@ def recorded_parameters(config):
 
 
 def format_block_reason(config):
-    if not isinstance(config, dict):
-        return "运行配置必须为映射"
-    if config.get("experiment_id") != EXPERIMENT_ID or config.get("data_type") != DATA_TYPE:
-        return "运行目录属于其他实验"
-    if config.get("raw_format_version") != RAW_FORMAT_VERSION:
-        return "不支持该原始数据格式版本"
-    try:
-        parameters(config)
-    except (KeyError, TypeError, ValueError) as exc:
-        return f"历史参数快照无效：{exc}"
-    return ""
+    return run_format_helpers.format_block_reason(config, experiment_id=EXPERIMENT_ID,
+        data_type=DATA_TYPE, raw_format_version=RAW_FORMAT_VERSION, parameters=parameters)
 
 
 def analysis_block_reason(config):
-    if reason := format_block_reason(config):
-        return reason
-    if config.get("completion_status") == "running":
-        return "测量模块仍在写入，请等待当前模块完成"
-    return ""
+    return run_format_helpers.analysis_block_reason(config, experiment_id=EXPERIMENT_ID,
+        data_type=DATA_TYPE, raw_format_version=RAW_FORMAT_VERSION, parameters=parameters)
 
 
 def initial_metadata(p: CoilDriveCharacterizationParams):

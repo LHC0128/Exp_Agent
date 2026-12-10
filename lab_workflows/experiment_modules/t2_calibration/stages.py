@@ -1,6 +1,6 @@
 """T2 唯一模块清单；编辑归属与失效范围来自真实业务步骤。"""
 from dataclasses import asdict
-from lab_workflows.workflow_stages import DependencyRules, Stage, finish_last_validator, initial_states, stages_definition
+from lab_workflows.workflow_stages import Stage, initial_states, stages_definition, bind_rules
 
 RUN_STEP_ID, FINISH_ID = "A06", "A07"
 ACQUISITION = (
@@ -28,9 +28,7 @@ ANALYSIS = (
 )
 
 
-_rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages, invalidate = _rules.invalidated_stages, _rules.invalidate
-parameter_impacts, validate_selection = _rules.parameter_impacts, finish_last_validator(_rules, FINISH_ID)
+invalidated_stages, invalidate, parameter_impacts, validate_selection = bind_rules(FINISH_ID)
 
 
 def definition():

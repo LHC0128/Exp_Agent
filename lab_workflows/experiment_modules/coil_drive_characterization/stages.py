@@ -1,7 +1,7 @@
 """线圈驱动特性的唯一执行、编辑归属和失效清单。"""
 from dataclasses import asdict
 
-from lab_workflows.workflow_stages import DependencyRules, Stage
+from lab_workflows.workflow_stages import Stage, bind_rules, stages_definition
 
 from .run_format import EXPERIMENT_ID
 
@@ -45,18 +45,9 @@ ANALYSIS = (
           quality_gates=("面积偏差 ≤ AREA_TOLERANCE 且峰值达到平台 1−AREA_TOLERANCE 的最短实测脉宽；不外推",)),
 )
 
-_rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages = _rules.invalidated_stages
-invalidate = _rules.invalidate
-parameter_impacts = _rules.parameter_impacts
-validate_selection = _rules.validate_selection
+invalidated_stages, invalidate, parameter_impacts, validate_selection = bind_rules(FINISH_ID, check_finish=False)
 
 
 def definition():
-    def public(stage):
-        shown = stage.parameters if stage.display_parameters is None else stage.display_parameters
-        return asdict(stage) | {"display_parameters": list(shown)}
-    return dict(run_step_id=RUN_ID, finish_step_id=FINISH_ID,
-                acquisition=[public(s) for s in ACQUISITION], analysis=[public(s) for s in ANALYSIS],
-                parameter_impacts=dict(acquisition=parameter_impacts(ACQUISITION), analysis=parameter_impacts(ANALYSIS)),
-                diagram_url=f"/api/experiments/{EXPERIMENT_ID}/workflow/diagram")
+    return stages_definition(ACQUISITION, ANALYSIS, run_step_id=RUN_ID, finish_id=FINISH_ID,
+        diagram_url=f"/api/experiments/{EXPERIMENT_ID}/workflow/diagram")

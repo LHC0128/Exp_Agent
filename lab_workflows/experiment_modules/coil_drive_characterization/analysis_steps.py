@@ -13,28 +13,19 @@ import numpy as np
 from ...experiment_runtime import check_cancelled
 from . import processing, run_format
 from .stages import ANALYSIS_KEYS
+from ...experiments import analysis_steps_helpers
+
+AnalysisQualityError = analysis_steps_helpers.AnalysisQualityError
 
 FRAME_NAME = re.compile(r"(zero_off|zero_on)_\d{2}\.npz|gain_check\.npz|(sine|pulse)_\d{2}\.npz")
 
 
-class AnalysisQualityError(ValueError):
-    """输入或拟合不满足分析条件；诊断仍保存。"""
-
-
 def output_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if path != root and root not in path.parents:
-        raise ValueError("输入或产物路径越出运行目录")
-    return path
+    return analysis_steps_helpers.output_path(run_dir, name)
 
 
 def load_config(run_dir):
-    config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))
-    if reason := run_format.analysis_block_reason(config):
-        raise ValueError(reason)
-    return config, run_format.parameters(config)
-
+    return analysis_steps_helpers.load_config(run_dir, run_format)
 
 def resolve_options(base, options):
     if unknown := options.keys() - set(ANALYSIS_KEYS):

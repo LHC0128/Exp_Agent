@@ -1,7 +1,7 @@
 """新实验唯一的执行清单、分析产物、参数展示和失效规则。"""
 from dataclasses import asdict
 
-from ...workflow_stages import DependencyRules, Stage
+from ...workflow_stages import Stage, bind_rules, stages_definition
 from . import run_format
 from .models import RfPhaseSensitivityParams
 
@@ -57,18 +57,9 @@ ANALYSIS = (
                          "合并为一张双纵轴图（左轴相位灵敏度、右轴 |H|/H₀），另出一张相位灵敏度单面板图，两图 x 轴均为 log 1–1000 Hz；"
                          "频响实测最高频点以外用 √Lorentzian 外推虚线并标 model extrapolation；参考检查仅作告警与标注，不扣留出图。",)),
 )
-_rules = DependencyRules(finish_id=FINISH_ID)
-invalidated_stages = _rules.invalidated_stages
-invalidate = _rules.invalidate
-parameter_impacts = _rules.parameter_impacts
-validate_selection = _rules.validate_selection
+invalidated_stages, invalidate, parameter_impacts, validate_selection = bind_rules(FINISH_ID, check_finish=False)
 
 
 def definition():
-    def public(stage):
-        shown = stage.parameters if stage.display_parameters is None else stage.display_parameters
-        return asdict(stage) | {"display_parameters": list(shown)}
-    return dict(run_step_id=RUN_ID, finish_step_id=FINISH_ID,
-                acquisition=[public(s) for s in ACQUISITION], analysis=[public(s) for s in ANALYSIS],
-                parameter_impacts=dict(acquisition=parameter_impacts(ACQUISITION), analysis=parameter_impacts(ANALYSIS)),
-                diagram_url=f"/api/experiments/{run_format.EXPERIMENT_ID}/workflow/diagram")
+    return stages_definition(ACQUISITION, ANALYSIS, run_step_id=RUN_ID, finish_id=FINISH_ID,
+        diagram_url=f"/api/experiments/{run_format.EXPERIMENT_ID}/workflow/diagram")

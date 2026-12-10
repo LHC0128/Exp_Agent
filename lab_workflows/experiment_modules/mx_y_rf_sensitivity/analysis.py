@@ -1,68 +1,62 @@
-"""Mx Y RF 完整/分步分析共用编排；历史采集参数保持只读。"""
-from copy import deepcopy
-from dataclasses import fields
-from datetime import datetime
-from pathlib import Path
+"""Mx Y RF 完整/分步分析共用编排；历史采集参数保持只读。
+
+指纹、参数覆盖与阶段循环复用共享骨架；本模块保留阶段动作与既有变体入口。
+"""
 import hashlib
+from dataclasses import fields
+from pathlib import Path
 import json
-import math
 import os
-import yaml
-from ...steps.run_directory import write_run_config
-from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
-from lab_workflows.workflow_state import read_state, write_state
+from ...experiments.fingerprint_analysis import FingerprintAnalysisWorkflow
 from . import analysis_steps, run_format
 from .models import MxYRFParams
 from .stages import ANALYSIS, ANALYSIS_KEYS, invalidate, invalidated_stages, validate_selection
-from lab_workflows.workflow_stages import initial_states
 from .analysis_plotting import (_builtin, _load_params, _plot_full_analysis,
     _plot_measured_amplitude_response, analyze_core, analyze as _legacy_analyze)
 
 ANALYSIS_VERSION = "mx-y-r-v2-sqrt-amplitude"
 
 
-class AnalysisWorkflow:
+class AnalysisWorkflow(FingerprintAnalysisWorkflow):
     stages = ANALYSIS
+    analysis_keys = ANALYSIS_KEYS
+    analysis_version = ANALYSIS_VERSION
+    final_id = "B03"
+    override_invalidate_id = "B02"
+    ensure_results_dir = False
+    steps = analysis_steps
+    _invalidate = staticmethod(invalidate)
+    _invalidated = staticmethod(invalidated_stages)
+    _validate_selection = staticmethod(validate_selection)
 
-    def __init__(self, run_dir, analysis_parameters=None):
-        self.run_dir = Path(run_dir).resolve()
-        self.results = self.run_dir / "results"
-        self.state_path = self.run_dir / "analysis_state.json"
-        self.config_path = self.run_dir / "experiment_config.yaml"
-        self.base_params, self.config = _load_params(self.run_dir)
-        if reason := run_format.analysis_block_reason(self.config):
-            raise ValueError(reason)
-        previous = read_state(self.state_path) or {}
-        self.options = {key: self.base_params.to_external()[key] for key in ANALYSIS_KEYS}
-        self.options.update({key: value for key, value in previous.get("options", {}).items() if key in ANALYSIS_KEYS})
-        self.states = deepcopy(previous.get("steps") or initial_states(self.stages))
-        self.revision = previous.get("revision", 0)
-        self.summary = deepcopy(previous.get("summary", {}))
-        config = {key: value for key, value in self.config.items() if key not in ("analysis_status", "analysis_error")}
-        self.fingerprint = dict(config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True,
-            ensure_ascii=False).encode()).hexdigest(), analysis_version=ANALYSIS_VERSION,
-            raw_files={path.name: self._file_signature(path) for path in sorted((self.run_dir / "raw").glob("*")) if path.is_file()})
-        if previous and previous.get("fingerprint") != self.fingerprint:
-            invalidate(self.stages, self.states, "B01")
-            self.revision += 1
-        for stage in self.stages:
-            record = self.states[stage.id]
-            if record["status"] == "running" or (record["status"] == "completed" and any(
-                    self._file_signature(self.results / name) != signature for name, signature in record.get("files", {}).items())):
-                invalidate(self.stages, self.states, stage.id)
-                self.revision += 1
-                break
-        if analysis_parameters:
-            if unknown := analysis_parameters.keys() - set(ANALYSIS_KEYS):
-                raise ValueError("不支持的分析覆盖参数：" + "、".join(sorted(unknown)))
-            if any(self.options[key] != value for key, value in analysis_parameters.items()):
-                invalidate(self.stages, self.states, "B02")
-                self.options.update(analysis_parameters)
-        self.params = MxYRFParams.from_external(self.base_params.to_external() | self.options)
-        if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-                for value in self.options.values()):
-            raise ValueError("分析覆盖参数必须为有限数值")
+    def _load_params(self):
+        return _load_params(self.run_dir)
+
+    def _block_reason(self):
+        return run_format.analysis_block_reason(self.config)
+
+    def _make_params(self):
+        return MxYRFParams.from_external(self.base_params.to_external() | self.options)
+
+    def _file_signature(self, path):
+        if not path.is_file():
+            return None
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        return [path.stat().st_size, digest.hexdigest()]
+
+    def _input_fingerprint(self):
+        config = {key: value for key, value in self.config.items()
+                  if key not in ("analysis_status", "analysis_error")}
+        return dict(config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True,
+            ensure_ascii=False).encode()).hexdigest(), analysis_version=self.analysis_version,
+            raw_files={path.name: self._file_signature(path)
+                for path in sorted((self.run_dir / "raw").glob("*")) if path.is_file()})
+
+    def _validate_options(self):
         # 离线分析仅复用模型的分析字段范围，不对历史采集重新执行当前硬件预检。
         for item in fields(self.params):
             key = item.metadata.get("external_name", item.name)
@@ -75,72 +69,19 @@ class AnalysisWorkflow:
             if maximum is not None and value > maximum:
                 raise ValueError(f"{key} 高于模型上限 {maximum}")
 
-    @staticmethod
-    def _file_signature(path):
-        if not path.is_file():
-            return None
-        return [path.stat().st_size, path.stat().st_mtime_ns]
+    def _classify(self, exc):
+        from ...common import WorkflowCancelled
+        cancelled = isinstance(exc, (WorkflowCancelled, KeyboardInterrupt))
+        return "cancelled" if cancelled else (
+            "quality_failed" if isinstance(exc, analysis_steps.AnalysisQualityError) else "failed")
 
-    def snapshot(self):
-        return dict(run_id=self.run_dir.name, revision=self.revision, options=dict(self.options),
-            steps=deepcopy(self.states), fingerprint=self.fingerprint, summary=deepcopy(self.summary))
-
-    def persist(self):
-        write_state(self.state_path, analysis_steps.plain(self.snapshot()))
-        # 只更新分析状态，不把历史目录的分析覆盖值写入采集快照。
-        config = yaml.safe_load(self.config_path.read_text(encoding="utf-8"))
-        config.update(analysis_status=self.summary.get("status", "not_started"), analysis_error=self.summary.get("error"))
-        write_run_config(self.config_path, config)
-        report_runtime_progress("analysis", "离线分析状态已保存", data={"analysis_workflow": analysis_steps.plain(self.snapshot())})
-
-    def _archive_from(self, item):
-        names = {name for stage in invalidated_stages(self.stages, item) for name in stage.artifacts}
-        files = [self.results / name for name in names if (self.results / name).is_file()]
-        if files:
-            backup = self.results / ("before_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
-            backup.mkdir()
-            for path in files:
-                path.replace(backup / path.name)
-
-    def execute(self, selected, expected_revision=None):
-        if expected_revision is not None and expected_revision != self.revision:
-            raise ValueError("分析修订已改变，请刷新后重试")
-        selected = validate_selection(self.stages, self.states, selected)
-        self.revision += 1
-        for item in selected:
-            check_cancelled()
-            invalidate(self.stages, self.states, item)
-            self._archive_from(item)
-            self.states[item] = {"status": "running", "error": ""}
-            self.summary = {"status": "running", "options": dict(self.options)}
-            self.persist()
-            failure = None
-            try:
-                if item == "B01":
-                    analysis_steps.load_inputs(self.run_dir, self.config, self.params)
-                elif item == "B02":
-                    self.summary.update(analysis_steps.evaluate(self.run_dir, self.params))
-                elif item == "B03":
-                    self.summary.update(analysis_steps.plain(analysis_steps.report(self.run_dir, self.params, self.config)))
-                stage = next(stage for stage in self.stages if stage.id == item)
-                files = [name for name in stage.artifacts if (self.results / name).is_file()]
-                self.states[item] = {"status": "completed", "error": "", "artifacts": files,
-                    "files": {name: self._file_signature(self.results / name) for name in files}}
-                self.summary["status"] = "completed" if item == "B03" else "partial"
-            except BaseException as exc:
-                failure = exc
-                status = "cancelled" if isinstance(exc, (WorkflowCancelled, KeyboardInterrupt)) else (
-                    "quality_failed" if isinstance(exc, analysis_steps.AnalysisQualityError) else "failed")
-                self.states[item] = {"status": status, "error": str(exc)}
-                self.summary.update(status=status, error=str(exc))
-                raise
-            finally:
-                try:
-                    self.persist()
-                except Exception:
-                    if failure is None:
-                        raise
-        return self.summary
+    def _run_stage(self, item):
+        if item == "B01":
+            analysis_steps.load_inputs(self.run_dir, self.config, self.params)
+        elif item == "B02":
+            self.summary.update(analysis_steps.evaluate(self.run_dir, self.params))
+        elif item == "B03":
+            self.summary.update(analysis_steps.plain(analysis_steps.report(self.run_dir, self.params, self.config)))
 
 
 def analyze(run_dir: Path, *, params_type=MxYRFParams,

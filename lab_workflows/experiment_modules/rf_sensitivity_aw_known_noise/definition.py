@@ -2,20 +2,16 @@
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowPreflightMixin
 from ..rf_sensitivity_direct_aw.definition import analyze_runner
 from .models import RFSensitivityKnownNoiseParams
 from .preparation import preflight
 from . import run_format
 
 
-class KnownNoiseAdapter(TypedWorkflowAdapter):
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
-
+class KnownNoiseAdapter(WorkflowPreflightMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
 
 ADAPTER = KnownNoiseAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, RFSensitivityKnownNoiseParams,
     "lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise.workflow",

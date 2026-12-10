@@ -1,5 +1,7 @@
 """原投影噪声 Welch 与自由洛伦兹算法；加载和输出接线独立于硬件。"""
 from __future__ import annotations
+
+from ...experiments import analysis_steps_helpers
 import csv
 import hashlib
 import json
@@ -167,16 +169,7 @@ def load_inputs(run_dir, params=None):
                 raw_format_version=config.get("raw_format_version"), parameter_schema_version=config.get("schema_version"))
 
 
-def _builtin(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {str(key): _builtin(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_builtin(item) for item in value]
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, np.generic):
-        return value.item()
-    return value
+_builtin = analysis_steps_helpers.builtin_value
 
 
 def lorentzian_psd(

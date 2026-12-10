@@ -24,6 +24,9 @@ from ...experiment_runtime import check_cancelled
 from ..z_chain_common import phase_plot, signal_fit
 from ..z_chain_common.analysis import decompose
 from . import run_format
+from ...experiments import analysis_steps_helpers
+
+AnalysisQualityError = analysis_steps_helpers.AnalysisQualityError
 
 # 拟合残差 rms_v 不超过对齐后 Y(φ) 波形峰峰值的这个比例即判 good；超过即 poor。
 FIT_QUALITY_RMS_FRACTION = 0.05
@@ -44,12 +47,11 @@ class _MissingData(ValueError):
 
 
 def output_path(run_dir, name):
-    root = Path(run_dir).resolve()
-    path = (root / name).resolve()
-    if path != root and root not in path.parents:
-        raise ValueError("输入或产物路径越出运行目录")
-    return path
+    return analysis_steps_helpers.output_path(run_dir, name)
 
+
+def load_config(run_dir):
+    return analysis_steps_helpers.load_config(run_dir, run_format)
 
 def load_config(run_dir):
     config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))

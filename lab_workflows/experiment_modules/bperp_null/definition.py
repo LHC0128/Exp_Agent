@@ -1,6 +1,7 @@
 """横向静态场补平实验的正式强类型定义；schema 和预检均无硬件副作用。"""
 from ...experiments.contracts import ExperimentDefinition, RunHistory
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
 from .models import BperpNullParams
 from .preparation import preflight
@@ -26,18 +27,9 @@ DESCRIPTION = (
 )
 
 
-class BperpNullAdapter(TypedWorkflowAdapter):
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
-            return [str(exc)]
-
-    def save_defaults(self, values):
-        params = self._resolved(values)
-        preflight(params, self.root)
-        params.save_yaml(self.defaults_path)
+class BperpNullAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError, PermissionError)
 
     def analyze(self, run_dir, progress=None, *, cancellation=None):
         from ...common import WorkflowCancelled, emit

@@ -1,6 +1,7 @@
 """BB Pump 占空比扫描的正式强类型定义；schema 和预检均无硬件副作用。"""
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowDefaultsMixin
 from ...acquisition_policy import migrate_system_settle
 from ...common import emit, WorkflowCancelled
 from .models import BBDutyScanBurstParams
@@ -18,22 +19,13 @@ DESCRIPTION = (
 )
 
 
-class BBDutyAdapter(TypedWorkflowAdapter):
+class BBDutyAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError, PermissionError)
+
     def _resolved(self, values):
         migrated = migrate_system_settle(values, self.params_type.system_settle_legacy_defaults, self.params_type.removed_temperature_keys)
         return self.params_type.from_external(self.defaults().to_external() | migrated)
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
-            return [str(exc)]
-
-    def save_defaults(self, values):
-        params = self._resolved(values)
-        preflight(params, self.root)
-        params.save_yaml(self.defaults_path)
 
     def analyze(self, run_dir, progress=None, *, cancellation=None):
         if cancellation and cancellation.cancelled:

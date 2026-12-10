@@ -34,16 +34,31 @@ def stages_definition(acquisition, analysis, *, run_step_id, finish_id, diagram_
         diagram_url=diagram_url)
 
 
-def finish_last_validator(rules, finish_id):
+def finish_last_validator(rules, finish_id, *, finish_error=None):
     """返回先校验结束节点位置、再交给依赖规则的 validate_selection。
 
     结束节点位置判定必须先于选择有效性，保持各实验清单模块原有报错顺序。
     """
+    error = rules.finish_error if finish_error is None else finish_error
+
     def validate_selection(stages, states, selected):
         if finish_id in selected and selected[-1] != finish_id:
-            raise ValueError("安全结束必须最后执行")
+            raise ValueError(error)
         return rules.validate_selection(stages, states, selected)
     return validate_selection
+
+
+def bind_rules(finish_id, *, finish_error=None, check_finish=True):
+    """返回实验清单模块统一导出的失效与校验入口，避免各模块重抄依赖规则。
+
+    返回顺序固定为 (invalidated_stages, invalidate, parameter_impacts, validate_selection)。
+    check_finish=True 先判定结束节点位置、再校验选择有效性（已有显式包装的行为）；
+    check_finish=False 沿用依赖规则自身顺序，先检查未知或重复编号。
+    """
+    rules = DependencyRules(finish_id=finish_id, **({} if finish_error is None else {"finish_error": finish_error}))
+    validate = (finish_last_validator(rules, finish_id, finish_error=finish_error)
+                if check_finish else rules.validate_selection)
+    return rules.invalidated_stages, rules.invalidate, rules.parameter_impacts, validate
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 """静磁场采集与离线分析的唯一阶段清单。"""
 
 from dataclasses import asdict
-from lab_workflows.workflow_stages import Stage, initial_states
+from lab_workflows.workflow_stages import Stage, initial_states, bind_rules, stages_definition
 
 from .run_format import CHART_SUFFIX
 
@@ -63,28 +63,7 @@ ANALYSIS = (
 )
 
 
-def invalidated_stages(stages, stage_id):
-    affected = {stage_id}
-    for stage in stages:
-        if affected.intersection(stage.dependencies):
-            affected.add(stage.id)
-    return tuple(stage for stage in stages if stage.id in affected and stage.id != FINISH_ID)
-
-
-def invalidate(stages, states, stage_id):
-    for stage in invalidated_stages(stages, stage_id):
-        states[stage.id] = {"status": "pending" if states[stage.id]["status"] == "pending" else "stale", "error": ""}
-
-
-def parameter_impacts(stages):
-    result = {}
-    for stage in stages:
-        for name in stage.parameters:
-            affected = result.setdefault(name, [])
-            for item in invalidated_stages(stages, stage.id):
-                if item.id not in affected:
-                    affected.append(item.id)
-    return result
+invalidated_stages, invalidate, parameter_impacts, _ = bind_rules(FINISH_ID)
 
 
 def validate_selection(stages, states, selected):
@@ -107,11 +86,5 @@ def validate_selection(stages, states, selected):
 
 
 def definition():
-    def public(stage):
-        return asdict(stage) | {"display_parameters": list(
-            stage.parameters if stage.display_parameters is None else stage.display_parameters)}
-    return {"run_step_id": "A12", "finish_step_id": FINISH_ID,
-            "acquisition": [public(stage) for stage in ACQUISITION],
-            "analysis": [public(stage) for stage in ANALYSIS],
-            "parameter_impacts": {"acquisition": parameter_impacts(ACQUISITION), "analysis": parameter_impacts(ANALYSIS)},
-            "diagram_url": f"/api/experiments/{EXPERIMENT_ID}/workflow/diagram"}
+    return stages_definition(ACQUISITION, ANALYSIS, run_step_id="A12", finish_id=FINISH_ID,
+        diagram_url=f"/api/experiments/{EXPERIMENT_ID}/workflow/diagram")

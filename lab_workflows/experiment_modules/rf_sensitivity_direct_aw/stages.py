@@ -1,6 +1,6 @@
 """DirectAW 的唯一流程清单、参数归属和依赖失效规则。"""
 from dataclasses import asdict, replace
-from lab_workflows.workflow_stages import Stage, initial_states
+from lab_workflows.workflow_stages import Stage, initial_states, bind_rules
 from .run_format import CHART_SUFFIX
 
 
@@ -106,25 +106,7 @@ SINGLE_ANALYSIS = ANALYSIS
 ANALYSIS = MULTI_ANALYSIS
 
 
-def invalidated_stages(stages, stage_id):
-    affected = {stage_id}
-    for stage in stages:
-        if affected.intersection(stage.dependencies):
-            affected.add(stage.id)
-    return tuple(stage for stage in stages if stage.id in affected and stage.id != FINISH_ID)
-
-
-def invalidate(stages, states, stage_id):
-    for stage in invalidated_stages(stages, stage_id):
-        states[stage.id] = {"status": "pending" if states[stage.id]["status"] == "pending" else "stale", "error": ""}
-
-
-def parameter_impacts(stages):
-    result = {}
-    for stage in stages:
-        for name in stage.parameters:
-            result.setdefault(name, [item.id for item in invalidated_stages(stages, stage.id)])
-    return result
+invalidated_stages, invalidate, parameter_impacts, _ = bind_rules(FINISH_ID)
 
 
 def validate_selection(stages, states, selected):

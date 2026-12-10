@@ -1,6 +1,7 @@
 """T1 强类型定义、旧参数迁移与无硬件预检接线。"""
 from ...experiments.contracts import ExperimentDefinition
 from ...experiments.typed import TypedWorkflowAdapter
+from ...experiments.preflight import WorkflowDefaultsMixin
 from ...common import emit, WorkflowCancelled
 from .models import T1CalibrationParams
 from .preparation import preflight
@@ -15,22 +16,13 @@ DESCRIPTION = (
 )
 
 
-class T1Adapter(TypedWorkflowAdapter):
+class T1Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
+    _workflow_preflight = staticmethod(preflight)
+    preflight_errors = (OSError, KeyError, TypeError, ValueError)
+
     def _resolved(self, values):
         migrated = T1CalibrationParams.migrate_external(values, 1)
         return self.params_type.from_external(self.defaults().to_external() | migrated)
-
-    def preflight(self, values):
-        try:
-            preflight(self._resolved(values), self.root)
-            return []
-        except (OSError, KeyError, TypeError, ValueError) as exc:
-            return [str(exc)]
-
-    def save_defaults(self, values):
-        params = self._resolved(values)
-        preflight(params, self.root)
-        params.save_yaml(self.defaults_path)
 
     def analyze(self, run_dir, progress=None, *, cancellation=None):
         if cancellation and cancellation.cancelled:
