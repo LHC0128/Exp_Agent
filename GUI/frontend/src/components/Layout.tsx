@@ -134,6 +134,7 @@ export function Layout() {
                 <Route path="/experiments" element={<ExperimentCatalogPage />} />
                 <Route path="/experiments/:experimentId" element={<ExperimentPage />} />
                 <Route path="/experiment" element={<Navigate to="/experiments/static-sensitivity" replace />} />
+                <Route path="/runs" element={<Navigate to="/experiments" replace />} />
                 <Route path="/updates" element={<UpdatesPage />} />
               </Routes>
             </Suspense>

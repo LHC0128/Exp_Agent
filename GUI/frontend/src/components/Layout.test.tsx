@@ -104,6 +104,11 @@ describe("路由按需加载", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("已移除的历史数据地址重定向到实验中心", async () => {
+    renderLayout("/runs");
+    expect(await screen.findByRole("heading", { name: "测试实验中心" })).toBeInTheDocument();
+  });
+
   it("保留旧实验地址的重定向", async () => {
     renderLayout("/experiment");
     expect(await screen.findByRole("heading", { name: "测试实验配置 static-sensitivity" })).toBeInTheDocument();
