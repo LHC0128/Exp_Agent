@@ -2,11 +2,15 @@
 
 from contextvars import ContextVar
 from dataclasses import dataclass
+import hashlib
+import json
+import os
+import re
 from pathlib import Path
 from threading import Lock
-from time import monotonic
 from typing import Any
 from urllib.parse import quote
+from uuid import uuid4
 
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -38,20 +42,24 @@ class WorkflowRunSummary(WorkflowRunItem):
 
 
 _LIST_CONFIGS: ContextVar[dict[tuple[Path, int], dict[str, Any]] | None] = ContextVar("history_list_configs", default=None)
-_HISTORY_CACHE_TTL_SECONDS = 60.0
+# 列表批量读取期间的有效数据目录：避免每个运行目录重算 data_root()（含硬件门控与路径解析）。
+_LIST_BASE: ContextVar[Path | None] = ContextVar("history_list_base", default=None)
 _HistoryFingerprint = tuple[tuple[str, int, int], ...]
+# 落盘索引的结构版本；条目结构或落盘格式变化时递增，旧索引自动失效重建。
+_HISTORY_INDEX_VERSION = 1
+_HISTORY_INDEX_DIRECTORY = Path("tmp") / "history-index"
 
 
 @dataclass
 class _HistoryCacheEntry:
     fingerprint: _HistoryFingerprint
-    saved_at: float
     items: dict[str, tuple[int, int, dict[str, str] | None]]
 
 
 _HISTORY_CACHE: dict[tuple[Path, int], _HistoryCacheEntry] = {}
 _HISTORY_CACHE_GUARD = Lock()
 _HISTORY_LOCKS: dict[Path, Lock] = {}
+_HISTORY_INDEX_FILES: dict[Path, Path] = {}
 HISTORY_REFRESH_HEADER = "X-History-Refresh"
 
 
@@ -59,9 +67,24 @@ def history_refresh_requested(request: Request) -> bool:
     return request.headers.get(HISTORY_REFRESH_HEADER) == "1"
 
 
-def clear_history_cache() -> None:
+def history_list_base() -> Path | None:
+    """批量列表读取期间已解析的数据目录；其他调用返回 None。"""
+    return _LIST_BASE.get()
+
+
+def clear_history_cache(*, remove_index: bool = True) -> None:
+    """清空内存快照；remove_index 为真时连落盘索引一起删除（测试与手工排查用）。"""
     with _HISTORY_CACHE_GUARD:
         _HISTORY_CACHE.clear()
+        index_files = list(_HISTORY_INDEX_FILES.values())
+        _HISTORY_INDEX_FILES.clear()
+    if not remove_index:
+        return
+    for path in index_files:
+        try:
+            path.unlink()
+        except OSError:
+            pass
 
 
 def _history_fingerprint(base: Path) -> _HistoryFingerprint:
@@ -90,8 +113,48 @@ def _cached_history(cache_key):
         return _HISTORY_CACHE.get(cache_key)
 
 
-def _cache_is_fresh(entry: _HistoryCacheEntry, fingerprint: _HistoryFingerprint) -> bool:
-    return entry.fingerprint == fingerprint and monotonic() - entry.saved_at < _HISTORY_CACHE_TTL_SECONDS
+def _history_index_path(root: Path, base: Path) -> Path:
+    digest = hashlib.sha1(os.path.normcase(str(base)).encode("utf-8")).hexdigest()[:16]
+    return root / _HISTORY_INDEX_DIRECTORY / f"{digest}.json"
+
+
+def _read_history_index(path: Path, base: Path) -> dict[str, tuple[int, int, dict[str, str] | None]] | None:
+    """读取上次的运行摘要；版本、路径或结构不符时当作没有索引，按全量重建。"""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if (not isinstance(payload, dict) or payload.get("version") != _HISTORY_INDEX_VERSION
+            or payload.get("base") != str(base) or not isinstance(payload.get("entries"), dict)):
+        return None
+    previous = {}
+    for name, value in payload["entries"].items():
+        if not isinstance(value, list) or len(value) != 3:
+            return None
+        mtime_ns, size, item = value
+        if type(mtime_ns) is not int or type(size) is not int:
+            return None
+        if item is not None and (not isinstance(item, dict)
+                                 or not all(isinstance(item.get(key), str) for key in ("run_id", "timestamp", "run_tag", "completion_status"))):
+            return None
+        previous[name] = (mtime_ns, size, item)
+    return previous
+
+
+def _write_history_index(path: Path, base: Path, items) -> None:
+    """原子写索引；写不成只是少了下次启动的加速，不影响列表正确性。"""
+    payload = dict(version=_HISTORY_INDEX_VERSION, base=str(base),
+                   entries={name: [mtime_ns, size, item] for name, (mtime_ns, size, item) in items.items()})
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
 
 
 def _history_page(items, limit, offset):
@@ -100,13 +163,50 @@ def _history_page(items, limit, offset):
     return dict(runs=[dict(item) for item in valid[offset:offset + limit]], total=len(valid))
 
 
+_TOP_LEVEL_KEY = re.compile(rb"(?m)^([A-Za-z_][A-Za-z0-9_-]*):")
+
+
+def _history_config_text(raw: bytes) -> str | None:
+    """仅保留参数与顶层标量；旧格式、异常标签或非标准布局回退完整解析。"""
+    matches = list(_TOP_LEVEL_KEY.finditer(raw))
+    if not matches or matches[0].start() != 0:
+        return None
+    keys = {match.group(1) for match in matches}
+    if b"raw_format_version" not in keys or b"!!python" in raw or re.search(rb":\s*!", raw):
+        return None
+    selected = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(raw)
+        block = raw[match.start():end]
+        key, _, remainder = block.partition(b":")
+        lines = remainder.split(b"\n", 3)
+        value = lines[0].strip() if lines else b""
+        nested = any(line.strip() for line in lines[1:3])
+        if key == b"parameters" or not nested or value.startswith((b"|", b">")):
+            selected.append(block)
+    return b"".join(selected).decode("utf-8")
+
+
 def read_config(path: Path, *, loader=None) -> dict[str, Any]:
     cached = _LIST_CONFIGS.get()
     key = (path, id(loader))
     if cached is not None and key in cached:
         return cached[key]
     try:
-        config = yaml.load(path.read_text(encoding="utf-8"), Loader=loader or getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+        raw = path.read_bytes()
+        text = None
+        # 列表资格只依赖身份、格式、状态与参数快照；大体积设备/接线/波形快照留到详情读取。
+        if cached is not None and loader is None:
+            text = _history_config_text(raw)
+        yaml_loader = loader or getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        if text is None:
+            config = yaml.load(raw.decode("utf-8"), Loader=yaml_loader)
+        else:
+            try:
+                config = yaml.load(text, Loader=yaml_loader)
+            except yaml.YAMLError:
+                # 标量引用到被跳过快照中的锚点时，完整格式仍然有效。
+                config = yaml.load(raw.decode("utf-8"), Loader=yaml_loader)
     except FileNotFoundError as exc:
         raise HTTPException(404, "运行配置不存在") from exc
     except (OSError, ValueError, yaml.YAMLError) as exc:
@@ -159,29 +259,40 @@ def _reconcile_history_items(service, base: Path, config_reader, previous, finge
 
 
 def list_runs(service, limit: int, offset: int, *, config_reader=read_config, refresh: bool = False):
-    base = (data_root(service.root()) / service.adapter.data_type).resolve()
+    """运行列表：目录指纹是唯一有效性依据，未变化的运行一律复用摘要。
+
+    内存快照与 tmp/history-index 落盘索引都按 (目录名, 配置 mtime, 配置大小) 校验，
+    因此同一份未变化的运行只解析一次；进程重启后从索引直接装配列表，
+    refresh 只跳过内存快照，仍复用落盘索引里未变化的条目。
+    """
+    root = Path(service.root())
+    base = (data_root(root) / service.adapter.data_type).resolve()
     cache_key = (base, id(config_reader))
     fingerprint = _history_fingerprint(base)
     entry = _cached_history(cache_key)
-    if not refresh and entry is not None and _cache_is_fresh(entry, fingerprint):
+    if not refresh and entry is not None and entry.fingerprint == fingerprint:
         return _history_page(entry.items, limit, offset)
 
     # 同一实验的并发未命中只更新一次；新增或变化的目录单独重读，未变化目录复用摘要。
     with _history_lock(base):
         fingerprint = _history_fingerprint(base)
         entry = _cached_history(cache_key)
-        if not refresh and entry is not None and _cache_is_fresh(entry, fingerprint):
+        if not refresh and entry is not None and entry.fingerprint == fingerprint:
             return _history_page(entry.items, limit, offset)
-        if not refresh and entry is not None:
-            if entry.fingerprint == fingerprint:
+        index_path = _history_index_path(root, base)
+        previous = _read_history_index(index_path, base)
+        base_token = _LIST_BASE.set(base)
+        try:
+            if previous is None:
                 items = _load_history_items(service, base, config_reader, fingerprint)
             else:
-                items = _reconcile_history_items(service, base, config_reader, entry.items, fingerprint)
-        else:
-            items = _load_history_items(service, base, config_reader, fingerprint)
-        entry = _HistoryCacheEntry(fingerprint, monotonic(), items)
+                items = _reconcile_history_items(service, base, config_reader, previous, fingerprint)
+        finally:
+            _LIST_BASE.reset(base_token)
         with _HISTORY_CACHE_GUARD:
-            _HISTORY_CACHE[cache_key] = entry
+            _HISTORY_CACHE[cache_key] = _HistoryCacheEntry(fingerprint, items)
+            _HISTORY_INDEX_FILES[base] = index_path
+        _write_history_index(index_path, base, items)
     return _history_page(items, limit, offset)
 
 

@@ -14,7 +14,9 @@ from lab_workflows.workflow_state import read_state
 from lab_workflows.setups import bound_setup
 from .file_responses import artifact_response
 from .schemas import StrictModel
-from .workflow_history import WorkflowRuns, WorkflowRunSummary, history_refresh_requested, list_runs, read_config, run_summary
+from .workflow_history import (
+    WorkflowRuns, WorkflowRunSummary, history_list_base, history_refresh_requested, list_runs, read_config, run_summary,
+)
 from lab_workflows.common import data_root
 
 def conflict(message, code="session_busy"):
@@ -263,7 +265,8 @@ class WorkflowSessionService:
                 sleep(0.1)
 
     def run_directory(self, run_id, *, allow_running=False):
-        base = (data_root(self.root()) / self.adapter.data_type).resolve()
+        # 批量列表读取已解析出数据目录，逐项重算 data_root()（硬件门控 + 路径解析）没有意义。
+        base = history_list_base() or (data_root(self.root()) / self.adapter.data_type).resolve()
         path = (base / run_id).resolve()
         if path.parent != base or not path.is_dir():
             raise HTTPException(404, "运行目录不存在")

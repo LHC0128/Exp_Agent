@@ -137,6 +137,63 @@ def test_history_list_parses_each_config_once(history_client, monkeypatch):
     assert len(parsed) == 3  # 两份有效配置与一份损坏配置各解析一次。
 
 
+def test_history_list_skips_bulky_snapshots_but_summary_still_reads_full_config(history_client, monkeypatch):
+    client, _, base = history_client
+    run = save_run(base, "fast", raw_format_version=1)
+    config_path = run / "experiment_config.yaml"
+    bulky = "unused_snapshot:\n" + "".join(f"  item_{index}: {'x' * 80}\n" for index in range(4000))
+    config_path.write_text(config_path.read_text(encoding="utf-8") + bulky, encoding="utf-8")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    response = client.get("/api/experiments/history-test/runs")
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert len(parsed) == 1 and "unused_snapshot" not in parsed[0]
+    assert client.get(f"/api/experiments/history-test/runs/{run.name}/summary").status_code == 200
+    assert len(parsed) == 3 and "unused_snapshot" in parsed[-1]
+
+
+def test_history_list_keeps_full_read_for_legacy_nested_config(history_client, monkeypatch):
+    client, _, base = history_client
+    run = save_run(base, "legacy", legacy_structure={"nested": [1, 2, 3]})
+    config_path = run / "experiment_config.yaml"
+    config_path.write_text(config_path.read_text(encoding="utf-8") + "\nunused_snapshot:\n  nested: value\n", encoding="utf-8")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    assert len(parsed) == 1 and "unused_snapshot" in parsed[0]
+
+
+def test_history_list_falls_back_when_scalar_references_skipped_anchor(history_client, monkeypatch):
+    client, _, base = history_client
+    run = save_run(base, "anchor", raw_format_version=1)
+    config_path = run / "experiment_config.yaml"
+    config_path.write_text(config_path.read_text(encoding="utf-8") +
+                           "\nunused_snapshot: &anchor\n  nested: value\ncopy: *anchor\n", encoding="utf-8")
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    assert len(parsed) == 2 and "unused_snapshot" in parsed[-1]
+
+
 def test_history_list_reuses_cache_until_directory_fingerprint_changes(history_client, monkeypatch):
     client, _, base = history_client
     first = save_run(base, "first")
@@ -170,7 +227,7 @@ def test_history_list_reuses_cache_until_directory_fingerprint_changes(history_c
     assert len(parsed) == 3
 
 
-def test_history_list_cache_expires_and_force_refresh_bypasses_it(history_client, monkeypatch):
+def test_history_list_reuses_fingerprint_snapshot_without_expiry(history_client, monkeypatch):
     from . import workflow_history
 
     client, _, base = history_client
@@ -185,13 +242,71 @@ def test_history_list_cache_expires_and_force_refresh_bypasses_it(history_client
     monkeypatch.setattr(yaml, "load", counted)
     workflow_history.clear_history_cache()
     client.get("/api/experiments/history-test/runs")
-    client.get("/api/experiments/history-test/runs")
     assert len(parsed) == 1
-    client.get("/api/experiments/history-test/runs", headers={"X-History-Refresh": "1"})
-    assert len(parsed) == 2
-    monkeypatch.setattr(workflow_history, "_HISTORY_CACHE_TTL_SECONDS", 0)
+    # 指纹未变时，普通请求与“刷新记录”都只核对目录指纹，不重读配置。
     client.get("/api/experiments/history-test/runs")
-    assert len(parsed) == 3
+    client.get("/api/experiments/history-test/runs", headers={"X-History-Refresh": "1"})
+    assert len(parsed) == 1
+    workflow_history.clear_history_cache()
+
+
+def test_history_index_serves_list_without_reparsing_after_backend_restart(history_client, monkeypatch):
+    from . import workflow_history
+
+    client, _, base = history_client
+    save_run(base, "first")
+    save_run(base, "second")
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 2
+    original = yaml.load
+    parsed = []
+
+    def counted(stream, Loader):
+        parsed.append(stream)
+        return original(stream, Loader=Loader)
+
+    monkeypatch.setattr(yaml, "load", counted)
+    # 模拟后端重启：内存快照丢失，落盘索引还在；列表应完全由索引装配。
+    workflow_history.clear_history_cache(remove_index=False)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 2
+    assert parsed == []
+    workflow_history.clear_history_cache()
+
+
+def test_history_index_rebuilds_when_file_is_unusable(history_client):
+    from . import workflow_history
+
+    client, _, base = history_client
+    save_run(base, "first")
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    indexes = list((base.parents[1] / "tmp" / "history-index").glob("*.json"))
+    assert len(indexes) == 1
+    indexes[0].write_text("{not json", encoding="utf-8")
+    workflow_history.clear_history_cache(remove_index=False)
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 1
+    # 损坏的索引被重新写回可用结构。
+    assert json.loads(indexes[0].read_text(encoding="utf-8"))["entries"]["first"][2]["run_id"] == "first"
+    workflow_history.clear_history_cache()
+
+
+def test_history_list_resolves_data_root_once(history_client, monkeypatch):
+    from . import workflow_history, workflow_sessions
+
+    client, _, base = history_client
+    save_run(base, "first")
+    save_run(base, "second")
+    original = workflow_history.data_root
+    calls = []
+
+    def counted(root):
+        calls.append(root)
+        return original(root)
+
+    monkeypatch.setattr(workflow_history, "data_root", counted)
+    monkeypatch.setattr(workflow_sessions, "data_root", counted)
+    workflow_history.clear_history_cache()
+    assert client.get("/api/experiments/history-test/runs").json()["total"] == 2
+    # 数据根（含硬件门控与路径解析）只在请求入口解析一次，不随运行目录数量增长。
+    assert len(calls) == 1
     workflow_history.clear_history_cache()
 
 
