@@ -7,6 +7,8 @@ import flow from "./rfKnownNoiseWorkflow.fixture.json";
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false, activeJobs: [] }) }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 const ID = "rf-sensitivity-aw-known-noise";
 const BASE = `/api/experiments/${ID}`;
 const mockApi = vi.mocked(api);
@@ -135,4 +137,36 @@ it("控制版本缺少完整图时不显示损坏的图片", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "history" }));
   await screen.findByRole("columnheader", { name: "控制版本" });
   expect(screen.queryByRole("img", { name: "v9：X/Y/R 响应与 RF 灵敏度" })).toBeNull();
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名父图并保留逐控制图与导出下载", async () => {
+  const existing = mockApi.getMockImplementation()!;
+  mockApi.mockImplementation(async (url, options): Promise<any> => {
+    if (url.endsWith("/summary")) return { ...summary,
+      analysis: { controls: { "常数控制": {} } },
+      artifacts: {
+        "full_analysis.png": "/parent.png", "controls/常数控制/full_analysis.png": "/control.png",
+        "z_phase_response_comparison.png": "/phase.png",
+      },
+      charts: {
+        full_analysis: {
+          chart_id: "full_analysis", title: "RF 灵敏度交互图",
+          option: { series: [{ type: "line", data: [[1, 2]] }] },
+          static_name: "full_analysis.png", has_png: true, has_pdf: true,
+        },
+      } };
+    return existing(url, options);
+  });
+  await show();
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  fireEvent.click(await screen.findByRole("button", { name: "history" }));
+  expect(await screen.findByRole("img", { name: "RF 灵敏度交互图" })).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "X 响应与 RF 灵敏度" })).toBeNull();
+  expect(screen.getByRole("img", { name: "常数控制：X/Y/R 响应与 RF 灵敏度" })).toHaveAttribute("src", "/control.png");
+  expect(screen.getByRole("img", { name: "各控制版本的 Z RF 相位响应" })).toHaveAttribute("src", "/phase.png");
+  expect(screen.getByRole("link", { name: "下载 RF 灵敏度交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/history/charts/full_analysis/export?format=png`);
+  expect(screen.getByRole("link", { name: "下载 RF 灵敏度交互图 PDF" })).toHaveAttribute("href",
+    `${BASE}/runs/history/charts/full_analysis/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

@@ -7,6 +7,8 @@ import workflowFixture from "./rfDirectAWWorkflow.fixture.json";
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false, activeJobs: [] }) }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 
 const ID = "rf-sensitivity-aw";
 const BASE = `/api/experiments/${ID}`;
@@ -806,4 +808,36 @@ it("多控制结果显示逐控制 PSD 计数和未筛选原因", async () => {
   expect(await panel.findByText("PSD 保留／总数")).toBeVisible();
   expect(panel.getByText("4／5")).toBeVisible();
   expect(panel.getByText(/PSD 提示（v8）：不足 5 条记录/)).toBeVisible();
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, artifacts: {
+    "full_analysis.png": "/plot.png?v=1", "response_curve.png": "/curve.png", "z_phase_response_comparison.png": "/phase.png",
+  }, charts: {
+    full_analysis: {
+      chart_id: "full_analysis", title: "RF 灵敏度交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "full_analysis.png", has_png: true, has_pdf: true,
+    },
+    response_curve: {
+      chart_id: "response_curve", title: "响应曲线交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "response_curve.png", has_png: true, has_pdf: false,
+    },
+  } };
+  await renderPage();
+  fireEvent.click(screen.getByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "RF 灵敏度交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "X 响应与 RF 灵敏度" })).not.toBeInTheDocument();
+  expect(history.queryByAltText("response_curve.png")).not.toBeInTheDocument();
+  expect(history.getByAltText("各控制版本的 Z RF 相位响应")).toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 RF 灵敏度交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/full_analysis/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 RF 灵敏度交互图 PDF" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/full_analysis/export?format=pdf`);
+  expect(history.getByRole("link", { name: "下载 响应曲线交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/response_curve/export?format=png`);
+  expect(history.queryByRole("link", { name: "下载 响应曲线交互图 PDF" })).not.toBeInTheDocument();
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

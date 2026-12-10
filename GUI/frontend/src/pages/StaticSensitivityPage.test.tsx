@@ -8,6 +8,8 @@ import schema from "./staticSensitivitySchema.fixture.json";
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false, activeJobs: [] }) }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 const mockApi = vi.mocked(api);
 const ID = "static-sensitivity";
 const BASE = `/api/experiments/${ID}`;
@@ -262,4 +264,25 @@ it("结束后编辑下一次实验保留已完成记录，不制造旧会话失�
   expect(within(node("A09")).getByText("执行完成")).toBeVisible();
   expect(screen.queryByText(/应用草稿后预计需重跑/)).toBeNull();
   expect(mockApi.mock.calls.some(([url]) => url.endsWith("/parameters"))).toBe(false);
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, charts: {
+    full_analysiswithoutpump: {
+      chart_id: "full_analysiswithoutpump", title: "静磁场灵敏度交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "full_analysiswithoutpump.png", has_png: true, has_pdf: true,
+    },
+  } };
+  await renderPage();
+  fireEvent.click(tab("历史"));
+  fireEvent.click(await screen.findByRole("button", { name: /test_dc/ }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "静磁场灵敏度交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "full_analysiswithoutpump.png" })).not.toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 静磁场灵敏度交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/full_analysiswithoutpump/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 静磁场灵敏度交互图 PDF" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/full_analysiswithoutpump/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

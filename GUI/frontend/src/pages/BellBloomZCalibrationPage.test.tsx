@@ -7,6 +7,8 @@ import { ExperimentPage } from "./ExperimentPage";
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false }) }));
 vi.mock("../components/JobView", () => ({ JobView: ({ job, onUpdate }: any) => job ? <button onClick={() => onUpdate({ ...job, status: "completed" })}>完成测试任务</button> : null }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 const mockApi = vi.mocked(api);
 const BASE = "/api/experiments/bell-bloom-z-field-calibration";
 let summary: any;
@@ -317,4 +319,24 @@ it("恢复真实质量失败状态，参数应用失败保留草稿并可安全�
   expect(mockApi.mock.calls.filter(([url]) => String(url).endsWith("/steps"))).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "结束会话" }));
   await waitFor(() => expect(currentSession.status).toBe("closed"));
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, charts: {
+    z_frequency_calibration: {
+      chart_id: "z_frequency_calibration", title: "Z 频率标定交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "z_frequency_calibration.png", has_png: true, has_pdf: true,
+    },
+  } };
+  renderPage();
+  fireEvent.click(await screen.findByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "Z 频率标定交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "Z 电压频率标定曲线" })).not.toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 Z 频率标定交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/z_frequency_calibration/export?format=png`);
+  expect(history.getByRole("link", { name: "下载 Z 频率标定交互图 PDF" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/z_frequency_calibration/export?format=pdf`);
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

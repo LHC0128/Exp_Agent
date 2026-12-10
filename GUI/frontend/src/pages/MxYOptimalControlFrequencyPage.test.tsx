@@ -7,6 +7,8 @@ import fixture from "./MxYOptimalControlFrequencyPage.fixture.json";
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 vi.mock("../components/JobActivity", () => ({ useJobActivity: () => ({ hardwareBusy: false, activeJobs: [] }) }));
+const echartsInstance = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }));
+vi.mock("echarts/core", () => ({ init: () => echartsInstance, use: vi.fn() }));
 const mockApi = vi.mocked(api);
 const ID = "mx-y-optimal-control-rf-frequency-response";
 const BASE = `/api/experiments/${ID}`;
@@ -263,4 +265,24 @@ it("预检失败不完整运行，切换Tab保留下一次实验草稿", async (
   fireEvent.click(screen.getByRole("button", { name: "预检并运行实验" }));
   await screen.findByText("预检失败");
   expect(mockApi.mock.calls.some(([url, options]) => url === `${BASE}/runs` && options?.method === "POST")).toBe(false);
+});
+
+it("历史摘要含 charts 时渲染交互图、隐藏同名 PNG 并给出导出下载", async () => {
+  summary = { ...summary, charts: {
+    rf_frequency_response_comparison: {
+      chart_id: "rf_frequency_response_comparison", title: "最优控制频率响应交互图",
+      option: { series: [{ type: "line", data: [[1, 2]] }] },
+      static_name: "rf_frequency_response_comparison.png", has_png: true, has_pdf: false,
+    },
+  } };
+  page();
+  fireEvent.click(await screen.findByRole("tab", { name: "历史" }));
+  const history = within(screen.getByRole("tabpanel", { name: "历史" }));
+  expect(await history.findByRole("img", { name: "最优控制频率响应交互图" })).toBeInTheDocument();
+  expect(history.queryByRole("img", { name: "RF 频率响应曲线" })).not.toBeInTheDocument();
+  expect(history.getByRole("img", { name: "相位-频率热图" })).toBeInTheDocument();
+  expect(history.getByRole("link", { name: "下载 最优控制频率响应交互图 PNG" })).toHaveAttribute("href",
+    `${BASE}/runs/${summary.run_id}/charts/rf_frequency_response_comparison/export?format=png`);
+  expect(history.queryByRole("link", { name: "下载 最优控制频率响应交互图 PDF" })).not.toBeInTheDocument();
+  expect(echartsInstance.setOption).toHaveBeenCalled();
 });

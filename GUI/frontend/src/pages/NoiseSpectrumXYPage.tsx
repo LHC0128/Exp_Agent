@@ -1,5 +1,6 @@
 import type { ParameterValue, ParameterValues } from "../types/api";
 import { runStatusLabel } from "../components/workflow/RunHistory";
+import { isReplacedChartImage, replacedChartImages } from "../components/HistoryCharts";
 import { historyParameterValues } from "./experimentHelpers";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
 
@@ -37,7 +38,8 @@ const downloadable = [
   "global_comparison.npz",
 ];
 function Result({ value }: { value: Summary }) {
-  const figures = Object.entries(figureLabels).filter(([name]) => value.artifacts[name]);
+  const replaced = replacedChartImages(value.charts);
+  const figures = Object.entries(figureLabels).filter(([name]) => value.artifacts[name] && !isReplacedChartImage(name, replaced));
   const files = downloadable.filter((name) => value.artifacts[name]);
   return (
     <div className="zaw-latest">
@@ -61,7 +63,7 @@ function Result({ value }: { value: Summary }) {
         无效点保留为空，不插值或外推。
       </p>}
       {value.analysis_quality?.warnings?.map((warning) => <p key={warning}>{warning}</p>)}
-      {!figures.length && <p className="zaw-empty">本次运行暂无结果图。</p>}
+      {!figures.length && !Object.keys(value.charts ?? {}).length && <p className="zaw-empty">本次运行暂无结果图。</p>}
       {figures.map(([name, label], index) => (
         <figure className="zaw-figure" key={name}>
           <figcaption>{label}</figcaption>
