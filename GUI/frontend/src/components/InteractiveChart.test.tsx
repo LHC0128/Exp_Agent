@@ -69,7 +69,7 @@ describe("InteractiveChart", () => {
   it("双面板使用更高画布，单面板保持默认高度", () => {
     const { container, rerender } = render(<InteractiveChart option={option} ariaLabel="双面板" />);
     const host = container.querySelector<HTMLElement>(".interactive-chart");
-    expect(host?.style.height).toBe("760px");
+    expect(host?.style.height).toBe("520px");
 
     rerender(<InteractiveChart option={{ series: [{ type: "line", data: [[1, 2]] }] }} ariaLabel="单面板" />);
     expect(container.querySelector<HTMLElement>(".interactive-chart")?.style.height).toBe("");

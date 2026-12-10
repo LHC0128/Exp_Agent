@@ -135,5 +135,5 @@ export function InteractiveChart({ option, ariaLabel, className }: InteractiveCh
   }, [option, theme, gridCount]);
 
   return <div ref={host} className={["interactive-chart", className].filter(Boolean).join(" ")}
-    style={gridCount > 1 ? { height: 760 } : undefined} role="img" aria-label={ariaLabel} />;
+    style={gridCount > 1 ? { height: 520 } : undefined} role="img" aria-label={ariaLabel} />;
 }

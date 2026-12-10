@@ -167,12 +167,12 @@ def figure_option(figure: Figure, title: str):
     groups = _grid_groups(axes)
     if len(groups) > 2:
         raise ValueError(f"当前交互图模板最多支持两个面板：{len(groups)}")
-    # 单面板占满宽度；双面板上下堆叠，几何用像素，避免画布高度变化时百分比错位。
+    # 单面板占满宽度；双面板并排，各自留出纵轴标签位。
     if len(groups) == 1:
         grids = [{"left": "9%", "width": "84%", "top": 112, "bottom": 64}]
     else:
-        grids = [{"left": "9%", "width": "84%", "top": 132, "height": 240},
-                 {"left": "9%", "width": "84%", "top": 430, "height": 240}]
+        grids = [{"left": "7%", "width": "40%", "top": 116, "bottom": 70},
+                 {"left": "55%", "width": "40%", "top": 116, "bottom": 70}]
     series = []
     visual_maps = []
     decimated = False
