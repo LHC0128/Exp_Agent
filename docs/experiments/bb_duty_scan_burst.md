@@ -136,6 +136,9 @@ data/bb_rpump_duty_scan_burst/<MMDD_HHMM_tag>/
     analysis_pub.yaml
     analysis_pub.json
     *_pub.png / *_pub.pdf
+    rpump_eff_vs_duty_cycle_pub.chart.json
+    gamma_rates_vs_duty_cycle_pub.chart.json
+    transient_fit_zoom_pub.chart.json
     before_*/
 ```
 
@@ -158,5 +161,6 @@ agent_exp_env/Scripts/python.exe experiments/BB_Rpump_DutyScan_Burst_plot.py dat
 有效点不足或权重无效时仍保存逐点诊断、掩码和 NaN，不补零、不插值，也不把执行完成当作质量通过。
 
 五组图保留瞬态示例、有效泵浦率、两路速率、瞬态放大和残差诊断，统一采用 `paper` 和英文标注。
+单/双面板图（有效泵浦率、两路速率、瞬态放大）另写同名 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示；三面板瞬态示例与含残差热图的诊断图超出交互模板（超过两个面板、二维色图），只写 PNG/PDF。旧运行没有 `.chart.json` 时历史页回退显示原 PNG，不批量补生成。
 阶段输入/产物用内容指纹防止复用过期结果，重算仅归档受影响阶段与后继，不移走仍使用的前置输入。
 自动化仅使用假仪器与合成/临时数据；真实 Burst/SYNC 接线、SDS 固件时序和仪器回读仍需现场验收。

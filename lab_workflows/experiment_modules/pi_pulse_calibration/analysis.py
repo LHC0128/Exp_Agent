@@ -18,6 +18,11 @@ class AnalysisWorkflow(StagedAnalysis):
     def run_step(self, item):
         return analysis_steps.scan_report(self.run_dir, self.params)
 
+    def extra_outputs(self, item):
+        """scan_fit.chart.json 只在有扫描数据时生成，按实际存在情况归档和校验。"""
+        path = self.steps.output_path(self.run_dir, "results/scan_fit.chart.json")
+        return {"scan_fit.chart.json"} if path.is_file() else set()
+
 
 def analyze(run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):
     return AnalysisWorkflow.analyze(run_dir, step_ids=step_ids, analysis_parameters=analysis_parameters,

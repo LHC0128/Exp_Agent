@@ -138,13 +138,13 @@ Z 通道链路与 π 脉冲面积标定完全一致：DG 的 Z 通道 → Aigtek
 ## 数据
 
 - `raw/phase_scan.csv`：A03 相位粗扫读数，字段 `phase_deg, repeat, R_v, theta_deg, timestamp`；A03 关闭时不生成
-- `results/phase_vs_phase.png`：R 随射频相位的散点（带误差棒）与选中/精化点标注
+- `results/phase_vs_phase.png`：R 随射频相位的散点（带误差棒）与选中/精化点标注；有数据时另写同源 `results/phase_vs_phase.chart.json`（`chart_id=phase_vs_phase`）供历史页 ECharts 交互展示
 - `raw/scan.csv`：`width_us, rf_phase_deg, repeat, R_v, theta_deg, timestamp, rf_vpp, rf_freq_hz, z_peak_ma, temp_c`；每行一次读数的均值（θ 按圆周平均）。原始格式版本 2 起有 `rf_phase_deg` 列；版本 1 的旧运行没有这一列，按单相位分析
 - `raw/R_<width>_<repeat>.csv`（单相位）或 `raw/R_<width>_p<phase>_<repeat>.csv`（多相位）：该次读数的完整序列 `time_s, R_v, theta_deg`
 - `experiment_config.yaml`：`phase_check` 记录粗扫结果（`enabled/chosen_deg/refined_deg/R_chosen/R_curve`），`phase_source` 记录相位来源，`rf_phase_deg`/`rf_phase_offset_us` 记录最后一次写入的相位
 - `results/scan_summary.json`：每点均值/标准误/温度、拟合参数 τ_π ± 1σ、R_max、τ0、残差 RMS、`keep` 判据、`fit_quality`、`rf_phase_deg`、`rf_phase_offset_us`、`phase_source`、`phase_check`、`demod0_phase_deg`（MFLI 解调相位回读，可为 `null`）、`signal_low`（信号可忽略时）、与 `REFERENCE_PI_WIDTH_US` 及预测宽度的比值
 - 多相位时 `results/scan_summary.json` 另有：`rf_phases_deg`；每个宽度的 `c0`/`c_plus1`/`c_minus1`（`re_v, im_v, abs_v, arg_deg, sem_v`）、分解残差 `residual_rms_v`、各相位 R 均值与标准误；`tau_pi_us`、`tau_pi_sem_us`、`tau_pi_method`、`peak`（窗口与方法）、`tau_2pi_us`、`tau_pi_from_null_us`、`null_reason`、`incomplete_widths_us`（缺相位未参与的宽度）
-- `results/r_vs_width.png`：单相位时为 R 随宽度的散点（带标准误）、拟合曲线、τ_π 竖线与预测宽度线；多相位时上图为各相位的 R，下图为 |c0|、|c+1|、|c−1|（带标准误）、峰附近的抛物线、τ_π 与 τ_2π 竖线和预测宽度线
+- `results/r_vs_width.png`：单相位时为 R 随宽度的散点（带标准误）、拟合曲线、τ_π 竖线与预测宽度线；多相位时上图为各相位的 R，下图为 |c0|、|c+1|、|c−1|（带标准误）、峰附近的抛物线、τ_π 与 τ_2π 竖线和预测宽度线。有数据时另写同源 `results/r_vs_width.chart.json`（`chart_id=r_vs_width`，单/双面板均可交互）供历史页 ECharts 交互展示；缺数据或点数不足的占位图没有数据轴，只写 PNG/PDF，不产 chart
 
 ## 判据与限制
 

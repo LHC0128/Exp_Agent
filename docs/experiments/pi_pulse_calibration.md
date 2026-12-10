@@ -64,6 +64,7 @@ learned_notes:
 - `raw/scan_<width>_<shot>.npz`：`time, sense_v, sync_v, meta`
 - `results/scan_summary.json`：逐宽度汇总、两支的拟合斜率/截距/残差、`width_pi` 及其标准误、`effective_edge_us`、`flat_current_ma` 与 `flat_over_peak_ratio`
 - `results/scan_fit.png`：θ 随宽度的散点与拟合，标出 π 水平线与预测宽度
+- `results/scan_fit.chart.json`：有扫描数据时与 `scan_fit.png` 同名的 ECharts Schema v1 交互数据（`chart_id=scan_fit`、`static_name=scan_fit.png`），历史页用它交互查看与 PNG 同源的散点、拟合线、π 水平线与预测宽度；缺数据占位图没有数据轴，只写 PNG/PDF，不产该文件，重新分析会删除同名的过期 chart
 
 ## 判据与限制
 

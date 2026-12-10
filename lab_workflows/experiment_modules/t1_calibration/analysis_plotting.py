@@ -3,13 +3,23 @@ import json
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
-from lab_workflows.plotting import new_figure, save_figure, set_plot_style
+from lab_workflows.plotting import new_figure, save_figure_chart, set_plot_style
 from lab_workflows.workflow_state import write_state
 from .analysis_steps import load_inputs, output_path
 from .fitting import exp_decay
 
-PLOT_FILES = tuple(name+suffix for name in ("PDB_T1_decay", "T1_fit_residual", "T1_vs_probe_power",
-    "inv_T1_vs_probe_power", "T1_all_decay_curves") for suffix in (".png", ".pdf"))
+_PLOT_NAMES = ("PDB_T1_decay", "T1_fit_residual", "T1_vs_probe_power", "inv_T1_vs_probe_power",
+               "T1_all_decay_curves")
+# 单/双面板原图另写同源 chart；衰减概览随功率点增加面板，超出交互模板两个面板上限，只留 PNG/PDF。
+PLOT_FILES = tuple(name+suffix for name in _PLOT_NAMES for suffix in (".png", ".pdf")) + tuple(
+    name+".chart.json" for name in _PLOT_NAMES if name != "T1_all_decay_curves")
+PLOT_TITLES = {
+    "PDB_T1_decay": "Longitudinal relaxation",
+    "T1_fit_residual": "Exponential fit residual",
+    "T1_vs_probe_power": "T1 vs probe control voltage",
+    "inv_T1_vs_probe_power": "Inverse relaxation rate vs probe control voltage",
+    "T1_all_decay_curves": "T1 decay curves - all probe settings",
+}
 
 
 def render(run_dir):
@@ -20,9 +30,12 @@ def render(run_dir):
     with np.load(results/"fit_points.npz", allow_pickle=False) as fits:
         p, t1, err, popt, valid = (fits[k] for k in ("probe_power", "T1", "T1_err", "popt", "valid_mask"))
     artifacts = []
-    def save(fig, name):
-        save_figure(fig, results/(name+".png"), close=True)
-        artifacts.extend([name+".png", name+".pdf"])
+    def save(fig, name, *, interactive=True):
+        target = results/(name+".png")
+        if not interactive:
+            target.with_suffix(".chart.json").unlink(missing_ok=True)
+        save_figure_chart(fig, target, title=PLOT_TITLES[name], interactive=interactive)
+        artifacts.extend([name+".png", name+".pdf"] + ([name+".chart.json"] if interactive else []))
     if data["scan"]:
         fig, ax = new_figure(kind="standard", height_mm=65)
         ax.errorbar(p, t1*1e3, yerr=err*1e3, fmt="o-", capsize=3)
@@ -54,7 +67,7 @@ def render(run_dir):
                     ax.text(.97, .92, f"$T_1$ = {t1[i]*1e3:.1f} ms", transform=ax.transAxes, ha="right", va="top")
                 ax.set(title=f"Probe = {p[i]:.3f} V", xlabel="Time (ms)", ylabel="PDB differential signal (V)")
             fig.suptitle("$T_1$ decay curves - all probe settings")
-            save(fig, "T1_all_decay_curves")
+            save(fig, "T1_all_decay_curves", interactive=False)
     else:
         point = data["points"][0]
         t, y = point["t_axis"], point["voltage"]

@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.ticker as tck
-from lab_workflows.plotting import new_figure, save_figure, set_plot_style
+from lab_workflows.plotting import new_figure, save_figure_chart, set_plot_style
 from lab_workflows.workflow_state import write_state
 from .analysis_steps import load_fits, load_config, output_path
 from .stages import PLOT_NAMES
@@ -23,9 +23,13 @@ def render(run_dir):
     CB_GRAY   = "#999999"
 
 
-    def save_result_figure(fig, base_name):
-        """按公共规范保存 PNG 与 PDF，保留交互式窗口。"""
-        save_figure(fig, results_dir / base_name, close=True)
+    def save_result_figure(fig, base_name, *, title, interactive=True):
+        """按公共规范保存 PNG 与 PDF；可交互图另写同源 chart，模板表达不了的只留静态图。"""
+        target = results_dir / (base_name + ".png")
+        if not interactive:
+            # 同一文件名可能上一次是交互图，重算成静态图时删除过期 chart，避免历史页错配。
+            target.with_suffix(".chart.json").unlink(missing_ok=True)
+        save_figure_chart(fig, target, title=title, interactive=interactive)
         print(f"  已保存: {base_name}.png/.pdf")
 
 
@@ -108,7 +112,8 @@ def render(run_dir):
     fig1.suptitle(f"Bell-Bloom transient fits (representative powers)   [{COND_TEXT}]",
                   fontsize=8)
     fig1.set_layout_engine("constrained")
-    save_result_figure(fig1, "transient_fit_examples_pub")
+    save_result_figure(fig1, "transient_fit_examples_pub",
+                       title="Bell-Bloom transient fits (representative pump powers)", interactive=False)
 
 
 
@@ -142,7 +147,8 @@ def render(run_dir):
     ax2.grid(False)
     ax2.legend(fontsize=8, framealpha=0.8)
     fig2.set_layout_engine("constrained")
-    save_result_figure(fig2, "rpump_eff_vs_pump_power_pub")
+    save_result_figure(fig2, "rpump_eff_vs_pump_power_pub",
+                       title="Effective pump rate vs pump power")
 
 
 
@@ -164,7 +170,8 @@ def render(run_dir):
     ax3.grid(False)
     ax3.legend(fontsize=8, framealpha=0.8)
     fig3.set_layout_engine("constrained")
-    save_result_figure(fig3, "gamma_rates_vs_pump_power_pub")
+    save_result_figure(fig3, "gamma_rates_vs_pump_power_pub",
+                       title="Build-up and dark relaxation rates vs pump power")
 
 
 
@@ -216,7 +223,8 @@ def render(run_dir):
         _ax.xaxis.set_minor_locator(tck.AutoMinorLocator(2))
         _ax.yaxis.set_minor_locator(tck.AutoMinorLocator(2))
     fig4.set_layout_engine("constrained")
-    save_result_figure(fig4, "transient_fit_zoom_pub")
+    save_result_figure(fig4, "transient_fit_zoom_pub",
+                       title="Transient fit zoom and residuals")
 
 
 
@@ -261,7 +269,8 @@ def render(run_dir):
     for _ax in [ax5h, ax5r]:
         _ax.xaxis.set_minor_locator(tck.AutoMinorLocator(2))
     fig5.set_layout_engine("constrained")
-    save_result_figure(fig5, "residuals_diagnostics_pub")
+    save_result_figure(fig5, "residuals_diagnostics_pub",
+                       title="Fit residuals heatmap and build-up RMS", interactive=False)
 
 
 

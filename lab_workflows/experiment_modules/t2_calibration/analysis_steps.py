@@ -23,7 +23,7 @@ from ...plotting import (
     PAPER_WIDE,
     format_axis,
     new_figure,
-    save_figure,
+    save_figure_chart,
     set_plot_style,
     style_legend,
 )
@@ -327,7 +327,8 @@ def _analyze_single(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
     axis.set_xlim(0.0, _PLOT_SHORT_WINDOW_S * 1000.0)
     style_legend(axis)
     figure_path = results_dir / "T2_fid_analysis.png"
-    save_figure(fig, figure_path)
+    # 2×2 面板（时域、放大、残差、逐发波形）超出交互模板两个面板上限，只保存静态图。
+    save_figure_chart(fig, figure_path, title="Optical FID fit overview", interactive=False)
 
     result = {
         "method": "optical_FID",
@@ -401,7 +402,11 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
         )
     format_axis(axis, xlabel="Probe power (V)", ylabel="T2 (ms)")
     path = results_dir / "T2_vs_probe_power.png"
-    save_figure(fig, path)
+    # 没有有效拟合时图面只有文字占位，没有可导出的数据轴；此时只保存静态图并删除过期 chart。
+    interactive = bool(np.any(valid_plot))
+    if not interactive:
+        path.with_suffix(".chart.json").unlink(missing_ok=True)
+    save_figure_chart(fig, path, title="T2 vs probe power", interactive=interactive)
     artifacts.append(str(path))
 
     valid = successes & np.isfinite(t2_values) & (t2_values > 0)
@@ -446,10 +451,11 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
             ylabel="T2^-1 (ms^-1)",
         )
         style_legend(axis)
-        save_figure(fig, inverse_path)
+        save_figure_chart(fig, inverse_path, title="Inverse T2 vs probe power")
         artifacts.append(str(inverse_path))
     else:
         inverse_path.unlink(missing_ok=True)
+        inverse_path.with_suffix(".chart.json").unlink(missing_ok=True)
 
     columns = min(5, len(powers))
     rows = int(np.ceil(len(powers) / columns))
@@ -503,7 +509,10 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
             axis.set_title(f"""Probe = {powers[index]:.3f} V""")
             format_axis(axis, xlabel="Time (ms)", ylabel="PD voltage (V)")
             axis.set_xlim(0.0, plot_window_s * 1000.0)
-        save_figure(fig, path)
+        title = ("T2 FID curves (0-2 ms)" if plot_window_s == _PLOT_SHORT_WINDOW_S
+                 else "T2 FID curves (0-10 ms)")
+        # 每个 Probe 功率点一个面板，超出交互模板两个面板上限，只保存静态图。
+        save_figure_chart(fig, path, title=title, interactive=False)
         artifacts.append(str(path))
 
     result = {

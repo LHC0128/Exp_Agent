@@ -60,7 +60,7 @@ def plot_phase_scan(path, points: list[dict], record: dict) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
-    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure
+    from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis, new_figure, plot_style_context, save_figure_chart
 
     import numpy as np
 
@@ -80,4 +80,4 @@ def plot_phase_scan(path, points: list[dict], record: dict) -> None:
                          label=f"refined {float(refined):.2f} deg")
         format_axis(axis, xlabel="RF phase (deg)", ylabel="R (V)")
         axis.legend(loc="best", fontsize=7)
-        save_figure(figure, path)
+        save_figure_chart(figure, path, title="RF phase scan: R vs phase")

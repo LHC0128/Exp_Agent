@@ -1,6 +1,7 @@
 """T2 数值、旧格式、质量失败和真实离线入口回归。"""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -46,6 +47,9 @@ def test_single_science_and_real_explicit_cli(tmp_path):
     assert result["fit_success"]
     assert result["T2_ms"] == pytest.approx(2.0, rel=1e-3)
     assert result["f_L_fit_Hz"] == pytest.approx(90000, rel=1e-5)
+    # 单点分析只产 2×2 面板总览图，超出交互模板两个面板上限，不写 chart。
+    for name in ("T2_fid_analysis", "T2_vs_probe_power", "inv_T2_vs_probe_power"):
+        assert not (directory / f"results/{name}.chart.json").exists()
     for artifact in result["artifacts"]:
         assert Path(artifact).stat().st_size > 0
         Path(artifact).unlink()
@@ -91,6 +95,14 @@ def test_power_scan_science_excludes_undecayed_point(tmp_path):
     assert result["alpha"] == pytest.approx(2.0, rel=1e-3)
     assert fingerprint(directory) == before
     assert all(Path(path).stat().st_size > 0 for path in result["artifacts"])
+    for name in ("T2_vs_probe_power", "inv_T2_vs_probe_power"):
+        chart = json.loads((directory / f"results/{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png"
+        assert (directory / f"results/{name}.png").is_file() and chart["option"]["series"]
+    # 2×2 面板与逐功率点网格超出交互模板两个面板上限，只落静态图。
+    for name in ("T2_fid_analysis", "T2_all_fid_curves", "T2_all_fid_curves_0_10ms"):
+        assert not (directory / f"results/{name}.chart.json").exists()
 
 
 def test_fit_rejects_no_decay_and_invalid_time():

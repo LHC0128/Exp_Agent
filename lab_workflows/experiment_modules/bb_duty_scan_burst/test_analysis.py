@@ -121,6 +121,15 @@ def test_complete_steps_archives_and_historical_raw_readonly(tmp_path):
     for name in stages.PLOTS:
         for suffix in (".png", ".pdf"):
             assert (staged / "results" / (name + suffix)).stat().st_size > 1000
+    # 单/双面板图另有同源 chart；三面板瞬态示例与含热图的残差诊断只落静态图。
+    for name in ("rpump_eff_vs_duty_cycle_pub", "gamma_rates_vs_duty_cycle_pub", "transient_fit_zoom_pub"):
+        chart = json.loads((staged / "results" / (name + ".chart.json")).read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png"
+        assert (staged / "results" / chart["static_name"]).is_file()
+        assert chart["option"]["series"]
+    for name in ("transient_fit_duty_examples_pub", "residuals_diagnostics_pub"):
+        assert not (staged / "results" / (name + ".chart.json")).exists()
     inputs = (staged / "results/inputs.json").read_bytes()
     ctx.execute(["B03"])
     assert (staged / "results/inputs.json").read_bytes() == inputs

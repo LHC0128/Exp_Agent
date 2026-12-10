@@ -134,10 +134,15 @@ data/bb_rpump_power_scan_burst/<时间戳>_<tag>/
     gamma_rates_vs_pump_power_pub.png / .pdf
     transient_fit_zoom_pub.png / .pdf
     residuals_diagnostics_pub.png / .pdf
+    rpump_eff_vs_pump_power_pub.chart.json
+    gamma_rates_vs_pump_power_pub.chart.json
+    transient_fit_zoom_pub.chart.json
     plot_manifest.json
 ```
 
 `time_s` 是权威时间轴。Burst 起点为触发原点、终点为 `BURST_CYCLES / MODULATION_FREQUENCY_HZ`，不从未读取的同步通道检测边沿。保留原 `pump_power_voltage`、`signal`、burst 时间与实测采样审计键。
+
+单/双面板图（有效泵浦率、两路速率、瞬态放大）另写同名 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示；三面板瞬态示例与含残差热图的诊断图超出交互模板（超过两个面板、二维色图），只写 PNG/PDF。旧运行没有 `.chart.json` 时历史页回退显示原 PNG，不批量补生成。
 
 原科学规则保持：Hilbert 包络、90% 建立活跃窗、建立最多 5 ms、3 参数包络建立模型；暗段使用原活跃窗和 5 参数带阻尼正弦模型；`Gamma_BB = 1/tau_BB`、`Gamma_dark = 1/tau_dark`、`R_pump_eff = Gamma_BB - Gamma_dark`，不确定度按原公式传播。原暗段拟合频率边界仍为 85–95 kHz，初值为 90 kHz，不会因修改门控频率自动重定标分析模型。低质量规则仍为建立 R² < 0.7、负有效泵浦率或非有限结果；无有效点时仍导出诊断，标为 `diagnostic_only`，不声称科学质量合格。图上标注使用英文，沿用公共 `paper` 风格。
 

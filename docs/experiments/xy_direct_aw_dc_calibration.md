@@ -132,6 +132,8 @@ DAQ 已完成而后续硬件样本失败时也保留已有时域数据；恢复�
 `f_peak = K_abs |V_env| + B_abs`。应根据 R²、残差和 `f(+V)-f(-V)` 的对称性判断
 最终用于波形换算的模型，不应只根据单一线性拟合下结论。
 
+结果写在运行目录 `results/`：`direct_aw_dc_calibration_curve.png`、`direct_aw_dc_calibration_residual.png`、`direct_aw_frequency_response_examples.png`、`direct_aw_sign_symmetry.png`，以及 `analysis.yaml` / `analysis.json` 与 `direct_aw_dc_calibration_results.npz`。单/双面板图（标定曲线、绝对拟合残差、正负对称）另写同名 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示；逐包络电压的频响示例网格超出交互模板两个面板上限，只写 PNG/PDF。拟合失败使残差图或对称图没有数据轴时不产 chart。旧运行没有 `.chart.json` 时历史页回退显示原 PNG，重新分析后才补齐。
+
 逐电压峰位优先使用原完整 Bloch 幅度模型，单峰回退修正为平方根洛伦兹 `C+A·γ/√((f−f0)²+γ²)`，模型选择规则不变。单峰旧 `fwhm_Hz=2γ` 表示功率 FWHM／幅度 −3 dB 全宽，幅度半高全宽另存 `amplitude_fwhm_Hz=2√3γ`；完整 Bloch 的旧 `2γ` 仅保留作兼容弛豫宽度，不宣称是精确幅度 FWHM。新结果透传模型及宽度定义；历史数据与已有结果不自动重算或改写，见[频率响应拟合清单](../frequency_response_fitting.md)。
 
 当前主标定优先使用 Demod3 硬件复矢量均值，并在峰值拟合前屏蔽已确认的

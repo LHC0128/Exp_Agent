@@ -213,6 +213,8 @@ $$
 拟合仍使用完整的触发后 FID 数据；功率扫描时同时生成 `0–2 ms` 和 `0–10 ms`
 两张时域总览图，分别用于观察初始衰减细节和完整衰减趋势。
 
+结果写在运行目录 `results/`：单点模式为 `T2_fid_analysis.png`（2×2 面板：时域、放大、残差、逐发波形）与 `T2_results.yaml`；功率扫描模式另有 `T2_vs_probe_power.png`、`inv_T2_vs_probe_power.png`、`T2_all_fid_curves.png`、`T2_all_fid_curves_0_10ms.png` 与 `analysis.yaml`。单/双面板的 `T2_vs_probe_power`、`inv_T2_vs_probe_power` 另写同名 `<stem>.chart.json`（`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示；`T2_fid_analysis` 与逐功率点时域总览网格超出交互模板两个面板上限，只写 PNG/PDF，单点模式因此没有交互数据。没有有效拟合的占位图不产 chart；旧运行没有 `.chart.json` 时历史页回退显示原 PNG，重新分析后才补齐。
+
 **数字解调法**（备选）：软件混频 + LPF 提取包络，再指数拟合。
 
 - **低极化度（~74%）**：多频率分量 → 阻尼振荡含多个频率，需用多频模型：
