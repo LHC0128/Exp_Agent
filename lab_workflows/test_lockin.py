@@ -301,10 +301,10 @@ class CoreTests(unittest.TestCase):
         server.nodes["/dev30661/sigouts/0/range"] = 1
         device = Mock(instrument="lockin_amplifier", device_id="mfli")
         endpoint = Mock(kind="demod", index=0)
-        with patch.object(instrument_control, "_resolve_control_target", return_value=({}, device, endpoint)), \
-             patch.object(instrument_control, "_target_record"), \
-             patch.object(instrument_control, "_connect", return_value=instr), \
-             patch.object(instrument_control, "_read_hf2_state", side_effect=RuntimeError("回读失败")), \
+        with patch.object(instrument_control.targets, "_resolve_control_target", return_value=({}, device, endpoint)), \
+             patch.object(instrument_control.targets, "_target_record"), \
+             patch.object(instrument_control.targets, "_connect", return_value=instr), \
+             patch.object(instrument_control.targets, "_read_hf2_state", side_effect=RuntimeError("回读失败")), \
              patch.object(lockin_control, "load_safety_limits", return_value={"mfli_signal_output_0": {"min": -0.5, "max": 0.5}}):
             with self.assertRaisesRegex(RuntimeError, "回读失败"):
                 instrument_control.apply_control_target_lockin("lockin_demod0", "devices", "mapping", {"signal_output": {"index": 0, "enabled": True}})

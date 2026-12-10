@@ -23,7 +23,7 @@ class GeneratorControlTests(unittest.TestCase):
         for name, value in (
             ("_read_generator_channel", self.current), ("load_safety_limits", self.limits),
         ):
-            patcher = patch.object(control, name, return_value=value)
+            patcher = patch.object(control.apply, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -150,9 +150,9 @@ class GeneratorControlTests(unittest.TestCase):
 
     def test_legacy_api_uses_same_validation_for_selected_channel(self):
         self.record.channels.insert(0, ChannelRecord(1, "other", "另一通道"))
-        with patch.object(control, "find_device", return_value=self.record), \
-                patch.object(control, "_connect", return_value=self.instrument), \
-                patch.object(control, "read_device", return_value={"ok": True}):
+        with patch.object(control.apply, "find_device", return_value=self.record), \
+                patch.object(control.apply, "_connect", return_value=self.instrument), \
+                patch.object(control.apply, "read_device", return_value={"ok": True}):
             result = control.apply_generator_channel("fake", 2, {
                 "shape": "SINusoid", "amplitude": 0.1, "voltage_unit": "VRMS",
             })
