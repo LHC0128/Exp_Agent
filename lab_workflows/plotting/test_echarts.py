@@ -80,7 +80,8 @@ def test_figure_chart_preserves_discrete_points_error_bars_and_bands():
     assert errors["data"][0]["coords"] == [[1.0, 2.8], [1.0, 3.2]]
     assert not any(item["type"] == "scatter" for item in option["series"])
     assert measurement["markArea"]["data"][0][0]["xAxis"] == pytest.approx(0.8)
-    assert option["xAxis"][0]["min"] == 0.5 and option["xAxis"][0]["max"] == 2.5
+    # 线性轴交给 ECharts 自适应，不写死范围；对数轴才固定范围。
+    assert "min" not in option["xAxis"][0] and "max" not in option["xAxis"][0]
 
 
 def test_long_log_spectrum_is_binned_with_peak_preserved():

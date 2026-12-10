@@ -88,8 +88,9 @@ def _axis(ax: Axes, *, y: bool):
               "nameLocation": "middle", "nameGap": 40 if y else 30, "axisLabel": {"hideOverlap": True}}
     limits = ax.get_ylim() if y else ax.get_xlim()
     low, high = (float(value) for value in limits)
-    if np.isfinite(low) and np.isfinite(high) and high > low:
-        if logarithmic and low <= 0:
+    if logarithmic and np.isfinite(low) and np.isfinite(high) and high > low:
+        # 对数轴必须给范围：自动推断会被极小的有效频点撑到 1e-16 量级。
+        if low <= 0:
             positive = [float(line.get_ydata().min()) for line in ax.lines
                         if line.get_ydata().size and np.isfinite(line.get_ydata().min())
                         and float(line.get_ydata().min()) > 0]
@@ -97,6 +98,9 @@ def _axis(ax: Axes, *, y: bool):
                 return result
             low = min(positive)
         result["min"], result["max"] = low, high
+    elif y:
+        # 线性轴交给 ECharts 自适应，避免把长小数刻度写进图面。
+        result["scale"] = True
     if y and ax.yaxis.get_ticks_position() == "right":
         result["position"] = "right"
     return result
