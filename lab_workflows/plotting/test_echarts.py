@@ -195,6 +195,19 @@ def test_save_figure_chart_can_skip_interactive_payload(tmp_path):
     assert not (tmp_path / "panel.chart.json").exists()
 
 
+def test_save_figure_chart_keeps_static_only_for_diagnostic_figure(tmp_path):
+    from .echarts import save_figure_chart
+
+    figure = Figure()
+    ax = figure.subplots()
+    ax.text(0.5, 0.5, "No usable data", transform=ax.transAxes, ha="center")
+
+    save_figure_chart(figure, tmp_path / "diagnostic.png", title="Diagnostic")
+
+    assert (tmp_path / "diagnostic.png").is_file() and (tmp_path / "diagnostic.pdf").is_file()
+    assert not (tmp_path / "diagnostic.chart.json").exists()
+
+
 def test_figure_chart_rejects_empty_axes():
     figure = Figure()
     figure.subplots()

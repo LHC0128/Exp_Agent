@@ -278,8 +278,13 @@ def save_figure_chart(figure: Figure, path: Path, *, title: str, interactive: bo
     target = Path(path)
     if interactive:
         # 契约：结果是 <stem>.chart.json，chart_id=<stem>，static_name=<stem>.png。
-        write_figure_chart(figure, target.with_suffix(".chart.json"), title=title,
-                           static_name=target.name)
+        # 历史运行可能生成空图（例如缺少频响数据时的相位谱），没有数据轴时只落静态图。
+        try:
+            write_figure_chart(figure, target.with_suffix(".chart.json"), title=title,
+                               static_name=target.name)
+        except ValueError as error:
+            if "没有可导出的数据轴" not in str(error):
+                raise
     return save_figure(figure, target)
 
 

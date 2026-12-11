@@ -1039,9 +1039,12 @@ def test_historical_v1_run_without_transfer_still_analyzes(tmp_path):
                  run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT):
         assert (run_dir / "results" / name).is_file() and (run_dir / "results" / name).stat().st_size > 0
         assert (run_dir / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
+    # 没有 A05 频响时 A06 相位灵敏度谱没有数据，只落静态图，不产生交互图契约。
+    for name in (run_format.DIAGRAM_PLOT, run_format.NOISE_PLOT, run_format.PHASE_TRANSFER_PLOT):
         chart = json.loads((run_dir / "results" / run_format.chart_name(name)).read_text(encoding="utf-8"))
         assert chart["schema_version"] == 1 and chart["static_name"] == name
         assert chart["option"]["series"]
+    assert not (run_dir / "results" / run_format.chart_name(run_format.PHASE_NOISE_PLOT)).exists()
 
 
 def fake_main():
