@@ -1,9 +1,10 @@
 """连续 AOM 载波与内部触发的有限周期 Pump 门控。"""
 from ...common import load_safety_limits, validate_safety_limit
+from .preparation import burst_devices
 
 
 def configure(ctx):
-    p, sg, c = ctx.params, ctx.devices["sg"], ctx.channels
+    p, sg, c = ctx.params, burst_devices(ctx)["sg"], ctx.channels
     limits = load_safety_limits(ctx.root)
     carrier, gate = c["Pump_modulation"], c["Time_sequence"]
     for value in (p.aom_carrier_amplitude_v, p.aom_carrier_offset_v - p.aom_carrier_amplitude_v / 2,
@@ -36,7 +37,7 @@ def configure(ctx):
 
 
 def verify_ready(ctx):
-    sg, gate, p = ctx.devices["sg"], ctx.channels["Time_sequence"], ctx.params
+    sg, gate, p = burst_devices(ctx)["sg"], ctx.channels["Time_sequence"], ctx.params
     if not sg.get_burst_state(channel=gate) or not sg.get_output(channel=gate):
         raise ValueError("Pump 门控输出/Burst 模式已改变，请重新执行 A05")
     if not str(sg.get_burst_mode(channel=gate)).upper().startswith("TRIG"):

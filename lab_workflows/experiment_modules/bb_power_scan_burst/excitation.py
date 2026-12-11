@@ -1,10 +1,11 @@
 """按当前映射配置连续 AOM 载波与固定 TTL 的内部触发 Burst。"""
 import math
 from .preparation import checked
+from .preparation import burst_devices
 
 
 def configure(ctx):
-    p, sg, ch = ctx.params, ctx.devices["sg"], ctx.channels
+    p, sg, ch = ctx.params, burst_devices(ctx)["sg"], ctx.channels
     carrier, gate = ch["Pump_modulation"], ch["Time_sequence"]
     checked(ctx, "Pump_modulation", p.aom_carrier_amplitude_v,
             p.aom_carrier_offset_v-p.aom_carrier_amplitude_v/2, p.aom_carrier_offset_v+p.aom_carrier_amplitude_v/2)
@@ -29,7 +30,7 @@ def configure(ctx):
 
 
 def verify_burst(ctx):
-    sg, p, gate = ctx.devices["sg"], ctx.params, ctx.channels["Time_sequence"]
+    sg, p, gate = burst_devices(ctx)["sg"], ctx.params, ctx.channels["Time_sequence"]
     mode, source = str(sg.get_burst_mode(channel=gate)).upper(), str(sg.get_burst_trigger_source(channel=gate)).upper()
     if (not sg.get_output(channel=gate) or not sg.get_burst_state(channel=gate)
             or mode not in ("TRIG", "TRIGGERED") or source not in ("INT", "INTERNAL")

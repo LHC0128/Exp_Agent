@@ -127,6 +127,19 @@ class CommonInterfaceTests(unittest.TestCase):
             self.assertFalse(hasattr(DG4000Instrument, name))
             self.assertFalse(hasattr(SignalGeneratorProtocol, name))
 
+    def test_protocol_members_equal_public_members_shared_by_both_models(self):
+        def public(cls):
+            return {name for name in dir(cls) if not name.startswith("_")}
+
+        declared = {name for name in vars(SignalGeneratorProtocol) if not name.startswith("_")}
+        declared |= set(SignalGeneratorProtocol.__annotations__)
+        instance_attributes = {"resource_string", "channel"}
+        self.assertEqual(declared - instance_attributes, public(DG4000Instrument) & public(DG900Instrument))
+        for cls in (DG4000Instrument, DG900Instrument):
+            device = cls("fake")
+            for name in instance_attributes:
+                self.assertTrue(hasattr(device, name), f"{cls.__name__}.{name}")
+
     def test_apply_and_convenience_methods_preserve_output_contract(self):
         for cls in (DG4000Instrument, DG900Instrument):
             driver = driver_with_fake(cls)

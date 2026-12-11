@@ -8,6 +8,7 @@ from ...steps import acquisition_window, DeferredAcquisitionWrites
 from .preparation import checked, switch
 from .excitation import verify_burst
 from ...common import atomic_write
+from .preparation import burst_devices
 
 
 def wait(seconds):
@@ -45,9 +46,9 @@ def prepare_scope(ctx):
             scale=p.sds_volt_scale_pd if i == p.sds_pd_channel else p.sds_volt_scale_trig,
             offset=0, coupling="DC", impedance="ONEMeg", probe=1) for i in range(1, 5)],
         trigger=TriggerConfig(mode="NORMal", source=f"C{p.sds_trig_channel}", type="EDGE", slope=p.sds_trig_slope, level=p.sds_trig_level))
-    ctx.devices["acquirer"].apply_config(ctx.scope_config)
+    burst_devices(ctx)["acquirer"].apply_config(ctx.scope_config)
     wait(0.1)
-    scope = ctx.devices["scope"]
+    scope = burst_devices(ctx)["scope"]
     pts, rate, scale = int(scope.get_actual_points()), float(scope.get_sampling_rate()), float(scope.query(":TIMebase:SCALe?"))
     if pts < 4 or not np.isfinite(rate) or rate <= 0 or not np.isfinite(scale) or scale <= 0:
         raise ValueError("示波器实际采样点数、采样率或时基无效")
@@ -68,9 +69,9 @@ def auto_scale_signal(waveform, current_scale, params):
 
 
 def acquire_single_shot(ctx, pump_power_v, current_scale, path, *, rep_index=-1):
-    p, scope, config = ctx.params, ctx.devices["scope"], ctx.scope_config
+    p, scope, config = ctx.params, burst_devices(ctx)["scope"], ctx.scope_config
     checked(ctx, "Pump_laser_power", pump_power_v)
-    ctx.devices["sg"].setup_dc(pump_power_v, channel=ctx.channels["Pump_laser_power"])
+    burst_devices(ctx)["sg"].setup_dc(pump_power_v, channel=ctx.channels["Pump_laser_power"])
     ctx.outputs["Pump"] = f"{pump_power_v:g} V DC + ON"
     scope.trigger_run()
     wait(0.05)
@@ -95,7 +96,7 @@ def acquire_single_shot(ctx, pump_power_v, current_scale, path, *, rep_index=-1)
             wait(config.acquire_delay)
             scope.trigger_stop()
             wait(0.02)
-            result = ctx.devices["acquirer"].acquire_channel(p.sds_pd_channel, config.timebase_scale,
+            result = burst_devices(ctx)["acquirer"].acquire_channel(p.sds_pd_channel, config.timebase_scale,
                 config.horizontal_divisions, trim_points=ctx.state["scope"]["actual_points"])
             shot = dict(time_s=result.time, signal=result.voltage, pump_power_voltage=pump_power_v,
                 rep_index=rep_index, scale_used=scale_at_acquire, t_burst_start_s=0.0, t_burst_end_s=p.burst_duration_s,
@@ -136,7 +137,7 @@ def _average(ctx, shots, voltage):
 def acquire_scan(ctx):
     p, raw = ctx.params, ctx.directory.raw
     verify_burst(ctx)
-    scope = ctx.devices["scope"]
+    scope = burst_devices(ctx)["scope"]
     if (scope.get_trigger_mode().upper() not in ("NORM", "NORMAL")
             or scope.get_trigger_source().upper() != f"C{p.sds_trig_channel}"
             or int(scope.get_actual_points()) != ctx.state["scope"]["actual_points"]
@@ -152,7 +153,7 @@ def acquire_scan(ctx):
                 shot = acquire_single_shot(ctx, voltage, current_scale, raw/f"probe_p{idx:02d}_{retry}.npz")
                 new_scale, changed = auto_scale_signal(shot["signal"], current_scale, p)
                 if not changed or retry >= 2:
-                    ctx.devices["scope"].set_channel_scale(p.sds_pd_channel, current_scale)
+                    burst_devices(ctx)["scope"].set_channel_scale(p.sds_pd_channel, current_scale)
                     next(c for c in ctx.scope_config.channels if c.number == p.sds_pd_channel).scale = current_scale
                     break
                 current_scale = new_scale

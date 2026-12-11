@@ -7,6 +7,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
 from . import preparation
 from .storage import save_npz, persist_point
+from .preparation import constxy_devices
 
 
 def wait(seconds):
@@ -27,7 +28,7 @@ def verify_ready(ctx):
 
 
 def configure_point(ctx, frequency, record):
-    p, h, sg, ch = ctx.params, ctx.devices["lockin"], ctx.devices["sg"], ctx.channels
+    p, h, sg, ch = ctx.params, constxy_devices(ctx)["lockin"], constxy_devices(ctx)["sg"], ctx.channels
     channel = ch["Z_magnetic_field"]
     if frequency == 0:
         preparation.checked(ctx, "Z_magnetic_field", 0)
@@ -55,7 +56,7 @@ def configure_point(ctx, frequency, record):
 
 def read_y(ctx, record):
     p = ctx.params
-    results = daq.acquire_data(ctx.devices["lockin"], DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"],
+    results = daq.acquire_data(constxy_devices(ctx)["lockin"], DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"],
         trigger_type=0, duration=p.point_duration_s, grid_cols=int(ctx.stream_rate*p.point_duration_s),
         grid_rows=1, grid_mode=2, signal_paths=["sample.y"]), demod_idx=p.hf2_demod0_idx,
         actual_rate=ctx.stream_rate, requested_rate=p.hf2_demod0_rate, cancellation_check=check_cancelled, timeout=p.point_duration_s+5)
@@ -77,7 +78,7 @@ def read_r(ctx, record):
         wait(p.system_settle_s)
         for _ in range(p.demod3_n_avg):
             check_cancelled()
-            sample = demod.read_demod_sample(ctx.devices["lockin"], demod_idx=p.demod3_idx)
+            sample = demod.read_demod_sample(constxy_devices(ctx)["lockin"], demod_idx=p.demod3_idx)
             if not all(math.isfinite(float(sample[key])) for key in ("x", "y", "r", "theta")):
                 raise ValueError("RF 解调读数非有限")
             samples.append(sample)

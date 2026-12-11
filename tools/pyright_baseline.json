@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 2005,
+ "total": 2012,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -80,7 +80,7 @@
    "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
-   "reportArgumentType": 2,
+   "reportArgumentType": 3,
    "reportAttributeAccessIssue": 1,
    "reportPossiblyUnboundVariable": 2
   },
@@ -91,6 +91,9 @@
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/definition.py": {
    "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/excitation.py": {
+   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
    "reportPossiblyUnboundVariable": 1
@@ -118,6 +121,9 @@
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/definition.py": {
    "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/excitation.py": {
+   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/models.py": {
    "reportAttributeAccessIssue": 5
@@ -194,6 +200,7 @@
    "reportOptionalMemberAccess": 1
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
+   "reportAttributeAccessIssue": 3,
    "reportGeneralTypeIssues": 3
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/analysis_steps.py": {
@@ -770,13 +777,11 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/excitation.py": {
-   "reportArgumentType": 1
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/models.py": {
    "reportAttributeAccessIssue": 3
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/preparation.py": {
-   "reportArgumentType": 4
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py": {
    "reportArgumentType": 1

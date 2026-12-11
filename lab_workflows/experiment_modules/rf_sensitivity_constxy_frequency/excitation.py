@@ -4,10 +4,11 @@ from lockin_amplifier import demod
 from ...steps import acquisition_window, calibrate_demod_phase, PhaseCalibrationConfig
 from . import preparation
 from .acquisition import wait
+from .preparation import constxy_devices
 
 
 def pump_and_trigger(ctx):
-    p, sg, ch = ctx.params, ctx.devices["sg"], ctx.channels
+    p, sg, ch = ctx.params, constxy_devices(ctx)["sg"], ctx.channels
     for key in ("Pump_modulation", "Time_sequence", "Time_sequence_2"):
         sg.set_burst_state(False, channel=ch[key]); sg.set_mod_state(False, channel=ch[key])
     preparation.checked(ctx, "Pump_modulation", -p.pump_mod_amplitude, p.pump_mod_amplitude)
@@ -30,12 +31,12 @@ def pump_and_trigger(ctx):
 
 
 def main_phase(ctx):
-    p, sg, ch = ctx.params, ctx.devices["sg"], ctx.channels
+    p, sg, ch = ctx.params, constxy_devices(ctx)["sg"], ctx.channels
     for key in ("X_magnetic_field", "Y_magnetic_field", "X_magnetic_field_AM", "Y_magnetic_field_AM", "Z_magnetic_field"):
         sg.set_output(False, channel=ch[key])
     preparation.configure_main(ctx, calibration=True)
     with acquisition_window(lambda enabled: preparation.switch(ctx, enabled), wait, p.system_settle_s):
-        result = calibrate_demod_phase(ctx.devices["lockin"], PhaseCalibrationConfig(
+        result = calibrate_demod_phase(constxy_devices(ctx)["lockin"], PhaseCalibrationConfig(
             demod_idx=p.hf2_demod0_idx, tolerance_deg=1, max_attempts=5, settle_time=p.system_settle_s), settle_wait=wait)
     ctx.state["demod_phase_calibration"] = result.to_dict()
     ctx.state["demod_phase_deg"] = result.phase_shift_deg
@@ -43,7 +44,7 @@ def main_phase(ctx):
 
 
 def xy_field(ctx):
-    p, sg, ch = ctx.params, ctx.devices["sg"], ctx.channels
+    p, sg, ch = ctx.params, constxy_devices(ctx)["sg"], ctx.channels
     preparation.configure_main(ctx, calibration=True)
     x_phase, y_phase = p.x_carrier_phase % 360, (90 if p.enable_xy_carrier_phase_cal else p.y_carrier_phase) % 360
     for axis, phase, amplitude, depth in (("X", x_phase, p.x_carrier_amplitude, p.x_am_depth), ("Y", y_phase, p.y_carrier_amplitude, p.y_am_depth)):
@@ -74,7 +75,7 @@ def xy_field(ctx):
                     wait(p.system_settle_s)
                 phase = initial
                 for iteration in range(iterations):
-                    sample = demod.read_demod_sample(ctx.devices["lockin"], demod_idx=p.hf2_demod0_idx)
+                    sample = demod.read_demod_sample(constxy_devices(ctx)["lockin"], demod_idx=p.hf2_demod0_idx)
                     if not all(math.isfinite(float(sample[key])) for key in ("x", "y", "r", "theta")):
                         raise ValueError("XY 校相读数非有限")
                     theta = math.degrees(sample["theta"])

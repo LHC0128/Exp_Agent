@@ -6,11 +6,34 @@
 """
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, TypedDict
+
 from ..common import load_mapping, load_safety_limits, validate_safety_limit
 from ..instrument_config import validate_mapping_usage
 from ..steps import DGChannelShutdown, DisconnectTarget, ShutdownAction, run_safety_shutdown, synchronize_connected_clocks
 from ..steps.coil_drive_chain import amplifier_safety_check as _chain_amplifier_safety_check
 from ..steps.coil_drive_chain import current_limit
+
+if TYPE_CHECKING:
+    from aigtek_1200b import Aigtek1200BInstrument
+    from dho900 import DHO900Acquisition, DHO900Instrument
+
+    from ..device_types import SignalGenerator
+
+
+class CoilDriveDevices(TypedDict):
+    """``connect`` 写入 ``ctx.devices`` 的设备表；预检把示波器限定为 DHO900 系列。"""
+
+    sg: SignalGenerator
+    scope: DHO900Instrument
+    acquirer: DHO900Acquisition
+    amp: Aigtek1200BInstrument
+
+
+def coil_devices(ctx) -> CoilDriveDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典。"""
+    return ctx.devices
+
 
 SCOPE_MODELS = {"DHO900", "DHO914", "DHO914S", "DHO924", "DHO924S"}
 

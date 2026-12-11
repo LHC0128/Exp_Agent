@@ -10,7 +10,13 @@ from ..devices import create_signal_generator
 from .session import DeviceSession
 
 if TYPE_CHECKING:
+    from signal_generator import SignalGeneratorProtocol
+
     from ..device_types import SignalGenerator
+
+    _RoutedSurface = SignalGeneratorProtocol
+else:
+    _RoutedSurface = object
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,11 +28,13 @@ class SignalGeneratorRoute:
     mapping_key: str
 
 
-class RoutedSignalGenerator:
+class RoutedSignalGenerator(_RoutedSurface):
     """保持驱动调用形式不变，并按逻辑通道转发到实际设备。
 
-    转发经 ``__getattr__`` 动态完成，经代理的调用不做类型检查；需要按型号检查时
-    取 ``routes[逻辑通道].device``，其类型为 ``SignalGenerator``。
+    运行时经 ``__getattr__`` 转发；类型检查时只暴露 ``SignalGeneratorProtocol``，即 DG4000
+    与 DG900 共有的成员。只有一种型号具备的方法经代理调用会被类型检查标出：调用处须由
+    预检限定型号，并写明依据。``__getattr__`` 取属性用首个路由的设备，按 ``channel``
+    转发到对应路由的设备。
     """
 
     def __init__(self, routes: Mapping[int, SignalGeneratorRoute]) -> None:
@@ -51,7 +59,12 @@ class RoutedSignalGenerator:
             result.append(route)
         return tuple(result)
 
-    def __getattr__(self, name: str) -> Any:
+    if not TYPE_CHECKING:  # 对类型检查隐藏，否则任意属性都放行为 Any
+
+        def __getattr__(self, name: str) -> Any:
+            return self._route_attribute(name)
+
+    def _route_attribute(self, name: str) -> Any:
         primary_attr = getattr(self._primary, name)
         if not callable(primary_attr):
             return primary_attr
@@ -124,6 +137,7 @@ def connect_signal_generator_routes(
         )
         channels[channel_name] = logical_channel
 
-    routed = RoutedSignalGenerator(routes)
+    # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+    routed = RoutedSignalGenerator(routes)  # pyright: ignore[reportAbstractUsage]
     session.bind(semantic_name, routed)
     return routed, channels

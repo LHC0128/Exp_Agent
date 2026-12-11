@@ -16,6 +16,7 @@ from . import processing
 from .preparation import (VERTICAL_HALF_DIVISIONS, SafetyAbort, capture_config, current_limit, plan,
                           pulse_window_s, scale_for, set_amp_output, set_dc, sleep)
 from .run_format import SOURCE_KEY
+from ...experiments.coil_drive_preparation import coil_devices
 
 # DG4000 同步为 0→3.5 V TTL，真机（DG4162 固件 00.01.14）只在「输出 OFF→ON 边沿、且边沿时
 # 同步已使能」的情况下让同步发生器起振：输出已开启时写同步使能只更新状态位，CH3 无输出；
@@ -54,7 +55,7 @@ def capture(ctx, name, config, meta):
         except MissingSync:
             if attempt == SYNC_ARM_ATTEMPTS - 1:
                 raise
-            arm_sync_output(ctx.devices["sg"])
+            arm_sync_output(coil_devices(ctx)["sg"])
 
 
 def _capture_frame(ctx, name, config, meta):
@@ -62,7 +63,7 @@ def _capture_frame(ctx, name, config, meta):
     p = ctx.params
     for _ in range(12):
         check_cancelled()
-        results = {result.channel: result for result in ctx.devices["acquirer"].acquire_all(config)}
+        results = {result.channel: result for result in coil_devices(ctx)["acquirer"].acquire_all(config)}
         sense, sync = results[p.scope_current_channel], results[p.scope_sync_channel]
         channel = next(c for c in config.channels if c.number == p.scope_current_channel)
         _guard_current(ctx, sense.voltage / p.sense_resistor_ohm)
@@ -101,7 +102,7 @@ def measure_zero_and_gain(ctx):
     p = ctx.params
     set_amp_output(ctx, False)
     set_dc(ctx, 0.0)
-    ctx.devices["sg"].set_sync_state(True)
+    coil_devices(ctx)["sg"].set_sync_state(True)
     ctx.outputs["Z 通道"] = "DC 0 V + ON，同步 ON"
     config = capture_config(p, p.zero_window_s, 0.01)
     means = {"zero_off": [], "zero_on": []}
@@ -145,7 +146,7 @@ def measure_zero_and_gain(ctx):
 
 
 def measure_transfer(ctx):
-    p, sg = ctx.params, ctx.devices["sg"]
+    p, sg = ctx.params, coil_devices(ctx)["sg"]
     drive = plan(p)["sine_drive_peak_v"]
     limits = load_safety_limits(ctx.root)
     validate_safety_limit(SOURCE_KEY, drive, limits)
@@ -176,7 +177,7 @@ def measure_transfer(ctx):
 
 
 def measure_steps(ctx):
-    p, sg = ctx.params, ctx.devices["sg"]
+    p, sg = ctx.params, coil_devices(ctx)["sg"]
     drive = plan(p)["pulse_drive_v"]
     validate_safety_limit(SOURCE_KEY, drive, load_safety_limits(ctx.root))
     ctx.current_scale = scale_for(p.pulse_current_ma * 1e-3 * p.sense_resistor_ohm)

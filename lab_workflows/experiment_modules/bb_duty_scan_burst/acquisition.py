@@ -5,6 +5,7 @@ from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
 from . import preparation, excitation
+from .preparation import burst_devices
 
 
 class AcquisitionQualityError(ValueError):
@@ -36,7 +37,7 @@ def validate_record(time_s, signal, p):
 
 
 def capture(ctx, duty, relative, *, rep_index=-1):
-    p, sg, scope, cfg = ctx.params, ctx.devices["sg"], ctx.devices["scope"], ctx.scope_config
+    p, sg, scope, cfg = ctx.params, burst_devices(ctx)["sg"], burst_devices(ctx)["scope"], ctx.scope_config
     check_cancelled()
     gate = ctx.channels["Time_sequence"]
     validate_safety_limit("PUMP_MOD_DUTY", duty * 100, load_safety_limits(ctx.root))
@@ -75,7 +76,7 @@ def capture(ctx, duty, relative, *, rep_index=-1):
             preparation.sleep(cfg.acquire_delay)
             scope.trigger_stop()
             preparation.sleep(0.02)
-            record = ctx.devices["acquirer"].acquire_channel(p.sds_pd_channel, cfg.timebase_scale,
+            record = burst_devices(ctx)["acquirer"].acquire_channel(p.sds_pd_channel, cfg.timebase_scale,
                 cfg.horizontal_divisions, trim_points=ctx.state["scope_actual"]["points_actual"])
             payload = dict(time_s=np.asarray(record.time), signal=np.asarray(record.voltage), duty_cycle=duty,
                 rep_index=rep_index, scale_used=scale, t_burst_start_s=0.0, t_burst_end_s=p.burst_duration_s,
@@ -111,7 +112,7 @@ def _save_average(ctx, index, duty, shots):
 
 
 def acquire_scan(ctx):
-    p, scope = ctx.params, ctx.devices["scope"]
+    p, scope = ctx.params, burst_devices(ctx)["scope"]
     excitation.verify_ready(ctx)
     completed = []
     failure = None
