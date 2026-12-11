@@ -441,21 +441,8 @@ def _closure(configured, accepted, k0) -> dict:
     return closure
 
 
-def analyze_data(run_dir: Path, config: dict) -> dict:
-    """读原始帧，输出 summary.json 与四张图；返回供会话摘要使用的精简结论。"""
-    diagram_state = _mapping(config.get("phase_diagram"))
-    fine_state = _mapping(config.get("fine_scan"))
-    noise_state = _mapping(config.get("noise"))
-    alignment_state = _mapping(config.get("pm_alignment"))
-    coarse_labels = [label for label in (_text(item) for item in diagram_state.get("labels") or ()) if label]
-    noise_labels = [label for label in (_text(item) for item in noise_state.get("labels") or ()) if label]
-    if not coarse_labels or not noise_labels:
-        raise ValueError("运行目录缺少相图或噪声帧清单，无法分析")
-    params = run_format.parameters(config)
-    segment_s = float(params.welch_segment_s)
-    results = output_path(run_dir, "results")
-    results.mkdir(parents=True, exist_ok=True)
-
+def _coarse_diagram(run_dir, coarse_labels, diagram_state):
+    """A03 相图：圆拟合、切线指标与工作点选择。"""
     coarse = load_frames(run_dir, coarse_labels)
     phasors = frame_phasors(coarse)
     fit = circle_fit(phasors.real, phasors.imag)
@@ -464,7 +451,13 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
     grid = [float(value) for value in diagram_state.get("grid_deg") or ()]
     chosen = choose_working_point(np.asarray(grid, dtype=float), phasors, fit)
     tangent_over_radius = metrics["tangent_median_v_per_rad"] / radius
+    return dict(coarse=coarse, phasors=phasors, fit=fit, radius=radius,
+                metrics=metrics, grid=grid, chosen=chosen,
+                tangent_over_radius=tangent_over_radius)
 
+
+def _noise_frames(run_dir, noise_labels, params):
+    """A06 噪声帧加载与采样率、锁相状态一致性检查。"""
     dynamic = _frames_are_dynamic(run_dir, noise_labels, params)
     frames = load_frames(run_dir, noise_labels, dynamic=dynamic)
     rate = float(frames[0]["metadata"]["rate_sa_s"])
@@ -476,7 +469,18 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
     for state in lockin_states[1:]:
         if not _same_lockin(state, lockin_states[0]):
             raise ValueError("噪声分段帧之间锁相状态不一致")
+    return dict(dynamic=dynamic, frames=frames, rate=rate, lockin_states=lockin_states)
 
+
+def _noise_route(diagram, noise, fine_state, segment_s):
+    """工作点斜率、三条相位噪声走线与 θ 走线诊断。"""
+    frames = noise["frames"]
+    rate = noise["rate"]
+    dynamic = noise["dynamic"]
+    fit = diagram["fit"]
+    radius = diagram["radius"]
+    metrics = diagram["metrics"]
+    tangent_over_radius = diagram["tangent_over_radius"]
     cx, cy = float(fit["center_x_v"]), float(fit["center_y_v"])
     # 工作点斜率取噪声帧自身的实测相位角：K = R|cos phi|，与帧内数据同口径，
     # 不用指令相位，也不把弦长当斜率。
@@ -540,19 +544,38 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
         f"（散布 ±{metrics['tangent_relative_spread'] * 100.0:.1f}%），与 R 之比 {tangent_over_radius:.3f}；"
         + ("切线斜率在圆上等于半径" if abs(tangent_over_radius - 1.0) <= slope_tolerance
            else "切线斜率与半径不符"))
+    return dict(phi_deg=phi_deg, slope_y=slope_y, fine_summary=fine_summary,
+                freqs=freqs, welch_details=welch_details, psd_y=psd_y,
+                asd_theta=asd_theta, asd_y_route=asd_y_route, asd_proj=asd_proj,
+                asd_raw_y=asd_raw_y, ratio=ratio, ratio_band=ratio_band,
+                theta_usable=theta_usable, theta_spread=theta_spread,
+                theta_note=theta_note, verdict=verdict, circle_verdict=circle_verdict)
 
-    # ---- A05 基带频响：共享泄漏模型拟合 + √Lorentzian H0 归一化 ----
+
+def _transfer_stage(run_dir, config, params, route):
+    """A05 基带频响：共享泄漏模型拟合 + √Lorentzian H0 归一化。"""
     configured = sorted(float(value) for value in params.pm_frequencies_hz)
     attempts = config.get("transfer")
     rows = transfer_rows(run_dir, [_mapping(item) for item in attempts] if isinstance(attempts, list) else [])
     accepted = {row["frequency_hz"]: row for row in rows if row["accepted"]}
-    k0_reference = abs(float((fine_summary or {}).get("slope_v_per_rad") or slope_y))
+    k0_reference = abs(float((route["fine_summary"] or {}).get("slope_v_per_rad") or route["slope_y"]))
     lor_fit = transfer.fit_transfer_lorentzian(rows, accepted, k0_reference)
     bands = transfer.transfer_bands(configured, accepted)
     closure = _closure(configured, accepted, k0_reference)
+    return dict(configured=configured, rows=rows, accepted=accepted,
+                k0_reference=k0_reference, lor_fit=lor_fit, bands=bands, closure=closure)
 
-    # ---- A06 相位灵敏度：相邻合格频点插值 + 全频段 √Lorentzian 回补 ----
-    asd = np.sqrt(psd_y)
+
+def _referral_stage(config, route, transfer_ctx, alignment_state, noise_state, dynamic):
+    """A06 相位灵敏度：相邻合格频点插值 + 全频段 √Lorentzian 回补。"""
+    freqs = route["freqs"]
+    welch_details = route["welch_details"]
+    asd = np.sqrt(route["psd_y"])
+    rows = transfer_ctx["rows"]
+    configured = transfer_ctx["configured"]
+    accepted = transfer_ctx["accepted"]
+    bands = transfer_ctx["bands"]
+    closure = transfer_ctx["closure"]
     block_reasons = []
     if welch_details["segments"] < welch_psd.MIN_WELCH_SEGMENTS:
         block_reasons.append("噪声帧长度不足最少 Welch 分段数")
@@ -565,7 +588,7 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
         referral_bands = []
     else:
         h, phase, band_ids, referral_bands, h_lor, phase_lor, lor_summary = transfer.refer_phase_asd(
-            freqs, asd, bands, accepted, lorentzian_fit=lor_fit)
+            freqs, asd, bands, accepted, lorentzian_fit=transfer_ctx["lor_fit"])
         if not referral_bands:
             block_reasons.append("有效频带内没有可折算的 Welch 频点")
 
@@ -592,7 +615,73 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
     status = _text(config.get("completion_status"))
     complete = bool(referral_bands) and len(accepted) == len(configured) and status == "completed"
     clean_primary = sum(1 for row in accepted.values() if row["quality_passed"])
-    summary = {
+    return dict(h=h, phase=phase, band_ids=band_ids, referral_bands=referral_bands,
+                h_lor=h_lor, phase_lor=phase_lor, lor_summary=lor_summary,
+                block_reasons=block_reasons, advisory_warnings=advisory_warnings,
+                referral_available=referral_available, referral_quality=referral_quality,
+                complete=complete, clean_primary=clean_primary)
+
+
+def analyze_data(run_dir: Path, config: dict) -> dict:
+    """读原始帧，输出 summary.json 与四张图；返回供会话摘要使用的精简结论。"""
+    diagram_state = _mapping(config.get("phase_diagram"))
+    fine_state = _mapping(config.get("fine_scan"))
+    noise_state = _mapping(config.get("noise"))
+    alignment_state = _mapping(config.get("pm_alignment"))
+    coarse_labels = [label for label in (_text(item) for item in diagram_state.get("labels") or ()) if label]
+    noise_labels = [label for label in (_text(item) for item in noise_state.get("labels") or ()) if label]
+    if not coarse_labels or not noise_labels:
+        raise ValueError("运行目录缺少相图或噪声帧清单，无法分析")
+    params = run_format.parameters(config)
+    segment_s = float(params.welch_segment_s)
+    results = output_path(run_dir, "results")
+    results.mkdir(parents=True, exist_ok=True)
+
+    diagram = _coarse_diagram(run_dir, coarse_labels, diagram_state)
+    noise = _noise_frames(run_dir, noise_labels, params)
+    route = _noise_route(diagram, noise, fine_state, segment_s)
+    transfer_ctx = _transfer_stage(run_dir, config, params, route)
+    referral = _referral_stage(config, route, transfer_ctx, alignment_state, noise_state,
+                               noise["dynamic"])
+
+    ctx = dict(
+        run_dir=run_dir,
+        config=config,
+        params=params,
+        segment_s=segment_s,
+        diagram_state=diagram_state,
+        **diagram,
+        **noise,
+        **route,
+        **transfer_ctx,
+        **referral,
+    )
+    summary = _build_summary(ctx)
+    (results / SUMMARY).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    _plots(results, summary, transfer_ctx["rows"], transfer_ctx["accepted"],
+           route["freqs"], referral["phase"], referral["band_ids"], referral["phase_lor"])
+    return compact(summary)
+
+
+def _build_summary(ctx: dict) -> dict:
+    """按原字段顺序拼出 summary.json 内容。"""
+    return {**_summary_identity(ctx), **_summary_diagram(ctx),
+            **_summary_measurement(ctx), **_summary_tail(ctx)}
+
+
+def _summary_identity(ctx):
+    advisory_warnings = ctx['advisory_warnings']
+    block_reasons = ctx['block_reasons']
+    complete = ctx['complete']
+    config = ctx['config']
+    freqs = ctx['freqs']
+    params = ctx['params']
+    referral_available = ctx['referral_available']
+    referral_bands = ctx['referral_bands']
+    referral_quality = ctx['referral_quality']
+    rows = ctx['rows']
+    run_dir = ctx['run_dir']
+    return {
         "run_dir": str(Path(run_dir).resolve()),
         "experiment_id": config.get("experiment_id"),
         "analysis_version": "mx-standard-rf-phase-sensitivity-v2",
@@ -606,6 +695,21 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
         "referral_available": referral_available,
         "referral_quality": referral_quality,
         "referral_warnings": list(advisory_warnings),
+    }
+
+
+def _summary_diagram(ctx):
+    chosen = ctx['chosen']
+    diagram_state = ctx['diagram_state']
+    fine_summary = ctx['fine_summary']
+    fit = ctx['fit']
+    grid = ctx['grid']
+    metrics = ctx['metrics']
+    phasors = ctx['phasors']
+    phi_deg = ctx['phi_deg']
+    slope_y = ctx['slope_y']
+    tangent_over_radius = ctx['tangent_over_radius']
+    return {
         "circle_fit": fit,
         "diagram": {
             "grid_deg": grid,
@@ -635,6 +739,30 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
             "first_point_drift_v": diagram_state.get("first_point_drift_v"),
             "warmup_delta_v": diagram_state.get("warmup_delta_v"),
         },
+    }
+
+
+def _summary_measurement(ctx):
+    asd_proj = ctx['asd_proj']
+    asd_raw_y = ctx['asd_raw_y']
+    asd_theta = ctx['asd_theta']
+    asd_y_route = ctx['asd_y_route']
+    circle_verdict = ctx['circle_verdict']
+    coarse = ctx['coarse']
+    dynamic = ctx['dynamic']
+    frames = ctx['frames']
+    freqs = ctx['freqs']
+    lockin_states = ctx['lockin_states']
+    params = ctx['params']
+    rate = ctx['rate']
+    ratio = ctx['ratio']
+    ratio_band = ctx['ratio_band']
+    segment_s = ctx['segment_s']
+    theta_note = ctx['theta_note']
+    theta_spread = ctx['theta_spread']
+    theta_usable = ctx['theta_usable']
+    verdict = ctx['verdict']
+    return {
         "rate_sa_s": rate,
         "welch_segment_s": segment_s,
         "segments": len(frames),
@@ -668,6 +796,22 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
         },
         "verdict": verdict,
         "circle_verdict": circle_verdict,
+    }
+
+
+def _summary_tail(ctx):
+    accepted = ctx['accepted']
+    advisory_warnings = ctx['advisory_warnings']
+    bands = ctx['bands']
+    block_reasons = ctx['block_reasons']
+    clean_primary = ctx['clean_primary']
+    closure = ctx['closure']
+    configured = ctx['configured']
+    lor_fit = ctx['lor_fit']
+    lor_summary = ctx['lor_summary']
+    referral_bands = ctx['referral_bands']
+    rows = ctx['rows']
+    return {
         "configured_frequencies_hz": configured,
         "transfer_attempts": len(rows),
         "accepted_primary_points": len(accepted),
@@ -691,6 +835,8 @@ def analyze_data(run_dir: Path, config: dict) -> dict:
             "相位灵敏度测量口径为 y 走线（工作点切线投影）：宽带档 A06 帧先按保留直流低通隔离 −5 kHz 载波镜像再取切线投影；θ 走线只作诊断，帧内相角散布超过阈值即判为缠绕不可用，不参与灵敏度结果。",
             "低频闭合（|H|/|K0| 0.8–1.2）等参考指标仅作告警与图例标注，不阻止有效频点参与出图与相位噪声折算。"],
     }
+
+
 
     (results / SUMMARY).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     _plots(results, summary, rows, accepted, freqs, phase, band_ids, phase_lor)

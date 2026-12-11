@@ -38,15 +38,15 @@ def compute_envelope(signal, larmor_samples_hint=None):
     analytic = hilbert(signal)
     return np.abs(analytic)
 
-def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
-    """对单个 shot npz 文件做完整分析：分段 + 拟合 + 汇总。
 
-    自动检测活跃窗口:
-      - build-up: 从 burst 开始到包络饱和 (达到峰值 90%), 避免拟合饱和平顶
-      - decay:   从 burst 结束到包络衰减至 baseline×1.5, 避免拟合纯噪声段
-    """
+def _load_shot(npz_path):
     with np.load(npz_path, allow_pickle=False) as source:
         data = {key: source[key].copy() for key in source.files}
+    return data
+
+
+def _prepare_data(data):
+    """取出时间轴、包络与基线对齐量，供后续各拟合阶段只读使用。"""
     time_s = data["time_s"]
     signal = data["signal"]
     t_burst_start = float(data["t_burst_start_s"])
@@ -65,6 +65,19 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
     # ---- 对齐包络 (使 envelope 基线与 raw signal 的 DC 电平一致, 便于画图对比) ----
     signal_dc = float(np.median(signal[pre_mask])) if pre_mask.sum() > 10 else 0.0
     envelope_aligned = envelope - baseline_offset + signal_dc
+    return dict(time_s=time_s, signal=signal, t_burst_start=t_burst_start,
+                t_burst_end=t_burst_end, envelope=envelope,
+                baseline_offset=baseline_offset, signal_dc=signal_dc,
+                envelope_aligned=envelope_aligned)
+
+
+def _fit_build_up(prep):
+    """Build-up 活跃窗口检测与包络三参数拟合。"""
+    time_s = prep["time_s"]
+    envelope = prep["envelope"]
+    t_burst_start = prep["t_burst_start"]
+    t_burst_end = prep["t_burst_end"]
+    baseline_offset = prep["baseline_offset"]
 
     # ================================================================
     # Build-up 活跃窗口: 从包络梯度检测
@@ -86,7 +99,6 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
 
     build_mask = (time_s >= t_burst_start) & (time_s <= build_active_end)
     t_build_abs = time_s[build_mask]
-    sig_build = signal[build_mask]
 
     # 初始猜测: 从包络估计 tau (63% 上升点)
     tau_init_build = 5e-4  # 默认 0.5ms
@@ -122,6 +134,22 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
     else:
         fit_reliable_BB = False
 
+    return dict(build_mask=build_mask, t_build_abs=t_build_abs,
+                popt_build=popt_build, fit_success_build=fit_success_build,
+                tau_BB=tau_BB, tau_BB_err=tau_BB_err,
+                fit_offset_BB=fit_offset_BB, fit_amp_BB=fit_amp_BB,
+                fit_omega_BB=fit_omega_BB, fit_phi_BB=fit_phi_BB,
+                fit_reliable_BB=fit_reliable_BB)
+
+
+def _fit_decay(prep, *, post_dark_time_s):
+    """Decay 活跃窗口检测与全振荡五参数拟合。"""
+    time_s = prep["time_s"]
+    signal = prep["signal"]
+    envelope = prep["envelope"]
+    t_burst_end = prep["t_burst_end"]
+    baseline_offset = prep["baseline_offset"]
+
     # ================================================================
     # Decay 活跃窗口: 从包络梯度检测
     # ================================================================
@@ -138,7 +166,6 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
 
     decay_mask = (time_s >= t_burst_end) & (time_s <= decay_active_end)
     t_decay_abs = time_s[decay_mask]
-    sig_decay = signal[decay_mask]
 
     # 初始猜测: 从包络估计 tau (1/e 衰减点)
     tau_init_decay = 1e-3  # 默认 1ms
@@ -162,7 +189,7 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
         )
         model_decay = make_bb_decay(t_burst_end)
         popt_decay, pcov_decay = _try_fit(
-            model_decay, t_decay_abs, sig_decay, p0_decay, bounds_decay, maxfev=50000
+            model_decay, t_decay_abs, signal[decay_mask], p0_decay, bounds_decay, maxfev=50000
         )
 
     fit_success_decay = popt_decay is not None
@@ -178,22 +205,46 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
     else:
         fit_reliable_dark = False
 
+    return dict(decay_mask=decay_mask, t_decay_abs=t_decay_abs,
+                popt_decay=popt_decay, fit_success_decay=fit_success_decay,
+                tau_dark=tau_dark, tau_dark_err=tau_dark_err,
+                fit_offset_dark=fit_offset_dark, fit_amp_dark=fit_amp_dark,
+                fit_omega_dark=fit_omega_dark, fit_phi_dark=fit_phi_dark,
+                fit_reliable_dark=fit_reliable_dark)
+
+
+def _r2(y, yhat):
+    ss_res = np.nansum((y - yhat) ** 2)
+    ss_tot = np.nansum((y - np.nanmean(y)) ** 2)
+    return 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+
+
+def _curve_diagnostics(prep, build, decay):
+    """按原口径生成拟合曲线、残差与 R²（曲线只在活跃段填实）。"""
+    time_s = prep["time_s"]
+    signal = prep["signal"]
+    envelope_aligned = prep["envelope_aligned"]
+    baseline_offset = prep["baseline_offset"]
+    signal_dc = prep["signal_dc"]
+    t_burst_start = prep["t_burst_start"]
+    t_burst_end = prep["t_burst_end"]
+
     # ---- 拟合曲线 (在活跃段填实, 其余 NaN) ----
-    if fit_success_build:
+    if build["fit_success_build"]:
         model_env_eval = make_env_build_up(t_burst_start)
         fit_build_curve = np.full_like(time_s, np.nan)
         # 包络模型拟合的结果在 envelope 尺度上; 对齐到 signal 尺度便于画图
-        fit_build_curve[build_mask] = (
-            model_env_eval(t_build_abs, *popt_build) - baseline_offset + signal_dc
+        fit_build_curve[build["build_mask"]] = (
+            model_env_eval(build["t_build_abs"], *build["popt_build"]) - baseline_offset + signal_dc
         )
     else:
         fit_build_curve = np.full_like(time_s, np.nan)
 
-    if fit_success_decay:
+    if decay["fit_success_decay"]:
         model_decay_eval = make_bb_decay(t_burst_end)
         fit_decay_curve = np.full_like(time_s, np.nan)
         # decay 用全振荡模型, 已在 signal 尺度上
-        fit_decay_curve[decay_mask] = model_decay_eval(t_decay_abs, *popt_decay)
+        fit_decay_curve[decay["decay_mask"]] = model_decay_eval(decay["t_decay_abs"], *decay["popt_decay"])
     else:
         fit_decay_curve = np.full_like(time_s, np.nan)
 
@@ -202,63 +253,84 @@ def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
     # decay:   比较原始 signal vs 全振荡拟合 (两者都在 signal 尺度)
     res_build = np.full_like(time_s, np.nan)
     res_decay = np.full_like(time_s, np.nan)
-    res_build[build_mask] = envelope_aligned[build_mask] - fit_build_curve[build_mask]
-    res_decay[decay_mask] = signal[decay_mask] - fit_decay_curve[decay_mask]
+    res_build[build["build_mask"]] = envelope_aligned[build["build_mask"]] - fit_build_curve[build["build_mask"]]
+    res_decay[decay["decay_mask"]] = signal[decay["decay_mask"]] - fit_decay_curve[decay["decay_mask"]]
 
     # ---- R² ----
-    def _r2(y, yhat):
-        ss_res = np.nansum((y - yhat) ** 2)
-        ss_tot = np.nansum((y - np.nanmean(y)) ** 2)
-        return 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+    r2_build = _r2(envelope_aligned[build["build_mask"]], fit_build_curve[build["build_mask"]]) if build["fit_success_build"] and np.sum(build["build_mask"]) > 5 else float("nan")
+    r2_decay = _r2(signal[decay["decay_mask"]], fit_decay_curve[decay["decay_mask"]]) if decay["fit_success_decay"] and np.sum(decay["decay_mask"]) > 5 else float("nan")
 
-    r2_build = _r2(envelope_aligned[build_mask], fit_build_curve[build_mask]) if fit_success_build and np.sum(build_mask) > 5 else float("nan")
-    r2_decay = _r2(signal[decay_mask], fit_decay_curve[decay_mask]) if fit_success_decay and np.sum(decay_mask) > 5 else float("nan")
+    return dict(fit_build_curve=fit_build_curve, fit_decay_curve=fit_decay_curve,
+                res_build=res_build, res_decay=res_decay,
+                r2_build=r2_build, r2_decay=r2_decay)
+
+
+def _build_result(pump_high_v, prep, build, decay, diag):
+    """汇总标量、曲线与残差，字段顺序与原返回字典一致。"""
+    tau_BB = build["tau_BB"]
+    tau_dark = decay["tau_dark"]
+    fit_success_build = build["fit_success_build"]
+    fit_success_decay = decay["fit_success_decay"]
 
     # ---- R_pump_eff ----
     Gamma_BB = 1.0 / tau_BB if (fit_success_build and tau_BB and tau_BB > 0) else float("nan")
     Gamma_dark = 1.0 / tau_dark if (fit_success_decay and tau_dark and tau_dark > 0) else float("nan")
     R_pump_eff = Gamma_BB - Gamma_dark if (fit_success_build and fit_success_decay) else float("nan")
 
-    rms_res_build = float(np.sqrt(np.nanmean(res_build[build_mask] ** 2))) if fit_success_build else float("nan")
-    rms_res_decay = float(np.sqrt(np.nanmean(res_decay[decay_mask] ** 2))) if fit_success_decay else float("nan")
+    rms_res_build = float(np.sqrt(np.nanmean(diag["res_build"][build["build_mask"]] ** 2))) if fit_success_build else float("nan")
+    rms_res_decay = float(np.sqrt(np.nanmean(diag["res_decay"][decay["decay_mask"]] ** 2))) if fit_success_decay else float("nan")
 
     return {
         "pump_high_v": pump_high_v,
-        "t_burst_start_s": t_burst_start,
-        "t_burst_end_s": t_burst_end,
-        "baseline_offset": baseline_offset,
+        "t_burst_start_s": prep["t_burst_start"],
+        "t_burst_end_s": prep["t_burst_end"],
+        "baseline_offset": prep["baseline_offset"],
         # ---- Build-up 拟合结果 ----
         "tau_BB_s": tau_BB,
-        "tau_BB_err_s": tau_BB_err,
+        "tau_BB_err_s": build["tau_BB_err"],
         "Gamma_BB_per_s": Gamma_BB,
-        "omega_build_Hz": (fit_omega_BB / (2*np.pi)) if fit_omega_BB else None,
-        "phi_build_rad": fit_phi_BB,
-        "r2_build": r2_build,
+        "omega_build_Hz": (build["fit_omega_BB"] / (2*np.pi)) if build["fit_omega_BB"] else None,
+        "phi_build_rad": build["fit_phi_BB"],
+        "r2_build": diag["r2_build"],
         "rms_res_build_V": rms_res_build,
-        "fit_reliable_BB": fit_reliable_BB,
+        "fit_reliable_BB": build["fit_reliable_BB"],
         # ---- Decay 拟合结果 ----
         "tau_dark_s": tau_dark,
-        "tau_dark_err_s": tau_dark_err,
+        "tau_dark_err_s": decay["tau_dark_err"],
         "Gamma_dark_per_s": Gamma_dark,
-        "omega_decay_Hz": (fit_omega_dark / (2*np.pi)) if fit_omega_dark else None,
-        "phi_decay_rad": fit_phi_dark,
-        "r2_decay": r2_decay,
+        "omega_decay_Hz": (decay["fit_omega_dark"] / (2*np.pi)) if decay["fit_omega_dark"] else None,
+        "phi_decay_rad": decay["fit_phi_dark"],
+        "r2_decay": diag["r2_decay"],
         "rms_res_decay_V": rms_res_decay,
-        "fit_reliable_dark": fit_reliable_dark,
+        "fit_reliable_dark": decay["fit_reliable_dark"],
         # ---- 综合 ----
         "R_pump_eff_per_s": R_pump_eff,
         # ---- 用于画图 ----
-        "time_s": time_s,
-        "signal": signal,
-        "envelope": envelope_aligned,          # 对齐到 signal DC 电平的包络
-        "envelope_raw": envelope,              # 原始 Hilbert 包络 (用于参考)
-        "signal_dc": signal_dc,
-        "fit_build_curve": fit_build_curve,    # 已对齐到 signal 尺度
-        "fit_decay_curve": fit_decay_curve,
-        "res_build": res_build,
-        "res_decay": res_decay,
+        "time_s": prep["time_s"],
+        "signal": prep["signal"],
+        "envelope": prep["envelope_aligned"],          # 对齐到 signal DC 电平的包络
+        "envelope_raw": prep["envelope"],              # 原始 Hilbert 包络 (用于参考)
+        "signal_dc": prep["signal_dc"],
+        "fit_build_curve": diag["fit_build_curve"],    # 已对齐到 signal 尺度
+        "fit_decay_curve": diag["fit_decay_curve"],
+        "res_build": diag["res_build"],
+        "res_decay": diag["res_decay"],
         "fit_success_build": fit_success_build,
         "fit_success_decay": fit_success_decay,
-        "popt_build": popt_build,
-        "popt_decay": popt_decay,
+        "popt_build": build["popt_build"],
+        "popt_decay": decay["popt_decay"],
     }
+
+
+def fit_one_shot(npz_path, pump_high_v, post_dark_time_s):
+    """对单个 shot npz 文件做完整分析：分段 + 拟合 + 汇总。
+
+    自动检测活跃窗口:
+      - build-up: 从 burst 开始到包络饱和 (达到峰值 90%), 避免拟合饱和平顶
+      - decay:   从 burst 结束到包络衰减至 baseline×1.5, 避免拟合纯噪声段
+    """
+    prep = _prepare_data(_load_shot(npz_path))
+    build = _fit_build_up(prep)
+    decay = _fit_decay(prep, post_dark_time_s=post_dark_time_s)
+    diag = _curve_diagnostics(prep, build, decay)
+    return _build_result(pump_high_v, prep, build, decay, diag)
