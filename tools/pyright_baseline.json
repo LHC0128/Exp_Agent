@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1708,
+ "total": 1707,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -305,9 +305,6 @@
    "reportIndexIssue": 5,
    "reportOperatorIssue": 1,
    "reportOptionalMemberAccess": 4
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py": {
-   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
    "reportAttributeAccessIssue": 1,

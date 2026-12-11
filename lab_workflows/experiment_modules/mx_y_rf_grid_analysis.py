@@ -8,19 +8,31 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-from typing import Any, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Protocol, TypeVar
 
 import matplotlib
 import numpy as np
 import yaml
 
-from ..experiment_params import ExperimentParams
 from ..plotting import format_axis, new_figure, save_figure, set_plot_style
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
 
 
-ParamsT = TypeVar("ParamsT", bound=ExperimentParams)
+class GridParams(Protocol):
+    """网格分析要求的参数接口：由运行配置的外部参数构造，并给出每点噪声平均次数。"""
+
+    @property
+    def noise_n_avg(self) -> int: ...
+
+    @classmethod
+    def from_external(cls, values: dict[str, Any], *, schema_version: int = ..., strict: bool = ...) -> Self: ...
+
+
+ParamsT = TypeVar("ParamsT", bound=GridParams)
 
 
 @dataclass(frozen=True, slots=True)
@@ -295,7 +307,7 @@ def _fill_point_record(
 
 def _has_complete_point_files(
     point_raw: Path,
-    params: ExperimentParams,
+    params: GridParams,
 ) -> bool:
     """判断单点原始幅度扫描与全部噪声文件是否齐全。"""
     return (
@@ -309,7 +321,7 @@ def _has_complete_point_files(
 
 def _evaluate_grid_point(
     point_raw: Path,
-    params: ExperimentParams,
+    params: GridParams,
     record: dict[str, Any],
     status: str,
     *,
@@ -339,7 +351,7 @@ def _evaluate_grid_point(
 def _write_grid_point_plot(
     results_dir: Path,
     point_dir: Path,
-    params: ExperimentParams,
+    params: GridParams,
     spec: GridAnalysisSpec,
     key: str,
     evaluation: dict[str, Any],
@@ -430,7 +442,7 @@ def _update_grid_matrices(
 def _analyze_grid_points(
     raw_dir: Path,
     point_results_dir: Path,
-    params: ExperimentParams,
+    params: GridParams,
     spec: GridAnalysisSpec,
     manifest: dict[str, Any],
     matrices: dict[str, Any],
@@ -610,7 +622,7 @@ def _save_grid_results(
 
 def _plot_grid_best_points(
     results_dir: Path,
-    params: ExperimentParams,
+    params: GridParams,
     evaluations: dict[str, dict[str, Any]],
     best: dict[str, Any] | None,
     zero_point_best: dict[str, Any] | None,
