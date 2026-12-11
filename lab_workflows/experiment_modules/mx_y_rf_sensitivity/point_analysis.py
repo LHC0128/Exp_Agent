@@ -35,24 +35,8 @@ def _load_noise(
     return waveforms, rates
 
 
-def evaluate_mx_y_rf_point(
-    raw_dir: Path,
-    params: MxYRFParams,
-    *,
-    include_rejected_fit_diagnostics: bool = False,
-    ignore_relative_gamma_uncertainty: bool = False,
-    initial_center: float | None = None,
-) -> dict[str, Any]:
-    """评估一个完整的 Mx Y RF 灵敏度工作点，不写文件也不连接仪器。
-
-    ``include_rejected_fit_diagnostics`` 只允许幅度等效线宽模式在响应拟合被
-    质量门槛拒绝后继续计算诊断谱；该点仍保持无效，不参与最优值判断。
-    ``ignore_relative_gamma_uncertainty`` 用于需要保留线宽不确定度、但不以该
-    指标拒绝拟合的实验变体；其他拟合质量门槛仍然生效。
-    ``initial_center`` 用于实验变体指定幅度色散拟合的 V0 初始值；不指定时
-    保留 Mx Y 的历史初始化方式。
-    """
-    raw_dir = Path(raw_dir)
+def _load_amplitude_scan(raw_dir: Path) -> dict[str, Any]:
+    """读取幅度扫描汇总并给出坏点/拟合掩码。"""
     amplitude_path = raw_dir / "amplitude_scan.npz"
     if not amplitude_path.exists():
         raise FileNotFoundError(f"缺少幅度扫描汇总: {amplitude_path}")
@@ -61,7 +45,20 @@ def evaluate_mx_y_rf_point(
         r_key = "r_mean_v" if "r_mean_v" in data.files else "r_scalar_mean_v"
         r_mean_v = np.asarray(data[r_key], dtype=float)
         r_std_v = np.asarray(data["r_std_v"], dtype=float)
+    return dict(amplitude_vpp=amplitude_vpp, r_mean_v=r_mean_v, r_std_v=r_std_v)
 
+
+def _fit_amplitude_response(
+    loaded: dict[str, Any],
+    params: MxYRFParams,
+    *,
+    ignore_relative_gamma_uncertainty: bool = False,
+    initial_center: float | None = None,
+) -> dict[str, Any]:
+    """幅度色散拟合及坏点判据、响应结果字典。"""
+    amplitude_vpp = loaded["amplitude_vpp"]
+    r_mean_v = loaded["r_mean_v"]
+    r_std_v = loaded["r_std_v"]
     bad_point_mask = (
         ~np.isfinite(amplitude_vpp)
         | ~np.isfinite(r_mean_v)
@@ -91,30 +88,32 @@ def evaluate_mx_y_rf_point(
         "excluded_point_count": int(np.count_nonzero(bad_point_mask)),
         "excluded_amplitude_vpp": amplitude_vpp[bad_point_mask].tolist(),
     }
-    result: dict[str, Any] = {
+    return dict(bad_point_mask=bad_point_mask, fit_mask=fit_mask,
+                response_fit=response_fit, response_result=response_result,
+                relative_gamma_uncertainty_max=relative_gamma_uncertainty_max)
+
+
+def _base_result(loaded, params, response) -> dict[str, Any]:
+    return {
         "valid": False,
         "invalid_reasons": [],
         "warnings": [],
-        "amplitude_vpp": amplitude_vpp,
-        "r_mean_v": r_mean_v,
-        "r_std_v": r_std_v,
-        "bad_point_mask": bad_point_mask,
-        "fit_mask": fit_mask,
-        "response_fit": response_fit,
-        "response_result": response_result,
+        "amplitude_vpp": loaded["amplitude_vpp"],
+        "r_mean_v": loaded["r_mean_v"],
+        "r_std_v": loaded["r_std_v"],
+        "bad_point_mask": response["bad_point_mask"],
+        "fit_mask": response["fit_mask"],
+        "response_fit": response["response_fit"],
+        "response_result": response["response_result"],
     }
-    response_rejection_reasons: list[str] = []
-    if not response_fit.success:
-        response_rejection_reasons = [
-            "幅度色散拟合质量不合格: "
-            + "；".join(response_fit.rejection_reasons)
-        ]
-        result["invalid_reasons"] = response_rejection_reasons
-        if (
-            not include_rejected_fit_diagnostics
-            or params.linewidth_mode != "amplitude_equivalent"
-        ):
-            return result
+
+
+def _slope_checks(loaded, params, response) -> dict[str, Any]:
+    """中心线性斜率、零点实测斜率与两者偏差告警。"""
+    amplitude_vpp = loaded["amplitude_vpp"]
+    r_mean_v = loaded["r_mean_v"]
+    fit_mask = response["fit_mask"]
+    response_fit = response["response_fit"]
 
     primary_slope = abs(response_fit.amplitude / response_fit.gamma**2)
     linear = central_absolute_linear_fit(
@@ -158,7 +157,15 @@ def evaluate_mx_y_rf_point(
             f"R^2={zero_point_linear['r_squared']:.4f}，"
             f"低于全局拟合参考门槛 {params.fit_r_squared_min:.4f}"
         )
+    return dict(primary_slope=primary_slope, linear=linear,
+                zero_point_linear=zero_point_linear, zero_point_slope=zero_point_slope,
+                slope_difference=slope_difference, warnings=warnings)
 
+
+def _linewidth_stage(raw_dir, params, response, warnings) -> dict[str, Any]:
+    """模式1扫频或幅度等效线宽；扫频拟合失败时返回 fit_failed 供调用方提前返回。"""
+    response_fit = response["response_fit"]
+    relative_gamma_uncertainty_max = response["relative_gamma_uncertainty_max"]
     frequency_scan_hz: np.ndarray | None = None
     frequency_response_v: np.ndarray | None = None
     linewidth_fit = None
@@ -179,22 +186,11 @@ def evaluate_mx_y_rf_point(
             relative_gamma_uncertainty_max=relative_gamma_uncertainty_max,
         )
         if not linewidth_fit.success:
-            result["invalid_reasons"] = [
-                "模式1 R-sqrt-Lorentzian 拟合质量不合格: "
-                + "；".join(linewidth_fit.rejection_reasons)
-            ]
-            result.update(
-                {
-                    "primary_slope": primary_slope,
-                    "linear": linear,
-                    "slope_difference": slope_difference,
-                    "frequency_scan_hz": frequency_scan_hz,
-                    "frequency_response_v": frequency_response_v,
-                    "linewidth_fit": linewidth_fit,
-                    "warnings": warnings,
-                }
-            )
-            return result
+            return dict(fit_failed=True,
+                        frequency_scan_hz=frequency_scan_hz,
+                        frequency_response_v=frequency_response_v,
+                        linewidth_fit=linewidth_fit,
+                        hwhm_hz=None, linewidth_result=None)
         hwhm_hz: float | None = linewidth_fit.gamma
         linewidth_result = {
             **linewidth_fit.to_dict(),
@@ -220,7 +216,19 @@ def evaluate_mx_y_rf_point(
             warnings.append(
                 "Y_RF_NT_PER_VPP 未填写：不计算模式2等效 HWHM 和频段中位数"
             )
+    return dict(fit_failed=False,
+                frequency_scan_hz=frequency_scan_hz,
+                frequency_response_v=frequency_response_v,
+                linewidth_fit=linewidth_fit,
+                hwhm_hz=hwhm_hz, linewidth_result=linewidth_result)
 
+
+def _noise_sensitivity(raw_dir, params, *, slope, linewidth, warnings) -> dict[str, Any]:
+    """噪声 Welch PSD 与主/零点两条灵敏度谱。"""
+    primary_slope = slope["primary_slope"]
+    zero_point_linear = slope["zero_point_linear"]
+    zero_point_slope = slope["zero_point_slope"]
+    hwhm_hz = linewidth["hwhm_hz"]
     noise_waveforms, rates = _load_noise(raw_dir, params.noise_n_avg)
     frequency_hz, psd_r = average_welch_psd(noise_waveforms, rates)
     sensitivity = sensitivity_spectrum(
@@ -247,11 +255,21 @@ def evaluate_mx_y_rf_point(
             "自动平坦段识别失败，未报告灵敏度单值："
             f"{sensitivity['flat_detection_reason']}"
         )
+    return dict(rates=rates, frequency_hz=frequency_hz, psd_r=psd_r,
+                sensitivity=sensitivity, zero_point_sensitivity=zero_point_sensitivity,
+                flat_success=flat_success)
 
+
+def _invalid_reasons(response_rejection_reasons, linewidth, noise, slope):
+    """主法与零点局部斜率法各自的无效原因。"""
+    hwhm_hz = linewidth["hwhm_hz"]
+    sensitivity = noise["sensitivity"]
+    zero_point_linear = slope["zero_point_linear"]
+    zero_point_sensitivity = noise["zero_point_sensitivity"]
     invalid_reasons = list(response_rejection_reasons)
     if hwhm_hz is None:
         invalid_reasons.append("缺少有效的幅度等效 HWHM")
-    if not flat_success:
+    if not noise["flat_success"]:
         invalid_reasons.append(
             "自动平坦段识别失败: "
             f"{sensitivity['flat_detection_reason']}"
@@ -271,28 +289,95 @@ def evaluate_mx_y_rf_point(
             "零点局部斜率法自动平坦段识别失败: "
             f"{zero_point_sensitivity['flat_detection_reason']}"
         )
+    return invalid_reasons, zero_point_invalid_reasons
+
+
+def evaluate_mx_y_rf_point(
+    raw_dir: Path,
+    params: MxYRFParams,
+    *,
+    include_rejected_fit_diagnostics: bool = False,
+    ignore_relative_gamma_uncertainty: bool = False,
+    initial_center: float | None = None,
+) -> dict[str, Any]:
+    """评估一个完整的 Mx Y RF 灵敏度工作点，不写文件也不连接仪器。
+
+    ``include_rejected_fit_diagnostics`` 只允许幅度等效线宽模式在响应拟合被
+    质量门槛拒绝后继续计算诊断谱；该点仍保持无效，不参与最优值判断。
+    ``ignore_relative_gamma_uncertainty`` 用于需要保留线宽不确定度、但不以该
+    指标拒绝拟合的实验变体；其他拟合质量门槛仍然生效。
+    ``initial_center`` 用于实验变体指定幅度色散拟合的 V0 初始值；不指定时
+    保留 Mx Y 的历史初始化方式。
+    """
+    raw_dir = Path(raw_dir)
+    loaded = _load_amplitude_scan(raw_dir)
+    response = _fit_amplitude_response(
+        loaded,
+        params,
+        ignore_relative_gamma_uncertainty=ignore_relative_gamma_uncertainty,
+        initial_center=initial_center,
+    )
+    result = _base_result(loaded, params, response)
+    response_rejection_reasons: list[str] = []
+    if not response["response_fit"].success:
+        response_rejection_reasons = [
+            "幅度色散拟合质量不合格: "
+            + "；".join(response["response_fit"].rejection_reasons)
+        ]
+        result["invalid_reasons"] = response_rejection_reasons
+        if (
+            not include_rejected_fit_diagnostics
+            or params.linewidth_mode != "amplitude_equivalent"
+        ):
+            return result
+
+    slope = _slope_checks(loaded, params, response)
+    warnings = slope["warnings"]
+    linewidth = _linewidth_stage(raw_dir, params, response, warnings)
+    if linewidth["fit_failed"]:
+        result["invalid_reasons"] = [
+            "模式1 R-sqrt-Lorentzian 拟合质量不合格: "
+            + "；".join(linewidth["linewidth_fit"].rejection_reasons)
+        ]
+        result.update(
+            {
+                "primary_slope": slope["primary_slope"],
+                "linear": slope["linear"],
+                "slope_difference": slope["slope_difference"],
+                "frequency_scan_hz": linewidth["frequency_scan_hz"],
+                "frequency_response_v": linewidth["frequency_response_v"],
+                "linewidth_fit": linewidth["linewidth_fit"],
+                "warnings": warnings,
+            }
+        )
+        return result
+
+    noise = _noise_sensitivity(raw_dir, params, slope=slope, linewidth=linewidth, warnings=warnings)
+    invalid_reasons, zero_point_invalid_reasons = _invalid_reasons(
+        response_rejection_reasons, linewidth, noise, slope
+    )
     result.update(
         {
             "valid": not invalid_reasons,
             "invalid_reasons": invalid_reasons,
             "warnings": warnings,
-            "primary_slope": primary_slope,
-            "linear": linear,
-            "slope_difference": slope_difference,
-            "zero_point_linear": zero_point_linear,
-            "zero_point_slope": zero_point_slope,
-            "zero_point_sensitivity": zero_point_sensitivity,
+            "primary_slope": slope["primary_slope"],
+            "linear": slope["linear"],
+            "slope_difference": slope["slope_difference"],
+            "zero_point_linear": slope["zero_point_linear"],
+            "zero_point_slope": slope["zero_point_slope"],
+            "zero_point_sensitivity": noise["zero_point_sensitivity"],
             "zero_point_valid": not zero_point_invalid_reasons,
             "zero_point_invalid_reasons": zero_point_invalid_reasons,
-            "frequency_scan_hz": frequency_scan_hz,
-            "frequency_response_v": frequency_response_v,
-            "linewidth_fit": linewidth_fit,
-            "hwhm_hz": hwhm_hz,
-            "linewidth_result": linewidth_result,
-            "noise_rates": rates,
-            "frequency_hz": frequency_hz,
-            "psd_r": psd_r,
-            "sensitivity": sensitivity,
+            "frequency_scan_hz": linewidth["frequency_scan_hz"],
+            "frequency_response_v": linewidth["frequency_response_v"],
+            "linewidth_fit": linewidth["linewidth_fit"],
+            "hwhm_hz": linewidth["hwhm_hz"],
+            "linewidth_result": linewidth["linewidth_result"],
+            "noise_rates": noise["rates"],
+            "frequency_hz": noise["frequency_hz"],
+            "psd_r": noise["psd_r"],
+            "sensitivity": noise["sensitivity"],
         }
     )
     return result

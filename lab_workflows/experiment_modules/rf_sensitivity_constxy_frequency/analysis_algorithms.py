@@ -423,6 +423,211 @@ def fit_lorentzian(freqs: np.ndarray, response: np.ndarray,
     return out
 
 
+def _double_lorentzian_model(f, P0, Gamma, Omega, C):
+    num = np.sqrt(Gamma**2 + f**2)
+    d1 = Gamma**2 - f**2 + Omega**2
+    d2 = 4.0 * Gamma**2 * f**2
+    den = np.sqrt(d1 * d1 + d2)
+    return C + P0 * num / np.maximum(den, 1e-12)
+
+
+def _double_lorentzian_no_offset(f, P0, Gamma, Omega):
+    return _double_lorentzian_model(f, P0, Gamma, Omega, 0.0)
+
+
+def _dl_start_values(f_v, r_v, p0_P0, p0_Gamma, p0_Omega, p0_offset):
+    """峰位/谷值统计与原自动初始猜测。"""
+    f_min_data = float(f_v.min())
+    f_max_data = float(f_v.max())
+    peak_idx = int(np.argmax(r_v))
+    peak_freq_data = float(f_v[peak_idx])
+    peak_val = float(r_v[peak_idx])
+    valley_val = float(np.min(r_v))
+
+    # ---- 初始猜测 ----
+    Omega_0 = p0_Omega if p0_Omega is not None else peak_freq_data
+    if p0_Gamma is not None:
+        Gamma_0 = p0_Gamma
+    else:
+        # 用峰值点响应的 0-baseline (近似 peak - right tail) 反推 Γ
+        # 在 Γ << Ω 时，peak_val ≈ P0 · 1/(2Γ)·√(1+(Γ/Ω)²) ≈ P0/(2Γ)
+        # 没有 P0 信息时，假设 P0 ≈ peak_val * 2 * Gamma_0
+        Gamma_0 = 200.0
+
+    # P0 反推：Γ << Ω 时 peak_val ≈ P0/(2Γ) → P0 ≈ 2Γ · peak_val
+    P0_0 = p0_P0 if p0_P0 is not None else float(2.0 * Gamma_0 * (peak_val - valley_val))
+
+    C_0 = p0_offset if p0_offset is not None else float(np.min(r_v))
+    return dict(f_min_data=f_min_data, f_max_data=f_max_data,
+                peak_freq_data=peak_freq_data, peak_val=peak_val, valley_val=valley_val,
+                Omega_0=Omega_0, Gamma_0=Gamma_0, P0_0=P0_0, C_0=C_0)
+
+
+def _dl_bounds(start, r_v, include_offset, Gamma_min, Gamma_max, Omega_min, Omega_max):
+    """原边界规则：以数据跨度与初始猜测给出 Γ/Ω/P0 上界。"""
+    f_min_data = start["f_min_data"]
+    f_max_data = start["f_max_data"]
+    Omega_0 = start["Omega_0"]
+    P0_0 = start["P0_0"]
+    C_0 = start["C_0"]
+
+    # ---- 边界 ----
+    if Gamma_max is None:
+        Gamma_max = max((f_max_data - f_min_data) / 2.0, 10.0)
+    if Omega_max is None:
+        Omega_max = max(f_max_data * 1.05, Omega_0 * 2.0)
+
+    P0_max = max(10.0 * P0_0, abs(r_v.max() - C_0) * (Gamma_max + f_max_data))
+
+    if include_offset:
+        bounds_full = ([0.0, Gamma_min, Omega_min,
+                        -10.0 * abs(C_0) - 1e-3],
+                       [P0_max, Gamma_max, Omega_max,
+                        10.0 * (abs(C_0) + 1e-3)])
+    else:
+        bounds_full = None
+    return dict(Gamma_max=Gamma_max, Omega_max=Omega_max, P0_max=P0_max,
+                bounds_full=bounds_full)
+
+
+def _dl_curve_fit(f_v, r_v, p0_init, bounds_, include_offset):
+    """带/不带 offset 的 curve_fit 封装。"""
+    if include_offset:
+        return scipy_optimize.curve_fit(
+            _double_lorentzian_model, f_v, r_v, p0=list(p0_init),
+            bounds=bounds_, maxfev=20000,
+        )
+    return scipy_optimize.curve_fit(
+        _double_lorentzian_no_offset, f_v, r_v, p0=list(p0_init[:3]),
+        bounds=bounds_, maxfev=20000,
+    )
+
+
+def _dl_global_search(f_v, r_v, start, bounds, include_offset, Gamma_min, Omega_min):
+    """(1) Differential Evolution 全局搜索 (避免卡局部最优)。"""
+    best_popt = None
+    best_resid = np.inf
+    if include_offset:
+        try:
+            def obj(p):
+                P0, G, O, C = p
+                if G < Gamma_min or O < Omega_min or O > bounds["Omega_max"]:
+                    return 1e15
+                r_pred = _double_lorentzian_model(f_v, P0, G, O, C)
+                if not np.all(np.isfinite(r_pred)):
+                    return 1e15
+                return float(np.sum((r_v - r_pred) ** 2))
+
+            res_de = scipy_optimize.differential_evolution(
+                obj, bounds=bounds["bounds_full"],
+                maxiter=300, tol=1e-9, seed=42,
+                polish=False, init="sobol",
+            )
+            if res_de.fun < best_resid:
+                best_resid = res_de.fun
+                best_popt = list(res_de.x)
+        except Exception:
+            pass
+    return best_popt, best_resid
+
+
+def _dl_restarts(f_v, r_v, start, bounds, include_offset, Gamma_min, Omega_min):
+    """(2) 多重 Levenberg-Marquardt restart, 散布在 Γ 几个数量级。"""
+    best_popt, best_resid = _dl_global_search(
+        f_v, r_v, start, bounds, include_offset, Gamma_min, Omega_min)
+    best_pcov = None
+    Gamma_0 = start["Gamma_0"]
+    Omega_0 = start["Omega_0"]
+    P0_0 = start["P0_0"]
+    C_0 = start["C_0"]
+    candidate_gammas = [Gamma_0 * f for f in [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0]]
+    candidate_omegas = [Omega_0 * f for f in [0.95, 0.98, 1.0, 1.02, 1.05]]
+    candidate_P0s = [P0_0 * f for f in [0.5, 0.7, 1.0, 1.5]]
+    restart_bounds = bounds["bounds_full"] if include_offset else (
+        [0.0, Gamma_min, Omega_min],
+        [bounds["P0_max"], bounds["Gamma_max"], bounds["Omega_max"]],
+    )
+    for g_init in candidate_gammas:
+        for o_init in candidate_omegas:
+            for p_init in candidate_P0s:
+                p0_init = [p_init, g_init, o_init, C_0] \
+                    if include_offset else [p_init, g_init, o_init]
+                try:
+                    popt_, pcov_ = _dl_curve_fit(
+                        f_v, r_v, p0_init, restart_bounds, include_offset,
+                    )
+                    rpred = (_double_lorentzian_model(f_v, *popt_) if include_offset
+                              else _double_lorentzian_no_offset(f_v, *popt_))
+                    resid = float(np.sum((r_v - rpred) ** 2))
+                    if resid < best_resid:
+                        best_resid = resid
+                        best_popt = list(popt_) if include_offset else \
+                            list(popt_) + [0.0]
+                        best_pcov = pcov_
+                except Exception:
+                    continue
+    return best_popt, best_pcov, best_resid
+
+
+def _dl_polish(f_v, r_v, best_popt, best_pcov, best_resid, bounds, include_offset, Gamma_min, Omega_min):
+    """(3) 在 best_popt 附近精修。"""
+    bounds_local = bounds["bounds_full"] if include_offset else (
+        [0.0, Gamma_min, Omega_min],
+        [bounds["P0_max"], bounds["Gamma_max"], bounds["Omega_max"]],
+    )
+    try:
+        popt_final, pcov_final = _dl_curve_fit(
+            f_v, r_v, best_popt, bounds_local, include_offset)
+        rpred_final = (_double_lorentzian_model(f_v, *popt_final) if include_offset
+                        else _double_lorentzian_no_offset(f_v, *popt_final))
+        resid_final = float(np.sum((r_v - rpred_final) ** 2))
+        if resid_final <= best_resid * 1.05:
+            best_popt = list(popt_final) if include_offset else \
+                list(popt_final) + [0.0]
+            best_pcov = pcov_final
+    except Exception:
+        pass
+    return best_popt, best_pcov
+
+
+def _dl_finalize(out, f_v, r_v, popt, best_pcov, include_offset, start):
+    """把最优参数、不确定度、残差与绘图曲线写回结果字典。"""
+    f_min_data = start["f_min_data"]
+    f_max_data = start["f_max_data"]
+    P0_fit, Gamma_fit, Omega_fit, offset_fit = (
+        float(popt[0]), float(popt[1]), float(popt[2]), float(popt[3]))
+    perr = np.sqrt(np.diag(best_pcov)) if best_pcov is not None else np.full(4 if include_offset else 3, np.nan)
+    if not include_offset:
+        perr = np.append(perr, 0.0)
+    P0_unc, Gamma_unc, Omega_unc, offset_unc = (
+        float(perr[0]), float(perr[1]),
+        float(perr[2]), float(perr[3]))
+    residual = r_v - (_double_lorentzian_model(f_v, *popt) if include_offset
+                      else _double_lorentzian_no_offset(f_v, *popt[:3]))
+
+    fit_grid = np.linspace(f_min_data, f_max_data, 400)
+    fit_vals = (_double_lorentzian_model(fit_grid, *popt) if include_offset
+                else _double_lorentzian_no_offset(fit_grid, *popt[:3]))
+
+    out.update({
+        "success": True,
+        "P0": P0_fit,
+        "Gamma_Hz": Gamma_fit,
+        "Omega_Ctrl_Hz": Omega_fit,
+        "offset_V": offset_fit,
+        "P0_unc": P0_unc,
+        "Gamma_unc_Hz": Gamma_unc,
+        "Omega_unc_Hz": Omega_unc,
+        "offset_unc_V": offset_unc,
+        "residual_std": float(np.std(residual)),
+        "residual_max": float(np.max(np.abs(residual))),
+        "fit_curve_freqs": fit_grid,
+        "fit_curve_values": fit_vals,
+        "message": "ok",
+    })
+    return out
+
+
 def fit_doublelorentzian(freqs: np.ndarray, response: np.ndarray,
                           is_suspicious: np.ndarray = None,
                           exclude_suspicious: bool = True,
@@ -500,176 +705,20 @@ def fit_doublelorentzian(freqs: np.ndarray, response: np.ndarray,
     r_v = np.asarray(response, dtype=float)[valid]
     out["n_points"] = int(np.sum(valid))
 
-    f_min_data = float(f_v.min())
-    f_max_data = float(f_v.max())
-    peak_idx = int(np.argmax(r_v))
-    peak_freq_data = float(f_v[peak_idx])
-    peak_val = float(r_v[peak_idx])
-    valley_val = float(np.min(r_v))
-
-    # ---- 初始猜测 ----
-    Omega_0 = p0_Omega if p0_Omega is not None else peak_freq_data
-    if p0_Gamma is not None:
-        Gamma_0 = p0_Gamma
-    else:
-        # 用峰值点响应的 0-baseline (近似 peak - right tail) 反推 Γ
-        # 在 Γ << Ω 时，peak_val ≈ P0 · 1/(2Γ)·√(1+(Γ/Ω)²) ≈ P0/(2Γ)
-        # 没有 P0 信息时，假设 P0 ≈ peak_val * 2 * Gamma_0
-        Gamma_0 = 200.0
-
-    # P0 反推：Γ << Ω 时 peak_val ≈ P0/(2Γ) → P0 ≈ 2Γ · peak_val
-    P0_0 = p0_P0 if p0_P0 is not None else float(2.0 * Gamma_0 * (peak_val - valley_val))
-
-    C_0 = p0_offset if p0_offset is not None else float(np.min(r_v))
-
-    # ---- 边界 ----
-    if Gamma_max is None:
-        Gamma_max = max((f_max_data - f_min_data) / 2.0, 10.0)
-    if Omega_max is None:
-        Omega_max = max(f_max_data * 1.05, Omega_0 * 2.0)
-
-    P0_max = max(10.0 * P0_0, abs(r_v.max() - C_0) * (Gamma_max + f_max_data))
-
-    if include_offset:
-        bounds_full = ([0.0, Gamma_min, Omega_min,
-                        -10.0 * abs(C_0) - 1e-3],
-                       [P0_max, Gamma_max, Omega_max,
-                        10.0 * (abs(C_0) + 1e-3)])
-    else:
-        bounds_full = None
-
-    def model(f, P0, Gamma, Omega, C):
-        num = np.sqrt(Gamma**2 + f**2)
-        d1 = Gamma**2 - f**2 + Omega**2
-        d2 = 4.0 * Gamma**2 * f**2
-        den = np.sqrt(d1 * d1 + d2)
-        return C + P0 * num / np.maximum(den, 1e-12)
-
-    def model_no_offset(f, P0, Gamma, Omega):
-        return model(f, P0, Gamma, Omega, 0.0)
-
-    def _do_curve_fit(p0_init, bounds_):
-        if include_offset:
-            return scipy_optimize.curve_fit(
-                model, f_v, r_v, p0=list(p0_init),
-                bounds=bounds_, maxfev=20000,
-            )
-        return scipy_optimize.curve_fit(
-            model_no_offset, f_v, r_v, p0=list(p0_init[:3]),
-            bounds=bounds_, maxfev=20000,
-        )
+    start = _dl_start_values(f_v, r_v, p0_P0, p0_Gamma, p0_Omega, p0_offset)
+    bounds = _dl_bounds(start, r_v, include_offset, Gamma_min, Gamma_max, Omega_min, Omega_max)
 
     # ---- 多重 restart + 全局搜索, 选最优 ----
-    best_popt = None
-    best_pcov = None
-    best_resid = np.inf
-
-    # (1) Differential Evolution 全局搜索 (避免卡局部最优)
-    if include_offset:
-        try:
-            def obj(p):
-                P0, G, O, C = p
-                if G < Gamma_min or O < Omega_min or O > Omega_max:
-                    return 1e15
-                r_pred = model(f_v, P0, G, O, C)
-                if not np.all(np.isfinite(r_pred)):
-                    return 1e15
-                return float(np.sum((r_v - r_pred) ** 2))
-
-            res_de = scipy_optimize.differential_evolution(
-                obj, bounds=bounds_full,
-                maxiter=300, tol=1e-9, seed=42,
-                polish=False, init="sobol",
-            )
-            if res_de.fun < best_resid:
-                best_resid = res_de.fun
-                best_popt = list(res_de.x)
-        except Exception:
-            pass
-
-    # (2) 多重 Levenberg-Marquardt restart, 散布在 Γ 几个数量级
-    candidate_gammas = [Gamma_0 * f for f in [0.3, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0]]
-    candidate_omegas = [Omega_0 * f for f in [0.95, 0.98, 1.0, 1.02, 1.05]]
-    candidate_P0s = [P0_0 * f for f in [0.5, 0.7, 1.0, 1.5]]
-    for g_init in candidate_gammas:
-        for o_init in candidate_omegas:
-            for p_init in candidate_P0s:
-                p0_init = [p_init, g_init, o_init, C_0] \
-                    if include_offset else [p_init, g_init, o_init]
-                try:
-                    popt_, pcov_ = _do_curve_fit(
-                        p0_init,
-                        (bounds_full[:3] if include_offset
-                         else (bounds_full[:3] if bounds_full else None))
-                        if include_offset else
-                        ([0.0, Gamma_min, Omega_min],
-                         [P0_max, Gamma_max, Omega_max]),
-                    )
-                    rpred = (model(f_v, *popt_) if include_offset
-                              else model_no_offset(f_v, *popt_))
-                    resid = float(np.sum((r_v - rpred) ** 2))
-                    if resid < best_resid:
-                        best_resid = resid
-                        best_popt = list(popt_) if include_offset else \
-                            list(popt_) + [0.0]
-                        best_pcov = pcov_
-                except Exception:
-                    continue
-
+    best_popt, best_pcov, best_resid = _dl_restarts(
+        f_v, r_v, start, bounds, include_offset, Gamma_min, Omega_min)
     if best_popt is None:
         out["message"] = "all fits failed"
         return out
 
-    # (3) 在 best_popt 附近精修
-    bounds_local = bounds_full if include_offset else (
-        [0.0, Gamma_min, Omega_min],
-        [P0_max, Gamma_max, Omega_max],
-    )
-    try:
-        popt_final, pcov_final = _do_curve_fit(best_popt, bounds_local)
-        rpred_final = (model(f_v, *popt_final) if include_offset
-                        else model_no_offset(f_v, *popt_final))
-        resid_final = float(np.sum((r_v - rpred_final) ** 2))
-        if resid_final <= best_resid * 1.05:
-            best_popt = list(popt_final) if include_offset else \
-                list(popt_final) + [0.0]
-            best_pcov = pcov_final
-    except Exception:
-        pass
-
-    popt = best_popt
-    P0_fit, Gamma_fit, Omega_fit, offset_fit = (
-        float(popt[0]), float(popt[1]), float(popt[2]), float(popt[3]))
-    perr = np.sqrt(np.diag(best_pcov)) if best_pcov is not None else np.full(4 if include_offset else 3, np.nan)
-    if not include_offset:
-        perr = np.append(perr, 0.0)
-    P0_unc, Gamma_unc, Omega_unc, offset_unc = (
-        float(perr[0]), float(perr[1]),
-        float(perr[2]), float(perr[3]))
-    residual = r_v - (model(f_v, *popt) if include_offset
-                      else model_no_offset(f_v, *popt[:3]))
-
-    fit_grid = np.linspace(f_min_data, f_max_data, 400)
-    fit_vals = (model(fit_grid, *popt) if include_offset
-                else model_no_offset(fit_grid, *popt[:3]))
-
-    out.update({
-        "success": True,
-        "P0": P0_fit,
-        "Gamma_Hz": Gamma_fit,
-        "Omega_Ctrl_Hz": Omega_fit,
-        "offset_V": offset_fit,
-        "P0_unc": P0_unc,
-        "Gamma_unc_Hz": Gamma_unc,
-        "Omega_unc_Hz": Omega_unc,
-        "offset_unc_V": offset_unc,
-        "residual_std": float(np.std(residual)),
-        "residual_max": float(np.max(np.abs(residual))),
-        "fit_curve_freqs": fit_grid,
-        "fit_curve_values": fit_vals,
-        "message": "ok",
-    })
-    return out
+    best_popt, best_pcov = _dl_polish(
+        f_v, r_v, best_popt, best_pcov, best_resid, bounds,
+        include_offset, Gamma_min, Omega_min)
+    return _dl_finalize(out, f_v, r_v, best_popt, best_pcov, include_offset, start)
 
 
 def _to_jsonable(o):

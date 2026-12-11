@@ -246,27 +246,19 @@ def clean_fit(fit):
     """提取可写入 YAML/JSON 的线性拟合标量。"""
     return {key: bool(value) if isinstance(value, (bool, np.bool_)) else int(value) if isinstance(value, (int, np.integer)) else None if isinstance(value, float) and (not np.isfinite(value)) else float(value) if isinstance(value, (float, np.floating)) else value for key, value in fit.items() if key != 'residual_Hz'}
 
-def evaluate(run_dir):
-    matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
-    DATA_DIR = Path(run_dir).resolve()
-    if DATA_DIR is None or not DATA_DIR.exists():
-        raise FileNotFoundError(f'''未找到 DirectAW DC 标定数据目录: {DATA_DIR}''')
-    raw_dir = DATA_DIR / 'raw'
-    results_dir = DATA_DIR / 'results'
-    results_dir.mkdir(parents=True, exist_ok=True)
-    with open(DATA_DIR / 'experiment_config.yaml', encoding='utf-8') as f:
-        config = yaml.safe_load(f)
+def _load_index(raw_dir):
     index_json = raw_dir / 'frequency_index.json'
     index_npz = raw_dir / 'frequency_index.npz'
     if index_json.exists():
         with open(index_json, encoding='utf-8') as f:
-            global_index = json.load(f)
-    elif index_npz.exists():
-        global_index = np.load(index_npz, allow_pickle=True)['records'].tolist()
-    else:
-        raise FileNotFoundError(f'''未找到频点索引: {raw_dir}''')
-    print(f'''数据目录: {DATA_DIR}''')
-    print(f'''索引记录: {len(global_index)}''')
+            return json.load(f)
+    if index_npz.exists():
+        return np.load(index_npz, allow_pickle=True)['records'].tolist()
+    raise FileNotFoundError(f'''未找到频点索引: {raw_dir}''')
+
+
+def _scan_per_voltage(raw_dir, global_index):
+    """按包络电压分组逐频点读取响应，并打印每点选用的方法。"""
     groups = {}
     for record in global_index:
         envelope_v = float(record['xy_envelope_voltage_V'])
@@ -307,6 +299,11 @@ def evaluate(run_dir):
         boundary_status = sweep_boundary_status(z_freqs, primary_fit)
         per_voltage[float(envelope_v)] = {'z_freq_Hz': z_freqs, 'lockin_R_V': lockin_demod0, 'fft_R_V': fft_r, 'hardware_R_V': hardware_r, 'primary_method': primary_method, 'primary_response_V': primary_response, 'primary_fit': primary_fit, 'unfiltered_primary_max': unfiltered_primary_max, 'excluded_spur_was_raw_max': excluded_spur_was_raw_max, 'near_excluded_band': near_excluded_band, 'sweep_boundary_status': boundary_status, 'lockin_fit': lockin_fit, 'fft_fit': fft_fit, 'hardware_fit': hardware_fit}
         print(f'''V={envelope_v:+.4f} V: center={primary_fit['center_Hz']:.2f} Hz ({primary_method}, model={primary_fit.get('model', 'max-bin')}, fit={('OK' if primary_fit['success'] else 'max-bin fallback')}, raw_max={unfiltered_primary_max['frequency_Hz']:.1f} Hz, near_spur={('YES' if near_excluded_band else 'no')}, sweep_limited={('YES' if boundary_status['limited'] else 'no')})''')
+    return envelope_values, per_voltage
+
+
+def _collect_arrays(envelope_values, per_voltage):
+    """把逐点结果整理成标定用数组。"""
     peak_freq_Hz = np.array([per_voltage[float(v)]['primary_fit']['center_Hz'] for v in envelope_values], dtype=float)
     peak_unc_Hz = np.array([per_voltage[float(v)]['primary_fit']['center_unc_Hz'] for v in envelope_values], dtype=float)
     fit_success = np.array([per_voltage[float(v)]['primary_fit']['success'] for v in envelope_values], dtype=bool)
@@ -315,6 +312,20 @@ def evaluate(run_dir):
     sweep_boundary_limited = np.array([per_voltage[float(v)]['sweep_boundary_status']['limited'] for v in envelope_values], dtype=bool)
     upper_sweep_limited = np.array([per_voltage[float(v)]['sweep_boundary_status']['upper_limited'] for v in envelope_values], dtype=bool)
     lower_sweep_limited = np.array([per_voltage[float(v)]['sweep_boundary_status']['lower_limited'] for v in envelope_values], dtype=bool)
+    return dict(peak_freq_Hz=peak_freq_Hz, peak_unc_Hz=peak_unc_Hz,
+                fit_success=fit_success, near_excluded_band=near_excluded_band,
+                unfiltered_peak_freq_Hz=unfiltered_peak_freq_Hz,
+                sweep_boundary_limited=sweep_boundary_limited,
+                upper_sweep_limited=upper_sweep_limited,
+                lower_sweep_limited=lower_sweep_limited)
+
+
+def _calibration_mask(envelope_values, arrays):
+    """标定点筛选：拟合成功、有限、避开扫频边界，并记录逐点排除原因。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    fit_success = arrays['fit_success']
+    upper_sweep_limited = arrays['upper_sweep_limited']
+    lower_sweep_limited = arrays['lower_sweep_limited']
     base_fit_mask = (np.abs(envelope_values) >= ABS_FIT_MIN_V) & fit_success & np.isfinite(peak_freq_Hz)
     upper_limited_magnitudes = np.abs(envelope_values[base_fit_mask & upper_sweep_limited])
     first_upper_limited_abs_voltage_V = float(np.min(upper_limited_magnitudes)) if len(upper_limited_magnitudes) else np.nan
@@ -335,6 +346,18 @@ def evaluate(run_dir):
         if np.isfinite(first_upper_limited_abs_voltage_V) and abs(voltage) >= first_upper_limited_abs_voltage_V:
             reasons.append(f'''true peak reaches or exceeds the upper sweep boundary from |V_env|={first_upper_limited_abs_voltage_V:g} V''')
         calibration_exclusion_reasons.append('; '.join(reasons) if reasons else None)
+    return dict(base_fit_mask=base_fit_mask,
+                first_upper_limited_abs_voltage_V=first_upper_limited_abs_voltage_V,
+                calibration_fit_mask=calibration_fit_mask,
+                fit_min_included_abs_voltage_V=fit_min_included_abs_voltage_V,
+                fit_max_abs_voltage_V=fit_max_abs_voltage_V,
+                calibration_exclusion_reasons=calibration_exclusion_reasons)
+
+
+def _calibration_fits(envelope_values, arrays, mask):
+    """四条线性标定拟合：有符号全局、正支、负支 |V| 轴与 |V| 主模型。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    calibration_fit_mask = mask['calibration_fit_mask']
     signed_fit = linear_fit(envelope_values[calibration_fit_mask], peak_freq_Hz[calibration_fit_mask])
     positive_mask = calibration_fit_mask & (envelope_values >= ABS_FIT_MIN_V)
     negative_mask = calibration_fit_mask & (envelope_values <= -ABS_FIT_MIN_V)
@@ -342,6 +365,14 @@ def evaluate(run_dir):
     positive_fit = linear_fit(envelope_values[positive_mask], peak_freq_Hz[positive_mask])
     negative_abs_fit = linear_fit(np.abs(envelope_values[negative_mask]), peak_freq_Hz[negative_mask])
     absolute_fit = linear_fit(np.abs(envelope_values[abs_mask]), peak_freq_Hz[abs_mask])
+    return dict(signed_fit=signed_fit, positive_fit=positive_fit,
+                negative_abs_fit=negative_abs_fit, absolute_fit=absolute_fit)
+
+
+def _pair_rows(envelope_values, arrays, mask):
+    """正负包络配对行，供符号对称图与结果文档使用。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    calibration_fit_mask = mask['calibration_fit_mask']
     pair_rows = []
     for magnitude in sorted(set(np.abs(envelope_values))):
         if magnitude < ABS_FIT_MIN_V:
@@ -352,7 +383,18 @@ def evaluate(run_dir):
             f_pos = float(peak_freq_Hz[pos[0]])
             f_neg = float(peak_freq_Hz[neg[0]])
             pair_rows.append({'abs_voltage_V': float(magnitude), 'f_positive_Hz': f_pos, 'f_negative_Hz': f_neg, 'positive_minus_negative_Hz': f_pos - f_neg, 'pair_mean_Hz': 0.5 * (f_pos + f_neg), 'included_in_calibration_fit': bool(calibration_fit_mask[pos[0]] and calibration_fit_mask[neg[0]])})
-    set_plot_style('paper')
+    return pair_rows
+
+
+def _plot_calibration_curve(envelope_values, arrays, mask, fits, results_dir):
+    """标定曲线：可用点、排除点与 |V| 主模型。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    peak_unc_Hz = arrays['peak_unc_Hz']
+    near_excluded_band = arrays['near_excluded_band']
+    calibration_fit_mask = mask['calibration_fit_mask']
+    fit_min_included_abs_voltage_V = mask['fit_min_included_abs_voltage_V']
+    fit_max_abs_voltage_V = mask['fit_max_abs_voltage_V']
+    absolute_fit = fits['absolute_fit']
     fig1, ax1 = new_figure(kind='wide')
     ax1.errorbar(envelope_values[calibration_fit_mask], peak_freq_Hz[calibration_fit_mask], yerr=np.where(np.isfinite(peak_unc_Hz[calibration_fit_mask]), peak_unc_Hz[calibration_fit_mask], 0.0), fmt='o', color=COLOR_OPTIMAL, capsize=3, label='Peak center used for calibration')
     excluded_fit_mask = ~calibration_fit_mask
@@ -371,6 +413,14 @@ def evaluate(run_dir):
     style_legend(ax1)
     save_figure_chart(fig1, results_dir / 'direct_aw_dc_calibration_curve.png',
                       title="DirectAW DC calibration: envelope voltage vs peak frequency")
+
+
+def _plot_absolute_residuals(envelope_values, arrays, mask, fits, results_dir):
+    """|V| 主模型残差图；返回残差供 npz 落盘。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    calibration_fit_mask = mask['calibration_fit_mask']
+    excluded_fit_mask = ~calibration_fit_mask
+    absolute_fit = fits['absolute_fit']
     fig2, ax2 = new_figure()
     if absolute_fit['success']:
         abs_prediction = absolute_fit['slope_Hz_per_V'] * np.abs(envelope_values) + absolute_fit['intercept_Hz']
@@ -389,6 +439,11 @@ def evaluate(run_dir):
     # 拟合失败时残差图没有可导出的数据轴，只保存 PNG/PDF 并删除过期 chart。
     save_figure_chart(fig2, residual_path, title="Absolute-fit residual",
                       interactive=bool(absolute_fit['success']))
+    return abs_residual
+
+
+def _plot_examples(envelope_values, per_voltage, results_dir):
+    """代表包络电压的频响示例网格。"""
     available_examples = []
     for target in EXAMPLE_VOLTAGES_V:
         idx = int(np.argmin(np.abs(envelope_values - target)))
@@ -416,6 +471,10 @@ def evaluate(run_dir):
     # 每个包络电压一个面板的示例网格，超出交互模板两个面板上限，只保存静态图。
     save_figure_chart(fig3, results_dir / 'direct_aw_frequency_response_examples.png',
                       title="DirectAW frequency responses at representative envelopes", interactive=False)
+
+
+def _plot_sign_symmetry(pair_rows, results_dir):
+    """正负包络峰位与对称性残差。"""
     fig4, (ax4a, ax4b) = new_figure(figsize=(PAPER_WIDE[0], 2.0 * PAPER_WIDE[1]), nrows=2, ncols=1, sharex=True)
     if pair_rows:
         pair_abs_v = np.array([row['abs_voltage_V'] for row in pair_rows])
@@ -438,16 +497,78 @@ def evaluate(run_dir):
     save_figure_chart(fig4, symmetry_path, title="DirectAW sign symmetry",
                       interactive=bool(pair_rows))
 
-    def fit_summary_for_voltage(voltage, result):
-        fit = result['primary_fit']
-        idx = int(np.where(np.isclose(envelope_values, voltage))[0][0])
-        return {'envelope_voltage_V': float(voltage), 'primary_method': result['primary_method'], 'center_Hz': float(fit['center_Hz']), 'center_unc_Hz': float(fit['center_unc_Hz']) if np.isfinite(fit['center_unc_Hz']) else None, 'fwhm_Hz': float(fit['fwhm_Hz']) if np.isfinite(fit['fwhm_Hz']) else None, 'max_bin_Hz': float(fit['max_bin_Hz']), 'unfiltered_max_bin_Hz': float(result['unfiltered_primary_max']['frequency_Hz']), 'unfiltered_max_response_V': float(result['unfiltered_primary_max']['response_V']), 'excluded_spur_was_raw_max': bool(result['excluded_spur_was_raw_max']), 'near_excluded_band': bool(result['near_excluded_band']), 'sweep_boundary_limited': bool(sweep_boundary_limited[idx]), 'upper_sweep_boundary_limited': bool(upper_sweep_limited[idx]), 'lower_sweep_boundary_limited': bool(lower_sweep_limited[idx]), 'included_in_calibration_fit': bool(calibration_fit_mask[idx]), 'calibration_exclusion_reason': calibration_exclusion_reasons[idx], 'excluded_frequency_points_Hz': fit['excluded_frequency_points_Hz'], 'fit_success': bool(fit['success']), 'fit_model': fit.get('model', 'max_bin'), 'fit_message': fit['message'], **{key: fit[key] for key in ('gamma_Hz', 'width_definition', 'amplitude_hwhm_Hz', 'amplitude_fwhm_Hz', 'model_formula') if key in fit}}
-    analysis = {'experiment_type': EXPERIMENT_TYPE, 'data_dir': str(DATA_DIR), 'primary_response_method': 'hardware Demod3 with fixed-spur masking; offline lock-in fallback', 'fixed_spur_filter': {'excluded_bands_Hz': [list(band) for band in FIXED_SPUR_BANDS_HZ], 'proximity_margin_Hz': SPUR_PROXIMITY_MARGIN_HZ, 'reason': '0713 数据确认 20 kHz 分量在不同 Z 驱动频率下持续存在，属于固定相干杂散，不作为标定峰。'}, 'calibration_point_filter': {'method': 'exclude failed/lower-boundary fits; after the first |V_env| whose peak reaches the upper sweep edge, exclude that magnitude and all larger magnitudes', 'sweep_edge_margin_steps': SWEEP_EDGE_MARGIN_STEPS, 'minimum_abs_voltage_threshold_V': ABS_FIT_MIN_V, 'first_upper_limited_abs_voltage_V': first_upper_limited_abs_voltage_V if np.isfinite(first_upper_limited_abs_voltage_V) else None, 'fit_abs_voltage_range_V': [fit_min_included_abs_voltage_V, fit_max_abs_voltage_V] if np.isfinite(fit_min_included_abs_voltage_V) and np.isfinite(fit_max_abs_voltage_V) else None, 'included_voltage_points_V': [float(value) for value in envelope_values[calibration_fit_mask]], 'excluded_voltage_points': [{'envelope_voltage_V': float(envelope_values[idx]), 'reason': calibration_exclusion_reasons[idx]} for idx in np.where(~calibration_fit_mask)[0]]}, 'n_voltage_points': int(len(envelope_values)), 'voltage_range_V': [float(envelope_values.min()), float(envelope_values.max())], 'fixed_aw_output': config.get('xy_direct_aw_scan', {}), 'per_voltage': [fit_summary_for_voltage(float(voltage), per_voltage[float(voltage)]) for voltage in envelope_values], 'calibration_models': {'signed_global': {'formula': 'f_peak_Hz = K_signed * V_env + B_signed', **clean_fit(signed_fit)}, 'positive_branch': {'formula': 'f_peak_Hz = K_pos * V_env + B_pos, valid positive sweep range', **clean_fit(positive_fit)}, 'negative_branch_abs_axis': {'formula': 'f_peak_Hz = K_neg_abs * abs(V_env) + B_neg, valid negative sweep range', **clean_fit(negative_abs_fit)}, 'absolute_voltage_primary': {'formula': 'f_peak_Hz = K_abs * abs(V_env) + B_abs', 'fit_min_abs_voltage_V': ABS_FIT_MIN_V, 'fit_actual_min_abs_voltage_V': fit_min_included_abs_voltage_V if np.isfinite(fit_min_included_abs_voltage_V) else None, 'fit_max_abs_voltage_V': fit_max_abs_voltage_V if np.isfinite(fit_max_abs_voltage_V) else None, **clean_fit(absolute_fit)}}, 'sign_symmetry': pair_rows, 'interpretation_note': '负包络只将正交旋转场整体翻转 180 度；若物理链路线性且无偏置，峰位通常更接近 |V_env| 的函数。主标定已屏蔽固定 20 kHz 杂散；靠近屏蔽带的点仍标记为低可信度。触及扫频上边界的 |V_env| 及更高电压点不参与标定拟合，避免将边界或次峰误认为真实峰。'}
+
+def _fit_summary_for_voltage(voltage, result, envelope_values, sweep_boundary_limited,
+                            upper_sweep_limited, lower_sweep_limited,
+                            calibration_fit_mask, calibration_exclusion_reasons):
+    """单包络电压的逐点摘要（字段顺序与原文档一致）。"""
+    fit = result['primary_fit']
+    idx = int(np.where(np.isclose(envelope_values, voltage))[0][0])
+    return {'envelope_voltage_V': float(voltage), 'primary_method': result['primary_method'], 'center_Hz': float(fit['center_Hz']), 'center_unc_Hz': float(fit['center_unc_Hz']) if np.isfinite(fit['center_unc_Hz']) else None, 'fwhm_Hz': float(fit['fwhm_Hz']) if np.isfinite(fit['fwhm_Hz']) else None, 'max_bin_Hz': float(fit['max_bin_Hz']), 'unfiltered_max_bin_Hz': float(result['unfiltered_primary_max']['frequency_Hz']), 'unfiltered_max_response_V': float(result['unfiltered_primary_max']['response_V']), 'excluded_spur_was_raw_max': bool(result['excluded_spur_was_raw_max']), 'near_excluded_band': bool(result['near_excluded_band']), 'sweep_boundary_limited': bool(sweep_boundary_limited[idx]), 'upper_sweep_boundary_limited': bool(upper_sweep_limited[idx]), 'lower_sweep_boundary_limited': bool(lower_sweep_limited[idx]), 'included_in_calibration_fit': bool(calibration_fit_mask[idx]), 'calibration_exclusion_reason': calibration_exclusion_reasons[idx], 'excluded_frequency_points_Hz': fit['excluded_frequency_points_Hz'], 'fit_success': bool(fit['success']), 'fit_model': fit.get('model', 'max_bin'), 'fit_message': fit['message'], **{key: fit[key] for key in ('gamma_Hz', 'width_definition', 'amplitude_hwhm_Hz', 'amplitude_fwhm_Hz', 'model_formula') if key in fit}}
+
+
+def _analysis_header(data_dir, config, envelope_values, mask):
+    """analysis 文档的前段：实验标识、杂散过滤与标定点筛选。"""
+    calibration_fit_mask = mask['calibration_fit_mask']
+    calibration_exclusion_reasons = mask['calibration_exclusion_reasons']
+    first_upper_limited_abs_voltage_V = mask['first_upper_limited_abs_voltage_V']
+    fit_min_included_abs_voltage_V = mask['fit_min_included_abs_voltage_V']
+    fit_max_abs_voltage_V = mask['fit_max_abs_voltage_V']
+    return {'experiment_type': EXPERIMENT_TYPE, 'data_dir': data_dir, 'primary_response_method': 'hardware Demod3 with fixed-spur masking; offline lock-in fallback', 'fixed_spur_filter': {'excluded_bands_Hz': [list(band) for band in FIXED_SPUR_BANDS_HZ], 'proximity_margin_Hz': SPUR_PROXIMITY_MARGIN_HZ, 'reason': '0713 数据确认 20 kHz 分量在不同 Z 驱动频率下持续存在，属于固定相干杂散，不作为标定峰。'}, 'calibration_point_filter': {'method': 'exclude failed/lower-boundary fits; after the first |V_env| whose peak reaches the upper sweep edge, exclude that magnitude and all larger magnitudes', 'sweep_edge_margin_steps': SWEEP_EDGE_MARGIN_STEPS, 'minimum_abs_voltage_threshold_V': ABS_FIT_MIN_V, 'first_upper_limited_abs_voltage_V': first_upper_limited_abs_voltage_V if np.isfinite(first_upper_limited_abs_voltage_V) else None, 'fit_abs_voltage_range_V': [fit_min_included_abs_voltage_V, fit_max_abs_voltage_V] if np.isfinite(fit_min_included_abs_voltage_V) and np.isfinite(fit_max_abs_voltage_V) else None, 'included_voltage_points_V': [float(value) for value in envelope_values[calibration_fit_mask]], 'excluded_voltage_points': [{'envelope_voltage_V': float(envelope_values[idx]), 'reason': calibration_exclusion_reasons[idx]} for idx in np.where(~calibration_fit_mask)[0]]}, 'n_voltage_points': int(len(envelope_values)), 'voltage_range_V': [float(envelope_values.min()), float(envelope_values.max())], 'fixed_aw_output': config.get('xy_direct_aw_scan', {}), 
+    }
+
+
+def _analysis_models(mask, fits, pair_rows):
+    """analysis 文档的后段：四条标定模型、正负对称行与解释。"""
+    signed_fit = fits['signed_fit']
+    positive_fit = fits['positive_fit']
+    negative_abs_fit = fits['negative_abs_fit']
+    absolute_fit = fits['absolute_fit']
+    fit_min_included_abs_voltage_V = mask['fit_min_included_abs_voltage_V']
+    fit_max_abs_voltage_V = mask['fit_max_abs_voltage_V']
+    return {'calibration_models': {'signed_global': {'formula': 'f_peak_Hz = K_signed * V_env + B_signed', **clean_fit(signed_fit)}, 'positive_branch': {'formula': 'f_peak_Hz = K_pos * V_env + B_pos, valid positive sweep range', **clean_fit(positive_fit)}, 'negative_branch_abs_axis': {'formula': 'f_peak_Hz = K_neg_abs * abs(V_env) + B_neg, valid negative sweep range', **clean_fit(negative_abs_fit)}, 'absolute_voltage_primary': {'formula': 'f_peak_Hz = K_abs * abs(V_env) + B_abs', 'fit_min_abs_voltage_V': ABS_FIT_MIN_V, 'fit_actual_min_abs_voltage_V': fit_min_included_abs_voltage_V if np.isfinite(fit_min_included_abs_voltage_V) else None, 'fit_max_abs_voltage_V': fit_max_abs_voltage_V if np.isfinite(fit_max_abs_voltage_V) else None, **clean_fit(absolute_fit)}}, 'sign_symmetry': pair_rows, 'interpretation_note': '负包络只将正交旋转场整体翻转 180 度；若物理链路线性且无偏置，峰位通常更接近 |V_env| 的函数。主标定已屏蔽固定 20 kHz 杂散；靠近屏蔽带的点仍标记为低可信度。触及扫频上边界的 |V_env| 及更高电压点不参与标定拟合，避免将边界或次峰误认为真实峰。'
+    }
+
+
+def _analysis_document(data_dir, config, envelope_values, per_voltage, arrays, mask, fits, pair_rows):
+    """按原键顺序拼出 analysis.yaml/json 内容。"""
+    sweep_boundary_limited = arrays['sweep_boundary_limited']
+    upper_sweep_limited = arrays['upper_sweep_limited']
+    lower_sweep_limited = arrays['lower_sweep_limited']
+    calibration_fit_mask = mask['calibration_fit_mask']
+    calibration_exclusion_reasons = mask['calibration_exclusion_reasons']
+    return {
+        **_analysis_header(data_dir, config, envelope_values, mask),
+        'per_voltage': [_fit_summary_for_voltage(float(voltage), per_voltage[float(voltage)], envelope_values,
+                                                             sweep_boundary_limited, upper_sweep_limited,
+                                                             lower_sweep_limited, calibration_fit_mask,
+                                                             calibration_exclusion_reasons) for voltage in envelope_values], 
+        **_analysis_models(mask, fits, pair_rows),
+    }
+
+
+def _write_analysis(results_dir, analysis, envelope_values, arrays, mask, fits, abs_residual):
+    """按原顺序写 analysis.yaml、analysis.json 与结果 npz。"""
+    peak_freq_Hz = arrays['peak_freq_Hz']
+    peak_unc_Hz = arrays['peak_unc_Hz']
+    fit_success = arrays['fit_success']
+    near_excluded_band = arrays['near_excluded_band']
+    sweep_boundary_limited = arrays['sweep_boundary_limited']
+    unfiltered_peak_freq_Hz = arrays['unfiltered_peak_freq_Hz']
+    calibration_fit_mask = mask['calibration_fit_mask']
+    first_upper_limited_abs_voltage_V = mask['first_upper_limited_abs_voltage_V']
+    absolute_fit = fits['absolute_fit']
+    positive_fit = fits['positive_fit']
+    negative_abs_fit = fits['negative_abs_fit']
     with open(results_dir / 'analysis.yaml', 'w', encoding='utf-8') as f:
         yaml.safe_dump(analysis, f, allow_unicode=True, sort_keys=False)
     with open(results_dir / 'analysis.json', 'w', encoding='utf-8') as f:
         json.dump(analysis, f, indent=2, ensure_ascii=False)
     np.savez(results_dir / 'direct_aw_dc_calibration_results.npz', envelope_voltage_V=envelope_values, peak_frequency_Hz=peak_freq_Hz, peak_frequency_unc_Hz=peak_unc_Hz, peak_fit_success=fit_success, peak_near_excluded_band=near_excluded_band, peak_sweep_boundary_limited=sweep_boundary_limited, peak_included_in_calibration_fit=calibration_fit_mask, unfiltered_peak_frequency_Hz=unfiltered_peak_freq_Hz, fixed_spur_bands_Hz=np.asarray(FIXED_SPUR_BANDS_HZ, dtype=float), first_upper_limited_abs_voltage_V=first_upper_limited_abs_voltage_V, absolute_fit_residual_Hz=abs_residual, K_abs_Hz_per_V=absolute_fit['slope_Hz_per_V'] if absolute_fit['success'] else np.nan, B_abs_Hz=absolute_fit['intercept_Hz'] if absolute_fit['success'] else np.nan, R2_abs=absolute_fit['r_squared'] if absolute_fit['success'] else np.nan, K_positive_Hz_per_V=positive_fit['slope_Hz_per_V'] if positive_fit['success'] else np.nan, B_positive_Hz=positive_fit['intercept_Hz'] if positive_fit['success'] else np.nan, K_negative_abs_Hz_per_V=negative_abs_fit['slope_Hz_per_V'] if negative_abs_fit['success'] else np.nan, B_negative_Hz=negative_abs_fit['intercept_Hz'] if negative_abs_fit['success'] else np.nan)
+
+
+def _report(absolute_fit, positive_fit, negative_abs_fit, results_dir):
+    """控制台摘要，措辞与原实现一致。"""
     print('\nDirectAW DC 标定结果')
     print('=' * 60)
     if absolute_fit['success']:
@@ -458,4 +579,35 @@ def evaluate(run_dir):
     if negative_abs_fit['success']:
         print(f'''Negative branch on |V|: K={negative_abs_fit['slope_Hz_per_V']:+.3f} Hz/V, B={negative_abs_fit['intercept_Hz']:+.3f} Hz, R^2={negative_abs_fit['r_squared']:.5f}''')
     print(f'''结果已保存到: {results_dir}''')
+
+
+def evaluate(run_dir):
+    matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
+    DATA_DIR = Path(run_dir).resolve()
+    if DATA_DIR is None or not DATA_DIR.exists():
+        raise FileNotFoundError(f'''未找到 DirectAW DC 标定数据目录: {DATA_DIR}''')
+    raw_dir = DATA_DIR / 'raw'
+    results_dir = DATA_DIR / 'results'
+    results_dir.mkdir(parents=True, exist_ok=True)
+    with open(DATA_DIR / 'experiment_config.yaml', encoding='utf-8') as f:
+        config = yaml.safe_load(f)
+    global_index = _load_index(raw_dir)
+    print(f'''数据目录: {DATA_DIR}''')
+    print(f'''索引记录: {len(global_index)}''')
+    envelope_values, per_voltage = _scan_per_voltage(raw_dir, global_index)
+    arrays = _collect_arrays(envelope_values, per_voltage)
+    mask = _calibration_mask(envelope_values, arrays)
+    fits = _calibration_fits(envelope_values, arrays, mask)
+    pair_rows = _pair_rows(envelope_values, arrays, mask)
+
+    set_plot_style('paper')
+    _plot_calibration_curve(envelope_values, arrays, mask, fits, results_dir)
+    abs_residual = _plot_absolute_residuals(envelope_values, arrays, mask, fits, results_dir)
+    _plot_examples(envelope_values, per_voltage, results_dir)
+    _plot_sign_symmetry(pair_rows, results_dir)
+
+    analysis = _analysis_document(str(DATA_DIR), config, envelope_values, per_voltage,
+                                  arrays, mask, fits, pair_rows)
+    _write_analysis(results_dir, analysis, envelope_values, arrays, mask, fits, abs_residual)
+    _report(fits['absolute_fit'], fits['positive_fit'], fits['negative_abs_fit'], results_dir)
     return dict(analysis, artifacts=[str(p) for p in sorted(results_dir.iterdir()) if p.is_file()])
