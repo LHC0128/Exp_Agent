@@ -45,7 +45,8 @@ def test_default_python_uses_fixed_public_nodes_without_git(sandbox, monkeypatch
     assert len(calls) == 1 and cwd == root
     assert command[:4] == [sys.executable, "-m", "pytest", "-q"]
     assert command[4].startswith("--junitxml=") and command[5].startswith("--basetemp=")
-    assert command[6:] == list(check.PYTHON_TESTS)
+    assert command[6:8] == ["-n", "auto"]
+    assert command[8:] == list(check.PYTHON_TESTS)
     stage_nodes = [node for node in command if "test_workflow_stages.py::" in node]
     assert len(stage_nodes) == 5
     assert not any("test_old_stage_imports" in node or "test_experiment_rules" in node
@@ -352,6 +353,7 @@ def test_nonselection_addopts_are_preserved(sandbox, monkeypatch, options):
     monkeypatch.setenv("PYTEST_ADDOPTS", options)
     assert check.main(["--report", str(root / "report.json")]) == 0
     assert len(calls) == 1 and check.os.environ["PYTEST_ADDOPTS"] == options
+    assert calls[0][0][6:8] == ["-n", "auto"]
 
 
 @pytest.mark.parametrize("key", ["addopts", "python_files", "python_classes", "python_functions", "testpaths", "norecursedirs"])

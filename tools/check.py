@@ -29,6 +29,7 @@ PYTHON_TESTS = (
     "lab_workflows/test_workflow_stages.py::test_dependency_selection_preserves_preflight_exception_and_rerun_invalidation",
     "tools/test_audit_data_tree.py",
     "tools/test_check.py",
+    "tools/test_agent_check.py",
     "tools/test_checkpoint.py",
     "tools/test_delivery_check.py",
     "tools/test_dependency_lock.py",
@@ -190,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.profile == "python":
                     checks[1]["command"] = [sys.executable, "-m", "pytest", "-q",
                                              f"--junitxml={junit}", f"--basetemp={basetemp}",
-                                             *PYTHON_TESTS]
+                                             "-n", "auto", *PYTHON_TESTS]
                     cwd = ROOT
                 else:
                     cwd = ROOT / "GUI/frontend"

@@ -76,6 +76,7 @@
 
 - 测试只用假仪器/依赖注入，不连接硬件；采集脚本（如 `quick_test_scan`）不是无硬件测试。
 - 默认只跑[验证约定](.agents/project-guides/validation.md)定义的最小测试集，扩大范围先问用户；改动输出、安全、时序或保存时，最小测试集包含覆盖该安全路径的假仪器用例。只报告实际执行的验证，未验证的硬件行为如实列出。公共安全契约已固定在 `python -m tools.check` 的节点里，跑该入口即覆盖，不再逐次挑选或征得同意；具体实验的业务回归仍按影响定向选择。
+- agent 迭代期优先用 `python -m tools.agent_check --changed --json` 选择受影响测试；相关改动批量完成后执行，不逐行重跑。收尾或工具判定为安全/共享路径时运行完整 `python -m tools.check`。定向快检不是完整回归，报告中单独列出。
 - pytest 默认并行：跑多个测试文件或目录时加 `-n auto`（根 `conftest.py` 限 6 个进程，不用更大的 `-n` 绕过），单个用例直接跑。临时目录保持系统默认，`--basetemp` 也放在系统临时目录下；指到仓库内会让 `tools.check` 里 `test_instrument_config.py` 的原子写随机报「拒绝访问」。
 
 ## 按触发条件读取
