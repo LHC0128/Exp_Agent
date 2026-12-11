@@ -917,12 +917,14 @@ def test_a06_cancel_between_segments_preserves_completed_segments_and_restores_t
 
 
 def test_write_temperature_reconnects_on_visa_timeout_and_fails_if_unrecoverable(rig, monkeypatch):
-    """Temp_Switch 遇到 VisaIOError 超时应断开重连重试并严格回读；连续三次仍失败须上抛。"""
+    """Temp_Switch 遇到 VisaIOError 超时应断开重连重试并严格回读；连续三次仍失败抛 SafetyAbort（状态未确认）。"""
     from pyvisa.constants import StatusCode
     from pyvisa.errors import VisaIOError
 
+    from lab_workflows.steps import temperature as temperature_step
+
     ctx = _ctx(rig)
-    monkeypatch.setattr(preparation.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(temperature_step.time, "sleep", lambda _s: None)
     try:
         ctx.execute(["A01", "A02"])
         original_setup_dc = rig.temp.setup_dc
@@ -942,7 +944,8 @@ def test_write_temperature_reconnects_on_visa_timeout_and_fails_if_unrecoverable
         assert ("temp", "connect") in rig.events
 
         failures_left = 5
-        with pytest.raises(VisaIOError):
+        with pytest.raises(preparation.SafetyAbort, match="状态未确认") as raised:
             preparation.write_temperature(ctx, True)
+        assert isinstance(raised.value.__cause__, VisaIOError)
     finally:
         ctx.finish()

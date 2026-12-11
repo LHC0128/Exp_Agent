@@ -8,7 +8,10 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from pyvisa.errors import InvalidSession, VisaIOError
+
 from ..common import CancellationToken, ProgressCallback, emit, validate_safety_limit
+from .coil_drive_chain import SafetyAbort
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +58,58 @@ def set_temperature_switch(
             cancellation.raise_if_cancelled()
         time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
     return float(voltage)
+
+
+TEMP_SWITCH_RECONNECT_ATTEMPTS = 2
+TEMP_SWITCH_RECONNECT_DELAY_S = 0.3
+TEMP_SWITCH_READBACK_TOL_V = 1e-4
+
+
+def _write_temperature_switch_once(device: Any, enabled: bool, channel: int, volts: float) -> dict[str, Any]:
+    set_temperature_switch(device, enabled, channel=channel, on_voltage=volts)
+    if callable(getattr(device, "wait_for_operation_complete", None)):
+        device.wait_for_operation_complete()
+    readback = device.get_dc_voltage(channel=channel)
+    if (not device.get_output(channel=channel) or device.get_shape(channel=channel).upper() != "DC"
+            or not math.isclose(readback, volts, abs_tol=TEMP_SWITCH_READBACK_TOL_V)):
+        raise SafetyAbort(f"温控开关未回读为 DC {volts:g} V + 输出 ON")
+    return {"output": True, "dc_setting_v": readback}
+
+
+def write_temperature_switch_verified(
+    device: Any,
+    enabled: bool,
+    *,
+    channel: int,
+    on_voltage: float = 5.0,
+    limits: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """写温控开关（开 = on_voltage DC，关 = 0 V DC，输出始终 ON）并严格回读。
+
+    写入前按安全限值校验；回读须为 DC 波形、输出 ON、电平与写入值一致，否则抛 SafetyAbort。
+    VISA 通信异常时断开重连，最多重试 TEMP_SWITCH_RECONNECT_ATTEMPTS 次；设备不支持重连或重试用尽时
+    抛 SafetyAbort（原异常为 __cause__），此时温控开关状态未确认。
+    """
+    volts = float(on_voltage) if enabled else 0.0
+    validate_safety_limit("Temp_Switch", volts, limits)
+    can_reconnect = callable(getattr(device, "disconnect", None)) and callable(getattr(device, "connect", None))
+    for attempt in range(TEMP_SWITCH_RECONNECT_ATTEMPTS + 1):
+        try:
+            if attempt > 0:
+                device.connect()
+            return _write_temperature_switch_once(device, enabled, channel, volts)
+        except VisaIOError as exc:
+            if not can_reconnect or attempt == TEMP_SWITCH_RECONNECT_ATTEMPTS:
+                raise SafetyAbort(f"Temp_Switch CH{channel} 通信重试失败，温控开关状态未确认：{exc}") from exc
+            print(f"[警告] Temp_Switch CH{channel} VISA 通信超时/异常，断开重连后重试"
+                  f"（{attempt + 1}/{TEMP_SWITCH_RECONNECT_ATTEMPTS}）：{exc}", flush=True)
+            try:
+                device.disconnect()
+            except (VisaIOError, InvalidSession, OSError) as close_error:
+                # 连接已断时关闭会失败；继续重连，connect() 再失败会如实上抛。
+                print(f"[警告] Temp_Switch CH{channel} 断开旧连接失败：{close_error}", flush=True)
+            time.sleep(TEMP_SWITCH_RECONNECT_DELAY_S)
+    raise AssertionError("unreachable")
 
 
 def wait_for_temperature_stable(

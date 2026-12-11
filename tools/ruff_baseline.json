@@ -612,8 +612,7 @@
    "S110": 1
   },
   "lab_workflows/experiment_modules/rf_phase_response/preparation.py": {
-   "BLE001": 10,
-   "S110": 1
+   "BLE001": 9
   },
   "lab_workflows/experiment_modules/rf_phase_response/stages.py": {
    "F401": 1
@@ -628,9 +627,8 @@
    "F401": 2
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py": {
-   "BLE001": 10,
-   "F401": 2,
-   "S110": 1
+   "BLE001": 9,
+   "F401": 2
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/signal_fit.py": {
    "F401": 2

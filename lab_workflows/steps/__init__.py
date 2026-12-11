@@ -85,6 +85,7 @@ from .temperature import (
     configure_temperature_control,
     set_temperature_switch,
     wait_for_temperature_stable,
+    write_temperature_switch_verified,
 )
 
 from .lockin import initialize_lockin_inputs
@@ -144,6 +145,7 @@ __all__ = [
     "restore_main_field_state",
     "require_keithley_6221_current_range",
     "set_temperature_switch",
+    "write_temperature_switch_verified",
     "upload_arbitrary",
     "validate_z_trigger_mapping",
     "ClockSyncRecord",

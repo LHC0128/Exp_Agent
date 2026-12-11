@@ -9,14 +9,12 @@ Z 通道仍由 DG4000 直驱 ±π 脉冲（1200B 已物理旁路），X 静态�
 from __future__ import annotations
 
 import math
-import time
 from dataclasses import asdict
 
 from gs200 import GS200Instrument
 from hardware_gate import HardwareAccessDenied
 from lockin_amplifier import (DemodulatorConfig, OscillatorConfig, SignalInputConfig,
                               acquisition_module, demod, lockin_capabilities)
-from pyvisa.errors import VisaIOError
 from signal_generator.types import normalize_output_load
 from tec_controller import TECInstrument
 
@@ -27,7 +25,7 @@ from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (STANDARD_PRESERVED_OUTPUTS, ShutdownAction, configure_temperature_control,
                       connect_signal_generator_routes, initialize_lockin_inputs, run_safety_shutdown,
-                      set_temperature_switch, synchronize_connected_clocks)
+                      synchronize_connected_clocks, write_temperature_switch_verified)
 from ...steps.clock import normalize_clock_source
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
 from ..z_chain_common import prep
@@ -290,46 +288,14 @@ def _verify_generators(ctx):
         source.raise_for_errors()
 
 
-def _write_temperature_once(device, channel, enabled, volts):
-    set_temperature_switch(device, enabled, channel=channel)
-    if callable(getattr(device, "wait_for_operation_complete", None)):
-        device.wait_for_operation_complete()
-    readback = device.get_dc_voltage(channel=channel)
-    if (not device.get_output(channel=channel) or device.get_shape(channel=channel).upper() != "DC"
-            or not math.isclose(readback, volts, abs_tol=1e-4)):
-        raise SafetyAbort(f"温控开关未回读为 DC {volts:g} V + 输出 ON")
-    return dict(output=True, dc_setting_v=readback)
-
-
 def write_temperature(ctx, enabled):
-    """写 ``Temp_Switch`` 5 V ON / 0 V OFF 并回读；DG900 VXI-11 瞬时超时时重连重试。
+    """写 ``Temp_Switch`` 5 V ON / 0 V OFF 并回读；重连重试与失败语义见 steps.write_temperature_switch_verified。
 
     供共享整周扫描在本实验的回调位置逐点调用；失败抛 ``SafetyAbort``。
     """
     device, channel = _route(ctx, "temp")
-    volts = TEMP_SWITCH_ON_V if enabled else 0.0
-    validate_safety_limit(TEMP_SWITCH_KEY, volts, load_safety_limits(ctx.root))
-    can_reconnect = callable(getattr(device, "disconnect", None)) and callable(
-        getattr(device, "connect", None))
-    last_exc: VisaIOError | None = None
-    for attempt in range(3):
-        if attempt > 0:
-            print(f"[警告] Temp_Switch CH{channel} VISA 通信超时/异常，断开重连后重试（{attempt}/2）："
-                  f"{last_exc}", flush=True)
-            try:
-                device.disconnect()
-            except Exception:
-                pass
-            time.sleep(0.3)
-        try:
-            if attempt > 0:
-                device.connect()
-            return _write_temperature_once(device, channel, enabled, volts)
-        except VisaIOError as exc:
-            last_exc = exc
-            if attempt == 2 or not can_reconnect:
-                raise SafetyAbort(f"Temp_Switch CH{channel} 通信三次失败，温控开关状态未确认：{exc}") from exc
-    raise SafetyAbort("Temp_Switch 写入未完成")
+    return write_temperature_switch_verified(device, enabled, channel=channel, on_voltage=TEMP_SWITCH_ON_V,
+                                             limits=load_safety_limits(ctx.root))
 
 
 def _dc_level(device, channel, value):

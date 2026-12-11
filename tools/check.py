@@ -47,6 +47,8 @@ PYTHON_TESTS = (
     "lab_workflows/test_lockin.py",
     "lab_workflows/test_instrument_config.py",
     "lab_workflows/steps/test_run_directory.py",
+    # 温控开关写入：限值校验、严格回读、重连重试与「状态未确认」中止。
+    "lab_workflows/steps/test_temperature_switch.py",
     "lab_workflows/test_script_subprocess.py",
     # 前后端接口契约：frontend/openapi.json 落后于后端即失败。
     "GUI/backend/test_openapi_contract.py",
