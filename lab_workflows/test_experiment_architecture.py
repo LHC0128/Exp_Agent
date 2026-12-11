@@ -533,7 +533,6 @@ CROSS_EXPERIMENT_IMPORTS = {
         "rf_sensitivity_direct_aw.stages rf_sensitivity_direct_aw.workflow"
     ),
     "rf_sensitivity_direct_aw": "mx_y_rf_sensitivity.analysis_core mx_z_optimal_control_rf_sensitivity.phase",
-    "z_chain_common": "bperp_null.z_waveform z_chain_stability.processing",
 }
 
 

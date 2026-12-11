@@ -19,7 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
-from ..z_chain_stability.processing import pulse_waveform
+from ..z_chain_common.pulse_shapes import exact_tail as exact_tail  # 再导出：原导入路径保持可用
+from ..z_chain_common.pulse_shapes import tail_compensated_waveform as tail_compensated_waveform
 
 WAVEFORM_DIR = "data/z_waveforms"
 PEAK_TOLERANCE = 1e-6
@@ -109,39 +110,6 @@ def load_z_waveform(path, *, points: int, period_us: float) -> ZWaveform:
     if not math.isfinite(file_period) or abs(file_period - period_us) > PERIOD_RTOL * period_us:
         raise ValueError(f"Z 波形文件周期 {file_period:g} µs 与脉冲周期 {period_us:g} µs 不一致")
     return ZWaveform(name=path.name, values=array, header=header, sha256=hashlib.sha256(raw).hexdigest())
-
-
-def exact_tail(width_us: float, edge_us: float, s_f: float, tau_e_us: float, n: int = 20001) -> tuple[float, float]:
-    """单时间常数屏蔽模型下使脉冲后 z 场为零的尾 (A, τc)；A 相对主脉冲平顶。"""
-    if not 0 < s_f < 1 or tau_e_us <= 0:
-        raise ValueError("s_f 须在 (0, 1) 内，τe 须为正")
-    t = np.linspace(0.0, width_us, n)
-    p = np.ones_like(t)
-    rise, fall = t < edge_us, t > width_us - edge_us
-    p[rise] = 0.5 * (1 - np.cos(np.pi * t[rise] / edge_us))
-    p[fall] = 0.5 * (1 + np.cos(np.pi * (t[fall] - (width_us - edge_us)) / edge_us))
-    u = float(np.trapezoid(p * np.exp(-(width_us - t) / tau_e_us), t) / tau_e_us)
-    return (1 - s_f) / s_f * u, s_f * tau_e_us
-
-
-def tail_compensated_waveform(period_us: float, width_us: float, edge_us: float, tail_a: float,
-                              tau_c_us: float, points: int, n_wrap: int = 8) -> tuple[np.ndarray, float]:
-    """±π 升余弦脉冲 + 各自的反号指数尾（周期延拓叠加），归一化到最大绝对值 1。
-
-    返回 (波形, 归一化前的最大绝对值)；后者 > 1 时主脉冲平顶对应 Z_PEAK_CURRENT_MA / 该值。
-    """
-    if tail_a < 0 or tau_c_us <= 0:
-        raise ValueError("尾幅须非负、τc 须为正")
-    base = pulse_waveform(period_us, width_us, edge_us, points=points)
-    t = np.arange(points, dtype=float) * (period_us / points)
-    tail = np.zeros(points)
-    for k in range(n_wrap):
-        for sign, start in ((1.0, 0.0), (-1.0, period_us / 2.0)):
-            x = (t - start) % period_us + k * period_us
-            tail += sign * np.where(x >= width_us, -tail_a * np.exp(-(x - width_us) / tau_c_us), 0.0)
-    wave = base + tail
-    scale = float(np.max(np.abs(wave)))
-    return wave / scale, scale
 
 
 def write_waveform_file(path, values, header: dict) -> Path:

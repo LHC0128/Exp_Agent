@@ -8,30 +8,7 @@ import math
 
 import numpy as np
 
-
-def pulse_waveform(period_us: float, width_us: float, edge_us: float, points: int = 16384) -> np.ndarray:
-    """一个周期内的双极 ±π 波形，归一化到 [-1, +1]。
-
-    周期起点为 +π 脉冲上升沿，半周期处为 −π 脉冲上升沿；两个脉冲都用升余弦沿，
-    单脉冲等效面积 = (width − edge) × 峰值。返回的首尾都落在 0，便于连续输出。
-    """
-    if period_us <= 0 or width_us <= 0 or not 0 < edge_us <= width_us / 2:
-        raise ValueError("脉冲周期/宽度/沿宽无效")
-    t = np.arange(points, dtype=float) * (period_us / points)
-
-    def one(start_us: float, sign: float) -> np.ndarray:
-        x = t - start_us
-        value = np.zeros(points)
-        rising = (x >= 0) & (x < edge_us)
-        value[rising] = 0.5 * (1.0 - np.cos(np.pi * x[rising] / edge_us))
-        flat = (x >= edge_us) & (x < width_us - edge_us)
-        value[flat] = 1.0
-        falling = (x >= width_us - edge_us) & (x < width_us)
-        value[falling] = 0.5 * (1.0 + np.cos(np.pi * (x[falling] - (width_us - edge_us)) / edge_us))
-        return sign * value
-
-    wave = one(0.0, 1.0) + one(period_us / 2.0, -1.0)
-    return np.clip(wave, -1.0, 1.0)
+from ..z_chain_common.pulse_shapes import pulse_waveform as pulse_waveform  # 再导出：原导入路径保持可用
 
 
 def segment_pulses(time_s, current_a, *, period_s: float, width_s: float, tail_s: float,

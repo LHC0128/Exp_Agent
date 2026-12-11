@@ -25,8 +25,7 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       initialize_lockin_inputs, restore_main_field_state, run_safety_shutdown,
                       set_temperature_switch, snapshot_main_field_state, synchronize_connected_clocks)
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, set_amp_output, sleep
-from ..bperp_null import z_waveform as tail_waveform
-from ..z_chain_stability import processing as pulse_processing
+from . import pulse_shapes
 from .params import (ARB_POINTS, PulseChainParams, amplifier_enabled, amps_per_drive_volt,
                      estimated_peak_current_ma, loop_resistance_ohm, pulse_vpp)
 from .keys import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
@@ -84,11 +83,11 @@ def pulse_wave(p: PulseChainParams, width_us: float) -> tuple[np.ndarray, dict]:
     """
     peak_ma = estimated_peak_current_ma(p)
     if not p.z_tail_comp_enabled:
-        wave = pulse_processing.pulse_waveform(p.pulse_period_us, width_us, p.z_pulse_edge_us, points=ARB_POINTS)
+        wave = pulse_shapes.pulse_waveform(p.pulse_period_us, width_us, p.z_pulse_edge_us, points=ARB_POINTS)
         return wave, dict(tail_comp=False, width_us=float(width_us), estimated_peak_current_ma=peak_ma,
                           mean_square=float(np.mean(np.square(wave))))
-    tail_a, tau_c = tail_waveform.exact_tail(width_us, p.z_pulse_edge_us, p.z_tail_s_f, p.z_tail_tau_e_us)
-    wave, scale = tail_waveform.tail_compensated_waveform(p.pulse_period_us, width_us, p.z_pulse_edge_us,
+    tail_a, tau_c = pulse_shapes.exact_tail(width_us, p.z_pulse_edge_us, p.z_tail_s_f, p.z_tail_tau_e_us)
+    wave, scale = pulse_shapes.tail_compensated_waveform(p.pulse_period_us, width_us, p.z_pulse_edge_us,
                                                           tail_a, tau_c, ARB_POINTS)
     half = ARB_POINTS // 2
     return wave, dict(tail_comp=True, width_us=float(width_us), tail_a=float(tail_a), tau_c_us=float(tau_c),
