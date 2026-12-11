@@ -4,23 +4,30 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import wraps
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from ..devices import create_signal_generator
 from .session import DeviceSession
+
+if TYPE_CHECKING:
+    from ..device_types import SignalGenerator
 
 
 @dataclass(frozen=True, slots=True)
 class SignalGeneratorRoute:
     """单个逻辑通道对应的实际设备、端点与物理量。"""
 
-    device: Any
+    device: SignalGenerator
     actual_channel: int
     mapping_key: str
 
 
 class RoutedSignalGenerator:
-    """保持驱动调用形式不变，并按逻辑通道转发到实际设备。"""
+    """保持驱动调用形式不变，并按逻辑通道转发到实际设备。
+
+    转发经 ``__getattr__`` 动态完成，经代理的调用不做类型检查；需要按型号检查时
+    取 ``routes[逻辑通道].device``，其类型为 ``SignalGenerator``。
+    """
 
     def __init__(self, routes: Mapping[int, SignalGeneratorRoute]) -> None:
         if not routes:

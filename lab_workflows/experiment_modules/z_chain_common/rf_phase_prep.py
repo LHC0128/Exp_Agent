@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from gs200 import GS200Instrument
 from hardware_gate import HardwareAccessDenied
@@ -117,7 +117,7 @@ def route(ctx, name) -> tuple[DG4000Instrument, int]:
     """逻辑通道 → (设备, 实际通道)。各实验预检把 Z/X/触发路由限定为 DG4000。"""
     devices = rf_devices(ctx)
     route = devices["signals"].routes[devices["channels"][name]]
-    return route.device, route.actual_channel
+    return cast("DG4000Instrument", route.device), route.actual_channel
 
 
 def dg_state(device, command):

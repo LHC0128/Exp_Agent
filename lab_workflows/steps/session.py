@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Protocol, TypeVar
 
 from hardware_gate import HardwareAccessDenied
 
 from .safety_shutdown import DisconnectTarget, disconnect_device_mapping, disconnect_devices
+
+
+class _Connectable(Protocol):
+    def connect(self) -> None: ...
+
+
+DeviceT = TypeVar("DeviceT", bound=_Connectable)
 
 
 class DeviceSession:
@@ -23,8 +30,9 @@ class DeviceSession:
         self,
         semantic_name: str,
         resource: str,
-        factory: Callable[[], Any],
-    ) -> Any:
+        factory: Callable[[], DeviceT],
+    ) -> DeviceT:
+        """返回工厂所造类型的设备；同一 resource 已连接时复用已有实例。"""
         if resource not in self._by_resource:
             device = factory()
             device.connect()
@@ -38,10 +46,10 @@ class DeviceSession:
         self,
         semantic_name: str,
         resource: str,
-        factory: Callable[[], Any],
+        factory: Callable[[], DeviceT],
         *,
         device_label: str | None = None,
-    ) -> Any | None:
+    ) -> DeviceT | None:
         """连接可选设备；失败时记录原因并允许实验继续。"""
         try:
             return self.connect(semantic_name, resource, factory)
