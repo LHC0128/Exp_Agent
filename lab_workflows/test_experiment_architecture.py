@@ -459,7 +459,6 @@ CROSS_EXPERIMENT_IMPORTS = {
     "bell_bloom_z_field_calibration": "mx_y_rf_sensitivity.acquisition mx_z_field_calibration.analysis_steps",
     "bperp_null": "z_chain_stability.processing",
     "coil_constant_calibration": "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core",
-    "mx_keithley_6221_optimal_control_rf_sensitivity": "mx_z_optimal_control_rf_sensitivity.phase",
     "mx_main_field_calibration": "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core",
     "mx_main_field_scope_noise_spectrum": "mx_main_field_calibration.excitation mx_z_field_calibration.preparation",
     "mx_y_optimal_control_rf_frequency_response": (

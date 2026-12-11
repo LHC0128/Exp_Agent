@@ -1,4 +1,7 @@
-"""保留在用实验复用的相位算法；归档实验其余实现按需导入。"""
+"""归档实验的导入外壳：实现全部位于 old/experiments 同名目录，经 __path__ 解析。
+
+只懒加载 ADAPTER/DEFINITION/参数模型，避免归档 __init__ 的立即导入；在用实验不依赖本包。
+"""
 
 from importlib import import_module
 from pathlib import Path
