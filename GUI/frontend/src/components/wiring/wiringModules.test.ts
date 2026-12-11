@@ -6,6 +6,7 @@ import { applyChecklistItems, checklistItems, loadTicked, saveTicked } from "./w
 import { expandTarget, fragmentUsers, toggleFragment } from "./wiringFragments";
 import { MAX_PER_ROW, channelOf, layoutPlan, toneOf } from "./wiringLayout";
 import {
+  compareCodePoints, compareNames,
   emptyPlan, emptyTarget, linkKey, linkText, normalizeDraft, normalizePlan, optionalText,
   type DevicePortProfile, type Link, type PhysicalPort, type WiringObject,
 } from "./wiringTypes";
@@ -322,6 +323,17 @@ describe("分段", () => {
     // 主干从下边端口竖直向下，分支都从主干末端出发。
     expect(segments).toHaveLength(2);
     for (const item of layout.links) expect(item.path.startsWith(`M ${segments[1]}`)).toBe(true);
+  });
+});
+
+describe("排序不随运行环境语言变化", () => {
+  it("器件名固定拼音序、链路文本固定码位序", () => {
+    // 拼音 jiǎ < yǐ，码位 U+4E59（乙）< U+7532（甲）：英文环境下默认 localeCompare 会把这条反过来。
+    expect(compareNames("甲", "乙")).toBeLessThan(0);
+    expect(compareCodePoints("甲", "乙")).toBeGreaterThan(0);
+    // 服务端 sorted() 取码位序：探 U+63A2 < 驱 U+9A71，拼音序则相反。
+    expect(compareCodePoints("探测", "驱动")).toBeLessThan(0);
+    expect(compareNames("驱动", "探测")).toBeLessThan(0);
   });
 });
 

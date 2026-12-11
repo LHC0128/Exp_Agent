@@ -87,6 +87,28 @@ export function sameEndpoint(a: WiringEndpoint, b: WiringEndpoint) {
   return a.device === b.device && a.port === b.port;
 }
 
+/**
+ * 器件名按拼音排序。`localeCompare` 不传 locale 时跟随运行环境的默认语言，
+ * 同一份接线在中文机器与英文 CI 上会排出不同顺序。
+ */
+const nameCollator = new Intl.Collator("zh-Hans-CN");
+
+export function compareNames(left: string, right: string): number {
+  return nameCollator.compare(left, right);
+}
+
+/** 按 Unicode 码位比较，与服务端 `describe_chain` 的 Python `sorted()` 次序一致，前端链路文本才能与服务端逐字对上。 */
+export function compareCodePoints(left: string, right: string): number {
+  const a = Array.from(left);
+  const b = Array.from(right);
+  const shared = Math.min(a.length, b.length);
+  for (let index = 0; index < shared; index += 1) {
+    const difference = ((a[index] ?? "").codePointAt(0) ?? 0) - ((b[index] ?? "").codePointAt(0) ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return a.length - b.length;
+}
+
 /** 与服务端 `WiringLink.text()` 相同的单行文本。 */
 export function linkText(link: Link): string {
   const arrow = link.kind === "internal" ? "→" : "↔";

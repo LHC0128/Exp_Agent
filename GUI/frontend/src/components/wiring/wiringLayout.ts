@@ -1,4 +1,6 @@
-import { endpointKey, linkKey, linkText, type Link, type LinkKind, type WiringEndpoint } from "./wiringTypes";
+import {
+  compareNames, endpointKey, linkKey, linkText, type Link, type LinkKind, type WiringEndpoint,
+} from "./wiringTypes";
 
 /**
  * v3 接线清单没有坐标：画布按信号流自上而下分三段，器件在段内排成行，连线画成曲线。
@@ -7,7 +9,8 @@ import { endpointKey, linkKey, linkText, type Link, type LinkKind, type WiringEn
  * - 分段：只做源（只有输出）的器件在最上段，既接又出的仪器在中间段，只做负载（只有输入）的在最下段；
  *   两端都判不出方向的器件也放最下段。端口方向 out → in 定源与负载；未建档器件没有方向，靠对端端口定位。
  *   三段是粗分层，四级以上链路会折叠到同一段。
- * - 段内顺序：按上游器件的位置取平均以减少交叉；最上段按扇出数排序，时钟、触发这类源自然置顶。
+ * - 段内顺序：按上游器件的位置取平均以减少交叉；最上段按扇出数排序，时钟、触发这类源自然置顶；
+ *   仍同分时按器件名拼音排序，排序规则固定，不随运行环境的默认语言变化。
  * - 每行最多 MAX_PER_ROW 个器件，超出的同段器件折到下一行。
  * - 端口画成小方块、不写文字：器件上边是接入的端口（输入），下边是接出的端口（输出），
  *   同一行连线的端口在左右边。端口全名放进悬停提示与无障碍名称，改布局时不要把文字加回方块上。
@@ -221,7 +224,7 @@ function orderBands(devices: LayoutDevice[], links: Link[], bands: Map<string, n
         const delta = barycenter(left) - barycenter(right);
         if (delta !== 0) return delta;
       }
-      return left.localeCompare(right);
+      return compareNames(left, right);
     });
     sorted.forEach((name, index) => position.set(name, index));
     ordered.push(sorted);
