@@ -5,7 +5,7 @@
 # 3.10 / 3.11 仍用 development.txt。notebook extra（jupyter 依赖链）不在锁内，由 pip 自行解析。
 # 更新方法：python -m tools.upgrade_lock prepare → 验证 → python -m tools.upgrade_lock apply（见 README）。
 
-# --- runtime,instruments,analysis,gui（来源：tools.upgrade_lock 升级环境，2026-11-12）---
+# --- runtime,instruments,analysis,gui（来源：tools.upgrade_lock 升级环境，2026-12-11）---
 annotated-doc==0.0.6
 annotated-types==0.8.0
 anyio==4.16.0
@@ -57,7 +57,7 @@ zhinst-timing-models==26.10.0
 zhinst-toolkit==1.4.0
 zhinst-utils==0.7.2
 
-# --- dev 增量（来源：tools.upgrade_lock 升级环境，2026-11-12；其余依赖已在上段）---
+# --- dev 增量（来源：tools.upgrade_lock 升级环境，2026-12-11；其余依赖已在上段）---
 certifi==2026.10.23
 execnet==2.1.2
 httpcore==1.0.9
@@ -68,3 +68,4 @@ Pygments==2.21.0
 pytest==9.2.0
 pytest-timeout==2.4.0
 pytest-xdist==3.8.0
+ruff==0.17.7

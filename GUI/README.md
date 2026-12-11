@@ -279,11 +279,11 @@ CH1 读取 PDB 差分，CH4 同步下降沿触发；不采集双 PD，不连接 
 - `frontend/src/types/openapi.d.ts`：由 `npm run generate:api` 从后端 OpenAPI 自动生成，用于比对接口漂移，不直接手改。
 - `frontend/src/App.tsx`：仅保留应用布局入口，不承载页面实现。
 
-后端 schema 变更后，重新生成类型并核对：
+后端 schema 变更后，重新生成类型并核对（`frontend/openapi.json` 落后时 `backend/test_openapi_contract.py` 会在固定快检中失败；直接传输出路径，PowerShell 的 `>` 会改写编码）：
 
 ```powershell
 Set-Location GUI
-..\agent_exp_env\Scripts\python.exe -m backend.openapi_dump > frontend\openapi.json
+..\agent_exp_env\Scripts\python.exe -m backend.openapi_dump frontend\openapi.json
 Set-Location GUI\frontend
 npm run generate:api
 ```

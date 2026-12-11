@@ -37,6 +37,8 @@ PYTHON_TESTS = (
     "tools/test_gen_script_index.py",
     "tools/test_params.py",
     "tools/test_upgrade_lock.py",
+    # ruff 最小规则集只减不增：新增静默吞错或死代码即失败。
+    "tools/test_ruff_ratchet.py",
     # 安全契约套件。不含 src/hardware_gate/test_gate.py：它在运行目录 pytest.skip，
     # 而 verify_pytest_results 拒绝任何 skip，纳入会让运行目录的快检必然失败。
     "lab_workflows/test_acquisition_order.py",
@@ -46,6 +48,8 @@ PYTHON_TESTS = (
     "lab_workflows/test_instrument_config.py",
     "lab_workflows/steps/test_run_directory.py",
     "lab_workflows/test_script_subprocess.py",
+    # 前后端接口契约：frontend/openapi.json 落后于后端即失败。
+    "GUI/backend/test_openapi_contract.py",
 )
 COMMAND_TIMEOUT_S = 60
 _CLEANUP_TIMEOUT_S = 10

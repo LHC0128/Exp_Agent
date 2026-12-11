@@ -38,6 +38,8 @@ dev = [
   "httpx>=0.27,<1",
   "pytest-xdist>=3.8,<4",
   "pytest-timeout>=2.4,<3",
+  # 规则随小版本变化，锁在单个小版本内；升级后重建 tools/ruff_baseline.json。
+  "ruff>=0.17,<0.18",
 ]
 notebook = ["jupyter>=1,<2"]
 report = [
@@ -45,6 +47,14 @@ report = [
   "mistune>=3,<4",
   "Jinja2>=3,<4",
 ]
+
+[tool.ruff]
+target-version = "py310"
+extend-exclude = ["old", "*.ipynb"]
+
+[tool.ruff.lint]
+# 最小规则集：静默吞错与死代码。存量违规记在 tools/ruff_baseline.json，只减不增（python -m tools.ruff_ratchet）。
+select = ["E722", "BLE001", "S110", "F401", "F841"]
 
 [tool.pytest.ini_options]
 # 不带路径运行 pytest 时只发现仓库自有测试；虚拟环境、旧代码、第三方仪器示例和数据目录不进入发现。

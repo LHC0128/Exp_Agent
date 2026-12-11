@@ -34,7 +34,7 @@
 
 ## 探索档与正式档
 
-- 代码三档存放：一次性观察放 `.cache/`；新数据来了还会重跑的分析/对比与研究记录放 `scripts/<data_type>/`（进 git，约定与索引见 [scripts/README.md](scripts/README.md)，写新分析前先查索引，改完跑 `python -m tools.gen_script_index`）；给别人用或进论文升正式档。运行目录 `data/` 下不新增代码，`python -m tools.audit_data_tree` 列出违例。
+- 代码三档存放：一次性观察放 `.cache/`；新数据来了还会重跑的分析/对比与研究记录放 `scripts/<data_type>/`（进 git，约定与索引见 [scripts/README.md](scripts/README.md)，写新分析前先查索引）；给别人用或进论文升正式档。运行目录 `data/` 下不新增代码，`python -m tools.audit_data_tree` 列出违例。
 - 探索档：notebook、`.cache/` 或 `scripts/` 下脚本 + 运行目录数据。不进注册表、不接 GUI、不写 `docs/experiments/`、不跑验证器 `--delivery`、单人探索不建 checkpoint（多代理并行写除外）。
 - 正式档：模块化 + `experiments/` 薄入口、注册接线、运行/历史双 Tab GUI 与共享流程图、`docs/experiments/` 正文与简介同步、假仪器与 GUI/API 验收；细则见[实验契约](.agents/project-guides/experiments.md)与 `expcodegen`。
 - 转正式档按需：用户要求时转，并补齐正式档产物。脚本要交给其他同学使用、或数据要进论文与正式报告时，提醒用户考虑转正式档。
@@ -45,7 +45,7 @@
 
 - 模块化单体，依赖方向：GUI/实验入口 → `lab_workflows` → `src`；核心不反向导入 GUI，驱动不依赖具体实验。
 - `src/` 管型号驱动/通信；`lab_workflows/steps/` 管通用硬件步骤与安全恢复；`analysis/`、`plotting/` 只做离线计算/绘图，不连接仪器。
-- 实验内聚 `lab_workflows/experiment_modules/<模块>/`，`experiments/` 保持薄入口；跨实验复用公共能力，不依赖另一实验的私有状态。
+- 实验内聚 `lab_workflows/experiment_modules/<模块>/`，`experiments/` 保持薄入口；跨实验复用的能力放 `lab_workflows/steps/` 或 `z_chain_common`；实验间导入由 `test_experiment_architecture.py` 白名单只减不增。
 - 正式实验清单和执行模式以 `lab_workflows/experiments/registry.py` 为准，新模式从模块 `definition.py` 读起。
 - 兼容：保留稳定实验 ID、`data_type`、公开导入、GUI/YAML 键与数据格式，代码继续能读历史运行，必要时留薄兼容入口。
 - 重构保持输出限值、温控门控、分组/配对、取消、安全收尾和部分数据抢救的行为不变，相关安全测试随之保留。
@@ -95,5 +95,5 @@
 <!-- CODEGRAPH_START -->
 ## 代码检索
 
-定位实现与枚举调用点用 `rg`：排除 `agent_exp_env/`、`old/`、`data/`、`results/`，行号以检索结果为准。评估跨模块影响面时手工追调用链，先看模块内 `preparation.py` / `workflow.py` 的封装层。CodeGraph 索引与 CLI 已于 2026-11-17 移除，不再使用其命令或配置。
+定位实现与枚举调用点用 `rg`：排除 `agent_exp_env/`、`old/`、`data/`、`results/`，行号以检索结果为准。评估跨模块影响面时手工追调用链，先看模块内 `preparation.py` / `workflow.py` 的封装层。
 <!-- CODEGRAPH_END -->

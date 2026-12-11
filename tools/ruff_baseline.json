@@ -1,0 +1,1411 @@
+{
+ "ruff": "0.17.7",
+ "counts": {
+  "GUI/backend/bell_bloom_z_field_calibration.py": {
+   "F401": 1
+  },
+  "GUI/backend/detection_chain_frequency_response.py": {
+   "F401": 1
+  },
+  "GUI/backend/instrument_monitor.py": {
+   "BLE001": 1
+  },
+  "GUI/backend/main.py": {
+   "BLE001": 1,
+   "F401": 8
+  },
+  "GUI/backend/mx_main_field_calibration.py": {
+   "F401": 1
+  },
+  "GUI/backend/mx_y_optimal_control_rf_frequency_response.py": {
+   "F401": 1
+  },
+  "GUI/backend/mx_y_rf_frequency_response.py": {
+   "F401": 1
+  },
+  "GUI/backend/mx_y_rf_power_optimization.py": {
+   "F401": 1
+  },
+  "GUI/backend/mx_y_rf_sensitivity.py": {
+   "F401": 1
+  },
+  "GUI/backend/mx_z_field_calibration.py": {
+   "F401": 1
+  },
+  "GUI/backend/noise_spectrum_xy.py": {
+   "F401": 1
+  },
+  "GUI/backend/rf_sensitivity_direct_aw.py": {
+   "F401": 1
+  },
+  "GUI/backend/rf_sensitivity_direct_aw_frequency.py": {
+   "F401": 1
+  },
+  "GUI/backend/schemas.py": {
+   "F401": 13
+  },
+  "GUI/backend/scope_capture.py": {
+   "F401": 1
+  },
+  "GUI/backend/static_sensitivity.py": {
+   "F401": 1
+  },
+  "GUI/backend/t2_calibration.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_archived_experiments.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_mx_y_optimal_control_rf_frequency_response_acceptance.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_mx_z_optimal_control_rf_sensitivity.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_rf_multi_control.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_rf_run_management.py": {
+   "F401": 1
+  },
+  "GUI/backend/test_rf_sensitivity_direct_aw.py": {
+   "F401": 2
+  },
+  "GUI/backend/test_static_sensitivity.py": {
+   "F841": 1
+  },
+  "GUI/backend/workflow_sessions.py": {
+   "F401": 1
+  },
+  "GUI/backend/xy_direct_aw_dc_calibration.py": {
+   "F401": 1
+  },
+  "experiments/optimize_scan.py": {
+   "E722": 1,
+   "S110": 1
+  },
+  "experiments/optimize_scan_round2.py": {
+   "E722": 1,
+   "S110": 1
+  },
+  "experiments/quick_test_scan.py": {
+   "E722": 1,
+   "S110": 1
+  },
+  "lab_workflows/analysis/two_stage_analysis.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/clock_sync.py": {
+   "BLE001": 6,
+   "S110": 3
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_plotting.py": {
+   "F401": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
+   "BLE001": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/test_workflow.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/analysis_plotting.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/analysis_steps.py": {
+   "F841": 4
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/fitting.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/workflow.py": {
+   "F401": 10
+  },
+  "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/analysis_steps.py": {
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/bperp_null/run_format.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/bperp_null/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/analysis_plotting.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py": {
+   "BLE001": 2,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/preparation.py": {
+   "BLE001": 2,
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/run_format.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/test_params.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/test_workflow.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/run_format.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/detection_chain_frequency_response/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/detection_chain_frequency_response/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/detection_chain_frequency_response/workflow.py": {
+   "BLE001": 2,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/analysis.py": {
+   "F401": 11
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/analysis_plotting.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/analysis_steps.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/excitation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/preparation.py": {
+   "F401": 7
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/rf_source.py": {
+   "BLE001": 4
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.py": {
+   "F401": 16
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py": {
+   "F401": 36
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/preparation.py": {
+   "F401": 7
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/test_workflow.py": {
+   "F841": 2
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py": {
+   "BLE001": 2,
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/mx_sine_control_field_optimization/test_workflow.py": {
+   "F401": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/preparation.py": {
+   "BLE001": 6,
+   "F841": 1,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/test_workflow.py": {
+   "F401": 3,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/acquisition.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis.py": {
+   "F401": 11
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis_steps.py": {
+   "F401": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/test_analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py": {
+   "BLE001": 4,
+   "F401": 8
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis.py": {
+   "F401": 6
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
+   "BLE001": 2,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/preparation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/test_workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py": {
+   "BLE001": 2,
+   "F401": 8
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/preparation.py": {
+   "BLE001": 2,
+   "F401": 6
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py": {
+   "BLE001": 2,
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/acquisition.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/preparation.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py": {
+   "BLE001": 2,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis.py": {
+   "F401": 6
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_core.py": {
+   "F401": 23
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_curves.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_plotting.py": {
+   "F401": 20,
+   "F841": 13
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/preparation.py": {
+   "F401": 7
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/test_analysis_stages.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/test_shutdown_parameters.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/test_workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/workflow.py": {
+   "BLE001": 1,
+   "F401": 24
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py": {
+   "F401": 8
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_plotting.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/excitation.py": {
+   "BLE001": 1,
+   "F401": 1,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/preparation.py": {
+   "F401": 7
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/workflow.py": {
+   "F401": 13
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition.py": {
+   "F401": 46
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_amplitude.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/preparation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py": {
+   "BLE001": 6,
+   "F401": 11
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/acquisition.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/analysis.py": {
+   "F841": 9
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/preparation.py": {
+   "BLE001": 2,
+   "F401": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/test_analysis_acceptance.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/test_stages.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/workflow.py": {
+   "F401": 32
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/acquisition.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/acquisition.py": {
+   "BLE001": 1,
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_core.py": {
+   "F401": 14
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_steps.py": {
+   "F841": 9
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/generation.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/test_acquisition.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/test_analysis_acceptance.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/acquisition.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/analysis_steps.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/preparation.py": {
+   "BLE001": 2,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/acquisition.py": {
+   "BLE001": 2,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/workflow.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/acquisition.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/run_format.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/acquisition.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/analysis_steps.py": {
+   "F401": 1,
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/projection_noise/acquisition.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/projection_noise/analysis.py": {
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/projection_noise/preparation.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/projection_noise/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/projection_noise/test_analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/projection_noise/test_workflow.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/projection_noise/workflow.py": {
+   "BLE001": 2,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/acquisition.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/analysis_steps.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/stages.py": {
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/test_resume.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/preparation.py": {
+   "BLE001": 10,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/models.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py": {
+   "BLE001": 10,
+   "F401": 2,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/signal_fit.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/test_workflow.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/acquisition.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/acquisition.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/phase_plot.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/stages.py": {
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/test_acquisition_acceptance.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/test_independent_acceptance.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/test_session_acceptance.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/test_workflow.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/acquisition.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
+   "BLE001": 4,
+   "S110": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py": {
+   "F841": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/stages.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/storage.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/acquisition.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/control_runs.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/excitation.py": {
+   "F841": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/phase.py": {
+   "F401": 3,
+   "F841": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/preparation.py": {
+   "F841": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/test_control_comparison.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/test_control_compensation.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/test_multi_control.py": {
+   "F401": 5
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/test_rf_routes.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/test_stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/workflow.py": {
+   "BLE001": 4,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/acquisition.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/analysis_steps.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/excitation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/models.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/phase.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/preparation.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/scope_capture/acquisition.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/analysis.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/scope_capture/preparation.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/session.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/scope_capture/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/test_workflow.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/scope_capture/workflow.py": {
+   "BLE001": 4,
+   "F401": 1,
+   "S110": 2
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/acquisition.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/preparation.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/test_dc_scan.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/test_stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/test_support.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/t1_calibration/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/t1_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/t1_calibration/storage.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiment_modules/t1_calibration/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/t1_calibration/workflow.py": {
+   "F401": 3
+  },
+  "lab_workflows/experiment_modules/t2_calibration/acquisition.py": {
+   "F401": 30
+  },
+  "lab_workflows/experiment_modules/t2_calibration/analysis.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiment_modules/t2_calibration/analysis_steps.py": {
+   "BLE001": 2,
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/t2_calibration/preparation.py": {
+   "BLE001": 1,
+   "F401": 16
+  },
+  "lab_workflows/experiment_modules/t2_calibration/run_format.py": {
+   "F841": 1
+  },
+  "lab_workflows/experiment_modules/t2_calibration/run_metadata.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/t2_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/t2_calibration/workflow.py": {
+   "BLE001": 2,
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/acquisition.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py": {
+   "BLE001": 2,
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/excitation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/phase.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/preparation.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/workflow.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiment_modules/z_chain_common/mx_carrier.py": {
+   "BLE001": 4
+  },
+  "lab_workflows/experiment_modules/z_chain_common/mx_prep.py": {
+   "BLE001": 2,
+   "S110": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_common/prep.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/run_format.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/stages.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py": {
+   "F841": 2
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/stages.py": {
+   "F401": 2
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/test_analysis.py": {
+   "F401": 1
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py": {
+   "F401": 4
+  },
+  "lab_workflows/experiments/analysis_workflow.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiments/contained_analysis.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiments/contracts.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiments/legacy.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiments/mx_preparation.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiments/session_workflow.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/experiments/test_typed.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/experiments/typed.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/instrument_config.py": {
+   "BLE001": 8
+  },
+  "lab_workflows/instrument_control/__init__.py": {
+   "F401": 67
+  },
+  "lab_workflows/instrument_control/apply.py": {
+   "BLE001": 5
+  },
+  "lab_workflows/instrument_control/base.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/instrument_control/current_source.py": {
+   "BLE001": 3
+  },
+  "lab_workflows/instrument_control/read.py": {
+   "BLE001": 3
+  },
+  "lab_workflows/instrument_control/targets.py": {
+   "BLE001": 6
+  },
+  "lab_workflows/instrument_monitor.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/lockin_compatibility.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/lockin_control.py": {
+   "BLE001": 2,
+   "F401": 1
+  },
+  "lab_workflows/phase_calibration.py": {
+   "F401": 1
+  },
+  "lab_workflows/script_runner.py": {
+   "F401": 1
+  },
+  "lab_workflows/staged_workflow.py": {
+   "BLE001": 2,
+   "F401": 1
+  },
+  "lab_workflows/steps/__init__.py": {
+   "F401": 1
+  },
+  "lab_workflows/steps/clock.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/steps/coil_drive_chain.py": {
+   "F401": 1
+  },
+  "lab_workflows/steps/direct_aw_control.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/steps/direct_aw_control_runs.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/steps/dispersion.py": {
+   "BLE001": 4
+  },
+  "lab_workflows/steps/keithley_6221.py": {
+   "BLE001": 2
+  },
+  "lab_workflows/steps/noise_xy_scan.py": {
+   "BLE001": 4,
+   "S110": 1
+  },
+  "lab_workflows/steps/safety_shutdown.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/steps/session.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/steps/state.py": {
+   "BLE001": 1
+  },
+  "lab_workflows/test_acquisition_order.py": {
+   "F841": 1
+  },
+  "lab_workflows/test_data_root.py": {
+   "F401": 1
+  },
+  "lab_workflows/test_lockin_acquisition.py": {
+   "F401": 1
+  },
+  "lab_workflows/z_arbitrary_control.py": {
+   "BLE001": 3
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/coil_curve_centers.py": {
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/coil_field_state_audit.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/coil_fine_final_report.py": {
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/coil_gamma_floor_test.py": {
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/diag_amp_compare.py": {
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/diag_amp_compare_complete.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/Coil_Constant_Calibration/20261116_coil_constant_diagnostics/diag_drive_current_saturation.py": {
+   "F401": 1
+  },
+  "scripts/_devices/gs200_wangwan_probe.py": {
+   "F401": 1
+  },
+  "scripts/_devices/z_chain_off_minimal.py": {
+   "BLE001": 3
+  },
+  "scripts/_devices/z_pulse_on_hold.py": {
+   "F401": 1
+  },
+  "scripts/_shared/rf_amplitude_compare.py": {
+   "F401": 1
+  },
+  "scripts/_shared/rf_amplitude_scan.py": {
+   "F401": 1
+  },
+  "scripts/coil_drive_characterization/20261114_coil_drive_analysis/coil_drive_amplitude_compare.py": {
+   "F401": 1
+  },
+  "scripts/coil_drive_characterization/20261114_coil_drive_analysis/coil_drive_delay_split.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/coil_drive_characterization/20261114_coil_drive_analysis/coil_drive_resonance_shape.py": {
+   "F401": 1
+  },
+  "scripts/coil_drive_characterization/20261114_coil_drive_analysis/coil_drive_ringing.py": {
+   "F401": 1
+  },
+  "scripts/coil_drive_characterization/20261114_coil_drive_analysis/coil_drive_step_fit.py": {
+   "F401": 1
+  },
+  "scripts/mx_standard_rf_phase_sensitivity/20261130_pm_complex/sensitivity_compare.py": {
+   "F401": 1
+  },
+  "scripts/pi_width_scan/20261118_pi_width_investigation/02_offline_1117/harmonics.py": {
+   "F401": 2
+  },
+  "scripts/pi_width_scan/20261118_pi_width_investigation/03_phase_grid/grid_analysis.py": {
+   "F401": 1
+  },
+  "scripts/pi_width_scan/20261118_pi_width_investigation/07_summary_figures/make_summary_figures.py": {
+   "F401": 3
+  },
+  "scripts/pi_width_scan/20261118_pi_width_investigation/10_tail_compensation/check_d.py": {
+   "F401": 1
+  },
+  "scripts/pi_width_scan/20261118_pi_width_investigation/10_tail_compensation/compmodel.py": {
+   "F841": 1
+  },
+  "scripts/pi_width_scan/phase_background_three_component_split.py": {
+   "F401": 2
+  },
+  "scripts/rf_phase_response/20261119_pulse_params/scripts/compare_per_param.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261119_pulse_params/scripts/compare_phase_runs.py": {
+   "BLE001": 1,
+   "F841": 1
+  },
+  "scripts/rf_phase_response/20261119_pulse_params_at_z06/scripts/compare_z06_grid.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261119_pulse_params_at_z06/scripts/compare_z06_grid2.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261119_pulse_params_at_z06/scripts/compare_z06_param.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261119_response_optimization/scripts/analyze_z2.py": {
+   "BLE001": 3
+  },
+  "scripts/rf_phase_response/20261119_response_optimization/scripts/make_stage_phasors.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261119_response_optimization/scripts/make_summary_figure.py": {
+   "BLE001": 1,
+   "F401": 2
+  },
+  "scripts/rf_phase_response/20261119_xy_field_scan/scripts/compare_field_scan.py": {
+   "BLE001": 1,
+   "F841": 1
+  },
+  "scripts/rf_phase_response/20261119_xy_field_scan/scripts/compare_field_xy_array.py": {
+   "BLE001": 1,
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261119_z_field_scan/scripts/compare_z_fine.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/analyze_drift.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/analyze_stage1.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/cc_common.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/make_stage2_filled.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/make_stage3_list.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/plot_grid_maps.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261120_coupling_check/scripts/run_stage.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/analyze_ysweep.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_response/20261122_xy_balance_scan/scripts/analyze_balance_scan.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261122_xy_balance_scan/scripts/run_balance_scan.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/20261126_zw_2d/run_sweep.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_response/_scan_runner_common.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_sensitivity/20261127_mx_standard_amplitude/compare.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_analysis.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_capture.py": {
+   "BLE001": 3
+  },
+  "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py": {
+   "F401": 3
+  },
+  "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py": {
+   "F401": 3
+  },
+  "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py": {
+   "BLE001": 3,
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_figures.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py": {
+   "BLE001": 6,
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py": {
+   "BLE001": 5,
+   "F401": 1,
+   "S110": 1
+  },
+  "scripts/rf_phase_sensitivity/20261201_y_bias_phase_sensitivity/compare.py": {
+   "F401": 2
+  },
+  "scripts/rf_phase_sensitivity/20261202_xy_bias_2d_scan/compare_rf.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261202_xy_bias_2d_scan/driver.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_sensitivity/20261202_xy_bias_2d_scan/rebuild_manifest.py": {
+   "BLE001": 1
+  },
+  "scripts/rf_phase_sensitivity/20261204_rf_vpp_xy_bias_scan/driver.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261204_rf_vpp_xy_bias_scan/extend_scan.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261204_rf_vpp_xy_bias_scan/finalize.py": {
+   "F401": 1
+  },
+  "scripts/rf_phase_sensitivity/20261208_y_bias_k0/plot_all_intensities.py": {
+   "F841": 3
+  },
+  "scripts/rf_phase_sensitivity/20261208_y_bias_k0/plot_y_optimum.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/20261209_y_rf_dc_bias/measure_scope.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/_noise_breakdown_capture.py": {
+   "BLE001": 3
+  },
+  "scripts/rf_phase_sensitivity/_noise_breakdown_common.py": {
+   "F401": 3
+  },
+  "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py": {
+   "F401": 2
+  },
+  "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py": {
+   "BLE001": 7
+  },
+  "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py": {
+   "F401": 6
+  },
+  "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py": {
+   "F401": 3
+  },
+  "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py": {
+   "F401": 5
+  },
+  "scripts/rf_phase_sensitivity/_px_field_states_scope_analysis.py": {
+   "F841": 1
+  },
+  "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py": {
+   "BLE001": 6
+  },
+  "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py": {
+   "F401": 6
+  },
+  "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py": {
+   "F401": 2
+  },
+  "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py": {
+   "F401": 5
+  },
+  "scripts/rf_phase_sensitivity/_rf_scope_devices.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "scripts/rf_phase_sensitivity/_rf_scope_scope.py": {
+   "BLE001": 3
+  },
+  "scripts/rf_phase_sensitivity/noise_breakdown_6states.py": {
+   "F401": 34
+  },
+  "src/dho900/acquire.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/dho900/instrument.py": {
+   "BLE001": 2,
+   "S110": 2
+  },
+  "src/gs200/instrument.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/hardware_gate/journal.py": {
+   "BLE001": 1
+  },
+  "src/hardware_gate/test_gate.py": {
+   "F401": 1
+  },
+  "src/keithley_6221/instrument.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/lockin_amplifier/acquisition.py": {
+   "BLE001": 2
+  },
+  "src/lockin_amplifier/auxout.py": {
+   "F401": 1
+  },
+  "src/lockin_amplifier/daq.py": {
+   "BLE001": 1
+  },
+  "src/lockin_amplifier/demod.py": {
+   "F401": 1
+  },
+  "src/lockin_amplifier/instrument.py": {
+   "F401": 1
+  },
+  "src/lockin_amplifier/scope.py": {
+   "BLE001": 1
+  },
+  "src/sds_acquisition/acquire.py": {
+   "BLE001": 1
+  },
+  "src/sds_acquisition/instrument.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/sds_acquisition/save.py": {
+   "F401": 2,
+   "F841": 1
+  },
+  "src/sensitivity_analysis/fitting.py": {
+   "BLE001": 1,
+   "F841": 1
+  },
+  "src/signal_generator/dg4000.py": {
+   "BLE001": 1,
+   "F401": 9,
+   "S110": 1
+  },
+  "src/signal_generator/dg4000_output.py": {
+   "F401": 1
+  },
+  "src/signal_generator/dg900.py": {
+   "BLE001": 1,
+   "F401": 6,
+   "S110": 1
+  },
+  "src/signal_generator/dg900_arb.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/signal_generator/dg900_burst.py": {
+   "BLE001": 1,
+   "S110": 1
+  },
+  "src/signal_generator/dg900_files.py": {
+   "F401": 1
+  },
+  "src/tec_controller/instrument.py": {
+   "BLE001": 3,
+   "F401": 1,
+   "S110": 3
+  },
+  "tools/agent_check.py": {
+   "BLE001": 2
+  },
+  "tools/check.py": {
+   "BLE001": 5
+  },
+  "tools/check_devices.py": {
+   "S110": 1
+  },
+  "tools/checkpoint.py": {
+   "BLE001": 1
+  },
+  "tools/lab_client.py": {
+   "BLE001": 1
+  },
+  "tools/report_builder/builder.py": {
+   "BLE001": 2
+  },
+  "tools/report_builder/obsidian_md/__init__.py": {
+   "F401": 38
+  },
+  "tools/report_builder/obsidian_md/renderer.py": {
+   "BLE001": 1
+  },
+  "tools/report_builder/provenance.py": {
+   "F401": 2
+  },
+  "tools/report_builder/server.py": {
+   "BLE001": 3
+  },
+  "tools/report_builder/test_builder_and_cli.py": {
+   "F401": 1
+  },
+  "tools/report_builder/test_report_model.py": {
+   "F401": 1
+  }
+ }
+}

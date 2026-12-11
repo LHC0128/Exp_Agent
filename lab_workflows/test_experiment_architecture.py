@@ -11,6 +11,9 @@
 
 安全校验单一来源守卫扫描脚本、notebook 与生产代码：`validate_safety_limit` 只允许定义在
 `lab_workflows/common.py`。
+
+跨实验导入棘轮按模块级冻结现有 `导入方 -> 被导入模块`，新增与消失都要改白名单 `CROSS_EXPERIMENT_IMPORTS`；
+共享包 `z_chain_common` 作为被导入方不受限。
 """
 from __future__ import annotations
 
@@ -445,3 +448,162 @@ def test_order_file_covers_every_module_with_definition():
         f"仅顺序文件有 {sorted({directories[experiment_id] for experiment_id in order_ids} - on_disk)}，"
         f"仅磁盘有 {sorted(on_disk - {directories[experiment_id] for experiment_id in order_ids})}"
     )
+
+
+SHARED_EXPERIMENT_PACKAGES = frozenset({"z_chain_common"})
+ARCHIVED_MODULES_PATH = "old/experiments/lab_workflows/experiment_modules"
+
+# 导入方实验 → 被导入的另一实验的模块。冻结于 2026-12-11，只减不增：
+# 新增条目会让别的实验的内部实现变成隐式公共接口，复用的能力应先移到 steps/ 或共享包。
+CROSS_EXPERIMENT_IMPORTS = {
+    "bell_bloom_z_field_calibration": "mx_y_rf_sensitivity.acquisition mx_z_field_calibration.analysis_steps",
+    "bperp_null": "z_chain_stability.processing",
+    "coil_constant_calibration": "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core",
+    "mx_keithley_6221_optimal_control_rf_sensitivity": "mx_z_optimal_control_rf_sensitivity.phase",
+    "mx_main_field_calibration": "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core",
+    "mx_main_field_scope_noise_spectrum": "mx_main_field_calibration.excitation mx_z_field_calibration.preparation",
+    "mx_y_optimal_control_rf_frequency_response": (
+        "mx_y_rf_sensitivity.workflow mx_z_control_params "
+        "mx_z_optimal_control_rf_sensitivity.workflow"
+    ),
+    "mx_y_rf_frequency_response": (
+        "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core "
+        "mx_y_rf_sensitivity.excitation mx_y_rf_sensitivity.models "
+        "mx_y_rf_sensitivity.preparation mx_y_rf_sensitivity.workflow"
+    ),
+    "mx_y_rf_power_optimization": (
+        "mx_y_rf_grid_analysis mx_y_rf_sensitivity.acquisition_steps "
+        "mx_y_rf_sensitivity.analysis_plotting mx_y_rf_sensitivity.analysis_steps "
+        "mx_y_rf_sensitivity.excitation mx_y_rf_sensitivity.models "
+        "mx_y_rf_sensitivity.point_analysis mx_y_rf_sensitivity.preparation "
+        "mx_y_rf_sensitivity.workflow"
+    ),
+    "mx_y_rf_probe_detuning_optimization": (
+        "mx_y_rf_grid_analysis mx_y_rf_sensitivity.acquisition_steps "
+        "mx_y_rf_sensitivity.analysis_plotting mx_y_rf_sensitivity.excitation "
+        "mx_y_rf_sensitivity.models mx_y_rf_sensitivity.point_analysis "
+        "mx_y_rf_sensitivity.preparation"
+    ),
+    "mx_z_control_params": "mx_y_rf_sensitivity.models",
+    "mx_z_field_calibration": "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis_core",
+    "mx_z_optimal_control_rf_sensitivity": (
+        "mx_y_rf_sensitivity.acquisition mx_y_rf_sensitivity.analysis "
+        "mx_y_rf_sensitivity.analysis_plotting mx_y_rf_sensitivity.analysis_steps "
+        "mx_y_rf_sensitivity.excitation mx_y_rf_sensitivity.point_analysis "
+        "mx_y_rf_sensitivity.scan mx_y_rf_sensitivity.workflow mx_z_control_params "
+        "mx_z_field_calibration.workflow"
+    ),
+    "noise_spectrum_xy": "mx_main_field_scope_noise_spectrum.global_analysis",
+    "noise_spectrum_xy_demod3_r": "noise_spectrum_xy.calibration",
+    "noise_spectrum_xy_known_noise": (
+        "noise_spectrum_xy._helpers noise_spectrum_xy.acquisition "
+        "noise_spectrum_xy.excitation noise_spectrum_xy.models noise_spectrum_xy.phase "
+        "noise_spectrum_xy.preparation noise_spectrum_xy.processing "
+        "noise_spectrum_xy.stages noise_spectrum_xy.workflow "
+        "static_sensitivity.analysis_steps static_sensitivity.run_format"
+    ),
+    "noise_spectrum_xy_probe_am": (
+        "noise_spectrum_xy._helpers noise_spectrum_xy.acquisition "
+        "noise_spectrum_xy.excitation noise_spectrum_xy.models noise_spectrum_xy.phase "
+        "noise_spectrum_xy.preparation noise_spectrum_xy.processing "
+        "noise_spectrum_xy.stages noise_spectrum_xy.workflow "
+        "noise_spectrum_xy_known_noise.acquisition "
+        "noise_spectrum_xy_known_noise.analysis_core "
+        "noise_spectrum_xy_known_noise.generation noise_spectrum_xy_known_noise.models"
+    ),
+    "pi_pulse_calibration": "z_chain_stability.processing",
+    "rf_control_scale_sensitivity": (
+        "rf_sensitivity_aw_known_noise.models rf_sensitivity_direct_aw._helpers "
+        "rf_sensitivity_direct_aw.acquisition rf_sensitivity_direct_aw.analysis_steps "
+        "rf_sensitivity_direct_aw.definition rf_sensitivity_direct_aw.models "
+        "rf_sensitivity_direct_aw.phase rf_sensitivity_direct_aw.preparation "
+        "rf_sensitivity_direct_aw.run_format rf_sensitivity_direct_aw.stages "
+        "rf_sensitivity_direct_aw.waveform rf_sensitivity_direct_aw.workflow"
+    ),
+    "rf_phase_sensitivity_main_field_scan": (
+        "rf_phase_sensitivity.acquisition rf_phase_sensitivity.analysis_steps "
+        "rf_phase_sensitivity.models rf_phase_sensitivity.preparation "
+        "rf_phase_sensitivity.run_format rf_phase_sensitivity.stages"
+    ),
+    "rf_sensitivity_aw_known_noise": (
+        "noise_spectrum_xy_known_noise.generation rf_sensitivity_direct_aw._helpers "
+        "rf_sensitivity_direct_aw.analysis rf_sensitivity_direct_aw.control_analysis "
+        "rf_sensitivity_direct_aw.control_phase rf_sensitivity_direct_aw.control_runs "
+        "rf_sensitivity_direct_aw.definition rf_sensitivity_direct_aw.models "
+        "rf_sensitivity_direct_aw.preparation rf_sensitivity_direct_aw.run_format "
+        "rf_sensitivity_direct_aw.stages rf_sensitivity_direct_aw.workflow"
+    ),
+    "rf_sensitivity_direct_aw": "mx_y_rf_sensitivity.analysis_core mx_z_optimal_control_rf_sensitivity.phase",
+    "z_chain_common": "bperp_null.z_waveform z_chain_stability.processing",
+}
+
+
+def _allowed_cross_experiment_edges() -> set[str]:
+    return {f"{owner} -> {target}" for owner, targets in CROSS_EXPERIMENT_IMPORTS.items()
+            for target in targets.split()}
+
+
+def _experiment_module_exists(root: Path, dotted: str) -> bool:
+    for base in (root / MODULES_PATH, root / ARCHIVED_MODULES_PATH):
+        path = base.joinpath(*dotted.split("."))
+        if path.with_suffix(".py").is_file() or (path / "__init__.py").is_file():
+            return True
+    return False
+
+
+def _cross_experiment_edges(root: Path) -> set[str]:
+    """扫描实验模块生产代码（含函数内导入），返回 `导入方 -> 被导入模块` 的模块级边。"""
+    base = root / MODULES_PATH
+    edges = set()
+    for path in sorted(base.rglob("*.py")):
+        if path.name.startswith("test_") or "__pycache__" in path.parts:
+            continue
+        relative = path.relative_to(base).with_suffix("")
+        owner = relative.parts[0]
+        module = ".".join(("lab_workflows", "experiment_modules", *relative.parts))
+        package = module.removesuffix(".__init__") if path.name == "__init__.py" else module.rpartition(".")[0]
+        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        # `_imported_modules` 把 `import a.b.c` 记成绑定名 `a`，这里补上完整模块名。
+        dotted = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+        for name in _imported_modules(tree, package) | dotted:
+            if not name.startswith(PREFIX):
+                continue
+            parts = name[len(PREFIX):].split(".")
+            target = next((".".join(parts[:size]) for size in range(len(parts), 0, -1)
+                           if _experiment_module_exists(root, ".".join(parts[:size]))), ".".join(parts))
+            if parts[0] not in {owner, *SHARED_EXPERIMENT_PACKAGES}:
+                edges.add(f"{owner} -> {target}")
+    return edges
+
+
+def test_cross_experiment_guard_detects_module_level_edges(tmp_path):
+    files = {
+        "alpha/__init__.py": "",
+        "alpha/workflow.py": (
+            "from ..beta._helpers import wait\n"
+            "from ..beta import models\n"
+            "from ..z_chain_common import prep\n"
+            "from . import local\n"
+            "def run():\n    import lab_workflows.experiment_modules.gamma\n"),
+        "alpha/test_workflow.py": "from ..beta import workflow\n",
+        "beta/__init__.py": "", "beta/_helpers.py": "", "beta/models.py": "", "beta/workflow.py": "",
+        "gamma.py": "",
+        "z_chain_common/__init__.py": "", "z_chain_common/prep.py": "from ..beta import workflow\n",
+    }
+    for relative, text in files.items():
+        path = tmp_path / MODULES_PATH / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    assert _cross_experiment_edges(tmp_path) == {
+        "alpha -> beta._helpers", "alpha -> beta.models", "alpha -> gamma", "z_chain_common -> beta.workflow"}
+
+
+def test_cross_experiment_imports_only_shrink():
+    """跨实验导入白名单是棘轮：新增即失败，消失的条目也要从白名单删掉。"""
+    actual, allowed = _cross_experiment_edges(ROOT), _allowed_cross_experiment_edges()
+    added, removed = sorted(actual - allowed), sorted(allowed - actual)
+    assert not added, (
+        "新增跨实验导入：" + "；".join(added) + "。不要直接依赖另一实验的模块，"
+        "把要复用的能力移到 lab_workflows/steps/ 或 experiment_modules/z_chain_common/ 后再导入。")
+    assert not removed, (
+        "这些跨实验导入已经消失，请从 CROSS_EXPERIMENT_IMPORTS 删掉，锁住减少的耦合：" + "；".join(removed))
