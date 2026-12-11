@@ -27,6 +27,7 @@ from ._helpers import _RuntimeCancellation, hf2_snapshot, wait
 from .models import RFSensitivityDirectAWParams
 from .control_runs import execute_controls, seal_controls
 from .stages import SINGLE_ACQUISITION, MULTI_ACQUISITION, FINISH_ID, invalidate, invalidated_stages
+from ...steps.direct_aw_control import aw_devices
 
 
 _ControlWorkflow = TypeVar("_ControlWorkflow", bound="SingleControlWorkflow")
@@ -91,7 +92,7 @@ def execute_shared_nodes(ctx, item) -> None:
             raise ValueError("线宽模式为色散等效，未启用带宽扫频；请先在 A13B 节点把 LINEWIDTH_MODE 切换为扫频测线宽")
         if ctx.demod_mode != "response":
             acquisition.restore_response(ctx)
-        ctx.state["hf2_bandwidth_snapshot"] = hf2_snapshot(ctx.devices["hf2"], ctx.params)
+        ctx.state["hf2_bandwidth_snapshot"] = hf2_snapshot(aw_devices(ctx)["hf2"], ctx.params)
         acquisition.record_stage_settings(ctx, "bandwidth")
         acquisition.acquire_bandwidth(ctx)
     elif item == "A14":
@@ -108,7 +109,7 @@ def execute_shared_nodes(ctx, item) -> None:
             raise RuntimeError("安全收尾失败：" + "；".join(report.errors))
         ctx.outputs_safe = True
         ctx.outputs.update(X="OFF", Y="OFF", Z="OFF", 温控="ON")
-        ctx.state["hf2_final_snapshot"] = hf2_snapshot(ctx.devices["hf2"], ctx.params)
+        ctx.state["hf2_final_snapshot"] = hf2_snapshot(aw_devices(ctx)["hf2"], ctx.params)
         ctx.state.update(completion_status="completed", finished_at=datetime.now().isoformat())
     ctx.save()
 
@@ -149,7 +150,7 @@ def shutdown_outputs(ctx, failure) -> list[str]:
             ctx.state["safety_shutdown"] = dict(completed=False, errors=list(errors))
         if not sealed:
             try:
-                ctx.state["hf2_final_snapshot"] = hf2_snapshot(ctx.devices["hf2"], ctx.params)
+                ctx.state["hf2_final_snapshot"] = hf2_snapshot(aw_devices(ctx)["hf2"], ctx.params)
             except Exception as exc:
                 ctx.state["hf2_snapshot_error"] = str(exc)
     return errors

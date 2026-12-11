@@ -6,13 +6,14 @@ from ...experiment_runtime import check_cancelled
 from ...steps import ArbitraryWaveformSpec, upload_arbitrary
 from ..rf_sensitivity_direct_aw._helpers import wait
 from .waveform import synthesize_z
+from ...steps.direct_aw_control import aw_devices
 
 
 def upload_z(ctx, amplitude, phase_base=None):
     check_cancelled()
     phase = ctx.params.z_burst_phase_init if phase_base is None else float(phase_base)
     wave = synthesize_z(ctx.noise, amplitude, ctx.z_rf_frequency_hz, phase)
-    device, channel = ctx.devices["signals"], ctx.devices["channels"]["z"]
+    device, channel = aw_devices(ctx)["signals"], aw_devices(ctx)["channels"]["z"]
     device.set_output(False, channel=channel)
     upload_arbitrary(device, ArbitraryWaveformSpec(wave["normalized"], wave["repeat_frequency_Hz"],
         wave["vpp_V"], 0.0, phase=0.0, channel=channel))

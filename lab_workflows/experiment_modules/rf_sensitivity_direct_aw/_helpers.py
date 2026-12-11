@@ -9,6 +9,7 @@ from ...steps.temperature import set_temperature_switch
 from lockin_amplifier import LockinInstrument
 from ...common import CancellationToken, validate_safety_limit
 from ...experiment_runtime import check_cancelled
+from ...steps.direct_aw_control import aw_devices
 
 class _RuntimeCancellation(CancellationToken):
     def raise_if_cancelled(self) -> None:
@@ -33,8 +34,8 @@ def save_npz(path, **data):
 def buffered_acquisition(ctx):
     """当前 RF 采集组恢复温控后落盘，激励模块共用同一个缓存。"""
     previous = getattr(ctx, "pending_writes", None)
-    restore = lambda: set_temperature_switch(ctx.devices["signals"], True,
-                                             channel=ctx.devices["channels"]["temp"])
+    restore = lambda: set_temperature_switch(aw_devices(ctx)["signals"], True,
+                                             channel=aw_devices(ctx)["channels"]["temp"])
     with DeferredAcquisitionWrites(restore=restore) as pending:
         ctx.pending_writes = pending
         try:

@@ -14,6 +14,7 @@ from ..rf_sensitivity_direct_aw import acquisition as shared, phase
 from ..rf_sensitivity_direct_aw._helpers import hf2_snapshot
 from .preparation import scaled_envelope
 from . import run_format
+from ...steps.direct_aw_control import aw_devices
 
 
 def make_point(parent, control, scale):
@@ -81,7 +82,7 @@ def acquire_point(ctx):
         shared.acquire_noise(ctx)
         shared.restore_response(ctx)
     ctx.state["point_stage"] = "bandwidth"
-    ctx.state["hf2_bandwidth_snapshot"] = hf2_snapshot(ctx.devices["hf2"], ctx.params)
+    ctx.state["hf2_bandwidth_snapshot"] = hf2_snapshot(aw_devices(ctx)["hf2"], ctx.params)
     shared.record_stage_settings(ctx, "bandwidth")
     shared.acquire_bandwidth(ctx)
     ctx.state.update(completion_status="acquired", finished_at=datetime.now().isoformat())

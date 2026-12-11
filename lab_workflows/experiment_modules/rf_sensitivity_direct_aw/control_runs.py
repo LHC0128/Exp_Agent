@@ -14,6 +14,7 @@ from ...steps.direct_aw_control_runs import (
 from lockin_amplifier import demod
 from . import excitation as shared_excitation
 from ._helpers import wait
+from ...steps.direct_aw_control import aw_devices
 
 
 def activate(ctx, step, *, settle_wait=None):
@@ -21,12 +22,12 @@ def activate(ctx, step, *, settle_wait=None):
         return
     if ctx.xy_phase is None or not ctx.xy_phase.converged:
         raise ValueError("当前控制版本 XY 校相未通过")
-    shared_excitation.upload_xy(ctx.devices["signals"], ctx.devices["channels"], ctx.params,
+    shared_excitation.upload_xy(aw_devices(ctx)["signals"], aw_devices(ctx)["channels"], ctx.params,
         ctx.envelope, ctx.xy_phase.final_phase_deg)
-    demod.configure_demodulator(ctx.devices["hf2"], replace(ctx.d0_config,
+    demod.configure_demodulator(aw_devices(ctx)["hf2"], replace(ctx.d0_config,
         phase=ctx.phase0.phase_shift_deg, time_constant=ctx.params.demod0_tc_meas))
     if ctx.response_config is not None:
-        demod.configure_demodulator(ctx.devices["hf2"], ctx.response_config, for_acquisition=True)
+        demod.configure_demodulator(aw_devices(ctx)["hf2"], ctx.response_config, for_acquisition=True)
         ctx.demod_mode = "response"
     (settle_wait or wait)(ctx.params.system_settle_s)
 

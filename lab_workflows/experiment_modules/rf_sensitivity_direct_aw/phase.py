@@ -13,11 +13,12 @@ from .excitation import upload_xy, arm_z
 from .waveform import synthesize_xy, AW_AMPLITUDE_FLOOR_VPP
 from .phase_plot import plot_z_phase_scan
 from .excitation import set_z_rf, prepare_z_rf
+from ...steps.direct_aw_control import aw_devices
 
 
 def calibrate_demod0(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     cancellation = ctx.cancellation
     for name in ("x", "y", "z"):
         signals.set_output(False, channel=channels[name])
@@ -35,8 +36,8 @@ def calibrate_demod0(ctx):
 
 
 def calibrate_xy(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     envelope, cancellation = ctx.envelope, ctx.cancellation
     signals.set_output(False, channel=channels["z"])
     ctx.outputs["Z"] = "OFF"
@@ -87,8 +88,8 @@ def calibrate_xy(ctx):
 
 
 def configure_loopback(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    hf2 = devices["hf2"]
     d0_config, phase0 = ctx.d0_config, ctx.phase0
     report_runtime_progress("phase", "配置 RF 输入线路与 RF 解调器响应滤波", 12)
     if params.rf_input_source == "voltage1":
@@ -113,8 +114,8 @@ def configure_loopback(ctx):
 
 
 def calibrate_rf(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     state["rf_phase_calibration"] = {"mode": "scan" if params.scan_rf_phase else "manual",
                                       "scan_skipped": not params.scan_rf_phase, "points_completed": 0}
     if not params.scan_rf_phase:
@@ -200,8 +201,8 @@ def calibrate_rf(ctx):
 
 
 def calibrate_demod3(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     z_positive_phase, response_config, cancellation = ctx.z_positive_phase, ctx.response_config, ctx.cancellation
     report_runtime_progress("phase", f"校准 RF 解调器（索引 {params.demod3_idx}）", 20)
     set_z_rf(ctx, params.z_rf_amplitude_init, phase_base=z_positive_phase)
@@ -222,7 +223,7 @@ def calibrate_demod3(ctx):
 
 def set_rf_frequency(ctx, frequency):
     """共同触发持续运行，改频时先关闭 Z，随后由原重臂步骤恢复。"""
-    signals, channels, hf2 = (ctx.devices[key] for key in ("signals", "channels", "hf2"))
+    signals, channels, hf2 = aw_devices(ctx)["signals"], aw_devices(ctx)["channels"], aw_devices(ctx)["hf2"]
     signals.set_output(False, channel=channels["z"])
     signals.set_burst_state(False, channel=channels["z"])
     ctx.outputs["Z"] = "OFF"

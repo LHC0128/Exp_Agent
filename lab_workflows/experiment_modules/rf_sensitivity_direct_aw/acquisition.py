@@ -9,11 +9,12 @@ from ._helpers import hf2_snapshot, wait, buffered_acquisition, save_npz
 from .excitation import arm_z
 from . import phase
 from .excitation import set_z_rf
+from ...steps.direct_aw_control import aw_devices
 
 
 def acquire_response(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     z_positive_phase, xy_phase = ctx.z_positive_phase, ctx.xy_phase
     amplitudes = np.linspace(params.rf_amp_start, params.rf_amp_stop, params.rf_amp_points)
     means = {key: [] for key in ("x", "y", "r")}
@@ -71,8 +72,8 @@ def acquire_response(ctx):
 
 def acquire_bandwidth(ctx):
     """噪声采集后以校准幅度扫频，取定长 R 时序均值测带宽。"""
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     z_positive_phase = ctx.z_positive_phase
     frequencies = getattr(params, "bandwidth_frequencies", None)
     bandwidth_selection = {}
@@ -165,8 +166,8 @@ def acquire_bandwidth(ctx):
 
 
 def acquire_noise(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels, hf2 = devices["signals"], devices["channels"], devices["hf2"]
     response_config = ctx.response_config
     set_z_rf(ctx, 0.0)
     ctx.demod_mode = "noise"
@@ -203,7 +204,7 @@ def acquire_noise(ctx):
 
 def restore_response(ctx):
     if ctx.response_config is not None:
-        demod.configure_demodulator(ctx.devices["hf2"], ctx.response_config, for_acquisition=True)
+        demod.configure_demodulator(aw_devices(ctx)["hf2"], ctx.response_config, for_acquisition=True)
         ctx.demod_mode = "response"
 
 
@@ -211,7 +212,7 @@ def record_response_settings(ctx):
     """记录实际设置；仪器支持的离散值不作为一致性门槛。"""
     if ctx.demod_mode != "response" or ctx.response_config is None:
         raise ValueError("解调器模式已改变，请重新执行 A10 回环与响应准备及后续校相")
-    hf2 = ctx.devices["hf2"]
+    hf2 = aw_devices(ctx)["hf2"]
     snapshot = hf2_snapshot(hf2, ctx.params)
     ctx.state["hf2_response_snapshot"] = snapshot
     ctx.state["actual_rates"]["demod3_response_Sa_s"] = snapshot[f"{hf2.demod_path(ctx.params.demod3_idx)}/rate"]
@@ -220,7 +221,7 @@ def record_response_settings(ctx):
 
 def record_stage_settings(ctx, stage):
     """阶段回读各自保存，校相和噪声不得覆盖响应标定。"""
-    signals, channels, hf2 = (ctx.devices[key] for key in ("signals", "channels", "hf2"))
+    signals, channels, hf2 = aw_devices(ctx)["signals"], aw_devices(ctx)["channels"], aw_devices(ctx)["hf2"]
     ctx.state[f"{stage}_output_snapshot"] = {
         axis: {
             "shape": signals.get_shape(channel=channels[axis]),

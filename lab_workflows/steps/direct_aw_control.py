@@ -9,7 +9,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypedDict
 from uuid import uuid4
 import shutil
 
@@ -21,6 +21,33 @@ from ..workflow_state import write_state
 from . import direct_aw_state
 from .direct_aw_phase import CalibrationQualityError
 from .run_directory import create_run_directory
+
+if TYPE_CHECKING:
+    from gs200 import GS200Instrument
+    from tec_controller import TECInstrument
+
+    from ..device_types import Lockin
+    from .routed_signal_generator import RoutedSignalGenerator
+
+
+class DirectAwDevices(TypedDict):
+    """DirectAW 家族 ``connect_devices`` 返回的设备表；主运行与控制子运行共用同一个字典。"""
+
+    signals: RoutedSignalGenerator
+    channels: dict[str, int]
+    gs200: GS200Instrument
+    hf2: Lockin
+    tec: TECInstrument | None
+    optional_connection_errors: dict[str, str]
+
+
+def aw_devices(ctx) -> DirectAwDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典。
+
+    主运行、控制子运行与派生实验共享这张设备表，按设备表而非上下文类型标注。
+    未连接时是空字典，取键照常抛 KeyError。
+    """
+    return ctx.devices
 
 # 新目录沿用仍有效的前置状态；分析键不在此列，避免把旧结论带进新轮次。
 _INHERITED_STATE_KEYS = ("calibration", "actual_rates", "clock_sync", "temperature_control", "optional_connection_errors",

@@ -6,6 +6,7 @@ from ...steps import ArbitraryWaveformSpec, upload_arbitrary
 from ._helpers import validate_levels, wait
 from .models import RFSensitivityDirectAWParams
 from .waveform import synthesize_xy
+from ...steps.direct_aw_control import aw_devices
 
 def upload_xy(signals, channels: dict, params: RFSensitivityDirectAWParams, envelope: dict, phase: float) -> dict:
     waveforms = synthesize_xy(params, envelope, phase)
@@ -52,11 +53,11 @@ def set_z_rf(ctx, amplitude: float, phase_base: float | None = None) -> float:
     """复合 Z 激励自行求和归一化；普通 RF 保留原重臂行为。"""
     if hasattr(ctx, "upload_z_rf"):
         return ctx.upload_z_rf(amplitude, phase_base)
-    return arm_z(ctx.devices["signals"], ctx.devices["channels"]["z"], ctx.params, amplitude, phase_base)
+    return arm_z(aw_devices(ctx)["signals"], aw_devices(ctx)["channels"]["z"], ctx.params, amplitude, phase_base)
 
 
 def prepare_z_rf(ctx):
-    signals, channels, params = ctx.devices["signals"], ctx.devices["channels"], ctx.params
+    signals, channels, params = aw_devices(ctx)["signals"], aw_devices(ctx)["channels"], ctx.params
     if not hasattr(ctx, "upload_z_rf"):
         validate_levels("Z_magnetic_field", params.z_rf_amplitude_init)
         signals.setup_sine(freq=params.z_rf_freq, amplitude=params.z_rf_amplitude_init, offset=0.0, phase=0.0, channel=channels["z"])
@@ -66,8 +67,8 @@ def prepare_z_rf(ctx):
     set_z_rf(ctx, params.z_rf_amplitude_init)
 
 def configure_pump(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels = devices["signals"], devices["channels"]
     validate_levels("Pump_modulation", params.pump_mod_amplitude)
     signals.set_burst_state(False, channel=channels["pump_rf"])
     signals.set_mod_state(False, channel=channels["pump_rf"])
@@ -82,8 +83,8 @@ def configure_pump(ctx):
 
 
 def configure_trigger(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels = devices["signals"], devices["channels"]
     validate_levels("Time_sequence_2", params.xy_trigger_amplitude, params.xy_trigger_offset)
     signals.setup_square(freq=params.xy_trigger_freq, amplitude=params.xy_trigger_amplitude, offset=params.xy_trigger_offset, dcycle=params.xy_trigger_duty, phase=params.xy_trigger_phase, channel=channels["trigger"])
     signals.phase_init(channel=channels["trigger"])

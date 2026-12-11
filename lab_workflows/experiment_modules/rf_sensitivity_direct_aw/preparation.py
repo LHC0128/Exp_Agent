@@ -18,6 +18,7 @@ from ...steps import (DeviceSession, connect_signal_generator_routes, configure_
 from ._helpers import wait
 from .waveform import load_envelope
 from .run_format import EXPERIMENT_ID
+from ...steps.direct_aw_control import aw_devices
 
 
 def check_rf_aux_voltage(params, root, device_id, input_range):
@@ -72,8 +73,8 @@ def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, conne
         raise
 
 def configure_initial_outputs(ctx):
-    params, devices, state, directory = ctx.params, ctx.devices, ctx.state, ctx.directory
-    signals, channels, hf2 = (devices[key] for key in ("signals", "channels", "hf2"))
+    params, devices, state, directory = ctx.params, aw_devices(ctx), ctx.state, ctx.directory
+    signals, channels = devices["signals"], devices["channels"]
     gs, mapping = devices["gs200"], ctx.mapping
     # setup_dc 会顺带打开输出（DG900 的 :APPLy:DC 自动开启），先归 DC 再统一关闭，
     # 确保 Demod0 校相时 XY/Z 控制场是真正关闭而不是 DC 0 V 输出。
@@ -101,10 +102,10 @@ def configure_initial_outputs(ctx):
 
 
 def configure_temperature(ctx):
-    ctx.state["temperature_control"] = configure_temperature_control(ctx.devices["tec"],
+    ctx.state["temperature_control"] = configure_temperature_control(aw_devices(ctx)["tec"],
         ctx.params.temperature, channel=ctx.mapping["temperature"]["channel"],
         ).to_dict()
-    ctx.state["optional_connection_errors"] = ctx.devices["optional_connection_errors"]
+    ctx.state["optional_connection_errors"] = aw_devices(ctx)["optional_connection_errors"]
 
 
 def shutdown(devices, *, disconnect_tec=True):
@@ -125,6 +126,6 @@ def initial_state(params, *, identity=run_format):
 
 
 def restore_temperature(ctx):
-    set_temperature_switch(ctx.devices["signals"], True, channel=ctx.devices["channels"]["temp"])
+    set_temperature_switch(aw_devices(ctx)["signals"], True, channel=aw_devices(ctx)["channels"]["temp"])
     ctx.outputs["温控"] = "ON"
     wait(ctx.params.temp_switch_on_lag_s)
