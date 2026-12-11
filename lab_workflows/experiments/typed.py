@@ -7,6 +7,7 @@ import logging
 import os
 import subprocess
 import threading
+from functools import cached_property
 from queue import Empty, Queue
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -44,13 +45,29 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
         acquisition_module: str,
         analysis_module: str | None = None,
     ) -> None:
-        self.root = find_project_root()
         self.id = experiment_id
         self.data_type = data_type
         self.params_type = params_type
         self.acquisition_module = acquisition_module
         self.analysis_module = analysis_module
-        self.defaults_path = self.root / "params" / "experiments" / f"{experiment_id}.yaml"
+        try:
+            self._project_root = find_project_root()
+        except FileNotFoundError:
+            pass  # 在项目目录外导入（如离线分析）：推迟到首次使用 root 时再按当时的工作目录定位
+
+    # 构造时能定位就固定项目根（旧语义）；定位失败才由 cached_property 延后求值。
+    # root 与 defaults_path 都可被测试单独替换；替换 root 不改变 defaults_path。
+    @cached_property
+    def _project_root(self) -> Path:
+        return find_project_root()
+
+    @cached_property
+    def root(self) -> Path:
+        return self._project_root
+
+    @cached_property
+    def defaults_path(self) -> Path:
+        return self._project_root / "params" / "experiments" / f"{self.id}.yaml"
 
     @property
     def required_mapping_keys(self) -> tuple[str, ...]:
