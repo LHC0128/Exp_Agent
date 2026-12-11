@@ -96,6 +96,12 @@ Y=420–450 mV 的 Lorentzian 频响拟合未收敛，底噪汇总已自动回�
 
 图：10/50/150 mVpp 沿用历史六幅度扫描，300/600/1000 mVpp 采用本轮同轮结果，1500/2000/3000 mVpp 为高幅度验证点；4 V 异常点未并入。左图横轴为线性刻度，右图横纵轴均为对数刻度，灰色虚线为斜率 −1 参考，误差棒为近最优区域而非置信区间。
 
+### 全幅度统一对照
+
+![10–4000 mVpp 全幅度 K0 与相位底噪](<D:/Code/exp_agent/scripts/rf_phase_sensitivity/20261208_y_bias_k0/figures/all_intensities_k0_floor.png>)
+
+图：每行一个射频幅度，左列为 K0、右列为相位底噪；灰色虚线分别标出该幅度的最大 K0 与最低底噪 Y。10/50/150 mVpp 取历史网格，300/600/1000 mVpp 取本轮 67 点，1500–4000 mVpp 取对应验证汇总。每个 Y 上多个 X 点先聚合为 K0 中位数和底噪最小值，完整范围与运行目录保存在 `figures/all_intensities_summary.csv`，图中不绘制离群误差棒。
+
 ## 任务与安全状态
 
 | 阶段 | 后台任务 | 结果 |
@@ -123,16 +129,22 @@ Y=420–450 mV 的 Lorentzian 频响拟合未收敛，底噪汇总已自动回�
 ## 脚本
 
 - `driver.py`：按显式 plan 逐点调用 GUI、分析并记录；首次失败停止，不自动重试。
-- `analyze.py`：历史行均值拟合、本轮汇总、四面板历史对照与六面板最终图。
-- `plot_y_optimum.py`：合并历史六幅度、本轮结果与 1500/2000/3000 mVpp 验证点，生成最优 Y–射频幅度关系图；4 V 点默认剔除，可用 `--include-4000` 显式并入。
-- `analyze_1500.py`：通过 `--vpp 1500|2000|3000|4000` 分析对应验证扫描，输出最低底噪点、5% 近最优区、二次拟合谷底和相对线性预测残差。
+- `analyze.py`：历史行均值拟合、本轮 67 点汇总、四面板历史对照与六面板最终图；默认只读取显式六份本轮 manifest，最终图通过 `ChartSpec` 输出静态 PNG 与同名 Plotly Sidecar。
+- `plot_y_optimum.py`：从历史 `runs_index.csv`、`current_runs.csv` 和验证汇总 JSON 读取代表点，通过 `ChartSpec` 生成最优 Y–射频幅度静态图与同名 Plotly Sidecar；4 V 点默认剔除，可用 `--include-4000` 显式并入。
+- `analyze_1500.py`：通过 `--vpp 1500|2000|3000|4000` 分析对应验证扫描，输出最低底噪点、5% 近最优区、二次拟合谷底、相对线性预测残差，并通过 `ChartSpec` 生成静态图与 Sidecar。
+- `plot_all_intensities.py`：汇总 10–4000 mVpp 全部强度，按 Y 聚合多 X 点，生成 20 面板统一风格 K0/底噪图、Sidecar 与 `all_intensities_summary.csv`。
 - `plan_*.json`：显式测点列表；`plan_1500.json`、`plan_2000.json`、`plan_3000.json`、`plan_4000.json` 及扩展/精测计划分别对应各幅度验证。
 - `manifest_*.json`：逐点任务、原始目录、K0、底噪与安全收尾记录。
-- `figures/current_runs.csv`：本轮全部成功测点的精简表。
+- `figures/current_runs.csv`：本轮 67 个成功测点的精简表；显式 manifest 顺序固定，复跑字节哈希保持稳定。
+- `figures/*.plotly.json`：与静态图同源的交互 Sidecar，记录来源脚本、数据文件与 SHA-256。
 
 复现离线汇总：
 
 ```powershell
 $env:PYTHONIOENCODING="utf-8"
 agent_exp_env/Scripts/python.exe scripts/rf_phase_sensitivity/20261208_y_bias_k0/analyze.py
+agent_exp_env/Scripts/python.exe scripts/rf_phase_sensitivity/20261208_y_bias_k0/plot_y_optimum.py
+agent_exp_env/Scripts/python.exe scripts/rf_phase_sensitivity/20261208_y_bias_k0/plot_all_intensities.py
 ```
+
+三条命令均只读原始 manifest 和研究索引，离线生成图；不连接仪器。

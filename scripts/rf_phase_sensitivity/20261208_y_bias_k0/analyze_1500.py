@@ -7,10 +7,15 @@ import json
 import math
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
+
+from lab_workflows.plotting import (
+    ChartSeries,
+    ChartSpec,
+    MarkerSpec,
+    PanelSpec,
+    write_chart,
+)
 
 HERE = Path(__file__).resolve().parent
 BASE_AMPLITUDE = np.array([10, 50, 150, 300, 600, 1000], dtype=float)
@@ -129,19 +134,42 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(summary["runs"])
 
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
-    axes[0].plot(y, k0, "o-", color="#1f5a85")
-    axes[0].set(xlabel="Y bias (mV)", ylabel="K0 (mV/rad)", title=f"{vpp_mv} mVpp: K0 vs Y bias")
-    axes[1].plot(y, floor, "o-", color="#1f5a85", label="phase floor")
-    axes[1].axvspan(y[near].min(), y[near].max(), color="#1f5a85", alpha=0.10, label="within 5% of minimum")
-    axes[1].axvline(predicted_y_mv, color="#c45a2a", ls="--", label=f"linear prediction: {predicted_y_mv:.1f} mV")
-    axes[1].axvline(y[best_index], color="grey", ls=":", label=f"measured best: {y[best_index]:.0f} mV")
-    axes[1].set(xlabel="Y bias (mV)", ylabel="Phase floor (urad/sqrtHz)", title=f"{vpp_mv} mVpp: phase floor vs Y bias")
-    axes[1].legend(fontsize=8)
-    for ax in axes:
-        ax.grid(alpha=0.25)
-    fig.savefig(output / f"validation_{vpp_mv}_k0_floor.png", dpi=180)
-    plt.close(fig)
+    customdata = [[r.get("run_dir")] for r in runs]
+    chart = ChartSpec(
+        output=output / f"validation_{vpp_mv}_k0_floor.png",
+        rows=1,
+        cols=2,
+        title=f"{vpp_mv} mVpp: K0 and phase floor vs Y bias",
+        height=520,
+        source_script=str(Path(__file__).resolve()),
+        data_sources=(str(manifest_path.resolve()),),
+        panels=(
+            PanelSpec(
+                title=f"{vpp_mv} mVpp: K0 vs Y bias",
+                xaxis_title="Y bias (mV)",
+                yaxis_title="K0 (mV/rad)",
+                series=(ChartSeries(
+                    "K0", y, k0, customdata=customdata,
+                    hovertemplate="Y=%{x:.0f} mV<br>K0=%{y:.1f} mV/rad<extra>%{customdata[0]}</extra>",
+                ),),
+            ),
+            PanelSpec(
+                title=f"{vpp_mv} mVpp: phase floor vs Y bias",
+                xaxis_title="Y bias (mV)",
+                yaxis_title="Phase floor (urad/sqrtHz)",
+                series=(ChartSeries(
+                    "phase floor", y, floor, customdata=customdata,
+                    hovertemplate="Y=%{x:.0f} mV<br>Floor=%{y:.4g} urad/sqrtHz<extra>%{customdata[0]}</extra>",
+                ),),
+                markers=(
+                    MarkerSpec("vspan", float(y[near].min()), float(y[near].max()), color="#1f5a85", label="within 5% of minimum"),
+                    MarkerSpec("vline", float(predicted_y_mv), color="#c45a2a", dash="dash", label=f"linear prediction: {predicted_y_mv:.1f} mV"),
+                    MarkerSpec("vline", float(y[best_index]), color="#777777", dash="dot", label=f"measured best: {y[best_index]:.0f} mV"),
+                ),
+            ),
+        ),
+    )
+    write_chart(chart)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
 

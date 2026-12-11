@@ -12,8 +12,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.optimize import curve_fit
 
+from lab_workflows.plotting import ChartSeries, ChartSpec, MarkerSpec, PanelSpec, write_chart
+
 HERE = Path(__file__).resolve().parent
 HISTORY = HERE.parent / "20261204_rf_vpp_xy_bias_scan" / "runs_index.csv"
+CURRENT_MANIFESTS = (
+    "manifest_coarse.json",
+    "manifest_extend_high.json",
+    "manifest_fine.json",
+    "manifest_refine_turnover.json",
+    "manifest_verify.json",
+    "manifest_verify_wide.json",
+)
 
 
 def gaussian(x, amplitude, center, width, baseline):
@@ -113,21 +123,36 @@ def plot(history: dict, runs: list[dict], output: Path) -> None:
     plt.close(fig)
 
 
-def plot_final(runs: list[dict], output: Path) -> None:
-    """同一坐标下对照本轮 K0 与相位底噪的 Y 偏置依赖。"""
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8), constrained_layout=True)
-    for column, vpp in enumerate((300, 600, 1000)):
-        current = sorted([r for r in runs if r["vpp_mv"] == vpp], key=lambda r: r["y_mv"])
-        for row, metric in enumerate(("k0_mv_per_rad", "floor_urad")):
-            ax = axes[row, column]
-            ax.scatter([r["y_mv"] for r in current], [r["metrics"][metric] for r in current], s=28)
-            ax.set(title=f"{vpp} mVpp", xlabel="Y bias (mV)",
-                   ylabel="K0 (mV/rad)" if row == 0 else "Phase floor (urad/sqrtHz)")
-            ax.grid(alpha=0.25)
-            best = min(current, key=lambda r: r["metrics"][metric]) if row else max(current, key=lambda r: r["metrics"][metric])
-            ax.axvline(best["y_mv"], color="grey", ls="--", lw=1)
-    fig.savefig(output, dpi=180)
-    plt.close(fig)
+def plot_final(runs: list[dict], output: Path, sources: list[Path]) -> None:
+    """按 ChartSpec 输出六面板静态图与同源 Sidecar。"""
+    panels: list[PanelSpec] = []
+    for metric, yaxis in (("k0_mv_per_rad", "K0 (mV/rad)"), ("floor_urad", "Phase floor (urad/sqrtHz)")):
+        for vpp in (300, 600, 1000):
+            current = sorted([r for r in runs if r["vpp_mv"] == vpp], key=lambda r: r["y_mv"])
+            customdata = [[r["run_dir"], r["stage"]] for r in current]
+            best = (min if metric == "floor_urad" else max)(current, key=lambda r: r["metrics"][metric])
+            panels.append(PanelSpec(
+                title=f"{vpp} mVpp",
+                xaxis_title="Y bias (mV)",
+                yaxis_title=yaxis,
+                showlegend=False,
+                series=(ChartSeries(
+                    metric, [r["y_mv"] for r in current], [r["metrics"][metric] for r in current],
+                    mode="markers", customdata=customdata,
+                    hovertemplate="Y=%{x:.0f} mV<br>%{y:.4g}<br>Stage=%{customdata[1]}<extra>%{customdata[0]}</extra>",
+                ),),
+                markers=(MarkerSpec("vline", float(best["y_mv"]), color="#777777", dash="dash"),),
+            ))
+    write_chart(ChartSpec(
+        output=output,
+        rows=2,
+        cols=3,
+        title="Current-round K0 and phase floor vs Y bias",
+        height=760,
+        source_script=str(Path(__file__).resolve()),
+        data_sources=tuple(str(path.resolve()) for path in sources),
+        panels=tuple(panels),
+    ))
 
 
 def main() -> None:
@@ -136,7 +161,8 @@ def main() -> None:
     parser.add_argument("--output-dir", default=str(HERE / "figures"))
     args = parser.parse_args()
     history, excluded = fit_history()
-    runs = load_runs([Path(p) for p in args.manifest] or sorted(HERE.glob("manifest_*.json")))
+    manifest_paths = [Path(p) for p in args.manifest] or [HERE / name for name in CURRENT_MANIFESTS]
+    runs = load_runs(manifest_paths)
     output = Path(args.output_dir)
     output.mkdir(parents=True, exist_ok=True)
     (output / "history_fit.json").write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -147,8 +173,8 @@ def main() -> None:
             writer.writerow({**{k: run[k] for k in ("vpp_mv", "x_mv", "y_mv", "stage", "run_dir")},
                              **{k: run["metrics"][k] for k in ("k0_mv_per_rad", "floor_urad")}})
     plot(history, runs, output / "k0_y_bias.png")
-    plot_final(runs, output / "final_k0_floor_vs_y.png")
-    print(json.dumps(history, ensure_ascii=False, indent=2))
+    plot_final(runs, output / "final_k0_floor_vs_y.png", manifest_paths)
+    print(json.dumps(history, ensure_ascii=False, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":
