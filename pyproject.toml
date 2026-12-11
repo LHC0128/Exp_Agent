@@ -40,6 +40,8 @@ dev = [
   "pytest-timeout>=2.4,<3",
   # 规则随小版本变化，锁在单个小版本内；升级后重建 tools/ruff_baseline.json。
   "ruff>=0.17,<0.18",
+  # 诊断随补丁版本变化，锁在单个版本；升级后重建 tools/pyright_baseline.json。
+  "pyright>=1.1.414,<1.1.415",
 ]
 notebook = ["jupyter>=1,<2"]
 report = [
@@ -47,6 +49,18 @@ report = [
   "mistune>=3,<4",
   "Jinja2>=3,<4",
 ]
+
+[tool.pyright]
+# 类型错误只减不增：基线见 tools/pyright_baseline.json，检查入口 python -m tools.pyright_ratchet。
+# 测试以假仪器替身为主，类型噪声多、价值低，不计入；scripts/ 属探索档，同样不计入。
+include = ["lab_workflows", "src", "experiments", "GUI/backend", "tools"]
+exclude = ["**/old", "**/__pycache__", "**/node_modules", "**/test_*.py", "**/conftest.py",
+           "agent_exp_env", ".cache", "data", "GUI/frontend"]
+extraPaths = ["src"]
+pythonVersion = "3.10"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = "agent_exp_env"
 
 [tool.ruff]
 target-version = "py310"

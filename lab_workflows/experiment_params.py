@@ -37,8 +37,11 @@ def parameter(
     active_when: str | None = None,
     read_only: bool = False,
     legacy_default: Any = MISSING,
-) -> Field[Any]:
+) -> Any:
     """声明模型字段及其稳定外部名称和 GUI 元数据。
+
+    运行时返回 ``dataclasses.Field``；返回标注为 Any 与 ``dataclasses.field`` 的类型约定一致，
+    使 ``x: float = parameter(...)`` 按字段类型检查，而不是报 Field 不可赋给 float。
 
     ``options_include_directories`` 为真时目录本身也可以成为选项，但必须通过
     ``options_require_relative_file`` 或 ``options_require_analysis`` 声明资格条件，

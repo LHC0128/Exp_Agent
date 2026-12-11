@@ -39,6 +39,8 @@ PYTHON_TESTS = (
     "tools/test_upgrade_lock.py",
     # ruff 最小规则集只减不增：新增静默吞错或死代码即失败。
     "tools/test_ruff_ratchet.py",
+    # pyright 基线工具的比较与收紧逻辑；全仓类型检查本身单独运行 python -m tools.pyright_ratchet。
+    "tools/test_pyright_ratchet.py",
     # 安全契约套件。不含 src/hardware_gate/test_gate.py：它在运行目录 pytest.skip，
     # 而 verify_pytest_results 拒绝任何 skip，纳入会让运行目录的快检必然失败。
     "lab_workflows/test_acquisition_order.py",

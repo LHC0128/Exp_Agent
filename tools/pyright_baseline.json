@@ -1,0 +1,1280 @@
+{
+ "pyright": "1.1.414",
+ "total": 2463,
+ "counts": {
+  "GUI/backend/legacy_history/mx_y_optimal.py": {
+   "reportArgumentType": 2,
+   "reportOptionalMemberAccess": 4
+  },
+  "GUI/backend/legacy_history/static_sensitivity.py": {
+   "reportArgumentType": 1
+  },
+  "GUI/backend/rf_aw_extra_api.py": {
+   "reportArgumentType": 5,
+   "reportOptionalMemberAccess": 11,
+   "reportOptionalSubscript": 1
+  },
+  "GUI/backend/runs_api.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "GUI/backend/session_factory.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "GUI/backend/workflow_history.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 1
+  },
+  "GUI/backend/workflow_sessions.py": {
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 2
+  },
+  "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
+   "reportArgumentType": 3,
+   "reportOperatorIssue": 1
+  },
+  "experiments/Noise_Spectrum_XY_Ctrl.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "experiments/Noise_Spectrum_XY_Ctrl_plot.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "experiments/RF_Field_Sensitivity_AW.py": {
+   "reportArgumentType": 1
+  },
+  "experiments/optimize_scan.py": {
+   "reportArgumentType": 1,
+   "reportOptionalOperand": 1,
+   "reportOptionalSubscript": 2,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "experiments/optimize_scan_round2.py": {
+   "reportCallIssue": 1,
+   "reportOptionalOperand": 1,
+   "reportOptionalSubscript": 2,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "experiments/quick_test_scan.py": {
+   "reportCallIssue": 1,
+   "reportOptionalOperand": 1,
+   "reportOptionalSubscript": 2,
+   "reportPossiblyUnboundVariable": 4
+  },
+  "lab_workflows/analysis/direct_aw_analysis.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 3,
+   "reportIncompatibleMethodOverride": 1,
+   "reportIndexIssue": 1
+  },
+  "lab_workflows/analysis/noise_spectrum_separation.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/analysis_execution.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/clock_sync.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/common.py": {
+   "reportArgumentType": 2,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 1,
+   "reportPossiblyUnboundVariable": 2
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 3,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/models.py": {
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/run_format.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 3,
+   "reportCallIssue": 1,
+   "reportIndexIssue": 2,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/bb_duty_scan_burst/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
+   "reportAttributeAccessIssue": 2,
+   "reportPossiblyUnboundVariable": 2
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/analysis_steps.py": {
+   "reportAttributeAccessIssue": 2
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/models.py": {
+   "reportAttributeAccessIssue": 5
+  },
+  "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/acquisition.py": {
+   "reportArgumentType": 2,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/analysis.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/workflow.py": {
+   "reportArgumentType": 1,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
+   "reportArgumentType": 1,
+   "reportGeneralTypeIssues": 1,
+   "reportOptionalSubscript": 4
+  },
+  "lab_workflows/experiment_modules/bperp_null/analysis.py": {
+   "reportIncompatibleMethodOverride": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/analysis_steps.py": {
+   "reportArgumentType": 9,
+   "reportAttributeAccessIssue": 4,
+   "reportCallIssue": 2,
+   "reportIndexIssue": 3,
+   "reportOperatorIssue": 7
+  },
+  "lab_workflows/experiment_modules/bperp_null/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/models.py": {
+   "reportAttributeAccessIssue": 11
+  },
+  "lab_workflows/experiment_modules/bperp_null/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/bperp_null/workflow.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py": {
+   "reportArgumentType": 39,
+   "reportCallIssue": 1,
+   "reportIndexIssue": 3,
+   "reportOperatorIssue": 2,
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/models.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/preparation.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/coil_constant_calibration/workflow.py": {
+   "reportArgumentType": 2,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
+   "reportGeneralTypeIssues": 3
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/analysis_steps.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/models.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/processing.py": {
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/coil_drive_characterization/workflow.py": {
+   "reportArgumentType": 2,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/detection_chain_frequency_response/analysis.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 12,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/detection_chain_frequency_response/workflow.py": {
+   "reportArgumentType": 3,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 1,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/analysis.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/analysis_steps.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/acquisition.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py": {
+   "reportAssignmentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py": {
+   "reportOptionalOperand": 2,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_point_fit.py": {
+   "reportUndefinedVariable": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py": {
+   "reportArgumentType": 10,
+   "reportCallIssue": 2,
+   "reportOptionalMemberAccess": 3
+  },
+  "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py": {
+   "reportArgumentType": 5,
+   "reportAttributeAccessIssue": 8
+  },
+  "lab_workflows/experiment_modules/mx_sine_control_field_optimization/models.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "lab_workflows/experiment_modules/mx_sine_control_field_optimization/run_format.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 1,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/mx_sine_control_field_optimization/workflow.py": {
+   "reportArgumentType": 3,
+   "reportIncompatibleMethodOverride": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/acquisition.py": {
+   "reportAttributeAccessIssue": 4,
+   "reportIndexIssue": 3,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 3,
+   "reportCallIssue": 2,
+   "reportGeneralTypeIssues": 2,
+   "reportOperatorIssue": 3,
+   "reportOptionalOperand": 2
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/models.py": {
+   "reportAttributeAccessIssue": 11
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/run_format.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 1,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/workflow.py": {
+   "reportArgumentType": 3,
+   "reportIncompatibleMethodOverride": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/acquisition.py": {
+   "reportArgumentType": 2,
+   "reportOperatorIssue": 1,
+   "reportPossiblyUnboundVariable": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis.py": {
+   "reportArgumentType": 4
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis_steps.py": {
+   "reportOptionalMemberAccess": 4,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py": {
+   "reportArgumentType": 11,
+   "reportAttributeAccessIssue": 12,
+   "reportCallIssue": 3,
+   "reportIndexIssue": 2,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 7,
+   "reportOptionalSubscript": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/acquisition_steps.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis.py": {
+   "reportArgumentType": 9,
+   "reportIncompatibleMethodOverride": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
+   "reportArgumentType": 5
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_steps.py": {
+   "reportReturnType": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py": {
+   "reportArgumentType": 17,
+   "reportAttributeAccessIssue": 3,
+   "reportCallIssue": 4,
+   "reportIndexIssue": 5,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 4
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_grid_analysis.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportPossiblyUnboundVariable": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis.py": {
+   "reportArgumentType": 5,
+   "reportAttributeAccessIssue": 2,
+   "reportIncompatibleMethodOverride": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
+   "reportGeneralTypeIssues": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py": {
+   "reportArgumentType": 15,
+   "reportAttributeAccessIssue": 6,
+   "reportCallIssue": 7,
+   "reportIndexIssue": 6,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 3,
+   "reportUndefinedVariable": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py": {
+   "reportArgumentType": 16,
+   "reportAttributeAccessIssue": 6,
+   "reportCallIssue": 4,
+   "reportIndexIssue": 5,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition.py": {
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 2,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_curves.py": {
+   "reportArgumentType": 8
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_flat_band.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_reporting.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_steps.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/workflow.py": {
+   "reportArgumentType": 1,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/mx_z_control_params.py": {
+   "reportIncompatibleVariableOverride": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/analysis_steps.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_field_calibration/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_calibration.py": {
+   "reportPossiblyUnboundVariable": 5
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis.py": {
+   "reportArgumentType": 6,
+   "reportCallIssue": 2
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py": {
+   "reportAttributeAccessIssue": 3
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/models.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/phase.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/phase_plot.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py": {
+   "reportArgumentType": 25,
+   "reportAttributeAccessIssue": 2,
+   "reportCallIssue": 3,
+   "reportIndexIssue": 6,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 7
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/analysis.py": {
+   "reportArgumentType": 16,
+   "reportAttributeAccessIssue": 16,
+   "reportCallIssue": 3,
+   "reportIndexIssue": 3,
+   "reportOptionalMemberAccess": 4,
+   "reportOptionalSubscript": 3
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/calibration.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/models.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/preparation.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAssignmentType": 3,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/acquisition.py": {
+   "reportArgumentType": 4,
+   "reportAttributeAccessIssue": 1,
+   "reportGeneralTypeIssues": 1,
+   "reportPossiblyUnboundVariable": 1,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/excitation.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/models.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 8
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py": {
+   "reportArgumentType": 11,
+   "reportAttributeAccessIssue": 3,
+   "reportCallIssue": 4,
+   "reportIndexIssue": 3,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis.py": {
+   "reportArgumentType": 1,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_core.py": {
+   "reportAttributeAccessIssue": 2,
+   "reportIndexIssue": 8,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 2,
+   "reportIndexIssue": 1,
+   "reportOperatorIssue": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/calibration_source.py": {
+   "reportAttributeAccessIssue": 4,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/excitation.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 4
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/models.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 8
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/preparation.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 2
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/workflow.py": {
+   "reportArgumentType": 2,
+   "reportAssignmentType": 3,
+   "reportAttributeAccessIssue": 1,
+   "reportOperatorIssue": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/analysis.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/analysis_steps.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/excitation.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 4
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/models.py": {
+   "reportAttributeAccessIssue": 19
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/preparation.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAssignmentType": 3,
+   "reportOperatorIssue": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/acquisition.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/analysis_plotting.py": {
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/analysis_steps.py": {
+   "reportArgumentType": 7,
+   "reportAttributeAccessIssue": 1,
+   "reportCallIssue": 4,
+   "reportIndexIssue": 2,
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 2
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/models.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "lab_workflows/experiment_modules/photon_shot_noise/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/analysis_steps.py": {
+   "reportArgumentType": 4
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/models.py": {
+   "reportAttributeAccessIssue": 6
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/pi_pulse_calibration/workflow.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/acquisition.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/analysis_steps.py": {
+   "reportArgumentType": 5,
+   "reportAttributeAccessIssue": 4,
+   "reportOperatorIssue": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/models.py": {
+   "reportAttributeAccessIssue": 18
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/preparation.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/pi_width_scan/workflow.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/projection_noise/acquisition.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 3
+  },
+  "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
+   "reportAttributeAccessIssue": 6,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/projection_noise/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/projection_noise/workflow.py": {
+   "reportArgumentType": 15,
+   "reportCallIssue": 3,
+   "reportIndexIssue": 1,
+   "reportOptionalMemberAccess": 3
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 2,
+   "reportCallIssue": 1,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 13
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/models.py": {
+   "reportArgumentType": 3,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/noise_diagnostics.py": {
+   "reportGeneralTypeIssues": 1,
+   "reportOperatorIssue": 4,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 2
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/resume.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/workflow.py": {
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
+   "reportArgumentType": 4,
+   "reportRedeclaration": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/preparation.py": {
+   "reportArgumentType": 8,
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/run_format.py": {
+   "reportArgumentType": 2,
+   "reportOperatorIssue": 1,
+   "reportOptionalOperand": 1,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_response/workflow.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/acquisition.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
+   "reportArgumentType": 18,
+   "reportAttributeAccessIssue": 3,
+   "reportCallIssue": 2,
+   "reportGeneralTypeIssues": 2,
+   "reportOperatorIssue": 5,
+   "reportOptionalMemberAccess": 2,
+   "reportOptionalOperand": 2,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/models.py": {
+   "reportAttributeAccessIssue": 8
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py": {
+   "reportArgumentType": 6,
+   "reportAttributeAccessIssue": 5
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/run_format.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 1,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity/workflow.py": {
+   "reportArgumentType": 3,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/acquisition.py": {
+   "reportAttributeAccessIssue": 3
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/analysis_steps.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 11,
+   "reportOptionalMemberAccess": 5
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/models.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/excitation.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/models.py": {
+   "reportIncompatibleVariableOverride": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/workflow.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 4,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
+   "reportArgumentType": 32,
+   "reportAttributeAccessIssue": 1,
+   "reportCallIssue": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py": {
+   "reportArgumentType": 13
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py": {
+   "reportRedeclaration": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/excitation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/models.py": {
+   "reportAttributeAccessIssue": 3
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/preparation.py": {
+   "reportArgumentType": 4
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/_helpers.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
+   "reportArgumentType": 3,
+   "reportCallIssue": 1,
+   "reportGeneralTypeIssues": 2,
+   "reportOptionalSubscript": 8
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/comparison.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/control_analysis.py": {
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/models.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/noise_analysis.py": {
+   "reportArgumentType": 4,
+   "reportOperatorIssue": 1,
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/phase.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/run_format.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 7,
+   "reportIndexIssue": 1,
+   "reportOperatorIssue": 1,
+   "reportOptionalOperand": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 5
+  },
+  "lab_workflows/experiment_modules/scope_capture/definition.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/session.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/scope_capture/workflow.py": {
+   "reportArgumentType": 4,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/acquisition.py": {
+   "reportArgumentType": 1,
+   "reportOperatorIssue": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/analysis.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalOperand": 1,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/preparation.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/static_sensitivity/workflow.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 4,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/experiment_modules/t1_calibration/acquisition.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportPossiblyUnboundVariable": 3
+  },
+  "lab_workflows/experiment_modules/t1_calibration/analysis_plotting.py": {
+   "reportIndexIssue": 2
+  },
+  "lab_workflows/experiment_modules/t1_calibration/analysis_steps.py": {
+   "reportArgumentType": 4,
+   "reportAttributeAccessIssue": 3,
+   "reportGeneralTypeIssues": 4
+  },
+  "lab_workflows/experiment_modules/t1_calibration/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/t1_calibration/models.py": {
+   "reportAttributeAccessIssue": 6
+  },
+  "lab_workflows/experiment_modules/t1_calibration/storage.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/t1_calibration/workflow.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/t2_calibration/acquisition.py": {
+   "reportPossiblyUnboundVariable": 2
+  },
+  "lab_workflows/experiment_modules/t2_calibration/workflow.py": {
+   "reportArgumentType": 5,
+   "reportAttributeAccessIssue": 1,
+   "reportIndexIssue": 1
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 5
+  },
+  "lab_workflows/experiment_modules/z_chain_common/mx_carrier.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/z_chain_common/mx_phase.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 7,
+   "reportOperatorIssue": 9,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalOperand": 2
+  },
+  "lab_workflows/experiment_modules/z_chain_common/mx_prep.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_common/phase_plot.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_common/rf_phase.py": {
+   "reportArgumentType": 6,
+   "reportOperatorIssue": 2
+  },
+  "lab_workflows/experiment_modules/z_chain_common/sine_control.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/z_chain_common/welch_psd.py": {
+   "reportArgumentType": 1,
+   "reportCallIssue": 1,
+   "reportOperatorIssue": 4,
+   "reportOptionalOperand": 1,
+   "reportOptionalSubscript": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/acquisition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
+   "reportArgumentType": 11,
+   "reportOperatorIssue": 1,
+   "reportPossiblyUnboundVariable": 1,
+   "reportRedeclaration": 1,
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/models.py": {
+   "reportAttributeAccessIssue": 8
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/run_format.py": {
+   "reportReturnType": 1
+  },
+  "lab_workflows/experiment_modules/z_chain_stability/workflow.py": {
+   "reportArgumentType": 2
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_algorithms.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py": {
+   "reportRedeclaration": 1
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_steps.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 4,
+   "reportCallIssue": 1,
+   "reportOptionalSubscript": 2
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/definition.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/models.py": {
+   "reportAttributeAccessIssue": 4
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/preparation.py": {
+   "reportArgumentType": 7
+  },
+  "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiment_params.py": {
+   "reportArgumentType": 9,
+   "reportAttributeAccessIssue": 1
+  },
+  "lab_workflows/experiments/analysis_workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 18,
+   "reportOptionalCall": 7
+  },
+  "lab_workflows/experiments/contained_analysis.py": {
+   "reportAttributeAccessIssue": 16,
+   "reportOptionalCall": 7
+  },
+  "lab_workflows/experiments/fingerprint_analysis.py": {
+   "reportAttributeAccessIssue": 3,
+   "reportOptionalCall": 6
+  },
+  "lab_workflows/experiments/mx_preparation.py": {
+   "reportArgumentType": 3
+  },
+  "lab_workflows/experiments/preflight.py": {
+   "reportAttributeAccessIssue": 5,
+   "reportOptionalCall": 2
+  },
+  "lab_workflows/experiments/response_analysis.py": {
+   "reportAttributeAccessIssue": 4,
+   "reportOptionalCall": 7
+  },
+  "lab_workflows/experiments/session_workflow.py": {
+   "reportArgumentType": 1,
+   "reportOptionalCall": 4,
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/experiments/typed.py": {
+   "reportOptionalMemberAccess": 4
+  },
+  "lab_workflows/instrument_config.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 8,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/instrument_control/apply.py": {
+   "reportAttributeAccessIssue": 58,
+   "reportPossiblyUnboundVariable": 3,
+   "reportReturnType": 3
+  },
+  "lab_workflows/instrument_control/generator.py": {
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/instrument_control/read.py": {
+   "reportAttributeAccessIssue": 39
+  },
+  "lab_workflows/instrument_control/targets.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 54,
+   "reportPossiblyUnboundVariable": 4
+  },
+  "lab_workflows/lockin_compatibility.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 12,
+   "reportMissingImports": 3,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "lab_workflows/plotting/echarts.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 25
+  },
+  "lab_workflows/plotting/interactive.py": {
+   "reportArgumentType": 4
+  },
+  "lab_workflows/plotting/poster_style.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 1,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/script_runner.py": {
+   "reportAssignmentType": 4,
+   "reportAttributeAccessIssue": 1,
+   "reportReturnType": 2
+  },
+  "lab_workflows/staged_workflow.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 4,
+   "reportOptionalMemberAccess": 3,
+   "reportUndefinedVariable": 1
+  },
+  "lab_workflows/steps/clock.py": {
+   "reportGeneralTypeIssues": 1
+  },
+  "lab_workflows/steps/direct_aw_control.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 1,
+   "reportIncompatibleMethodOverride": 2,
+   "reportOptionalMemberAccess": 2
+  },
+  "lab_workflows/steps/direct_aw_control_runs.py": {
+   "reportAttributeAccessIssue": 8,
+   "reportCallIssue": 1
+  },
+  "lab_workflows/steps/noise_xy_scan.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportGeneralTypeIssues": 1,
+   "reportIncompatibleMethodOverride": 3,
+   "reportIncompatibleVariableOverride": 2
+  },
+  "lab_workflows/steps/safety_shutdown.py": {
+   "reportArgumentType": 1
+  },
+  "lab_workflows/steps/scope_waveform.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "lab_workflows/z_arbitrary_control.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 15,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 1
+  },
+  "src/dho900/instrument.py": {
+   "reportAttributeAccessIssue": 5,
+   "reportOptionalMemberAccess": 2
+  },
+  "src/gs200/instrument.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 5
+  },
+  "src/keithley_6221/instrument.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 5
+  },
+  "src/lockin_amplifier/base.py": {
+   "reportArgumentType": 2,
+   "reportInvalidTypeForm": 1,
+   "reportOptionalMemberAccess": 11
+  },
+  "src/lockin_amplifier/daq.py": {
+   "reportOperatorIssue": 1,
+   "reportOptionalMemberAccess": 1
+  },
+  "src/lockin_amplifier/demod.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportPossiblyUnboundVariable": 1
+  },
+  "src/oscilloscope/__init__.py": {
+   "reportArgumentType": 2
+  },
+  "src/sds_acquisition/acquire.py": {
+   "reportAttributeAccessIssue": 7
+  },
+  "src/sds_acquisition/instrument.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 5
+  },
+  "src/sds_acquisition/plotting.py": {
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 1
+  },
+  "src/sds_acquisition/save.py": {
+   "reportArgumentType": 4,
+   "reportAttributeAccessIssue": 2,
+   "reportIndexIssue": 2,
+   "reportOptionalMemberAccess": 1,
+   "reportOptionalSubscript": 1
+  },
+  "src/sds_acquisition/waveform.py": {
+   "reportArgumentType": 1
+  },
+  "src/signal_generator/_visa.py": {
+   "reportAttributeAccessIssue": 6
+  },
+  "src/signal_generator/dg4000.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 2
+  },
+  "src/signal_generator/dg4000_arb.py": {
+   "reportAttributeAccessIssue": 20
+  },
+  "src/signal_generator/dg4000_io.py": {
+   "reportAttributeAccessIssue": 4
+  },
+  "src/signal_generator/dg4000_modulation.py": {
+   "reportAttributeAccessIssue": 106
+  },
+  "src/signal_generator/dg4000_output.py": {
+   "reportAttributeAccessIssue": 16
+  },
+  "src/signal_generator/dg4000_setup.py": {
+   "reportAttributeAccessIssue": 22
+  },
+  "src/signal_generator/dg4000_sweep_burst.py": {
+   "reportAttributeAccessIssue": 53
+  },
+  "src/signal_generator/dg4000_wave.py": {
+   "reportAttributeAccessIssue": 83,
+   "reportInconsistentOverload": 3
+  },
+  "src/signal_generator/dg900.py": {
+   "reportAttributeAccessIssue": 1,
+   "reportOptionalMemberAccess": 4
+  },
+  "src/signal_generator/dg900_arb.py": {
+   "reportAttributeAccessIssue": 16
+  },
+  "src/signal_generator/dg900_burst.py": {
+   "reportAttributeAccessIssue": 38
+  },
+  "src/signal_generator/dg900_files.py": {
+   "reportAttributeAccessIssue": 45,
+   "reportOperatorIssue": 1
+  },
+  "src/signal_generator/dg900_io.py": {
+   "reportAttributeAccessIssue": 5
+  },
+  "src/signal_generator/dg900_modulation.py": {
+   "reportAttributeAccessIssue": 22
+  },
+  "src/signal_generator/dg900_output.py": {
+   "reportAttributeAccessIssue": 19
+  },
+  "src/signal_generator/dg900_setup.py": {
+   "reportAttributeAccessIssue": 18
+  },
+  "src/signal_generator/dg900_wave.py": {
+   "reportAttributeAccessIssue": 45
+  },
+  "src/tec_controller/instrument.py": {
+   "reportOptionalMemberAccess": 2
+  },
+  "tools/agent_check.py": {
+   "reportAttributeAccessIssue": 3,
+   "reportOptionalSubscript": 1
+  },
+  "tools/audit_data_tree.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "tools/check.py": {
+   "reportAttributeAccessIssue": 3
+  },
+  "tools/code_health.py": {
+   "reportUndefinedVariable": 1
+  },
+  "tools/code_health_python.py": {
+   "reportAttributeAccessIssue": 15
+  },
+  "tools/delivery_check.py": {
+   "reportArgumentType": 6
+  },
+  "tools/gen_script_index.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "tools/lab_client.py": {
+   "reportArgumentType": 2
+  },
+  "tools/make_z_waveform.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "tools/migrate_wiring_v4.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "tools/pyright_ratchet.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "tools/report_builder/checker.py": {
+   "reportArgumentType": 7
+  },
+  "tools/report_builder/obsidian_md/protection.py": {
+   "reportAttributeAccessIssue": 1
+  },
+  "tools/report_builder/obsidian_md/renderer.py": {
+   "reportReturnType": 2
+  },
+  "tools/report_builder/obsidian_md/report.py": {
+   "reportArgumentType": 2,
+   "reportAttributeAccessIssue": 2
+  },
+  "tools/report_builder/obsidian_md/slides.py": {
+   "reportArgumentType": 3,
+   "reportAttributeAccessIssue": 2
+  },
+  "tools/report_builder/provenance.py": {
+   "reportArgumentType": 1
+  },
+  "tools/report_builder/server.py": {
+   "reportArgumentType": 1
+  },
+  "tools/ruff_ratchet.py": {
+   "reportOptionalMemberAccess": 1
+  },
+  "tools/wiring_show.py": {
+   "reportAttributeAccessIssue": 1
+  }
+ }
+}
