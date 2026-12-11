@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
 from aigtek_1200b import Aigtek1200BInstrument
@@ -29,6 +30,28 @@ from . import z_waveform
 from .models import ARB_POINTS, BperpNullParams
 from .run_format import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
                          REQUIRED_MAPPING_KEYS, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY, Y_KEY)
+
+if TYPE_CHECKING:
+    from ...device_types import Lockin
+    from ...steps.routed_signal_generator import RoutedSignalGenerator
+
+
+class BperpNullDevices(TypedDict):
+    """``connect`` 写入 ``ctx.devices`` 的设备表；连接前为空字典，连接中途失败时可能不全。"""
+
+    signals: RoutedSignalGenerator
+    channels: dict[str, int]
+    hf2: Lockin
+    amp: Aigtek1200BInstrument
+    gs200: GS200Instrument
+    tec: TECInstrument | None
+    optional_connection_errors: dict[str, str]
+
+
+def bn_devices(ctx) -> BperpNullDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典；收尾按 ``.get`` 处理不全的表。"""
+    return ctx.devices
+
 
 __all__ = [
     "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "amplifier_safety_check",
@@ -99,7 +122,7 @@ def arm_xy_tail(ctx) -> set:
     amps = p.xy_tail_amplitudes_v()
     if not amps:
         return set()
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     limits = load_safety_limits(ctx.root)
     shape, record = xy_tail_shape(p, ctx.root)
     biases = {"x": p.x_bias_v, "y": p.y_bias_v}
@@ -135,7 +158,7 @@ def set_xy_offset(ctx, axis: str, bias_v: float) -> float:
     limits = load_safety_limits(ctx.root)
     for extreme in xy_extremes(bias_v, p.xy_tail_amplitudes_v()[axis]):
         validate_safety_limit(key, extreme, limits)
-    ctx.devices["signals"].set_offset(bias_v, channel=ctx.devices["channels"][axis])
+    bn_devices(ctx)["signals"].set_offset(bias_v, channel=bn_devices(ctx)["channels"][axis])
     return bias_v
 
 
@@ -255,7 +278,7 @@ def _connect_labeled(session, label, resource, factory):
 
 def connect(ctx):
     """连接所有设备；失败时断开已连接设备，不留半开会话。"""
-    mapping, devices, session = ctx.mapping, ctx.devices, ctx.device_session
+    mapping, devices, session = ctx.mapping, bn_devices(ctx), ctx.device_session
     try:
         try:
             signals, channels = connect_signal_generator_routes(session, "signals", {
@@ -300,14 +323,14 @@ def connect(ctx):
 def clocks(ctx):
     """DG 与 MFLI 的参考时钟严格回读。"""
     return synchronize_connected_clocks(
-        {"signals": ctx.devices["signals"], "hf2": ctx.devices["hf2"]}, ctx.mapping,
+        {"signals": bn_devices(ctx)["signals"], "hf2": bn_devices(ctx)["hf2"]}, ctx.mapping,
         {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}, settle_wait=sleep)
 
 
 def configure_chain(ctx):
     """写 1200B 增益与阻抗、配平信号源负载；1200B 无回读，写入值即预测依据。"""
     p = ctx.params
-    signals, channels, amp = ctx.devices["signals"], ctx.devices["channels"], ctx.devices["amp"]
+    signals, channels, amp = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"], bn_devices(ctx)["amp"]
     signals.set_output(False, channel=channels["z"])
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
@@ -328,7 +351,7 @@ def configure_chain(ctx):
 def configure_lockin(ctx):
     """配置 MFLI 两个解调器：共用振荡器 0（5 kHz），第 0 路谐波 1、第 1 路谐波 2。"""
     p = ctx.params
-    mfli = ctx.devices["hf2"]
+    mfli = bn_devices(ctx)["hf2"]
     demod.configure_signal_input(mfli, SignalInputConfig(input_index=0, range=p.demod_signal_range_v, diff=False))
     demod.configure_oscillator(mfli, OscillatorConfig(osc_index=0, frequency=p.pulse_freq_hz))
     rates = {}
@@ -366,7 +389,7 @@ def configure_lockin(ctx):
 def configure_trigger(ctx):
     """Time_sequence_2：与脉冲同频的方波，作为 Z 通道 burst 的外触发。"""
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     for value in (0.0, TRIGGER_OFFSET_V - TRIGGER_VPP / 2.0, TRIGGER_OFFSET_V + TRIGGER_VPP / 2.0):
         validate_safety_limit(TRIGGER_KEY, value, load_safety_limits(ctx.root))
     signals.setup_square(freq=p.pulse_freq_hz, amplitude=TRIGGER_VPP, offset=TRIGGER_OFFSET_V,
@@ -379,7 +402,7 @@ def configure_trigger(ctx):
 
 def configure_z_idle(ctx):
     """Z 通道停在 DC 0 V 且关闭输出；A03 上传脉冲串前不会打脉冲。"""
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     validate_safety_limit(SOURCE_KEY, 0.0, load_safety_limits(ctx.root))
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
@@ -391,7 +414,7 @@ def configure_z_idle(ctx):
 def configure_bias(ctx):
     """按 X_BIAS_MV / Y_BIAS_MV（mV）换算成 V，给 X、Y 线圈加直流偏置；Y 通道不配射频。"""
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     vx = configure_fixed_dc_field(signals, channels["x"], X_KEY, p.x_bias_v)
     vy = configure_fixed_dc_field(signals, channels["y"], Y_KEY, p.y_bias_v)
     ctx.state["x_bias_v"], ctx.state["y_bias_v"] = vx, vy
@@ -401,7 +424,7 @@ def configure_bias(ctx):
 
 def disable_main_field(ctx):
     """关闭 GS200 主磁场输出并回读；残余 Bz 保持原样，不补到零。"""
-    gs200 = ctx.devices["gs200"]
+    gs200 = bn_devices(ctx)["gs200"]
     if not ctx.mapping[MAIN_FIELD_KEY].get("resource"):
         raise ValueError(f"{MAIN_FIELD_KEY} 缺少 GS200 resource")
     state = snapshot_main_field_state(gs200)
@@ -429,7 +452,7 @@ def configure_main_field(ctx):
     if not p.main_field_enabled:
         disable_main_field(ctx)
         return
-    gs200 = ctx.devices["gs200"]
+    gs200 = bn_devices(ctx)["gs200"]
     if not ctx.mapping[MAIN_FIELD_KEY].get("resource"):
         raise ValueError(f"{MAIN_FIELD_KEY} 缺少 GS200 resource")
     validate_safety_limit(MAIN_FIELD_KEY, p.main_field_current_ma, load_safety_limits(ctx.root))
@@ -453,7 +476,7 @@ def configure_main_field(ctx):
 
 
 def enable_temperature_switch(ctx):
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     set_temperature_switch(signals, True, channel=channels["temp"])
     ctx.outputs["温控"] = "ON（5 V）"
 
@@ -461,7 +484,7 @@ def enable_temperature_switch(ctx):
 def arm_pulse(ctx):
     """上传本轮 Z 任意波（内置 ±π 双脉冲或波形文件）并 arm 无限 burst；打开 1200B 输出。"""
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     levels = plan(p)
     limits = load_safety_limits(ctx.root)
     for value in (0.0, levels["pulse_max_v"], levels["pulse_min_v"]):
@@ -489,7 +512,7 @@ def z_output_text(p: BperpNullParams, record: dict) -> str:
 
 
 def _unique_source_routes(ctx):
-    signals = ctx.devices.get("signals")
+    signals = bn_devices(ctx).get("signals")
     if signals is None:
         return []
     return [(f"{route.mapping_key} 信号源", route.device) for route in signals.iter_physical_routes()]
@@ -497,7 +520,7 @@ def _unique_source_routes(ctx):
 
 def shutdown(ctx):
     """先断线圈电流，再把 Z 归零并关输出，随后恢复温控与 GS200 原状态并断开全部设备。"""
-    devices, params = ctx.devices, ctx.params
+    devices, params = bn_devices(ctx), ctx.params
     if not devices:
         return list(disconnect_device_mapping({str(index): device
                                                for index, device in enumerate(ctx.device_session.unique_devices())}))

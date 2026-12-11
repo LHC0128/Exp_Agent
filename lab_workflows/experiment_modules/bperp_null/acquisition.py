@@ -24,6 +24,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import DeferredAcquisitionWrites, configure_fixed_dc_field, set_temperature_switch
 from . import preparation, run_format, z_waveform
 from .run_format import SOURCE_KEY, TEC_KEY, X_KEY, Y_KEY
+from .preparation import bn_devices as _bn_devices
 
 MIN_POINT_SAMPLES = 8
 POINT_RETRIES = 2
@@ -35,7 +36,7 @@ class PointDataError(RuntimeError):
 
 def _daq_config(ctx, rate):
     p = ctx.params
-    return DAQConfig(device=ctx.devices["hf2"].device_id, duration=p.scan_point_duration_s,
+    return DAQConfig(device=_bn_devices(ctx)["hf2"].device_id, duration=p.scan_point_duration_s,
                      grid_cols=max(8, int(round(rate * p.scan_point_duration_s))), grid_rows=1,
                      grid_mode=2, signal_paths=["sample.x", "sample.y"])
 
@@ -58,7 +59,7 @@ def _burst_values(value):
 
 def _acquire_point(ctx, config, rate):
     """一次 DAQ 采集同时读两路解调器的 X/Y；返回各分量的均值与标准误。"""
-    p, mfli = ctx.params, ctx.devices["hf2"]
+    p, mfli = ctx.params, _bn_devices(ctx)["hf2"]
     collector = DAQCollector(mfli)
     try:
         collector.configure(config)
@@ -156,7 +157,7 @@ def _write_retry(action, attempts=3, delay_s=0.2):
 
 
 def _read_temperature_c(ctx):
-    tec = ctx.devices.get("tec")
+    tec = _bn_devices(ctx).get("tec")
     if tec is None:
         return None
     try:
@@ -175,7 +176,7 @@ def _progress(done, total, started):
 def measure_grid(ctx):
     """A03：逐点写 X/Y 偏置、按温控分组采集两路解调，组末恢复温控后落盘。"""
     p, directory = ctx.params, ctx.directory
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = _bn_devices(ctx)["signals"], _bn_devices(ctx)["channels"]
     limits = load_safety_limits(ctx.root)
     rate = float(ctx.state["actual_rates"][f"demod{p.demod0_idx}_Sa_s"])
     config = _daq_config(ctx, rate)
