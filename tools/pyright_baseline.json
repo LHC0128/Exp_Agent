@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 2007,
+ "total": 2005,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -855,9 +855,6 @@
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/static_sensitivity/preparation.py": {
-   "reportArgumentType": 1
-  },
   "lab_workflows/experiment_modules/static_sensitivity/workflow.py": {
    "reportArgumentType": 3,
    "reportAttributeAccessIssue": 4,
@@ -1087,9 +1084,6 @@
    "reportGeneralTypeIssues": 1,
    "reportIncompatibleMethodOverride": 3,
    "reportIncompatibleVariableOverride": 2
-  },
-  "lab_workflows/steps/safety_shutdown.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/steps/scope_waveform.py": {
    "reportOptionalMemberAccess": 1

@@ -24,6 +24,7 @@ from ...steps import DeferredAcquisitionWrites, set_temperature_switch
 from . import phase_scan, preparation, run_format
 from .preparation import ARB_POINTS, plan, sleep
 from .run_format import SOURCE_KEY, TEC_KEY
+from ..z_chain_common.prep import zc_devices as _zc_devices
 
 SCAN_FIELDS = ("width_us", "rf_phase_deg", "repeat", "R_v", "theta_deg", "timestamp", "rf_vpp", "rf_freq_hz",
                "z_peak_ma", "temp_c")
@@ -35,7 +36,7 @@ MIN_POINT_SAMPLES = 4
 def _daq_config(ctx, rate):
     """单次读数的 DAQ 配置：时长固定，网格按回读速率换算。"""
     p = ctx.params
-    return DAQConfig(device=ctx.devices["hf2"].device_id, duration=p.scan_point_duration_s,
+    return DAQConfig(device=_zc_devices(ctx)["hf2"].device_id, duration=p.scan_point_duration_s,
                      grid_cols=max(8, int(round(rate * p.scan_point_duration_s))), grid_rows=1,
                      grid_mode=2, signal_paths=["sample.r", "sample.theta"])
 
@@ -47,7 +48,7 @@ def _arm_width(ctx, width_us):
     与同步。输出在配置完成后才打开。
     """
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = _zc_devices(ctx)["signals"], _zc_devices(ctx)["channels"]
     limits, levels = load_safety_limits(ctx.root), plan(p)
     for value in (0.0, levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
@@ -76,7 +77,7 @@ def _arm_width(ctx, width_us):
 
 def _read_temperature_c(ctx):
     """TEC 可选：缺设备或读数异常时该点温度留空，不影响 R 判据。"""
-    tec = ctx.devices.get("tec")
+    tec = _zc_devices(ctx).get("tec")
     if tec is None:
         return None
     try:
@@ -88,7 +89,7 @@ def _read_temperature_c(ctx):
 
 def _acquire_point(ctx, config, actual_rate):
     """在温控关闭窗口内读一段 R/θ；返回 (series, meta)。"""
-    p, mfli = ctx.params, ctx.devices["hf2"]
+    p, mfli = ctx.params, _zc_devices(ctx)["hf2"]
     results = daq.acquire_data(mfli, config=config, demod_idx=p.demod0_idx, actual_rate=actual_rate,
                                requested_rate=p.demod0_rate_sa_s, timeout=p.scan_point_duration_s + 10,
                                cancellation_check=check_cancelled, strict_cleanup=True)
@@ -189,7 +190,7 @@ def measure_phase_scan(ctx):
         ctx.outputs["相位粗扫"] = "PHASE_CHECK_ENABLED=false，未测量；A04 使用 Y_RF_PHASE_DEG"
         return
 
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = _zc_devices(ctx)["signals"], _zc_devices(ctx)["channels"]
     angles = p.rf_phase_angles_deg()
     rate = float(ctx.state["actual_rates"]["demod0_Sa_s"])
     config = _daq_config(ctx, rate)
@@ -275,7 +276,7 @@ def measure_scan(ctx):
     再按分组关温控、等 ``SYSTEM_SETTLE_S``；单相位模式只在扫描前写一次相位。
     """
     p, directory = ctx.params, ctx.directory
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = _zc_devices(ctx)["signals"], _zc_devices(ctx)["channels"]
     widths = p.widths_us()
     phases, phase_source = _scan_phases(ctx)
     multi = p.multi_phase

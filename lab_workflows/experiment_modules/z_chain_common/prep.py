@@ -9,6 +9,7 @@ burst 门控，判据改由 MFLI 第 0 路解调器的 R 给出。器件操作�
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
 from aigtek_1200b import Aigtek1200BInstrument
@@ -31,6 +32,30 @@ from .params import (ARB_POINTS, PulseChainParams, amplifier_enabled, amps_per_d
 from .keys import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
                    REQUIRED_MAPPING_KEYS, RF_KEY, SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY,
                    TRIGGER_KEY, X_KEY)
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired  # typing.NotRequired 自 3.11 起；仅类型检查用
+
+    from ...device_types import Lockin, Oscilloscope
+    from ...steps.routed_signal_generator import RoutedSignalGenerator
+
+
+class ZChainDevices(TypedDict):
+    """``connect`` 写入 ``ctx.devices`` 的设备表；连接前为空字典。``amp`` 只在经功放驱动时连接。"""
+
+    signals: RoutedSignalGenerator
+    channels: dict[str, int]
+    hf2: Lockin
+    amp: NotRequired[Aigtek1200BInstrument]
+    scope: Oscilloscope
+    gs200: GS200Instrument
+    tec: TECInstrument | None
+    optional_connection_errors: dict[str, str]
+
+
+def zc_devices(ctx) -> ZChainDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典；连接前取键照常抛 KeyError。"""
+    return ctx.devices
 
 __all__ = [
     "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "amplifier_safety_check",
@@ -138,7 +163,7 @@ def amplifier_safety_check(ctx, preflight_fn):
 
 def connect(ctx, *, experiment_id, preflight_fn):
     """连接所有设备；失败时断开已连接设备，不留半开会话。"""
-    mapping, devices, session = ctx.mapping, ctx.devices, ctx.device_session
+    mapping, devices, session = ctx.mapping, zc_devices(ctx), ctx.device_session
     try:
         signals, channels = connect_signal_generator_routes(session, "signals", {
             name: (key, mapping[key]) for name, key in (
@@ -180,7 +205,7 @@ def connect(ctx, *, experiment_id, preflight_fn):
 def clocks(ctx):
     """DG（三台 Z/Y/温控）与 MFLI 的参考时钟严格回读。"""
     return synchronize_connected_clocks(
-        {"signals": ctx.devices["signals"], "hf2": ctx.devices["hf2"]}, ctx.mapping,
+        {"signals": zc_devices(ctx)["signals"], "hf2": zc_devices(ctx)["hf2"]}, ctx.mapping,
         {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}, settle_wait=sleep)
 
 
@@ -191,12 +216,13 @@ def configure_chain(ctx):
     回路电阻额外计入 DG4000 源阻抗，记录电流估算依据。
     """
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     signals.set_output(False, channel=channels["z"])
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
     if amplifier_enabled(p):
-        amp = ctx.devices["amp"]
+        # connect 在 amplifier_enabled 时必定连接 amp；缺键即契约破坏，保留 KeyError。
+        amp = zc_devices(ctx)["amp"]  # pyright: ignore[reportTypedDictNotRequiredAccess]
         set_amp_output(ctx, False)
         if p.amplifier_write_settings:
             amp.set_input_impedance(p.amplifier_input_impedance_ohm)
@@ -233,7 +259,7 @@ def phase_drift_deg(actual_deg: float, requested_deg: float) -> float:
 def configure_lockin(ctx):
     """按参数配置 MFLI 第 0 路解调器：输入量程、参考频率与解调滤波。"""
     p = ctx.params
-    mfli = ctx.devices["hf2"]
+    mfli = zc_devices(ctx)["hf2"]
     demod.configure_signal_input(mfli, SignalInputConfig(input_index=0, range=p.demod0_signal_range_v, diff=False))
     demod.configure_oscillator(mfli, OscillatorConfig(osc_index=0, frequency=p.y_rf_freq_hz))
     # 解调相位由 DEMOD0_PHASE_DEG 给定（默认 0°，与非相位扫描实验的历史行为一致）；
@@ -270,7 +296,7 @@ def configure_rf(ctx):
     offset 一起写入，因此该通道的电平上限是 offset ± vpp/2。
     """
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     role = rf_role(p)
     key, bias = channel_key(role), channel_bias_v(p, role)
     for value in rf_levels(p, role):
@@ -300,7 +326,7 @@ def set_rf_phase(ctx, phase_deg):
     所以只需在重新打开输出前复核射频电平。
     """
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     role = rf_role(p)
     key, bias = channel_key(role), channel_bias_v(p, role)
     for value in rf_levels(p, role):
@@ -320,7 +346,7 @@ def set_rf_phase(ctx, phase_deg):
 def configure_trigger(ctx):
     """Time_sequence_2：与射频同频的方波，作为 Z 通道 burst 的外触发。"""
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     for value in (0.0, TRIGGER_OFFSET_V - TRIGGER_VPP / 2.0, TRIGGER_OFFSET_V + TRIGGER_VPP / 2.0):
         validate_safety_limit(TRIGGER_KEY, value, load_safety_limits(ctx.root))
     signals.setup_square(freq=p.y_rf_freq_hz, amplitude=TRIGGER_VPP, offset=TRIGGER_OFFSET_V,
@@ -334,7 +360,7 @@ def configure_trigger(ctx):
 
 def configure_z_idle(ctx):
     """Z 通道停在 DC 0 V 且关闭输出；A03/A04 上传脉冲串前不会打脉冲。"""
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     validate_safety_limit(SOURCE_KEY, 0.0, load_safety_limits(ctx.root))
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
@@ -349,7 +375,7 @@ def configure_dc_bias(ctx, role: str = "x"):
     射频所在通道不调用本函数：它的静态偏置作为正弦 offset 由 ``configure_rf`` 一起写。
     """
     p = ctx.params
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     limits = load_safety_limits(ctx.root)
     key, bias = channel_key(role), channel_bias_v(p, role)
     validate_safety_limit(key, 0.0, limits)
@@ -376,7 +402,7 @@ def configure_dc_side(ctx):
 def _main_field_source(ctx):
     if not ctx.mapping[MAIN_FIELD_KEY].get("resource"):
         raise ValueError(f"{MAIN_FIELD_KEY} 缺少 GS200 resource")
-    return ctx.devices["gs200"]
+    return zc_devices(ctx)["gs200"]
 
 
 def write_main_field_current(ctx, current_ma, *, state=None) -> float:
@@ -440,14 +466,14 @@ def disable_main_field(ctx):
 
 def enable_temperature_switch(ctx):
     """把温控开关打到开启电平；A03 逐组关闭再恢复。"""
-    signals, channels = ctx.devices["signals"], ctx.devices["channels"]
+    signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     set_temperature_switch(signals, True, channel=channels["temp"])
     ctx.outputs["温控"] = "ON（5 V）"
 
 
 def _unique_source_routes(ctx):
     """按物理设备去重，返回 [(标签, 设备对象)]；路由代理可能跨多台信号源。"""
-    signals = ctx.devices.get("signals")
+    signals = zc_devices(ctx).get("signals")
     if signals is None:
         return []
     return [(f"{route.mapping_key} 信号源", route.device) for route in signals.iter_physical_routes()]
@@ -458,16 +484,17 @@ def shutdown(ctx):
 
     DG 直驱时没有 1200B 可关，Z 通道归零即切断线圈电流。
     """
-    devices, params = ctx.devices, ctx.params
+    devices, params = zc_devices(ctx), ctx.params
     if not devices:
         return list(disconnect_device_mapping({str(index): device
                                                for index, device in enumerate(ctx.device_session.unique_devices())}))
     channels = devices.get("channels") or {}
     signals = devices.get("signals")
     # 第一段只关功放：先去掉线圈电流，再让 Z 通道归零。
+    amp = devices.get("amp")
     first = run_safety_shutdown(
-        extra_actions=([ShutdownAction("发送 1200B 关闭命令", lambda: devices["amp"].set_output(False))]
-                       if devices.get("amp") else ()),
+        extra_actions=([ShutdownAction("发送 1200B 关闭命令", lambda: amp.set_output(False))]
+                       if amp else ()),
         preserved_outputs=())
     actions = []
     main_field_state = getattr(ctx, "main_field_state", None)

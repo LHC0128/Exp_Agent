@@ -49,7 +49,7 @@ class ShutdownAction:
     """不属于 DG 通道的额外安全动作。"""
 
     label: str
-    action: Callable[[], None]
+    action: Callable[[], object]  # 返回值不使用（如驱动回执）
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +86,7 @@ class SafetyShutdownReport:
         }
 
 
-def _attempt(errors: list[str], label: str, action: Callable[[], None]) -> None:
+def _attempt(errors: list[str], label: str, action: Callable[[], object]) -> None:
     try:
         action()
     except Exception as exc:
