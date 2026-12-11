@@ -446,7 +446,9 @@ def test_group_restore_or_save_failure_keeps_completed_reads(rig, monkeypatch, f
             raise OSError("模拟写盘故障")
         result = real_save(path, *args, **kwargs)
         saved_path = Path(path.name if hasattr(path, "write") else path)
-        saved.append(saved_path.with_suffix("") if saved_path.suffix == ".tmp" else saved_path)
+        if saved_path.suffix == ".tmp":  # atomic_write 的临时文件名为 .<目标名>.<随机>.tmp
+            saved_path = saved_path.with_name(saved_path.name[1:].rsplit(".", 2)[0])
+        saved.append(saved_path)
         return result
 
     primary = None

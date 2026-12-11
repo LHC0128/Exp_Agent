@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
 import math
 import os
+import time
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from threading import Event
-from typing import Any, Callable
+from typing import IO, Any, Callable
 
 import yaml
 
@@ -51,6 +54,74 @@ def data_root(root: Path | None = None) -> Path:
             f"开发目录 {root} 未配置数据根：在 .lab_dev.yaml 写 data_root 并经 GUI 启动器启动"
             f"（环境变量 {DATA_ROOT_ENV}）")
     return Path(configured)
+
+
+_logger = logging.getLogger(__name__)
+
+# Windows 上杀毒/同步/预览程序可能短暂占用目标；替换遇 PermissionError 按 0.05·k s 退避，共约 1.4 s。
+_REPLACE_RETRY_DELAYS_S = tuple(0.05 * (attempt + 1) for attempt in range(7))
+
+
+def atomic_write(
+    path: str | Path,
+    content: bytes | str | Callable[[IO[Any]], object],
+    *,
+    overwrite: bool = True,
+    text: bool | None = None,
+    encoding: str = "utf-8",
+    newline: str | None = None,
+    fsync: bool = True,
+) -> Path:
+    """在同目录写临时文件再替换目标，失败时目标保持原样且不留临时文件。
+
+    ``content`` 为 bytes 时按二进制写；为 str 时按文本写（``encoding``/``newline`` 语义同
+    ``Path.write_text``，Windows 默认把 ``\n`` 写成 CRLF）；为可调用对象时以打开的流调用，
+    默认二进制流，``text=True`` 时为文本流。``overwrite=False`` 时目标已存在即抛
+    FileExistsError（Windows 上由 rename 原子保证）。``fsync`` 在替换前把数据刷到磁盘；
+    逐帧高频写盘可关掉以保持采集节拍。目标被占用时按 ``_REPLACE_RETRY_DELAYS_S`` 重试替换。
+    """
+    path = Path(path)
+    is_text = isinstance(content, str) if text is None else text
+    temporary: Path | None = None
+    try:
+        options = dict(mode="w", encoding=encoding, newline=newline) if is_text else dict(mode="wb")
+        with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False,
+                                **options) as stream:
+            temporary = Path(stream.name)
+            if callable(content):
+                content(stream)
+            else:
+                stream.write(content)
+            if fsync:
+                stream.flush()
+                os.fsync(stream.fileno())
+        if not overwrite:
+            if os.name == "nt":
+                os.rename(temporary, path)
+            else:
+                _link_exclusive(temporary, path)
+            return path
+        for delay in (*_REPLACE_RETRY_DELAYS_S, None):
+            try:
+                temporary.replace(path)  # 经 Path.replace → os.replace，两层打桩都生效
+                return path
+            except PermissionError:
+                if delay is None:
+                    raise
+                time.sleep(delay)
+        raise AssertionError("unreachable")
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                # 清理失败不掩盖写入/替换的原异常；残留的是带点前缀的 .tmp 文件。
+                _logger.exception("清理原子写临时文件失败: %s", temporary)
+
+
+def _link_exclusive(source: Path, target: Path) -> None:
+    """POSIX 上 rename 会静默覆盖；用硬链接实现“已存在即失败”，源文件随后由调用方删除。"""
+    os.link(source, target)
 
 
 def load_yaml(path: Path) -> dict[str, Any]:

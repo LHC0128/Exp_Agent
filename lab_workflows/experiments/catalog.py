@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import yaml
 
-from ..common import find_project_root
+from ..common import atomic_write, find_project_root
 from .archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
 
 
@@ -211,15 +211,7 @@ def load_catalog(default_categories: dict[str, str]) -> dict[str, Any]:
 def save_catalog(catalog: dict[str, Any], default_categories: dict[str, str]) -> None:
     with _CATALOG_LOCK:
         normalized = _normalize(catalog, default_categories)
-        path = catalog_path()
-        temporary = path.with_suffix(".yaml.tmp")
-        content = yaml.safe_dump(normalized, allow_unicode=True, sort_keys=False)
-        try:
-            temporary.write_text(content, encoding="utf-8")
-            temporary.replace(path)
-        finally:
-            # 替换失败直接报错，不通过非原子覆盖冒险损坏旧配置。
-            temporary.unlink(missing_ok=True)
+        atomic_write(catalog_path(), yaml.safe_dump(normalized, allow_unicode=True, sort_keys=False))
 
 
 def public_catalog(default_categories: dict[str, str]) -> dict[str, Any]:

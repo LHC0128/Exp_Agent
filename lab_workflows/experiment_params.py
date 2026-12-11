@@ -11,7 +11,7 @@ from typing import Any, ClassVar, Literal, Union, get_args, get_origin, get_type
 
 import yaml
 
-from .common import find_project_root, validate_safety_limit
+from .common import atomic_write, find_project_root, validate_safety_limit
 
 
 def parameter(
@@ -283,11 +283,7 @@ class ExperimentParams:
             "schema_version": self.schema_version,
             "parameters": self.to_external(),
         }
-        content = yaml.safe_dump(payload, allow_unicode=True, sort_keys=False)
-        temporary = path.with_suffix(f"{path.suffix}.tmp")
-        temporary.write_text(content, encoding="utf-8")
-        temporary.replace(path)
-        return path
+        return atomic_write(path, yaml.safe_dump(payload, allow_unicode=True, sort_keys=False))
 
     def validate_model(self) -> list[str]:
         """返回实验特有的交叉字段错误。"""

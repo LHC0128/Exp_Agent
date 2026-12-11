@@ -96,7 +96,9 @@ def test_real_group_settle_restore_slow_disk_and_control_order(known_rig, monkey
         clock[0] += 30  # 模拟慢磁盘,不得挤占关闭窗口
         result = real_save(path, *args, **kwargs)
         target = Path(path.name if hasattr(path, "write") else path)
-        saved.append(target.with_suffix("") if target.suffix == ".tmp" else target)
+        if target.suffix == ".tmp":  # atomic_write 的临时文件名为 .<目标名>.<随机>.tmp
+            target = target.with_name(target.name[1:].rsplit(".", 2)[0])
+        saved.append(target)
         return result
 
     real_update = type(ctx.directory).update_config
@@ -261,7 +263,9 @@ def test_restore_or_save_failure_stops_next_group_and_salvages(known_rig, monkey
             raise OSError("模拟写盘故障")
         result = real_save(path, *args, **kwargs)
         target = Path(path.name if hasattr(path, "write") else path)
-        saved.append(target.with_suffix("") if target.suffix == ".tmp" else target)
+        if target.suffix == ".tmp":  # atomic_write 的临时文件名为 .<目标名>.<随机>.tmp
+            target = target.with_name(target.name[1:].rsplit(".", 2)[0])
+        saved.append(target)
         return result
 
     primary = None

@@ -16,6 +16,8 @@ from typing import Any, Mapping
 
 import yaml
 
+from ..common import atomic_write
+
 OVERRIDE_SUFFIX = ".local.yaml"
 
 
@@ -37,13 +39,10 @@ def _read_parameters(path: Path) -> dict[str, Any]:
 
 
 def _write_parameters(path: Path, values: Mapping[str, Any], schema_version: int) -> None:
-    """原子写入参数文件，先写临时文件再替换。"""
+    """原子写入参数文件。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"schema_version": schema_version, "parameters": dict(values)}
-    content = yaml.safe_dump(payload, allow_unicode=True, sort_keys=False)
-    temporary = path.with_suffix(f"{path.suffix}.tmp")
-    temporary.write_text(content, encoding="utf-8")
-    temporary.replace(path)
+    atomic_write(path, yaml.safe_dump(payload, allow_unicode=True, sort_keys=False))
 
 
 class ParamLayers:

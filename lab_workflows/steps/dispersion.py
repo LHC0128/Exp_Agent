@@ -11,6 +11,8 @@ import numpy as np
 from lockin_amplifier import DAQConfig, daq, select_acquisition, lockin_capabilities, acquisition_metadata
 from lockin_amplifier.daq import DAQCollector
 
+from ..common import atomic_write
+
 
 def dispersion_sample_count(rate: float, duration_s: float) -> int:
     """Exact 模式向上取整，使记录时间不少于请求时间。"""
@@ -26,15 +28,9 @@ def dispersion_sample_count(rate: float, duration_s: float) -> int:
 
 
 def save_scan(path: Path, data: dict) -> None:
-    """原子保存原始点或小型扫描快照。"""
+    """原子保存原始序列、扫描与快照。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".npz.tmp")
-    try:
-        with temporary.open("wb") as stream:
-            np.savez(stream, **data)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    atomic_write(path, lambda stream: np.savez(stream, **data))
 
 
 def _read_waveforms(raw: dict, base: str, data: dict) -> None:

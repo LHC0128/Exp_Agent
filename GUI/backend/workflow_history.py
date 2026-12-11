@@ -10,7 +10,6 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Callable, Literal
 from urllib.parse import quote
-from uuid import uuid4
 
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -20,7 +19,7 @@ from lab_workflows.workflow_state import read_state
 
 from .file_responses import artifact_response
 from .schemas import StrictModel
-from lab_workflows.common import data_root
+from lab_workflows.common import atomic_write, data_root
 
 
 class WorkflowRunItem(StrictModel):
@@ -169,16 +168,12 @@ def _write_history_index(path: Path, base: Path, items) -> None:
     """原子写索引；写不成只是少了下次启动的加速，不影响列表正确性。"""
     payload = dict(version=_HISTORY_INDEX_VERSION, base=str(base),
                    entries={name: [mtime_ns, size, item] for name, (mtime_ns, size, item) in items.items()})
-    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        os.replace(temporary, path)
-    except OSError:
-        try:
-            temporary.unlink()
-        except OSError:
-            pass
+        atomic_write(path, json.dumps(payload, ensure_ascii=False), fsync=False)
+    except OSError as exc:
+        # 索引只是加速缓存；写失败时下次重新扫描目录，列表结果不变。
+        print(f"[警告] 历史索引写入失败，下次将重新扫描：{exc}", flush=True)
 
 
 def _artifact_names(run_path: Path) -> list[str]:

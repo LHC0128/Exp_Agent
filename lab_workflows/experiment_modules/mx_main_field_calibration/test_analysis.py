@@ -281,7 +281,7 @@ def test_analysis_error_survives_secondary_state_save_and_cleanup_errors(rig, mo
         state = json.loads(ctx.state_path.read_text(encoding="utf-8"))
         assert state["steps"]["B01"] == {"status": "failed", "error": str(caught.value)}
         assert state["steps"]["B02"]["status"] == "pending"
-        assert "运行配置临时文件清理失败" in caplog.text
+        assert "清理原子写临时文件失败" in caplog.text
         assert temporary[0].is_file()
     temporary[0].unlink()
     assert not list(directory.glob(".*.tmp"))

@@ -13,7 +13,7 @@ import yaml
 
 from hardware_gate import require_hardware_access
 
-from .common import WorkflowCancelled, find_project_root
+from .common import WorkflowCancelled, atomic_write, find_project_root
 
 
 class RevisionConflict(ValueError):
@@ -149,15 +149,10 @@ def _revision(payload: Mapping[str, Any]) -> str:
 
 
 def _atomic_write(path: Path, payload: Mapping[str, Any] | bytes) -> None:
-    temporary = path.with_suffix(path.suffix + ".tmp")
     content = payload if isinstance(payload, bytes) else yaml.safe_dump(
         dict(payload), allow_unicode=True, sort_keys=False
     ).encode("utf-8")
-    try:
-        temporary.write_bytes(content)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    atomic_write(path, content)
 
 
 @contextmanager
