@@ -143,12 +143,14 @@ class WatchableReportState:
 
     def export_bundle(self) -> dict[str, object]:
         with self._lock:
-            build_fn = builder.build_slides if self.mode == "slides" else builder.build_report
-            result = build_fn(self.source_path, bundle=True, watch_reload=False, editable=False)
+            result, _precheck, postcheck = builder.build_and_check(
+                self.source_path, mode=self.mode, bundle=True
+            )
             return {
                 "ok": True,
                 "output_path": str(result.output_path),
                 "filename": result.output_path.name,
+                "quality": postcheck.stats,
             }
 
 

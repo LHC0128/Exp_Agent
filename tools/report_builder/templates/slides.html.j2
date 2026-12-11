@@ -78,17 +78,17 @@
   </div>
 
   {% if bundle %}
-    {% if plotly_js %}<script>{{ plotly_js | safe }}</script>{% endif %}
     {% if katex_js %}<script>{{ katex_js | safe }}</script>{% endif %}
     {% if chart_runtime_js %}<script>{{ chart_runtime_js | safe }}</script>{% endif %}
     <script>{{ slides_runtime_js | safe }}</script>
   {% else %}
-    {% if plotly_js_href %}<script src="{{ plotly_js_href }}"></script>{% endif %}
     {% if katex_js_href %}<script src="{{ katex_js_href }}"></script>{% endif %}
     {% if chart_runtime_href %}<script src="{{ chart_runtime_href }}"></script>{% endif %}
     <script src="{{ slides_runtime_href }}"></script>
     {% if editable and live_editor_js_href %}<script src="{{ live_editor_js_href }}"></script>{% endif %}
   {% endif %}
+  {% if plotly_js %}<script>{{ plotly_js | safe }}</script>{% endif %}
+  {% if plotly_js_href %}<script src="{{ plotly_js_href }}"></script>{% endif %}
 
   <script>
     (function () {

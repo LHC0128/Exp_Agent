@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 from tools.report_builder import assets as rb_assets
-from tools.report_builder import checker, cli, server
+from tools.report_builder import builder, checker, cli, server
 
 
 def _prepare_sample_workspace(tmp_path: Path) -> tuple[Path, Path]:
@@ -93,6 +93,59 @@ def test_cli_build_report_bundle_and_draft_slides(tmp_path: Path):
     slides_html = slides_out.read_text(encoding="utf-8")
     assert 'class="slide slide-cover is-active"' in slides_html
     assert 'data-chart-id="chart-001"' in slides_html
+
+
+def test_lite_profile_shares_plotly_asset_and_checks_freshness(tmp_path: Path):
+    main_md, _png = _prepare_sample_workspace(tmp_path)
+    output = tmp_path / "lite" / "report.html"
+    assert cli.main(["build", str(main_md), "-o", str(output), "--profile", "lite"]) == 0
+    text = output.read_text(encoding="utf-8")
+    asset = output.parent / "assets" / "plotly.min.js"
+    assert output.stat().st_size < 2_000_000
+    assert 'src="assets/plotly.min.js"' in text
+    assert asset.is_file() and asset.stat().st_size > 1_000_000
+    assert cli.main(["check", str(output)]) == 0
+
+    asset.write_text(asset.read_text(encoding="utf-8") + "\n// changed\n", encoding="utf-8")
+    assert cli.main(["check", str(output)]) == 1
+    assert cli.main(["build", str(main_md), "-o", str(output), "--profile", "lite"]) == 0
+    assert cli.main(["check", str(output)]) == 0
+
+
+def test_lite_profile_missing_asset_fails(tmp_path: Path):
+    main_md, _png = _prepare_sample_workspace(tmp_path)
+    output = tmp_path / "lite" / "report.html"
+    assert cli.main(["build", str(main_md), "-o", str(output), "--profile", "lite"]) == 0
+    (output.parent / "assets" / "plotly.min.js").unlink()
+    assert cli.main(["check", str(output)]) == 1
+
+
+def test_slides_default_output_stays_in_build_directory(tmp_path: Path):
+    slides = tmp_path / "build" / "slides.md"
+    slides.parent.mkdir()
+    slides.write_text("## 结果\n\n- 结论一。\n", encoding="utf-8")
+    assert cli.main(["build", str(slides), "--bundle"]) == 0
+    assert (tmp_path / "build" / "slides.html").is_file()
+    assert not (tmp_path / "build" / "build" / "slides.html").exists()
+
+
+def test_cli_check_detects_stale_html_and_build_refreshes_it(tmp_path: Path):
+    main_md, _png = _prepare_sample_workspace(tmp_path)
+    output = tmp_path / "build" / "report.html"
+    assert cli.main(["build", str(main_md), "-o", str(output), "--bundle"]) == 0
+    main_md.write_text(main_md.read_text(encoding="utf-8") + "\n新增结论。\n", encoding="utf-8")
+    assert cli.main(["check", str(output)]) == 1
+    assert cli.main(["build", str(main_md), "-o", str(output), "--bundle"]) == 0
+    assert cli.main(["check", str(output)]) == 0
+
+
+def test_failed_build_does_not_replace_previous_artifact(tmp_path: Path):
+    main_md = tmp_path / "main.md"
+    main_md.write_text("# 报告\n\n![缺图](missing.png)\n", encoding="utf-8")
+    output = tmp_path / "report.html"
+    output.write_text("previous artifact", encoding="utf-8")
+    assert cli.main(["build", str(main_md), "-o", str(output), "--bundle"]) == 1
+    assert output.read_text(encoding="utf-8") == "previous artifact"
 
 
 def test_preview_server_serves_html_reload_and_local_assets(tmp_path: Path):

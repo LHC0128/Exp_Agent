@@ -215,6 +215,9 @@ def test_real_2026_12_16_readonly_smoke():
     doc = parse_report_markdown(real_md.read_text(encoding="utf-8"), base_dir=real_md.parent)
     assert len(doc.toc) >= 3
     image_refs = [a for a in doc.assets if a.kind == "image"]
-    assert len(image_refs) == 2
+    # 真实报告随实验推进会追加图片，这里只锁定两张关键图与引用可解析，不钉死总数。
+    assert len(image_refs) >= 2
+    assert any("all_intensities" in a.path.name for a in image_refs)
+    assert any("optimal_y_vs_rf_amplitude" in a.path.name for a in image_refs)
     assert all(a.exists for a in image_refs)
     assert not doc.warnings

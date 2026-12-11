@@ -31,6 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="生成单文件自包含离线 HTML（内联图片、脚本与样式）",
     )
+    p_build.add_argument(
+        "--profile",
+        choices=("serve", "bundle", "lite"),
+        default=None,
+        help="交付形态；lite 共享 assets/plotly.min.js，其余内容内联",
+    )
 
     p_serve = sub.add_parser("serve", help="启动本地实时预览与文件监听服务")
     p_serve.add_argument("md_path", type=Path, help="输入 Markdown 文件路径")
@@ -60,11 +66,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "build":
-        mode = builder.infer_mode(args.md_path, args.mode)
-        fn = builder.build_slides if mode == "slides" else builder.build_report
-        result = fn(args.md_path, args.output, bundle=args.bundle)
+        try:
+            result, precheck, postcheck = builder.build_and_check(
+                args.md_path, args.output, mode=args.mode, bundle=args.bundle, profile=args.profile
+            )
+        except builder.BuildQualityError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
         print(f"[build] ({result.mode}) -> {result.output_path}")
-        print(f"[build] charts={len(result.charts)}, assets={len(result.assets)}, bundle={result.bundle}")
+        print(f"[build] charts={len(result.charts)}, assets={len(result.assets)}, profile={result.profile}")
+        print(f"[check] sources={precheck.stats}, artifact={postcheck.stats}")
         for w in result.warnings:
             print(f"[warn] {w}")
         return 0
@@ -96,7 +107,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         target = args.target.resolve()
         if target.suffix.lower() in {".html", ".htm"}:
-            report = checker.check_bundled_html(target)
+            report = checker.check_bundled_html(
+                target, require_manifest=True, check_local_assets=True
+            )
         else:
             report = checker.check_markdown_sources(target)
         if hasattr(checker, "format_report"):

@@ -158,3 +158,68 @@
 | **T3** | 并行 Agent | `tools/report_builder/static/theme_ustc.css`<br>`tools/report_builder/static/report.css`<br>`tools/report_builder/static/chart_runtime.js`<br>`tools/report_builder/fixture_report_demo.html` | `CONTRACTS.md`、`assets.py`、`lab_workflows/` |
 | **T4** | 并行 Agent | `tools/report_builder/checker.py`<br>`tools/report_builder/test_checker.py` | `CONTRACTS.md`、`tools/check.py`、`lab_workflows/` |
 | **C1–C4** | 总指挥 / 子代理 | `obsidian_md.py`、`slides.*`、`builder.py`、`server.py`、`cli.py`、`templates/*`、试点对接 | 在研分支 `exp/20261209-y1500-validation` |
+
+---
+
+## 5. 现行运行契约（P0/P1）
+
+### 5.1 来源清单
+
+每份构建产物在 `<head>` 内嵌 `<meta name="dsh-report-manifest" content="base64(JSON)">`。清单包含：
+
+- `schema_version: 1`、`mode`、`source`、`source_sha256`、`built_at`；
+- `dependencies`：Markdown、本地图片、Sidecar、Sidecar 来源脚本与数据、证据模型及其证据文件；
+- 每个依赖记录 `path`、`sha256`、`size`。
+
+`check_bundled_html(..., require_manifest=True)` 必须重新计算依赖哈希；源文件缺失或变化分别返回 `manifest_*_missing` / `manifest_*_stale`。
+
+### 5.2 构建即质检
+
+`builder.build_and_check()` 是 CLI 与预览导出的统一入口：
+
+1. `check_markdown_sources()` 检查锚点、资源、Sidecar 与证据模型；
+2. 构建到同目录临时 HTML；
+3. `check_bundled_html(..., require_manifest=True)` 检查产物；
+4. 仅在全部通过后 `os.replace()` 替换目标文件。
+
+失败时抛出 `BuildQualityError`，CLI 返回 1，旧产物保持不变。
+
+### 5.3 Claim–Evidence 模型
+
+Markdown Frontmatter 用 `evidence_model: <path>` 声明模型。JSON 模型包含：
+
+- `evidence[]`：`id`、`path`、`sha256`、`description`；
+- `claims[]`：`id`、`statement`、`evidence[]`、`metrics[]`；
+- `metrics[]`：`id`、`value`、`display`、`unit`、`evidence`、`selector`。
+
+正文与演示稿用 `<!-- claim:ID -->` 标记结论覆盖。主文必须包含每个 Metric 的 `display`；证据文件缺失或哈希变化直接失败。
+
+### 5.4 Sidecar 来源哈希
+
+`save_interactive_plotly()` 在来源文件存在时自动写 `source_sha256`。校验器同时检查 `source_script` / `data_sources` 的存在性与哈希；不接受只有来源声明、没有真实来源文件的 Sidecar。
+
+---
+
+## 6. P2：ChartSpec 深模块与 lite 离线 profile
+
+### 6.1 ChartSpec
+
+`lab_workflows.plotting.write_chart(ChartSpec) -> ChartArtifacts` 是静态图与 Sidecar 的统一入口：
+
+- `ChartSpec`：`output`、`panels`、`rows`、`cols`、`title`、`height`、`source_script`、`data_sources`；
+- `PanelSpec`：标题、轴标题、对数轴、`series[]`、`markers[]`；
+- `ChartSeries`：`x/y`、名称、颜色、模式、线型、误差棒、`customdata`、`hovertemplate`；
+- `MarkerSpec`：`vline` / `vspan`；
+- `ChartArtifacts`：`static_path`、`sidecar_path`、`points`。
+
+实现负责数据长度与有限值校验、对数轴正数检查、Matplotlib 与 Plotly 同源构建、来源哈希和临时文件原子替换。旧低阶绘图函数保留兼容。
+
+### 6.2 lite profile
+
+`--profile lite` 输出 `build/lite/report.html` / `build/lite/slides.html`，并共享 `assets/plotly.min.js`：
+
+- HTML 内联样式、KaTeX、图片与图表 payload；
+- Plotly 运行时只写一次，报告与演示共用；
+- 来源清单包含共享运行时哈希；
+- `check_bundled_html(..., check_local_assets=True)` 验证本地资产存在且未被修改；
+- 外发必须复制整个 `lite/` 目录。

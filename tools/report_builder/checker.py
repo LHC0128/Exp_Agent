@@ -251,6 +251,33 @@ def _validate_sidecar(path: Path, issues: list[CheckIssue]) -> None:
         issues.append(CheckIssue(
             "error", "sidecar_invalid_schema", error, str(path),
         ))
+    if isinstance(payload, dict):
+        from tools.report_builder.provenance import _resolve_reference, sha256_file
+
+        declared = [payload.get("source_script", ""), *payload.get("data_sources", [])]
+        missing_declared: set[str] = set()
+        for raw_source in declared:
+            if isinstance(raw_source, str) and raw_source and _resolve_reference(path.parent, raw_source) is None:
+                missing_declared.add(raw_source)
+        for raw_source in sorted(missing_declared):
+            issues.append(CheckIssue(
+                "error", "sidecar_source_missing",
+                f"Sidecar 声明来源不存在：{raw_source}", str(path),
+            ))
+        hashes = payload.get("source_sha256")
+        if isinstance(hashes, dict):
+            for raw_source, expected in hashes.items():
+                source_path = _resolve_reference(path.parent, str(raw_source))
+                if source_path is None:
+                    issues.append(CheckIssue(
+                        "error", "sidecar_source_missing",
+                        f"Sidecar 声明来源不存在：{raw_source}", str(path),
+                    ))
+                elif sha256_file(source_path) != expected:
+                    issues.append(CheckIssue(
+                        "error", "sidecar_source_stale",
+                        f"Sidecar 来源已变化：{raw_source}", str(path),
+                    ))
 
 
 class _MarkdownHTMLResourceParser(HTMLParser):
@@ -339,13 +366,20 @@ def check_markdown_sources(md_path: Path) -> CheckReport:
     for sidecar in sorted(sidecars):
         _validate_sidecar(sidecar, issues)
 
-    return _report(
+    report = _report(
         md_path, issues,
         headings=len(headings),
         internal_anchors=anchor_count,
         local_resources=local_count,
         sidecars=len(sidecars),
     )
+    from tools.report_builder.report_model import check_markdown_model
+
+    model_report = check_markdown_model(md_path)
+    report.issues.extend(model_report.issues)
+    report.stats.update(model_report.stats)
+    report.ok = report.ok and model_report.ok
+    return report
 
 
 class _BundledHTMLParser(HTMLParser):
@@ -359,6 +393,8 @@ class _BundledHTMLParser(HTMLParser):
         self._skip_depth = 0
         self._skip_tag = ""
         self._math_stack: list[str] = []
+        self.manifest_contents: list[str] = []
+        self.local_assets: list[tuple[str, int]] = []
 
     def _check_jinja(self, text: str) -> None:
         if self._skip_depth or self._math_stack:
@@ -375,6 +411,8 @@ class _BundledHTMLParser(HTMLParser):
         for name, value in attributes.items():
             if value and name.lower() != "data-latex":
                 self._check_jinja(value)
+        if tag == "meta" and attributes.get("name") == "dsh-report-manifest":
+            self.manifest_contents.append(attributes.get("content") or "")
         classes = (attributes.get("class") or "").split()
         if "math-inline" in classes or "math-block" in classes:
             self._math_stack.append(tag)
@@ -401,6 +439,8 @@ class _BundledHTMLParser(HTMLParser):
                     f"离线包包含外部{kind}：{url}",
                     None, self.getpos()[0],
                 ))
+            elif url and not url.startswith(("/", "#", "data:")):
+                self.local_assets.append((url, self.getpos()[0]))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
@@ -437,8 +477,10 @@ class _BundledHTMLParser(HTMLParser):
         self._check_jinja(data)
 
 
-def check_bundled_html(html_path: Path) -> CheckReport:
-    """检查单文件 HTML 的外部资产、图表 payload 与 Jinja 残留。"""
+def check_bundled_html(
+    html_path: Path, *, require_manifest: bool = False, check_local_assets: bool = False
+) -> CheckReport:
+    """ HTML 外部资产、图表 payload、Jinja 残留、来源新鲜度与 lite 本地资产。 """
     html_path = Path(html_path)
     try:
         source = html_path.read_text(encoding="utf-8")
@@ -455,4 +497,36 @@ def check_bundled_html(html_path: Path) -> CheckReport:
             "error", "payload_unclosed", "图表 payload 的 script 标签未闭合。",
             None, parser._payload_line,
         ))
-    return _report(html_path, parser.issues, chart_payloads=parser.payload_count)
+    if check_local_assets:
+        for raw_url, line in parser.local_assets:
+            relative = unquote(urlsplit(raw_url).path)
+            target = (html_path.parent / relative).resolve()
+            if not target.is_file():
+                parser.issues.append(CheckIssue(
+                    "error", "local_asset_missing", f"本地资产不存在：{raw_url}",
+                    str(html_path), line,
+                ))
+    if require_manifest and not parser.manifest_contents:
+        parser.issues.append(CheckIssue(
+            "error", "manifest_missing", "HTML 缺少来源清单；请重新构建以启用新鲜度检查。",
+            None, None,
+        ))
+    elif parser.manifest_contents:
+        from tools.report_builder.provenance import extract_manifest, verify_manifest
+
+        try:
+            manifest = extract_manifest(html_path)
+            if manifest is None:
+                raise ValueError("来源清单为空")
+            for code, message, path in verify_manifest(manifest):
+                parser.issues.append(CheckIssue("error", code, message, path))
+        except (OSError, UnicodeError, ValueError, KeyError, TypeError) as exc:
+            parser.issues.append(CheckIssue(
+                "error", "manifest_invalid", f"来源清单无法解析：{exc}", None, None,
+            ))
+    return _report(
+        html_path, parser.issues,
+        chart_payloads=parser.payload_count,
+        manifests=len(parser.manifest_contents),
+        local_assets=len(parser.local_assets),
+    )

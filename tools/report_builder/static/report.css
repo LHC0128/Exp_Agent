@@ -1,4 +1,4 @@
-/* 单栏杂志式阅读布局、宽幅图表突破、现代科研表格与打印样式。 */
+/* 单栏杂志式阅读布局、图表与正文同宽、现代科研表格与打印样式。 */
 .reading-progress {
   position: fixed;
   top: 0;
@@ -39,7 +39,7 @@
   letter-spacing: 0.01em;
 }
 
-/* Distill.pub / Anthropic Research 风格的 5 轨居中宽幅突破网格 */
+/* 5 轨居中网格；文字、表格和图表统一使用 prose 栏 */
 .report-content {
   display: grid;
   grid-template-columns:
@@ -61,7 +61,7 @@
 .report-content > .table-scroll,
 .report-content > table,
 .report-content > [data-block-kind="table"] {
-  grid-column: wide;
+  grid-column: prose;
 }
 
 .report-content > :first-child {
