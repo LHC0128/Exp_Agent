@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1718,
+ "total": 1708,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -816,10 +816,6 @@
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py": {
    "reportArgumentType": 2
-  },
-  "lab_workflows/experiment_params.py": {
-   "reportArgumentType": 9,
-   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiments/analysis_workflow.py": {
    "reportArgumentType": 1,

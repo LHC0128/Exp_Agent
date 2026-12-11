@@ -7,7 +7,7 @@ import fnmatch
 import types
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Union, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Mapping, Union, get_args, get_origin, get_type_hints
 
 import yaml
 
@@ -168,7 +168,7 @@ def schema_field_type(annotation: Any) -> str:
 
 def _run_directory_qualifies(
     directory: Path,
-    metadata: dict[str, Any],
+    metadata: Mapping[str, Any],
 ) -> bool:
     """按声明的资格条件判断一个运行目录能否进入下拉选项。"""
     required_file = metadata.get("options_require_relative_file")
@@ -207,6 +207,10 @@ class SettingBinding:
 
 class ExperimentParams:
     """所有新模式实验参数模型的共同协议。"""
+
+    if TYPE_CHECKING:
+        # 子类均为 @dataclass；声明后 fields()/asdict() 在基类方法里通过类型检查。
+        __dataclass_fields__: ClassVar[dict[str, Field[Any]]]
 
     schema_version: ClassVar[int] = 1
     # 外部参数名 → 该参数配置的物理用途键（params/mapping.yaml）；仅供 GUI 按器件展示，不参与运行。
@@ -248,7 +252,7 @@ class ExperimentParams:
         if hasattr(cls, "system_settle_legacy_defaults"):
             from .acquisition_policy import migrate_system_settle
             migrated = migrate_system_settle(
-                migrated, cls.system_settle_legacy_defaults,
+                migrated, getattr(cls, "system_settle_legacy_defaults"),
                 getattr(cls, "removed_temperature_keys", ()),
             )
         names = cls.external_names()
