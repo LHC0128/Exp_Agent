@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import builtins
+import hashlib
 import importlib
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -164,6 +166,22 @@ def test_save_interactive_plotly_schema_and_sidecar_mapping(tmp_path, suffix):
     assert "\n" not in result.read_text(encoding="utf-8")
 
 
+def test_save_interactive_plotly_records_existing_source_hashes(tmp_path):
+    source = tmp_path / "source.py"
+    source.write_text("# source\n", encoding="utf-8")
+    data = tmp_path / "data.csv"
+    data.write_text("x,y\n1,2\n", encoding="utf-8")
+    fig = _go().Figure(data=[_go().Scatter(x=[0, 1], y=[2, 3])])
+    path = interactive.save_interactive_plotly(
+        fig, tmp_path / "fig.png", source_script=str(source), data_sources=(str(data),)
+    )
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["source_sha256"] == {
+        str(source): hashlib.sha256(source.read_bytes()).hexdigest(),
+        str(data): hashlib.sha256(data.read_bytes()).hexdigest(),
+    }
+
+
 def test_save_interactive_plotly_warns_above_threshold(tmp_path):
     fig = _go().Figure(data=[_go().Scatter(x=np.arange(100), y=np.arange(100))])
     with pytest.warns(UserWarning, match="超过建议上限"):
@@ -179,6 +197,97 @@ def test_save_interactive_plotly_serializes_numpy_in_payload(tmp_path):
     path = interactive.save_interactive_plotly(FakeFigure(), tmp_path / "fake.png")
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["plotly"]["data"][0] == {"x": [1, 2], "v": 3}
+
+
+def test_write_chart_outputs_static_and_sidecar_from_one_spec(tmp_path):
+    source = tmp_path / "source.py"
+    source.write_text("# source\n", encoding="utf-8")
+    data = tmp_path / "data.csv"
+    data.write_text("x,y\n1,2\n2,3\n", encoding="utf-8")
+    output = tmp_path / "chart.png"
+    spec = interactive.ChartSpec(
+        output=output,
+        rows=1,
+        cols=2,
+        title="Two panel chart",
+        height=420,
+        source_script=str(source),
+        data_sources=(str(data),),
+        panels=(
+            interactive.PanelSpec(
+                title="Curve",
+                xaxis_title="X",
+                yaxis_title="Y",
+                series=(interactive.ChartSeries(
+                    name="measurement",
+                    x=[1, 2, 3],
+                    y=[2, 3, 5],
+                    error_y={"type": "data", "array": [0.1, 0.2, 0.3]},
+                    hovertemplate="X=%{x}<br>Y=%{y}<extra></extra>",
+                ),),
+                markers=(interactive.MarkerSpec("vline", 2.0, label="reference"),),
+            ),
+            interactive.PanelSpec(
+                title="Log curve",
+                xaxis_title="Frequency (Hz)",
+                yaxis_title="PSD",
+                x_log=True,
+                y_log=True,
+                series=(interactive.ChartSeries("psd", [1, 10, 100], [1, 0.1, 0.01]),),
+                markers=(interactive.MarkerSpec("vspan", 5.0, 20.0, label="band"),),
+            ),
+        ),
+    )
+    artifacts = interactive.write_chart(spec)
+    assert artifacts.static_path == output
+    assert artifacts.sidecar_path == output.with_suffix(".plotly.json")
+    assert artifacts.points == 6
+    assert output.stat().st_size > 1000
+    payload = json.loads(artifacts.sidecar_path.read_text(encoding="utf-8"))
+    assert len(payload["plotly"]["data"]) == 2
+    assert payload["source_sha256"][str(source)] == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert payload["source_sha256"][str(data)] == hashlib.sha256(data.read_bytes()).hexdigest()
+    assert payload["plotly"]["data"][0]["error_y"]["array"] == [0.1, 0.2, 0.3]
+
+
+def test_write_chart_rejects_invalid_log_data_without_output(tmp_path):
+    output = tmp_path / "invalid.png"
+    spec = interactive.ChartSpec(
+        output=output,
+        panels=(interactive.PanelSpec(
+            title="Invalid",
+            xaxis_title="X",
+            yaxis_title="Y",
+            x_log=True,
+            series=(interactive.ChartSeries("bad", [-1, 1], [1, 2]),),
+        ),),
+    )
+    with pytest.raises(ValueError, match="对数 X 轴"):
+        interactive.write_chart(spec)
+    assert not output.exists()
+    assert not output.with_suffix(".plotly.json").exists()
+
+
+def test_compact_plotly_layout_reduces_annotation_and_axis_fonts():
+    panels = tuple(
+        interactive.PanelSpec(
+            title=f"panel {index}",
+            xaxis_title="X",
+            yaxis_title="Y",
+            series=(interactive.ChartSeries("series", [0, 1], [1, 2]),),
+        )
+        for index in range(20)
+    )
+    fig = interactive._build_plotly(interactive.ChartSpec(
+        output=Path("unused.png"), rows=5, cols=4, panels=panels, height=1400
+    ))
+    xaxes = list(fig.select_xaxes())
+    yaxes = list(fig.select_yaxes())
+    assert xaxes[1].domain[0] - xaxes[0].domain[1] >= 0.05
+    assert abs(yaxes[0].domain[0] - yaxes[4].domain[1]) >= 0.03
+    assert all(annotation.font.size == 10 for annotation in fig.layout.annotations)
+    assert all(axis.title.font.size == 9 for axis in xaxes)
+    assert all(axis.tickfont.size == 8 for axis in yaxes)
 
 
 def test_scientific_layout_applies_requested_styles():

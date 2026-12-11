@@ -6,8 +6,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import tempfile
 import warnings
+from dataclasses import dataclass
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -37,6 +41,290 @@ WONG_PALETTE: tuple[str, ...] = (
     COLOR_BROWN,
 )
 
+
+@dataclass(frozen=True)
+class ChartSeries:
+    """一条曲线；误差棒沿用 Plotly 的 data 字典协议。"""
+
+    name: str
+    x: Any
+    y: Any
+    color: str | None = None
+    mode: str = "lines+markers"
+    line_dash: str = "solid"
+    error_x: dict[str, Any] | None = None
+    error_y: dict[str, Any] | None = None
+    customdata: Any = None
+    hovertemplate: str | None = None
+
+
+@dataclass(frozen=True)
+class MarkerSpec:
+    """面板中的垂直参考线或近最优区间。"""
+
+    kind: str
+    value: float
+    high: float | None = None
+    color: str = "#777777"
+    dash: str = "dash"
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class PanelSpec:
+    """一个绘图面板；静态图与交互图共享同一份数据与轴定义。"""
+
+    title: str
+    xaxis_title: str
+    yaxis_title: str
+    series: tuple[ChartSeries, ...]
+    x_log: bool = False
+    y_log: bool = False
+    markers: tuple[MarkerSpec, ...] = ()
+    showlegend: bool = True
+
+
+@dataclass(frozen=True)
+class ChartSpec:
+    """静态图与 Plotly Sidecar 的单一构建描述。"""
+
+    output: Path
+    panels: tuple[PanelSpec, ...]
+    rows: int = 1
+    cols: int = 1
+    title: str = ""
+    height: int = 520
+    source_script: str = ""
+    data_sources: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChartArtifacts:
+    static_path: Path
+    sidecar_path: Path
+    points: int
+
+
+def _validate_chart_spec(spec: ChartSpec) -> None:
+    if spec.rows < 1 or spec.cols < 1 or len(spec.panels) != spec.rows * spec.cols:
+        raise ValueError("panels 数量必须等于 rows × cols")
+    if spec.output.suffix.lower() not in {".png", ".pdf", ".svg"}:
+        raise ValueError("静态图输出必须是 .png、.pdf 或 .svg")
+    if spec.height < 200:
+        raise ValueError("height 不能小于 200")
+    for panel in spec.panels:
+        if not panel.series:
+            raise ValueError(f"面板缺少曲线：{panel.title}")
+        for series in panel.series:
+            x_array, y_array = _paired_arrays(series.x, series.y, series.name)
+            if not np.all(np.isfinite(x_array)) or not np.all(np.isfinite(y_array)):
+                raise ValueError(f"曲线包含非有限值：{series.name}")
+            if panel.x_log and np.any(x_array <= 0):
+                raise ValueError(f"对数 X 轴要求正数：{series.name}")
+            if panel.y_log and np.any(y_array <= 0):
+                raise ValueError(f"对数 Y 轴要求正数：{series.name}")
+            for error_key, values in (("error_x", x_array), ("error_y", y_array)):
+                error = getattr(series, error_key)
+                if not error:
+                    continue
+                if error.get("type", "data") != "data":
+                    raise ValueError(f"{error_key} 只支持 type=data")
+                for key in ("array", "arrayminus"):
+                    if key in error:
+                        error_array = np.asarray(error[key], dtype=float)
+                        if error_array.shape != values.shape or not np.all(np.isfinite(error_array)):
+                            raise ValueError(f"{series.name} 的 {error_key}.{key} 必须与数据等长且有限")
+        for marker in panel.markers:
+            if marker.kind not in {"vline", "vspan"}:
+                raise ValueError(f"不支持的标记类型：{marker.kind}")
+            if marker.kind == "vspan" and (marker.high is None or marker.high < marker.value):
+                raise ValueError("vspan 的 high 必须不小于 value")
+
+
+def _plotly_trace(series: ChartSeries, index: int) -> Any:
+    go = _require_plotly()
+    options: dict[str, Any] = {
+        "name": series.name,
+        "mode": series.mode,
+        "marker": {"color": series.color or WONG_PALETTE[index % len(WONG_PALETTE)], "size": 6},
+        "line": {
+            "color": series.color or WONG_PALETTE[index % len(WONG_PALETTE)],
+            "width": 2,
+            "dash": series.line_dash,
+        },
+    }
+    if series.error_x:
+        options["error_x"] = dict(series.error_x)
+    if series.error_y:
+        options["error_y"] = dict(series.error_y)
+    if series.customdata is not None:
+        options["customdata"] = series.customdata
+    if series.hovertemplate:
+        options["hovertemplate"] = series.hovertemplate
+    return go.Scatter(x=series.x, y=series.y, **options)
+
+
+def _build_plotly(spec: ChartSpec) -> Any:
+    from plotly.subplots import make_subplots
+
+    compact = spec.rows * spec.cols > 6
+    fig = make_subplots(
+        rows=spec.rows,
+        cols=spec.cols,
+        subplot_titles=[panel.title for panel in spec.panels],
+        horizontal_spacing=0.08 if compact else 0.08,
+        vertical_spacing=0.06 if compact else 0.18 / max(1, spec.rows),
+    )
+    for index, panel in enumerate(spec.panels):
+        row, col = divmod(index, spec.cols)
+        for series_index, series in enumerate(panel.series):
+            fig.add_trace(_plotly_trace(series, series_index), row=row + 1, col=col + 1)
+        for marker in panel.markers:
+            if marker.kind == "vline":
+                fig.add_vline(
+                    x=marker.value, line_dash=marker.dash, line_color=marker.color,
+                    row=row + 1, col=col + 1,
+                )
+            else:
+                fig.add_vrect(
+                    x0=marker.value, x1=marker.high, fillcolor=marker.color, opacity=0.12,
+                    line_width=0, row=row + 1, col=col + 1,
+                )
+        axis_title_size = 9 if compact else 12
+        tick_size = 8 if compact else 10
+        fig.update_xaxes(
+            title_text=panel.xaxis_title, type="log" if panel.x_log else "linear",
+            showgrid=panel.x_log, row=row + 1, col=col + 1,
+            title_font={"size": axis_title_size}, tickfont={"size": tick_size},
+        )
+        fig.update_yaxes(
+            title_text=panel.yaxis_title, type="log" if panel.y_log else "linear",
+            row=row + 1, col=col + 1,
+            title_font={"size": axis_title_size}, tickfont={"size": tick_size},
+        )
+    fig.for_each_annotation(lambda annotation: annotation.update(font={"size": 10 if compact else 14}))
+    fig.update_layout(
+        height=spec.height,
+        template="plotly_white",
+        hovermode="closest",
+        showlegend=False,
+        title_text=spec.title or None,
+        title_font={"size": 14 if compact else 17},
+        margin={"l": 52 if compact else 64, "r": 20, "t": 30 if not spec.title else 56, "b": 52},
+    )
+    return fig
+
+
+def _matplotlib_error(error: dict[str, Any] | None) -> Any:
+    if not error:
+        return None
+    upper = error.get("array")
+    lower = error.get("arrayminus")
+    if upper is not None and lower is not None:
+        return np.vstack((lower, upper))
+    return upper if upper is not None else lower
+
+
+def _matplotlib_dash(dash: str) -> str:
+    return {"dash": "dashed", "dot": ":", "dashdot": "-.", "solid": "-"}.get(dash, dash)
+
+
+def _build_matplotlib(spec: ChartSpec) -> Any:
+    import matplotlib.pyplot as plt
+
+    compact = spec.rows * spec.cols > 6
+    fig, axes = plt.subplots(
+        spec.rows, spec.cols,
+        figsize=(5.6 * spec.cols, (3.2 if compact else 3.8) * spec.rows),
+        constrained_layout=True, squeeze=False,
+    )
+    for index, panel in enumerate(spec.panels):
+        row, col = divmod(index, spec.cols)
+        ax = axes[row][col]
+        for series_index, series in enumerate(panel.series):
+            color = series.color or WONG_PALETTE[series_index % len(WONG_PALETTE)]
+            marker = "o" if "markers" in series.mode else None
+            linestyle = _matplotlib_dash(series.line_dash) if "lines" in series.mode else "None"
+            ax.errorbar(
+                series.x, series.y,
+                xerr=_matplotlib_error(series.error_x),
+                yerr=_matplotlib_error(series.error_y),
+                fmt=marker if marker else "none",
+                linestyle=linestyle,
+                color=color,
+                capsize=4,
+                label=series.name or None,
+            )
+        for marker_spec in panel.markers:
+            if marker_spec.kind == "vline":
+                ax.axvline(
+                    marker_spec.value, color=marker_spec.color,
+                    ls=_matplotlib_dash(marker_spec.dash), label=marker_spec.label or None,
+                )
+            else:
+                ax.axvspan(
+                    marker_spec.value, marker_spec.high,
+                    color=marker_spec.color, alpha=0.12,
+                    label=marker_spec.label or None,
+                )
+        if panel.x_log:
+            ax.set_xscale("log")
+        if panel.y_log:
+            ax.set_yscale("log")
+        ax.set(title=panel.title, xlabel=panel.xaxis_title, ylabel=panel.yaxis_title)
+        ax.title.set_fontsize(10 if compact else 12)
+        ax.xaxis.label.set_fontsize(9 if compact else 11)
+        ax.yaxis.label.set_fontsize(9 if compact else 11)
+        ax.tick_params(labelsize=8 if compact else 10)
+        ax.grid(alpha=0.25, which="both" if panel.x_log or panel.y_log else "major")
+        if panel.showlegend and ax.get_legend_handles_labels()[0]:
+            ax.legend(fontsize=8)
+    return fig
+
+
+def write_chart(spec: ChartSpec) -> ChartArtifacts:
+    """按 ChartSpec 原子输出静态图与同源 Plotly Sidecar。"""
+    _validate_chart_spec(spec)
+    output = Path(spec.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sidecar = output.with_suffix(".plotly.json")
+    static_handle, static_name = tempfile.mkstemp(
+        prefix=f".{output.stem}-", suffix=output.suffix, dir=output.parent
+    )
+    os.close(static_handle)
+    sidecar_handle, sidecar_name = tempfile.mkstemp(
+        prefix=f".{output.stem}-", suffix=".plotly.json", dir=output.parent
+    )
+    os.close(sidecar_handle)
+    static_temp = Path(static_name)
+    sidecar_temp = Path(sidecar_name)
+    fig = None
+    try:
+        plotly_fig = _build_plotly(spec)
+        fig = _build_matplotlib(spec)
+        fig.savefig(static_temp, dpi=180)
+        save_interactive_plotly(
+            plotly_fig,
+            sidecar_temp,
+            title=spec.title,
+            source_script=spec.source_script,
+            data_sources=spec.data_sources,
+        )
+        os.replace(static_temp, output)
+        os.replace(sidecar_temp, sidecar)
+    finally:
+        if fig is not None:
+            import matplotlib.pyplot as plt
+
+            plt.close(fig)
+        for path in (static_temp, sidecar_temp):
+            if path.exists():
+                path.unlink()
+    return ChartArtifacts(
+        static_path=output,
+        sidecar_path=sidecar,
+        points=sum(len(series.x) for panel in spec.panels for series in panel.series),
+    )
 
 
 def _require_plotly() -> Any:
@@ -477,6 +765,19 @@ def _json_default(value: Any) -> Any:
     raise TypeError(f"无法将 {type(value).__name__} 序列化为 JSON")
 
 
+def _source_sha256_map(references: Sequence[str]) -> dict[str, str]:
+    """为存在的来源文件记录 SHA-256；相对路径按仓库根或当前目录解析。"""
+    repo_root = Path(__file__).resolve().parents[2]
+    result: dict[str, str] = {}
+    for reference in references:
+        path = Path(reference)
+        candidates = [path] if path.is_absolute() else [repo_root / path, Path.cwd() / path]
+        resolved = next((candidate for candidate in candidates if candidate.is_file()), None)
+        if resolved is not None:
+            result[reference] = hashlib.sha256(resolved.read_bytes()).hexdigest()
+    return result
+
+
 def save_interactive_plotly(
     fig: Any,
     target_path: str | Path,
@@ -505,6 +806,7 @@ def save_interactive_plotly(
         "displayModeBar": "hover",
         "modeBarButtonsToRemove": ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines"],
     }
+    references = ([source_script] if source_script else []) + list(data_sources)
     payload = {
         "schema_version": SCHEMA_VERSION,
         "engine": "plotly",
@@ -514,6 +816,9 @@ def save_interactive_plotly(
         "data_sources": list(data_sources),
         "plotly": plotly_payload,
     }
+    source_hashes = _source_sha256_map(references)
+    if source_hashes:
+        payload["source_sha256"] = source_hashes
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=_json_default)
     encoded = text.encode("utf-8")
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -531,6 +836,11 @@ def save_interactive_plotly(
 __all__ = [
     "SCHEMA_VERSION",
     "WONG_PALETTE",
+    "ChartArtifacts",
+    "ChartSeries",
+    "ChartSpec",
+    "MarkerSpec",
+    "PanelSpec",
     "add_shaded_band",
     "add_view_buttons",
     "apply_scientific_layout",
@@ -540,4 +850,5 @@ __all__ = [
     "downsample_lttb",
     "downsample_log_spectrum",
     "save_interactive_plotly",
+    "write_chart",
 ]
