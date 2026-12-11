@@ -23,15 +23,16 @@ def configure(ctx):
     sg.apply_wave("PULSe", channel=gate, freq=p.modulation_frequency_hz,
         amp=p.pump_rf_gate_high_v - p.pump_rf_gate_low_v, offset=(p.pump_rf_gate_high_v + p.pump_rf_gate_low_v) / 2)
     sg.set_pulse_dcycle(100 * p.duty_cycle_list[0], channel=gate)
-    sg.set_high_level(p.pump_rf_gate_high_v, channel=gate)
-    sg.set_low_level(p.pump_rf_gate_low_v, channel=gate)
+    # DG4000 专有命令：preflight 已限定 Time_sequence 为 DG4000（GATE_DG4000_METHODS）。
+    sg.set_high_level(p.pump_rf_gate_high_v, channel=gate)  # pyright: ignore[reportAttributeAccessIssue]
+    sg.set_low_level(p.pump_rf_gate_low_v, channel=gate)  # pyright: ignore[reportAttributeAccessIssue]
     sg.set_burst_mode("TRIGgered", channel=gate)
     sg.set_burst_ncycles(p.burst_cycles, channel=gate)
     sg.set_burst_period(p.burst_burst_period_s, channel=gate)
     sg.set_burst_trigger_source("INTernal", channel=gate)
     sg.set_burst_state(True, channel=gate)
     sg.set_sync_state(True, channel=gate)
-    sg.set_sync_polarity("POSitive", channel=gate)
+    sg.set_sync_polarity("POSitive", channel=gate)  # pyright: ignore[reportAttributeAccessIssue]
     sg.set_output(True, channel=gate)
     ctx.outputs["Pump"] = "连续载波 + 内触发有限 Burst；SYNC 正极性"
 

@@ -10,7 +10,7 @@ from aigtek_1200b import Aigtek1200BInstrument
 from oscilloscope import create_oscilloscope, create_scope_acquisition
 
 from ...common import validate_safety_limit
-from ...devices import create_signal_generator
+from ...devices import create_signal_generator, require_signal_generator_model
 from ...experiment_runtime import check_cancelled
 from ...experiments import coil_drive_preparation as shared
 from ...steps.coil_drive_chain import (
@@ -60,10 +60,15 @@ def set_dc(ctx, volts):
     return _chain_set_dc(ctx, volts, SOURCE_KEY)
 
 
+# Z 信号源用到的 DG4000 专有命令（脉冲边沿回读，用于判断脉宽钳位）。
+SOURCE_DG4000_METHODS = ("get_pulse_leading", "get_pulse_trailing")
+
+
 def preflight(params, root):
     mapping, limits = shared.preflight_common(
         params, root, required_keys=REQUIRED_MAPPING_KEYS, source_key=SOURCE_KEY,
         amplifier_key=AMPLIFIER_KEY, scope_key=SCOPE_KEY)
+    require_signal_generator_model(mapping, (SOURCE_KEY,), "DG4000", methods=SOURCE_DG4000_METHODS)
     levels = plan(params)
     for value in (levels["sine_drive_peak_v"], -levels["sine_drive_peak_v"], levels["pulse_drive_v"],
                   levels["gain_check_drive_v"]):

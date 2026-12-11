@@ -43,6 +43,8 @@ learned_notes:
 | `coil_drive_amplifier` | Aigtek 1200B | 线圈驱动功放；面板设增益与 1 MΩ 输入阻抗，本实验不修改 |
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），`SCOPE_SYNC_CHANNEL` 接同步输出并作上升沿触发 |
 
+`Z_magnetic_field` 必须映射到 DG4000：A05 的脉宽钳位判断回读脉冲边沿（`get_pulse_leading`、`get_pulse_trailing`），这是 DG4000 专有命令，映射到其他型号时预检拒绝。
+
 1200B 输出须 DC 耦合且返回端对地：示波器地夹接返回地。
 
 ## 参数

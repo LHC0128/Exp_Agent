@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
@@ -17,6 +18,9 @@ from .preparation import (VERTICAL_HALF_DIVISIONS, SafetyAbort, capture_config, 
                           pulse_window_s, scale_for, set_amp_output, set_dc, sleep)
 from .run_format import SOURCE_KEY
 from ...experiments.coil_drive_preparation import coil_devices
+
+if TYPE_CHECKING:
+    from signal_generator import DG4000Instrument
 
 # DG4000 同步为 0→3.5 V TTL，真机（DG4162 固件 00.01.14）只在「输出 OFF→ON 边沿、且边沿时
 # 同步已使能」的情况下让同步发生器起振：输出已开启时写同步使能只更新状态位，CH3 无输出；
@@ -177,7 +181,8 @@ def measure_transfer(ctx):
 
 
 def measure_steps(ctx):
-    p, sg = ctx.params, coil_devices(ctx)["sg"]
+    # 脉冲边沿回读是 DG4000 专有命令：preflight 已限定 Z 信号源为 DG4000（SOURCE_DG4000_METHODS）。
+    p, sg = ctx.params, cast("DG4000Instrument", coil_devices(ctx)["sg"])
     drive = plan(p)["pulse_drive_v"]
     validate_safety_limit(SOURCE_KEY, drive, load_safety_limits(ctx.root))
     ctx.current_scale = scale_for(p.pulse_current_ma * 1e-3 * p.sense_resistor_ohm)

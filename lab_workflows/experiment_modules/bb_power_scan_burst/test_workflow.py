@@ -42,6 +42,20 @@ def copy_config(root):
     (root/"params").mkdir(parents=True, exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT/"params"/name, root/"params"/name)
+    use_dg4000_gate(root)
+
+
+def use_dg4000_gate(root):
+    """把门控 Time_sequence 所在信号源按换装 DG4000 后的配置写入副本。
+
+    王湾装置 Pump 门控现由 DG900 驱动，本实验门控用到 DG4000 专有命令，DG900 门控在预检拒绝
+    （见 test_dg900_gate_is_rejected_before_connection）；其余用例按换装后运行。
+    """
+    mapping = yaml.safe_load((root / "params" / "mapping.yaml").read_text(encoding="utf-8"))["mapping"]
+    path = root / "params" / "devices.yaml"
+    library = yaml.safe_load(path.read_text(encoding="utf-8"))
+    library["devices"][mapping["Time_sequence"]["device_id"]]["model"] = "DG4000"
+    path.write_text(yaml.safe_dump(library, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
 def small_params():
@@ -337,7 +351,8 @@ def test_optional_tec_connection_failure_skips_without_waiting(rig):
 def test_parameters_defaults_migration_and_yaml(tmp_path):
     from .definition import ADAPTER
     p=BBPowerScanBurstParams.from_yaml(ROOT/"params/experiments/bb-power-scan-burst.yaml")
-    preparation.preflight(p,ROOT)
+    copy_config(tmp_path)
+    preparation.preflight(p,tmp_path)
     p.save_yaml(tmp_path/"saved.yaml")
     assert BBPowerScanBurstParams.from_yaml(tmp_path/"saved.yaml").to_external() == p.to_external()
     assert BBPowerScanBurstParams.from_external({"TEMP_SWITCH_OFF_DELAY_S":.8}).system_settle_s == .8
@@ -349,6 +364,19 @@ def test_parameters_defaults_migration_and_yaml(tmp_path):
         replace(p,pump_power=[99]).save_yaml(ADAPTER.defaults_path)
         assert ADAPTER.preflight({})
     finally: ADAPTER.defaults_path=original
+
+
+def test_dg900_gate_is_rejected_before_connection(tmp_path):
+    (tmp_path / "params").mkdir()
+    for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
+        shutil.copyfile(ROOT / "params" / name, tmp_path / "params" / name)
+    mapping = load_mapping(tmp_path)
+    library = yaml.safe_load((tmp_path / "params" / "devices.yaml").read_text(encoding="utf-8"))
+    library["devices"][mapping["Time_sequence"]["device_id"]]["model"] = "DG900"
+    (tmp_path / "params" / "devices.yaml").write_text(yaml.safe_dump(library, allow_unicode=True, sort_keys=False),
+                                                      encoding="utf-8")
+    with pytest.raises(ValueError, match=r"Time_sequence 映射到 DG900.*set_high_level、set_low_level、set_sync_polarity"):
+        preparation.preflight(BBPowerScanBurstParams.from_yaml(ROOT / "params/experiments/bb-power-scan-burst.yaml"), tmp_path)
 
 
 @pytest.mark.parametrize("values",[{"PUMP_POWER":[]},{"PUMP_POWER":[25]},{"PUMP_POWER":[float("nan")]},

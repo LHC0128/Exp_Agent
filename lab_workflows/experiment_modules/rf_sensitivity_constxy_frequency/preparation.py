@@ -5,7 +5,7 @@ from gs200 import GS200Instrument
 from tec_controller import TECInstrument
 from lockin_amplifier import SignalInputConfig, OscillatorConfig, DemodulatorConfig, demod
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
-from ...devices import create_lockin
+from ...devices import create_lockin, require_signal_generator_model
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...lockin_control import apply_settings
@@ -46,11 +46,17 @@ def checked(ctx, key, *values):
         validate_safety_limit(key, value, limits)
 
 
+# X/Y 载波通道用到的 DG4000 专有命令（AM 外部调制源）。
+CARRIER_DG4000_METHODS = ("set_mod_am_source",)
+
+
 def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     validate_mapping_usage(run_format.REQUIRED_MAPPING_KEYS, root)
     mapping = load_mapping(root)
+    require_signal_generator_model(mapping, ("X_magnetic_field", "Y_magnetic_field"), "DG4000",
+                                   methods=CARRIER_DG4000_METHODS)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     limits = load_safety_limits(root)
     spans = {

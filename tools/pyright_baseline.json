@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 2012,
+ "total": 2002,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -92,9 +92,6 @@
   "lab_workflows/experiment_modules/bb_duty_scan_burst/definition.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/bb_duty_scan_burst/excitation.py": {
-   "reportAttributeAccessIssue": 3
-  },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
    "reportPossiblyUnboundVariable": 1
   },
@@ -121,9 +118,6 @@
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/definition.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/bb_power_scan_burst/excitation.py": {
-   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/models.py": {
    "reportAttributeAccessIssue": 5
@@ -200,7 +194,6 @@
    "reportOptionalMemberAccess": 1
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
-   "reportAttributeAccessIssue": 3,
    "reportGeneralTypeIssues": 3
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/analysis_steps.py": {
@@ -777,8 +770,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/excitation.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 1
+   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/models.py": {
    "reportAttributeAccessIssue": 3

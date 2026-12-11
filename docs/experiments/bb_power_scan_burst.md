@@ -48,6 +48,7 @@ learned_notes:
 - `main_magnetic_field`：GS200 电流源主场，参数 `Z_FIELD_SETPOINT` 使用 mA，设备写入时换算为 A。
 - `Pump_laser_power`：DC 电压扫描强度；`Probe_laser_power`：固定 Probe DC 电压。
 - `Pump_modulation`：AOM 连续正弦载波；`Time_sequence`：RF 开关固定 TTL 脉冲门控，`TRIGgered + INTernal`、有限 `BURST_CYCLES`。SYNC 正极性接 SDS 触发通道。
+- `Time_sequence` 必须映射到 DG4000：门控用到高/低电平与 SYNC 极性命令（`set_high_level`、`set_low_level`、`set_sync_polarity`），DG900 驱动不具备。映射到其他型号时预检拒绝，不连接、不写输出。王湾装置 Pump 门控现由 DG900 驱动，换装 DG4000 并在设备映射中改接后即可运行。
 - `SDS_PD_CHANNEL` 读取 PD 波形；`SDS_TRIG_CHANNEL` 仅作触发，不读取同步波形。两者不能相同。PD 使用高阻、DC 耦合。
 - `Temp_Switch`：关闭为 0 V DC + Output ON，恢复为 5 V DC + Output ON，不能以输出 OFF 代替。
 - TEC 串口连接失败告警跳过；可连接时只下发 `TEC_TEMPERATURE`，不启停、不判稳；实际温度未知记录为 `null`。

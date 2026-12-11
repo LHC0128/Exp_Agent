@@ -44,6 +44,7 @@ Bell-Bloom 建立和暗弛豫，计算有效泵浦率
 
 1. `Pump_modulation` 连续正弦载波 → RF 开关/AOM；`Time_sequence` 固定 TTL 0/5 V 脉冲 → RF 开关控制端。
 2. `Time_sequence` 使用内部触发的有限周期 Burst，正极性 SYNC → `SDS_TRIG_CHANNEL`，上升沿定义 `t=0`。
+   `Time_sequence` 必须映射到 DG4000：门控用到高/低电平与 SYNC 极性命令（`set_high_level`、`set_low_level`、`set_sync_polarity`），DG900 驱动不具备；映射到其他型号时预检拒绝，不连接、不写输出。王湾装置 Pump 门控现由 DG900 驱动，换装 DG4000 并在设备映射中改接后即可运行。
 3. PD → 独立的 `SDS_PD_CHANNEL`；只读取 PD，SYNC 通道只触发、不保存其波形。
    Burst 结束由配置的 `BURST_CYCLES / MODULATION_FREQUENCY_HZ` 确定，不冒充实测边沿。
 4. `Pump_laser_power` 与 `Probe_laser_power` 是 DC 控制电压；主场由 GS200 电流模式提供。

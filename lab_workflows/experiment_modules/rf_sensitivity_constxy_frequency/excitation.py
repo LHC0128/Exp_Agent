@@ -52,7 +52,8 @@ def xy_field(ctx):
         preparation.checked(ctx, carrier, -amplitude/2, amplitude/2)
         sg.set_burst_state(False, channel=ch[carrier]); sg.set_mod_state(False, channel=ch[carrier])
         sg.setup_sine(freq=p.xy_carrier_freq, amplitude=amplitude, offset=0, phase=phase, channel=ch[carrier])
-        sg.set_mod_type("AM", channel=ch[carrier]); sg.set_mod_am_source("EXT", channel=ch[carrier])
+        # set_mod_am_source 为 DG4000 专有：preflight 已限定 X/Y 载波为 DG4000（CARRIER_DG4000_METHODS）。
+        sg.set_mod_type("AM", channel=ch[carrier]); sg.set_mod_am_source("EXT", channel=ch[carrier])  # pyright: ignore[reportAttributeAccessIssue]
         sg.set_mod_am_depth(depth, channel=ch[carrier]); sg.set_mod_state(True, channel=ch[carrier])
         preparation.checked(ctx, envelope, p.xy_dc_voltage)
         sg.set_burst_state(False, channel=ch[envelope]); sg.set_mod_state(False, channel=ch[envelope])

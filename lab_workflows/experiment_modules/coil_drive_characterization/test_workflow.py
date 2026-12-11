@@ -382,6 +382,24 @@ def test_preflight_rejects_unsafe_or_inconsistent_plans(tmp_path, changes, messa
         preparation.preflight(small_params(**changes), tmp_path)
 
 
+def set_signal_generator_model(root, key, model):
+    """把副本中 ``key`` 所在信号源的型号改为 ``model``。"""
+    mapping = yaml.safe_load((root / "params" / "mapping.yaml").read_text(encoding="utf-8"))["mapping"]
+    path = root / "params" / "devices.yaml"
+    library = yaml.safe_load(path.read_text(encoding="utf-8"))
+    library["devices"][mapping[key]["device_id"]]["model"] = model
+    path.write_text(yaml.safe_dump(library, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_preflight_rejects_dg900_source_before_connection(tmp_path):
+    """脉宽钳位判断依赖 DG4000 专有的脉冲边沿回读，DG900 作 Z 信号源在预检拒绝。"""
+    copy_config(tmp_path)
+    preparation.preflight(small_params(), tmp_path)
+    set_signal_generator_model(tmp_path, "Z_magnetic_field", "DG900")
+    with pytest.raises(ValueError, match=r"Z_magnetic_field 映射到 DG900.*get_pulse_leading、get_pulse_trailing"):
+        preparation.preflight(small_params(), tmp_path)
+
+
 def test_stepwise_rerun_copies_zero_frames_to_new_directory(tmp_path, rig):
     ctx = workflow.Workflow(small_params(), project_root=tmp_path)
     ctx.execute(["A01", "A02", "A03", "A04"])

@@ -4,7 +4,7 @@ from gs200 import GS200Instrument
 from tec_controller import TECInstrument
 from sds_acquisition import SDSInstrument, SDSAcquisition
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
-from ...devices import create_lockin
+from ...devices import create_lockin, require_signal_generator_model
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (connect_signal_generator_routes, synchronize_connected_clocks, initialize_lockin_inputs,
@@ -38,6 +38,8 @@ def burst_devices(ctx) -> BurstDevices:
 
 
 SAFE_SIGNALS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field", "X_magnetic_field_AM", "Y_magnetic_field_AM")
+# 门控通道用到的 DG4000 专有命令；王湾装置 Pump 门控现由 DG900 驱动，换 DG4000 前预检拒绝。
+GATE_DG4000_METHODS = ("set_high_level", "set_low_level", "set_sync_polarity")
 SIGNALS = ("Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch")
 
 
@@ -62,6 +64,7 @@ def preflight(params, root):
     mapping = load_mapping(root)
     required = (*run_format.REQUIRED_MAPPING_KEYS, *safe_signals(mapping), *(("lockin_demod0",) if params.use_hf2_monitor else ()))
     validate_mapping_usage(required, root)
+    require_signal_generator_model(mapping, ("Time_sequence",), "DG4000", methods=GATE_DG4000_METHODS)
     if params.use_hf2_monitor:
         require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     limits = load_safety_limits(root)

@@ -70,6 +70,23 @@ def signal_generator_model(config: Mapping[str, Any]) -> str:
     return model
 
 
+def require_signal_generator_model(mapping: Mapping[str, Mapping[str, Any]], keys: tuple[str, ...], model: str,
+                                   *, methods: tuple[str, ...]) -> None:
+    """预检：``keys`` 映射的信号源须为 ``model``，否则拒绝并说明原因。
+
+    ``methods`` 是实验在这些通道上调用、只有 ``model`` 驱动具备的方法，写进拒绝信息；
+    映射换到其他型号时在连接前拒绝，不在输出已开启后因缺方法中途失败。
+    """
+    driver = SIGNAL_GENERATOR_DRIVERS[model]
+    if absent := [name for name in methods if not callable(getattr(driver, name, None))]:
+        raise ValueError(f"{model} 驱动没有方法：{'、'.join(absent)}")
+    for key in keys:
+        actual = signal_generator_model(mapping[key])
+        if actual != model:
+            raise ValueError(f"{key} 映射到 {actual}；本实验在该通道调用 {model} 专有命令"
+                             f"（{'、'.join(methods)}），请换用 {model} 并在设备映射中改接后再运行")
+
+
 def _resolve_signal_generator_config(config: Any) -> Mapping[str, Any]:
     if not isinstance(config, str):
         return config

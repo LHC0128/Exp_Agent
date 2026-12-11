@@ -292,6 +292,24 @@ def test_atomic_replace_failure_preserves_old_and_rescues(rig, monkeypatch):
         assert len(record["y_V"]) == 256
 
 
+def set_signal_generator_model(root, key, model):
+    """把副本中 ``key`` 所在信号源的型号改为 ``model``。"""
+    mapping = yaml.safe_load((root / "params" / "mapping.yaml").read_text(encoding="utf-8"))["mapping"]
+    path = root / "params" / "devices.yaml"
+    library = yaml.safe_load(path.read_text(encoding="utf-8"))
+    library["devices"][mapping[key]["device_id"]]["model"] = model
+    path.write_text(yaml.safe_dump(library, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_preflight_rejects_dg900_carrier_before_connection(tmp_path):
+    """X/Y 载波 AM 外部调制源是 DG4000 专有命令，DG900 作载波在预检拒绝。"""
+    copy_config(tmp_path)
+    preparation.preflight(small_params(), tmp_path)
+    set_signal_generator_model(tmp_path, "X_magnetic_field", "DG900")
+    with pytest.raises(ValueError, match=r"X_magnetic_field 映射到 DG900.*set_mod_am_source"):
+        preparation.preflight(small_params(), tmp_path)
+
+
 def test_dependencies_impacts_and_no_connection_preflight(rig):
     ctx = workflow.Workflow(rig.params, project_root=rig.root)
     with pytest.raises(ValueError, match="缺少前置"):

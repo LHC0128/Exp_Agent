@@ -6,7 +6,7 @@ from gs200 import GS200Instrument
 from tec_controller import TECInstrument
 from sds_acquisition import SDSInstrument, SDSAcquisition, AcquisitionConfig, ChannelConfig, TriggerConfig
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
-from ...devices import create_lockin
+from ...devices import create_lockin, require_signal_generator_model
 from ...instrument_config import validate_mapping_usage
 from ...experiment_runtime import check_cancelled
 from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs, synchronize_connected_clocks,
@@ -48,6 +48,10 @@ def sleep(seconds, *, cancellable=True):
         time.sleep(min(0.1, remaining))
 
 
+# 门控通道用到的 DG4000 专有命令；王湾装置 Pump 门控现由 DG900 驱动，换 DG4000 前预检拒绝。
+GATE_DG4000_METHODS = ("set_high_level", "set_low_level", "set_sync_polarity")
+
+
 def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
@@ -59,6 +63,7 @@ def preflight(params, root):
     for key in keys:
         if key not in mapping:
             raise ValueError(f"缺少设备映射：{key}")
+    require_signal_generator_model(mapping, ("Time_sequence",), "DG4000", methods=GATE_DG4000_METHODS)
     if mapping["main_magnetic_field"].get("instrument") != "gs200" or mapping["main_magnetic_field"].get("source_function", "").upper() not in ("CURR", "CURRENT"):
         raise ValueError("本实验主场必须使用 GS200 电流模式")
     limits = load_safety_limits(root)
