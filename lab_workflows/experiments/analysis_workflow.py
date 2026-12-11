@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 
 from ..common import WorkflowCancelled
+from ..experiment_runtime import runtime_run_dir
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
 
@@ -182,3 +184,15 @@ class OutputsAnalysisWorkflow:
                     exc.add_note(f"{self.failure_note}{save_error}")
             raise
         return deepcopy(self.summary)
+
+    @classmethod
+    def analyze(cls, run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):
+        return cls(run_dir, analysis_parameters).execute(
+            [stage.id for stage in cls.stages] if step_ids is None else step_ids, expected_revision)
+
+    @classmethod
+    def main(cls):
+        payload = json.loads(os.environ.get("LAB_TYPED_PARAMETERS", "{}"))
+        cls.analyze(runtime_run_dir(), step_ids=payload.get("step_ids"),
+                    analysis_parameters=payload.get("analysis_parameters"), expected_revision=payload.get("revision"))
+        return 0

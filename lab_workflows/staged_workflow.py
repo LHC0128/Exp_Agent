@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sys
+import sys as _sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -47,9 +47,17 @@ class StagedWorkflow:
     sealed_failure_write_back: ClassVar[bool] = True
     output_source: ClassVar[str] = "最近成功模块的写入结果；未经额外回读"
     finished_message: ClassVar[str] = "会话已结束"
+    finished_progress_message: ClassVar[str] = "采集会话结束"
+    closed_message: ClassVar[str] = "会话已结束，请新建会话"
+    busy_message: ClassVar[str] = "执行中不能应用参数"
+    applied_message: ClassVar[str] = "参数已应用；请显式重跑失效模块，不会自动设置输出"
+    incomplete_reason: ClassVar[str] = "本轮尚未完整采集"
+    replaced_reason: ClassVar[str] = "本轮被重跑替代，已有数据保留"
+    shutdown_error_prefix: ClassVar[str] = "安全收尾失败："
+    marks_failed_safety_shutdown: ClassVar[bool] = False
 
     def __init__(self, params, *, project_root=None, session_id=None):
-        self.root = Path(project_root).resolve() if project_root else find_project_root()
+        self.root = Path(project_root).resolve() if project_root else self._module_value("find_project_root")()
         self.params, self.mapping = self._preflight_state(params)
         self.config_revision = self._configuration_revision()
         self.session_id, self.revision = session_id or uuid4().hex, 0
@@ -58,7 +66,7 @@ class StagedWorkflow:
         self.devices: dict[str, Any] = {}
         self.directory = self.run_parameters = self.current_step = None
         self.closed = self.round_sealed = self._just_sealed = False
-        self.state = self.run_format.initial_metadata(self.params)
+        self.state = self.initial_state()
         self.outputs = {key: "未知" for key in self.output_keys}
 
     # ---- 子类实现 ----
@@ -75,8 +83,28 @@ class StagedWorkflow:
         raise NotImplementedError
 
     # ---- 可选钩子 ----
+    def initial_state(self) -> dict[str, Any]:
+        return self.run_format.initial_metadata(self.params)
+
+    def session_fields(self) -> dict[str, Any]:
+        """快照中插在 output_source 之后的会话字段。"""
+        return {}
+
     def extra_snapshot(self) -> dict[str, Any]:
         return {}
+
+    def failure_status(self, item: str, exc: BaseException) -> str:
+        return "cancelled" if isinstance(exc, self.cancelled_errors) else (
+            "quality_failed" if isinstance(exc, self.quality_errors) else "failed")
+
+    def completion_status(self, status: str) -> str:
+        return "cancelled" if status == "cancelled" else "failed"
+
+    def on_step_failed(self, item: str, exc: BaseException, status: str) -> None:
+        """节点失败后、写盘前补充实验特有状态。"""
+
+    def final_outputs(self, errors: list[str]) -> None:
+        """结束会话时更新输出摘要；与是否连接设备无关。"""
 
     def validate_update(self, params) -> None:
         """应用参数前的额外拒绝条件（如已连接设备时不可切换的开关）。"""
@@ -97,8 +125,12 @@ class StagedWorkflow:
         """结束时写入运行目录的 completion_status。"""
         if self.seal_after_run:
             if not self.round_sealed:
-                self.state.update(completion_status="cancelled" if isinstance(failure, self.cancelled_errors) else "failed",
-                                  failure_reason=str(failure) if failure else self.state.get("failure_reason", "本轮尚未完整采集"))
+                self.state.update(
+                    completion_status="cancelled" if isinstance(failure, self.cancelled_errors) else "failed",
+                    failure_reason=str(failure) if failure else self.state.get("failure_reason") or self.incomplete_reason)
+            if errors and self.marks_failed_safety_shutdown:
+                self.state["safety_shutdown"] = dict(self.state.get("safety_shutdown") or {},
+                                                     completed=False, errors=errors)
             return
         if failure is not None and self.state.get("completion_status") not in ("failed", "cancelled"):
             self.state.update(completion_status="cancelled" if isinstance(failure, self.cancelled_errors) else "failed",
@@ -109,6 +141,11 @@ class StagedWorkflow:
             self.state.update(completion_status="failed", failure_reason="会话结束时仍有模块未完成")
 
     # ---- 共用实现 ----
+    def _module_value(self, name):
+        """按调用时解析子类模块的全局名；子类未定义时回退本模块，保持既有注入点。"""
+        value = getattr(_sys.modules[type(self).__module__], name, None)
+        return globals()[name] if value is None else value
+
     def _configuration_revision(self):
         config = instrument_config_snapshot(self.root)
         return (config["device_library_revision"], config["physical_mapping_revision"],
@@ -121,7 +158,7 @@ class StagedWorkflow:
 
     def recheck(self):
         if self.closed:
-            raise ValueError("会话已结束，请新建会话")
+            raise ValueError(self.closed_message)
         if self._configuration_revision() != self.config_revision:
             raise ValueError("设备库、映射或安全限值已改变，请结束会话后重新连接")
         self.params, self.mapping = self._preflight_state(self.params)
@@ -131,7 +168,8 @@ class StagedWorkflow:
                     status="closed" if self.closed else "running" if self.current_step else "waiting",
                     parameters=self.params.to_external(), steps=deepcopy(self.states), current_step=self.current_step,
                     run_id=self.directory.root.name if self.directory else None, outputs=dict(self.outputs),
-                    output_source=self.output_source, safety_shutdown=self.state.get("safety_shutdown"),
+                    output_source=self.output_source, **self.session_fields(),
+                    safety_shutdown=self.state.get("safety_shutdown"),
                     clock_sources=self.state.get("clock_sources", {}), **self.extra_snapshot())
 
     def publish(self, message="等待选择下一模块"):
@@ -139,7 +177,7 @@ class StagedWorkflow:
         write_state(data_root(self.root) / ".gui_jobs" / self.session_id / "session.json", value)
         if self.directory and not self.round_sealed:
             write_state(self.directory.root / "acquisition_state.json", value)
-        report_runtime_progress(self.current_step or "waiting", message, data={"workflow_session": value})
+        self._module_value("report_runtime_progress")(self.current_step or "waiting", message, data={"workflow_session": value})
 
     def save(self):
         if self.directory and not self.round_sealed:
@@ -147,7 +185,7 @@ class StagedWorkflow:
 
     def update_parameters(self, values):
         if self.current_step:
-            raise ValueError("执行中不能应用参数")
+            raise ValueError(self.busy_message)
         self.recheck()
         old = self.params.to_external()
         if unknown := values.keys() - old.keys():
@@ -161,7 +199,7 @@ class StagedWorkflow:
                 rules.invalidate(self.stages, self.states, stage.id)
         self.params, self.mapping = params, mapping
         self.revision += 1
-        self.publish("参数已应用；请显式重跑失效模块，不会自动设置输出")
+        self.publish(self.applied_message)
 
     def _needs_new_directory(self, selected):
         if not [s for s in selected if s not in (*self.hardware_free, self.finish_id)]:
@@ -174,22 +212,22 @@ class StagedWorkflow:
     def _new_directory(self, selected=None):
         previous, old_state = self.directory, self.state
         if previous and not self.round_sealed and old_state.get("completion_status") == "running":
-            old_state.update(completion_status="failed", failure_reason="本轮被重跑替代，已有数据保留")
+            old_state.update(completion_status="failed", failure_reason=self.replaced_reason)
             self.save()
         self.directory = create_run_directory(self.run_format.DATA_TYPE, self.params.run_tag, self.params.to_external(),
                                               schema_version=self.params.schema_version, project_root=self.root)
         self.run_parameters, self.round_sealed = self.params.to_external(), False
-        self.state = self.run_format.initial_metadata(self.params)
+        self.state = self.initial_state()
         for key in self.inherited_state_keys:
             if key in old_state:
                 self.state[key] = old_state[key]
         self.on_new_directory(previous, old_state)
         self.save()
 
-    def seal_round(self, errors: list[str]) -> None:
+    def seal_round(self, errors: list[str], *, error_prefix: str | None = None) -> None:
         """封存型实验在运行节点收尾后调用：收尾失败抛出，成功则本轮目录不再写入。"""
         if errors:
-            raise RuntimeError("安全收尾失败：" + "；".join(errors))
+            raise RuntimeError((error_prefix or self.shutdown_error_prefix) + "；".join(errors))
         self.state.update(completion_status="completed", failure_reason=None)
         self.save()
         self.round_sealed = self._just_sealed = True
@@ -211,7 +249,7 @@ class StagedWorkflow:
             if item == self.finish_id:
                 self.finish()
                 break
-            check_cancelled()
+            self._module_value("check_cancelled")()
             if item != self.preflight_id:
                 self.rules.invalidate(self.stages, self.states, item)
             self.current_step = item
@@ -234,11 +272,10 @@ class StagedWorkflow:
                     break
             except BaseException as exc:
                 failure = exc
-                status = "cancelled" if isinstance(exc, self.cancelled_errors) else (
-                    "quality_failed" if isinstance(exc, self.quality_errors) else "failed")
+                status = self.failure_status(item, exc)
                 self.states[item] = dict(status=status, error=str(exc))
-                self.state.update(completion_status="cancelled" if status == "cancelled" else "failed",
-                                  failure_reason=str(exc))
+                self.on_step_failed(item, exc, status)
+                self.state.update(completion_status=self.completion_status(status), failure_reason=str(exc))
                 try:
                     self.save()
                 except Exception as save_error:
@@ -264,18 +301,20 @@ class StagedWorkflow:
         self.revision += 1
         self.states[self.finish_id] = dict(status="failed" if errors else "completed", error="；".join(errors))
         self.final_status(failure, errors)
+        self.final_outputs(errors)
         try:
             self.save()
             if errors and self.round_sealed and self.sealed_failure_write_back:
                 self.directory.update_config(completion_status="failed", failure_reason="；".join(errors),
                                              safety_shutdown=self.state.get("safety_shutdown"))
             self.publish(self.finished_message)
-            report_runtime_progress("finished", "采集会话结束", 100, estimated_remaining_seconds=None)
+            self._module_value("report_runtime_progress")(
+                "finished", self.finished_progress_message, 100, estimated_remaining_seconds=None)
         except Exception:
             if failure is None and not errors:
                 raise
         if errors and failure is None:
-            raise RuntimeError("安全收尾失败：" + "；".join(errors))
+            raise RuntimeError(self.shutdown_error_prefix + "；".join(errors))
 
     # ---- 入口 ----
     @classmethod

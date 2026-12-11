@@ -2,10 +2,7 @@
 
 阶段循环、指纹与归档复用共享骨架；本模块只保留本实验的阶段动作与产物清单。
 """
-from pathlib import Path
-import json
-import os
-from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
+from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...experiments.analysis_workflow import OutputsAnalysisWorkflow
 from . import analysis_steps as steps, analysis_plotting
 from .stages import ANALYSIS, ANALYSIS_KEYS, invalidate, invalidated_stages, validate_selection
@@ -44,16 +41,8 @@ class AnalysisWorkflow(OutputsAnalysisWorkflow):
         return result, names
 
 
-def analyze(run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):
-    ctx = AnalysisWorkflow(run_dir, analysis_parameters)
-    return ctx.execute([s.id for s in ANALYSIS] if step_ids is None else step_ids, expected_revision)
-
-
-def main():
-    payload = json.loads(os.environ.get("LAB_TYPED_PARAMETERS", "{}"))
-    analyze(runtime_run_dir(), step_ids=payload.get("step_ids"), analysis_parameters=payload.get("analysis_parameters"),
-        expected_revision=payload.get("revision"))
-    return 0
+analyze = AnalysisWorkflow.analyze
+main = AnalysisWorkflow.main
 
 
 if __name__ == "__main__":
