@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict
+from typing import Any
 
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod, lockin_capabilities
 from signal_generator.types import normalize_output_load
@@ -26,6 +27,7 @@ from ..z_chain_common.rf_phase_prep import clocks, dg_output, installed_lockin_o
 from ..z_chain_common.rf_phase_prep import dc_level as _dc_level
 from ..z_chain_common.rf_phase_prep import off_and_zero as _off_and_zero
 from ..z_chain_common.rf_phase_prep import require_finite_limit_bounds as _require_finite_limit_bounds
+from ..z_chain_common.rf_phase_prep import rf_devices as _rf_devices
 from ..z_chain_common.rf_phase_prep import route as _route
 from ..z_chain_common.rf_phase_prep import verify_generators as _verify_generators
 from ..z_chain_common.keys import (
@@ -203,7 +205,7 @@ def configure_readout_demodulator(
 ):
     """配置并严格回读 MFLI Signal Input 1 / Osc 4 与独立读出解调器 Demod 4。"""
     p = ctx.params
-    mfli = ctx.devices["hf2"]
+    mfli = _rf_devices(ctx)["hf2"]
     if configure_input:
         demod.configure_signal_input(mfli, SignalInputConfig(input_index=0, range=p.demod0_signal_range_v, diff=False))
         demod.configure_oscillator(mfli, OscillatorConfig(osc_index=READOUT_OSC_IDX, frequency=p.y_rf_freq_hz))
@@ -299,7 +301,7 @@ def _arm_z(ctx):
     source.set_burst_state(True, channel=channel)
     source.wait_for_operation_complete()
     source.raise_for_errors()
-    actual = dict(
+    actual: dict[str, Any] = dict(  # 回读值类型各异，按字段判定
         shape=source.get_shape(channel=channel),
         load=normalize_output_load(source.get_output_load(channel=channel)),
         points=source.get_arb_points(channel=channel),
@@ -346,7 +348,7 @@ def _prepare_trigger(ctx):
     prep.configure_trigger(ctx)
     source.wait_for_operation_complete()
     source.raise_for_errors()
-    readings = dict(
+    readings: dict[str, Any] = dict(  # 回读值类型各异，按字段判定
         output=dg_output(source, channel),
         frequency_hz=source.get_frequency(channel=channel),
         vpp=source.get_amplitude(channel=channel),
@@ -395,10 +397,11 @@ def prepare_measurement(ctx, *, main_field_current_ma=None):
 
 def _stop_mfli_rf(ctx):
     """安全关闭并清零 MFLI Signal Output 1 与 MF-MOD，全部节点逐项回读验证。"""
-    lockin = ctx.devices["hf2"]
+    lockin = _rf_devices(ctx)["hf2"]
     dev = lockin.device_id
     sigout_key = mfli_sigout_safety_key(ctx.mapping)
-    record = ctx.state.setdefault("shutdown_readbacks", {})[sigout_key] = {"channel": 0}
+    record: dict[str, Any] = {"channel": 0}
+    ctx.state.setdefault("shutdown_readbacks", {})[sigout_key] = record
     errors = []
 
     try:
@@ -460,7 +463,7 @@ def _stop_mfli_rf(ctx):
 
 def restore_main_field(ctx):
     """把 GS200 恢复到运行前快照，并逐项核对电流、量程、限流与输出状态回读。"""
-    source, before = ctx.devices["gs200"], ctx.main_field_state
+    source, before = _rf_devices(ctx)["gs200"], ctx.main_field_state
     prep.restore_main_field_state(source, before)
     actual = prep.snapshot_main_field_state(source)
     if (actual.output_on != before.output_on or not math.isclose(actual.current_a, before.current_a, abs_tol=1e-6)
@@ -477,7 +480,7 @@ def hold_main_field(ctx, current_ma):
     if not math.isfinite(value_ma):
         raise SafetyAbort(f"主场工作点电流无效：{current_ma}")
     prep.write_main_field_current(ctx, value_ma)
-    actual = prep.snapshot_main_field_state(ctx.devices["gs200"])
+    actual = prep.snapshot_main_field_state(_rf_devices(ctx)["gs200"])
     ctx.state.setdefault("shutdown_readbacks", {})[MAIN_FIELD_KEY] = asdict(actual)
     ctx.outputs["主磁场"] = f"保持 {value_ma:+.3f} mA（已回读，输出 ON）"
 
@@ -490,7 +493,7 @@ def park(ctx, *, hold_main_field_ma=None):
     """
     if not ctx.active:
         return []
-    devices = ctx.devices
+    devices = _rf_devices(ctx)
     actions = []
     if amplifier_enabled(ctx.params):
         actions.append(ShutdownAction("关 1200B 输出", lambda: prep.set_amp_output(ctx, False)))

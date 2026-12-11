@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 2028,
+ "total": 2007,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -681,8 +681,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_phase_response/preparation.py": {
-   "reportArgumentType": 8,
-   "reportAttributeAccessIssue": 4
+   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/rf_phase_response/run_format.py": {
    "reportArgumentType": 2,
@@ -708,10 +707,6 @@
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/models.py": {
    "reportAttributeAccessIssue": 8
-  },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py": {
-   "reportArgumentType": 6,
-   "reportAttributeAccessIssue": 5
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/run_format.py": {
    "reportArgumentType": 1,

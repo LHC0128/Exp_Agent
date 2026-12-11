@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict
+from typing import Any
 
 from lockin_amplifier import (DemodulatorConfig, OscillatorConfig, SignalInputConfig,
                               acquisition_module, demod, lockin_capabilities)
@@ -29,6 +30,7 @@ from ..z_chain_common import rf_phase_prep
 from ..z_chain_common.rf_phase_prep import clocks, dg_output, installed_lockin_options
 from ..z_chain_common.rf_phase_prep import off_and_zero as _off_and_zero
 from ..z_chain_common.rf_phase_prep import require_finite_limit_bounds as _require_finite_limit_bounds
+from ..z_chain_common.rf_phase_prep import rf_devices as _rf_devices
 from ..z_chain_common.rf_phase_prep import route as _route
 from ..z_chain_common.rf_phase_prep import verify_generators as _verify_generators
 from ..z_chain_common.keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY,
@@ -210,7 +212,7 @@ def write_temperature(ctx, enabled):
 def configure_readout_demodulator(ctx):
     """配置并严格回读 MFLI Signal Input 1 / Osc 2 与独立读出解调器 Demod 4。"""
     p = ctx.params
-    mfli = ctx.devices["hf2"]
+    mfli = _rf_devices(ctx)["hf2"]
     demod.configure_signal_input(mfli, SignalInputConfig(input_index=0, range=p.demod0_signal_range_v,
                                                          diff=False))
     demod.configure_oscillator(mfli, OscillatorConfig(osc_index=MOD_CARRIER_OSC_IDX,
@@ -301,7 +303,7 @@ def arm_z(ctx):
     source.set_burst_state(True, channel=channel)
     source.wait_for_operation_complete()
     source.raise_for_errors()
-    actual = dict(
+    actual: dict[str, Any] = dict(  # 回读值类型各异，按字段判定
         shape=source.get_shape(channel=channel),
         load=normalize_output_load(source.get_output_load(channel=channel)),
         points=source.get_arb_points(channel=channel),
@@ -349,10 +351,11 @@ def arm_z(ctx):
 
 def _stop_mfli_rf(ctx):
     """安全关闭并清零 MFLI Signal Output 1 与 MF-MOD，全部节点逐项回读验证。"""
-    lockin = ctx.devices["hf2"]
+    lockin = _rf_devices(ctx)["hf2"]
     dev = lockin.device_id
     sigout_key = mfli_sigout_safety_key(ctx.mapping)
-    record = ctx.state.setdefault("shutdown_readbacks", {})[sigout_key] = {"channel": 0}
+    record: dict[str, Any] = {"channel": 0}
+    ctx.state.setdefault("shutdown_readbacks", {})[sigout_key] = record
     errors = []
 
     try:
@@ -419,7 +422,7 @@ def park(ctx):
     """以公共安全编排逐项恢复；单通道失败不跳过其他通道、温控或主场。"""
     if not ctx.active:
         return []
-    devices = ctx.devices
+    devices = _rf_devices(ctx)
     actions = [
         ShutdownAction("Z_magnetic_field 关闭并归零", lambda: _off_and_zero(ctx, "z", SOURCE_KEY)),
         ShutdownAction("MFLI Y 射频关闭并归零", lambda: _stop_mfli_rf(ctx)),

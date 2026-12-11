@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import asdict
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from gs200 import GS200Instrument
 from hardware_gate import HardwareAccessDenied
@@ -22,6 +23,32 @@ from ...steps import (configure_temperature_control, connect_signal_generator_ro
 from ...steps.clock import normalize_clock_source
 from ...steps.coil_drive_chain import SafetyAbort, sleep
 from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY
+
+if TYPE_CHECKING:
+    from signal_generator import DG4000Instrument
+
+    from ...device_types import Lockin
+    from ...steps.routed_signal_generator import RoutedSignalGenerator
+
+
+class RfPhaseDevices(TypedDict):
+    """``connect_devices`` 写入 ``ctx.devices`` 的设备表；连接前为空字典。"""
+
+    signals: RoutedSignalGenerator
+    channels: dict[str, int]
+    hf2: Lockin
+    gs200: GS200Instrument
+    tec: TECInstrument | None
+    optional_connection_errors: dict[str, str]
+
+
+def rf_devices(ctx) -> RfPhaseDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典。
+
+    ctx 可以是单点或主场扫描工作流、``PointContext``，三者共享这张设备表，所以按设备表
+    而不是按上下文类型标注。连接前取键照常抛 KeyError。
+    """
+    return ctx.devices
 
 
 def installed_lockin_options(capabilities: dict | None) -> set[str]:
@@ -42,7 +69,7 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
 
     ``require_capabilities`` 校验锁相实际选件，``experiment_id`` 用于锁相兼容性检查。
     """
-    mapping, devices, session = ctx.mapping, ctx.devices, ctx.device_session
+    mapping, devices, session = ctx.mapping, rf_devices(ctx), ctx.device_session
     try:
         signals, channels = connect_signal_generator_routes(
             session, "signals", {name: (key, mapping[key]) for name, key in route_specs}
@@ -79,15 +106,17 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
 def clocks(ctx):
     """DG4000/DG900 与 MFLI 的公共 10 MHz 参考时钟严格回读。"""
     return synchronize_connected_clocks(
-        {"signals": ctx.devices["signals"], "hf2": ctx.devices["hf2"]},
+        {"signals": rf_devices(ctx)["signals"], "hf2": rf_devices(ctx)["hf2"]},
         ctx.mapping,
         {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY},
         settle_wait=sleep,
     )
 
 
-def route(ctx, name):
-    route = ctx.devices["signals"].routes[ctx.devices["channels"][name]]
+def route(ctx, name) -> tuple[DG4000Instrument, int]:
+    """逻辑通道 → (设备, 实际通道)。各实验预检把 Z/X/触发路由限定为 DG4000。"""
+    devices = rf_devices(ctx)
+    route = devices["signals"].routes[devices["channels"][name]]
     return route.device, route.actual_channel
 
 
@@ -143,7 +172,8 @@ def off_and_zero(ctx, role, key):
     """仅在回读 OFF 时归零；命令失败也再次关输出并分别保存回读。"""
     device, channel = route(ctx, role)
     label = {"x": "X 偏置", "z": "Z 通道"}[role]
-    record = ctx.state.setdefault("shutdown_readbacks", {})[key] = {"channel": channel}
+    record: dict[str, Any] = {"channel": channel}
+    ctx.state.setdefault("shutdown_readbacks", {})[key] = record
     errors = []
 
     def shape():
@@ -208,7 +238,7 @@ def prepare_temperature(ctx, write_temperature: Callable[[object, bool], dict]) 
         return
     channel = int(ctx.mapping[TEC_KEY].get("channel", 1))
     try:
-        status = configure_temperature_control(ctx.devices["tec"], ctx.params.target_temperature_c, channel=channel)
+        status = configure_temperature_control(rf_devices(ctx)["tec"], ctx.params.target_temperature_c, channel=channel)
     except HardwareAccessDenied:
         raise
     except Exception as exc:
