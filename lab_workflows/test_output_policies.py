@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from . import devices
 from .common import load_mapping
-from .devices import signal_generator_load_policy
+from .devices import ChannelRecord, DeviceRecord, signal_generator_load_policy
 from .steps.safety_shutdown import DGChannelShutdown, run_safety_shutdown
 
 
@@ -108,6 +109,73 @@ class OutputPolicyTests(unittest.TestCase):
                  "colocation_groups": {}, "shared_channel_groups": {}}}):
             self.assertEqual(signal_generator_load_policy(resource, "Z_magnetic_field"), {1: "INF", 2: 50.0})
             self.assertEqual(signal_generator_load_policy(resource, "Pump_modulation"), {1: "INF", 2: 50.0})
+
+
+class OutputOffOnErrorTests(unittest.TestCase):
+    """写入失败后按 output_off_on_error 关输出；关断本身失败必须上报，不能静默吞掉。"""
+
+    KEY = "test_voltage"
+
+    def setUp(self) -> None:
+        from . import instrument_control as control
+
+        self.control = control
+        self.instrument = Mock()
+        self.record = DeviceRecord("fake", "DG900", "假信号源", "fake", "fake",
+                                   channels=[ChannelRecord(2, self.KEY, "测试电压")])
+        self.endpoint = SimpleNamespace(kind="channel", index=2)
+        for module, name, kwargs in (
+            (control.base, "load_safety_limits", {"return_value": {self.KEY: {"output_off_on_error": True}}}),
+            (control.apply, "_connect", {"return_value": self.instrument}),
+            (control.apply, "find_device", {"return_value": self.record}),
+            (control.targets, "_connect", {"return_value": self.instrument}),
+            (control.targets, "_resolve_control_target", {"return_value": (
+                {"kind": "generator", "mapping_key": self.KEY}, self.record, self.endpoint)}),
+            (control.targets, "_target_record", {"return_value": self.record}),
+        ):
+            patcher = patch.object(module, name, **kwargs)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for module in (control.apply, control.targets):
+            patcher = patch.object(module, "_apply_generator_connected", side_effect=ValueError("写入被拒"))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _entries(self):
+        yield "apply_generator_channel", lambda: self.control.apply_generator_channel("fake", 2, {"amplitude": 0.1})
+        yield "apply_control_target_generator", lambda: self.control.apply_control_target_generator(
+            self.KEY, "lib", "map", {"amplitude": 0.1})
+
+    def test_output_is_switched_off_and_original_error_kept(self) -> None:
+        for name, entry in self._entries():
+            with self.subTest(entry=name):
+                self.instrument.reset_mock()
+                with self.assertRaisesRegex(ValueError, "写入被拒"):
+                    entry()
+                self.instrument.set_output.assert_called_once_with(False, 2)
+                self.instrument.disconnect.assert_called_once()
+
+    def test_failed_switch_off_is_reported_not_swallowed(self) -> None:
+        self.instrument.set_output.side_effect = OSError("VISA 超时")
+        for name, entry in self._entries():
+            with self.subTest(entry=name):
+                self.instrument.reset_mock(side_effect=False)
+                with self.assertRaises(self.control.base.OutputShutdownFailed) as raised:
+                    entry()
+                message = str(raised.exception)
+                for fragment in ("写入被拒", "关闭输出失败", "输出可能仍开启", "VISA 超时", self.KEY, "CH2"):
+                    self.assertIn(fragment, message)
+                self.assertIsInstance(raised.exception.__cause__, ValueError)
+                self.instrument.disconnect.assert_called_once()
+
+    def test_rule_without_switch_off_leaves_output_alone(self) -> None:
+        self.control.base.load_safety_limits.return_value = {self.KEY: {}}
+        for name, entry in self._entries():
+            with self.subTest(entry=name):
+                self.instrument.reset_mock()
+                with self.assertRaisesRegex(ValueError, "写入被拒"):
+                    entry()
+                self.instrument.set_output.assert_not_called()
 
 
 if __name__ == "__main__":

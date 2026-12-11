@@ -8,7 +8,7 @@ from typing import Any
 
 from signal_generator.types import normalize_output_load
 
-from .base import _canonical_shape, _connect
+from .base import _canonical_shape, _connect, _switch_off_after_failure
 from ..common import load_safety_limits, validate_safety_limit
 from .current_source import (
     _finite_float,
@@ -218,13 +218,8 @@ def apply_generator_channel(
                 replace(record, channels=[channel]),
                 instrument, dict(settings),
             )
-        except Exception:
-            rule = load_safety_limits().get(mapping_key, {})
-            if rule.get("output_off_on_error"):
-                try:
-                    instrument.set_output(False, channel_number)
-                except Exception:
-                    pass
+        except Exception as exc:
+            _switch_off_after_failure(instrument, mapping_key, channel_number, exc)
             raise
     finally:
         instrument.disconnect()

@@ -8,10 +8,15 @@
 带 `definition.py` 的目录集合。生成与改写由 `python -m tools.gen_experiment_registry` 负责。
 
 依赖方向守卫扫描 `src/` 生产代码，禁止驱动层反向导入 `lab_workflows`。
+
+安全校验单一来源守卫扫描脚本、notebook 与生产代码：`validate_safety_limit` 只允许定义在
+`lab_workflows/common.py`。
 """
 from __future__ import annotations
 
 import ast
+import json
+import re
 from collections import Counter
 from importlib.util import resolve_name
 from pathlib import Path
@@ -368,6 +373,52 @@ def test_src_production_code_does_not_import_lab_workflows():
             if module == "lab_workflows" or module.startswith("lab_workflows."):
                 violations.append(f"{path.relative_to(ROOT).as_posix()} -> {module}")
     assert not violations, "src 驱动层不得反向依赖 lab_workflows：" + "；".join(violations)
+
+
+SAFETY_LIMIT_HOME = "lab_workflows/common.py"
+SAFETY_LIMIT_SCAN_DIRS = ("experiments", "scripts", "lab_workflows", "src", "GUI/backend", "tools")
+_SAFETY_LIMIT_DEF = re.compile(r"^[ \t]*def[ \t]+validate_safety_limit[ \t]*\(", re.MULTILINE)
+
+
+def _safety_limit_definitions(path: Path) -> list[str]:
+    """返回文件里定义 validate_safety_limit 的位置；notebook 按代码单元逐个检查。"""
+    if path.suffix == ".py":
+        sources = [("", path.read_text(encoding="utf-8-sig"))]
+    else:
+        cells = json.loads(path.read_text(encoding="utf-8")).get("cells", [])
+        sources = [(f" cell {index}", "".join(cell.get("source", [])))
+                   for index, cell in enumerate(cells) if cell.get("cell_type") == "code"]
+    return [label for label, text in sources if _SAFETY_LIMIT_DEF.search(text)]
+
+
+@pytest.mark.parametrize("source", [
+    "def validate_safety_limit(name, value):\n    return value\n",
+    "class Guard:\n    def validate_safety_limit (self, name, value):\n        return value\n",
+])
+def test_safety_limit_guard_detects_redefinition(source, tmp_path):
+    script = tmp_path / "copy.py"
+    script.write_text(source, encoding="utf-8")
+    notebook = tmp_path / "copy.ipynb"
+    notebook.write_text(json.dumps({"cells": [{"cell_type": "code", "source": source.splitlines(True)}]}),
+                        encoding="utf-8")
+    assert _safety_limit_definitions(script) == [""]
+    assert _safety_limit_definitions(notebook) == [" cell 0"]
+
+
+def test_safety_limit_has_single_definition():
+    """脚本和 notebook 复制的校验会漏掉 NaN 与单侧限值，只允许 import 正式实现。"""
+    violations = []
+    for directory in SAFETY_LIMIT_SCAN_DIRS:
+        for path in sorted((ROOT / directory).rglob("*")):
+            if path.suffix not in {".py", ".ipynb"} or not path.is_file():
+                continue
+            relative = path.relative_to(ROOT).as_posix()
+            if relative == SAFETY_LIMIT_HOME or {"__pycache__", ".ipynb_checkpoints"} & set(path.parts):
+                continue
+            violations += [f"{relative}{label}" for label in _safety_limit_definitions(path)]
+    assert not violations, (
+        f"validate_safety_limit 只能定义在 {SAFETY_LIMIT_HOME}，请改为 "
+        "`from lab_workflows.common import validate_safety_limit`：" + "；".join(violations))
 
 
 def test_registry_definitions_follow_order_file():

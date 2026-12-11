@@ -8,7 +8,7 @@ from typing import Any
 from lockin_amplifier import demod
 
 from .apply import _apply_generator_connected
-from .base import ControlRevisionConflict, _connect
+from .base import ControlRevisionConflict, _connect, _switch_off_after_failure
 from ..common import load_safety_limits, validate_safety_limit
 from .current_source import (
     _apply_6221_dc_connected,
@@ -295,13 +295,8 @@ def apply_control_target_generator(
         try:
             _apply_generator_connected(target, record, instrument, dict(settings))
             snapshot = _read_target_connected(target, record, endpoint, instrument)
-        except Exception:
-            rule = load_safety_limits().get(mapping_key, {})
-            if rule.get("output_off_on_error"):
-                try:
-                    instrument.set_output(False, endpoint.index)
-                except Exception:
-                    pass
+        except Exception as exc:
+            _switch_off_after_failure(instrument, mapping_key, endpoint.index, exc)
             raise
     finally:
         instrument.disconnect()

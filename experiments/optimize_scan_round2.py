@@ -1,12 +1,12 @@
 """第二轮精细优化: Pump>0.5V, Probe<0.1V, Duty微调, 组合Pump+Duty."""
 import sys; sys.path.insert(0, '.')
-import yaml, time, numpy as np
+import time, numpy as np
 from pathlib import Path
 from datetime import datetime
 from scipy import signal as scipy_signal
 from gs200 import GS200Instrument
 from lab_workflows.devices import create_signal_generator, create_lockin
-from lab_workflows.common import load_mapping
+from lab_workflows.common import load_mapping, validate_safety_limit
 from lab_workflows.lockin_acquisition import acquisition_preflight
 from lockin_amplifier import (
     AcquisitionRequest, DAQConfig,
@@ -18,17 +18,6 @@ from lockin_amplifier import result_rate, acquisition_metadata, save_acquisition
 from lab_workflows.experiment_runtime import check_cancelled
 
 MAPPING = load_mapping()
-with open("params/safety_limits.yaml", encoding="utf-8") as f:
-    LIMITS = yaml.safe_load(f)["safety_limits"]
-
-def validate_safety_limit(name, value):
-    lim = LIMITS.get(name)
-    if lim is None: return value
-    lo, hi = lim["min"], lim["max"]
-    if lo is not None and hi is not None:
-        if value < lo or value > hi:
-            raise ValueError(f"[SAFETY] {name}={value} out of [{lo}, {hi}]")
-    return value
 
 EXPERIMENT_TYPE = "Static_Magnetic_Field_Sensitivity"
 Z_V_TO_NT, Z_V_TO_FT = 3517, 3517 * 1e6
