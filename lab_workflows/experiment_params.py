@@ -7,11 +7,14 @@ import fnmatch
 import types
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Any, ClassVar, Literal, Union, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Union, get_args, get_origin, get_type_hints
 
 import yaml
 
 from .common import atomic_write, find_project_root, validate_safety_limit
+
+if TYPE_CHECKING:
+    from typing_extensions import Self  # typing.Self 自 3.11 起；仅类型检查用
 
 
 def parameter(
@@ -240,7 +243,7 @@ class ExperimentParams:
         *,
         schema_version: int = 1,
         strict: bool = True,
-    ) -> "ExperimentParams":
+    ) -> Self:
         migrated = cls.migrate_external(values, schema_version)
         if hasattr(cls, "system_settle_legacy_defaults"):
             from .acquisition_policy import migrate_system_settle
@@ -261,7 +264,7 @@ class ExperimentParams:
         return cls(**kwargs)
 
     @classmethod
-    def from_yaml(cls, path: Path) -> "ExperimentParams":
+    def from_yaml(cls, path: Path) -> Self:
         if not path.exists():
             return cls()
         with path.open(encoding="utf-8") as stream:

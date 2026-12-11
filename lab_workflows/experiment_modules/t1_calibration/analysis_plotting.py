@@ -1,5 +1,6 @@
 """保持旧科学图文件名，所有标注使用英文与公共 paper 样式。"""
 import json
+from typing import Any
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -24,7 +25,8 @@ PLOT_TITLES = {
 
 def render(run_dir):
     set_plot_style("paper")
-    data = load_inputs(run_dir)
+    # 点记录按格式含波形数组或 None（旧扫描结果无波形），值类型不统一。
+    data: dict[str, Any] = load_inputs(run_dir)
     results = output_path(run_dir, "results")
     summary = json.loads((results/"analysis.json").read_text(encoding="utf-8"))
     with np.load(results/"fit_points.npz", allow_pickle=False) as fits:

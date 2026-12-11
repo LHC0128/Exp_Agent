@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from . import instrument_monitor
 from .common import WorkflowCancelled
 from .experiment_params import ExperimentParams
+
+ParamsT = TypeVar("ParamsT", bound=ExperimentParams)
 
 # GUI 以 JSONL 行协议读取子进程进度；行前缀用于与普通 print 日志区分。
 PROGRESS_PROTOCOL_ENV = "LAB_PROGRESS_PROTOCOL"
@@ -60,7 +62,7 @@ def report_run_directory(run_dir: Path, data_type: str) -> None:
         })
 
 
-def load_runtime_params(params_type: type[ExperimentParams]) -> ExperimentParams:
+def load_runtime_params(params_type: type[ParamsT]) -> ParamsT:
     raw = os.environ.get("LAB_TYPED_PARAMETERS")
     if raw is None:
         raise RuntimeError("缺少 LAB_TYPED_PARAMETERS；请通过实验定义或薄入口启动")
