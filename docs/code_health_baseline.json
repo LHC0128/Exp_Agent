@@ -10,11 +10,11 @@
   },
   "summary": {
     "scope": {
-      "python_files": 1364,
+      "python_files": 1370,
       "frontend_files": 191,
-      "production_files": 1234,
+      "production_files": 1240,
       "test_files": 321,
-      "lines": 246261
+      "lines": 245378
     },
     "metrics": {
       "long_files": {
@@ -22,9 +22,9 @@
         "tests": 53
       },
       "duplicate_blocks": {
-        "count": 175,
-        "lines": 1792,
-        "removable_lines": 4799
+        "count": 111,
+        "lines": 1063,
+        "removable_lines": 2774
       },
       "unused_definitions": {
         "count": 3,
@@ -33,7 +33,7 @@
         "lines": 44
       },
       "large_functions": {
-        "production": 186,
+        "production": 180,
         "tests": 17
       }
     }
@@ -87,7 +87,7 @@
     },
     {
       "path": "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/test_workflow.py",
-      "lines": 1063,
+      "lines": 1066,
       "language": "python",
       "category": "test",
       "area": "lab_workflows/experiment_modules"
@@ -97,6 +97,13 @@
       "lines": 1024,
       "language": "python",
       "category": "test",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py",
+      "lines": 986,
+      "language": "python",
+      "category": "production",
       "area": "lab_workflows/experiment_modules"
     },
     {
@@ -126,13 +133,6 @@
       "language": "frontend",
       "category": "test",
       "area": "GUI/frontend"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py",
-      "lines": 840,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py",
@@ -177,6 +177,13 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
+      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py",
+      "lines": 752,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "lab_workflows/experiment_modules/noise_spectrum_xy/processing.py",
       "lines": 746,
       "language": "python",
@@ -209,13 +216,6 @@
       "lines": 705,
       "language": "python",
       "category": "test",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py",
-      "lines": 703,
-      "language": "python",
-      "category": "production",
       "area": "lab_workflows/experiment_modules"
     },
     {
@@ -263,6 +263,13 @@
     {
       "path": "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py",
       "lines": 619,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py",
+      "lines": 613,
       "language": "python",
       "category": "production",
       "area": "lab_workflows/experiment_modules"
@@ -555,6 +562,13 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
+      "path": "lab_workflows/staged_workflow.py",
+      "lines": 503,
+      "language": "python",
+      "category": "production",
+      "area": "lab_workflows"
+    },
+    {
       "path": "lab_workflows/experiment_modules/z_field_bandwidth/test_workflow.py",
       "lines": 500,
       "language": "python",
@@ -646,25 +660,11 @@
       "area": "GUI/backend"
     },
     {
-      "path": "lab_workflows/staged_workflow.py",
-      "lines": 464,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows"
-    },
-    {
       "path": "GUI/frontend/src/pages/NoiseSpectrumXYKnownNoisePage.test.tsx",
       "lines": 462,
       "language": "frontend",
       "category": "test",
       "area": "GUI/frontend"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py",
-      "lines": 461,
-      "language": "python",
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_core.py",
@@ -929,204 +929,6 @@
   "duplicate_blocks": [
     {
       "language": "python",
-      "lines": 27,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 98,
-          "end": 124
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 87,
-          "end": 113
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 89,
-          "end": 115
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 91,
-          "end": 117
-        }
-      ],
-      "preview": [
-        "limits = load_safety_limits(ctx.root)",
-        "target_ma = float(target_ma)",
-        "validate_safety_limit(MAIN_FIELD_KEY, target_ma, limits)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 23,
-      "files": [
-        "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-        "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-        "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-          "start": 133,
-          "end": 155
-        },
-        {
-          "path": "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-          "start": 128,
-          "end": 150
-        },
-        {
-          "path": "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py",
-          "start": 132,
-          "end": 154
-        }
-      ],
-      "preview": [
-        "proc = subprocess.run(command(row, limits), cwd=REPO, capture_output=True, text=True,",
-        "encoding=\"utf-8\", errors=\"replace\")",
-        "try:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 21,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 16,
-          "end": 38
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 16,
-          "end": 39
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 20,
-          "end": 42
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 21,
-          "end": 44
-        }
-      ],
-      "preview": [
-        "def _resolve_pump_config(ctx: StudyContext) -> dict[str, Any]:",
-        "mapped = ctx.mapping.get(\"Pump_modulation\")",
-        "if isinstance(mapped, dict) and mapped.get(\"resource\") == PUMP_RESOURCE:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 21,
-      "files": [
-        "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-        "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-        "lab_workflows/experiment_modules/z_chain_stability/preparation.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-          "start": 62,
-          "end": 84
-        },
-        {
-          "path": "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-          "start": 67,
-          "end": 89
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_chain_stability/preparation.py",
-          "start": 77,
-          "end": 99
-        }
-      ],
-      "preview": [
-        "return _chain_set_dc(ctx, volts, SOURCE_KEY)",
-        "def preflight(params, root):",
-        "if errors := params.validate(root):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 21,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 57,
-          "end": 77
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 60,
-          "end": 80
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 62,
-          "end": 82
-        }
-      ],
-      "preview": [
-        "for attempt in range(3):",
-        "if attempt > 0:",
-        "print(f\"[警告] 王湾pump CH{PUMP_CHANNEL} VISA 超时/异常，断开重连重试（{attempt}/2）：{last_exc}\", flush=True)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 20,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-          "start": 13,
-          "end": 34
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-          "start": 18,
-          "end": 39
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
-          "start": 18,
-          "end": 39
-        }
-      ],
-      "preview": [
-        "def _scope_definition(ctx: StudyContext, device_id: str) -> dict[str, Any]:",
-        "library = load_device_definitions(ctx.root)",
-        "defn = library.get(device_id)"
-      ]
-    },
-    {
-      "language": "python",
       "lines": 18,
       "files": [
         "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
@@ -1189,99 +991,6 @@
     },
     {
       "language": "python",
-      "lines": 17,
-      "files": [
-        "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-        "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-        "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-          "start": 70,
-          "end": 92
-        },
-        {
-          "path": "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-          "start": 65,
-          "end": 87
-        },
-        {
-          "path": "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py",
-          "start": 66,
-          "end": 88
-        }
-      ],
-      "preview": [
-        "cmd = [PY, \"-m\", \"tools.lab_client\", \"run\", EXPERIMENT, \"--allow\", EXPERIMENT]",
-        "for name in values:",
-        "cmd += [\"--allow-param\", f\"{name}={limits[name]}\"]"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 17,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 155,
-          "end": 175
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 39,
-          "end": 59
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 58,
-          "end": 78
-        }
-      ],
-      "preview": [
-        "@dataclass(slots=True)",
-        "class StudyDirectory:",
-        "root: Path"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 17,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 33,
-          "end": 49
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 36,
-          "end": 52
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 38,
-          "end": 54
-        }
-      ],
-      "preview": [
-        "def _connect_or_reuse_pump(ctx: StudyContext) -> DG900Instrument | Any:",
-        "pump_cfg = _resolve_pump_config(ctx)",
-        "signals = ctx.devices.get(\"signals\")"
-      ]
-    },
-    {
-      "language": "python",
       "lines": 16,
       "files": [
         "scripts/mx_standard_rf_phase_sensitivity/20261130_pm_complex/field_scan.py",
@@ -1309,99 +1018,6 @@
         "log.write(f\"STOP exit={proc.returncode}\\n\")",
         "log.close()",
         "return proc.returncode"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 15,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 144,
-          "end": 158
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 151,
-          "end": 165
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 148,
-          "end": 162
-        }
-      ],
-      "preview": [
-        "if item == \"A01\":",
-        "self.recheck()",
-        "elif item == \"A02\":"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 15,
-      "files": [
-        "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-        "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-        "lab_workflows/experiment_modules/z_chain_stability/preparation.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-          "start": 5,
-          "end": 32
-        },
-        {
-          "path": "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-          "start": 5,
-          "end": 32
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_chain_stability/preparation.py",
-          "start": 5,
-          "end": 32
-        }
-      ],
-      "preview": [
-        "\"\"\"",
-        "synchronize_connected_clocks)",
-        "VERTICAL_HALF_DIVISIONS,"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 15,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 43,
-          "end": 59
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 49,
-          "end": 65
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 51,
-          "end": 67
-        }
-      ],
-      "preview": [
-        "f\"pump://{PUMP_RESOURCE}\",",
-        "lambda: create_signal_generator(pump_cfg, channel=PUMP_CHANNEL, apply_load_policy=False),",
-        ")"
       ]
     },
     {
@@ -1437,45 +1053,33 @@
     },
     {
       "language": "python",
-      "lines": 13,
+      "lines": 14,
       "files": [
-        "scripts/_devices/z_pulse_on_hold.py",
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
+        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
+        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
+        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/_devices/z_pulse_on_hold.py",
-          "start": 58,
-          "end": 70
+          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
+          "start": 46,
+          "end": 59
         },
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-          "start": 96,
-          "end": 108
+          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
+          "start": 52,
+          "end": 65
         },
         {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 218,
-          "end": 230
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 95,
-          "end": 107
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 114,
-          "end": 126
+          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
+          "start": 49,
+          "end": 62
         }
       ],
       "preview": [
-        "defaults_path = root / \"params\" / \"experiments\" / f\"{run_format.EXPERIMENT_ID}.yaml\"",
-        "base = RfPhaseSensitivityParams.from_yaml(defaults_path)",
-        "merged = base.to_external()"
+        "def run_step(self, item):",
+        "if item == \"A02\":",
+        "if not self.devices:"
       ]
     },
     {
@@ -1526,24 +1130,24 @@
       "occurrences": [
         {
           "path": "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-          "start": 128,
-          "end": 140
+          "start": 6,
+          "end": 30
         },
         {
           "path": "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-          "start": 125,
-          "end": 137
+          "start": 5,
+          "end": 29
         },
         {
           "path": "lab_workflows/experiment_modules/z_chain_stability/preparation.py",
-          "start": 139,
-          "end": 151
+          "start": 5,
+          "end": 29
         }
       ],
       "preview": [
-        "d = ctx.devices",
-        "first = run_safety_shutdown(",
-        "extra_actions=(ShutdownAction(\"发送 1200B 关闭命令\", lambda: d[\"amp\"].set_output(False)),) if d.get(\"amp\") else (),"
+        "\"\"\"",
+        "VERTICAL_HALF_DIVISIONS,",
+        "SafetyAbort,"
       ]
     },
     {
@@ -1606,37 +1210,6 @@
         "if item == FINISH_ID:",
         "self.finish()",
         "break"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 13,
-      "files": [
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 69,
-          "end": 81
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 67,
-          "end": 79
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 69,
-          "end": 81
-        }
-      ],
-      "preview": [
-        "if self.current_step:",
-        "raise ValueError(\"执行中不能应用参数\")",
-        "self.recheck()"
       ]
     },
     {
@@ -1711,43 +1284,6 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-          "start": 54,
-          "end": 66
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 168,
-          "end": 180
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 52,
-          "end": 64
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 71,
-          "end": 83
-        }
-      ],
-      "preview": [
-        "class StudyContext:",
-        "\"\"\"复用 rf_phase_sensitivity 采集原语的轻量研究会话上下文。\"\"\"",
-        "def __init__(self, params: RfPhaseSensitivityParams, root: Path, directory: StudyDirectory) -> None:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
         "experiments/optimize_scan.py",
         "experiments/optimize_scan_round2.py",
         "experiments/quick_test_scan.py"
@@ -1773,37 +1309,6 @@
         "dg_temp.set_output(False, channel=2)",
         "dg_sweep.setup_dc(0, channel=1); dg_sweep.set_output(False, channel=1)",
         "sig_cfg = SignalInputConfig(input_index=0, range=2.0, ac_coupling=True, diff=False, impedance=50)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 75,
-          "end": 87
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 76,
-          "end": 88
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 76,
-          "end": 88
-        }
-      ],
-      "preview": [
-        "changed = {key for key, value in params.to_external().items() if value != old[key]}",
-        "for stage in self.stages:",
-        "if changed.intersection(stage.parameters):"
       ]
     },
     {
@@ -1872,68 +1377,6 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 36,
-          "end": 49
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 40,
-          "end": 53
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 39,
-          "end": 52
-        }
-      ],
-      "preview": [
-        "self.options = resolved",
-        "def _signature(self, name):",
-        "return steps.signature(steps.contained(self.results / name, self.run_dir))"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 138,
-          "end": 155
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 142,
-          "end": 159
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 144,
-          "end": 161
-        }
-      ],
-      "preview": [
-        "raise",
-        "return deepcopy(self.summary)",
-        "def analyze(run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None) -> dict:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
         "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/preparation.py",
         "lab_workflows/experiment_modules/rf_phase_response/preparation.py",
         "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py"
@@ -1996,68 +1439,6 @@
       "language": "python",
       "lines": 12,
       "files": [
-        "scripts/_devices/z_pulse_on_hold.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/_devices/z_pulse_on_hold.py",
-          "start": 64,
-          "end": 75
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 101,
-          "end": 112
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 120,
-          "end": 131
-        }
-      ],
-      "preview": [
-        "loaded = yaml.safe_load(local_path.read_text(encoding=\"utf-8\")) or {}",
-        "if isinstance(loaded, dict):",
-        "overlay = loaded.get(\"parameters\", loaded)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-          "start": 187,
-          "end": 198
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-          "start": 101,
-          "end": 112
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
-          "start": 92,
-          "end": 103
-        }
-      ],
-      "preview": [
-        "def _restore_scope(scope: Any, before: dict[str, Any]) -> list[str]:",
-        "errors: list[str] = []",
-        "for ch in (1, 2, 3, 4):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
         "scripts/rf_phase_sensitivity/20261204_rf_vpp_xy_bias_scan/driver.py",
         "scripts/rf_phase_sensitivity/20261207_z_field_scan/run_scan.py",
         "scripts/rf_phase_sensitivity/20261208_y_bias_k0/driver.py"
@@ -2083,117 +1464,6 @@
         "decoder = json.JSONDecoder()",
         "payloads = []",
         "index = text.find(\"{\")"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 12,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 203,
-          "end": 214
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 80,
-          "end": 91
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 99,
-          "end": 110
-        }
-      ],
-      "preview": [
-        "while True:",
-        "study_root = studies_root / (stem if counter == 1 else f\"{stem}_{counter}\")",
-        "try:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 11,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 38,
-          "end": 49
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 46,
-          "end": 57
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 40,
-          "end": 51
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 39,
-          "end": 50
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 40,
-          "end": 51
-        }
-      ],
-      "preview": [
-        "def recheck(self):",
-        "if self.closed:",
-        "raise ValueError(\"会话已经结束，请新建会话\")"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 11,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 215,
-          "end": 227
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 272,
-          "end": 284
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 230,
-          "end": 242
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 223,
-          "end": 235
-        }
-      ],
-      "preview": [
-        "ctx = Workflow(params, project_root=project_root)",
-        "failure = None",
-        "try:"
       ]
     },
     {
@@ -2336,37 +1606,6 @@
       "language": "python",
       "lines": 11,
       "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 72,
-          "end": 83
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 76,
-          "end": 87
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 77,
-          "end": 88
-        }
-      ],
-      "preview": [
-        "return sorted({path for pattern in patterns for path in self.results.glob(pattern) if path.is_file()})",
-        "def _archive(self, item):",
-        "files = sorted({path for stage in invalidated_stages(self.stages, item)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 11,
-      "files": [
         "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py",
         "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py"
@@ -2396,159 +1635,6 @@
     },
     {
       "language": "python",
-      "lines": 11,
-      "files": [
-        "scripts/_devices/scope_frozen_capture_example.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/_devices/scope_frozen_capture_example.py",
-          "start": 46,
-          "end": 57
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-          "start": 127,
-          "end": 137
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
-          "start": 118,
-          "end": 128
-        }
-      ],
-      "preview": [
-        "scope.set_trigger_mode(\"SINGle\")",
-        "scope.trigger_run()",
-        "if not scope.wait_for_trigger(0.02, 2.0):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
-        "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-        "lab_workflows/staged_workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 74,
-          "end": 85
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
-          "start": 92,
-          "end": 103
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py",
-          "start": 152,
-          "end": 165
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 83,
-          "end": 94
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 62,
-          "end": 73
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 77,
-          "end": 88
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 57,
-          "end": 68
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 57,
-          "end": 68
-        },
-        {
-          "path": "lab_workflows/staged_workflow.py",
-          "start": 137,
-          "end": 148
-        }
-      ],
-      "preview": [
-        "def publish(self, message=\"等待选择下一模块\"):",
-        "value = self.snapshot()",
-        "write_state(data_root(self.root) / \".gui_jobs\" / self.session_id / \"session.json\", value)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 107,
-          "end": 116
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 133,
-          "end": 142
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-          "start": 157,
-          "end": 166
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 135,
-          "end": 144
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 114,
-          "end": 123
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 131,
-          "end": 140
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 110,
-          "end": 119
-        }
-      ],
-      "preview": [
-        "if item == FINISH_ID:",
-        "self.finish()",
-        "break"
-      ]
-    },
-    {
-      "language": "python",
       "lines": 10,
       "files": [
         "lab_workflows/experiment_modules/bb_duty_scan_burst/workflow.py",
@@ -2566,132 +1652,34 @@
         },
         {
           "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 154,
-          "end": 163
+          "start": 55,
+          "end": 64
         },
         {
           "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 161,
-          "end": 170
+          "start": 61,
+          "end": 70
         },
         {
           "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 157,
-          "end": 166
+          "start": 65,
+          "end": 74
         },
         {
           "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 158,
-          "end": 167
+          "start": 58,
+          "end": 67
         },
         {
           "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 162,
-          "end": 171
+          "start": 69,
+          "end": 78
         }
       ],
       "preview": [
         "elif item == \"A03\":",
         "try:",
         "self.state[\"clock_sources\"] = preparation.clocks(self)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 110,
-          "end": 119
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 138,
-          "end": 147
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 117,
-          "end": 126
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 111,
-          "end": 120
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 113,
-          "end": 122
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 111,
-          "end": 120
-        }
-      ],
-      "preview": [
-        "check_cancelled()",
-        "if item != \"A01\":",
-        "invalidate(self.stages, self.states, item)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/static_sensitivity/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 138,
-          "end": 148
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 145,
-          "end": 155
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 139,
-          "end": 149
-        },
-        {
-          "path": "lab_workflows/experiment_modules/static_sensitivity/workflow.py",
-          "start": 184,
-          "end": 194
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 142,
-          "end": 152
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 144,
-          "end": 154
-        }
-      ],
-      "preview": [
-        "except Exception:",
-        "if failure is None:",
-        "raise"
       ]
     },
     {
@@ -2747,86 +1735,43 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
+        "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py",
         "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
+        "lab_workflows/experiment_modules/projection_noise/workflow.py"
       ],
       "occurrences": [
         {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 193,
-          "end": 202
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+          "start": 74,
+          "end": 85
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
+          "start": 92,
+          "end": 103
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py",
+          "start": 152,
+          "end": 165
         },
         {
           "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 252,
-          "end": 261
+          "start": 83,
+          "end": 94
         },
         {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 203,
-          "end": 212
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 200,
-          "end": 209
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 206,
-          "end": 215
+          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
+          "start": 77,
+          "end": 88
         }
       ],
       "preview": [
-        "self.closed, self.current_step = True, None",
-        "self.revision += 1",
-        "self.states[FINISH_ID] = dict(status=\"failed\" if errors else \"completed\", error=\"；\".join(errors))"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 17,
-          "end": 27
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 17,
-          "end": 27
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 17,
-          "end": 27
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 18,
-          "end": 28
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 17,
-          "end": 27
-        }
-      ],
-      "preview": [
-        "class Workflow:",
-        "stages = ACQUISITION",
-        "def __init__(self, params, *, project_root=None, session_id=None):"
+        "def publish(self, message=\"等待选择下一模块\"):",
+        "value = self.snapshot()",
+        "write_state(data_root(self.root) / \".gui_jobs\" / self.session_id / \"session.json\", value)"
       ]
     },
     {
@@ -2870,117 +1815,6 @@
         "\"action_errors\": park_errors,",
         "\"disconnect_errors\": list(disconnect_report.disconnect_errors),",
         "}"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/analysis.py",
-        "lab_workflows/experiment_modules/t1_calibration/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
-          "start": 38,
-          "end": 51
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py",
-          "start": 58,
-          "end": 71
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/analysis.py",
-          "start": 38,
-          "end": 51
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/analysis.py",
-          "start": 47,
-          "end": 60
-        }
-      ],
-      "preview": [
-        "def analyze(run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):",
-        "ctx = AnalysisWorkflow(run_dir, analysis_parameters)",
-        "return ctx.execute([s.id for s in ANALYSIS] if step_ids is None else step_ids, expected_revision)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 62,
-          "end": 72
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 65,
-          "end": 75
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 63,
-          "end": 73
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 65,
-          "end": 75
-        }
-      ],
-      "preview": [
-        "if self.directory and not self.round_sealed:",
-        "self.directory.update_config(**self.state)",
-        "def update_parameters(self, values):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 190,
-          "end": 199
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 200,
-          "end": 209
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 197,
-          "end": 206
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 203,
-          "end": 212
-        }
-      ],
-      "preview": [
-        "if self.closed:",
-        "return",
-        "errors = self._shutdown()"
       ]
     },
     {
@@ -3099,110 +1933,67 @@
       "lines": 10,
       "files": [
         "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
         "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
         "lab_workflows/experiment_modules/projection_noise/workflow.py"
       ],
       "occurrences": [
         {
           "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 86,
-          "end": 95
+          "start": 133,
+          "end": 142
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
+          "start": 157,
+          "end": 166
         },
         {
           "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 97,
-          "end": 106
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 76,
-          "end": 85
+          "start": 135,
+          "end": 144
         },
         {
           "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 89,
-          "end": 98
+          "start": 131,
+          "end": 140
         }
       ],
       "preview": [
-        "self.recheck()",
-        "old = self.params.to_external()",
-        "if unknown := values.keys() - old.keys():"
+        "if item == FINISH_ID:",
+        "self.finish()",
+        "break"
       ]
     },
     {
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
+        "lab_workflows/analysis/two_stage_analysis.py",
+        "lab_workflows/experiments/analysis_workflow.py",
+        "lab_workflows/experiments/contained_analysis.py"
       ],
       "occurrences": [
         {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-          "start": 79,
-          "end": 88
+          "path": "lab_workflows/analysis/two_stage_analysis.py",
+          "start": 155,
+          "end": 165
         },
         {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 200,
-          "end": 209
+          "path": "lab_workflows/experiments/analysis_workflow.py",
+          "start": 188,
+          "end": 198
         },
         {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 77,
-          "end": 86
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 96,
-          "end": 105
+          "path": "lab_workflows/experiments/contained_analysis.py",
+          "start": 172,
+          "end": 185
         }
       ],
       "preview": [
-        "timestamp = datetime.now().strftime(\"%m%d_%H%M%S\")",
-        "stem = f\"{timestamp}_{tag}\"",
-        "counter = 1"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 40,
-          "end": 51
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 43,
-          "end": 54
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 46,
-          "end": 57
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 48,
-          "end": 59
-        }
-      ],
-      "preview": [
-        "return route.device",
-        "device = ctx.device_session.connect(",
-        "\"pump\","
+        "@classmethod",
+        "def analyze(cls, run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):",
+        "return cls(run_dir, analysis_parameters).execute("
       ]
     },
     {
@@ -3221,13 +2012,13 @@
         },
         {
           "path": "lab_workflows/experiments/analysis_workflow.py",
-          "start": 130,
-          "end": 140
+          "start": 132,
+          "end": 142
         },
         {
           "path": "lab_workflows/staged_workflow.py",
-          "start": 380,
-          "end": 390
+          "start": 419,
+          "end": 429
         }
       ],
       "preview": [
@@ -3302,6 +2093,37 @@
       "language": "python",
       "lines": 10,
       "files": [
+        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
+        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
+        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
+      ],
+      "occurrences": [
+        {
+          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
+          "start": 74,
+          "end": 84
+        },
+        {
+          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
+          "start": 84,
+          "end": 94
+        },
+        {
+          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
+          "start": 77,
+          "end": 87
+        }
+      ],
+      "preview": [
+        "def after_step(self, item):",
+        "if item == RUN_STEP_ID:",
+        "self.states[item][\"artifacts\"] = self.state[\"data_files\"]"
+      ]
+    },
+    {
+      "language": "python",
+      "lines": 10,
+      "files": [
         "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
         "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
         "lab_workflows/experiment_modules/z_chain_stability/preparation.py"
@@ -3309,24 +2131,24 @@
       "occurrences": [
         {
           "path": "lab_workflows/experiment_modules/coil_drive_characterization/preparation.py",
-          "start": 113,
-          "end": 126
+          "start": 86,
+          "end": 101
         },
         {
           "path": "lab_workflows/experiment_modules/pi_pulse_calibration/preparation.py",
-          "start": 110,
-          "end": 123
+          "start": 82,
+          "end": 97
         },
         {
           "path": "lab_workflows/experiment_modules/z_chain_stability/preparation.py",
-          "start": 124,
-          "end": 137
+          "start": 96,
+          "end": 111
         }
       ],
       "preview": [
-        "d[\"acquirer\"] = session.bind(\"acquirer\", acquirer)",
-        "amp = m[AMPLIFIER_KEY]",
-        "d[\"amp\"] = session.connect(\"amp\", str(amp[\"resource\"]), lambda: Aigtek1200BInstrument("
+        "return params, mapping",
+        "def connect(ctx):",
+        "return shared.connect("
       ]
     },
     {
@@ -3428,29 +2250,29 @@
       "files": [
         "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
         "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py"
+        "lab_workflows/experiment_modules/projection_noise/workflow.py"
       ],
       "occurrences": [
         {
           "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 89,
-          "end": 99
+          "start": 86,
+          "end": 95
         },
         {
           "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 100,
-          "end": 110
+          "start": 97,
+          "end": 106
         },
         {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 79,
-          "end": 89
+          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
+          "start": 89,
+          "end": 98
         }
       ],
       "preview": [
-        "raise ValueError(\"未知参数：\" + \"、\".join(sorted(unknown)))",
-        "params, mapping = preparation.preflight(type(self.params).from_external(old | values), self.root)",
-        "changed = {key for key, value in params.to_external().items() if value != old[key]}"
+        "self.recheck()",
+        "old = self.params.to_external()",
+        "if unknown := values.keys() - old.keys():"
       ]
     },
     {
@@ -3550,130 +2372,6 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiments/analysis_workflow.py",
-        "lab_workflows/staged_workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 58,
-          "end": 69
-        },
-        {
-          "path": "lab_workflows/experiments/analysis_workflow.py",
-          "start": 106,
-          "end": 117
-        },
-        {
-          "path": "lab_workflows/staged_workflow.py",
-          "start": 360,
-          "end": 371
-        }
-      ],
-      "preview": [
-        "break",
-        "if any(record[\"status\"] == \"stale\" for record in self.states.values()):",
-        "self.summary.update(status=\"stale\")"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-          "start": 98,
-          "end": 108
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 90,
-          "end": 100
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 69,
-          "end": 79
-        }
-      ],
-      "preview": [
-        "def save(self):",
-        "if self.directory and not self.round_sealed:",
-        "self.directory.update_config(**self.state)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-          "start": 151,
-          "end": 160
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 108,
-          "end": 117
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 125,
-          "end": 134
-        }
-      ],
-      "preview": [
-        "if hardware and (self.directory is None or self.round_sealed",
-        "or self.run_parameters != self.params.to_external()",
-        "or (\"A07\" in selected and self.states[\"A07\"][\"status\"] != \"pending\")):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 42,
-          "end": 53
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 36,
-          "end": 47
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 36,
-          "end": 47
-        }
-      ],
-      "preview": [
-        "value = instrument_config_snapshot(self.root)",
-        "return (value[\"device_library_revision\"], value[\"physical_mapping_revision\"],",
-        "(self.root / \"params/safety_limits.yaml\").read_bytes())"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
         "lab_workflows/experiment_modules/pi_pulse_calibration/analysis_steps.py",
         "lab_workflows/experiment_modules/pi_width_scan/analysis_steps.py",
         "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py"
@@ -3705,68 +2403,6 @@
       "language": "python",
       "lines": 10,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-          "start": 76,
-          "end": 85
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 74,
-          "end": 83
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 93,
-          "end": 102
-        }
-      ],
-      "preview": [
-        "raise ValueError(f\"非法研究目录标签：{tag!r}\")",
-        "studies_root = data_root(root) / run_format.DATA_TYPE / \"_studies\"",
-        "studies_root.mkdir(parents=True, exist_ok=True)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 107,
-          "end": 116
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 109,
-          "end": 118
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 111,
-          "end": 120
-        }
-      ],
-      "preview": [
-        "gs200.set_current_range(max(0.01, abs(target_a)))",
-        "gs200.set_current(target_a)",
-        "gs200.set_output(True)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 10,
-      "files": [
         "src/gs200/instrument.py",
         "src/sds_acquisition/instrument.py",
         "src/signal_generator/dg4000_io.py"
@@ -3792,67 +2428,6 @@
         "def write(self, command: str) -> None:",
         "self._ensure_connected()",
         "logger.debug(\">> %s\", command)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 104,
-          "end": 112
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 130,
-          "end": 138
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
-          "start": 120,
-          "end": 128
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-          "start": 154,
-          "end": 162
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 132,
-          "end": 140
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 111,
-          "end": 119
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 128,
-          "end": 136
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 107,
-          "end": 115
-        }
-      ],
-      "preview": [
-        "self._new_directory()",
-        "self.revision += 1",
-        "for item in selected:"
       ]
     },
     {
@@ -3917,71 +2492,28 @@
       "occurrences": [
         {
           "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 141,
-          "end": 150
+          "start": 53,
+          "end": 61
         },
         {
           "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 148,
-          "end": 157
+          "start": 59,
+          "end": 67
         },
         {
           "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 142,
-          "end": 151
+          "start": 63,
+          "end": 71
         },
         {
           "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 145,
-          "end": 154
+          "start": 56,
+          "end": 64
         },
         {
           "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 147,
-          "end": 156
-        }
-      ],
-      "preview": [
-        "return self.snapshot()",
-        "def _execute_step(self, item):",
-        "if item == \"A01\":"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 152,
-          "end": 160
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 159,
-          "end": 167
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 155,
-          "end": 163
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 156,
-          "end": 164
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 160,
-          "end": 168
+          "start": 67,
+          "end": 75
         }
       ],
       "preview": [
@@ -3994,86 +2526,43 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
+        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+        "lab_workflows/experiment_modules/projection_noise/workflow.py"
       ],
       "occurrences": [
         {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 187,
-          "end": 196
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+          "start": 130,
+          "end": 138
         },
         {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 200,
-          "end": 210
+          "path": "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
+          "start": 120,
+          "end": 128
         },
         {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 197,
-          "end": 206
+          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
+          "start": 154,
+          "end": 162
         },
         {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 194,
-          "end": 203
+          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+          "start": 132,
+          "end": 140
         },
         {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 200,
-          "end": 209
+          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
+          "start": 128,
+          "end": 136
         }
       ],
       "preview": [
-        "return errors",
-        "def finish(self, failure=None):",
-        "if self.closed:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-        "lab_workflows/staged_workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 59,
-          "end": 69
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 62,
-          "end": 72
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 60,
-          "end": 70
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 62,
-          "end": 72
-        },
-        {
-          "path": "lab_workflows/staged_workflow.py",
-          "start": 142,
-          "end": 152
-        }
-      ],
-      "preview": [
-        "report_runtime_progress(self.current_step or \"waiting\", message, data={\"workflow_session\": value})",
-        "def save(self):",
-        "if self.directory and not self.round_sealed:"
+        "self._new_directory()",
+        "self.revision += 1",
+        "for item in selected:"
       ]
     },
     {
@@ -4148,43 +2637,6 @@
         "if not path.is_file():",
         "return None",
         "digest = hashlib.sha256()"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 125,
-          "end": 133
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 153,
-          "end": 161
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 154,
-          "end": 162
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 132,
-          "end": 140
-        }
-      ],
-      "preview": [
-        "self.states[item] = dict(status=status, error=str(exc))",
-        "self.state.update(completion_status=status, failure_reason=str(exc))",
-        "try:"
       ]
     },
     {
@@ -4401,37 +2853,6 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 121,
-          "end": 129
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 128,
-          "end": 136
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 124,
-          "end": 132
-        }
-      ],
-      "preview": [
-        "self.states[item][\"artifacts\"] = self.state[\"data_files\"]",
-        "except BaseException as exc:",
-        "failure = exc"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
         "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/analysis.py",
         "lab_workflows/experiment_modules/mx_main_field_calibration/analysis.py",
         "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py"
@@ -4550,99 +2971,6 @@
         "steps = analysis_steps",
         "_invalidate = staticmethod(invalidate)",
         "_invalidated = staticmethod(invalidated_stages)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 51,
-          "end": 60
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 55,
-          "end": 64
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 54,
-          "end": 63
-        }
-      ],
-      "preview": [
-        "not set(stage.artifacts).issubset(files) or any(self._signature(name) != value for name, value in files.items()))):",
-        "invalidate(self.stages, self.states, stage.id)",
-        "self.revision += 1"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 87,
-          "end": 96
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 91,
-          "end": 100
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 90,
-          "end": 99
-        }
-      ],
-      "preview": [
-        "self.summary[\"backup_directory\"] = backup.name",
-        "def execute(self, selected, expected_revision=None):",
-        "self._refresh()"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 102,
-          "end": 110
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 106,
-          "end": 114
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 104,
-          "end": 112
-        }
-      ],
-      "preview": [
-        "self.results.mkdir(exist_ok=True)",
-        "for item in selected:",
-        "check_cancelled()"
       ]
     },
     {
@@ -4773,68 +3101,6 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 21,
-          "end": 29
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 21,
-          "end": 29
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 21,
-          "end": 29
-        }
-      ],
-      "preview": [
-        "self.root = Path(project_root).resolve() if project_root else find_project_root()",
-        "self.params, self.mapping = preparation.preflight(params, self.root)",
-        "self.config_revision = self._configuration_revision()"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/static_sensitivity/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 226,
-          "end": 234
-        },
-        {
-          "path": "lab_workflows/experiment_modules/static_sensitivity/workflow.py",
-          "start": 287,
-          "end": 295
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 229,
-          "end": 237
-        }
-      ],
-      "preview": [
-        "failure = None",
-        "try:",
-        "ctx.execute([stage.id for stage in ACQUISITION if stage.id != FINISH_ID])"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
         "scripts/rf_phase_response/20261119_pulse_params_at_z06/scripts/compare_z06_grid.py",
         "scripts/rf_phase_response/20261119_response_optimization/scripts/analyze_z2.py",
         "scripts/rf_phase_response/20261119_z_field_scan/scripts/compare_z_fine.py"
@@ -4860,37 +3126,6 @@
         "continue",
         "if not TAG.match(tag):",
         "continue"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
-        "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-        "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-        "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_response/20261120_rf_vpp_scan/scripts/run_vpp_sweep.py",
-          "start": 41,
-          "end": 51
-        },
-        {
-          "path": "scripts/rf_phase_response/20261120_xy_bias_scan/scripts/run_xy_scan.py",
-          "start": 40,
-          "end": 50
-        },
-        {
-          "path": "scripts/rf_phase_response/20261121_locking_phase_scan/scripts/run_phase_scan.py",
-          "start": 41,
-          "end": 51
-        }
-      ],
-      "preview": [
-        "def log(handle, text):",
-        "line = f\"[{datetime.now().strftime('%H:%M:%S')}] {text}\"",
-        "print(line, flush=True)"
       ]
     },
     {
@@ -4928,37 +3163,6 @@
       "language": "python",
       "lines": 9,
       "files": [
-        "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_scope.py",
-          "start": 41,
-          "end": 49
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_scope.py",
-          "start": 42,
-          "end": 50
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_scope.py",
-          "start": 42,
-          "end": 50
-        }
-      ],
-      "preview": [
-        "return dict(",
-        "idn=scope.idn().strip(),",
-        "timebase_scale=float(scope.get_timebase_scale()),"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 9,
-      "files": [
         "src/gs200/instrument.py",
         "src/sds_acquisition/instrument.py",
         "src/signal_generator/dg4000.py"
@@ -4984,79 +3188,6 @@
         "logger.info(\"已连接: %s\", idn)",
         "def disconnect(self) -> None:",
         "if self._inst:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 106,
-          "end": 113
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 132,
-          "end": 139
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
-          "start": 156,
-          "end": 163
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py",
-          "start": 201,
-          "end": 208
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
-          "start": 122,
-          "end": 129
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
-          "start": 156,
-          "end": 163
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 134,
-          "end": 141
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 113,
-          "end": 120
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 130,
-          "end": 137
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 109,
-          "end": 116
-        }
-      ],
-      "preview": [
-        "for item in selected:",
-        "if item == FINISH_ID:",
-        "self.finish()"
       ]
     },
     {
@@ -5124,61 +3255,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 127,
-          "end": 134
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 155,
-          "end": 162
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
-          "start": 156,
-          "end": 163
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 134,
-          "end": 141
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 156,
-          "end": 163
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 128,
-          "end": 135
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 133,
-          "end": 140
-        }
-      ],
-      "preview": [
-        "try:",
-        "self.save()",
-        "except Exception as error:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/experiment_modules/mx_main_field_calibration/definition.py",
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/definition.py",
         "lab_workflows/experiment_modules/mx_y_rf_power_optimization/definition.py",
@@ -5228,6 +3304,61 @@
         "),",
         "schema_version=ADAPTER.params_type.schema_version,",
         "schema_provider=ADAPTER.schema,"
+      ]
+    },
+    {
+      "language": "python",
+      "lines": 8,
+      "files": [
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
+        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
+        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+        "lab_workflows/experiment_modules/projection_noise/workflow.py"
+      ],
+      "occurrences": [
+        {
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+          "start": 132,
+          "end": 139
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
+          "start": 156,
+          "end": 163
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.py",
+          "start": 201,
+          "end": 208
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_rf_power_optimization/workflow.py",
+          "start": 122,
+          "end": 129
+        },
+        {
+          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py",
+          "start": 156,
+          "end": 163
+        },
+        {
+          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+          "start": 134,
+          "end": 141
+        },
+        {
+          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
+          "start": 130,
+          "end": 137
+        }
+      ],
+      "preview": [
+        "for item in selected:",
+        "if item == FINISH_ID:",
+        "self.finish()"
       ]
     },
     {
@@ -5473,49 +3604,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 137,
-          "end": 145
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 144,
-          "end": 152
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 138,
-          "end": 146
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 141,
-          "end": 149
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 143,
-          "end": 151
-        }
-      ],
-      "preview": [
-        "self.publish(f\"{item} {self.states[item]['status']}\")",
-        "except Exception:",
-        "if failure is None:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/experiment_modules/bperp_null/run_format.py",
         "lab_workflows/experiment_modules/coil_constant_calibration/run_format.py",
         "lab_workflows/experiment_modules/coil_drive_characterization/run_format.py",
@@ -5602,92 +3690,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-        "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-        "lab_workflows/experiment_modules/projection_noise/analysis.py",
-        "lab_workflows/experiments/analysis_workflow.py",
-        "lab_workflows/staged_workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py",
-          "start": 53,
-          "end": 61
-        },
-        {
-          "path": "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis.py",
-          "start": 57,
-          "end": 65
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/analysis.py",
-          "start": 56,
-          "end": 64
-        },
-        {
-          "path": "lab_workflows/experiments/analysis_workflow.py",
-          "start": 105,
-          "end": 113
-        },
-        {
-          "path": "lab_workflows/staged_workflow.py",
-          "start": 359,
-          "end": 367
-        }
-      ],
-      "preview": [
-        "self.revision += 1",
-        "break",
-        "if any(record[\"status\"] == \"stale\" for record in self.states.values()):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/projection_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
-          "start": 52,
-          "end": 60
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 41,
-          "end": 49
-        },
-        {
-          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
-          "start": 53,
-          "end": 61
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 35,
-          "end": 43
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 35,
-          "end": 43
-        }
-      ],
-      "preview": [
-        "def _configuration_revision(self):",
-        "value = instrument_config_snapshot(self.root)",
-        "return (value[\"device_library_revision\"], value[\"physical_mapping_revision\"],"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/workflow.py",
         "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/workflow.py",
         "lab_workflows/experiment_modules/rf_control_scale_sensitivity/workflow.py",
@@ -5762,80 +3764,6 @@
         "try:",
         "parameters(config)",
         "except (KeyError, TypeError, ValueError) as exc:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 93,
-          "end": 101
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 99,
-          "end": 107
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 95,
-          "end": 103
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 95,
-          "end": 103
-        }
-      ],
-      "preview": [
-        "if key in inherited:",
-        "self.state[key] = inherited[key]",
-        "self.save()"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 196,
-          "end": 203
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 206,
-          "end": 213
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 203,
-          "end": 210
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 209,
-          "end": 216
-        }
-      ],
-      "preview": [
-        "if not self.round_sealed:",
-        "self.state.update(completion_status=\"cancelled\" if isinstance(failure, (WorkflowCancelled, KeyboardInterrupt)) else \"fai",
-        "failure_reason=str(failure) if failure else self.state.get(\"failure_reason\", \"本轮未完整采集\"))"
       ]
     },
     {
@@ -6101,43 +4029,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 53,
-          "end": 60
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_devices.py",
-          "start": 56,
-          "end": 63
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 59,
-          "end": 66
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 61,
-          "end": 68
-        }
-      ],
-      "preview": [
-        "can_reconnect = callable(getattr(pump_dev, \"disconnect\", None)) and callable(getattr(pump_dev, \"connect\", None))",
-        "for attempt in range(3):",
-        "if attempt > 0:"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "scripts/rf_phase_sensitivity/20261130_xy_bias_noise_scan/scan_capture.py",
         "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
         "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
@@ -6237,130 +4128,6 @@
         "offset=0, symmetry=RAMP_SYMMETRY, channel=1)",
         "dg_sweep.set_sync_state(True, channel=1); time.sleep(0.5)",
         "dg_temp.set_output(False, channel=2); time.sleep(1.0)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
-        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/analysis.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/analysis.py",
-          "start": 35,
-          "end": 46
-        },
-        {
-          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/analysis.py",
-          "start": 55,
-          "end": 66
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/analysis.py",
-          "start": 35,
-          "end": 46
-        }
-      ],
-      "preview": [
-        "return result, set(next(stage.artifacts for stage in self.stages if stage.id == item))",
-        "def analyze(run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):",
-        "ctx = AnalysisWorkflow(run_dir, analysis_parameters)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/t1_calibration/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 176,
-          "end": 184
-        },
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 188,
-          "end": 196
-        },
-        {
-          "path": "lab_workflows/experiment_modules/t1_calibration/workflow.py",
-          "start": 181,
-          "end": 189
-        }
-      ],
-      "preview": [
-        "self.save()",
-        "def _shutdown(self, *, disconnect_tec=True):",
-        "errors = []"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 94,
-          "end": 102
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 96,
-          "end": 104
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 96,
-          "end": 104
-        }
-      ],
-      "preview": [
-        "self.state[key] = inherited[key]",
-        "self.save()",
-        "def execute(self, selected):"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py",
-          "start": 197,
-          "end": 204
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 207,
-          "end": 214
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 210,
-          "end": 217
-        }
-      ],
-      "preview": [
-        "self.state.update(completion_status=\"cancelled\" if isinstance(failure, (WorkflowCancelled, KeyboardInterrupt)) else \"fai",
-        "failure_reason=str(failure) if failure else self.state.get(\"failure_reason\", \"本轮未完整采集\"))",
-        "if errors:"
       ]
     },
     {
@@ -6615,6 +4382,37 @@
       "language": "python",
       "lines": 8,
       "files": [
+        "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+        "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+        "lab_workflows/experiment_modules/projection_noise/workflow.py"
+      ],
+      "occurrences": [
+        {
+          "path": "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py",
+          "start": 155,
+          "end": 162
+        },
+        {
+          "path": "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py",
+          "start": 156,
+          "end": 163
+        },
+        {
+          "path": "lab_workflows/experiment_modules/projection_noise/workflow.py",
+          "start": 156,
+          "end": 163
+        }
+      ],
+      "preview": [
+        "try:",
+        "self.save()",
+        "except Exception as error:"
+      ]
+    },
+    {
+      "language": "python",
+      "lines": 8,
+      "files": [
         "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/preparation.py",
         "lab_workflows/experiment_modules/rf_phase_response/preparation.py",
         "lab_workflows/experiment_modules/rf_phase_sensitivity/preparation.py"
@@ -6863,62 +4661,31 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
+        "lab_workflows/experiments/analysis_workflow.py",
+        "lab_workflows/experiments/contained_analysis.py",
+        "lab_workflows/staged_workflow.py"
       ],
       "occurrences": [
         {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 60,
-          "end": 69
+          "path": "lab_workflows/experiments/analysis_workflow.py",
+          "start": 107,
+          "end": 115
         },
         {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 55,
-          "end": 64
+          "path": "lab_workflows/experiments/contained_analysis.py",
+          "start": 85,
+          "end": 93
         },
         {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 55,
-          "end": 64
+          "path": "lab_workflows/staged_workflow.py",
+          "start": 398,
+          "end": 406
         }
       ],
       "preview": [
-        "safety_shutdown=self.state.get(\"safety_shutdown\"), clock_sources=self.state.get(\"clock_sources\", {}))",
-        "def publish(self, message=\"等待选择下一模块\"):",
-        "value = self.snapshot()"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-        "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-        "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py"
-      ],
-      "occurrences": [
-        {
-          "path": "lab_workflows/experiment_modules/photon_shot_noise/workflow.py",
-          "start": 143,
-          "end": 151
-        },
-        {
-          "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/workflow.py",
-          "start": 137,
-          "end": 145
-        },
-        {
-          "path": "lab_workflows/experiment_modules/z_field_bandwidth/workflow.py",
-          "start": 142,
-          "end": 150
-        }
-      ],
-      "preview": [
-        "write_state(self.directory.root / \"acquisition_state.json\", self.snapshot())",
-        "self.publish(f\"{item} {self.states[item]['status']}\")",
-        "except Exception:"
+        "self.revision += 1",
+        "break",
+        "if any(record[\"status\"] == \"stale\" for record in self.states.values()):"
       ]
     },
     {
@@ -7018,68 +4785,6 @@
       "language": "python",
       "lines": 8,
       "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_common.py",
-          "start": 95,
-          "end": 102
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 217,
-          "end": 224
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 113,
-          "end": 120
-        }
-      ],
-      "preview": [
-        "def _load_params(root: Path, args: argparse.Namespace) -> RfPhaseSensitivityParams:",
-        "defaults_path = root / \"params\" / \"experiments\" / f\"{run_format.EXPERIMENT_ID}.yaml\"",
-        "base = RfPhaseSensitivityParams.from_yaml(defaults_path)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/20261127_mx_standard_phase_noise/measure_devices.py",
-          "start": 97,
-          "end": 104
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_devices.py",
-          "start": 88,
-          "end": 95
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_devices.py",
-          "start": 90,
-          "end": 97
-        }
-      ],
-      "preview": [
-        "def _set_main_field_ma(ctx: StudyContext, target_ma: float) -> dict[str, Any]:",
-        "limits = load_safety_limits(ctx.root)",
-        "target_ma = float(target_ma)"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
         "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
         "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
         "scripts/rf_phase_sensitivity/_px_field_states_scope_capture.py"
@@ -7105,37 +4810,6 @@
         "\"scope_errors\": scope_errors,",
         "\"action_errors\": park_errors,",
         "\"disconnect_errors\": list(disconnect_report.disconnect_errors),"
-      ]
-    },
-    {
-      "language": "python",
-      "lines": 8,
-      "files": [
-        "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-        "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-        "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py"
-      ],
-      "occurrences": [
-        {
-          "path": "scripts/rf_phase_sensitivity/_noise_breakdown_common.py",
-          "start": 182,
-          "end": 192
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_common.py",
-          "start": 66,
-          "end": 76
-        },
-        {
-          "path": "scripts/rf_phase_sensitivity/_px_field_states_scope_common.py",
-          "start": 85,
-          "end": 95
-        }
-      ],
-      "preview": [
-        "self.state[\"study_root\"] = str(directory.root)",
-        "def save(self) -> None:",
-        "self.directory.update_config(**self.state)"
       ]
     }
   ],
@@ -7176,51 +4850,6 @@
       "area": "scripts/rf_phase_sensitivity"
     },
     {
-      "path": "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_plotting.py",
-      "line": 11,
-      "name": "render",
-      "kind": "function",
-      "lines": 278,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/bb_power_scan_burst/analysis_plotting.py",
-      "line": 12,
-      "name": "render",
-      "kind": "function",
-      "lines": 267,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/point_analysis.py",
-      "line": 38,
-      "name": "evaluate_mx_y_rf_point",
-      "kind": "function",
-      "lines": 261,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py",
-      "line": 444,
-      "name": "analyze_data",
-      "kind": "function",
-      "lines": 254,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py",
-      "line": 426,
-      "name": "fit_doublelorentzian",
-      "kind": "function",
-      "lines": 247,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
       "path": "scripts/rf_phase_sensitivity/_px_bias_map_scope_capture.py",
       "line": 23,
       "name": "run_capture",
@@ -7228,33 +4857,6 @@
       "lines": 246,
       "category": "production",
       "area": "scripts/rf_phase_sensitivity"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py",
-      "line": 52,
-      "name": "fit_one_shot",
-      "kind": "function",
-      "lines": 235,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/bb_power_scan_burst/fitting.py",
-      "line": 41,
-      "name": "fit_one_shot",
-      "kind": "function",
-      "lines": 224,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
-    },
-    {
-      "path": "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py",
-      "line": 249,
-      "name": "evaluate",
-      "kind": "function",
-      "lines": 213,
-      "category": "production",
-      "area": "lab_workflows/experiment_modules"
     },
     {
       "path": "scripts/rf_phase_sensitivity/20261201_six_state_scope/capture_capture.py",
@@ -8472,6 +6074,15 @@
       "area": "lab_workflows/experiment_modules"
     },
     {
+      "path": "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py",
+      "line": 631,
+      "name": "fit_doublelorentzian",
+      "kind": "function",
+      "lines": 91,
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
       "path": "lab_workflows/experiment_modules/noise_spectrum_xy/preparation.py",
       "line": 245,
       "name": "build_run_config",
@@ -8493,6 +6104,15 @@
       "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_figures_response.py",
       "line": 23,
       "name": "_plot_measured_amplitude_response",
+      "kind": "function",
+      "lines": 89,
+      "category": "production",
+      "area": "lab_workflows/experiment_modules"
+    },
+    {
+      "path": "lab_workflows/experiment_modules/mx_y_rf_sensitivity/point_analysis.py",
+      "line": 295,
+      "name": "evaluate_mx_y_rf_point",
       "kind": "function",
       "lines": 89,
       "category": "production",
