@@ -1,4 +1,8 @@
 """预检、连接、时钟、固定输出与温度准备。"""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, TypedDict
+
 from lab_workflows.steps import initialize_lockin_inputs
 import numpy as np
 from gs200 import GS200Instrument
@@ -12,6 +16,29 @@ from ...steps import DeviceSession, connect_signal_generator_routes, synchronize
 from ...steps.safety_shutdown import disconnect_device_mapping
 from .models import NoiseSpectrumXYParams
 from ._helpers import _RuntimeCancellation, set_temp_switch
+
+if TYPE_CHECKING:
+    from ...device_types import Lockin
+    from ...steps.routed_signal_generator import RoutedSignalGenerator
+
+
+class NoiseXyDevices(TypedDict):
+    """``connect_instruments`` 返回、存入 ``ctx.devices`` 的设备表；路由键对应 mapping 中的信号源组。"""
+
+    gs200: GS200Instrument
+    dg_comp: RoutedSignalGenerator
+    dg_sweep: RoutedSignalGenerator
+    dg_mod: RoutedSignalGenerator
+    dg_temp: RoutedSignalGenerator
+    tec: TECInstrument | None
+    dg_laser: RoutedSignalGenerator
+    hf2: Lockin
+
+
+def xy_devices(ctx) -> NoiseXyDevices:
+    """``ctx.devices`` 的类型化视图，返回同一个字典。"""
+    return ctx.devices
+
 EXPERIMENT_TYPE = "Noise_Spectrum_XY_Ctrl"
 PURPOSE = "noise_spectroscopy"
 

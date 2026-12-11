@@ -16,6 +16,7 @@ from .phase import set_xy_sine_peak
 from .preparation import build_run_config, EXPERIMENT_TYPE
 from .run_format import RAW_FORMAT_VERSION
 from lab_workflows.common import data_root
+from .preparation import xy_devices
 
 
 def restore_demod(devices, params, calibrated_phase):
@@ -38,7 +39,7 @@ def prepare_daq(devices, params, calibrated_phase):
 
 
 def verify_daq_mode(ctx):
-    verify_lockin_acquisition_mode(ctx.devices["hf2"],
+    verify_lockin_acquisition_mode(xy_devices(ctx)["hf2"],
         demod_index=ctx.params.hf2_demod_idx, requested_rate_hz=ctx.params.hf2_daq_rate,
         acquisition_rate_hz=ctx.daq_settings[0], time_constant_s=ctx.params.hf2_daq_tc,
         phase_deg=ctx.calibrated_phase)

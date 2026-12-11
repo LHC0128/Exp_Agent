@@ -30,6 +30,7 @@ from .stages import ACQUISITION, invalidate, validate_selection
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.workflow_state import write_state
 from lab_workflows.common import data_root
+from .preparation import xy_devices
 
 
 # %% 共享节点
@@ -59,32 +60,32 @@ def execute_shared_nodes(ctx, item):
     elif item == "A05":
         preparation.configure_temperature(ctx.devices, ctx.params)
     elif item == "A06":
-        configure_pump(ctx.devices["dg_mod"], ctx.params, ctx.limits)
+        configure_pump(xy_devices(ctx)["dg_mod"], ctx.params, ctx.limits)
         ctx.outputs["Pump"] = "ON"
     elif item == "A07":
-        configure_sequence_2_trigger(ctx.devices["dg_sweep"], ctx.params, ctx.limits)
+        configure_sequence_2_trigger(xy_devices(ctx)["dg_sweep"], ctx.params, ctx.limits)
         ctx.outputs["共用触发"] = "ON"
     elif item == "A08":
-        ctx.calibrated_phase = calibrate_hf2_phase(ctx.devices["hf2"], ctx.devices["dg_comp"],
-            ctx.devices["dg_temp"], ctx.params, ctx.limits)
+        ctx.calibrated_phase = calibrate_hf2_phase(xy_devices(ctx)["hf2"], xy_devices(ctx)["dg_comp"],
+            xy_devices(ctx)["dg_temp"], ctx.params, ctx.limits)
         ctx.phase_parameters = ctx.params
         ctx.demod_mode = "phase"
         ctx.outputs.update(X="OFF", Y="OFF", 温控="ON")
     elif item == "A09":
-        configure_xy_sine(ctx.devices["dg_comp"], ctx.params, ctx.limits)
+        configure_xy_sine(xy_devices(ctx)["dg_comp"], ctx.params, ctx.limits)
         ctx.outputs.update(X="OFF", Y="OFF")
     elif item == "A10":
         if ctx.demod_mode != "phase":
             acquisition.restore_demod(ctx.devices, ctx.params, ctx.calibrated_phase)
             ctx.demod_mode = "phase"
         # 重试时先恢复校相峰值；扫描可能已经改变了仪器幅度。
-        phase.verify_xy_mode(ctx.devices["dg_comp"], ctx.params)
+        phase.verify_xy_mode(xy_devices(ctx)["dg_comp"], ctx.params)
         for channel in (1, 2):
-            ctx.devices["dg_comp"].set_output(False, channel=channel)
-            ctx.devices["dg_comp"].set_amplitude(2 * validate_sine_peak(
+            xy_devices(ctx)["dg_comp"].set_output(False, channel=channel)
+            xy_devices(ctx)["dg_comp"].set_amplitude(2 * validate_sine_peak(
                 ctx.params.xy_calib_envelope_v, ctx.limits), channel=channel)
-        ctx.xy_result = calibrate_xy_control(ctx.devices["hf2"], ctx.devices["dg_comp"],
-            ctx.devices["dg_temp"], ctx.params, ctx.limits)
+        ctx.xy_result = calibrate_xy_control(xy_devices(ctx)["hf2"], xy_devices(ctx)["dg_comp"],
+            xy_devices(ctx)["dg_temp"], ctx.params, ctx.limits)
         ctx.outputs.update(X="ON", Y="ON", 温控="ON")
         if not ctx.xy_result.converged:
             ctx.states[item] = {"status": "quality_failed", "error": "XY 校相未收敛，禁止扫描；可以调整参数后重试"}
@@ -96,8 +97,8 @@ def execute_shared_nodes(ctx, item):
     elif item == "A12":
         if ctx.demod_mode != "daq":
             raise ValueError("解调器已恢复，请重新执行 A11 DAQ 准备")
-        phase.verify_xy_mode(ctx.devices["dg_comp"], ctx.params)
-        verify_lockin_acquisition_mode(ctx.devices["hf2"],
+        phase.verify_xy_mode(xy_devices(ctx)["dg_comp"], ctx.params)
+        verify_lockin_acquisition_mode(xy_devices(ctx)["hf2"],
             demod_index=ctx.params.hf2_demod_idx, requested_rate_hz=ctx.params.hf2_daq_rate,
             acquisition_rate_hz=ctx.daq_settings[0], time_constant_s=ctx.params.hf2_daq_tc,
             phase_deg=ctx.calibrated_phase)

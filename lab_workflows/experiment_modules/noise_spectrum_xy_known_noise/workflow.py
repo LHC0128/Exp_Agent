@@ -13,6 +13,7 @@ from .models import NoiseSpectrumXYKnownNoiseParams
 from . import acquisition, excitation, stages, preparation
 from .preparation import preflight
 from .safety import safe_scan_outputs_off
+from ..noise_spectrum_xy.preparation import xy_devices as _xy_devices
 
 
 class Workflow(NoiseXYScan):
@@ -54,12 +55,12 @@ class Workflow(NoiseXYScan):
                 raise ValueError("解调器已恢复，请重新执行 A12 DAQ 准备")
             if not self.xy_result or not self.xy_result.converged:
                 raise ValueError("XY 校相未通过，禁止扫描")
-            phase.verify_xy_mode(self.devices["dg_comp"], self.params)
-            verify_lockin_acquisition_mode(self.devices["hf2"],
+            phase.verify_xy_mode(_xy_devices(self)["dg_comp"], self.params)
+            verify_lockin_acquisition_mode(_xy_devices(self)["hf2"],
                 demod_index=self.params.hf2_demod_idx, requested_rate_hz=self.params.hf2_daq_rate,
                 acquisition_rate_hz=self.daq_settings[0], time_constant_s=self.params.hf2_daq_tc,
                 phase_deg=self.calibrated_phase)
-            self.noise_readback = excitation.verify_noise_waveform(self.devices["dg_sweep"], self.noise_waveform, self.params, self.limits)
+            self.noise_readback = excitation.verify_noise_waveform(_xy_devices(self)["dg_sweep"], self.noise_waveform, self.params, self.limits)
             acquisition.acquire_scan(self)
             self.states[item]["artifacts"] = ["experiment_config.yaml", *[str(path.relative_to(self.run_dir)).replace("\\", "/") for path in sorted((self.run_dir / "raw").iterdir())]]
             self.outputs.update(X="ON" if self.axes[1][-1] else "OFF", Y="ON" if self.axes[1][-1] else "OFF",

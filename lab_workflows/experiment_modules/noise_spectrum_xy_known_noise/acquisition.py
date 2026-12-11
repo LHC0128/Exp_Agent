@@ -19,6 +19,7 @@ from ..noise_spectrum_xy._helpers import set_temp_switch
 from ...common import WorkflowCancelled
 from ...experiment_runtime import report_runtime_progress
 from lockin_amplifier import DAQConfig, daq, result_rate, acquisition_metadata, save_acquisition_metadata
+from ..noise_spectrum_xy.preparation import xy_devices as _xy_devices
 
 DATA_TYPE = "Noise_Spectrum_XY_Ctrl_Known_Noise"
 
@@ -60,22 +61,22 @@ def acquire_scan(ctx):
                  calibration_K_Hz_per_V=params.xy_ctrl_k_hz_per_v, calibration_B_Hz=params.xy_ctrl_b_hz)
         for index, envelope in enumerate(envelopes):
             check_cancelled()
-            set_xy_sine_peak(ctx.devices["dg_comp"], envelope, ctx.xy_result.final_phase_deg, params.xy_ctrl_quad, ctx.limits)
-            ctx.devices["dg_sweep"].set_output(bool(index % 2), channel=1)
+            set_xy_sine_peak(_xy_devices(ctx)["dg_comp"], envelope, ctx.xy_result.final_phase_deg, params.xy_ctrl_quad, ctx.limits)
+            _xy_devices(ctx)["dg_sweep"].set_output(bool(index % 2), channel=1)
             with DeferredAcquisitionWrites() as pending:
                 with acquisition_window(
-                    lambda enabled: set_temp_switch(ctx.devices["dg_temp"], enabled, params, ctx.limits, restore_wait=enabled),
+                    lambda enabled: set_temp_switch(_xy_devices(ctx)["dg_temp"], enabled, params, ctx.limits, restore_wait=enabled),
                     wait_for_settle, params.system_settle_s,
                 ):
                     cfg = DAQConfig(device=ctx.mapping["lockin_demod0"]["device_id"], trigger_type=0,
                         duration=params.hf2_daq_duration, grid_cols=cols, grid_rows=1, grid_mode=2, signal_paths=["sample.y"])
                     def acquire():
-                        results = daq.acquire_data(ctx.devices["hf2"], cfg, demod_idx=params.hf2_demod_idx,
+                        results = daq.acquire_data(_xy_devices(ctx)["hf2"], cfg, demod_idx=params.hf2_demod_idx,
                             actual_rate=rate, requested_rate=params.hf2_daq_rate, timeout=params.hf2_daq_duration + 10,
                             cancellation_check=check_cancelled, strict_cleanup=True)
                         config["hf2_daq"].update(acquisition_metadata(results))
                         return results
-                    acquire_pair(index, raw, ctx.devices["dg_sweep"], 1, acquire, params.system_settle_s, pending=pending, first_prepared=True)
+                    acquire_pair(index, raw, _xy_devices(ctx)["dg_sweep"], 1, acquire, params.system_settle_s, pending=pending, first_prepared=True)
             report_runtime_progress("A13", f"配对扫描 {index+1}/{len(envelopes)}", 100*(index+1)/len(envelopes),
                 estimated_remaining_seconds=(time.monotonic()-started)/(index+1)*(len(envelopes)-index-1))
         config["completion_status"] = "completed"

@@ -5,6 +5,7 @@ from ...common import validate_safety_limit
 from ...steps import ArbitraryWaveformSpec, upload_arbitrary
 from ...experiment_runtime import check_cancelled
 from .generation import generate_known_noise_waveform, ZFrequencyCalibration
+from ..noise_spectrum_xy.preparation import xy_devices as _xy_devices
 
 
 def validate_noise_levels(amplitude_vpp, limits):
@@ -55,6 +56,6 @@ def prepare_noise(ctx):
     waveform = generate_known_noise_waveform(repeat_freq_hz=params.noise_repeat_freq_hz,
                                               bands=params.noise_bands(), seed=params.noise_seed)
     calibration = ZFrequencyCalibration(params.z_calibration_k_hz_per_v)
-    actual = upload_noise_waveform(ctx.devices["dg_sweep"], waveform, params, ctx.limits)
+    actual = upload_noise_waveform(_xy_devices(ctx)["dg_sweep"], waveform, params, ctx.limits)
     ctx.noise_waveform, ctx.z_calibration, ctx.noise_readback = waveform, calibration, actual
     ctx.outputs["Z"] = "OFF"
