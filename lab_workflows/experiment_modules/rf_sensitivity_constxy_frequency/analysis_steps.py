@@ -13,6 +13,7 @@ from .stages import ANALYSIS_KEYS
 from .analysis_calculation import extract_responses, fit_responses
 from .analysis_algorithms import _to_jsonable
 from .storage import save_npz
+from ...common import atomic_write
 
 ARRAY_KEYS = ("freqs_daq", "amps_raw", "amps_corr", "picked_freqs", "freq_errors", "is_suspicious_arr", "freqs_dR",
     "R_vec", "R_scalar", "R_scalar_std", "X_mean", "Y_mean", "phase_vec_deg", "phase_vec_rad", "freqs_li", "li_x", "li_y",
@@ -122,11 +123,8 @@ def load_inputs(run_dir):
 
 
 def write_product(path, value):
-    path = Path(path)
-    temporary = path.with_name(path.name+".tmp")
-    # 科学文件沿用原 JSON 中 NaN／Infinity 诊断；会话/API 摘要不返回这些数值。
-    temporary.write_text(json.dumps(_to_jsonable(value), ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(path)
+    # 科学文件保留原 JSON 的 NaN、Infinity 语义；会话/API 摘要另行清理这些非值。
+    atomic_write(path, json.dumps(_to_jsonable(value), ensure_ascii=False, indent=2))
 
 
 def read_product(path):

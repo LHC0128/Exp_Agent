@@ -314,14 +314,14 @@ def test_restore_failure_rescues_data_and_preserves_primary(rig, primary):
 
 
 def test_save_failure_atomic_previous_and_recovery_matrix(rig, monkeypatch):
-    replace_file, calls = acquisition.os.replace, []
+    replace_file, calls = os.replace, []
     def fail(source, target):
         if target.name == "demod3_r_mean_matrix.npz":
             calls.append(target)
             if len(calls) == 2:
                 raise OSError("磁盘原子替换失败")
         return replace_file(source, target)
-    monkeypatch.setattr(acquisition.os, "replace", fail)
+    monkeypatch.setattr(os, "replace", fail)
     ctx = workflow.Workflow(rig.params)
     with pytest.raises(OSError, match="磁盘原子替换失败"):
         try:

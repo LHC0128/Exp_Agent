@@ -1,5 +1,4 @@
 """蛇形功率扫描；完整工作点复用原 R 响应/噪声协议与恢复后写盘。"""
-from pathlib import Path
 import io
 import sys
 from time import monotonic
@@ -10,16 +9,12 @@ from ...common import validate_safety_limit
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ..mx_y_rf_sensitivity.acquisition_steps import RPointQualityError, acquire_mx_y_rf_point
 from .scan import build_power_axes, iter_serpentine_grid
+from ...common import atomic_write
 
 
 def _write_manifest(path, manifest):
-    """原子替换失败时保留上一份可恢复清单，不回退到截断覆盖。"""
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    try:
-        temporary.write_text(yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False), encoding="utf-8")
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    """原子替换；失败时保留上一份可恢复清单，不让中断留下截断文件。"""
+    atomic_write(path, yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False))
 
 
 def _initial_manifest(params, points):

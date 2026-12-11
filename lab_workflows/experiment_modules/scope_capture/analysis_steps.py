@@ -10,6 +10,7 @@ from scipy.signal import welch
 from ...experiment_runtime import check_cancelled
 from ...plotting import format_axis, new_figure, save_figure_chart, set_plot_style
 from .run_format import analysis_block_reason
+from ...common import atomic_write
 
 
 def validate_waveform(time_s, voltage_v) -> tuple[np.ndarray, np.ndarray, float]:
@@ -59,9 +60,7 @@ def envelope_indices(values: np.ndarray, maximum: int = 6000) -> np.ndarray:
 
 
 def _json(path: Path, value) -> None:
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False), encoding="utf-8")
-    temporary.replace(path)
+    atomic_write(path, json.dumps(value, ensure_ascii=False, allow_nan=False))
 
 
 def vertical_metadata(snapshots: list[dict], voltage: np.ndarray) -> dict:

@@ -323,8 +323,7 @@
    "BLE001": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
-   "BLE001": 1,
-   "F401": 1
+   "BLE001": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis.py": {
    "F401": 4

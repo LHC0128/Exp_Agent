@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-import os
 import time
 
 import numpy as np
@@ -13,6 +12,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import DeferredAcquisitionWrites, acquisition_window
 from . import excitation, run_format
 from .scan import build_scan_axes, iter_frequency_batches
+from ...common import atomic_write
 
 
 
@@ -59,15 +59,11 @@ def acquire_demod_r_mean(collector: Any, expected_path: str, duration_s: float, 
 
 
 def save_matrix(path, r_mean_v, control_frequency_hz, envelope_v, demod3_frequency_hz):
-    """临时文件原子替换，慢盘或失败不截断上一份完整矩阵。"""
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    try:
-        with temporary.open("wb") as stream:
-            np.savez(stream, r_mean_V=np.asarray(r_mean_v), control_frequency_Hz=np.asarray(control_frequency_hz),
-                xy_envelope_voltage_V=np.asarray(envelope_v), demod3_frequency_Hz=np.asarray(demod3_frequency_hz))
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    """临时文件原子替换；写盘或替换失败不截断上一份完整矩阵。"""
+    atomic_write(path, lambda stream: np.savez(
+        stream, r_mean_V=np.asarray(r_mean_v), control_frequency_Hz=np.asarray(control_frequency_hz),
+        xy_envelope_voltage_V=np.asarray(envelope_v), demod3_frequency_Hz=np.asarray(demod3_frequency_hz)),
+        fsync=False)
 
 
 def _persist_batch(directory, matrix, control, envelope, frequencies, records):

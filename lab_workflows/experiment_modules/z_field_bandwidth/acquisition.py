@@ -9,6 +9,7 @@ from lockin_amplifier import DAQConfig, DemodulatorConfig, OscillatorConfig, dem
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
 from . import preparation
+from ...common import atomic_write
 
 
 def wait(seconds):
@@ -33,10 +34,7 @@ def save_npz(path, **values):
 
 
 def save_json(path, value):
-    path = Path(path)
-    temporary = path.with_name(path.name+"."+uuid4().hex+".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(path)
+    atomic_write(path, json.dumps(value, ensure_ascii=False, indent=2))
 
 
 def persist_point(raw, name, record, records):

@@ -11,7 +11,6 @@ import json
 import math
 import re
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from zipfile import BadZipFile
 
 import numpy as np
@@ -20,6 +19,7 @@ import yaml
 from ..z_chain_common.keys import (LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY,
                                    TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 from .models import RfPhaseResponseParams
+from ...common import atomic_write
 
 EXPERIMENT_ID = "rf-phase-response"
 DATA_TYPE = "rf_phase_response"
@@ -161,15 +161,9 @@ def write_frame(run_dir, label, kind, metadata, **arrays):
     meta = dict(metadata, label=label, kind=kind)
     _validate_frame(label, kind, meta, arrays)
     payload = json.dumps(meta, ensure_ascii=False, allow_nan=False)
-    temporary = None
-    try:
-        with NamedTemporaryFile(dir=path.parent, prefix=".frame_", suffix=".tmp", delete=False) as stream:
-            temporary = Path(stream.name)
-            np.savez_compressed(stream, metadata=np.asarray(payload), **arrays)
-        temporary.rename(path)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    # 不覆盖：同名帧已存在即 FileExistsError；逐帧写盘不 fsync，保持采集节拍。
+    atomic_write(path, lambda stream: np.savez_compressed(stream, metadata=np.asarray(payload), **arrays),
+                 overwrite=False, fsync=False)
     return "raw/" + path.name
 
 

@@ -1,17 +1,11 @@
 """原子 NPZ 保存；正常写盘失败时保留单独抢救文件。"""
 from pathlib import Path
 import numpy as np
+from ...common import atomic_write
 
 
 def save_npz(path, **values):
-    path = Path(path)
-    temporary = path.with_suffix(".npz.tmp")
-    try:
-        with temporary.open("wb") as stream:
-            np.savez(stream, **values)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    atomic_write(path, lambda stream: np.savez(stream, **values), fsync=False)
 
 
 def save_shot(path, **values):

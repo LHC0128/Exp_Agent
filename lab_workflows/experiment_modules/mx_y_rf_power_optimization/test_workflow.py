@@ -266,14 +266,14 @@ def test_manifest_replace_failure_keeps_previous_complete_file(tmp_path, monkeyp
     previous = path.read_bytes()
     replace_file = Path.replace
     def fail(source, target):
-        if source.name == "manifest.yaml.tmp":
+        if source.name.startswith(".manifest.yaml.") and source.suffix == ".tmp":
             raise PermissionError("模拟 Windows 文件占用")
         return replace_file(source, target)
     monkeypatch.setattr(Path, "replace", fail)
     with pytest.raises(PermissionError):
         acquisition._write_manifest(path, {"points": {"new": "running"}})
     assert path.read_bytes() == previous
-    assert not path.with_suffix(".yaml.tmp").exists()
+    assert not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob(".*.tmp"))
 
 
 def test_visible_parameters_and_impacts_use_actual_schema():

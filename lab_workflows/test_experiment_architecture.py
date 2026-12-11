@@ -424,6 +424,59 @@ def test_safety_limit_has_single_definition():
         "`from lab_workflows.common import validate_safety_limit`：" + "；".join(violations))
 
 
+ATOMIC_WRITE_HOME = "lab_workflows/common.py"
+ATOMIC_WRITE_SCAN_DIRS = ("lab_workflows", "src", "GUI/backend")
+_HAND_ROLLED_REPLACE = re.compile(r"os\.replace\(|\b\w*(?:tmp|temp)\w*\.(?:replace|rename)\(", re.IGNORECASE)
+# 手写“临时文件 + 替换”的剩余点，冻结于 2026-12-11，只减不增；新写盘一律用 common.atomic_write。
+# 保留原因：抢救文件语义（constxy/z_field_bandwidth save_npz、projection_noise、workflow_state）、
+# 替换前版本冲突检查（device_ports、wiring）、占用时退回直写（probe_detuning）、成对替换（interactive）。
+# 文件不存在的条目跳过：在研未提交模块（mx_sine）。
+HAND_ROLLED_ATOMIC_WRITES = {
+    "lab_workflows/device_ports.py": 1,
+    "lab_workflows/experiment_modules/mx_sine_control_field_optimization/run_format.py": 1,
+    "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/run_format.py": 1,
+    "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/acquisition.py": 1,
+    "lab_workflows/experiment_modules/projection_noise/acquisition.py": 1,
+    "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/storage.py": 2,
+    "lab_workflows/experiment_modules/z_field_bandwidth/acquisition.py": 2,
+    "lab_workflows/plotting/interactive.py": 2,
+    "lab_workflows/wiring.py": 1,
+    "lab_workflows/workflow_state.py": 1,
+}
+
+
+def _hand_rolled_replacements(root: Path) -> dict[str, int]:
+    counts = {}
+    for directory in ATOMIC_WRITE_SCAN_DIRS:
+        for path in sorted((root / directory).rglob("*.py")):
+            relative = path.relative_to(root).as_posix()
+            if path.name.startswith("test_") or relative == ATOMIC_WRITE_HOME or "__pycache__" in path.parts:
+                continue
+            found = len(_HAND_ROLLED_REPLACE.findall(path.read_text(encoding="utf-8")))
+            if found:
+                counts[relative] = found
+    return counts
+
+
+def test_hand_rolled_atomic_write_guard_detects_patterns(tmp_path):
+    module = tmp_path / "lab_workflows" / "demo.py"
+    module.parent.mkdir()
+    module.write_text("os.replace(a, b)\ntemporary.replace(path)\ntmp_path.rename(path)\n"
+                      "text.replace('a', 'b')\npath.replace(backup / path.name)\n", encoding="utf-8")
+    assert _hand_rolled_replacements(tmp_path) == {"lab_workflows/demo.py": 3}
+
+
+def test_hand_rolled_atomic_writes_only_shrink():
+    actual = _hand_rolled_replacements(ROOT)
+    grown = [f"{path} {HAND_ROLLED_ATOMIC_WRITES.get(path, 0)}→{count}" for path, count in sorted(actual.items())
+             if count > HAND_ROLLED_ATOMIC_WRITES.get(path, 0)]
+    assert not grown, ("新增了手写的临时文件替换，请改用 lab_workflows.common.atomic_write"
+                       "（覆盖/不覆盖、fsync、占用重试已统一）：" + "；".join(grown))
+    stale = [f"{path} {allowed}→{actual.get(path, 0)}" for path, allowed in sorted(HAND_ROLLED_ATOMIC_WRITES.items())
+             if (ROOT / path).exists() and actual.get(path, 0) < allowed]
+    assert not stale, "手写原子替换已减少，请同步收紧 HAND_ROLLED_ATOMIC_WRITES：" + "；".join(stale)
+
+
 def test_registry_definitions_follow_order_file():
     """`_DEFINITIONS` 的稳定 ID 顺序必须与 registry_order.txt 逐项相同。"""
     entries = _registered_entries(ROOT)
