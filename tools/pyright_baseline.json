@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 2463,
+ "total": 2028,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -72,7 +72,8 @@
    "reportAttributeAccessIssue": 1
   },
   "lab_workflows/clock_sync.py": {
-   "reportArgumentType": 1
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 6
   },
   "lab_workflows/common.py": {
    "reportArgumentType": 2,
@@ -1028,7 +1029,7 @@
    "reportCallIssue": 1
   },
   "lab_workflows/instrument_control/apply.py": {
-   "reportAttributeAccessIssue": 58,
+   "reportAttributeAccessIssue": 84,
    "reportPossiblyUnboundVariable": 3,
    "reportReturnType": 3
   },
@@ -1036,11 +1037,12 @@
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/instrument_control/read.py": {
-   "reportAttributeAccessIssue": 39
+   "reportAttributeAccessIssue": 56,
+   "reportCallIssue": 2
   },
   "lab_workflows/instrument_control/targets.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 54,
+   "reportAttributeAccessIssue": 79,
    "reportPossiblyUnboundVariable": 4
   },
   "lab_workflows/lockin_compatibility.py": {
@@ -1099,7 +1101,7 @@
   },
   "lab_workflows/z_arbitrary_control.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 15,
+   "reportAttributeAccessIssue": 20,
    "reportOptionalMemberAccess": 1,
    "reportOptionalSubscript": 1
   },
@@ -1159,56 +1161,9 @@
    "reportAttributeAccessIssue": 1,
    "reportOptionalMemberAccess": 2
   },
-  "src/signal_generator/dg4000_arb.py": {
-   "reportAttributeAccessIssue": 20
-  },
-  "src/signal_generator/dg4000_io.py": {
-   "reportAttributeAccessIssue": 4
-  },
-  "src/signal_generator/dg4000_modulation.py": {
-   "reportAttributeAccessIssue": 106
-  },
-  "src/signal_generator/dg4000_output.py": {
-   "reportAttributeAccessIssue": 16
-  },
-  "src/signal_generator/dg4000_setup.py": {
-   "reportAttributeAccessIssue": 22
-  },
-  "src/signal_generator/dg4000_sweep_burst.py": {
-   "reportAttributeAccessIssue": 53
-  },
-  "src/signal_generator/dg4000_wave.py": {
-   "reportAttributeAccessIssue": 83,
-   "reportInconsistentOverload": 3
-  },
   "src/signal_generator/dg900.py": {
    "reportAttributeAccessIssue": 1,
    "reportOptionalMemberAccess": 4
-  },
-  "src/signal_generator/dg900_arb.py": {
-   "reportAttributeAccessIssue": 16
-  },
-  "src/signal_generator/dg900_burst.py": {
-   "reportAttributeAccessIssue": 38
-  },
-  "src/signal_generator/dg900_files.py": {
-   "reportAttributeAccessIssue": 45,
-   "reportOperatorIssue": 1
-  },
-  "src/signal_generator/dg900_io.py": {
-   "reportAttributeAccessIssue": 5
-  },
-  "src/signal_generator/dg900_modulation.py": {
-   "reportAttributeAccessIssue": 22
-  },
-  "src/signal_generator/dg900_output.py": {
-   "reportAttributeAccessIssue": 19
-  },
-  "src/signal_generator/dg900_setup.py": {
-   "reportAttributeAccessIssue": 18
-  },
-  "src/signal_generator/dg900_wave.py": {
-   "reportAttributeAccessIssue": 45
   },
   "src/tec_controller/instrument.py": {
    "reportOptionalMemberAccess": 2

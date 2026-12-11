@@ -5,9 +5,16 @@ from typing import Optional
 from hardware_gate.journal import journaled
 from signal_generator.types import ModType, OutputPolarity, WaveShape
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG4000ModMixin:
+class DG4000ModMixin(DG4000Host):
     """调制类型、调制源与各调制参数。"""
 
     # ==================================================================

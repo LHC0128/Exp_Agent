@@ -4,11 +4,20 @@ import logging
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING, cast
+
+from pyvisa.resources import MessageBasedResource
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 logger = logging.getLogger("signal_generator.dg4000")
 
 
 @journaled
-class DG4000IOMixin:
+class DG4000IOMixin(DG4000Host):
     """底层 I/O 与 IEEE 488.2 公用命令。"""
 
     # ==================================================================
@@ -23,12 +32,12 @@ class DG4000IOMixin:
     def write(self, command: str) -> None:
         self._ensure_connected()
         logger.debug(">> %s", command)
-        self._inst.write(command)
+        cast(MessageBasedResource, self._inst).write(command)  # _ensure_connected 失败即抛异常
 
     def query(self, command: str) -> str:
         self._ensure_connected()
         logger.debug(">> %s", command)
-        resp = self._inst.query(command).strip()
+        resp = cast(MessageBasedResource, self._inst).query(command).strip()
         logger.debug("<< %s", resp)
         return resp
 

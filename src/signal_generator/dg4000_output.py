@@ -9,9 +9,16 @@ from signal_generator.types import (
     OutputPolarity, SyncPolarity, VoltageUnit, normalize_output_load,
 )
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG4000OutputMixin:
+class DG4000OutputMixin(DG4000Host):
     """输出通道、负载与同步控制。"""
 
     # ==================================================================

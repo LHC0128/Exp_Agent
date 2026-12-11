@@ -9,9 +9,18 @@ import numpy as np
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING, cast
+
+from pyvisa.resources import MessageBasedResource
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG900Host
+else:
+    DG900Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG900FileMixin:
+class DG900FileMixin(DG900Host):
     """仪器存储器文件操作与 .arb 文件上传。"""
 
     @staticmethod
@@ -93,7 +102,7 @@ class DG900FileMixin:
             raise FileExistsError(f"仪器文件已存在: {file_path}；覆盖需显式设置 overwrite=True")
         chunks = self._arb_chunks(codes)
         self._ensure_connected()
-        instrument = self._inst
+        instrument = cast(MessageBasedResource, self._inst)  # _ensure_connected 失败即抛异常
         old_timeout = instrument.timeout
         old_read, old_write = instrument.read_termination, instrument.write_termination
         key = file_path.casefold()
@@ -128,6 +137,7 @@ class DG900FileMixin:
             raise ValueError("DG912 Pro 通道只能是 1 或 2")
         if (freq is None) == (sample_rate is None):
             raise ValueError("freq 和 sample_rate 必须且只能提供一个")
+        channel = int(channel)  # 已校验为 1 或 2；numpy 整数转内置 int，SCPI 文本不变
         file_path = self._file_path(file_path)
         if not file_path.lower().endswith((".arb", ".csv")):
             raise ValueError("此接口支持 .arb/.csv，.txt 加载需要未提供的分隔符和数据类型参数")
@@ -140,7 +150,7 @@ class DG900FileMixin:
             raise ValueError("freq 必须为有限正数")
         advanced = sample_rate is not None or points != self.DEFAULT_ARB_POINTS
         if advanced:
-            sample_rate = points * freq if sample_rate is None else sample_rate
+            sample_rate = points * cast(float, freq) if sample_rate is None else sample_rate
             if not math.isfinite(sample_rate) or not self.MIN_SAMPLE_RATE <= sample_rate <= self.MAX_SAMPLE_RATE:
                 raise ValueError(f"高级采样率需在 {self.MIN_SAMPLE_RATE}～{self.MAX_SAMPLE_RATE} Sa/s，不会自动降频")
         prefix = f":SOURce{channel}"
@@ -152,7 +162,7 @@ class DG900FileMixin:
         else:
             self.set_shape("CUSTom", channel)
             self.write(f':MMEMory:LOAD:DATA {channel},"{file_path}"')
-            self.set_frequency(freq, channel)
+            self.set_frequency(cast(float, freq), channel)  # 普通模式下 sample_rate 为空，freq 必有值
         self.set_amplitude(vpp, channel)
         self.set_offset(offset, channel)
         self.set_phase_adjust(phase, channel)

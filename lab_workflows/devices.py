@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from gs200 import GS200Instrument
 from keithley_6221 import Keithley6221Instrument
@@ -14,8 +14,11 @@ from .common import load_mapping
 from .instrument_config import load_device_definitions
 from lockin_amplifier import HF2Instrument, MFLIInstrument
 
+if TYPE_CHECKING:
+    from .device_types import Lockin, SignalGenerator
 
-def create_lockin(config: Mapping[str, Any], *, acquisition_requests=()):
+
+def create_lockin(config: Mapping[str, Any], *, acquisition_requests=()) -> Lockin:
     """按已解析映射创建锁相放大器，不连接硬件。"""
     if config.get("instrument") != "lockin_amplifier":
         raise ValueError("配置不是 lockin_amplifier 映射")
@@ -128,7 +131,7 @@ def create_signal_generator(
     *,
     channel: int | None = None,
     apply_load_policy: bool = True,
-) -> Any:
+) -> SignalGenerator:
     config = _resolve_signal_generator_config(config)
     model = signal_generator_model(config)
     resource = config.get('resource')

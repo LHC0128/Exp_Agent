@@ -4,9 +4,16 @@ from typing import Optional
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG900Host
+else:
+    DG900Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG900SetupMixin:
+class DG900SetupMixin(DG900Host):
     """setup_sine 等一键配置并打开输出的便捷方法。"""
 
     # ------------------------------------------------------------------

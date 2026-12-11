@@ -5,36 +5,44 @@ from typing import Literal, Optional, overload
 from hardware_gate.journal import journaled
 from signal_generator.types import PulseTransition, VoltageUnit, WaveShape
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG4000WaveMixin:
+class DG4000WaveMixin(DG4000Host):
     """基础波形与脉冲参数设置。"""
 
     # ==================================================================
     # 波形快速设置 — APPLy
     # ==================================================================
 
+    # 重载与实现读取的关键字一致：脉冲第四个参数是 delay，其余波形是 phase。
     @overload
-    def apply_wave(self, shape: Literal["SINusoid", "SQUare", "RAMP", "PULSe"],
-                   channel: Optional[int] = None,
+    def apply_wave(self, shape: Literal["SINusoid", "SQUare", "RAMP", "CUSTom", "HARMonic", "USER"],
+                   channel: Optional[int] = None, *,
                    freq: Optional[float] = None,
                    amp: Optional[float] = None, offset: Optional[float] = None,
-                   phase_or_delay: Optional[float] = None) -> None:
+                   phase: Optional[float] = None) -> None:
+        ...
+
+    @overload
+    def apply_wave(self, shape: Literal["PULSe"],
+                   channel: Optional[int] = None, *,
+                   freq: Optional[float] = None,
+                   amp: Optional[float] = None, offset: Optional[float] = None,
+                   delay: Optional[float] = None) -> None:
         ...
 
     @overload
     def apply_wave(self, shape: Literal["NOISe"],
-                   channel: Optional[int] = None,
+                   channel: Optional[int] = None, *,
                    amp: Optional[float] = None,
                    offset: Optional[float] = None) -> None:
-        ...
-
-    @overload
-    def apply_wave(self, shape: Literal["CUSTom", "HARMonic", "USER"],
-                   channel: Optional[int] = None,
-                   freq: Optional[float] = None,
-                   amp: Optional[float] = None, offset: Optional[float] = None,
-                   phase: Optional[float] = None) -> None:
         ...
 
     def apply_wave(self, shape, channel=None, **kwargs):

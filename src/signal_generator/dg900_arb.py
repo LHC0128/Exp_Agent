@@ -8,11 +8,18 @@ import numpy as np
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG900Host
+else:
+    DG900Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 logger = logging.getLogger("signal_generator.dg900")
 
 
 @journaled
-class DG900ArbMixin:
+class DG900ArbMixin(DG900Host):
     """归一化波表分块下载与任意波输出配置。"""
 
     @staticmethod

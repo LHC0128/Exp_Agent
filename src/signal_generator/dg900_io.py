@@ -4,11 +4,20 @@ import logging
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING, cast
+
+from pyvisa.resources import MessageBasedResource
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG900Host
+else:
+    DG900Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 logger = logging.getLogger("signal_generator.dg900")
 
 
 @journaled
-class DG900IOMixin:
+class DG900IOMixin(DG900Host):
     """底层 SCPI 查询与错误队列读取。"""
 
     # ------------------------------------------------------------------
@@ -19,7 +28,7 @@ class DG900IOMixin:
         """发送 SCPI 命令."""
         self._ensure_connected()
         logger.debug(">> %s", command)
-        self._inst.write(command)
+        cast(MessageBasedResource, self._inst).write(command)  # _ensure_connected 失败即抛异常
 
     def clear_status(self) -> None:
         """清除上一事务遗留的状态和错误队列."""
@@ -48,7 +57,7 @@ class DG900IOMixin:
         """发送 SCPI 查询并返回响应."""
         self._ensure_connected()
         logger.debug(">> %s", command)
-        resp = self._inst.query(command).strip()
+        resp = cast(MessageBasedResource, self._inst).query(command).strip()
         logger.debug("<< %s", resp)
         return resp
 

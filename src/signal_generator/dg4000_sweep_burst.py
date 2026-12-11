@@ -5,9 +5,16 @@ from typing import Optional
 from hardware_gate.journal import journaled
 from signal_generator.types import BurstMode, SweepSpacing
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG4000SweepBurstMixin:
+class DG4000SweepBurstMixin(DG4000Host):
     """扫描参数、脉冲串参数与手动触发。"""
 
     # ==================================================================

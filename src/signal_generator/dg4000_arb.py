@@ -8,9 +8,16 @@ import numpy as np
 
 from hardware_gate.journal import journaled
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG4000Host
+else:
+    DG4000Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG4000ArbMixin:
+class DG4000ArbMixin(DG4000Host):
     """任意波数据下载、播放参数与易失性存储区访问。"""
 
     # ==================================================================

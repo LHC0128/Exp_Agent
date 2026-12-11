@@ -5,9 +5,16 @@ from typing import Optional
 from hardware_gate.journal import journaled
 from signal_generator.types import BurstMode
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from signal_generator._host import DG900Host
+else:
+    DG900Host = object  # 宿主协议只用于类型检查，运行时基类不变
+
 
 @journaled
-class DG900BurstMixin:
+class DG900BurstMixin(DG900Host):
     """脉冲串模式、周期数与触发参数。"""
 
     # ------------------------------------------------------------------
