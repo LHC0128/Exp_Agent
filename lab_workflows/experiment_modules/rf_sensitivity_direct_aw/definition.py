@@ -1,6 +1,7 @@
 """RF 灵敏度（DirectAW）的正式注册定义。"""
 
 from pathlib import Path
+from typing import Any
 import json
 import yaml
 
@@ -28,7 +29,8 @@ def preflight_runner(values, *, adapter=ADAPTER):
         return [str(exc)]
 
 
-def analyze_runner(run_dir: Path, progress: ProgressCallback | None, *, adapter=ADAPTER, block_reason=analysis_block_reason) -> dict:
+def analyze_runner(run_dir: Path, progress: ProgressCallback | None, *, adapter: TypedWorkflowAdapter[Any] = ADAPTER,
+                   block_reason=analysis_block_reason) -> dict:
     # 在通用适配器写分析状态前拒绝旧格式，保持历史目录只读。
     config = yaml.safe_load((Path(run_dir) / "experiment_config.yaml").read_text(encoding="utf-8"))
     reason = block_reason(config)

@@ -1,5 +1,6 @@
 """逐帧温控窗口、每点探测锁档、重复平均与故障数据保护。"""
 import time
+from typing import Any
 import numpy as np
 from ...common import load_safety_limits, validate_safety_limit, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
@@ -36,7 +37,7 @@ def validate_record(time_s, signal, p):
     return 1 / interval
 
 
-def capture(ctx, duty, relative, *, rep_index=-1):
+def capture(ctx, duty, relative, *, rep_index=-1) -> dict[str, Any]:
     p, sg, scope, cfg = ctx.params, burst_devices(ctx)["sg"], burst_devices(ctx)["scope"], ctx.scope_config
     check_cancelled()
     gate = ctx.channels["Time_sequence"]

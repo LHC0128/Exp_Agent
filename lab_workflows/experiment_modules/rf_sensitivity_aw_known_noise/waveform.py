@@ -1,11 +1,12 @@
 """先以物理电压求和，再统一归一化；噪声幅度自动对齐设计 PSD。"""
 import math
+from typing import Any
 import numpy as np
 from ...common import validate_safety_limit
 from ..noise_spectrum_xy_known_noise.generation import generate_known_noise_waveform
 
 
-def generate_noise(params):
+def generate_noise(params) -> dict[str, Any]:
     source = generate_known_noise_waveform(repeat_freq_hz=params.noise_repeat_freq_hz,
         bands=params.noise_bands, seed=params.noise_seed)
     # 对齐方法与 XY 已知噪声实验一致：幅度 = 2×设计波形峰值，实际注入谱
@@ -22,7 +23,7 @@ def generate_noise(params):
         noise_rms_V=float(np.sqrt(np.mean(voltage ** 2))))
 
 
-def synthesize_z(noise, rf_vpp, rf_frequency_hz, phase_deg=0.0):
+def synthesize_z(noise, rf_vpp, rf_frequency_hz, phase_deg=0.0) -> dict[str, Any]:
     if not all(math.isfinite(float(v)) for v in (rf_vpp, rf_frequency_hz, phase_deg)) or rf_frequency_hz <= 0:
         raise ValueError("RF 幅度、频率和相位须有限，频率须为正")
     cycles = rf_frequency_hz / noise["repeat_frequency_Hz"]

@@ -35,7 +35,8 @@ def _mapping(value):
     return value if isinstance(value, dict) else {}
 
 
-def coarse_plot_data(run_dir, config, *, read_frame, frame_errors=Exception):
+def coarse_plot_data(run_dir, config, *, read_frame,
+                     frame_errors: type[BaseException] | tuple[type[BaseException], ...] = Exception):
     """读逐相位帧与 ``phase_response`` 状态，给 A03 相图/波形图所需的对齐数据。
 
     ``read_frame`` 是调用方的 ``(run_dir, label, kind) -> (metadata, arrays)``；
@@ -98,7 +99,7 @@ def coarse_plot_data(run_dir, config, *, read_frame, frame_errors=Exception):
                         + x_coef[2] * np.cos(rad - phi_c_rad)
                         + x_coef[3] * (v_grid / (1.0 + v_grid * v_grid)))
             else:
-                x_eq = (c0 + pos * np.exp(1j * rad) + neg * np.exp(-1j * rad)).real
+                x_eq = np.real(c0 + pos * np.exp(1j * rad) + neg * np.exp(-1j * rad))
             z_curve = x_eq + 1j * y_eq
             if best_deg is not None:
                 phi_b = math.radians(best_deg)

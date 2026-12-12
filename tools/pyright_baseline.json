@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 135,
+ "total": 126,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -29,9 +29,6 @@
    "reportOptionalOperand": 1,
    "reportOptionalSubscript": 2,
    "reportPossiblyUnboundVariable": 4
-  },
-  "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
    "reportGeneralTypeIssues": 1
@@ -82,7 +79,6 @@
    "reportGeneralTypeIssues": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
-   "reportArgumentType": 1,
    "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
@@ -90,24 +86,6 @@
   },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/definition.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/excitation.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
@@ -123,9 +101,6 @@
    "reportOptionalOperand": 2
   },
   "lab_workflows/experiment_modules/z_chain_common/mx_prep.py": {
-   "reportAttributeAccessIssue": 1
-  },
-  "lab_workflows/experiment_modules/z_chain_common/phase_plot.py": {
    "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/z_chain_common/sine_control.py": {
