@@ -40,6 +40,8 @@ def _load_noise(raw: Path, values: dict[str, Any], actual_rates: dict[str, Any],
         range_set: list[float] = []
         range_actual: list[float] = []
         freq: np.ndarray | None = None
+        # 首个量程的 PSD 频率轴；后续量程须与之一致。
+        freq_axis: np.ndarray | None = None
         n_avg = 0
         for directory in noise_dirs:
             files = sorted(directory.glob("noise_*.npy"))
@@ -61,7 +63,7 @@ def _load_noise(raw: Path, values: dict[str, Any], actual_rates: dict[str, Any],
                     if not np.array_equal(freq, freq_this):
                         raise ValueError("噪声波形得到的 PSD 频率轴不一致")
                     psd_sum += psd
-            if psd_by_range and not np.array_equal(freq_axis, freq):
+            if freq_axis is not None and not np.array_equal(freq_axis, freq):
                 raise ValueError("不同量程的 PSD 频率轴不一致")
             freq_axis = freq.copy()
             psd_by_range.append(psd_sum / len(files))

@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 301,
+ "total": 294,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -51,8 +51,7 @@
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/acquisition.py": {
-   "reportArgumentType": 2,
-   "reportPossiblyUnboundVariable": 1
+   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/analysis.py": {
    "reportArgumentType": 1,
@@ -135,8 +134,7 @@
   },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/acquisition.py": {
    "reportArgumentType": 2,
-   "reportOperatorIssue": 1,
-   "reportPossiblyUnboundVariable": 2
+   "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis_steps.py": {
    "reportOptionalMemberAccess": 4,
@@ -162,8 +160,7 @@
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
    "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 1,
-   "reportPossiblyUnboundVariable": 1
+   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis.py": {
    "reportArgumentType": 1,
@@ -197,9 +194,6 @@
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy/calibration.py": {
    "reportArgumentType": 2
-  },
-  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/acquisition.py": {
-   "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py": {
    "reportArgumentType": 1
@@ -305,8 +299,7 @@
   },
   "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
    "reportOptionalMemberAccess": 1,
-   "reportOptionalOperand": 1,
-   "reportPossiblyUnboundVariable": 1
+   "reportOptionalOperand": 1
   },
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
@@ -343,7 +336,6 @@
    "reportOperatorIssue": 3
   },
   "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
-   "reportPossiblyUnboundVariable": 1,
    "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_algorithms.py": {

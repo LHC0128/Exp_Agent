@@ -327,6 +327,8 @@ def _acquire_noise(
     rf_off_setter = set_y_rf_off_state or (
         lambda: _set_y_rf_zero_off(rf, channels["y_rf"])
     )
+    # 返回最后一段噪声回读的实际采样率；NOISE_N_AVG 的模型下限为 1。
+    measured_rate = actual_rate
     for index in range(params.noise_n_avg):
         check_cancelled()
         checker = devices.get("_compliance_checker")
@@ -363,6 +365,7 @@ def _acquire_noise(
                 settle_time_s=settle_time_s,
                 acquire=acquire_and_buffer,
             )
+        measured_rate = payload.get("actual_rate_Sa_s", actual_rate)
         if checker is not None:
             checker(f"{noise_label} {index + 1} 采集后")
         metadata = {
@@ -371,7 +374,7 @@ def _acquire_noise(
         }
         if noise_metadata:
             metadata.update(noise_metadata)
-    return float(payload.get("actual_rate_Sa_s", actual_rate))
+    return float(measured_rate)
 
 def acquire_mx_y_rf_point(
     params: MxYRFParams,

@@ -61,6 +61,8 @@ def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *
         point_dir.mkdir()
         frequencies = params.frequency_axis(z)
         means, stds, accepted_files = [], [], []
+        # 汇总文件记录最后一个点回读的实际采样率；扫频轴由参数校验保证非空。
+        point_rate = actual_rate
         for index, frequency_value in enumerate(frequencies):
             check_cancelled()
             frequency = float(frequency_value)
@@ -71,6 +73,7 @@ def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *
                             frequency_hz=frequency, pump_duty_percent=params.pump_mod_duty,
                             pulse_width_s=params.pump_mod_duty / 100 / frequency)
             summary, filename = point_reader(params, devices, channels, point_dir, metadata, actual_rate, device_id)
+            point_rate = summary.get("actual_rate_sa_s", actual_rate)
             means.append(summary["r_mean_v"])
             stds.append(summary["r_std_v"])
             accepted_files.append(filename)
@@ -81,7 +84,7 @@ def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *
         summary_path = point_dir / "frequency_scan.npz"
         np.savez(summary_path, z_bias_v=z, z_bias_commanded_v=z, predicted_center_hz=params.predicted_center(z),
                  frequency_hz=frequencies, r_mean_v=means, r_std_v=stds,
-                 actual_rate_sa_s=summary.get("actual_rate_sa_s", actual_rate), accepted_file=np.asarray(accepted_files))
+                 actual_rate_sa_s=point_rate, accepted_file=np.asarray(accepted_files))
         files.append(summary_path.relative_to(directory.root).as_posix())
         centers.append(params.predicted_center(z))
         finished_z.append(z)

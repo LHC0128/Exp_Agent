@@ -105,6 +105,8 @@ def acquire_scan(ctx):
     started, attempted = time.monotonic(), 0
     total = matrix.size
     report_runtime_progress("scan", "开始 Demod3 R 二维扫描", estimated_remaining_seconds=None)
+    # 汇总记录最后一次配置回读的 Demod3 实际采样率。
+    rate: float | None = None
     for row, voltage in enumerate(envelope):
         check_cancelled()
         excitation.upload(ctx, float(voltage), ctx.xy_phase_deg)
@@ -146,6 +148,8 @@ def acquire_scan(ctx):
             elapsed = time.monotonic() - started
             report_runtime_progress("scan", f"Demod3 R {attempted}/{total}", 100 * attempted / total,
                 estimated_remaining_seconds=elapsed / attempted * (total - attempted) if attempted else None)
+    if rate is None:
+        raise RuntimeError("Demod3 R 扫描没有配置任何频率点")
     return dict(elapsed_scan_s=time.monotonic() - started,
         completed_points=int(np.count_nonzero(np.isfinite(matrix))), attempted_points=attempted,
         actual_rates=ctx.state.get("actual_rates", {}) | {"demod3_Sa_s": float(rate)})

@@ -74,6 +74,8 @@ def _scan_optimal_control(params, run_dir, devices, channels, actual_rate, devic
     arrays = {name: np.full(shape, np.nan) for name in ("r_mean_v", "r_std_v")}
     attempts = np.full(shape, -1, dtype=int); files = np.full(shape, "", dtype=object)
     rf = devices["xy_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
+    # 汇总记录最后一个点回读的实际采样率；频率与相位轴由参数校验保证非空。
+    last_rate = actual_rate
     for fi, frequency in enumerate(frequencies):
         for pi, phase in enumerate(phases):
             check_cancelled()
@@ -82,6 +84,7 @@ def _scan_optimal_control(params, run_dir, devices, channels, actual_rate, devic
                 _rearm_y_rf(rf, channel, amplitude_vpp=params.frequency_rf_amplitude_vpp, phase_deg=float(phase), offset_v=params.y_rf_offset_v)
                 demod.configure_oscillator(hf2, OscillatorConfig(osc_index=params.demod_osc_idx, frequency=float(frequency)))
             summary, attempt, filename = point_acquirer(params, run_dir, devices, channels, file_stem=f"optimal_frequency_{fi:04d}_phase_{pi:03d}", metadata=_point_metadata(frequency, phase, params.frequency_rf_amplitude_vpp), set_y_rf=set_point, settle_time_s=params.system_settle_s, duration_s=params.frequency_duration_s, actual_rate=actual_rate, device_id=device_id)
+            last_rate = summary.get("actual_rate_sa_s", actual_rate)
             for key in arrays:
                 arrays[key][fi, pi] = summary[key]
             attempts[fi, pi] = attempt; files[fi, pi] = filename
@@ -89,7 +92,7 @@ def _scan_optimal_control(params, run_dir, devices, channels, actual_rate, devic
                 "optimal_control_scan",
                 f"最优控制扫描：频率 {fi + 1}/{frequencies.size}，相位 {pi + 1}/{phases.size}",
             )
-    np.savez(run_dir.raw / "optimal_control_phase_frequency_scan.npz", frequency_hz=frequencies, phase_deg=phases, **arrays, accepted_attempt_index=attempts, accepted_file=files, actual_rate_sa_s=np.float64(summary.get("actual_rate_sa_s", actual_rate)), r_std_threshold_v=np.float64(params.r_bad_point_std_threshold_v))
+    np.savez(run_dir.raw / "optimal_control_phase_frequency_scan.npz", frequency_hz=frequencies, phase_deg=phases, **arrays, accepted_attempt_index=attempts, accepted_file=files, actual_rate_sa_s=np.float64(last_rate), r_std_threshold_v=np.float64(params.r_bad_point_std_threshold_v))
 
 def _configure_constant_control_z(params, devices, channels, plan: ConstantControlPlan) -> None:
     """把 Z 通道从最优控制任意波切为已验证的恒定 DC 输出。"""
@@ -124,6 +127,8 @@ def _scan_constant_control(params, run_dir, devices, channels, actual_rate, devi
     row = {name: np.full(frequencies.size, np.nan) for name in ("r_mean_v", "r_std_v")}
     attempts = np.full(frequencies.size, -1, dtype=int); files = np.full(frequencies.size, "", dtype=object)
     rf = devices["xy_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
+    # 汇总记录最后一个点回读的实际采样率；频率轴由参数校验保证非空。
+    last_rate = actual_rate
     for fi, frequency in enumerate(frequencies):
         check_cancelled()
         def set_point(frequency=frequency):
@@ -131,6 +136,7 @@ def _scan_constant_control(params, run_dir, devices, channels, actual_rate, devi
             _rearm_y_rf(rf, channel, amplitude_vpp=params.frequency_rf_amplitude_vpp, phase_deg=CONSTANT_CONTROL_PHASE_DEG, offset_v=params.y_rf_offset_v)
             demod.configure_oscillator(hf2, OscillatorConfig(osc_index=params.demod_osc_idx, frequency=float(frequency)))
         summary, attempt, filename = point_acquirer(params, run_dir, devices, channels, file_stem=f"constant_frequency_{fi:04d}", metadata=_point_metadata(frequency, CONSTANT_CONTROL_PHASE_DEG, params.frequency_rf_amplitude_vpp), set_y_rf=set_point, settle_time_s=params.system_settle_s, duration_s=params.frequency_duration_s, actual_rate=actual_rate, device_id=device_id)
+        last_rate = summary.get("actual_rate_sa_s", actual_rate)
         for key in row:
             row[key][fi] = summary[key]
         attempts[fi] = attempt; files[fi] = filename
@@ -138,4 +144,4 @@ def _scan_constant_control(params, run_dir, devices, channels, actual_rate, devi
             "constant_control_scan",
             f"常数控制对照：频率 {fi + 1}/{frequencies.size}",
         )
-    np.savez(run_dir.raw / "constant_control_frequency_scan.npz", frequency_hz=frequencies, phase_deg=np.full(frequencies.size, CONSTANT_CONTROL_PHASE_DEG), **row, accepted_attempt_index=attempts, accepted_file=files, actual_rate_sa_s=np.float64(summary.get("actual_rate_sa_s", actual_rate)), r_std_threshold_v=np.float64(params.r_bad_point_std_threshold_v), constant_z_voltage_v=np.float64(plan.target_voltage_v), constant_z_extrapolated=np.uint8(plan.extrapolated))
+    np.savez(run_dir.raw / "constant_control_frequency_scan.npz", frequency_hz=frequencies, phase_deg=np.full(frequencies.size, CONSTANT_CONTROL_PHASE_DEG), **row, accepted_attempt_index=attempts, accepted_file=files, actual_rate_sa_s=np.float64(last_rate), r_std_threshold_v=np.float64(params.r_bad_point_std_threshold_v), constant_z_voltage_v=np.float64(plan.target_voltage_v), constant_z_extrapolated=np.uint8(plan.extrapolated))

@@ -246,11 +246,14 @@ def _median_psd(frames, interval_s, b_nt_per_ma) -> dict[str, Any]:
     """一帧一个 Welch 谱，取各频点中位数；频率上限为采样率的奈奎斯特频率。"""
     from scipy.signal import welch
     spectra = []
+    freq: np.ndarray | None = None
     for values in frames:
         nperseg = min(WINDOW_PSD_POINTS, values.size)
         freq, power = welch(values * 1e3 * b_nt_per_ma, fs=1.0 / interval_s, nperseg=nperseg,
                             detrend="constant", scaling="density")
         spectra.append(power)
+    if freq is None:
+        raise ValueError("没有可计算 PSD 的帧")
     return dict(freq_hz=freq, psd_nt2_per_hz=np.median(np.asarray(spectra), axis=0),
                 frames=len(spectra))
 
