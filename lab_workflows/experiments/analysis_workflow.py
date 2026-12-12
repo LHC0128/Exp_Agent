@@ -13,11 +13,15 @@ import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
 
 from ..common import WorkflowCancelled
 from ..experiment_runtime import runtime_run_dir
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
+
+if TYPE_CHECKING:
+    from ..workflow_stages import Stage
 
 
 class OutputsAnalysisWorkflow:
@@ -33,9 +37,15 @@ class OutputsAnalysisWorkflow:
     read_changed_message: str = "分析输入读取期间发生变化，请重新执行 B01"
     compute_changed_message: str = "分析输入计算期间发生变化，请重新执行 B01"
     failure_note: str = "分析诊断保存亦失败："
-    _invalidate = None
-    _invalidated = None
-    _validate_selection = None
+    if TYPE_CHECKING:
+        # 子类以 staticmethod 绑定本实验清单的规则（见 workflow_stages.bind_rules）；基类不提供默认实现。
+        _invalidate: ClassVar[Callable[..., None]]
+        _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
+        _validate_selection: ClassVar[Callable[..., list[str]]]
+    else:
+        _invalidate = None
+        _invalidated = None
+        _validate_selection = None
 
     # ---- 子类实现 ----
     def _run_stage(self, item: str, data) -> tuple[dict, set[str]]:

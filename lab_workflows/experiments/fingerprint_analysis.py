@@ -13,6 +13,7 @@ import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
 
 import yaml
 
@@ -20,6 +21,9 @@ from ..common import WorkflowCancelled
 from ..steps.run_directory import write_run_config
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
+
+if TYPE_CHECKING:
+    from ..workflow_stages import Stage
 
 
 class FingerprintAnalysisWorkflow:
@@ -32,9 +36,15 @@ class FingerprintAnalysisWorkflow:
     override_invalidate_id: str = "B03"
     ensure_results_dir: bool = True
     steps = None
-    _invalidate = None
-    _invalidated = None
-    _validate_selection = None
+    if TYPE_CHECKING:
+        # 子类以 staticmethod 绑定本实验清单的规则（见 workflow_stages.bind_rules）；基类不提供默认实现。
+        _invalidate: ClassVar[Callable[..., None]]
+        _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
+        _validate_selection: ClassVar[Callable[..., list[str]]]
+    else:
+        _invalidate = None
+        _invalidated = None
+        _validate_selection = None
 
     # ---- 子类实现 ----
     def _load_params(self):

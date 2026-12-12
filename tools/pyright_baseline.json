@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1663,
+ "total": 1636,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -816,16 +816,13 @@
   },
   "lab_workflows/experiments/analysis_workflow.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 18,
-   "reportOptionalCall": 7
+   "reportAttributeAccessIssue": 18
   },
   "lab_workflows/experiments/contained_analysis.py": {
-   "reportAttributeAccessIssue": 16,
-   "reportOptionalCall": 7
+   "reportAttributeAccessIssue": 16
   },
   "lab_workflows/experiments/fingerprint_analysis.py": {
-   "reportAttributeAccessIssue": 3,
-   "reportOptionalCall": 6
+   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiments/mx_preparation.py": {
    "reportArgumentType": 3
@@ -835,8 +832,7 @@
    "reportOptionalCall": 2
   },
   "lab_workflows/experiments/response_analysis.py": {
-   "reportAttributeAccessIssue": 4,
-   "reportOptionalCall": 7
+   "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiments/session_workflow.py": {
    "reportArgumentType": 1,
