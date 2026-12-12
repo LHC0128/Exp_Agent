@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from scipy.signal import welch
@@ -51,8 +52,8 @@ def segment_average(frames, segment_s):
         raise ValueError("缺少可计算 Welch PSD 的噪声分段")
     freq_ref = None
     nperseg_ref = None
-    weighted_psd = None
-    first_details = None
+    weighted_psd = np.zeros(0)  # 首帧覆盖；frames 非空已在上方校验
+    first_details: dict[str, Any] = {}  # 首帧覆盖
     total_samples = 0
     total_segments = 0
     total_duration_s = 0.0

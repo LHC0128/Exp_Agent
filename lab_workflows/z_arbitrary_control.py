@@ -239,13 +239,13 @@ class ZArbitraryControlService:
         with self._lock:
             last = deepcopy(self._last)
         revisions = (catalog["device_library_revision"], catalog["physical_mapping_revision"])
-        known = bool(last and tuple(last["revisions"]) == revisions)
+        current = last if last and tuple(last["revisions"]) == revisions else None
         return {
             "device_library_revision": revisions[0], "physical_mapping_revision": revisions[1],
             "targets": [t for t in catalog["targets"]
                         if t["mapping_key"] in {"Z_magnetic_field", "Time_sequence_2"}],
-            "source_known": bool(known and last.get("source") and last["state"] != "unknown"),
-            "last_applied": last if known else None,
+            "source_known": bool(current and current.get("source") and current["state"] != "unknown"),
+            "last_applied": current,
         }
 
     def _resolve(self, device_revision: str, mapping_revision: str, link: bool):

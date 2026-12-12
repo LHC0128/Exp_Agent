@@ -49,7 +49,10 @@ class DAQCollector:
             raise ValueError("DAQ 时长和网格尺寸必须大于零")
         if not math.isfinite(config.trigger_delay) or not math.isfinite(config.trigger_level):
             raise ValueError("DAQ 触发延迟和电平必须为有限值")
-        self._mod = self._instr.daq.dataAcquisitionModule()
+        daq = self._instr.daq
+        if daq is None:
+            raise RuntimeError("未连接到数据服务器，请先调用 connect()")
+        self._mod = daq.dataAcquisitionModule()
 
         # 基础设置
         self._mod.set("dataAcquisitionModule/device", config.device)

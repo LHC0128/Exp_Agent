@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1584,
+ "total": 1559,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -746,11 +746,7 @@
    "reportArgumentType": 3
   },
   "lab_workflows/experiment_modules/z_chain_common/welch_psd.py": {
-   "reportArgumentType": 1,
-   "reportCallIssue": 1,
-   "reportOperatorIssue": 4,
-   "reportOptionalOperand": 1,
-   "reportOptionalSubscript": 1
+   "reportOperatorIssue": 3
   },
   "lab_workflows/experiment_modules/z_chain_stability/acquisition.py": {
    "reportArgumentType": 1
@@ -805,18 +801,13 @@
    "reportArgumentType": 3
   },
   "lab_workflows/experiments/preflight.py": {
-   "reportAttributeAccessIssue": 5,
-   "reportOptionalCall": 2
+   "reportAttributeAccessIssue": 5
   },
   "lab_workflows/experiments/response_analysis.py": {
    "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiments/session_workflow.py": {
-   "reportArgumentType": 1,
-   "reportOptionalCall": 4
-  },
-  "lab_workflows/experiments/typed.py": {
-   "reportOptionalMemberAccess": 4
+   "reportArgumentType": 1
   },
   "lab_workflows/instrument_config.py": {
    "reportArgumentType": 1,
@@ -884,14 +875,9 @@
    "reportIncompatibleMethodOverride": 3,
    "reportIncompatibleVariableOverride": 2
   },
-  "lab_workflows/steps/scope_waveform.py": {
-   "reportOptionalMemberAccess": 1
-  },
   "lab_workflows/z_arbitrary_control.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 20,
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 1
+   "reportAttributeAccessIssue": 20
   },
   "src/dho900/instrument.py": {
    "reportAttributeAccessIssue": 3
@@ -900,8 +886,7 @@
    "reportArgumentType": 2
   },
   "src/lockin_amplifier/daq.py": {
-   "reportOperatorIssue": 1,
-   "reportOptionalMemberAccess": 1
+   "reportOperatorIssue": 1
   },
   "src/lockin_amplifier/demod.py": {
    "reportAttributeAccessIssue": 1,
@@ -931,11 +916,7 @@
    "reportAttributeAccessIssue": 6
   },
   "tools/agent_check.py": {
-   "reportAttributeAccessIssue": 3,
-   "reportOptionalSubscript": 1
-  },
-  "tools/audit_data_tree.py": {
-   "reportOptionalMemberAccess": 1
+   "reportAttributeAccessIssue": 3
   },
   "tools/check.py": {
    "reportAttributeAccessIssue": 3
@@ -949,20 +930,11 @@
   "tools/delivery_check.py": {
    "reportArgumentType": 6
   },
-  "tools/gen_script_index.py": {
-   "reportOptionalMemberAccess": 1
-  },
   "tools/lab_client.py": {
    "reportArgumentType": 2
   },
-  "tools/make_z_waveform.py": {
-   "reportOptionalMemberAccess": 1
-  },
   "tools/migrate_wiring_v4.py": {
    "reportAttributeAccessIssue": 1
-  },
-  "tools/pyright_ratchet.py": {
-   "reportOptionalMemberAccess": 1
   },
   "tools/report_builder/checker.py": {
    "reportArgumentType": 7
@@ -986,9 +958,6 @@
   },
   "tools/report_builder/server.py": {
    "reportArgumentType": 1
-  },
-  "tools/ruff_ratchet.py": {
-   "reportOptionalMemberAccess": 1
   },
   "tools/wiring_show.py": {
    "reportAttributeAccessIssue": 1

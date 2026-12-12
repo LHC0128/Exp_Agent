@@ -381,8 +381,8 @@ def acquire_autoranged_waveform(
         offset_used = float(auto_range.offset_v)
         attempt_scales.append(scale_used)
         attempt_offsets.append(offset_used)
-        result = capture()
-        voltage = np.asarray(result.voltage, dtype=float).reshape(-1)
+        result = captured = capture()
+        voltage = np.asarray(captured.voltage, dtype=float).reshape(-1)
         if voltage.size < settings.welch_nperseg:
             raise RuntimeError(
                 f"示波器有效样本数 {voltage.size} 少于 "

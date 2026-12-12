@@ -416,7 +416,7 @@ def _select_tests(
         cache, declarations_stale = _update_graph(root, scanned, previous_files, known_files)
 
     try:
-        if declarations_stale:
+        if declarations_stale or graph is None:  # 无缓存图时重建，declarations_stale 必为 True
             declarations = _declared_test_sources(root)
         else:
             declarations = [(root / source, test) for source, test in graph["declarations"]]

@@ -12,6 +12,7 @@ import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
 from uuid import uuid4
 
 from ..common import WorkflowCancelled, data_root
@@ -20,6 +21,9 @@ from ..steps import DeviceSession, create_run_directory, disconnect_device_mappi
 from ..workflow_stages import initial_states
 from ..workflow_state import write_state
 from ..steps.run_directory import require_run_directory
+
+if TYPE_CHECKING:
+    from ..workflow_stages import Stage
 
 
 class SessionWorkflow:
@@ -44,9 +48,15 @@ class SessionWorkflow:
     reject_update_while_running: bool = False
 
     # 由实验模块注入的纯函数：依赖规则与选择校验。
-    _invalidate = None
-    _invalidated = None
-    _validate_selection = None
+    if TYPE_CHECKING:
+        # 子类以 staticmethod 绑定本实验清单的规则（见 workflow_stages.bind_rules）；基类不提供默认实现。
+        _invalidate: ClassVar[Callable[..., None]]
+        _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
+        _validate_selection: ClassVar[Callable[..., list[str]]]
+    else:
+        _invalidate = None
+        _invalidated = None
+        _validate_selection = None
 
     # ---- 子类实现 ----
     def _initial_state(self) -> dict:

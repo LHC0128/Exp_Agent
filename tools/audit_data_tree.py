@@ -83,7 +83,7 @@ def _default_root() -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--root", type=Path, help="数据根目录；默认按 data_root() / .lab_dev.yaml")
     parser.add_argument("--json", action="store_true", help="输出 JSON 清单")
     parser.add_argument("--strict", action="store_true", help="有任何发现即返回 1")

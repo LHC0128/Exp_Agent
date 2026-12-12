@@ -193,7 +193,7 @@ def run(root: Path, *, check: bool, groups: set[str] | None = None,
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--check", action="store_true", help="只校验，不写入")
     args = parser.parse_args(argv)
     code, messages = run(ROOT, check=args.check)

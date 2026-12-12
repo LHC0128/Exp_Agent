@@ -52,7 +52,7 @@ def build(args) -> tuple[Path, dict]:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument("--width", type=float, required=True, help="主脉冲总宽（µs，含两沿）")
     parser.add_argument("--edge", type=float, default=1.0, help="升余弦沿宽（µs）")
     parser.add_argument("--period", type=float, default=200.0, help="脉冲周期（µs），须等于 1e6/PULSE_FREQ_HZ")

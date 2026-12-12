@@ -66,7 +66,7 @@ def write_baseline(counts: Counts, version: str, path: Path | None = None) -> No
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", action="store_true", help="收紧基线到当前计数；有新增时拒绝")
     mode.add_argument("--rebuild", action="store_true", help="按当前计数重建基线（改规则或升级 ruff 后）")

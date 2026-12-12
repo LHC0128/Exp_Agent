@@ -10,7 +10,7 @@ import threading
 from functools import cached_property
 from queue import Empty, Queue
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import IO, Any, Generic, TypeVar, cast
 
 import yaml
 
@@ -211,24 +211,25 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
         watcher = threading.Thread(target=watch_cancel, daemon=True)
         watcher.start()
 
-        def send_commands() -> None:
+        def send_commands(queue: Queue) -> None:
+            stdin = cast(IO[str], process.stdin)  # 有命令队列时以 PIPE 打开 stdin
             try:
                 while process.poll() is None:
                     try:
-                        payload = commands.get(timeout=0.1)
+                        payload = queue.get(timeout=0.1)
                     except Empty:
                         continue
                     if payload is None:
                         break
-                    process.stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
-                    process.stdin.flush()
+                    stdin.write(json.dumps(payload, ensure_ascii=False) + "\n")
+                    stdin.flush()
             except (BrokenPipeError, OSError, ValueError):
                 cancel_path.touch(exist_ok=True)
             finally:
-                process.stdin.close()
+                stdin.close()
 
         if commands is not None:
-            threading.Thread(target=send_commands, daemon=True).start()
+            threading.Thread(target=send_commands, args=(commands,), daemon=True).start()
         assert process.stdout is not None
         try:
             for line in process.stdout:

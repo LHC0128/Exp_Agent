@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib import import_module
+from typing import TYPE_CHECKING, Any, Callable, ClassVar
 
 
 def workflow_preflight(adapter):
@@ -24,7 +25,11 @@ def workflow_preflight(adapter):
 class WorkflowPreflightMixin:
     """适配器预检复用工作流模块同一份无硬件业务校验，异常按原契约转成错误列表。"""
 
-    _workflow_preflight = None
+    if TYPE_CHECKING:
+        # 子类以 staticmethod 绑定本实验 workflow 模块的 preflight(params, root)。
+        _workflow_preflight: ClassVar[Callable[..., Any]]
+    else:
+        _workflow_preflight = None
     preflight_errors = (OSError, KeyError, TypeError, ValueError)
 
     def preflight(self, values):
