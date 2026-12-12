@@ -72,7 +72,7 @@ def build_time_axis(
     horiz_interval: float,
     horiz_offset: float,
     horiz_divisions: int = 10,
-    timebase_scale: float = None,
+    timebase_scale: float | None = None,
 ) -> np.ndarray:
     """
     构建时间轴.

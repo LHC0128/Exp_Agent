@@ -249,7 +249,7 @@ def _compute_ratios(acquisition_mode, responses, is_susp_daq):
             stat_fft_li, stat_hw_li)
 
 
-def _empty_freq_response():
+def _empty_freq_response() -> dict[str, Any]:
     """频点级结果容器（按用户要求的字段命名，并保留兼容旧字段名）。"""
     # ---- 频点级结果（按用户要求的字段命名） ----
     freq_response = {
@@ -447,7 +447,7 @@ def _build_freq_response(acquisition_mode, responses):
     return freq_response
 
 
-def _build_demod_r_response(acquisition_mode, records_demod_r):
+def _build_demod_r_response(acquisition_mode, records_demod_r) -> dict[str, Any]:
     """硬件 demod_r 原始频响表（仅 demod_r / both 采集模式有数据）。"""
     demod_r_response = {
         "freq_Hz": [],

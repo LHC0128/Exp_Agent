@@ -220,7 +220,7 @@ def extract_offline_lockin_response(y: np.ndarray, fs: float, drive_freq: float,
 
 
 def compute_bandwidth(freqs: np.ndarray, response: np.ndarray,
-                       is_suspicious: np.ndarray = None,
+                       is_suspicious: np.ndarray | None = None,
                        exclude_suspicious: bool = False):
     """根据 -3 dB 准则计算带宽.
 
@@ -294,12 +294,12 @@ def compute_bandwidth(freqs: np.ndarray, response: np.ndarray,
 
 
 def fit_lorentzian(freqs: np.ndarray, response: np.ndarray,
-                    is_suspicious: np.ndarray = None,
+                    is_suspicious: np.ndarray | None = None,
                     exclude_suspicious: bool = True,
-                    p0_A: float = None,
-                    p0_f0: float = None,
-                    p0_hwhm: float = None,
-                    hwhm_upper: float = None,
+                    p0_A: float | None = None,
+                    p0_f0: float | None = None,
+                    p0_hwhm: float | None = None,
+                    hwhm_upper: float | None = None,
                     min_points: int = 6):
     """对幅度频响做零基线平方根洛伦兹拟合。
 
@@ -630,19 +630,19 @@ def _dl_finalize(out, f_v, r_v, popt, best_pcov, include_offset, start):
 
 
 def fit_doublelorentzian(freqs: np.ndarray, response: np.ndarray,
-                          is_suspicious: np.ndarray = None,
+                          is_suspicious: np.ndarray | None = None,
                           exclude_suspicious: bool = True,
-                          p0_P0: float = None,
-                          p0_Gamma: float = None,
-                          p0_Omega: float = None,
-                          p0_offset: float = None,
+                          p0_P0: float | None = None,
+                          p0_Gamma: float | None = None,
+                          p0_Omega: float | None = None,
+                          p0_offset: float | None = None,
                           Gamma_min: float = 1e-3,
-                          Gamma_max: float = None,
+                          Gamma_max: float | None = None,
                           Omega_min: float = 1.0,
-                          Omega_max: float = None,
+                          Omega_max: float | None = None,
                           include_offset: bool = True,
                           min_points: int = 6,
-                          LARMOR_FREQ_HZ: float = None):
+                          LARMOR_FREQ_HZ: float | None = None):
     """拟合 spin 1/2 在 Larmor 控制下的稳态 Bloch 响应（双 Lorentzian 叠加）.
 
     模型 (|R_xx|²，开根号后拟合 R)：

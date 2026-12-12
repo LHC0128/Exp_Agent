@@ -633,7 +633,7 @@ def _build_freq_response(acquisition_mode, responses):
     return freq_response
 
 
-def _build_demod_r_response(acquisition_mode, records_demod_r):
+def _build_demod_r_response(acquisition_mode, records_demod_r) -> dict[str, Any]:
     """硬件 demod_r 原始频响表（仅 demod_r / both 采集模式有数据）。"""
     demod_r_response = {
         "freq_Hz": [],

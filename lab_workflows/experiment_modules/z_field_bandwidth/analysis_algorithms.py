@@ -1,4 +1,5 @@
 """原 Z 带宽 FFT、软件锁相、带宽及比值算法；不连接仪器。"""
+from typing import Any
 import numpy as np
 from scipy import signal as scipy_signal
 
@@ -22,7 +23,7 @@ def _windowed_fft_full(y: np.ndarray, fs: float):
 
 def extract_drive_response(y: np.ndarray, fs: float, drive_freq: float,
                             method: str = "nearest_fft_bin",
-                            local_peak_rel_window: float = 0.01, max_pick_freq_error_hz: float = 20.0):
+                            local_peak_rel_window: float = 0.01, max_pick_freq_error_hz: float = 20.0) -> dict[str, Any]:
     """提取驱动频率处的响应.
 
     参数
@@ -46,7 +47,7 @@ def extract_drive_response(y: np.ndarray, fs: float, drive_freq: float,
         amplitude_V, picked_freq_Hz, freq_error_Hz, method, is_suspicious,
         bin_freq_Hz, nperseg_used, df_Hz
     """
-    out = {
+    out: dict[str, Any] = {
         "amplitude_V": np.nan,
         "picked_freq_Hz": np.nan,
         "freq_error_Hz": np.nan,
@@ -129,7 +130,7 @@ def extract_baseline_amplitude(y: np.ndarray, fs: float,
 
 
 def extract_offline_lockin_response(y: np.ndarray, fs: float, drive_freq: float,
-                                     use_integer_cycles: bool = True):
+                                     use_integer_cycles: bool = True) -> dict[str, Any]:
     """对同一段 y_V 执行软件锁相 (offline lock-in)，与 FFT / 硬件 demod_r 对比.
 
     实现：
@@ -163,7 +164,7 @@ def extract_offline_lockin_response(y: np.ndarray, fs: float, drive_freq: float,
         offline_lockin_phase_rad, offline_lockin_phase_deg,
         n_cycles_used, n_samples_used, is_valid
     """
-    out = {
+    out: dict[str, Any] = {
         "offline_lockin_x_V": np.nan,
         "offline_lockin_y_V": np.nan,
         "offline_lockin_r_V": np.nan,
@@ -219,8 +220,8 @@ def extract_offline_lockin_response(y: np.ndarray, fs: float, drive_freq: float,
 
 
 def compute_bandwidth(freqs: np.ndarray, response: np.ndarray,
-                       is_suspicious: np.ndarray = None,
-                       exclude_suspicious: bool = False):
+                       is_suspicious: np.ndarray | None = None,
+                       exclude_suspicious: bool = False) -> dict[str, Any]:
     """根据 -3 dB 准则计算带宽.
 
     参数
@@ -238,7 +239,7 @@ def compute_bandwidth(freqs: np.ndarray, response: np.ndarray,
         peak_freq_Hz, peak_value, f_low_Hz, f_high_Hz, bandwidth_Hz,
         q_factor, threshold, bandwidth_is_censored, n_points, n_excluded
     """
-    out = {
+    out: dict[str, Any] = {
         "peak_freq_Hz": None,
         "peak_value": None,
         "f_low_Hz": None,

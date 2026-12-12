@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 648,
+ "total": 622,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -438,12 +438,9 @@
    "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
-   "reportArgumentType": 16,
+   "reportArgumentType": 2,
    "reportAttributeAccessIssue": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py": {
-   "reportArgumentType": 8
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py": {
    "reportRedeclaration": 1
@@ -548,11 +545,8 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_algorithms.py": {
-   "reportArgumentType": 3,
+   "reportArgumentType": 2,
    "reportAttributeAccessIssue": 1
-  },
-  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py": {
    "reportRedeclaration": 1
@@ -634,9 +628,6 @@
    "reportIndexIssue": 2,
    "reportOptionalMemberAccess": 1,
    "reportOptionalSubscript": 1
-  },
-  "src/sds_acquisition/waveform.py": {
-   "reportArgumentType": 1
   },
   "src/signal_generator/_visa.py": {
    "reportAttributeAccessIssue": 6
