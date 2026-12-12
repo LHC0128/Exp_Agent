@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Iterable
-from typing import Optional
+from typing import Optional, cast
 
 import pyvisa
 from pyvisa.resources import MessageBasedResource
@@ -51,11 +51,12 @@ class Keithley6221Instrument:
     def connect(self) -> None:
         require_hardware_access(f"Keithley 6221 {self.resource_string}")
         self._rm = pyvisa.ResourceManager()
-        self._inst = self._rm.open_resource(self.resource_string)
-        self._inst.timeout = self.timeout
+        # 本驱动只打开 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+        self._inst = inst = cast(MessageBasedResource, self._rm.open_resource(self.resource_string))
+        inst.timeout = self.timeout
         if "::SOCKET" in self.resource_string.upper():
-            self._inst.read_termination = "\n"
-            self._inst.write_termination = "\n"
+            inst.read_termination = "\n"
+            inst.write_termination = "\n"
         logger.info("已连接: %s", self.idn())
 
     def disconnect(self) -> None:
@@ -80,19 +81,22 @@ class Keithley6221Instrument:
     def __exit__(self, *args) -> None:
         self.disconnect()
 
-    def _ensure_connected(self) -> None:
-        if self._inst is None:
+    def _ensure_connected(self) -> MessageBasedResource:
+        """返回已连接的 VISA 句柄；未连接时抛出 RuntimeError。"""
+        inst = self._inst
+        if inst is None:
             raise RuntimeError("未连接到 Keithley 6221，请先调用 connect()")
+        return inst
 
     def write(self, command: str) -> None:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        self._inst.write(command)
+        inst.write(command)
 
     def query(self, command: str) -> str:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        response = str(self._inst.query(command)).strip()
+        response = str(inst.query(command)).strip()
         logger.debug("<< %s", response)
         return response
 

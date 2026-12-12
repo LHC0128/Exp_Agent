@@ -17,7 +17,7 @@ VISA resource 中含有 "DG9" 标识符（DG4000 系列为 "DG4E"）。
 
 import logging
 
-from typing import Mapping, Optional
+from typing import Mapping, Optional, cast
 
 import pyvisa
 from pyvisa.resources import MessageBasedResource
@@ -131,12 +131,13 @@ class DG900Instrument(
         """打开 PyVISA 资源。"""
         require_hardware_access(f"DG900 {self.resource_string}")
         self._rm = pyvisa.ResourceManager()
-        self._inst = self._rm.open_resource(self.resource_string)
-        self._inst.timeout = self.timeout
+        # 本驱动只打开 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+        self._inst = inst = cast(MessageBasedResource, self._rm.open_resource(self.resource_string))
+        inst.timeout = self.timeout
         if self.resource_string.upper().endswith("::SOCKET"):
             # 流式 Socket 没有 EOI，使用 LF 判断回读消息结束。
-            self._inst.read_termination = "\n"
-            self._inst.write_termination = "\n"
+            inst.read_termination = "\n"
+            inst.write_termination = "\n"
         try:
             idn = self.idn()
             for channel, load in self._load_policy.items():
@@ -180,7 +181,7 @@ class DG900Instrument(
     def get_counter_measure(self):
         """返回频率计的原始测量字符串。"""
         self._ensure_connected()
-        return self._inst.query(":COUNter:MEASure?")
+        return cast(MessageBasedResource, self._inst).query(":COUNter:MEASure?")  # _ensure_connected 失败即抛异常
 
     def get_screenshot(self, format="BMP", save_path=None, timeout_ms=15000):
         """完整读取 BMP/PNG 图片，保存后仍返回图片字节。"""

@@ -109,9 +109,12 @@ class TECInstrument:
     # 底层 I/O
     # ------------------------------------------------------------------
 
-    def _ensure_connected(self) -> None:
-        if not self.connected:
+    def _ensure_connected(self) -> serial.Serial:
+        """返回已打开的串口；未连接时抛出 RuntimeError。"""
+        port = self._serial
+        if port is None or not port.is_open:
             raise RuntimeError("未连接到 TEC103，请先调用 connect()")
+        return port
 
     def _channel_prefix(self, channel: int) -> str:
         """返回通道前缀，例如 "TC1" 或 "TC2"."""
@@ -119,15 +122,15 @@ class TECInstrument:
 
     def write(self, command: str) -> None:
         """发送 ASCII 指令（自动附加换行符）. """
-        self._ensure_connected()
+        port = self._ensure_connected()
         payload = (command + "\n").encode("ascii")
         logger.debug(">> %s", command)
-        self._serial.write(payload)
+        port.write(payload)
 
     def read(self, size: int = 64) -> str:
         """读取串口返回数据并解码为 ASCII 字符串."""
-        self._ensure_connected()
-        raw = self._serial.read(size)
+        port = self._ensure_connected()
+        raw = port.read(size)
         if not raw:
             raise TimeoutError("读取 TEC103 响应超时")
         return raw.decode("ascii", errors="replace")

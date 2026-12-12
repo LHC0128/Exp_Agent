@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import Optional, cast
 
 import pyvisa
 from pyvisa.resources import MessageBasedResource
@@ -45,12 +45,13 @@ class GS200Instrument:
         require_hardware_access(f"GS200 {self.resource_string}")
         self._rm = pyvisa.ResourceManager()
         try:
-            self._inst = self._rm.open_resource(self.resource_string)
-            self._inst.timeout = self.timeout
+            # 本驱动只打开 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+            self._inst = inst = cast(MessageBasedResource, self._rm.open_resource(self.resource_string))
+            inst.timeout = self.timeout
             if self.resource_string.upper().endswith("::SOCKET"):
                 # 流式 Socket 没有 EOI，使用 LF 判断回读消息结束。
-                self._inst.read_termination = "\n"
-                self._inst.write_termination = "\n"
+                inst.read_termination = "\n"
+                inst.write_termination = "\n"
             idn = self.idn()
         except Exception:
             self.disconnect()
@@ -83,19 +84,22 @@ class GS200Instrument:
     # 底层 I/O
     # ------------------------------------------------------------------
 
-    def _ensure_connected(self) -> None:
-        if self._inst is None:
+    def _ensure_connected(self) -> MessageBasedResource:
+        """返回已连接的 VISA 句柄；未连接时抛出 RuntimeError。"""
+        inst = self._inst
+        if inst is None:
             raise RuntimeError("未连接到 GS200，请先调用 connect()")
+        return inst
 
     def write(self, command: str) -> None:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        self._inst.write(command)
+        inst.write(command)
 
     def query(self, command: str) -> str:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        resp = self._inst.query(command).strip()
+        resp = inst.query(command).strip()
         logger.debug("<< %s", resp)
         return resp
 

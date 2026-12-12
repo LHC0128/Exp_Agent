@@ -3,12 +3,15 @@
 import logging
 import math
 import re
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from hardware_gate import require_hardware_access
 from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from zhinst.core import ziDAQServer
 
 # zhinst 在首次导入时会输出大量日志，暂时压制
 import warnings
@@ -79,7 +82,7 @@ class LockinInstrument:
         self._acquisition_stream_settings = None
         self.acquisition_requests = ()
 
-        self._daq: Optional[_zi.ziDAQServer] = None
+        self._daq: Optional["ziDAQServer"] = None
         self.capabilities = lockin_capabilities(self.model)
 
     # ------------------------------------------------------------------
@@ -218,53 +221,56 @@ class LockinInstrument:
     # 节点读写
     # ------------------------------------------------------------------
 
-    def _require_connected(self):
-        if self._daq is None:
+    def _require_connected(self) -> "ziDAQServer":
+        """返回已连接的 ziDAQServer；未连接时抛出 RuntimeError。"""
+        daq = self._daq
+        if daq is None:
             raise RuntimeError("未连接到数据服务器，请先调用 connect()")
+        return daq
 
     def set_int(self, path: str, value: int) -> None:
         """设置整数节点."""
-        self._require_connected()
+        daq = self._require_connected()
         logger.debug("setInt %s = %s", path, value)
-        self._daq.setInt(path, value)
+        daq.setInt(path, value)
 
     def set_double(self, path: str, value: float) -> None:
         """设置双精度节点."""
-        self._require_connected()
+        daq = self._require_connected()
         logger.debug("setDouble %s = %s", path, value)
-        self._daq.setDouble(path, value)
+        daq.setDouble(path, value)
 
     def set_string(self, path: str, value: str) -> None:
         """设置字符串节点."""
-        self._require_connected()
+        daq = self._require_connected()
         logger.debug("setString %s = %s", path, value)
-        self._daq.setString(path, value)
+        daq.setString(path, value)
 
     def get_int(self, path: str) -> int:
         """读取整数节点."""
-        self._require_connected()
-        value = self._daq.getInt(path)
+        daq = self._require_connected()
+        value = daq.getInt(path)
         logger.debug("getInt %s -> %s", path, value)
         return value
 
     def get_double(self, path: str) -> float:
         """读取双精度节点."""
-        self._require_connected()
-        value = self._daq.getDouble(path)
+        daq = self._require_connected()
+        value = daq.getDouble(path)
         logger.debug("getDouble %s -> %s", path, value)
         return value
 
     def get_string(self, path: str) -> str:
         """读取字符串节点."""
-        self._require_connected()
-        value = self._daq.getString(path)
+        daq = self._require_connected()
+        value = daq.getString(path)
         logger.debug("getString %s -> %s", path, value)
         return value
 
     def sync(self) -> None:
         """同步：阻塞直到所有 set 命令生效."""
-        self._require_connected()
-        self._daq.sync()
+        daq = self._require_connected()
+        daq.sync()
 
     # ------------------------------------------------------------------
     # 流式数据
@@ -272,15 +278,15 @@ class LockinInstrument:
 
     def subscribe(self, path: str) -> None:
         """订阅节点以获取流式数据."""
-        self._require_connected()
+        daq = self._require_connected()
         logger.debug("subscribe %s", path)
-        self._daq.subscribe(path)
+        daq.subscribe(path)
 
     def unsubscribe(self, path: str) -> None:
         """取消订阅."""
-        self._require_connected()
+        daq = self._require_connected()
         logger.debug("unsubscribe %s", path)
-        self._daq.unsubscribe(path)
+        daq.unsubscribe(path)
 
     def poll(self, recording_time: float, timeout: int = 500, flat: bool = True) -> dict:
         """从订阅节点轮询累积数据.
@@ -299,14 +305,15 @@ class LockinInstrument:
         dict
             包含各订阅节点数据的字典
         """
-        self._require_connected()
-        data = self._daq.poll(recording_time, timeout, 0, flat)
+        daq = self._require_connected()
+        # 存根重载只收关键字 flat；运行时签名 poll(recording_time_s, timeout_ms, flags=0, flat=False) 接受位置参数。
+        data = daq.poll(recording_time, timeout, 0, flat)  # pyright: ignore[reportCallIssue]
         return data
 
     def get_sample(self, path: str) -> dict:
         """获取单个解调样本."""
-        self._require_connected()
-        return self._daq.getSample(path)
+        daq = self._require_connected()
+        return daq.getSample(path)
 
     # ------------------------------------------------------------------
     # 设备信息

@@ -2,7 +2,7 @@
 
 import logging
 
-from typing import Mapping, Optional
+from typing import Mapping, Optional, cast
 
 import pyvisa
 from pyvisa.resources import MessageBasedResource
@@ -75,8 +75,9 @@ class DG4000Instrument(
     def connect(self) -> None:
         require_hardware_access(f"DG4000 {self.resource_string}")
         self._rm = pyvisa.ResourceManager()
-        self._inst = self._rm.open_resource(self.resource_string)
-        self._inst.timeout = self.timeout
+        # 本驱动只打开 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+        self._inst = inst = cast(MessageBasedResource, self._rm.open_resource(self.resource_string))
+        inst.timeout = self.timeout
         idn = self.idn()
         for channel, load in self._load_policy.items():
             self.set_output_load(load, channel=channel)
@@ -172,7 +173,7 @@ class DG4000Instrument(
     def get_counter_measure(self):
         """返回频率计的原始测量字符串。"""
         self._ensure_connected()
-        return self._inst.query(":COUNter:MEASure?")
+        return cast(MessageBasedResource, self._inst).query(":COUNter:MEASure?")  # _ensure_connected 失败即抛异常
 
     def get_screenshot(self, format="BMP", save_path=None, timeout_ms=15000):
         """完整读取 BMP 图片，保存后仍返回图片字节。"""

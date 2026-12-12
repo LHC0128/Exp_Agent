@@ -1,6 +1,6 @@
 import time
 import logging
-from typing import Optional
+from typing import Optional, cast
 
 import pyvisa
 from pyvisa.resources import MessageBasedResource
@@ -30,9 +30,10 @@ class SDSInstrument:
     def connect(self) -> None:
         require_hardware_access(f"SDS {self.resource_string}")
         self._rm = pyvisa.ResourceManager()
-        self._inst = self._rm.open_resource(self.resource_string)
-        self._inst.timeout = self.timeout
-        self._inst.chunk_size = DEFAULT_CHUNK_SIZE
+        # 本驱动只打开 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+        self._inst = inst = cast(MessageBasedResource, self._rm.open_resource(self.resource_string))
+        inst.timeout = self.timeout
+        inst.chunk_size = DEFAULT_CHUNK_SIZE
         idn = self.idn()
         logger.info("已连接: %s", idn)
 
@@ -58,26 +59,27 @@ class SDSInstrument:
     # 底层 I/O
     # ------------------------------------------------------------------
 
-    def _ensure_connected(self) -> None:
+    def _ensure_connected(self) -> MessageBasedResource:
         """若未连接则自动连接."""
         if self._inst is None:
             self.connect()
+        return cast(MessageBasedResource, self._inst)  # connect 失败即抛异常
 
     def write(self, command: str) -> None:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        self._inst.write(command)
+        inst.write(command)
 
     def query(self, command: str) -> str:
-        self._ensure_connected()
+        inst = self._ensure_connected()
         logger.debug(">> %s", command)
-        resp = self._inst.query(command).strip()
+        resp = inst.query(command).strip()
         logger.debug("<< %s", resp)
         return resp
 
     def read_raw(self) -> bytes:
-        self._ensure_connected()
-        return self._inst.read_raw()
+        inst = self._ensure_connected()
+        return inst.read_raw()
 
     def query_float(self, command: str) -> float:
         return float(self.query(command))

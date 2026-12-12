@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1707,
+ "total": 1663,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -924,21 +924,10 @@
    "reportOptionalSubscript": 1
   },
   "src/dho900/instrument.py": {
-   "reportAttributeAccessIssue": 5,
-   "reportOptionalMemberAccess": 2
-  },
-  "src/gs200/instrument.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportOptionalMemberAccess": 5
-  },
-  "src/keithley_6221/instrument.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportOptionalMemberAccess": 5
+   "reportAttributeAccessIssue": 3
   },
   "src/lockin_amplifier/base.py": {
-   "reportArgumentType": 2,
-   "reportInvalidTypeForm": 1,
-   "reportOptionalMemberAccess": 11
+   "reportArgumentType": 2
   },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1,
@@ -953,10 +942,6 @@
   },
   "src/sds_acquisition/acquire.py": {
    "reportAttributeAccessIssue": 7
-  },
-  "src/sds_acquisition/instrument.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportOptionalMemberAccess": 5
   },
   "src/sds_acquisition/plotting.py": {
    "reportArgumentType": 1,
@@ -974,17 +959,6 @@
   },
   "src/signal_generator/_visa.py": {
    "reportAttributeAccessIssue": 6
-  },
-  "src/signal_generator/dg4000.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportOptionalMemberAccess": 2
-  },
-  "src/signal_generator/dg900.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportOptionalMemberAccess": 4
-  },
-  "src/tec_controller/instrument.py": {
-   "reportOptionalMemberAccess": 2
   },
   "tools/agent_check.py": {
    "reportAttributeAccessIssue": 3,

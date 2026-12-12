@@ -5,9 +5,10 @@ from __future__ import annotations
 import math
 import re
 import time
-from typing import Any
+from typing import Any, cast
 
 import pyvisa
+from pyvisa.resources import MessageBasedResource
 from hardware_gate import require_hardware_access
 from hardware_gate.journal import journaled
 
@@ -115,17 +116,18 @@ class DHO900Instrument:
             except Exception:
                 pass
 
-    def _ensure_connected(self) -> None:
+    def _ensure_connected(self) -> MessageBasedResource:
         if self._inst is None:
             self.connect()
+        return cast(MessageBasedResource, self._inst)  # connect 失败即抛异常
 
     def write(self, command: str) -> None:
-        self._ensure_connected()
-        self._inst.write(command)
+        inst = self._ensure_connected()
+        inst.write(command)
 
     def query(self, command: str) -> str:
-        self._ensure_connected()
-        return str(self._inst.query(command)).strip()
+        inst = self._ensure_connected()
+        return str(inst.query(command)).strip()
 
     def query_float(self, command: str) -> float:
         return _finite(float(self.query(command)), f"{command} 回读")
