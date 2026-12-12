@@ -233,6 +233,8 @@ def _apply_basic_waveform(instrument, device_type: str, channel: int,
                           settings: dict[str, Any]) -> None:
     shape = settings.get("shape")
     is_dc = str(shape).upper() == "DC"
+    # DC 波形只有偏置电压有效；非 DC 波形不解析 offset。
+    dc_voltage = float(settings.get("offset") or 0.0) if is_dc else 0.0
     # 所有幅度写入均已按 Vpp 校验，先统一单位和负载，最后恢复显示单位。
     instrument.set_voltage_unit("VPP", channel)
     if settings.get("load") is not None:
@@ -242,7 +244,6 @@ def _apply_basic_waveform(instrument, device_type: str, channel: int,
             # DC 波形只有偏置电压有效。DG900 用 :APPLy:DC 一键配置；
             # DG4000 在其他基础配置之后选择 DC 并使用 APPLy:USER。
             # 两者都不擅自打开输出，输出开关由调用方随后单独设置。
-            dc_voltage = float(settings.get("offset") or 0.0)
             if device_type == "DG900":
                 instrument.setup_dc(dc_voltage, channel)
         else:

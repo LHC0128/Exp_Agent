@@ -234,6 +234,8 @@ def _acquire_phase_scan(
             mode=mode,
             phase_target=phase_target,
         )
+        fit_success, selected_phase = primary.success, primary.selected_phase_deg
+        rejection_reasons: list[str] = []
     else:
         x_mean, y_mean, quadrature_base = _quadrature_phase_arrays(
             summaries
@@ -275,22 +277,19 @@ def _acquire_phase_scan(
             quadrature_fit=quadrature_fit,
             cross_phase_report=cross_phase_report,
         )
+        fit_success, selected_phase = quadrature_fit.success, quadrature_fit.selected_phase_deg
+        rejection_reasons = list(quadrature_fit.rejection_reasons)
     save_scan(run_dir.raw / "phase_scan.npz", phase_arrays)
     (run_dir.results / "phase_calibration.yaml").write_text(
         yaml.safe_dump(payload, allow_unicode=True, sort_keys=False),
         encoding="utf-8",
     )
     plot_phase_calibration(run_dir.raw, run_dir.results, payload)
-    if not residual_mode and not quadrature_fit.success:
+    if not residual_mode and not fit_success:
         raise RPointQualityError(
             "Y RF 正交相位拟合不合格: "
-            + "；".join(quadrature_fit.rejection_reasons)
+            + "；".join(rejection_reasons)
         )
-    if residual_mode and not primary.success:
+    if residual_mode and not fit_success:
         return float("nan"), payload
-    selected_phase = (
-        primary.selected_phase_deg
-        if residual_mode
-        else quadrature_fit.selected_phase_deg
-    )
     return float(selected_phase), payload

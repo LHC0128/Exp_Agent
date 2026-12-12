@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 294,
+ "total": 282,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -149,14 +149,8 @@
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_steps.py": {
    "reportReturnType": 2
   },
-  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
-   "reportPossiblyUnboundVariable": 2
-  },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
    "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition.py": {
-   "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
    "reportArgumentType": 2,
@@ -179,9 +173,6 @@
    "reportArgumentType": 1,
    "reportCallIssue": 1
   },
-  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_calibration.py": {
-   "reportPossiblyUnboundVariable": 5
-  },
   "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
    "reportAttributeAccessIssue": 1
   },
@@ -197,9 +188,6 @@
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis.py": {
-   "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_probe_am/analysis_steps.py": {
    "reportArgumentType": 1
@@ -240,8 +228,7 @@
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
    "reportArgumentType": 1,
-   "reportOptionalMemberAccess": 1,
-   "reportPossiblyUnboundVariable": 1
+   "reportOptionalMemberAccess": 1
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/run_format.py": {
    "reportArgumentType": 1,
@@ -341,12 +328,6 @@
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_algorithms.py": {
    "reportArgumentType": 2,
    "reportAttributeAccessIssue": 1
-  },
-  "lab_workflows/instrument_control/generator.py": {
-   "reportPossiblyUnboundVariable": 1
-  },
-  "lab_workflows/lockin_compatibility.py": {
-   "reportPossiblyUnboundVariable": 1
   },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1

@@ -180,10 +180,10 @@ class AnalysisWorkflow:
             validated = False
             try:
                 # 输入资格先通过，才能归档或覆盖已有科学结果。
+                # B05 先解析探测增益（输入资格的一部分），计算时直接沿用。
+                gain = analysis_steps.resolve_detection_gain(self) if item == "B05" else None
                 if item in ("B01", "B02"):
                     analysis_steps.step_B01(self)
-                elif item == "B05":
-                    gain = analysis_steps.resolve_detection_gain(self)
                 validated = True
                 self._archive_from(item)
                 stages.invalidate(stages.ANALYSIS, self.states, item)

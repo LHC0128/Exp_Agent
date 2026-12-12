@@ -14,16 +14,13 @@ def normalize_r_daq_results(
     actual_rate_sa_s: float,
 ) -> dict[str, np.ndarray]:
     """把 DAQResult 规范化为 R 和对应时间轴。"""
-    r_values: np.ndarray | None = None
-    for result in results:
-        name = str(result.signal_name).lower()
-        if name == "r" or name.endswith(".r"):
-            r_values = np.asarray(result.values, dtype=float).reshape(-1)
-            break
-    if r_values is None:
+    r_result = next((result for result in results
+                     if (name := str(result.signal_name).lower()) == "r" or name.endswith(".r")), None)
+    if r_result is None:
         raise RuntimeError("HF2 DAQ 缺少 R 通道")
+    r_values = np.asarray(r_result.values, dtype=float).reshape(-1)
     finite = np.isfinite(r_values)
-    axis = np.asarray(getattr(result, "time", []))
+    axis = np.asarray(getattr(r_result, "time", []))
     axis = axis if axis.size == r_values.size else np.arange(r_values.size) / result_rate(results, actual_rate_sa_s)
     r_values = r_values[finite]
     if r_values.size < 8:

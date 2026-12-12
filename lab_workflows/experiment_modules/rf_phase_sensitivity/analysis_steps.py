@@ -224,6 +224,8 @@ def _transfer_rows(run_dir, attempts, configured, calibration):
                 _verify_attestations(metadata, modulation_analysis_hz=f)
             except FRAME_ERRORS as exc:
                 hard_reasons.append(f"示波器原始帧不可读或与清单不符：{exc}")
+        # 本行锁相状态；只有 XY 帧读取并通过证明后才赋值，无硬性拒绝原因时必已赋值。
+        state: dict[str, Any] | None = None
         if xy is not None:
             try:
                 metadata, arrays = run_format.read_frame(run_dir, xy, "xy")

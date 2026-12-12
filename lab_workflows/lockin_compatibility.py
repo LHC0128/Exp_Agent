@@ -96,6 +96,8 @@ def lockin_preflight(experiment_id: str, values: dict[str, Any], root: Path | No
                 errors.append(f"{name} 超出 {model} 的 0–{caps['max_frequency_hz']:g} Hz 范围")
     try:
         centers = None
+        # 与 centers 同时由各实验分支赋值：centers 非空时 params 必已赋值。
+        params: Any = None
         half_width_override = None
         if experiment_id == "bell-bloom-z-field-calibration":
             from .experiment_modules.bell_bloom_z_field_calibration.models import BellBloomZFieldCalibrationParams

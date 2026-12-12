@@ -54,6 +54,8 @@ def _acquire_grid(params, run_dir, devices, channels, actual_response_rate, devi
     progress = tqdm(total=total, desc="Pump/Probe 功率网格", unit="point",
         file=sys.stdout if interactive else io.StringIO(), dynamic_ncols=True)
     failure = None
+    # 当前点在清单中的记录；异常时据此把仍在运行的点标为失败。
+    record = None
     try:
         for sequence_index, point in enumerate(points):
             check_cancelled()
@@ -90,7 +92,7 @@ def _acquire_grid(params, run_dir, devices, channels, actual_response_rate, devi
                     "estimated_remaining_seconds": (monotonic() - started) / count * (total - count)})
     except BaseException as exc:
         failure = exc
-        if "record" in locals() and record["status"] == "running":
+        if record is not None and record["status"] == "running":
             record.update(status="failed", reason=str(exc))
             try:
                 _write_manifest(manifest_path, manifest)
