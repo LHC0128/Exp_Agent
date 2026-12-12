@@ -1,4 +1,5 @@
 """无硬件预检、设备连接、初始条件和安全收尾。"""
+from typing import Any
 from lab_workflows.steps import initialize_lockin_inputs
 from lab_workflows.steps import direct_aw_state
 from lockin_amplifier import HF2Instrument, MFLIInstrument
@@ -120,7 +121,7 @@ def shutdown(devices, *, disconnect_tec=True):
         preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, "Time_sequence_2", "Time_sequence"))
 
 
-def initial_state(params, *, identity=run_format):
+def initial_state(params, *, identity=run_format) -> dict[str, Any]:
     """兼容入口：DirectAW 家族共用的运行目录初始元数据，identity 默认本实验。"""
     return direct_aw_state.initial_state(params, identity)
 

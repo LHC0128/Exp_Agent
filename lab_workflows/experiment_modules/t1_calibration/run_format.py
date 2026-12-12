@@ -1,4 +1,5 @@
 """采集/分析/历史共用身份与格式资格；不重写历史原始数据。"""
+from typing import Any
 from pathlib import Path
 import numpy as np
 import yaml
@@ -83,7 +84,7 @@ def parameters(config, run_dir=None):
     return T1CalibrationParams.from_external(values)
 
 
-def initial_metadata(p):
+def initial_metadata(p) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
         execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION, completion_status="running", data_files=[],
         pump_switch_freq_Hz=p.pump_switch_freq, pump_mod_amplitude_V=p.pump_mod_amplitude,

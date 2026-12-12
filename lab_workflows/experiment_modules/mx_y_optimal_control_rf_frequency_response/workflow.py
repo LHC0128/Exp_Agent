@@ -1,4 +1,5 @@
 """完整运行与分步会话共用的最优控制频率响应编排。"""
+from typing import Any
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -54,7 +55,7 @@ class Workflow:
         self.state = self._initial_state()
         self.outputs = {key: "未知" for key in ("X", "Y RF", "Z", "温控", "Pump", "共同触发")}
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             scan_mode="optimal_control_with_constant_control_comparison" if self.params.comparison_enabled else "optimal_control_phase_frequency",

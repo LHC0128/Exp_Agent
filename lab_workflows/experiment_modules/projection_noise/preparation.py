@@ -1,5 +1,7 @@
 """无硬件预检、设备准备与安全恢复；Pump 载波/门控全程保持。"""
 from __future__ import annotations
+
+from typing import Any
 from dataclasses import asdict
 import hashlib
 from pathlib import Path
@@ -66,7 +68,7 @@ def source_revision(params, root):
     return hashlib.sha256(source.analysis_path.read_bytes()).hexdigest()
 
 
-def initial_state(params, root):
+def initial_state(params, root) -> dict[str, Any]:
     calibration = load_main_field_calibration(root, params.main_field_calibration_source_run)
     current = calibration.current_for_frequency(params.target_larmor_frequency_hz)
     phases = ([dict(id="field_off", main_field_output="OFF", description="GS200 output-off background")]

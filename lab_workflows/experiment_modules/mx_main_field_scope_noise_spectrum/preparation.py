@@ -214,7 +214,7 @@ def _configure_scope(
     )
 
 
-def initial_state(params):
+def initial_state(params) -> dict[str, Any]:
     axes = build_scan_axes(params)
     state = dict(
         experiment_id=EXPERIMENT_ID,

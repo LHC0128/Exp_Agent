@@ -1,4 +1,5 @@
 """实验身份、独立原始版本与旧配置的只读兼容。"""
+from typing import Any
 from pathlib import Path
 import numpy as np
 from .models import BBPowerScanBurstParams
@@ -59,7 +60,7 @@ def parameters(config, run_dir=None):
     return BBPowerScanBurstParams.from_external(values)
 
 
-def initial_metadata(p):
+def initial_metadata(p) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
         execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION, completion_status="running", data_files=[],
         burst_pump=dict(modulation_freq_Hz=p.modulation_frequency_hz, fixed_duty_cycle_pct=p.fixed_duty_cycle,

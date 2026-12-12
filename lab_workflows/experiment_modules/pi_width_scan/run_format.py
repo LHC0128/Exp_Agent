@@ -1,6 +1,8 @@
 """采集、离线分析与历史接口共用的实验身份和原始数据格式资格。"""
 from __future__ import annotations
 
+from typing import Any
+
 from pathlib import Path
 
 import yaml
@@ -79,7 +81,7 @@ def analysis_block_reason(config):
     return ""
 
 
-def initial_metadata(p: PiWidthScanParams):
+def initial_metadata(p: PiWidthScanParams) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
                 execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION,
                 completion_status="running", data_files=[], actual_rates={},

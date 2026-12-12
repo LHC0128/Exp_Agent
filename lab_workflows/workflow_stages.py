@@ -18,7 +18,7 @@ class Stage:
     quality_gates: tuple[str, ...] = ()
 
 
-def initial_states(stages):
+def initial_states(stages) -> dict[str, dict[str, Any]]:
     return {stage.id: {"status": "pending", "error": ""} for stage in stages}
 
 

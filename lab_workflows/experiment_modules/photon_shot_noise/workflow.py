@@ -1,4 +1,5 @@
 """完整运行与串行分步会话共用编排；骨架来自 StagedWorkflow，仪器步骤和扫描逻辑不在此复制。"""
+from typing import Any
 from pathlib import Path
 
 from lab_workflows.staged_workflow import StagedWorkflow
@@ -35,7 +36,7 @@ class Workflow(StagedWorkflow):
     def preflight(self, params):
         return preparation.preflight(params, self.root)
 
-    def initial_state(self):
+    def initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
             purpose="shot_noise_calibration", execution_mode="typed_workflow",
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",

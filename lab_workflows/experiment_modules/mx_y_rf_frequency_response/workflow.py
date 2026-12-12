@@ -7,6 +7,8 @@ R → 温控开 → 等待”的顺序执行，std(R) 超过阈值时保存后�
 """
 from __future__ import annotations
 
+from typing import Any
+
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -97,7 +99,7 @@ class Workflow:
         self.state = self._initial_state()
         self.outputs = {key: "未知" for key in ("X", "Y RF", "Z", "温控", "Pump")}
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             compatibility={"stable_data_type": DATA_TYPE, "schema_version": self.params.schema_version},

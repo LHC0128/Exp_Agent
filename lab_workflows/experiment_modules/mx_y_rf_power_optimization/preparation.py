@@ -1,4 +1,5 @@
 """复用 Mx Y 的设备步骤，集中光功率网格预检、快照与双路恢复。"""
+from typing import Any
 from ...common import load_mapping
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
@@ -26,7 +27,7 @@ def synchronize_clocks(devices, mapping):
         "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"})
 
 
-def initial_config(params):
+def initial_config(params) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode="typed_workflow",
         raw_format_version=RAW_FORMAT_VERSION, completion_status="running",
         scan_mode="nested_scan", scan_order="pump_outer_probe_inner_serpentine",

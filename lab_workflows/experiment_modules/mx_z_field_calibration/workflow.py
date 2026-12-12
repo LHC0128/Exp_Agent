@@ -57,7 +57,7 @@ class Workflow(SessionWorkflow):
     def _init_extra(self):
         self.pump_parameters = self.params
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             geometry={"main_field": "Z", "pump": "Z", "probe": "X", "rf_field": "Y",

@@ -1,4 +1,5 @@
 """实验身份、独立原始版本及原手工快照的明确迁移。"""
+from typing import Any
 from .models import ZFieldBandwidthParams
 
 EXPERIMENT_ID = "z-field-bandwidth"
@@ -58,7 +59,7 @@ def parameters(config):
     return ZFieldBandwidthParams.from_external(values)
 
 
-def initial_metadata(p):
+def initial_metadata(p) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION,
         completion_status="running", data_files=[], acquisition_mode=p.acquisition_mode,
         freq_sweep=dict(Z_FREQ_START_Hz=p.z_freq_start, Z_FREQ_STOP_Hz=p.z_freq_stop, Z_FREQ_POINTS=p.z_freq_points,

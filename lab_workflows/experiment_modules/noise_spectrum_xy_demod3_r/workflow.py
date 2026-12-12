@@ -1,5 +1,7 @@
 """完整运行与分步会话共用编排；设备配置、采集和科学算法分别内聚。"""
 from __future__ import annotations
+
+from typing import Any
 from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
@@ -45,7 +47,7 @@ class Workflow:
         self.state = self._initial_state()
         self.outputs = {key: "未知" for key in ("X", "Y", "Z", "双路外触发", "温控", "Pump")}
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         control, envelope, frequencies = build_scan_axes(self.params)
         return dict(experiment_id=EXPERIMENT_ID, data_type=EXPERIMENT_TYPE, purpose=PURPOSE,
             execution_mode="typed_workflow", raw_format_version=run_format.RAW_FORMAT_VERSION,

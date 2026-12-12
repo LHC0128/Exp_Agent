@@ -144,7 +144,7 @@ def analysis_block_reason(config):
     return ""
 
 
-def initial_metadata(p):
+def initial_metadata(p) -> dict[str, Any]:
     result: dict[str, Any] = dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
         execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION, completion_status="running",
         data_files=[], temperature_C=p.tec_temperature, initial_temperature_c=None,

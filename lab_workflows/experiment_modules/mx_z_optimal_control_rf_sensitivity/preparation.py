@@ -173,7 +173,7 @@ def load_source(params, root):
     return control, applied_control_from_corrected(control)
 
 
-def initial_config(params, control, applied):
+def initial_config(params, control, applied) -> dict[str, Any]:
     residual_mode = params.phase_cal_rf_amplitude_vpp == 0.0
     measurement_mode = "residual_control_phase_scan" if residual_mode else "rf_sensitivity"
     warnings = []

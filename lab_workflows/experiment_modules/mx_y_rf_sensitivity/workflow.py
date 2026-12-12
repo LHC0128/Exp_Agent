@@ -3,6 +3,7 @@
 会话修订、发布、运行目录轮换与节点循环复用共享骨架；本模块保留本实验的初始状态、
 节点动作、安全收尾和输出摘要。
 """
+from typing import Any
 from datetime import datetime
 
 import numpy as np
@@ -71,7 +72,7 @@ class Workflow(SessionWorkflow):
         # 收尾只使用已执行配置，首次配置前沿用会话初始基线。
         self.pump_parameters = self.response_parameters = self.params
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             compatibility={"stable_data_type": DATA_TYPE, "schema_version": self.params.schema_version},

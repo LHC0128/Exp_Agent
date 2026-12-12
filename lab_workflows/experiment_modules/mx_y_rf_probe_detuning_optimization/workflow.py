@@ -1,5 +1,7 @@
 """完整运行与分步会话共用的 Probe/PZT 实验编排。"""
 from __future__ import annotations
+
+from typing import Any
 from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime
@@ -55,7 +57,7 @@ class Workflow:
         self.state = self._initial_state()
         self.outputs = {key: "未知" for key in ("X", "Y RF", "Z", "温控", "Pump", "PZT/扫描")}
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             scan_mode="nested_scan", scan_order="pzt_outer_probe_inner_serpentine",

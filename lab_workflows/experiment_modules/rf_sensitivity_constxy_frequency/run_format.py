@@ -1,4 +1,5 @@
 """实验身份、独立 raw 版本及已验证的旧 ConstXY 配置迁移。"""
+from typing import Any
 from .models import RFConstXYFrequencyParams
 
 EXPERIMENT_ID = "rf-sensitivity-constxy-frequency"
@@ -64,7 +65,7 @@ def parameters(config):
     return RFConstXYFrequencyParams.from_external(values)
 
 
-def initial_metadata(p):
+def initial_metadata(p) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION,
         completion_status="running", data_files=[], acquisition_mode=p.acquisition_mode,
         xy_const_field=dict(LARMOR_FREQ_Hz=p.larmor_freq_hz, XY_DC_VOLTAGE_V=p.xy_dc_voltage, A_ENV_K_Hz_per_V=p.a_env_k, A_ENV_B_Hz=p.a_env_b),

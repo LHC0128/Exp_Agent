@@ -3,6 +3,7 @@
 会话修订、发布、运行目录轮换与节点循环复用共享骨架；本模块保留本实验的初始状态、
 节点动作、安全收尾和输出摘要。
 """
+from typing import Any
 from datetime import datetime
 from pathlib import Path
 from ...common import find_project_root
@@ -54,7 +55,7 @@ class Workflow(SessionWorkflow):
     def _init_extra(self):
         self.pump_parameters = self.response_parameters = None
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             started_at=datetime.now().astimezone().isoformat(), analysis_status="not_started",

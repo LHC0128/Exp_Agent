@@ -1,5 +1,6 @@
 """静磁场预检、设备准备、温度设定与安全恢复。"""
 
+from typing import Any
 import os
 from datetime import datetime
 
@@ -35,7 +36,7 @@ DG_ROUTES = {
 }
 
 
-def initial_state():
+def initial_state() -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, execution_mode="typed_workflow", acquisition_method="dc_step",
                 raw_format_version=RAW_FORMAT_VERSION,
                 completion_status="running", analysis_status="not_started",

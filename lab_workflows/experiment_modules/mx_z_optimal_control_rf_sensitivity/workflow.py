@@ -1,5 +1,7 @@
 """完整运行与分步会话共用的 Mx Z 灵敏度编排，兼容既有共享导入。"""
 from __future__ import annotations
+
+from typing import Any
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass
@@ -113,7 +115,7 @@ class Workflow:
         self.outputs = {key: "未知" for key in ("X", "Y RF", "Z", "温控", "Pump", "共同触发")}
 
 
-    def _initial_state(self):
+    def _initial_state(self) -> dict[str, Any]:
         if self.initial_metadata is not None:
             return dict(self.initial_metadata, completion_status="running")
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,

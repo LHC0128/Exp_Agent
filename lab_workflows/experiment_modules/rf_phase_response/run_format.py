@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import math
 import re
@@ -94,7 +96,7 @@ def analysis_block_reason(config):
     return ""
 
 
-def initial_metadata(p: RfPhaseResponseParams):
+def initial_metadata(p: RfPhaseResponseParams) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
                 execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION,
                 completion_status="running", data_files=[], actual_rates={},

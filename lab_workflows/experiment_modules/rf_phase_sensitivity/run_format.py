@@ -1,6 +1,8 @@
 """原始格式 v1：单帧时序、实际时间轴及 JSON 回读快照；参数版本独立。"""
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import math
 import re
@@ -50,7 +52,7 @@ _LEGACY_V3_ADDED_KEYS = frozenset({"Z_PULSE_VPP", "Z_DRIVE_SOURCE_IMPEDANCE_OHM"
 _KNOWN_SCHEMA_VERSIONS = frozenset({1, 2, 3, RfPhaseSensitivityParams.schema_version})
 
 
-def initial_metadata(p: RfPhaseSensitivityParams):
+def initial_metadata(p: RfPhaseSensitivityParams) -> dict[str, Any]:
     return dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
                 execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION, completion_status="running",
                 data_files=[], actual_rates={}, phase_response={}, calibration={}, transfer=[], noise={},
