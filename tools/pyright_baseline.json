@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 259,
+ "total": 255,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -301,12 +301,6 @@
   },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1
-  },
-  "tools/agent_check.py": {
-   "reportAttributeAccessIssue": 2
-  },
-  "tools/check.py": {
-   "reportAttributeAccessIssue": 2
   }
  }
 }

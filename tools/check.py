@@ -93,7 +93,8 @@ def _run_command(command: list[str], *, cwd: Path, timeout_s: float) -> int:
                 else:
                     notes.append("本次父进程已退出，不能确认子孙进程已停止")
             else:
-                os.killpg(process.pid, signal.SIGKILL)
+                # 仅非 Windows 执行；Windows 上的类型存根没有 killpg/SIGKILL，测试改平台标志覆盖本分支。
+                os.killpg(process.pid, signal.SIGKILL)  # pyright: ignore[reportAttributeAccessIssue]
         except Exception as exc:
             notes.append(f"本次进程树清理失败，不能确认子孙进程已停止: {type(exc).__name__}: {exc}")
         try:
