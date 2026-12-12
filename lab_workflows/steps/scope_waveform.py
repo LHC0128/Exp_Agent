@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 import numpy as np
@@ -353,122 +353,154 @@ def read_complete_scope_record(
     )
 
 
-def acquire_autoranged_waveform(
+@dataclass(slots=True)
+class _AttemptMeasurement:
+    """单次自动量程尝试读回的波形与诊断量。"""
+
+    result: Any
+    abs_max_v: float
+    waveform_min_v: float
+    waveform_max_v: float
+    waveform_center_v: float
+    peak_deviation_v: float
+    peak_from_display_center_v: float
+    half_span_v: float
+
+
+@dataclass(slots=True)
+class _AutoRangeHistory:
+    """按尝试顺序记录的量程、偏置与波形诊断。"""
+
+    scales_v_div: list[float] = field(default_factory=list)
+    offsets_v: list[float] = field(default_factory=list)
+    abs_max_v: list[float] = field(default_factory=list)
+    min_v: list[float] = field(default_factory=list)
+    max_v: list[float] = field(default_factory=list)
+    center_v: list[float] = field(default_factory=list)
+    peak_deviation_v: list[float] = field(default_factory=list)
+    display_edge_fraction: list[float] = field(default_factory=list)
+
+
+def _measure_attempt(
+    settings: ScopeCaptureSettings,
+    capture: Callable[[], Any],
+    scale_used: float,
+    offset_used: float,
+) -> _AttemptMeasurement:
+    """读回一次波形并计算量程判断所需的诊断量。"""
+    result = capture()
+    voltage = np.asarray(result.voltage, dtype=float).reshape(-1)
+    if voltage.size < settings.welch_nperseg:
+        raise RuntimeError(
+            f"示波器有效样本数 {voltage.size} 少于 "
+            f"WELCH_NPERSEG={settings.welch_nperseg}"
+        )
+    if not np.all(np.isfinite(voltage)):
+        raise RuntimeError("示波器 PD 波形包含非有限值")
+    waveform_min_v = float(np.min(voltage))
+    waveform_max_v = float(np.max(voltage))
+    waveform_center_v = 0.5 * (waveform_min_v + waveform_max_v)
+    peak_deviation_v = 0.5 * (waveform_max_v - waveform_min_v)
+    display_center_v = -offset_used
+    peak_from_display_center_v = max(
+        abs(waveform_min_v - display_center_v),
+        abs(waveform_max_v - display_center_v),
+    )
+    return _AttemptMeasurement(
+        result=result,
+        abs_max_v=float(np.max(np.abs(voltage))),
+        waveform_min_v=waveform_min_v,
+        waveform_max_v=waveform_max_v,
+        waveform_center_v=waveform_center_v,
+        peak_deviation_v=peak_deviation_v,
+        peak_from_display_center_v=peak_from_display_center_v,
+        half_span_v=settings.vertical_half_span_v(scale_used),
+    )
+
+
+def _next_range_and_offset(
+    settings: ScopeCaptureSettings,
+    auto_range: ScopeAutoRangeState,
+    scale_used: float,
+    offset_used: float,
+    measurement: _AttemptMeasurement,
+) -> tuple[float, float]:
+    """按本次诊断量计算下一量程与偏置，抑制会削顶的缩小。"""
+    scale_metric_v = (
+        measurement.peak_deviation_v
+        if settings.auto_offset_enabled
+        else measurement.peak_from_display_center_v
+    )
+    next_scale = next_auto_range_scale(
+        settings,
+        scale_used,
+        scale_metric_v,
+        allow_shrink=auto_range.allow_shrink,
+    )
+    next_offset = (
+        next_auto_offset(
+            settings,
+            scale_used,
+            offset_used,
+            measurement.waveform_min_v,
+            measurement.waveform_max_v,
+        )
+        if settings.auto_offset_enabled
+        else offset_used
+    )
+    if (
+        next_offset != offset_used
+        and next_scale < scale_used
+        and measurement.peak_from_display_center_v
+        >= settings.auto_range_high_fraction * measurement.half_span_v
+    ):
+        next_scale = scale_used
+    return next_scale, next_offset
+
+
+def _apply_range_and_offset(
     settings: ScopeCaptureSettings,
     scope_config: AcquisitionConfig,
     scope: SDSInstrument,
     auto_range: ScopeAutoRangeState,
-    *,
-    capture: Callable[[], Any],
-    check_cancelled: Callable[[], None],
-) -> dict[str, Any]:
-    """联合调整量程和 offset，返回最终接受波形及诊断信息。"""
-    attempt_scales: list[float] = []
-    attempt_offsets: list[float] = []
-    attempt_abs_max: list[float] = []
-    attempt_min: list[float] = []
-    attempt_max: list[float] = []
-    attempt_center: list[float] = []
-    attempt_peak_deviation: list[float] = []
-    attempt_display_edge_fraction: list[float] = []
-    result: Any | None = None
-    accepted_scale = float(auto_range.scale_v_div)
-    accepted_offset = float(auto_range.offset_v)
-
-    for attempt in range(settings.auto_range_max_attempts):
-        check_cancelled()
-        scale_used = float(auto_range.scale_v_div)
-        offset_used = float(auto_range.offset_v)
-        attempt_scales.append(scale_used)
-        attempt_offsets.append(offset_used)
-        result = captured = capture()
-        voltage = np.asarray(captured.voltage, dtype=float).reshape(-1)
-        if voltage.size < settings.welch_nperseg:
-            raise RuntimeError(
-                f"示波器有效样本数 {voltage.size} 少于 "
-                f"WELCH_NPERSEG={settings.welch_nperseg}"
-            )
-        if not np.all(np.isfinite(voltage)):
-            raise RuntimeError("示波器 PD 波形包含非有限值")
-        waveform_min_v = float(np.min(voltage))
-        waveform_max_v = float(np.max(voltage))
-        waveform_center_v = 0.5 * (waveform_min_v + waveform_max_v)
-        peak_deviation_v = 0.5 * (waveform_max_v - waveform_min_v)
-        display_center_v = -offset_used
-        peak_from_display_center_v = max(
-            abs(waveform_min_v - display_center_v),
-            abs(waveform_max_v - display_center_v),
-        )
-        half_span_v = settings.vertical_half_span_v(scale_used)
-        attempt_abs_max.append(float(np.max(np.abs(voltage))))
-        attempt_min.append(waveform_min_v)
-        attempt_max.append(waveform_max_v)
-        attempt_center.append(waveform_center_v)
-        attempt_peak_deviation.append(peak_deviation_v)
-        attempt_display_edge_fraction.append(peak_from_display_center_v / half_span_v)
-        scale_metric_v = (
-            peak_deviation_v
-            if settings.auto_offset_enabled
-            else peak_from_display_center_v
-        )
-        next_scale = next_auto_range_scale(
-            settings,
-            scale_used,
-            scale_metric_v,
-            allow_shrink=auto_range.allow_shrink,
-        )
-        next_offset = (
-            next_auto_offset(
-                settings,
-                scale_used,
-                offset_used,
-                waveform_min_v,
-                waveform_max_v,
-            )
-            if settings.auto_offset_enabled
-            else offset_used
-        )
-        if (
-            next_offset != offset_used
-            and next_scale < scale_used
-            and peak_from_display_center_v
-            >= settings.auto_range_high_fraction * half_span_v
-        ):
-            next_scale = scale_used
-        accepted_scale = scale_used
-        accepted_offset = offset_used
-        scale_changed = next_scale != scale_used
-        offset_changed = next_offset != offset_used
-        if not scale_changed and not offset_changed:
+    scale_used: float,
+    offset_used: float,
+    next_scale: float,
+    next_offset: float,
+) -> None:
+    """把下一量程与偏置写入示波器并回读校验，同步自动量程状态与采集配置。"""
+    if next_scale != scale_used:
+        scope.set_channel_scale(settings.pd_channel, next_scale)
+        actual_scale = float(scope.get_channel_scale(settings.pd_channel))
+        if not np.isfinite(actual_scale) or actual_scale <= 0.0:
+            raise RuntimeError("示波器回读的通道量程无效")
+    else:
+        actual_scale = scale_used
+    auto_range.scale_v_div = actual_scale
+    if next_offset != offset_used:
+        scope.set_channel_offset(settings.pd_channel, next_offset)
+        actual_offset = float(scope.get_channel_offset(settings.pd_channel))
+    else:
+        actual_offset = offset_used
+    if not np.isfinite(actual_offset):
+        raise RuntimeError("示波器回读的通道偏置不是有限值")
+    auto_range.offset_v = actual_offset
+    for channel_config in scope_config.channels:
+        if channel_config.number == settings.pd_channel:
+            channel_config.scale = actual_scale
+            channel_config.offset = actual_offset
             break
-        if scale_changed:
-            scope.set_channel_scale(settings.pd_channel, next_scale)
-            actual_scale = float(scope.get_channel_scale(settings.pd_channel))
-            if not np.isfinite(actual_scale) or actual_scale <= 0.0:
-                raise RuntimeError("示波器回读的通道量程无效")
-        else:
-            actual_scale = scale_used
-        auto_range.scale_v_div = actual_scale
-        if offset_changed:
-            scope.set_channel_offset(settings.pd_channel, next_offset)
-            actual_offset = float(scope.get_channel_offset(settings.pd_channel))
-        else:
-            actual_offset = offset_used
-        if not np.isfinite(actual_offset):
-            raise RuntimeError("示波器回读的通道偏置不是有限值")
-        auto_range.offset_v = actual_offset
-        for channel_config in scope_config.channels:
-            if channel_config.number == settings.pd_channel:
-                channel_config.scale = actual_scale
-                channel_config.offset = actual_offset
-                break
-        if attempt + 1 < settings.auto_range_max_attempts:
-            result = None
-            continue
-        break
 
-    if result is None:
-        raise RuntimeError("示波器自动量程未获得有效波形")
+
+def _finalize_waveform(
+    result: Any,
+    settings: ScopeCaptureSettings,
+    auto_range: ScopeAutoRangeState,
+    history: _AutoRangeHistory,
+    accepted_scale: float,
+    accepted_offset: float,
+) -> dict[str, Any]:
+    """校验最终波形的时间轴与 Nyquist，组装返回字典。"""
     time_s = np.asarray(result.time, dtype=float).reshape(-1)
     voltage_v = np.asarray(result.voltage, dtype=float).reshape(-1)
     if time_s.size != voltage_v.size or time_s.size < 2:
@@ -493,15 +525,66 @@ def acquire_autoranged_waveform(
         "offset_used_v": accepted_offset,
         "next_scale_v_div": float(auto_range.scale_v_div),
         "next_offset_v": float(auto_range.offset_v),
-        "attempt_count": len(attempt_scales),
-        "attempt_scales_v_div": np.asarray(attempt_scales, dtype=float),
-        "attempt_offsets_v": np.asarray(attempt_offsets, dtype=float),
-        "attempt_abs_max_v": np.asarray(attempt_abs_max, dtype=float),
-        "attempt_min_v": np.asarray(attempt_min, dtype=float),
-        "attempt_max_v": np.asarray(attempt_max, dtype=float),
-        "attempt_center_v": np.asarray(attempt_center, dtype=float),
-        "attempt_peak_deviation_v": np.asarray(attempt_peak_deviation, dtype=float),
+        "attempt_count": len(history.scales_v_div),
+        "attempt_scales_v_div": np.asarray(history.scales_v_div, dtype=float),
+        "attempt_offsets_v": np.asarray(history.offsets_v, dtype=float),
+        "attempt_abs_max_v": np.asarray(history.abs_max_v, dtype=float),
+        "attempt_min_v": np.asarray(history.min_v, dtype=float),
+        "attempt_max_v": np.asarray(history.max_v, dtype=float),
+        "attempt_center_v": np.asarray(history.center_v, dtype=float),
+        "attempt_peak_deviation_v": np.asarray(history.peak_deviation_v, dtype=float),
         "attempt_display_edge_fraction": np.asarray(
-            attempt_display_edge_fraction, dtype=float
+            history.display_edge_fraction, dtype=float
         ),
     }
+
+
+def acquire_autoranged_waveform(
+    settings: ScopeCaptureSettings,
+    scope_config: AcquisitionConfig,
+    scope: SDSInstrument,
+    auto_range: ScopeAutoRangeState,
+    *,
+    capture: Callable[[], Any],
+    check_cancelled: Callable[[], None],
+) -> dict[str, Any]:
+    """联合调整量程和 offset，返回最终接受波形及诊断信息。"""
+    history = _AutoRangeHistory()
+    result: Any | None = None
+    accepted_scale = float(auto_range.scale_v_div)
+    accepted_offset = float(auto_range.offset_v)
+
+    for attempt in range(settings.auto_range_max_attempts):
+        check_cancelled()
+        scale_used = float(auto_range.scale_v_div)
+        offset_used = float(auto_range.offset_v)
+        history.scales_v_div.append(scale_used)
+        history.offsets_v.append(offset_used)
+        measurement = _measure_attempt(settings, capture, scale_used, offset_used)
+        result = measurement.result
+        history.abs_max_v.append(measurement.abs_max_v)
+        history.min_v.append(measurement.waveform_min_v)
+        history.max_v.append(measurement.waveform_max_v)
+        history.center_v.append(measurement.waveform_center_v)
+        history.peak_deviation_v.append(measurement.peak_deviation_v)
+        history.display_edge_fraction.append(
+            measurement.peak_from_display_center_v / measurement.half_span_v
+        )
+        next_scale, next_offset = _next_range_and_offset(
+            settings, auto_range, scale_used, offset_used, measurement)
+        accepted_scale = scale_used
+        accepted_offset = offset_used
+        if next_scale == scale_used and next_offset == offset_used:
+            break
+        _apply_range_and_offset(
+            settings, scope_config, scope, auto_range,
+            scale_used, offset_used, next_scale, next_offset)
+        if attempt + 1 < settings.auto_range_max_attempts:
+            result = None
+            continue
+        break
+
+    if result is None:
+        raise RuntimeError("示波器自动量程未获得有效波形")
+    return _finalize_waveform(
+        result, settings, auto_range, history, accepted_scale, accepted_offset)
