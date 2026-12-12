@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from lockin_amplifier import demod
 
@@ -44,6 +44,14 @@ from ..lockin_control import apply_settings as apply_lockin_settings, capture as
 from .read import _read_target_connected
 from .scope import _read_scope_state
 from .tec import _read_tec_state
+
+if TYPE_CHECKING:
+    from gs200 import GS200Instrument
+    from sds_acquisition import SDSInstrument
+    from tec_controller import TECInstrument
+    from toptica_laser import DLCProInstrument
+
+    from ..device_types import Lockin
 
 
 
@@ -211,7 +219,7 @@ def apply_control_target_lockin(mapping_key: str, device_library_revision: str,
     if device.instrument != "lockin_amplifier" or endpoint is None or endpoint.kind != "demod":
         raise ValueError("控制目标不是锁相放大器解调端点")
     record = _target_record(target, device, endpoint)
-    instrument = _connect(record)
+    instrument = cast("Lockin", _connect(record))
     try:
         apply_lockin_settings(instrument, device.device_id, endpoint.index, settings)
         try:
@@ -233,7 +241,7 @@ def capture_control_target_lockin(mapping_key: str, device_library_revision: str
     target, device, endpoint = _resolve_control_target(mapping_key, device_library_revision, physical_mapping_revision)
     if device.instrument != "lockin_amplifier" or endpoint is None or endpoint.kind != "demod":
         raise ValueError("采集目标不是锁相放大器解调端点")
-    instrument = _connect(_target_record(target, device, endpoint))
+    instrument = cast("Lockin", _connect(_target_record(target, device, endpoint)))
     try:
         return capture_lockin(instrument, device.device_id, endpoint.index, settings, cancellation_check=cancellation_check)
     finally:
@@ -326,7 +334,7 @@ def apply_control_target_current_source(
         if current_ma is not None:
             current_ma = _finite_float("目标电流", current_ma)
             validate_safety_limit(mapping_key, current_ma, {mapping_key: rule})
-        instrument = _connect(record)
+        instrument = cast("GS200Instrument", _connect(record))
         try:
             try:
                 output_before = bool(instrument.get_output())
@@ -398,7 +406,7 @@ def apply_control_target_laser(
     record = _target_record(target, device, endpoint)
     rules = _laser_safety_rules(record)
     normalized = _normalize_laser_settings(record, settings, rules)
-    instrument = _connect(record)
+    instrument = cast("DLCProInstrument", _connect(record))
     try:
         before = _read_dlc_pro_state(record, instrument)
         _validate_laser_targets(normalized, before, rules)
@@ -439,7 +447,7 @@ def apply_control_target_emission(
         expected = str(record.options.get("controller_serial", record.id))
         if settings.get("confirmation_text") != expected:
             raise ValueError(f"开启 Emission 必须输入 {expected}")
-    instrument = _connect(record)
+    instrument = cast("DLCProInstrument", _connect(record))
     try:
         before = _read_dlc_pro_state(record, instrument)
         if enabled:
@@ -467,7 +475,7 @@ def apply_control_target_tec(
     value = float(settings["target_temperature_c"])
     validate_safety_limit(mapping_key, value, load_safety_limits())
     record = _target_record(target, device, endpoint)
-    instrument = _connect(record)
+    instrument = cast("TECInstrument", _connect(record))
     try:
         instrument.set_target_temperature(value, endpoint.index)
         snapshot = _read_tec_state(record, instrument, endpoint.index)
@@ -486,7 +494,7 @@ def apply_control_target_scope(
     if target["kind"] != "scope":
         raise TypeError(f"{mapping_key} 不是 SDS 示波器")
     record = _target_record(target, device, endpoint)
-    instrument = _connect(record)
+    instrument = cast("SDSInstrument", _connect(record))
     try:
         if settings.get("sampling_rate") is not None:
             instrument.set_sampling_rate(float(settings["sampling_rate"]))

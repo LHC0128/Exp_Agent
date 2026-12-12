@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import NoReturn, Any
 
 from ..common import load_safety_limits, validate_safety_limit
 from ..devices import DeviceRecord
@@ -170,7 +170,7 @@ def _read_dlc_pro_state(
     }
 
 
-def _raise_laser_state_unknown(error: Exception) -> None:
+def _raise_laser_state_unknown(error: Exception) -> NoReturn:
     raise RuntimeError(
         f"{error}；设备状态可能未知，请检查 DLC pro/TOPAS"
     ) from error

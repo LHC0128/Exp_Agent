@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from signal_generator.types import normalize_output_load
 
@@ -34,6 +34,11 @@ from .laser import (
     _validate_laser_targets,
 )
 from .read import read_device
+
+if TYPE_CHECKING:
+    from gs200 import GS200Instrument
+    from sds_acquisition import SDSInstrument
+    from toptica_laser import DLCProInstrument
 
 
 
@@ -250,7 +255,7 @@ def apply_current_source(
         current_ma = _finite_float("目标电流", current_ma)
         validate_safety_limit(mapping_key, current_ma, {mapping_key: rule})
 
-    instrument = _connect(record)
+    instrument = cast("GS200Instrument", _connect(record))
     try:
         try:
             output_before = bool(instrument.get_output())
@@ -303,7 +308,7 @@ def apply_laser_settings(
     rules = _laser_safety_rules(record)
     normalized = _normalize_laser_settings(record, settings, rules)
 
-    instrument = _connect(record)
+    instrument = cast("DLCProInstrument", _connect(record))
     try:
         try:
             before = _read_dlc_pro_state(record, instrument)
@@ -380,7 +385,7 @@ def apply_laser_emission(
             )
 
     rules = _laser_safety_rules(record)
-    instrument = _connect(record)
+    instrument = cast("DLCProInstrument", _connect(record))
     try:
         try:
             before = _read_dlc_pro_state(record, instrument)
@@ -412,7 +417,7 @@ def apply_scope(device_id: str, settings: dict[str, Any]) -> dict[str, Any]:
     record = find_device(device_id)
     if record.type != "SDS":
         raise TypeError("该接口仅用于 SDS 示波器")
-    instrument = _connect(record)
+    instrument = cast("SDSInstrument", _connect(record))
     try:
         if settings.get("sampling_rate") is not None:
             instrument.set_sampling_rate(float(settings["sampling_rate"]))

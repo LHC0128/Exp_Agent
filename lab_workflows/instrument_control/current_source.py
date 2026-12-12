@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import NoReturn, Any
 
 from ..common import load_safety_limits, validate_safety_limit
 from ..devices import DeviceRecord
@@ -156,7 +156,7 @@ def _read_6221_state(record: DeviceRecord, instrument) -> dict[str, Any]:
     }
 
 
-def _raise_after_6221_error(instrument, error: Exception) -> None:
+def _raise_after_6221_error(instrument, error: Exception) -> NoReturn:
     """发生读写错误后依次中止波形、关闭输出并归零。"""
     shutdown_errors: list[str] = []
     for label, action in (
@@ -179,7 +179,7 @@ def _raise_after_gs200_error(
     instrument,
     mapping_key: str,
     error: Exception,
-) -> None:
+) -> NoReturn:
     """按安全配置尽力关闭输出，并保留原始异常上下文。"""
     try:
         rule = load_safety_limits().get(mapping_key, {})

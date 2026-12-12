@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from .base import _connect
 from .current_source import (
@@ -19,6 +19,11 @@ from .laser import _raise_laser_state_unknown, _read_dlc_pro_state
 from .lockin import _read_hf2_state
 from .scope import _read_scope_state
 from .tec import _read_tec_state
+
+if TYPE_CHECKING:
+    from sds_acquisition import SDSInstrument
+
+    from ..device_types import SignalGenerator
 
 
 
@@ -54,41 +59,44 @@ def read_device(device_id: str) -> dict[str, Any]:
                 _read_generator_channel(instrument, record.type, channel)
                 for channel in record.channels
             ]
+            generator = cast("SignalGenerator", instrument)
             return {
                 **record.to_dict(),
-                "idn": instrument.idn(),
-                "reference_clock": instrument.get_ref_clock_source(),
+                "idn": generator.idn(),
+                "reference_clock": generator.get_ref_clock_source(),
                 "channels": channels,
             }
 
+        # 其余设备沿用原分派，按 SDS 示波器回读。
+        scope = cast("SDSInstrument", instrument)
         channels = [
             {
                 "number": number,
                 "label": f"CH{number}",
-                "enabled": instrument.get_channel_state(number),
-                "scale": instrument.get_channel_scale(number),
-                "offset": instrument.get_channel_offset(number),
-                "coupling": instrument.get_channel_coupling(number),
-                "impedance": instrument.get_channel_impedance(number),
-                "probe": instrument.get_channel_probe(number),
+                "enabled": scope.get_channel_state(number),
+                "scale": scope.get_channel_scale(number),
+                "offset": scope.get_channel_offset(number),
+                "coupling": scope.get_channel_coupling(number),
+                "impedance": scope.get_channel_impedance(number),
+                "probe": scope.get_channel_probe(number),
             }
             for number in range(1, 5)
         ]
         return {
             **record.to_dict(),
-            "idn": instrument.idn(),
-            "sampling_rate": instrument.get_sampling_rate(),
-            "memory_depth": instrument.get_memory_depth(),
-            "acquire_type": instrument.get_acquire_type(),
-            "timebase_scale": instrument.get_timebase_scale(),
-            "timebase_delay": instrument.get_timebase_delay(),
+            "idn": scope.idn(),
+            "sampling_rate": scope.get_sampling_rate(),
+            "memory_depth": scope.get_memory_depth(),
+            "acquire_type": scope.get_acquire_type(),
+            "timebase_scale": scope.get_timebase_scale(),
+            "timebase_delay": scope.get_timebase_delay(),
             "channels": channels,
             "trigger": {
-                "mode": instrument.get_trigger_mode(),
-                "type": instrument.get_trigger_type(),
-                "source": instrument.get_trigger_source(),
-                "slope": instrument.get_trigger_slope(),
-                "level": instrument.get_trigger_level(),
+                "mode": scope.get_trigger_mode(),
+                "type": scope.get_trigger_type(),
+                "source": scope.get_trigger_source(),
+                "slope": scope.get_trigger_slope(),
+                "level": scope.get_trigger_level(),
             },
         }
     finally:

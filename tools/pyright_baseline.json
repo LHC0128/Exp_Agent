@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1420,
+ "total": 1188,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -754,22 +754,8 @@
    "reportAttributeAccessIssue": 8,
    "reportCallIssue": 1
   },
-  "lab_workflows/instrument_control/apply.py": {
-   "reportAttributeAccessIssue": 84,
-   "reportPossiblyUnboundVariable": 3,
-   "reportReturnType": 3
-  },
   "lab_workflows/instrument_control/generator.py": {
    "reportPossiblyUnboundVariable": 1
-  },
-  "lab_workflows/instrument_control/read.py": {
-   "reportAttributeAccessIssue": 56,
-   "reportCallIssue": 2
-  },
-  "lab_workflows/instrument_control/targets.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 79,
-   "reportPossiblyUnboundVariable": 4
   },
   "lab_workflows/lockin_compatibility.py": {
    "reportMissingImports": 3,
