@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 145,
+ "total": 135,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -109,14 +109,8 @@
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
-   "reportAttributeAccessIssue": 5
-  },
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/workflow.py": {
-   "reportAttributeAccessIssue": 5
   },
   "lab_workflows/experiment_modules/z_chain_common/mx_carrier.py": {
    "reportArgumentType": 3

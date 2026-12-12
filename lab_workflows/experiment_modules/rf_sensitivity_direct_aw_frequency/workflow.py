@@ -2,6 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from uuid import uuid4
 import time
 
@@ -16,6 +17,7 @@ from ...steps import (DeviceSession, create_run_directory, set_temperature_switc
     DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS,
     disconnect_device_mapping)
 from lab_workflows.workflow_state import write_state
+from ...steps.temperature import TemperatureControlStatus
 from .models import RFDirectAWFrequencyParams
 from . import preparation, excitation, phase, acquisition
 from .stages import ACQUISITION, RUN_STEP_ID, FINISH_ID, invalidate, validate_selection
@@ -52,6 +54,10 @@ def preflight(params, root):
 
 class Workflow:
     stages = ACQUISITION
+    # 由 preparation.settings() 与准备步骤写入；temperature_status 只在配置温控后存在，finish 以 hasattr 判断
+    FIXED_PARAMS: dict[str, Any]
+    dg_temp: Any
+    temperature_status: TemperatureControlStatus
 
     def __init__(self, params, *, project_root=None, session_id=None):
         self.root = self.project_root = Path(project_root).resolve() if project_root else find_project_root()
