@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 348,
+ "total": 338,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -149,10 +149,6 @@
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/acquisition_steps.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis.py": {
-   "reportArgumentType": 3,
-   "reportIncompatibleMethodOverride": 2
-  },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
    "reportArgumentType": 5
   },
@@ -161,11 +157,6 @@
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
    "reportPossiblyUnboundVariable": 2
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 2,
-   "reportIncompatibleMethodOverride": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
    "reportGeneralTypeIssues": 1

@@ -13,7 +13,7 @@ import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Sequence
 
 from ..common import WorkflowCancelled
 from ..workflow_stages import initial_states
@@ -35,6 +35,9 @@ class ResponseAnalysisWorkflow:
     load_inputs_each_stage: bool = True
     persist_writes_config: bool = False
     validate_finite_before_params: bool = False
+    # 本实验参数模型实例；没有参数模型的实验为 None。具体类型由子类决定。
+    base_params: Any
+    params: Any
     if TYPE_CHECKING:
         # 子类以 staticmethod 绑定本实验清单的规则（见 workflow_stages.bind_rules）；基类不提供默认实现。
         _invalidate: ClassVar[Callable[..., None]]
@@ -59,10 +62,12 @@ class ResponseAnalysisWorkflow:
         raise NotImplementedError
 
     # ---- 可选钩子 ----
-    def _base_params(self):
+    def _base_params(self) -> Any:
+        """返回运行配置中的参数模型；None 表示本实验没有参数模型。"""
         return None
 
-    def _build_params(self):
+    def _build_params(self) -> Any:
+        """返回叠加分析覆盖值后的参数模型；None 表示本实验没有参数模型。"""
         return None
 
     def _init_options(self, previous: dict) -> None:
