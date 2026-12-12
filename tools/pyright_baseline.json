@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 622,
+ "total": 621,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -581,8 +581,7 @@
    "reportCallIssue": 1
   },
   "lab_workflows/staged_workflow.py": {
-   "reportArgumentType": 1,
-   "reportUndefinedVariable": 1
+   "reportArgumentType": 1
   },
   "lab_workflows/steps/clock.py": {
    "reportGeneralTypeIssues": 1

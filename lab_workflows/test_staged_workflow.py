@@ -224,3 +224,12 @@ def test_default_new_directory_ignores_selected(tmp_path, monkeypatch):
     assert ctx.directory is created[0][2] and ctx.ran == ["A02"]
     assert created[0][0] == "t"
 
+
+def test_serve_session_defaults_to_stdin(monkeypatch):
+    stdin, served = object(), []
+    monkeypatch.setenv("LAB_TYPED_PARAMETERS", '{"session_id": "s1", "RUN_TAG": "t"}')
+    monkeypatch.setattr(staged_workflow._sys, "stdin", stdin)
+    monkeypatch.setattr(staged_workflow, "load_runtime_params", lambda params_type: "params")
+    monkeypatch.setattr(staged_workflow, "serve_workflow", lambda ctx, stream: served.append((ctx, stream)))
+    staged_workflow.serve_session(Flow, Params, factory=lambda params, session_id: (params, session_id))
+    assert served == [(("params", "s1"), stdin)]

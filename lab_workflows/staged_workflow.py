@@ -493,7 +493,7 @@ def serve_session(workflow_type: type[StagedWorkflow], params_type, stream=None,
     payload = json.loads(os.environ["LAB_TYPED_PARAMETERS"])
     session_id = payload.pop("session_id")
     os.environ["LAB_TYPED_PARAMETERS"] = json.dumps(payload)
-    serve_workflow((factory or workflow_type)(load_runtime_params(params_type), session_id=session_id), stream or sys.stdin)
+    serve_workflow((factory or workflow_type)(load_runtime_params(params_type), session_id=session_id), stream or _sys.stdin)
 
 
 def serve_workflow(ctx: StagedWorkflow, stream) -> None:
