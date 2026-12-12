@@ -70,6 +70,163 @@ def test_typed_callers_only_set_ui_temperature(monkeypatch, module):
     assert result[0] == 1000.0
     assert result[1] is None
 
+
+class _DeviceRecorder:
+    """按调用顺序记录仪器方法；身份查询返回固定回读值。"""
+
+    def __init__(self, label: str, events: list) -> None:
+        self._label = label
+        self._events = events
+
+    def __getattr__(self, name: str):
+        def record(*args, **kwargs):
+            self._events.append((self._label, name, args, kwargs))
+            if name == "get_double":
+                return 0.0
+            if name == "demod_path":
+                return "demod/0"
+            return None
+        return record
+
+
+def _injected_call(label, events, result=None):
+    """记录注入回调的调用并返回固定结果。"""
+    def call(*args, **kwargs):
+        events.append((label, "call", args, kwargs))
+        return result
+    return call
+
+
+@pytest.fixture
+def workpoint_recording(monkeypatch):
+    """工作点记录环境：只替换仪器与注入回调，安全限值校验保持真实。"""
+    from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.definition import ADAPTER
+
+    events = []
+    params = ADAPTER.params_type()
+    devices = {name: _DeviceRecorder(name, events) for name in
+               ("z_field", "gs200", "laser", "pump_rf", "temp_switch", "tec", "hf2")}
+    channels = dict(trigger=2, z_field=1, pump_laser=1, probe_laser=2,
+                    pump_carrier=1, pump_gate=2, temp_switch=2)
+    monkeypatch.setattr(workpoint, "configure_optimal_control_trigger", _injected_call("trigger", events))
+    monkeypatch.setattr(workpoint, "configure_z_optimal_control_output", _injected_call("z_output", events))
+    monkeypatch.setattr(workpoint.demod, "configure_signal_input", _injected_call("demod_signal_input", events))
+    monkeypatch.setattr(workpoint.demod, "configure_oscillator", _injected_call("demod_oscillator", events))
+    monkeypatch.setattr(workpoint.demod, "configure_demodulator",
+                        _injected_call("demod_demodulator", events, 1234.5))
+
+    def run():
+        return workpoint.configure_mx_z_optimal_control_workpoint(
+            params, devices, channels, {"main_magnetic_field": {}}, "THEORY", "APPLIED",
+            demod_frequency_hz=1000.0, cancellation=None,
+            xy_output_configurator=_injected_call("xy_output", events),
+            reference_clock_configurator=_injected_call(
+                "refclock", events, {"clock": {"reference": "external"}}),
+            pump_gate_setter=_injected_call("pump_gate", events),
+            temperature_stability_waiter=Mock(),
+        )
+
+    def calls(label, name):
+        return [event for event in events if event[0] == label and event[1] == name]
+
+    return SimpleNamespace(params=params, devices=devices, channels=channels,
+                           events=events, calls=calls, run=run)
+
+
+def test_workpoint_sets_hardware_in_documented_order(workpoint_recording):
+    rec = workpoint_recording
+    result = rec.run()
+    assert [(label, name) for label, name, *_ in rec.events] == [
+        ("refclock", "call"), ("trigger", "call"), ("xy_output", "call"),
+        ("gs200", "set_output"), ("gs200", "set_current_limit"), ("gs200", "set_current"),
+        ("gs200", "set_output"),
+        ("laser", "setup_dc"), ("laser", "set_output"),
+        ("laser", "setup_dc"), ("laser", "set_output"),
+        ("pump_rf", "setup_sine"), ("pump_rf", "set_output"),
+        ("pump_gate", "call"),
+        ("temp_switch", "setup_dc"), ("temp_switch", "set_output"),
+        ("tec", "set_target_temperature"),
+        ("demod_signal_input", "call"), ("demod_oscillator", "call"),
+        ("hf2", "demod_path"), ("hf2", "get_double"),
+        ("demod_demodulator", "call"),
+        ("z_output", "call"), ("z_field", "set_output"),
+    ]
+    params, devices, channels = rec.params, rec.devices, rec.channels
+    trigger = rec.calls("trigger", "call")[0]
+    assert trigger[2][1:] == (devices["z_field"], channels["trigger"])
+    assert trigger[3] == {"output": False}
+    laser_dc = rec.calls("laser", "setup_dc")
+    assert [event[2] for event in laser_dc] == [
+        (params.pump_laser_power_v,), (params.probe_laser_power_v,)]
+    assert [event[3] for event in laser_dc] == [
+        {"channel": channels["pump_laser"]}, {"channel": channels["probe_laser"]}]
+    assert rec.calls("laser", "set_output") == [
+        ("laser", "set_output", (True,), {"channel": channels["pump_laser"]}),
+        ("laser", "set_output", (True,), {"channel": channels["probe_laser"]}),
+    ]
+    sine = rec.calls("pump_rf", "setup_sine")[0]
+    assert sine[2] == (params.pump_carrier_frequency_hz, params.pump_carrier_amplitude_vpp)
+    assert sine[3] == {"offset": 0.0, "phase": 0.0, "channel": channels["pump_carrier"]}
+    assert rec.calls("pump_rf", "set_output") == [
+        ("pump_rf", "set_output", (True,), {"channel": channels["pump_carrier"]})]
+    assert rec.calls("pump_gate", "call")[0][2] == (
+        devices["pump_rf"], channels["pump_gate"], params.pump_gate_voltage_v)
+    assert rec.calls("temp_switch", "setup_dc") == [
+        ("temp_switch", "setup_dc", (5.0,), {"channel": channels["temp_switch"]})]
+    assert rec.calls("temp_switch", "set_output") == [
+        ("temp_switch", "set_output", (True,), {"channel": channels["temp_switch"]})]
+    assert rec.calls("tec", "set_target_temperature") == [
+        ("tec", "set_target_temperature", (params.temperature_c,), {"channel": 1})]
+    signal_input = rec.calls("demod_signal_input", "call")[0][2][1]
+    assert (signal_input.input_index, signal_input.range, signal_input.diff) == (
+        0, params.hf2_signal_range_v, False)
+    oscillator = rec.calls("demod_oscillator", "call")[0][2][1]
+    assert (oscillator.osc_index, oscillator.frequency) == (params.demod_osc_idx, 1000.0)
+    demodulator = rec.calls("demod_demodulator", "call")[0]
+    assert demodulator[3] == {"for_acquisition": True}
+    config = demodulator[2][1]
+    assert (config.demod_index, config.enable, config.rate) == (
+        params.demod_idx, True, params.response_rate_sa_s)
+    assert (config.input_channel, config.osc_select, config.harmonic) == (
+        0, params.demod_osc_idx, 1)
+    assert (config.time_constant, config.order, config.phase) == (
+        params.response_time_constant_s, params.response_demod_order, 0.0)
+    assert rec.calls("z_output", "call")[0][2] == (
+        params, devices["z_field"], channels["z_field"], "THEORY", "APPLIED")
+    assert rec.calls("z_field", "set_output") == [
+        ("z_field", "set_output", (True,), {"channel": channels["trigger"]})]
+    assert result == (1234.5, None, {"clock": {"reference": "external"}}, {
+        "demod_idx": params.demod_idx,
+        "oscillator_idx": params.demod_osc_idx,
+        "oscillator_frequency_hz": 1000.0,
+        "requested_response_rate_sa_s": params.response_rate_sa_s,
+        "actual_response_rate_sa_s": 1234.5,
+        "response_time_constant_s": params.response_time_constant_s,
+        "response_order": params.response_demod_order,
+        "phase_shift_deg": 0.0,
+    })
+
+
+def test_workpoint_hardware_failure_propagates_without_extra_writes(workpoint_recording):
+    rec = workpoint_recording
+    error = OSError("泵浦激光写入失败")
+
+    def fail_setup_dc(*args, **kwargs):
+        rec.events.append(("laser", "setup_dc", args, kwargs))
+        raise error
+
+    rec.devices["laser"].setup_dc = fail_setup_dc
+    with pytest.raises(OSError) as caught:
+        rec.run()
+    assert caught.value is error
+    assert [(label, name) for label, name, *_ in rec.events] == [
+        ("refclock", "call"), ("trigger", "call"), ("xy_output", "call"),
+        ("gs200", "set_output"), ("gs200", "set_current_limit"), ("gs200", "set_current"),
+        ("gs200", "set_output"), ("laser", "setup_dc"),
+    ]
+    assert rec.events[-1] == ("laser", "setup_dc", (rec.params.pump_laser_power_v,),
+                              {"channel": rec.channels["pump_laser"]})
+
 @pytest.fixture
 def y_rf(monkeypatch, tmp_path):
     """只替换仪器和等待；校验、采集窗口、暂存及小文件写入保持真实。"""

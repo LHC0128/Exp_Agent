@@ -304,31 +304,16 @@ def configure_main_field(
     gs200.set_output(current_ma != 0.0)
 
 
-def configure_mx_z_optimal_control_workpoint(
+def _configure_workpoint_common_outputs(
     params: Any,
     devices: dict[str, Any],
     channels: dict[str, int],
     mapping: dict[str, dict[str, Any]],
-    theory: Any,
-    applied: Any,
     *,
-    demod_frequency_hz: float,
-    cancellation: Any,
     xy_output_configurator: Callable[[], None],
-    reference_clock_configurator: Callable[
-        [dict[str, Any], dict[str, dict[str, Any]]],
-        dict[str, dict[str, str]],
-    ],
-    pump_gate_setter: Callable[[Any, int, float], None],
-    temperature_stability_waiter: Callable[..., float],
-    configure_main_field_output: bool = True,
-) -> tuple[float, float | None, dict[str, dict[str, str]], dict[str, Any]]:
-    """配置 Z 最优控制实验共用的 Mx 工作点。
-
-    ``configure_main_field_output=False`` 用于 GS200 物理断开、由 DG4000
-    同一 Z 线圈提供偏置的实验；默认值保持原有 GS200 工作流行为。
-    """
-    clock_sources = reference_clock_configurator(devices, mapping)
+    configure_main_field_output: bool,
+) -> None:
+    """配置共同触发、XY 输出与可选主磁场。"""
     configure_optimal_control_trigger(
         params,
         devices["z_field"],
@@ -343,6 +328,13 @@ def configure_mx_z_optimal_control_workpoint(
             mapping["main_magnetic_field"],
         )
 
+
+def _configure_pump_and_probe_lasers(
+    params: Any,
+    devices: dict[str, Any],
+    channels: dict[str, int],
+) -> None:
+    """按安全限值设置泵浦与探测激光功率并打开输出。"""
     laser = devices["laser"]
     validate_safety_limit("Pump_laser_power", params.pump_laser_power_v)
     laser.setup_dc(params.pump_laser_power_v, channel=channels["pump_laser"])
@@ -354,6 +346,15 @@ def configure_mx_z_optimal_control_workpoint(
     )
     laser.set_output(True, channel=channels["probe_laser"])
 
+
+def _configure_pump_rf_output(
+    params: Any,
+    devices: dict[str, Any],
+    channels: dict[str, int],
+    *,
+    pump_gate_setter: Callable[[Any, int, float], None],
+) -> None:
+    """设置泵浦载波正弦并打开输出与泵浦门控。"""
     pump_rf = devices["pump_rf"]
     validate_safety_limit(
         "Pump_modulation",
@@ -373,6 +374,16 @@ def configure_mx_z_optimal_control_workpoint(
         params.pump_gate_voltage_v,
     )
 
+
+def _configure_workpoint_temperature(
+    params: Any,
+    devices: dict[str, Any],
+    channels: dict[str, int],
+    *,
+    cancellation: Any,
+    temperature_stability_waiter: Callable[..., float],
+) -> float | None:
+    """打开温控开关并下发目标温度，返回实际温度。"""
     set_temperature_switch(
         devices["temp_switch"],
         True,
@@ -385,7 +396,16 @@ def configure_mx_z_optimal_control_workpoint(
         cancellation=cancellation,
         stability_waiter=temperature_stability_waiter,
     )
+    return temperature_status.actual_temperature_c
 
+
+def _configure_workpoint_demodulator(
+    params: Any,
+    devices: dict[str, Any],
+    *,
+    demod_frequency_hz: float,
+) -> tuple[float, float]:
+    """配置 HF2 输入、振荡器与解调器，返回实际速率与相位回读。"""
     hf2 = devices["hf2"]
     demod.configure_signal_input(
         hf2,
@@ -419,7 +439,83 @@ def configure_mx_z_optimal_control_workpoint(
                 order=params.response_demod_order,
                 phase=phase_shift_deg,
             ),
-         for_acquisition=True)
+            for_acquisition=True,
+        )
+    )
+    return actual_rate, phase_shift_deg
+
+
+def _workpoint_metadata(
+    params: Any,
+    *,
+    demod_frequency_hz: float,
+    actual_rate: float,
+    phase_shift_deg: float,
+) -> dict[str, Any]:
+    """汇总解调器索引、频率与响应参数元数据。"""
+    return {
+        "demod_idx": params.demod_idx,
+        "oscillator_idx": params.demod_osc_idx,
+        "oscillator_frequency_hz": demod_frequency_hz,
+        "requested_response_rate_sa_s": params.response_rate_sa_s,
+        "actual_response_rate_sa_s": actual_rate,
+        "response_time_constant_s": params.response_time_constant_s,
+        "response_order": params.response_demod_order,
+        "phase_shift_deg": phase_shift_deg,
+    }
+
+
+def configure_mx_z_optimal_control_workpoint(
+    params: Any,
+    devices: dict[str, Any],
+    channels: dict[str, int],
+    mapping: dict[str, dict[str, Any]],
+    theory: Any,
+    applied: Any,
+    *,
+    demod_frequency_hz: float,
+    cancellation: Any,
+    xy_output_configurator: Callable[[], None],
+    reference_clock_configurator: Callable[
+        [dict[str, Any], dict[str, dict[str, Any]]],
+        dict[str, dict[str, str]],
+    ],
+    pump_gate_setter: Callable[[Any, int, float], None],
+    temperature_stability_waiter: Callable[..., float],
+    configure_main_field_output: bool = True,
+) -> tuple[float, float | None, dict[str, dict[str, str]], dict[str, Any]]:
+    """配置 Z 最优控制实验共用的 Mx 工作点。
+
+    ``configure_main_field_output=False`` 用于 GS200 物理断开、由 DG4000
+    同一 Z 线圈提供偏置的实验；默认值保持原有 GS200 工作流行为。
+    """
+    clock_sources = reference_clock_configurator(devices, mapping)
+    _configure_workpoint_common_outputs(
+        params,
+        devices,
+        channels,
+        mapping,
+        xy_output_configurator=xy_output_configurator,
+        configure_main_field_output=configure_main_field_output,
+    )
+    _configure_pump_and_probe_lasers(params, devices, channels)
+    _configure_pump_rf_output(
+        params,
+        devices,
+        channels,
+        pump_gate_setter=pump_gate_setter,
+    )
+    actual_temperature_c = _configure_workpoint_temperature(
+        params,
+        devices,
+        channels,
+        cancellation=cancellation,
+        temperature_stability_waiter=temperature_stability_waiter,
+    )
+    actual_rate, phase_shift_deg = _configure_workpoint_demodulator(
+        params,
+        devices,
+        demod_frequency_hz=demod_frequency_hz,
     )
 
     configure_z_optimal_control_output(
@@ -432,16 +528,12 @@ def configure_mx_z_optimal_control_workpoint(
     devices["z_field"].set_output(True, channel=channels["trigger"])
     return (
         actual_rate,
-        temperature_status.actual_temperature_c,
+        actual_temperature_c,
         clock_sources,
-        {
-            "demod_idx": params.demod_idx,
-            "oscillator_idx": params.demod_osc_idx,
-            "oscillator_frequency_hz": demod_frequency_hz,
-            "requested_response_rate_sa_s": params.response_rate_sa_s,
-            "actual_response_rate_sa_s": actual_rate,
-            "response_time_constant_s": params.response_time_constant_s,
-            "response_order": params.response_demod_order,
-            "phase_shift_deg": phase_shift_deg,
-        },
+        _workpoint_metadata(
+            params,
+            demod_frequency_hz=demod_frequency_hz,
+            actual_rate=actual_rate,
+            phase_shift_deg=phase_shift_deg,
+        ),
     )
