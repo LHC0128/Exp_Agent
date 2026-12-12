@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import math
+from typing import TypeGuard
 import re
 
 EXPERIMENT_ID = "rf-sensitivity-aw"
@@ -13,6 +14,11 @@ COMPARISON_JOB_KIND = f"comparison:{EXPERIMENT_ID}"
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
 COMPARISON_FILES = ("full_analysis_comparison.png", "full_analysis_comparison.pdf")
+
+
+def _is_real(value: object) -> TypeGuard[int | float]:
+    """精确为 int 或 float（排除 bool 与 numpy 标量），即原 type(x) in (int, float) 判断。"""
+    return type(value) in (int, float)
 
 
 def is_multi_control(config):
@@ -90,10 +96,10 @@ def manual_rf_phase(config: dict) -> float | None:
         if calibration.get("mode", "scan") != "scan" or calibration.get("scan_skipped", False) is not False:
             raise ValueError("RF 相位扫描开关与来源记录不一致")
         return None
-    values = (parameters.get("Z_BURST_PHASE_INIT"), calibration.get("selected_phase_deg"))
-    if not all(type(value) in (int, float) and math.isfinite(value) for value in values):
+    initial, selected = parameters.get("Z_BURST_PHASE_INIT"), calibration.get("selected_phase_deg")
+    if not (_is_real(initial) and math.isfinite(initial) and _is_real(selected) and math.isfinite(selected)):
         raise ValueError("手动 RF 相位参数或记录缺失、非有限")
-    phase, selected = values[0] % 360.0, values[1]
+    phase = initial % 360.0
     if (calibration.get("mode") != "manual" or calibration.get("scan_skipped") is not True
             or type(calibration.get("points_completed")) is not int or calibration["points_completed"] != 0
             or not 0 <= selected < 360 or not math.isclose(selected, phase, rel_tol=0, abs_tol=1e-8)):

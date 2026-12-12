@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TypeGuard
 
 import json
 import math
@@ -131,16 +131,21 @@ def frame_path(run_dir, label):
     return path
 
 
+def _is_real(value: object) -> TypeGuard[int | float]:
+    """精确为 int 或 float（排除 bool 与 numpy 标量），即原 type(x) in (int, float) 判断。"""
+    return type(value) in (int, float)
+
+
 def _validate_frame(label, kind, metadata, arrays):
     if kind not in _FRAME_ARRAYS or set(arrays) != set(_FRAME_ARRAYS[kind]):
         raise ValueError(f"{label} 原始帧数组字段不符合 v3")
     if not isinstance(metadata, dict) or metadata.get("kind") != kind or metadata.get("label") != label:
         raise ValueError(f"{label} 原始帧身份不符")
     rate = metadata.get("rate_sa_s")
-    if type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0:
+    if not _is_real(rate) or not math.isfinite(rate) or rate <= 0:
         raise ValueError(f"{label} 缺少真实采样率")
     phi = metadata.get("burst_command_deg")
-    if type(phi) not in (int, float) or not math.isfinite(phi):
+    if not _is_real(phi) or not math.isfinite(phi):
         raise ValueError(f"{label} 缺少写入的射频指令相位")
     if (metadata.get("time_source") != "module_timestamp" or not isinstance(metadata.get("lockin"), dict)
             or not isinstance(metadata.get("daq"), dict)):

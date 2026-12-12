@@ -31,7 +31,7 @@ def classify_groups(groups, reference_scale=1.0, whole_group_ratio=2.0):
         reference = references.get(row["control"])
         q25 = row.get("kept_q25_record_fT_per_sqrtHz")
         assessed = reference is not None and reference > 0 and q25 is not None
-        poor = assessed and q25 > whole_group_ratio * reference
+        poor = reference is not None and reference > 0 and q25 is not None and q25 > whole_group_ratio * reference
         outliers = row["n_rejected"] > 0
         category = ("mixed" if poor and outliers else "outlier_driven" if outliers else
                     "group_wide" if poor else "no_clear_problem" if assessed else "reference_unavailable")

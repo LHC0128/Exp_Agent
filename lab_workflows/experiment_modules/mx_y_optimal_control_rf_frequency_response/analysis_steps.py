@@ -139,16 +139,11 @@ def report(run_dir: str | Path) -> dict[str, object]:
 
     comparison_enabled = bool(config.get("comparison", {}).get("enabled"))
     constant_path = raw / CONSTANT_CONTROL_NPZ
-    constant_response = None
-    constant_frequency = None
-    constant_phase = None
-    constant_r_std = None
-    constant_attempts = None
-    constant_files = None
+    constant_control = None
     comparison_file = None
     if comparison_enabled and constant_path.is_file():
         with np.load(constant_path, allow_pickle=True) as data:
-            constant_frequency = np.asarray(data["frequency_hz"], dtype=float)
+            np.asarray(data["frequency_hz"], dtype=float)  # 字段缺失时与原实现一样在读取阶段报错
             constant_phase = np.asarray(data["phase_deg"], dtype=float)
             constant_response = np.asarray(data["r_mean_v"], dtype=float)
             constant_r_std = np.asarray(data["r_std_v"], dtype=float)
@@ -156,6 +151,13 @@ def report(run_dir: str | Path) -> dict[str, object]:
             constant_files = np.asarray(data["accepted_file"], dtype=object)
         _plot_comparison(results / "rf_frequency_response_comparison.png", frequency, optimal_response, constant_response)
         comparison_file = "rf_frequency_response_comparison.png"
+        constant_control = {
+            "phase_deg": constant_phase.tolist(),
+            "response_v": constant_response.tolist(),
+            "valid_points": int(np.count_nonzero(np.isfinite(constant_response))),
+            "total_points": int(constant_response.size),
+            "quality": {"accepted_attempt_index": constant_attempts.tolist(), "accepted_file": constant_files.tolist(), "r_std_v": constant_r_std.tolist()},
+        }
 
     files_out = ["optimal_control_median_response.npz", "r_phase_frequency.png"]
     if comparison_file:
@@ -181,17 +183,7 @@ def report(run_dir: str | Path) -> dict[str, object]:
             "total_points": int(r_mean_v.size),
             "quality": {"accepted_attempt_index": attempts.tolist(), "accepted_file": files.tolist(), "r_std_v": r_std_v.tolist()},
         },
-        "constant_control": (
-            {
-                "phase_deg": constant_phase.tolist(),
-                "response_v": constant_response.tolist(),
-                "valid_points": int(np.count_nonzero(np.isfinite(constant_response))),
-                "total_points": int(constant_response.size),
-                "quality": {"accepted_attempt_index": constant_attempts.tolist(), "accepted_file": constant_files.tolist(), "r_std_v": constant_r_std.tolist()},
-            }
-            if constant_response is not None
-            else None
-        ),
+        "constant_control": constant_control,
         "plot_profile": "paper",
         "files": files_out,
     })

@@ -50,7 +50,7 @@ def segment_average(frames, segment_s):
     """对多个独立温控窗口录得的连续段分别计算 Welch PSD，并按段数加权（等长即等权）平均。"""
     if not frames:
         raise ValueError("缺少可计算 Welch PSD 的噪声分段")
-    freq_ref = None
+    freq_ref = np.zeros(0)  # 首帧覆盖；frames 非空已在上方校验
     nperseg_ref = None
     weighted_psd = np.zeros(0)  # 首帧覆盖；frames 非空已在上方校验
     first_details: dict[str, Any] = {}  # 首帧覆盖
@@ -59,9 +59,9 @@ def segment_average(frames, segment_s):
     total_duration_s = 0.0
     per_frame_segments = []
     resolution_met = True
-    for time_s, y_v, rate_sa_s in frames:
+    for index, (time_s, y_v, rate_sa_s) in enumerate(frames):
         freq, psd, details = welch_spectrum(time_s, y_v, rate_sa_s, segment_s)
-        if freq_ref is None:
+        if index == 0:
             freq_ref = freq
             nperseg_ref = details["nperseg"]
             weighted_psd = psd * details["segments"]

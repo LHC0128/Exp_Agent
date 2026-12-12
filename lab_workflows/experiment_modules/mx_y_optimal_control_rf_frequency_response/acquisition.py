@@ -1,5 +1,5 @@
 """频率×Burst相位扫描和恒定Z对照；沿用单点温控门控与真实写盘。"""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Callable
 import numpy as np
@@ -35,14 +35,17 @@ class ScanProgress:
     completed: int = 0
     started_at: float | None = None
     clock: Callable[[], float] = monotonic
+    # 构造后确定的起始时刻；started_at 未给出时取构造时的 clock()。
+    _started: float = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.started_at is None:
             self.started_at = self.clock()
+        self._started = self.started_at
 
     def advance(self, stage: str, description: str) -> None:
         self.completed += 1
-        elapsed = self.clock() - self.started_at
+        elapsed = self.clock() - self._started
         remaining = elapsed / self.completed * (self.total - self.completed)
         report_runtime_progress(
             stage,

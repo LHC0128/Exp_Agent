@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 234,
+ "total": 208,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -105,11 +105,7 @@
    "reportArgumentType": 1,
    "reportIncompatibleMethodOverride": 1
   },
-  "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/acquisition.py": {
-   "reportOperatorIssue": 1
-  },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis_steps.py": {
-   "reportOptionalMemberAccess": 4,
    "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
@@ -173,30 +169,15 @@
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/models.py": {
-   "reportArgumentType": 3,
-   "reportCallIssue": 1
-  },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/noise_diagnostics.py": {
    "reportGeneralTypeIssues": 1,
-   "reportOperatorIssue": 3
+   "reportOperatorIssue": 2
   },
   "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
-   "reportArgumentType": 3
-  },
-  "lab_workflows/experiment_modules/rf_phase_response/run_format.py": {
-   "reportArgumentType": 2,
-   "reportOperatorIssue": 1,
-   "reportOptionalOperand": 1
+   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
-   "reportArgumentType": 1,
-   "reportOptionalMemberAccess": 1
-  },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity/run_format.py": {
-   "reportArgumentType": 1,
-   "reportOperatorIssue": 1,
-   "reportOptionalOperand": 1
+   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/workflow.py": {
    "reportArgumentType": 1
@@ -210,20 +191,12 @@
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
-   "reportGeneralTypeIssues": 2
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/comparison.py": {
    "reportArgumentType": 1,
    "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/noise_analysis.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/run_format.py": {
-   "reportArgumentType": 2,
-   "reportOperatorIssue": 1,
-   "reportOptionalOperand": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
    "reportAttributeAccessIssue": 5

@@ -43,13 +43,12 @@ class RFControlScaleParams(RFSensitivityDirectAWParams):
 
     def __post_init__(self):
         super(RFControlScaleParams, self).__post_init__()
-        bounds = (self.control_scale_start, self.control_scale_stop, self.control_scale_points)
-        if all(value is not None for value in bounds):
-            if (type(self.control_scale_points) is not int or self.control_scale_points < 1
-                    or not np.isfinite([self.control_scale_start, self.control_scale_stop]).all()):
+        start, stop, points = self.control_scale_start, self.control_scale_stop, self.control_scale_points
+        if start is not None and stop is not None and points is not None:
+            if type(points) is not int or points < 1 or not np.isfinite([start, stop]).all():
                 raise ValueError("扫描倍率起终点必须有限，CONTROL_SCALE_POINTS 必须是正整数")
             with np.errstate(over="ignore", invalid="ignore"):
-                self.control_scales = np.linspace(*bounds).tolist()
+                self.control_scales = np.linspace(start, stop, points).tolist()
 
     def acquisition_parameters(self):
         """比较实际扫描点与有效补偿，不让旧范围写法或未选控制设置影响续测。"""

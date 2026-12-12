@@ -128,6 +128,11 @@ def load_inputs(directory, config):
     if run_format.is_multi_control(config):
         from . import control_analysis
         return control_analysis.load_inputs(directory, config)
+    return _load_single_inputs(directory, config)
+
+
+def _load_single_inputs(directory, config):
+    """单控制运行：校验并读入响应数据、电压到磁场标定与噪声文件列表。"""
     parameters = config["parameters"]
     expected_points = int(parameters["RF_AMP_POINTS"])
     expected_noise = int(parameters["NOISE_N_AVG"])
@@ -155,7 +160,7 @@ def response_fit(directory, config, *, component="X"):
     if run_format.is_multi_control(config):
         from . import control_analysis
         return control_analysis.response_fit(directory, config, component=component)
-    response, z_v_to_nt, _ = load_inputs(directory, config)
+    response, z_v_to_nt, _ = _load_single_inputs(directory, config)
     fit = fit_response_curve(response["amplitudes_nT"], response[f"demod3_{component.lower()}_V"], component=component)
     slope_ft = fit["slope_V_per_nT"] / 1_000_000
     if not math.isfinite(slope_ft) or slope_ft <= 1e-30:
@@ -172,7 +177,7 @@ def noise_psd(directory, config, nperseg_config):
         from . import control_analysis
         return control_analysis.noise_psd(directory, config, nperseg_config)
     from .noise_analysis import noise_psd as calculate
-    _, _, noise_files = load_inputs(directory, config)
+    _, _, noise_files = _load_single_inputs(directory, config)
     return calculate(directory, config, nperseg_config, noise_files)
 
 

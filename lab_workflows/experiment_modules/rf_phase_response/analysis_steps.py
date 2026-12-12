@@ -644,8 +644,9 @@ def _plot_three_component_phasor(path, points, model_values, coefficients, summa
 def _report_eq222_with_rotation(root, config, summary, points_raw):
     phase_cfg = _state_phase_config(config)
     rotation = phase_cfg.get("rotation_deg")
-    recorded = isinstance(rotation, (int, float)) and math.isfinite(float(rotation))
-    rotation_deg = float(rotation) if recorded else 0.0
+    recorded, rotation_deg = False, 0.0
+    if isinstance(rotation, (int, float)) and math.isfinite(float(rotation)):
+        recorded, rotation_deg = True, float(rotation)
     rotated = bool(recorded and abs(rotation_deg) > 1e-12)
     work_point = phase_cfg.get("burst_command_deg")
     if not isinstance(work_point, (int, float)) or not math.isfinite(float(work_point)):
