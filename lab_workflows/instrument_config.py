@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 from threading import RLock
-from typing import TYPE_CHECKING, Any, Literal, Mapping, cast
+from typing import TYPE_CHECKING, Any, Callable, Literal, Mapping, cast
 
 import yaml
 
@@ -616,18 +616,69 @@ def select_lockin_device(device_id: str, *, device_library_revision: str,
         return public_physical_mappings(root)
 
 
-def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
-    """枚举 VISA、网络资源与锁相设备身份和实际接口，不改变设置或设备库。"""
-    from .experiment_runtime import check_cancelled
-
-    require_hardware_access("设备发现（VISA 与 LabOne）")
-
-    library = load_device_definitions(root)
-    configured = load_device_document(root)["network_resources"]
-    resources = [
+def _discovery_candidates(
+    library: Mapping[str, DeviceDefinition],
+    configured: list[str],
+) -> list[str]:
+    """汇总设备库资源与已保存网络目标，作为扫描候选。"""
+    return [
         device.resource for device in library.values()
         if device.resource and device.resource.upper().startswith(("USB", "TCPIP", "GPIB"))
     ] + configured
+
+
+def _parse_visa_idn(idn: str) -> tuple[str, str, str]:
+    """由 *IDN? 文本解析序列号与仪器类别、型号。"""
+    fields = idn.split(",")
+    serial_number = fields[2].strip() if len(fields) > 2 else ""
+    if serial_number.upper() in {"0", "N/A", "NA", "UNKNOWN", "NONE"}:
+        serial_number = ""
+    upper = idn.upper()
+    manufacturer = fields[0].strip().upper()
+    identity_model = fields[1].strip().upper() if len(fields) > 1 else ""
+    kind = model = "unknown"
+    if manufacturer in {"RIGOL", "RIGOL TECHNOLOGIES"} and identity_model in {"DHO914", "DHO914S", "DHO924", "DHO924S"}:
+        kind, model = "oscilloscope", "DHO900"
+    elif "RIGOL" in upper and ("DG8" in upper or "DG9" in upper):
+        kind, model = "signal_generator", "DG900"
+    elif "RIGOL" in upper and "DG4" in upper:
+        kind, model = "signal_generator", "DG4000"
+    elif "YOKOGAWA" in upper and "GS" in upper:
+        kind, model = "gs200", "GS200"
+    elif "KEITHLEY" in upper and "6221" in upper:
+        kind, model = "keithley_6221", "6221"
+    elif "SIGLENT" in upper and "SDS" in upper:
+        kind, model = "sds_acquisition", "SDS"
+    return serial_number, kind, model
+
+
+def _query_visa_identity(
+    instrument: MessageBasedResource,
+    resource: str,
+) -> dict[str, Any]:
+    """查询单台 VISA 设备身份并组装发现记录。"""
+    instrument.timeout = 2000
+    if resource.upper().endswith("::SOCKET"):
+        instrument.read_termination = "\n"
+        instrument.write_termination = "\n"
+    idn = str(instrument.query("*IDN?")).strip()
+    if not idn:
+        raise ValueError("设备未返回身份信息")
+    serial_number, kind, model = _parse_visa_idn(idn)
+    return {
+        "resource": str(resource),
+        "idn": idn,
+        "instrument": kind,
+        "model": model,
+        "serial_number": serial_number,
+    }
+
+
+def _scan_visa_resources(
+    resources: list[str],
+    check_cancelled: Callable[[], None],
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """扫描 VISA 资源，逐台查询身份并清理连接；单台失败不影响其他设备。"""
     discovered: list[dict[str, Any]] = []
     errors: list[dict[str, str]] = []
     manager = None
@@ -654,42 +705,7 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
                 seen_resources.add(canonical)
                 # 上面已限定为 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
                 instrument = cast("MessageBasedResource", manager.open_resource(resource, open_timeout=2000))
-                instrument.timeout = 2000
-                if resource.upper().endswith("::SOCKET"):
-                    instrument.read_termination = "\n"
-                    instrument.write_termination = "\n"
-                idn = str(instrument.query("*IDN?")).strip()
-                if not idn:
-                    raise ValueError("设备未返回身份信息")
-                fields = idn.split(",")
-                serial_number = fields[2].strip() if len(fields) > 2 else ""
-                if serial_number.upper() in {"0", "N/A", "NA", "UNKNOWN", "NONE"}:
-                    serial_number = ""
-                upper = idn.upper()
-                manufacturer = fields[0].strip().upper()
-                identity_model = fields[1].strip().upper() if len(fields) > 1 else ""
-                kind = model = "unknown"
-                if manufacturer in {"RIGOL", "RIGOL TECHNOLOGIES"} and identity_model in {"DHO914", "DHO914S", "DHO924", "DHO924S"}:
-                    kind, model = "oscilloscope", "DHO900"
-                elif "RIGOL" in upper and ("DG8" in upper or "DG9" in upper):
-                    kind, model = "signal_generator", "DG900"
-                elif "RIGOL" in upper and "DG4" in upper:
-                    kind, model = "signal_generator", "DG4000"
-                elif "YOKOGAWA" in upper and "GS" in upper:
-                    kind, model = "gs200", "GS200"
-                elif "KEITHLEY" in upper and "6221" in upper:
-                    kind, model = "keithley_6221", "6221"
-                elif "SIGLENT" in upper and "SDS" in upper:
-                    kind, model = "sds_acquisition", "SDS"
-                discovered.append(
-                    {
-                        "resource": str(resource),
-                        "idn": idn,
-                        "instrument": kind,
-                        "model": model,
-                        "serial_number": serial_number,
-                    }
-                )
+                discovered.append(_query_visa_identity(instrument, resource))
             except Exception as exc:
                 errors.append({"resource": str(resource), "message": str(exc)})
             finally:
@@ -708,14 +724,55 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
                 manager.close()
             except Exception as exc:
                 errors.append({"resource": "VISA", "message": f"关闭资源管理器失败: {exc}"})
+    return discovered, errors
 
+
+def _labone_server_targets(
+    library: Mapping[str, DeviceDefinition],
+) -> set[tuple[str, int, int]]:
+    """收集设备库中的锁相数据服务器地址，无锁相设备时退回本机 HF2 端口。"""
     servers = {
         (str(device.connection.get("host") or "127.0.0.1"),
          int(device.connection.get("port") or (8004 if device.model.upper() == "MFLI" else 8005)),
          6 if device.model.upper() == "MFLI" else 1)
         for device in library.values() if device.instrument == "lockin_amplifier"
-    } or {("127.0.0.1", 8005, 1)}
-    for host, port, api_level in sorted(servers):
+    }
+    return servers or {("127.0.0.1", 8005, 1)}
+
+
+def _labone_device_record(
+    server: Any,
+    device_id: str,
+    device_info: dict[str, Any],
+    host: str,
+    port: int,
+) -> dict[str, Any] | None:
+    """读取单台 LabOne 设备身份；非 HF2/MFLI 返回 None。"""
+    model = str(server.getString(f"/{device_id}/features/devtype"))
+    if not model.upper().startswith(("HF2", "MFLI")):
+        return None
+    interface = str(device_info.get(device_id, {}).get("INTERFACE") or "").strip()
+    if not interface:
+        raise ValueError("数据服务器未报告设备连接接口")
+    return {
+        "resource": None,
+        "idn": f"Zurich Instruments,{model},{device_id}",
+        "instrument": "lockin_amplifier",
+        "model": "HF2" if model.upper().startswith("HF2") else "MFLI",
+        "serial_number": device_id,
+        "connection": {"device_id": device_id, "host": host, "port": port,
+                       "interface": interface},
+    }
+
+
+def _scan_labone_servers(
+    library: Mapping[str, DeviceDefinition],
+    check_cancelled: Callable[[], None],
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """扫描锁相数据服务器，逐台读取设备身份并断开连接。"""
+    discovered: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    for host, port, api_level in sorted(_labone_server_targets(library)):
         check_cancelled()
         server = None
         address = f"LabOne {host}:{port}"
@@ -735,21 +792,9 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
                     continue
                 check_cancelled()
                 try:
-                    model = str(server.getString(f"/{device_id}/features/devtype"))
-                    if not model.upper().startswith(("HF2", "MFLI")):
-                        continue
-                    interface = str(device_info.get(device_id, {}).get("INTERFACE") or "").strip()
-                    if not interface:
-                        raise ValueError("数据服务器未报告设备连接接口")
-                    discovered.append({
-                        "resource": None,
-                        "idn": f"Zurich Instruments,{model},{device_id}",
-                        "instrument": "lockin_amplifier",
-                        "model": "HF2" if model.upper().startswith("HF2") else "MFLI",
-                        "serial_number": device_id,
-                        "connection": {"device_id": device_id, "host": host, "port": port,
-                                       "interface": interface},
-                    })
+                    record = _labone_device_record(server, device_id, device_info, host, port)
+                    if record is not None:
+                        discovered.append(record)
                 except Exception as exc:
                     errors.append({"resource": f"{address}/{device_id}", "message": str(exc)})
         except WorkflowCancelled:
@@ -762,4 +807,20 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
                     server.disconnect()
                 except Exception as exc:
                     errors.append({"resource": address, "message": f"关闭扫描连接失败: {exc}"})
-    return {"devices": discovered, "errors": errors}
+    return discovered, errors
+
+
+def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
+    """枚举 VISA、网络资源与锁相设备身份和实际接口，不改变设置或设备库。"""
+    from .experiment_runtime import check_cancelled
+
+    require_hardware_access("设备发现（VISA 与 LabOne）")
+
+    library = load_device_definitions(root)
+    configured = load_device_document(root)["network_resources"]
+    resources = _discovery_candidates(library, configured)
+    devices, errors = _scan_visa_resources(resources, check_cancelled)
+    labone_devices, labone_errors = _scan_labone_servers(library, check_cancelled)
+    devices.extend(labone_devices)
+    errors.extend(labone_errors)
+    return {"devices": devices, "errors": errors}
