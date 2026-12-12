@@ -116,7 +116,7 @@ def fit_absolute_dispersive_response(
     x: np.ndarray,
     y: np.ndarray,
     *,
-    r_squared_min: float = 0.85,
+    r_squared_min: float | None = 0.85,
     relative_gamma_uncertainty_max: float | None = 0.5,
     initial_center: float | None = None,
 ) -> FitResult:

@@ -1,6 +1,8 @@
 """XY 噪声谱：移动脊线定位、标定验收及峰与背景的独立噪声分离。"""
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from scipy.ndimage import gaussian_filter, median_filter, maximum_filter1d
 from scipy.optimize import least_squares
@@ -51,7 +53,7 @@ def fixed_spurs(matrix, frequency):
     return maximum_filter1d(seeds.astype(int), size=2 * max(2, int(100 / df)) + 1) > 0
 
 
-def locate_ridge(matrix, frequency, voltage):
+def locate_ridge(matrix, frequency, voltage) -> dict[str, Any]:
     """归一化仅用于定位；候选线须获得跨电压的独立峰支持。"""
     matrix = np.asarray(matrix, float)
     frequency, voltage = np.asarray(frequency, float), np.asarray(voltage, float)

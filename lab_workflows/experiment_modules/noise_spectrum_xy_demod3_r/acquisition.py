@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal, overload
 import time
 
 import numpy as np
@@ -35,9 +35,21 @@ def extract_polled_values(payload: dict[str, Any], expected_path: str) -> np.nda
     return values[np.isfinite(values)]
 
 
+@overload
 def acquire_demod_r_mean(collector: Any, expected_path: str, duration_s: float, *, instr=None,
                          config=None, demod_idx=0, requested_rate=None, actual_rate=None,
-                         cancellation_check=None, return_metadata=False) -> float:
+                         cancellation_check=None, return_metadata: Literal[False] = False) -> float: ...
+
+
+@overload
+def acquire_demod_r_mean(collector: Any, expected_path: str, duration_s: float, *, instr=None,
+                         config=None, demod_idx=0, requested_rate=None, actual_rate=None,
+                         cancellation_check=None, return_metadata: Literal[True]) -> tuple[float, dict]: ...
+
+
+def acquire_demod_r_mean(collector: Any, expected_path: str, duration_s: float, *, instr=None,
+                         config=None, demod_idx=0, requested_rate=None, actual_rate=None,
+                         cancellation_check=None, return_metadata: bool = False) -> float | tuple[float, dict]:
     """连续采集 Demod R，在内存中求均值且不保留时序样本。"""
     if instr is not None:
         from lockin_amplifier import daq, acquisition_metadata
@@ -109,7 +121,8 @@ def acquire_scan(ctx):
                             if column != batch.start:
                                 rate, config = excitation.configure_demod3(ctx, float(frequencies[column]))
                                 excitation.sleep(p.system_settle_s)
-                            record = dict(control_index=row, demod3_index=column, frequency_Hz=float(frequencies[column]))
+                            record: dict[str, Any] = dict(control_index=row, demod3_index=column,
+                                                          frequency_Hz=float(frequencies[column]))
                             try:
                                 value, info = acquire_demod_r_mean(None,
                                     ctx.devices["lockin"].demod_path(p.demod3_idx) + "/sample.r",

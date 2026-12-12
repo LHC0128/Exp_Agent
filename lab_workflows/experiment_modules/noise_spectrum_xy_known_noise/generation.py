@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def calculate_noise_preview(
     amplitude_vpp: float,
     bands: list[tuple[float, float, float]],
     bin_width_hz: float,
-) -> dict[str, np.ndarray | float | int]:
+) -> dict[str, Any]:
     """返回实际播放波形、目标谱和由波形计算的 Welch 谱。"""
     if not math.isfinite(amplitude_vpp) or amplitude_vpp <= 0:
         raise ValueError("噪声注入幅度必须为正")

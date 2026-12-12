@@ -33,7 +33,7 @@ class ConstXYAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
         if cancellation and cancellation.cancelled:
             raise WorkflowCancelled("分析已取消，原始数据保留")
         emit(progress, "analysis", f"分析 {run_dir.name}", 90, estimated_remaining_seconds=None)
-        self._execute(self.analysis_module, run_dir=run_dir, progress=progress, cancellation=cancellation)
+        self._execute_analysis(run_dir=run_dir, progress=progress, cancellation=cancellation)
         return {"run_dir": str(run_dir), "artifacts": [str(p) for p in (run_dir / "results").iterdir() if p.is_file()]}
 
 

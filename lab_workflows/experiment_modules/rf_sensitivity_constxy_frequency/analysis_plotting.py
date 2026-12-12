@@ -15,7 +15,6 @@ def _safe_norm(a):
 
 def _pick_fit(single, double):
     """优先双 Lorentzian 拟合，回落到单 Lorentzian。"""
-def _pick_fit(single, double):
     if double is not None and double.get("success"):
         return double, "double"
     if single is not None and single.get("success"):

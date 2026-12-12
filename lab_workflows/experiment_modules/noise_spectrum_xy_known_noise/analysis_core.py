@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 import matplotlib
+import matplotlib.colors
+import matplotlib.ticker
 matplotlib.use("Agg")
 import numpy as np
 import yaml

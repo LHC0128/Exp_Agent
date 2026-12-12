@@ -77,7 +77,7 @@ def model_r(width_us, r_max, tau0_us, tau_pi_us):
     return r_max * np.abs(np.sin(np.pi * (x - tau0_us) / (2.0 * tau_pi_us)))
 
 
-def fit_r_vs_width(widths, values, sem):
+def fit_r_vs_width(widths, values, sem) -> dict[str, Any]:
     """加权最小二乘拟合 (R_max, τ0, τπ)；返回参数、1σ 与残差。
 
     网格给出稳健初值（幅度对固定 τ0、τπ 是线性的），再用 ``least_squares`` 在带边界的
@@ -155,7 +155,7 @@ def _complex_sem(values):
     values = np.asarray(values, dtype=complex)
     if values.size < 2:
         return 0.0
-    variance = (np.var(values.real, ddof=1) + np.var(values.imag, ddof=1)) / 2.0
+    variance = (np.var(np.real(values), ddof=1) + np.var(np.imag(values), ddof=1)) / 2.0
     return float(math.sqrt(variance / values.size))
 
 
@@ -192,7 +192,7 @@ def _summarize_harmonics(rows, phases):
         per_repeat = np.array([decompose(phases, [entry["values"][phase][r] for phase in phases])[0]
                                for r in repeats]) if repeats else np.zeros((0, 3), dtype=complex)
         sems = [_complex_sem(per_repeat[:, k]) for k in range(3)]
-        point = dict(width_us=float(width), repeats=len(repeats), residual_rms_v=residual,
+        point: dict[str, Any] = dict(width_us=float(width), repeats=len(repeats), residual_rms_v=residual,
                      phase_r_mean_v=[float(abs(value)) for value in means],
                      phase_sem_v=[_complex_sem(list(entry["values"][phase].values())) for phase in phases],
                      temperature_c=float(np.mean(entry["temperatures"])) if entry["temperatures"] else None)
@@ -214,7 +214,7 @@ def _weighted_quadratic(u, y, sigma):
     return coefficients, covariance, dof
 
 
-def locate_peak(widths, magnitudes, sems):
+def locate_peak(widths, magnitudes, sems) -> dict[str, Any]:
     """|c−1| 峰位：峰在内部时取相邻至多 7 点的加权抛物线顶点，否则取网格峰并标 at_edge。"""
     x = np.asarray(widths, dtype=float)
     y = np.asarray(magnitudes, dtype=float)
@@ -258,8 +258,8 @@ def locate_null(widths, c_minus1, peak_index):
         return None, "|c−1| 在扫描末端仍在下降，回零点在扫描范围外"
     lo, hi = max(peak_index, j - PEAK_HALF_WINDOW), min(x.size, j + PEAK_HALF_WINDOW + 1)
     u = x[lo:hi] - x[j]
-    real = np.polyfit(u, z[lo:hi].real, 2)
-    imag = np.polyfit(u, z[lo:hi].imag, 2)
+    real = np.polyfit(u, np.real(z[lo:hi]), 2)
+    imag = np.polyfit(u, np.imag(z[lo:hi]), 2)
     fine = np.linspace(u[0], u[-1], 4001)
     magnitude = np.hypot(np.polyval(real, fine), np.polyval(imag, fine))
     m = int(np.argmin(magnitude))

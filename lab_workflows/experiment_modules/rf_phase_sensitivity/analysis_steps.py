@@ -478,14 +478,14 @@ def _local_plot_data(run_dir, config, calibration):
         return None
     grid_deg = np.linspace(float(dphi_deg.min()), float(dphi_deg.max()), 300)
     grid_rad = np.deg2rad(grid_deg)
-    x_poly = np.polyfit(dphi_rad, z_corr.real, 3 if dphi_rad.size >= 6 else 1)
+    x_poly = np.polyfit(dphi_rad, np.real(z_corr), 3 if dphi_rad.size >= 6 else 1)
     x_curve_v = np.polyval(x_poly, grid_rad)
     slope_x = float(coef[1].real)
     eq_fit = None
     if dphi_rad.size >= 6:
         try:
             span_rad = max(float(np.max(np.abs(dphi_rad))), 0.05)
-            eq_fit = signal_fit.fit_eq222_local(dphi_rad, z_corr.imag, max_offset_rad=span_rad)
+            eq_fit = signal_fit.fit_eq222_local(dphi_rad, np.imag(z_corr), max_offset_rad=span_rad)
         except FRAME_ERRORS:
             eq_fit = None
     if eq_fit is not None:
@@ -503,7 +503,7 @@ def _local_plot_data(run_dir, config, calibration):
         y0_val = float(coef[0].imag)
         x0_val = float(coef[0].real)
         y_curve_v = y0_val + k0_val * grid_rad
-        rms_v = float(np.sqrt(np.mean((z_corr.imag - (y0_val + k0_val * dphi_rad)) ** 2)))
+        rms_v = float(np.sqrt(np.mean((np.imag(z_corr) - (y0_val + k0_val * dphi_rad)) ** 2)))
         r_val = 0.0
         mode = "linear"
     return dict(center_deg=center_deg, dphi_deg=dphi_deg, z_corr=z_corr,

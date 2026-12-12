@@ -284,7 +284,7 @@ def _absolute_model(parameters, x):
     return np.abs(slope * (x - crossing))
 
 
-def _fit_absolute(x, y, sigma, initial):
+def _fit_absolute(x, y, sigma, initial) -> dict[str, Any]:
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     sigma = np.asarray(sigma, dtype=float)
@@ -371,7 +371,7 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
     inside = bool(np.min(current) < crossing < np.max(current))
     order = np.argsort(current)
     step = float(np.median(np.diff(current[order]))) if current.size > 1 else float("nan")
-    geometry = dict(crossing_inside=inside, linear_case=not inside,
+    geometry: dict[str, Any] = dict(crossing_inside=inside, linear_case=not inside,
                     current_span_ma=float(np.ptp(current)),
                     current_min_ma=float(np.min(current)), current_max_ma=float(np.max(current)),
                     crossing_current_ma=crossing,

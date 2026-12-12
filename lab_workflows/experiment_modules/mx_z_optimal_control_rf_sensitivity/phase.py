@@ -599,7 +599,7 @@ def _fit_model(
     reasons: list[str] = []
     if best is None:
         reasons.append("绝对值正弦拟合未收敛")
-        nan3 = (float("nan"),) * 3
+        nan3 = (float("nan"), float("nan"), float("nan"))
         return PhaseFitResult(
             model=model_name,
             success=False,
@@ -620,7 +620,7 @@ def _fit_model(
     )
     covariance_array = np.asarray(covariance_raw, dtype=float)
     uncertainties_array = np.sqrt(np.clip(np.diag(covariance_array), 0.0, None))
-    uncertainties = tuple(float(value) for value in uncertainties_array)
+    uncertainties = (float(uncertainties_array[0]), float(uncertainties_array[1]), float(uncertainties_array[2]))
     total_sum = float(np.sum((r_mean_v - np.mean(r_mean_v)) ** 2))
     r_squared = 1.0 - residual_sum / total_sum if total_sum > 0 else float("-inf")
     if not np.all(np.isfinite(covariance_array)):

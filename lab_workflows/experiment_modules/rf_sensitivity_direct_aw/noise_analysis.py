@@ -2,6 +2,8 @@
 import csv
 import json
 import math
+from typing import Any
+
 import numpy as np
 from scipy.signal import welch
 from ...analysis.noise_quality import inspect_noise_spectra
@@ -49,7 +51,8 @@ def noise_psd(directory, config, nperseg_config, noise_files):
     else:
         keep, scores = np.ones(len(matrix), dtype=bool), np.full(len(matrix), np.nan)
         before = average = matrix.mean(axis=0)
-        quality = dict(policy=policy, minimum_records=5, candidate_indices=[], threshold_asd_V_per_sqrtHz=None)
+        quality: dict[str, Any] = dict(policy=policy, minimum_records=5, candidate_indices=[],
+                                       threshold_asd_V_per_sqrtHz=None)
         status = "disabled" if policy == "none" else "band_unavailable"
     reasons = {"disabled": "策略关闭，保留全部记录", "insufficient_records": "不足 5 条记录，保留全部记录",
                "zero_baseline": "缺少正评分基线，保留全部记录",

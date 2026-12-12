@@ -80,10 +80,10 @@ def _point_means(rows):
         ys.append(y_mv)
         c2.append(complex(np.mean(array2)))
         c1.append(complex(np.mean(array1)))
-        sem2.append(complex(np.std(array2.real, ddof=1) / math.sqrt(len(values)),
-                            np.std(array2.imag, ddof=1) / math.sqrt(len(values))) if len(values) > 1 else 0j)
-        sem1.append(complex(np.std(array1.real, ddof=1) / math.sqrt(len(values)),
-                            np.std(array1.imag, ddof=1) / math.sqrt(len(values))) if len(values) > 1 else 0j)
+        sem2.append(complex(np.std(np.real(array2), ddof=1) / math.sqrt(len(values)),
+                            np.std(np.imag(array2), ddof=1) / math.sqrt(len(values))) if len(values) > 1 else 0j)
+        sem1.append(complex(np.std(np.real(array1), ddof=1) / math.sqrt(len(values)),
+                            np.std(np.imag(array1), ddof=1) / math.sqrt(len(values))) if len(values) > 1 else 0j)
     return (np.asarray(xs), np.asarray(ys), np.asarray(c2), np.asarray(c1),
             np.asarray(sem2), np.asarray(sem1))
 
@@ -103,7 +103,7 @@ def _fit_plane(x_mv, y_mv, values) -> dict[str, Any]:
                 variance=variance)
 
 
-def _null(fit, x_bias_v, y_bias_v):
+def _null(fit, x_bias_v, y_bias_v) -> dict[str, Any] | None:
     """解 c = 0 的偏移（mV）与绝对电压（V），并用参数协方差做蒙特卡洛给不确定度。"""
     coef = fit["coef"]
     a, b, c = coef[0], coef[1], coef[2]
@@ -239,7 +239,7 @@ def _ellipse(axis, center, covariance, n_sigma, color, linestyle):
                            edgecolor=color, linestyle=linestyle, lw=1.0, zorder=5))
 
 
-def _draw_null_panel(axis, figure, x_mv, y_mv, values, fit, null, label, bias_mv, fontsize=7,
+def _draw_null_panel(axis, figure, x_mv, y_mv, values, fit, null, label, bias_mv, fontsize: float = 7,
                      colorbar_label=None):
     """在 axes 上画一个分量的零点图；横纵轴与零点都用绝对补偿电压（mV）。"""
     from ...plotting import COLOR_OPTIMAL, COLOR_TRAD, format_axis

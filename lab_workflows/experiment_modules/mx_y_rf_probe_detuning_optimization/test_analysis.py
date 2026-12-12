@@ -283,3 +283,11 @@ def test_real_subprocess_and_thin_entrypoint_require_explicit_directory(run_dir)
     script = find_project_root() / "experiments/Mx_Y_RF_Probe_Detuning_Optimization_plot.py"
     missing = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert missing.returncode != 0 and "必须显式指定目录" in missing.stderr
+
+
+def test_steps_main_analyzes_runtime_directory(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(analysis_steps, "runtime_run_dir", lambda: tmp_path)
+    monkeypatch.setattr(analysis_steps, "analyze", calls.append)
+    assert analysis_steps.main() == 0
+    assert calls == [tmp_path]

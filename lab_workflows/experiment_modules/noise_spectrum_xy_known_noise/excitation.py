@@ -1,5 +1,7 @@
 """已知噪声生成、上传与实际设置回读。"""
 import math
+from typing import Any
+
 from signal_generator.types import normalize_output_load
 from ...common import validate_safety_limit
 from ...steps import ArbitraryWaveformSpec, upload_arbitrary
@@ -29,7 +31,7 @@ def upload_noise_waveform(generator, waveform, params, limits):
 def verify_noise_waveform(generator, waveform, params, limits):
     """扫描前只回读并拒绝漂移，避免重写任意波和改变相位。"""
     check_cancelled()
-    actual = dict(shape=str(generator.get_shape(channel=1)).strip().upper(),
+    actual: dict[str, Any] = dict(shape=str(generator.get_shape(channel=1)).strip().upper(),
         points=int(generator.get_arb_points(channel=1)),
         amplitude_vpp=float(generator.get_amplitude(channel=1)),
         offset_v=float(generator.get_offset(channel=1)), frequency_hz=float(generator.get_frequency(channel=1)),

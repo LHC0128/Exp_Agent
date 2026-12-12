@@ -6,6 +6,7 @@ import os
 import shutil
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -47,7 +48,8 @@ class AnalysisWorkflow:
             self.options.update({key: value for key, value in previous.get("options", {}).items() if key in OPTION_KEYS})
         self.states = stages.initial_states(stages.ANALYSIS) | previous.get("steps", {})
         self.revision = previous.get("revision", 0)
-        self.summary = previous.get("summary") or dict(analysis_version=ANALYSIS_VERSION, warnings=[], status="not_started")
+        self.summary: dict[str, Any] = (previous.get("summary")
+                                        or dict(analysis_version=ANALYSIS_VERSION, warnings=[], status="not_started"))
         acquisition_config = {key: value for key, value in self.config.items() if key not in ("analysis_status", "analysis_error")}
         self.fingerprint = dict(config_sha256=hashlib.sha256(json.dumps(acquisition_config, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest(),
             raw_files=[dict(name=str(path.relative_to(self.run_dir / "raw")), signature=self._file_signature(path))

@@ -9,6 +9,7 @@ Demod 4 宽带解调（时间常数 1 µs 级）输出里，输入直流偏置�
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from scipy.signal import correlate
@@ -142,7 +143,7 @@ def _solve_tone(columns, x, y, rate, correlation_s, include_2f):
     return result
 
 
-def fit_tone(time_s, x_v, y_v, rate_sa_s, frequency_hz, *, correlation_s=0.0):
+def fit_tone(time_s, x_v, y_v, rate_sa_s, frequency_hz, *, correlation_s=0.0) -> dict[str, Any]:
     """同时拟合基频、二次谐波、直流漂移及不碰撞的工频谐波与 5 kHz 载波泄漏项。
 
     5 kHz 载波泄漏来自 Demod 4 宽带解调（微秒级时间常数）：输入直流偏置经解调混频落到

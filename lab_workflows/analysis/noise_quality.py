@@ -1,9 +1,11 @@
 """重复噪声记录的保守高值筛选；不修改原始时序或删除频率点。"""
 import math
+from typing import Any
+
 import numpy as np
 
 
-def select_noise_records(scores, policy="mad_high"):
+def select_noise_records(scores, policy="mad_high") -> tuple[np.ndarray, dict[str, Any]]:
     """仅剔除组内显著高值；小样本或无正基线时不自动筛除。"""
     scores = np.asarray(scores, dtype=float)
     if scores.ndim != 1 or not len(scores) or not np.isfinite(scores).all() or np.any(scores < 0):

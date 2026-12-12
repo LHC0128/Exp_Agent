@@ -31,7 +31,7 @@ def _finite_parameters(fit: dict[str, Any]) -> tuple[float, float, float] | None
     values = np.asarray(fit.get("parameters", ()), dtype=float).reshape(-1)
     if values.size != 3 or not np.all(np.isfinite(values)):
         return None
-    return tuple(float(value) for value in values)
+    return float(values[0]), float(values[1]), float(values[2])
 
 
 def _r_squared_label(value: Any) -> str:

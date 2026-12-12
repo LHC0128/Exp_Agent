@@ -52,9 +52,6 @@ def output_path(run_dir, name):
 
 
 def load_config(run_dir):
-    return analysis_steps_helpers.load_config(run_dir, run_format)
-
-def load_config(run_dir):
     config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))
     if reason := run_format.analysis_block_reason(config):
         raise ValueError(reason)

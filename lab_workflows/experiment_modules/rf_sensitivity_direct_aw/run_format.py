@@ -55,8 +55,9 @@ def _control_passed(record, relative):
 
 def analysis_block_reason(config: object, *, experiment_id=EXPERIMENT_ID, acquisition_method=ACQUISITION_METHOD,
                           schema_versions=(2, 3, 4)) -> str:
-    if not is_new_run(config, experiment_id=experiment_id, acquisition_method=acquisition_method,
-                      schema_versions=schema_versions):
+    if not isinstance(config, dict) or not is_new_run(config, experiment_id=experiment_id,
+                                                      acquisition_method=acquisition_method,
+                                                      schema_versions=schema_versions):
         versions = "、".join(map(str, schema_versions))
         return f"仅支持版本 {versions} 的 DirectAW 新格式运行，旧数据不支持分析"
     if config.get("completion_status") != "completed":
@@ -103,7 +104,8 @@ def manual_rf_phase(config: dict) -> float | None:
 def comparison_block_reason(run_dir: Path, config: object, *, experiment_id=EXPERIMENT_ID, acquisition_method=ACQUISITION_METHOD,
                             schema_versions=(2, 3, 4)) -> str:
     reason = analysis_block_reason(config, experiment_id=experiment_id, acquisition_method=acquisition_method, schema_versions=schema_versions)
-    if reason:
+    # 资格通过时 config 必为字典。
+    if reason or not isinstance(config, dict):
         return reason
     if config.get("analysis_status") != "completed":
         return "分析尚未完成，请先重新分析"

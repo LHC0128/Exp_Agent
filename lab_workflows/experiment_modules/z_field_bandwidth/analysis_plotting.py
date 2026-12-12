@@ -9,7 +9,6 @@ from .analysis_algorithms import _windowed_fft_full
 
 def _safe_norm(a):
     """按峰值归一化；无有效正值时原样返回。"""
-def _safe_norm(a):
     m = np.nanmax(a) if np.any(np.isfinite(a)) else 0
     return a / m if m > 0 else a
 

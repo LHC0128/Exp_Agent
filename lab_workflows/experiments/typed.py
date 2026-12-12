@@ -142,6 +142,12 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
         except (TypeError, ValueError) as exc:
             return [str(exc)]
 
+    def _execute_analysis(self, **options: Any) -> Path | None:
+        """运行本实验声明的离线分析模块；未声明时拒绝。"""
+        if not self.analysis_module:
+            raise RuntimeError("该实验没有离线分析器")
+        return self._execute(self.analysis_module, **options)
+
     def _execute(
         self,
         module: str,

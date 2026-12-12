@@ -1,5 +1,7 @@
 """Probe AOM 载波、AM 噪声生成上传与实际设置回读。"""
 import math
+from typing import Any
+
 from signal_generator.types import normalize_output_load
 from ...common import validate_safety_limit
 from ...steps import ArbitraryWaveformSpec, upload_arbitrary
@@ -41,7 +43,7 @@ def configure_probe_carrier(ctx):
 def _verify_noise_waveform(generator, channel, safety_key, waveform, *, repeat_freq_hz, amplitude_vpp, limits=None):
     """扫描前只回读并拒绝漂移，避免重写任意波和改变相位。"""
     check_cancelled()
-    actual = dict(shape=str(generator.get_shape(channel=channel)).strip().upper(),
+    actual: dict[str, Any] = dict(shape=str(generator.get_shape(channel=channel)).strip().upper(),
         points=int(generator.get_arb_points(channel=channel)),
         amplitude_vpp=float(generator.get_amplitude(channel=channel)),
         offset_v=float(generator.get_offset(channel=channel)), frequency_hz=float(generator.get_frequency(channel=channel)),

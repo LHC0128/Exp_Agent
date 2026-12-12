@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict
 
 import numpy as np
 from aigtek_1200b import Aigtek1200BInstrument
@@ -79,7 +79,7 @@ def plan(p: BperpNullParams) -> dict:
                 arb_sample_rate_sa_s=ARB_POINTS / (p.pulse_period_us * 1e-6))
 
 
-def z_wave(p: BperpNullParams, root):
+def z_wave(p: BperpNullParams, root) -> tuple[Any, dict[str, Any]]:
     """本轮要上传的一个周期 Z 波形（归一化 ±1）与记录；波形文件在此处做边界校验。"""
     from ..z_chain_stability import processing as pulse_processing
     if not p.z_waveform_from_file:

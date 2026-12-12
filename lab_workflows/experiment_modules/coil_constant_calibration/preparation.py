@@ -1,7 +1,7 @@
 """无硬件预检、设备连接、主磁场双模式、初始输出与安全收尾；导入不连接仪器。"""
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from aigtek_1200b import Aigtek1200BInstrument
 from gs200 import GS200Instrument
@@ -22,6 +22,9 @@ from ...steps.coil_drive_chain import (SafetyAbort, amplifier_safety_check, conf
 from .models import MAIN_FIELD_LIMIT_A, CoilConstantCalibrationParams
 from .run_format import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS,
                          SCOPE_KEY, SOURCE_KEY)
+
+if TYPE_CHECKING:
+    from dho900.acquire import DHO900Acquisition
 
 __all__ = [
     "SafetyAbort", "clocks", "configure_initial_outputs", "configure_main_field",
@@ -98,7 +101,8 @@ def connect(ctx):
 
     scope_cfg = m[SCOPE_KEY]
     d["scope"] = session.connect("scope", str(scope_cfg["resource"]), lambda: create_oscilloscope(scope_cfg))
-    acquirer = create_scope_acquisition(d["scope"], check_cancelled=check_cancelled)
+    # 预检已把示波器型号限定为 DHO900 系列（SCOPE_MODELS）。
+    acquirer = cast("DHO900Acquisition", create_scope_acquisition(d["scope"], check_cancelled=check_cancelled))
     acquirer.use_auto_depth(ctx.params.max_memory_depth)
     d["acquirer"] = session.bind("acquirer", acquirer)
 

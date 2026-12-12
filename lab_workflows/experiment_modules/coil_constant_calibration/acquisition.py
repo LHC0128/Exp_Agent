@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Any
 
 import numpy as np
 
@@ -196,12 +197,13 @@ def _acquire_valid_r_point(ctx, point_dir, file_stem, metadata) -> tuple[dict, i
 
         def save(payload):
             summary = summarize_r(payload)
+            summary_arrays: dict[str, Any] = {key: np.float64(value) for key, value in summary.items()}
             np.savez(point_dir / filename,
                      time_s=payload["time_s"], r_v=payload["r"],
                      actual_rate_sa_s=np.float64(payload.get("actual_rate_Sa_s", actual_rate)),
                      **{key: (np.float64(value) if isinstance(value, float) else value)
                         for key, value in metadata.items()},
-                     **{key: np.float64(value) for key, value in summary.items()},
+                     **summary_arrays,
                      quality_accepted=np.uint8(summary["r_std_v"] <= p.r_bad_point_std_threshold_v),
                      r_std_threshold_v=np.float64(p.r_bad_point_std_threshold_v))
             saved.append(True)

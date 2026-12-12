@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def acquisition_window(set_enabled: Callable[[bool], None], wait: Callable[[float], None],
+def acquisition_window(set_enabled: Callable[[bool], object], wait: Callable[[float], None],
                        system_settle_s: float):
     """配置由调用方提前完成；关闭失败和取消同样尝试恢复温控。"""
     if isinstance(system_settle_s, bool) or not math.isfinite(system_settle_s) or system_settle_s < 0:
@@ -43,7 +43,7 @@ def acquisition_window(set_enabled: Callable[[bool], None], wait: Callable[[floa
 class DeferredAcquisitionWrites:
     """仅缓存当前采集组的保存参数；退出前调用方必须先尝试恢复温控。"""
 
-    def __init__(self, restore: Callable[[], None] | None = None):
+    def __init__(self, restore: Callable[[], object] | None = None):
         self._pending: list[tuple[Callable[..., Any], tuple, dict]] = []
         self._restore = restore
 

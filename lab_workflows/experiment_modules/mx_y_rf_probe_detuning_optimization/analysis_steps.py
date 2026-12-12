@@ -11,7 +11,7 @@ import numpy as np
 import yaml
 
 from ...common import WorkflowCancelled
-from ...experiment_runtime import check_cancelled
+from ...experiment_runtime import check_cancelled, runtime_run_dir
 from ..mx_y_rf_grid_analysis import GridAnalysisSpec, GridAxisSpec, analyze_mx_y_rf_grid
 from ..mx_y_rf_sensitivity.analysis_plotting import _plot_full_analysis
 from ..mx_y_rf_sensitivity.point_analysis import evaluate_mx_y_rf_point
