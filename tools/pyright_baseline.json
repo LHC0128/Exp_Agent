@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 326,
+ "total": 321,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -229,9 +229,6 @@
    "reportIndexIssue": 2,
    "reportOperatorIssue": 1
   },
-  "lab_workflows/experiment_modules/pi_width_scan/preparation.py": {
-   "reportArgumentType": 3
-  },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1
   },
@@ -254,9 +251,6 @@
   },
   "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
    "reportArgumentType": 3
-  },
-  "lab_workflows/experiment_modules/rf_phase_response/preparation.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/rf_phase_response/run_format.py": {
    "reportArgumentType": 2,
