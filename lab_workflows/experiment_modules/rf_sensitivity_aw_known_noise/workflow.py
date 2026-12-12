@@ -6,10 +6,12 @@
 # 模块级 `execute_shared_nodes` / `shutdown_outputs` 提供，父实验与两个子实验共用同一份
 # 实现。本模块只声明阶段清单、运行格式、多控制编排与本实验的覆写节点。导入不连接硬件。
 # %% 导入
+from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 import time
+from typing import Any
 
 import numpy as np
 
@@ -51,6 +53,9 @@ def report_progress(ctx, stage, completed):
 
 class ControlWorkflow(DirectAWControlRun):
     """单个控制版本的子运行：噪声波形由父会话注入，先建目录再保存同一份噪声。"""
+    # create_control_run 注入的父会话噪声与 Z 射频频率。
+    noise: dict[str, Any]
+    z_rf_frequency_hz: float
     stages = SINGLE_ACQUISITION
     params_type = RFSensitivityKnownNoiseParams
     identity = run_format
@@ -64,7 +69,7 @@ class ControlWorkflow(DirectAWControlRun):
     @classmethod
     def create_control_run(cls, params, *, parent_directory, project_root, session_id,
                            devices, noise, shared_calibration=None, stage_states=None,
-                           previous=None, affected_stages=frozenset()):
+                           previous=None, affected_stages: Iterable[str] = frozenset()):
         """复用本轮已生成的噪声；先建目录和继承有效数据，再保存同一份噪声。"""
         ctx, _ = _create_control_run(cls, params, parent_directory=parent_directory,
             project_root=project_root, session_id=session_id, devices=devices,

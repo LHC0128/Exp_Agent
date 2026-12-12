@@ -104,6 +104,10 @@ class DirectAWControlRun(StagedWorkflow):
         """执行一个采集节点（不含 preflight_id 与 finish_id）。"""
         raise NotImplementedError
 
+    def _control_run_metadata(self) -> dict[str, Any]:
+        """建立控制子运行时并入子运行配置的控制元数据；做多控制运行的实验实现。"""
+        raise NotImplementedError
+
     def shutdown(self, failure: BaseException | None) -> list[str]:
         """结束会话的安全收尾与断开；返回全部错误，不抛出。"""
         raise NotImplementedError

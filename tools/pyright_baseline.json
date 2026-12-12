@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 338,
+ "total": 326,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -289,8 +289,8 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/workflow.py": {
-   "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 4
+   "reportArgumentType": 1,
+   "reportAttributeAccessIssue": 2
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
    "reportArgumentType": 2,
@@ -386,10 +386,6 @@
   },
   "lab_workflows/lockin_compatibility.py": {
    "reportPossiblyUnboundVariable": 1
-  },
-  "lab_workflows/steps/direct_aw_control_runs.py": {
-   "reportAttributeAccessIssue": 8,
-   "reportCallIssue": 1
   },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1

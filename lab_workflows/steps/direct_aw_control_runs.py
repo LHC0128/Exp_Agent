@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 import shutil
 
 import yaml
@@ -19,8 +19,11 @@ from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled, report_runtime_progress
 from .run_directory import RunDirectory
 
+if TYPE_CHECKING:
+    from .direct_aw_control import DirectAWControlRun
 
-_ControlWorkflow = TypeVar("_ControlWorkflow")
+
+_ControlWorkflow = TypeVar("_ControlWorkflow", bound="DirectAWControlRun")
 
 
 def make_control_directory(parent, relative, params, state):
