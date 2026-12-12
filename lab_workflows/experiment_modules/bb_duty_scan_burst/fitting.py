@@ -184,14 +184,14 @@ def _fit_decay(prep, *, post_dark_time_s):
     decay_mask = (time_s >= t_burst_end) & (time_s <= decay_active_end)
     t_decay_abs = time_s[decay_mask]
 
-    # 初始猜测: 从包络估计 tau (1/e 衰减点)
+    # 初始猜测: 暗区首点包络减基线作幅度，1/e 衰减点作 tau；
+    # 暗区窗口为空时幅度取 0，由下方 1 mV 下限兜底
+    env_d_init_val = float(env_d[0]) - baseline_offset if len(env_d) else 0.0
     tau_init_decay = 1e-3  # 默认 1ms
-    if len(env_d) > 1:
-        env_d_init_val = float(env_d[0]) - baseline_offset
-        for i in range(1, len(env_d)):
-            if (env_d[i] - baseline_offset) < env_d_init_val / np.e:
-                tau_init_decay = max(float(t_d[i] - t_burst_end), 1e-4)
-                break
+    for i in range(1, len(env_d)):
+        if (env_d[i] - baseline_offset) < env_d_init_val / np.e:
+            tau_init_decay = max(float(t_d[i] - t_burst_end), 1e-4)
+            break
 
     if len(t_decay_abs) < 200:
         popt_decay, pcov_decay = None, None

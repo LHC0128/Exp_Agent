@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 282,
+ "total": 281,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -46,9 +46,6 @@
    "reportArgumentType": 1,
    "reportAttributeAccessIssue": 3,
    "reportOptionalMemberAccess": 1
-  },
-  "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
-   "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/acquisition.py": {
    "reportArgumentType": 2

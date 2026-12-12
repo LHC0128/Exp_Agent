@@ -195,3 +195,21 @@ def test_plot_thin_entrypoint_and_adapter_real_subprocess(tmp_path):
     ADAPTER.analyze(run)
     assert json.loads((run / "analysis_state.json").read_text(encoding="utf-8"))["summary"]["status"] == "completed"
     assert frozen_inputs(run) == before
+
+
+@pytest.mark.parametrize("end_shift, expected_dark_points", [(0.25, 0), (0.0, 1)])
+def test_decay_fit_runs_when_dark_window_holds_fewer_than_two_points(end_shift, expected_dark_points):
+    """暗区窗口少于两个采样点、3 ms 回退窗口仍有足够点数时照常拟合：空窗口的幅度初值取 0
+    （由 1 mV 下限兜底），单点窗口取该点减基线。"""
+    dt = 10e-6
+    time_s = np.arange(-1e-3, 5e-3, dt)
+    envelope = np.where(time_s > 0, np.exp(-np.clip(time_s, 0, None) / 1e-3), 1.0) * 0.05 + 0.01
+    signal = envelope * np.cos(2 * np.pi * 20000.0 * time_s)
+    t_burst_end = float(time_s[100]) + end_shift * dt
+    prep = dict(time_s=time_s, signal=signal, envelope=envelope, t_burst_start=-1e-3,
+                t_burst_end=t_burst_end, baseline_offset=0.01)
+    dark = (time_s >= t_burst_end) & (time_s <= t_burst_end + dt / 2)
+    assert int(np.count_nonzero(dark)) == expected_dark_points
+    result = fitting._fit_decay(prep, post_dark_time_s=dt / 2)
+    assert len(result["t_decay_abs"]) >= 200
+    assert isinstance(result["fit_success_decay"], bool)
