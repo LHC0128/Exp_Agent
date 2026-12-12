@@ -10,6 +10,7 @@ from ...common import WorkflowCancelled, find_project_root
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...instrument_config import instrument_config_snapshot
 from ...steps import DeviceSession, ScopeAutoRangeState, snapshot_main_field_state, restore_main_field_state
+from ...steps.main_field import require_main_field_state
 from ...steps.state import StateGuard
 from ...steps.safety_shutdown import disconnect_device_mapping
 from lab_workflows.workflow_state import write_state
@@ -181,9 +182,9 @@ class Workflow:
                 d, c = self.devices, self.channels
                 self.main_field_state = snapshot_main_field_state(d["gs200"])
                 self.main_field_guard.add("恢复 GS200 运行前状态",
-                    lambda: restore_main_field_state(self.devices["gs200"], self.main_field_state))
+                    lambda: restore_main_field_state(self.devices["gs200"], require_main_field_state(self.main_field_state)))
             snapshot = preparation._device_snapshot(self.mapping, d, c)
-            snapshot["main_field_before_configuration"] = asdict(self.main_field_state)
+            snapshot["main_field_before_configuration"] = asdict(require_main_field_state(self.main_field_state))
             self.state["device_snapshot"] = snapshot
         elif item == "A03":
             try:

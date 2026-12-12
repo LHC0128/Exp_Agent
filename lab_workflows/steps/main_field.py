@@ -37,6 +37,13 @@ def snapshot_main_field_state(gs200: Any) -> MainFieldState:
     )
 
 
+def require_main_field_state(state: MainFieldState | None) -> MainFieldState:
+    """返回连接设备时记录的运行前快照；尚未快照时抛出 RuntimeError。"""
+    if state is None:
+        raise RuntimeError("GS200 运行前状态尚未快照")
+    return state
+
+
 def restore_main_field_state(gs200: Any, state: MainFieldState) -> None:
     """先关闭输出恢复设定，再恢复运行前输出开关。"""
     current_ma = state.current_a * 1000.0

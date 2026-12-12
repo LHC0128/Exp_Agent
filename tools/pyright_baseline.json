@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 198,
+ "total": 193,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -47,17 +47,11 @@
    "reportArgumentType": 1,
    "reportCallIssue": 1
   },
-  "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.py": {
-   "reportArgumentType": 2
-  },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py": {
    "reportAssignmentType": 1
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py": {
    "reportArgumentType": 5,
@@ -154,9 +148,6 @@
    "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/projection_noise/preparation.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/projection_noise/workflow.py": {
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {

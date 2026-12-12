@@ -9,6 +9,7 @@ from pathlib import Path
 from ...common import find_project_root
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...steps import (snapshot_main_field_state, restore_main_field_state, set_temperature_switch)
+from ...steps.main_field import require_main_field_state
 from ...steps.state import StateGuard
 from ...experiments.session_workflow import SessionWorkflow
 from . import acquisition, preparation, excitation, run_format
@@ -103,7 +104,8 @@ class Workflow(SessionWorkflow):
             self.rf_source = preparation.create_rf_source(
                 self.params, self.mapping, self.devices, self.channels)
             self.state["rf_source"] = dict(self.rf_source.describe())
-            self.state["device_snapshot"] = preparation._initial_state_snapshot(self.devices, self.channels, self.main_field_state)
+            self.state["device_snapshot"] = preparation._initial_state_snapshot(
+                self.devices, self.channels, require_main_field_state(self.main_field_state))
         elif item == "A03":
             try:
                 self.state["clock_sources"] = preparation._configure_reference_clocks(devices, self.mapping)
@@ -113,7 +115,7 @@ class Workflow(SessionWorkflow):
                 raise
         elif item == "A04":
             self.main_field_guard.add("恢复 GS200 运行前状态",
-                lambda: restore_main_field_state(devices["gs200"], self.main_field_state))
+                lambda: restore_main_field_state(devices["gs200"], require_main_field_state(self.main_field_state)))
             self.rf_source = preparation.create_rf_source(params, self.mapping, devices, channels)
             preparation.configure_initial_outputs(params, devices, channels, self.mapping, self.rf_source)
             self.outputs.update(X="OFF", Z="OFF", **{"温控": "ON"})

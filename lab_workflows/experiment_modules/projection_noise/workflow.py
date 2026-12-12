@@ -11,6 +11,7 @@ from ...instrument_config import instrument_config_snapshot
 from ...steps.state import StateGuard
 from ...steps import (DeviceSession, ScopeAutoRangeState, create_run_directory,
                       snapshot_main_field_state, restore_main_field_state, disconnect_device_mapping)
+from ...steps.main_field import require_main_field_state
 from lab_workflows.workflow_state import write_state
 from . import preparation, acquisition
 from .models import ProjectionNoiseParams
@@ -171,7 +172,7 @@ class Workflow:
     def _register_main_field_restore(self):
         self.main_field_guard = StateGuard()
         self.main_field_guard.add("恢复 GS200 运行前状态",
-            lambda: restore_main_field_state(self.devices["gs200"], self.main_field_state))
+            lambda: restore_main_field_state(self.devices["gs200"], require_main_field_state(self.main_field_state)))
 
     def _execute_step(self, item):
         p, d, c = self.params, self.devices, self.channels
