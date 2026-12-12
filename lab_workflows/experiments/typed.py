@@ -159,12 +159,48 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
         commands: Queue | None = None,
     ) -> Path | None:
         reported_runs: list[Path] = []
+        cancel_path = self._cancel_file_path()
+        environment = self._child_environment(
+            parameters=parameters,
+            run_dir=run_dir,
+            progress=progress,
+            cancel_path=cancel_path,
+        )
+        process = self._launch_child(module, environment, interactive=commands is not None)
+        self._start_cancel_watcher(process, cancellation, cancel_path)
+        if commands is not None:
+            self._start_command_sender(process, commands, cancel_path)
+        assert process.stdout is not None
+        try:
+            return_code = self._consume_child_output(process, progress, reported_runs)
+        finally:
+            self._settle_child(process, commands, cancel_path)
+        return self._resolve_execution_result(
+            module,
+            return_code,
+            cancellation=cancellation,
+            commands=commands,
+            run_dir=run_dir,
+            reported_runs=reported_runs,
+        )
+
+    def _cancel_file_path(self) -> Path:
+        """按实验、进程和线程生成本次子任务的取消文件路径。"""
         job_dir = self.root / "tmp" / "gui_jobs"
         job_dir.mkdir(parents=True, exist_ok=True)
         token = f"{self.id}_{os.getpid()}_{threading.get_ident()}"
-        cancel_path = job_dir / f"{token}.cancel"
+        return job_dir / f"{token}.cancel"
+
+    def _child_environment(
+        self,
+        *,
+        parameters: dict[str, Any] | None,
+        run_dir: Path | None,
+        progress: ProgressCallback | None,
+        cancel_path: Path,
+    ) -> dict[str, str]:
+        """组装子进程环境：每次只使用显式传入的目录和参数，不继承上一次子任务。"""
         environment = os.environ.copy()
-        # 每次调用只使用显式传入的目录和参数，不继承上一次子任务的上下文。
         environment.pop("LAB_RUN_DIR", None)
         environment.pop("LAB_TYPED_PARAMETERS", None)
         environment.update({
@@ -186,20 +222,25 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
             environment.pop(MONITOR_ENV, None)
         else:
             environment[MONITOR_ENV] = "1"
-        environment = subprocess_environment(environment)
+        return subprocess_environment(environment)
+
+    def _launch_child(
+        self, module: str, environment: dict[str, str], *, interactive: bool,
+    ) -> subprocess.Popen[str]:
+        """以子进程方式启动采集或分析模块。"""
         command = [
             str(self.root / "agent_exp_env" / "Scripts" / "python.exe"),
             "-u",
             "-m",
             module,
         ]
-        process = subprocess.Popen(
+        return subprocess.Popen(
             command,
             cwd=self.root,
             env=environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            stdin=subprocess.PIPE if commands is not None else None,
+            stdin=subprocess.PIPE if interactive else None,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -208,21 +249,34 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
             start_new_session=os.name != "nt",
         )
 
+    def _start_cancel_watcher(
+        self,
+        process: subprocess.Popen[str],
+        cancellation: CancellationToken | None,
+        cancel_path: Path,
+    ) -> None:
+        """子进程存活期间把协作取消转成取消文件。"""
         def watch_cancel() -> None:
             while cancellation and process.poll() is None:
                 if cancellation.wait(0.1):
                     cancel_path.touch(exist_ok=True)
                     return
 
-        watcher = threading.Thread(target=watch_cancel, daemon=True)
-        watcher.start()
+        threading.Thread(target=watch_cancel, daemon=True).start()
 
-        def send_commands(queue: Queue) -> None:
+    def _start_command_sender(
+        self,
+        process: subprocess.Popen[str],
+        commands: Queue,
+        cancel_path: Path,
+    ) -> None:
+        """把 GUI 命令逐条写入子进程 stdin；管道断开时按取消处理。"""
+        def send_commands() -> None:
             stdin = cast(IO[str], process.stdin)  # 有命令队列时以 PIPE 打开 stdin
             try:
                 while process.poll() is None:
                     try:
-                        payload = queue.get(timeout=0.1)
+                        payload = commands.get(timeout=0.1)
                     except Empty:
                         continue
                     if payload is None:
@@ -234,48 +288,75 @@ class TypedWorkflowAdapter(Generic[ParamsT]):
             finally:
                 stdin.close()
 
-        if commands is not None:
-            threading.Thread(target=send_commands, args=(commands,), daemon=True).start()
-        assert process.stdout is not None
-        try:
-            for line in process.stdout:
-                message = line.rstrip()
-                if not message:
+        threading.Thread(target=send_commands, daemon=True).start()
+
+    def _consume_child_output(
+        self,
+        process: subprocess.Popen[str],
+        progress: ProgressCallback | None,
+        reported_runs: list[Path],
+    ) -> int:
+        """转发子进程进度与日志、收集显式上报的运行目录，返回退出码。"""
+        stdout = process.stdout
+        assert stdout is not None
+        for line in stdout:
+            message = line.rstrip()
+            if not message:
+                continue
+            if message.startswith(PROGRESS_PREFIX):
+                event = self._decode_progress(message[len(PROGRESS_PREFIX):])
+                if event is None:
                     continue
-                if message.startswith(PROGRESS_PREFIX):
-                    event = self._decode_progress(message[len(PROGRESS_PREFIX):])
-                    if event is None:
-                        continue
-                    if "run_directory" in event.data:
-                        record = event.data["run_directory"]
-                        if (not isinstance(record, dict) or not isinstance(record.get("path"), str)
-                                or not record["path"] or not isinstance(record.get("data_type"), str)):
-                            raise RuntimeError("子进程上报了无效的运行目录")
-                        if record["data_type"] == self.data_type:
-                            path = Path(record["path"])
-                            if path not in reported_runs:
-                                reported_runs.append(path)
-                    if progress is None:
-                        eta = event.data.get("estimated_remaining_seconds")
-                        print(f"[{event.stage}] {event.message}"
-                              + (f"（预计剩余 {format_eta(eta)}）" if isinstance(eta, (int, float)) else ""),
-                              flush=True)
-                    else:
-                        progress(event)
-                elif progress is None:
-                    print(message, flush=True)
+                if "run_directory" in event.data:
+                    record = event.data["run_directory"]
+                    if (not isinstance(record, dict) or not isinstance(record.get("path"), str)
+                            or not record["path"] or not isinstance(record.get("data_type"), str)):
+                        raise RuntimeError("子进程上报了无效的运行目录")
+                    if record["data_type"] == self.data_type:
+                        path = Path(record["path"])
+                        if path not in reported_runs:
+                            reported_runs.append(path)
+                if progress is None:
+                    eta = event.data.get("estimated_remaining_seconds")
+                    print(f"[{event.stage}] {event.message}"
+                          + (f"（预计剩余 {format_eta(eta)}）" if isinstance(eta, (int, float)) else ""),
+                          flush=True)
                 else:
-                    emit(progress, "running", message)
-            return_code = process.wait()
-        finally:
-            # 回调或父通信失败时，先让子进程收尾，再允许调用者释放硬件锁。
-            if process.poll() is None:
-                cancel_path.touch(exist_ok=True)
-                if commands is not None:
-                    commands.put(None)
-                process.wait()
-            process.stdout.close()
-            cancel_path.unlink(missing_ok=True)
+                    progress(event)
+            elif progress is None:
+                print(message, flush=True)
+            else:
+                emit(progress, "running", message)
+        return process.wait()
+
+    def _settle_child(
+        self,
+        process: subprocess.Popen[str],
+        commands: Queue | None,
+        cancel_path: Path,
+    ) -> None:
+        """回调或父通信失败时，先让子进程收尾，再允许调用者释放硬件锁。"""
+        if process.poll() is None:
+            cancel_path.touch(exist_ok=True)
+            if commands is not None:
+                commands.put(None)
+            process.wait()
+        stdout = process.stdout
+        assert stdout is not None
+        stdout.close()
+        cancel_path.unlink(missing_ok=True)
+
+    def _resolve_execution_result(
+        self,
+        module: str,
+        return_code: int,
+        *,
+        cancellation: CancellationToken | None,
+        commands: Queue | None,
+        run_dir: Path | None,
+        reported_runs: list[Path],
+    ) -> Path | None:
+        """按取消、退出码和显式上报目录判定本次执行结果。"""
         if cancellation and cancellation.cancelled:
             if return_code:
                 # 正常取消也可能非零退出，不能仅凭退出码改判失败或宣称安全。
