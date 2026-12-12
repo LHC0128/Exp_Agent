@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 958,
+ "total": 930,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -63,7 +63,6 @@
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
    "reportArgumentType": 3,
-   "reportAttributeAccessIssue": 1,
    "reportPossiblyUnboundVariable": 2
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_steps.py": {
@@ -78,7 +77,6 @@
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
-   "reportAttributeAccessIssue": 2,
    "reportPossiblyUnboundVariable": 2
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/definition.py": {
@@ -233,7 +231,6 @@
    "reportReturnType": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/acquisition.py": {
-   "reportAttributeAccessIssue": 1,
    "reportPossiblyUnboundVariable": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis.py": {
@@ -250,15 +247,12 @@
   "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py": {
    "reportUndefinedVariable": 1
   },
-  "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/workflow.py": {
-   "reportAttributeAccessIssue": 3
-  },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition.py": {
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
    "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 2,
+   "reportAttributeAccessIssue": 1,
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis.py": {
@@ -319,7 +313,6 @@
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/acquisition.py": {
    "reportArgumentType": 4,
-   "reportAttributeAccessIssue": 1,
    "reportGeneralTypeIssues": 1,
    "reportPossiblyUnboundVariable": 1,
    "reportReturnType": 1
@@ -405,8 +398,7 @@
    "reportArgumentType": 3
   },
   "lab_workflows/experiment_modules/projection_noise/acquisition.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 3
+   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1
@@ -467,9 +459,6 @@
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/workflow.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/acquisition.py": {
-   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/definition.py": {
    "reportArgumentType": 1
@@ -559,7 +548,6 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/t1_calibration/acquisition.py": {
-   "reportAttributeAccessIssue": 1,
    "reportPossiblyUnboundVariable": 3
   },
   "lab_workflows/experiment_modules/t1_calibration/analysis_steps.py": {
@@ -568,9 +556,6 @@
   },
   "lab_workflows/experiment_modules/t1_calibration/definition.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/t1_calibration/storage.py": {
-   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/t2_calibration/acquisition.py": {
    "reportPossiblyUnboundVariable": 2
@@ -642,10 +627,10 @@
   },
   "lab_workflows/experiments/analysis_workflow.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 18
+   "reportAttributeAccessIssue": 14
   },
   "lab_workflows/experiments/contained_analysis.py": {
-   "reportAttributeAccessIssue": 16
+   "reportAttributeAccessIssue": 13
   },
   "lab_workflows/experiments/fingerprint_analysis.py": {
    "reportAttributeAccessIssue": 2
@@ -690,7 +675,6 @@
   },
   "lab_workflows/staged_workflow.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 4,
    "reportUndefinedVariable": 1
   },
   "lab_workflows/steps/clock.py": {

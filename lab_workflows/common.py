@@ -210,3 +210,10 @@ def emit(
 ) -> None:
     if callback:
         callback(ProgressEvent(stage, message, percent, level, data))
+
+
+def add_exception_note(error: BaseException, note: str) -> None:
+    """给异常附加补充说明；运行在无 add_note 的 Python 3.10 时不附加，原异常照常上抛。"""
+    add_note = getattr(error, "add_note", None)
+    if add_note is not None:
+        add_note(note)

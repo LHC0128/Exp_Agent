@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from ...common import WorkflowCancelled, find_project_root
+from ...common import WorkflowCancelled, find_project_root, add_exception_note
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...instrument_config import instrument_config_snapshot
 from ...steps import DeviceSession, create_run_directory, disconnect_device_mapping
@@ -194,8 +194,7 @@ class Workflow:
                 except Exception as save_error:
                     if failure is None:
                         raise
-                    if hasattr(failure, "add_note"):
-                        failure.add_note(f"阶段状态保存另失败: {save_error}")
+                    add_exception_note(failure, f"阶段状态保存另失败: {save_error}")
         return self.snapshot()
 
     def _execute_step(self, item):
@@ -301,8 +300,8 @@ class Workflow:
             errors.append(f"收尾状态保存失败: {save_error}")
         if errors and failure is None:
             raise RuntimeError("安全收尾失败：" + "；".join(errors))
-        if errors and failure is not None and hasattr(failure, "add_note"):
-            failure.add_note("安全收尾另失败：" + "；".join(errors))
+        if errors and failure is not None:
+            add_exception_note(failure, "安全收尾另失败：" + "；".join(errors))
 
 
 def run(params: MxYRFProbeDetuningOptimizationParams, *, project_root=None) -> Path:

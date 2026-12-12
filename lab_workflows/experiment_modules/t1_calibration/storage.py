@@ -1,7 +1,7 @@
 """原子 NPZ 保存；正常写盘失败时保留单独抢救文件。"""
 from pathlib import Path
 import numpy as np
-from ...common import atomic_write
+from ...common import atomic_write, add_exception_note
 
 
 def save_npz(path, **values):
@@ -16,6 +16,5 @@ def save_shot(path, **values):
         try:
             save_npz(path.with_name("recovery_"+path.name), **values)
         except Exception as rescue:
-            if hasattr(error, "add_note"):
-                error.add_note(f"抢救保存亦失败：{rescue}")
+            add_exception_note(error, f"抢救保存亦失败：{rescue}")
         raise

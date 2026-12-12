@@ -1,7 +1,7 @@
 """逐帧温控窗口、每点探测锁档、重复平均与故障数据保护。"""
 import time
 import numpy as np
-from ...common import load_safety_limits, validate_safety_limit
+from ...common import load_safety_limits, validate_safety_limit, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
 from . import preparation, excitation
@@ -152,6 +152,5 @@ def acquire_scan(ctx):
         except Exception as exc:
             if failure is None:
                 raise
-            if hasattr(failure, "add_note"):
-                failure.add_note(f"保存部分扫描索引亦失败：{exc}")
+            add_exception_note(failure, f"保存部分扫描索引亦失败：{exc}")
     return ctx.state["data_files"]

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import yaml
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, demod
-from ...common import validate_safety_limit
+from ...common import validate_safety_limit, add_exception_note
 from ...experiment_runtime import check_cancelled
 from .models import MxYRFParams
 from ...steps.acquisition_window import acquisition_window, DeferredAcquisitionWrites
@@ -429,8 +429,7 @@ def acquire_mx_y_rf_point(
                 *getattr(primary_failure, "safety_cleanup_errors", ()), cleanup_error
             )
             message = f"Y RF 归零与温控恢复失败: {cleanup_error}"
-            if hasattr(primary_failure, "add_note"):
-                primary_failure.add_note(message)
+            add_exception_note(primary_failure, message)
             print(message)
     return {
         "actual_response_rate_sa_s": actual_response_rate,

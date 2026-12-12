@@ -5,7 +5,7 @@ import time
 from uuid import uuid4
 import numpy as np
 from sds_acquisition import save_to_npz
-from ...common import validate_safety_limit
+from ...common import validate_safety_limit, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import (
     DeferredAcquisitionWrites, acquisition_window, read_complete_scope_record,
@@ -21,8 +21,8 @@ def _atomic(path, writer):
         writer(temporary)
         temporary.replace(path)
     except BaseException as exc:
-        if temporary.exists() and hasattr(exc, "add_note"):
-            exc.add_note(f"未完成原子替换的文件保留在：{temporary}")
+        if temporary.exists():
+            add_exception_note(exc, f"未完成原子替换的文件保留在：{temporary}")
         raise
 
 
@@ -104,8 +104,7 @@ def _acquire_phase(params, run_dir, devices, channels, scope_config, auto_range,
                     _save_recovered(phase_dir / f"recovered_{index:04d}.npz", latest["result"],
                                     phase=phase, frame_index=index, reason=str(exc))
                 except Exception as save_error:
-                    if hasattr(exc, "add_note"):
-                        exc.add_note(f"故障帧抢救另失败：{save_error}")
+                    add_exception_note(exc, f"故障帧抢救另失败：{save_error}")
             raise
         records.append(dict(phase=phase, frame_index=index, file=relative,
             main_field_output_on=main_field_output_on, main_field_current_ma=main_field_current_ma,
@@ -142,7 +141,6 @@ def acquire_scan(params, run_dir, devices, channels, scope_config, auto_range, r
         try:
             _save_acquisition_index(run_dir, records)
         except Exception as save_error:
-            if hasattr(exc, "add_note"):
-                exc.add_note(f"采集索引抢救另失败：{save_error}")
+            add_exception_note(exc, f"采集索引抢救另失败：{save_error}")
         raise
     return ["raw/scope_acquisition_index.npz", *[item["file"] for item in records]]

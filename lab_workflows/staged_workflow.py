@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, ClassVar
 from uuid import uuid4
 
-from .common import WorkflowCancelled, data_root, find_project_root
+from .common import WorkflowCancelled, data_root, find_project_root, add_exception_note
 from .experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress, runtime_run_dir
 from .instrument_config import instrument_config_snapshot
 from .steps import create_run_directory
@@ -470,7 +470,7 @@ class StagedAnalysis:
             try:
                 self.persist()
             except Exception as save_error:
-                exc.add_note(f"分析诊断保存亦失败：{save_error}")
+                add_exception_note(exc, f"分析诊断保存亦失败：{save_error}")
             raise
         return deepcopy(self.summary)
 

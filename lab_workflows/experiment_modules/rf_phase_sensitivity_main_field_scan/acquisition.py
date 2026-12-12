@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 
-from ...common import WorkflowCancelled
+from ...common import WorkflowCancelled, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps.coil_drive_chain import sleep
 from ..rf_phase_sensitivity import acquisition as point_acquisition
@@ -77,7 +77,7 @@ def _record_failure(ctx, records, index: int, current_ma: float, exc: BaseExcept
     try:
         ctx.save()
     except Exception as save_error:
-        exc.add_note(f"失败点状态写盘失败：{save_error}")
+        add_exception_note(exc, f"失败点状态写盘失败：{save_error}")
 
 
 def _measure_point(ctx, index: int, current_ma: float) -> dict:
@@ -107,7 +107,7 @@ def _measure_point(ctx, index: int, current_ma: float) -> dict:
         try:
             point.save()
         except Exception as save_error:
-            exc.add_note(f"点配置写盘失败：{save_error}")
+            add_exception_note(exc, f"点配置写盘失败：{save_error}")
         raise
     record = analysis_steps.analyze_point(directory.root)
     record.update(index=index, point_dir=f"{run_format.POINTS_PARENT}/{directory.root.name}",

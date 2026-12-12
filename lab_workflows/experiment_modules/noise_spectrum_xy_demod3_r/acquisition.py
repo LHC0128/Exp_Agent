@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from ...common import WorkflowCancelled
+from ...common import WorkflowCancelled, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import DeferredAcquisitionWrites, acquisition_window
 from . import excitation, run_format
@@ -75,8 +75,7 @@ def _persist_batch(directory, matrix, control, envelope, frequencies, records):
         try:
             save_matrix(directory.raw / "demod3_r_mean_matrix_recovered.npz", matrix, control, envelope, frequencies)
         except BaseException as rescue:
-            if hasattr(exc, "add_note"):
-                exc.add_note(f"当前批次抢救保存亦失败: {rescue}")
+            add_exception_note(exc, f"当前批次抢救保存亦失败: {rescue}")
         raise
     directory.update_config(demod3_acquisition=records,
         completed_points=int(np.count_nonzero(np.isfinite(matrix))))

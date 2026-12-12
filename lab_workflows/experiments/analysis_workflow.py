@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
 
-from ..common import WorkflowCancelled
+from ..common import WorkflowCancelled, add_exception_note
 from ..experiment_runtime import runtime_run_dir
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
@@ -190,8 +190,7 @@ class OutputsAnalysisWorkflow:
             try:
                 self.persist()
             except Exception as save_error:
-                if hasattr(exc, "add_note"):
-                    exc.add_note(f"{self.failure_note}{save_error}")
+                add_exception_note(exc, f"{self.failure_note}{save_error}")
             raise
         return deepcopy(self.summary)
 

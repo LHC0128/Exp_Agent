@@ -135,3 +135,19 @@ def test_original_y_rf_boundary_blocks_nonfinite_before_any_output(monkeypatch, 
         with pytest.raises(ValueError, match="有限"):
             excitation._rearm_y_rf(device, 2, **values)
         assert device.method_calls == []
+
+
+def test_add_exception_note_attaches_note_when_supported():
+    error = RuntimeError("原始错误")
+    common.add_exception_note(error, "抢救保存亦失败")
+    assert error.__notes__ == ["抢救保存亦失败"]
+
+
+def test_add_exception_note_skips_errors_without_add_note():
+    """Python 3.10 的异常没有 add_note：不附加说明，也不抛出新的 AttributeError。"""
+    class LegacyError(RuntimeError):
+        add_note = None
+
+    error = LegacyError("原始错误")
+    common.add_exception_note(error, "抢救保存亦失败")
+    assert not hasattr(error, "__notes__")

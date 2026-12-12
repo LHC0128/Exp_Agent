@@ -5,7 +5,7 @@ from time import monotonic
 import numpy as np
 import yaml
 from tqdm.auto import tqdm
-from ...common import validate_safety_limit
+from ...common import validate_safety_limit, add_exception_note
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ..mx_y_rf_sensitivity.acquisition_steps import RPointQualityError, acquire_mx_y_rf_point
 from .scan import build_power_axes, iter_serpentine_grid
@@ -95,8 +95,7 @@ def _acquire_grid(params, run_dir, devices, channels, actual_response_rate, devi
             try:
                 _write_manifest(manifest_path, manifest)
             except Exception as save_error:
-                if hasattr(exc, "add_note"):
-                    exc.add_note("点状态保存失败：" + str(save_error))
+                add_exception_note(exc, "点状态保存失败：" + str(save_error))
         raise
     finally:
         try:

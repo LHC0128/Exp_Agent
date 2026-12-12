@@ -7,7 +7,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
 from .preparation import checked, switch
 from .excitation import verify_burst
-from ...common import atomic_write
+from ...common import atomic_write, add_exception_note
 from .preparation import burst_devices
 
 
@@ -33,8 +33,7 @@ def save_shot(path, **values):
             path = Path(path)
             save_npz(path.with_name("recovery_"+path.name), **values)
         except Exception as rescue:
-            if hasattr(error, "add_note"):
-                error.add_note(f"抢救保存亦失败：{rescue}")
+            add_exception_note(error, f"抢救保存亦失败：{rescue}")
         raise
 
 
@@ -179,6 +178,5 @@ def acquire_scan(ctx):
         except Exception as exc:
             if failure is None:
                 raise
-            if hasattr(failure, "add_note"):
-                failure.add_note(f"扫描汇总保存亦失败：{exc}")
+            add_exception_note(failure, f"扫描汇总保存亦失败：{exc}")
     return {"data_files": ["raw/"+name for name in files], "completed_power_points": len(files)}

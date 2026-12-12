@@ -7,6 +7,7 @@ from ...steps import acquisition_window, DeferredAcquisitionWrites
 from . import preparation
 from .fitting import fit_decay
 from .storage import save_npz, save_shot
+from ...common import add_exception_note
 
 
 def wait(seconds):
@@ -171,7 +172,6 @@ def acquire_scan(ctx):
         except Exception as error:
             if failure is None:
                 raise
-            if hasattr(failure, "add_note"):
-                failure.add_note(f"部分扫描汇总保存亦失败：{error}")
+            add_exception_note(failure, f"部分扫描汇总保存亦失败：{error}")
     return {"data_files": [str(path.relative_to(ctx.directory.root)) for path in sorted(ctx.directory.raw.glob("*.npz"))],
             "completed_probe_points": len(records)}
