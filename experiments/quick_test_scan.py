@@ -39,6 +39,7 @@ QUALITY_THRESHOLDS = {
 
 scan_values = [9.0, 9.3, 9.6]  # mA main_magnetic_field
 results = []
+dg_sweep = dg_temp = None
 
 try:
     # ---- Connect ----
@@ -183,6 +184,7 @@ try:
         fs_noise = float(actual_noise_rate)
         noise_dir = run_dir/"raw"/"noise_raw"; noise_dir.mkdir(parents=True, exist_ok=True)
 
+        noise_metadata = {}
         for ni in range(NOISE_N_AVG):
             dg_temp.set_output(False, channel=2)
             ncfg = DAQConfig(device=MAPPING["lockin_demod0"]["device_id"], trigger_type=0,
@@ -205,6 +207,8 @@ try:
             f_arr, p = scipy_signal.welch(y-np.mean(y), fs=fs_noise, nperseg=nperseg, scaling="density")
             if psd_sum is None: freq_arr = f_arr; psd_sum = p.copy()
             else: psd_sum += p
+        if psd_sum is None or freq_arr is None:
+            raise RuntimeError("NOISE_N_AVG 必须为正整数，未得到噪声 PSD")
         psd_avg = psd_sum/NOISE_N_AVG
         freq_res = float(freq_arr[1]-freq_arr[0])
         np.savez(run_dir/"raw"/"noise_data.npz", psd_avg=psd_avg, freq=freq_arr,
@@ -219,7 +223,7 @@ try:
         # Sensitivity
         sens_result = compute_sensitivity(psd_avg, freq_arr,
                                           slope_V_per_fT=fit_result.slope_V_per_fT,
-                                          f_larmor_Hz=fit_result.f_larmor_Hz, N_TOP=50)
+                                          f_larmor_Hz=fit_result.f_larmor_Hz)
 
         # Record
         params_dict = {
@@ -248,9 +252,16 @@ try:
               f"R^2={fr.r_squared:.3f} [{r['status']}]")
 
 finally:
-    try:
-        dg_temp.set_output(True, channel=2)
-        dg_sweep.set_output(False, channel=1)
-        dg_sweep.set_sync_state(False, channel=1)
-    except: pass
+    # 逐设备收尾：只处理已建立的连接，一台失败不跳过另一台；失败打印后继续
+    if dg_temp is not None:
+        try:
+            dg_temp.set_output(True, channel=2)
+        except Exception as exc:  # noqa: BLE001 - 收尾尽力恢复，打印后继续关闭其余输出
+            print(f"Cleanup: 温控开关恢复失败: {exc}")
+    if dg_sweep is not None:
+        try:
+            dg_sweep.set_output(False, channel=1)
+            dg_sweep.set_sync_state(False, channel=1)
+        except Exception as exc:  # noqa: BLE001 - 收尾尽力恢复，打印后继续
+            print(f"Cleanup: Z 扫描输出关闭失败: {exc}")
     print("Cleanup done")

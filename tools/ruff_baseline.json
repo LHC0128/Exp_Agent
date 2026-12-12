@@ -88,10 +88,7 @@
    "E722": 1,
    "S110": 1
   },
-  "experiments/quick_test_scan.py": {
-   "E722": 1,
-   "S110": 1
-  },
+
   "lab_workflows/analysis/two_stage_analysis.py": {
    "BLE001": 1
   },

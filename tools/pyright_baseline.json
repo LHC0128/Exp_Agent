@@ -1,25 +1,7 @@
 {
  "pyright": "1.1.414",
- "total": 113,
+ "total": 95,
  "counts": {
-  "experiments/optimize_scan.py": {
-   "reportArgumentType": 1,
-   "reportOptionalOperand": 1,
-   "reportOptionalSubscript": 2,
-   "reportPossiblyUnboundVariable": 1
-  },
-  "experiments/optimize_scan_round2.py": {
-   "reportCallIssue": 1,
-   "reportOptionalOperand": 1,
-   "reportOptionalSubscript": 2,
-   "reportPossiblyUnboundVariable": 1
-  },
-  "experiments/quick_test_scan.py": {
-   "reportCallIssue": 1,
-   "reportOptionalOperand": 1,
-   "reportOptionalSubscript": 2,
-   "reportPossiblyUnboundVariable": 4
-  },
   "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py": {
    "reportArgumentType": 5,
    "reportAttributeAccessIssue": 8

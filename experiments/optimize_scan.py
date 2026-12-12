@@ -315,6 +315,7 @@ try:
             noise_dir = run_dir / "raw" / "noise_raw"
             noise_dir.mkdir(parents=True, exist_ok=True)
 
+            noise_metadata = {}
             for ni in range(NOISE_N_AVG):
                 dg_temp.set_output(False, channel=2)
                 ncfg = DAQConfig(device=MAPPING["lockin_demod0"]["device_id"],
@@ -339,6 +340,8 @@ try:
                                               nperseg=nperseg, scaling="density")
                 if psd_sum is None: freq_arr = f_arr; psd_sum = p.copy()
                 else: psd_sum += p
+            if psd_sum is None or freq_arr is None:
+                raise RuntimeError("NOISE_N_AVG 必须为正整数，未得到噪声 PSD")
             psd_avg = psd_sum / NOISE_N_AVG
             freq_res = float(freq_arr[1] - freq_arr[0])
             np.savez(run_dir / "raw" / "noise_data.npz",
