@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 1559,
+ "total": 1441,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2,
@@ -92,14 +92,6 @@
   "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
    "reportPossiblyUnboundVariable": 1
   },
-  "lab_workflows/experiment_modules/bb_duty_scan_burst/run_format.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 3,
-   "reportCallIssue": 1,
-   "reportIndexIssue": 2,
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 1
-  },
   "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
    "reportAttributeAccessIssue": 2,
    "reportPossiblyUnboundVariable": 2
@@ -143,11 +135,9 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py": {
-   "reportArgumentType": 39,
-   "reportCallIssue": 1,
-   "reportIndexIssue": 3,
-   "reportOperatorIssue": 2,
-   "reportOptionalSubscript": 1
+   "reportArgumentType": 38,
+   "reportIndexIssue": 2,
+   "reportOperatorIssue": 2
   },
   "lab_workflows/experiment_modules/coil_constant_calibration/definition.py": {
    "reportArgumentType": 1
@@ -174,14 +164,11 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/detection_chain_frequency_response/analysis.py": {
-   "reportArgumentType": 3,
-   "reportAttributeAccessIssue": 5,
-   "reportOptionalMemberAccess": 2
+   "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/detection_chain_frequency_response/workflow.py": {
    "reportArgumentType": 1,
    "reportOperatorIssue": 1,
-   "reportOptionalMemberAccess": 1,
    "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/mx_main_field_calibration/acquisition.py": {
@@ -194,14 +181,8 @@
   "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.py": {
    "reportArgumentType": 2
   },
-  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/acquisition.py": {
-   "reportOptionalMemberAccess": 1
-  },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py": {
    "reportAssignmentType": 1
-  },
-  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_inputs.py": {
-   "reportOptionalOperand": 2
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_point_fit.py": {
    "reportUndefinedVariable": 1
@@ -214,8 +195,7 @@
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py": {
    "reportArgumentType": 9,
-   "reportCallIssue": 2,
-   "reportOptionalMemberAccess": 2
+   "reportCallIssue": 2
   },
   "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py": {
    "reportArgumentType": 5,
@@ -276,9 +256,7 @@
    "reportAttributeAccessIssue": 3,
    "reportCallIssue": 3,
    "reportIndexIssue": 2,
-   "reportOperatorIssue": 1,
-   "reportOptionalMemberAccess": 4,
-   "reportOptionalSubscript": 2
+   "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/acquisition_steps.py": {
    "reportArgumentType": 1
@@ -329,8 +307,7 @@
    "reportAttributeAccessIssue": 3,
    "reportCallIssue": 4,
    "reportIndexIssue": 5,
-   "reportOperatorIssue": 1,
-   "reportOptionalMemberAccess": 1
+   "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition.py": {
    "reportPossiblyUnboundVariable": 1
@@ -390,16 +367,11 @@
    "reportAttributeAccessIssue": 2,
    "reportCallIssue": 3,
    "reportIndexIssue": 6,
-   "reportOperatorIssue": 1,
-   "reportOptionalMemberAccess": 1
+   "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy/analysis.py": {
-   "reportArgumentType": 16,
-   "reportAttributeAccessIssue": 16,
-   "reportCallIssue": 3,
-   "reportIndexIssue": 3,
-   "reportOptionalMemberAccess": 4,
-   "reportOptionalSubscript": 3
+   "reportArgumentType": 4,
+   "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy/calibration.py": {
    "reportArgumentType": 2
@@ -430,18 +402,13 @@
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_core.py": {
    "reportAttributeAccessIssue": 2,
-   "reportIndexIssue": 8,
-   "reportOptionalOperand": 1
+   "reportIndexIssue": 8
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/analysis_steps.py": {
    "reportArgumentType": 1,
    "reportAttributeAccessIssue": 2,
    "reportIndexIssue": 1,
    "reportOperatorIssue": 1
-  },
-  "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/calibration_source.py": {
-   "reportAttributeAccessIssue": 4,
-   "reportOptionalMemberAccess": 1
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy_known_noise/excitation.py": {
    "reportArgumentType": 1,
@@ -524,14 +491,11 @@
   "lab_workflows/experiment_modules/projection_noise/workflow.py": {
    "reportArgumentType": 14,
    "reportCallIssue": 3,
-   "reportIndexIssue": 1,
-   "reportOptionalMemberAccess": 2
+   "reportIndexIssue": 1
   },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/analysis_steps.py": {
    "reportArgumentType": 1,
-   "reportCallIssue": 1,
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 3
+   "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {
    "reportArgumentType": 1
@@ -542,9 +506,7 @@
   },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/noise_diagnostics.py": {
    "reportGeneralTypeIssues": 1,
-   "reportOperatorIssue": 4,
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 2
+   "reportOperatorIssue": 4
   },
   "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
    "reportArgumentType": 4,
@@ -588,11 +550,6 @@
   "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/acquisition.py": {
    "reportAttributeAccessIssue": 3
   },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity_main_field_scan/analysis_steps.py": {
-   "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 10,
-   "reportOptionalMemberAccess": 5
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/definition.py": {
    "reportArgumentType": 1
   },
@@ -630,26 +587,19 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
-   "reportArgumentType": 3,
-   "reportCallIssue": 1,
-   "reportGeneralTypeIssues": 2,
-   "reportOptionalSubscript": 8
+   "reportArgumentType": 2,
+   "reportGeneralTypeIssues": 2
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/comparison.py": {
    "reportArgumentType": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/control_analysis.py": {
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalOperand": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/models.py": {
    "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/noise_analysis.py": {
    "reportArgumentType": 4,
-   "reportOperatorIssue": 1,
-   "reportOptionalSubscript": 1
+   "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/phase.py": {
    "reportArgumentType": 1

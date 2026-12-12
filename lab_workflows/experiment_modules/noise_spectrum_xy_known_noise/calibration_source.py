@@ -1,4 +1,5 @@
 """只读静磁场原始格式 3 曲线；检测增益使用本轮 K_Z。"""
+from typing import Any
 import hashlib
 from pathlib import Path
 import math
@@ -31,7 +32,7 @@ def source_fingerprint(root, run_id):
     return {name: file_fingerprint(path / name) for name in ("experiment_config.yaml", "raw/dispersion_scan.npz")}
 
 
-def load_source(root, run_id, k_z_hz_per_v, target_config=None):
+def load_source(root, run_id, k_z_hz_per_v, target_config=None) -> dict[str, Any]:
     path = source_directory(root, run_id)
     config = yaml.safe_load((path / "experiment_config.yaml").read_text(encoding="utf-8")) or {}
     if config.get("experiment_id", "static-sensitivity") != "static-sensitivity" or config.get("experiment_type") != SOURCE_TYPE:

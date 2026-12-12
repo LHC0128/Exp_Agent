@@ -1,4 +1,5 @@
 """采集、离线分析和只读历史接口共用的数据身份与旧配置迁移。"""
+from typing import Any
 from pathlib import Path
 import yaml
 from .models import BBDutyScanBurstParams
@@ -144,7 +145,7 @@ def analysis_block_reason(config):
 
 
 def initial_metadata(p):
-    result = dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
+    result: dict[str, Any] = dict(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE, data_type=DATA_TYPE,
         execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION, completion_status="running",
         data_files=[], temperature_C=p.tec_temperature, initial_temperature_c=None,
         temperature_gating={"scope": "each_shot", "off_voltage_v": 0, "on_voltage_v": 5})

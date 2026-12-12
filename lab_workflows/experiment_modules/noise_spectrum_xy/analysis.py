@@ -1,6 +1,8 @@
 """XY 噪声谱离线分析；不连接硬件，质量失败仍保存诊断。"""
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import hashlib
 import shutil
@@ -252,7 +254,7 @@ class AnalysisWorkflow:
             self.options.update(previous.get("options", {}))
         self.states = previous.get("steps") or initial_states(ANALYSIS)
         self.revision = previous.get("revision", 0)
-        self.summary = previous.get("summary") or {}
+        self.summary: dict[str, Any] = previous.get("summary") or {}
         raw = [{"name": path.name, "signature": self._file_signature(path)}
             for path in sorted((self.run_dir / "raw").glob("*")) if path.is_file()]
         # 适配器会写分析状态；它不是采集输入，不能让刚完成的阶段立即失效。

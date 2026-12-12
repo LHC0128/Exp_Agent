@@ -91,6 +91,8 @@ def sensitivity_and_plots(directory, config, nperseg, *, identity=run_format, sa
     inputs = list(control_inputs(directory, config, identity=identity))
     for index, (version, child, child_config) in enumerate(inputs, 1):
         check_cancelled()
+        if version is None:  # control_inputs 只对单控制 DirectAW 给 None，该情形不走多控制分析
+            raise ValueError("单控制运行不能按多控制版本分析")
         analyses[version] = shared.sensitivity_and_plots(child, child_config, nperseg, identity=identity)
         analyses[version]["control_metrics"] = child_config.get("control_metrics", {})
         analyses[version]["rf_phase_calibration"] = child_config.get("rf_phase_calibration", {})

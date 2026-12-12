@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 import csv
 import hashlib
 import json
@@ -142,7 +144,7 @@ def binned_floor(frequency, asd, *, low_hz=FLOOR_LOW_HZ, high_hz=FLOOR_HIGH_HZ,
 def analyze_point(point_dir) -> dict:
     """在点目录内重跑 rf-phase-sensitivity 分析并给出底噪与 K₀；帧与输入错误记为资格原因。"""
     root = Path(point_dir).resolve()
-    record = dict(point_dir="", directory=str(root),
+    record: dict[str, Any] = dict(point_dir="", directory=str(root),
                   current_ma=None, k0_v_per_rad=None, k0_se_v_per_rad=None,
                   floor_urad_per_sqrt_hz=None, floor_se_urad_per_sqrt_hz=None,
                   floor_bins=None, result_status=None, quality_passed=False, accepted=False, reasons=[])

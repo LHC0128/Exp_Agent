@@ -38,7 +38,7 @@ def noise_psd(directory, config, nperseg_config, noise_files):
         spectra.append(psd)
         rates.append(rate)
     matrix = np.asarray(spectra)
-    if matrix.ndim != 2 or not len(matrix) or not np.isfinite(matrix).all() or np.any(matrix < 0):
+    if frequency is None or matrix.ndim != 2 or not len(matrix) or not np.isfinite(matrix).all() or np.any(matrix < 0):
         raise ValueError("逐记录 PSD 无效或缺少噪声记录")
     band = (frequency >= low) & (frequency <= high)
     covered = frequency[-1] >= high and min(rates) / 2 >= high and band.sum() >= 2

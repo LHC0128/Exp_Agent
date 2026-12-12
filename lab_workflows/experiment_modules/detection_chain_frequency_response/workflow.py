@@ -194,7 +194,7 @@ class Workflow:
                     self.outputs.update({"AOM 载波": "OFF", "AOM AM": "OFF", "温控": "ON"})
                 else:
                     self.outputs.update({key: "未知" for key in self.outputs})
-            if self.devices and self.clock_failed:
+            if self.devices and self.clock_failed and self.connection is not None:  # 连接对象与设备同时建立
                 self.connection.cleanup_connection_failure()
         except Exception as exc:
             errors.append(str(exc))

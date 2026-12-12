@@ -288,8 +288,11 @@ class Workflow:
                 self.main_field_state = snapshot_main_field_state(self.devices["gs200"])
                 self.state["device_snapshot"] = preparation._initial_state_snapshot(self.devices, self.channels)
                 self.state["device_snapshot"]["main_field_before_configuration"] = asdict(self.main_field_state)
-            save_corrected_control_source_snapshot(require_run_directory(self.directory).raw, self.corrected, self.applied)
-            if hashlib.sha256((require_run_directory(self.directory).raw / "source_corrected_control_waveform.npz").read_bytes()).hexdigest() != self.corrected.waveform_sha256:
+            corrected = self.corrected
+            if corrected is None:
+                raise RuntimeError("闭环控制源尚未加载，请先执行 A01")
+            save_corrected_control_source_snapshot(require_run_directory(self.directory).raw, corrected, self.applied)
+            if hashlib.sha256((require_run_directory(self.directory).raw / "source_corrected_control_waveform.npz").read_bytes()).hexdigest() != corrected.waveform_sha256:
                 raise ValueError("复制的闭环冻结文件与 A01 来源 SHA 不一致，拒绝配置输出")
         elif item == "A03":
             rate, temperature, clocks, snapshot = _configure_common_outputs(

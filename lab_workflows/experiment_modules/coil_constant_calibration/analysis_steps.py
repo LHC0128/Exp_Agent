@@ -63,7 +63,7 @@ def fingerprint(run_dir):
     return {path.relative_to(root).as_posix(): signature(path) for path in paths}
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """JSON 与会话使用 null，科学计算与 NPZ 继续保留 NaN。"""
     if isinstance(value, dict):
         return {str(key): plain(item) for key, item in value.items()}

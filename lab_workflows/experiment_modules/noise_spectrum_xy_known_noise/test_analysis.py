@@ -278,5 +278,19 @@ class KnownAnalysisTests(unittest.TestCase):
             dispersion.resolve_dispersion(run, baseline)
 
 
+class DivergingMapWithoutPositiveValuesTest(unittest.TestCase):
+    def test_all_zero_difference_map_is_saved(self):
+        from . import analysis_core
+        from ...plotting import set_plot_style
+        set_plot_style("paper")
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            frequency, voltage = np.linspace(1000.0, 5000.0, 8), np.linspace(0.1, 0.8, 4)
+            analysis_core.plot_two_dimensional(results, np.zeros((4, 8)), frequency, voltage,
+                                               {"k": 0.0, "b": 2000.0}, "diff_map.png", "Difference",
+                                               "PSD difference", diverging=True)
+            self.assertTrue(list(results.glob("diff_map*")))
+
+
 if __name__ == "__main__":
     unittest.main()

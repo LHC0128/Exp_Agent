@@ -175,7 +175,7 @@ def plot_two_dimensional(results, matrix, frequency, voltage, ridge, name, title
         # 线性阈值取本底量级（低分位），带宽内的对数结构才不被压平；
         # 色条上下限取正值的极高分位，避免单个尖峰吃掉全部动态范围。
         linthresh = float(np.percentile(positive, 50)) if positive.size else 1.0
-        limit = float(np.percentile(positive, 99.5)) if positive.size else None
+        limit = float(np.percentile(positive, 99.5)) if positive.size else 1.0
         mesh = ax.pcolormesh(frequency/1000, voltage, data, shading="auto",
                              cmap="RdBu_r", rasterized=True,
                              norm=matplotlib.colors.SymLogNorm(

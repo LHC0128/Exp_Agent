@@ -200,9 +200,12 @@ class Workflow:
         elif item == "A02":
             if not self.devices:
                 self.devices, self.channels = preparation.connect(self.mapping, self.device_session)
-            preparation.snapshot_source(self.directory, self.corrected, self.applied)
-            self.state["control_source"] = {"mode": "corrected_run", "run": self.corrected.run_name, "waveform_sha256": self.corrected.waveform_sha256,
-                "amplitude_vpp": self.corrected.amplitude_vpp, "offset_v": self.corrected.offset_v}
+            corrected = self.corrected
+            if corrected is None:
+                raise RuntimeError("闭环控制源尚未加载，请先执行 A01")
+            preparation.snapshot_source(self.directory, corrected, self.applied)
+            self.state["control_source"] = {"mode": "corrected_run", "run": corrected.run_name, "waveform_sha256": corrected.waveform_sha256,
+                "amplitude_vpp": corrected.amplitude_vpp, "offset_v": corrected.offset_v}
             self.state["comparison"] = self.plan.to_metadata() if self.plan else {"enabled": False}
         elif item == "A03":
             self.state.update(preparation.configure(self.params, self.devices, self.channels, self.mapping, self.corrected, self.applied))
@@ -212,7 +215,10 @@ class Workflow:
             self.outputs.update(X="配置值", Z="最优控制ON", **{"Y RF": "OFF", "温控": "ON", "Pump": "ON", "共同触发": "ON"})
         elif item == "A04":
             if self.constant_active:
-                preparation.restore_optimal(self.executed_source[0], self.devices, self.channels, *self.executed_source[1:])
+                source = self.executed_source
+                if source is None:
+                    raise RuntimeError("最优控制尚未配置，请先执行 A03")
+                preparation.restore_optimal(source[0], self.devices, self.channels, *source[1:])
                 self.constant_active = False
             self.progress = ScanProgress(total=sum(scan_point_counts(self.params)))
             _scan_optimal_control(self.params, self.directory, self.devices, self.channels,

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pathlib import Path
 import json
 import math
@@ -105,7 +107,7 @@ def fit_bandwidth(directory, config):
             "rf_amplitude_vpp": amplitude, "response_component": "R", **selection, "fit_freq_Hz": fit_freq, "fit_r_V": lorentzian_response(fit_freq, *result.parameters)}
 
 
-def _plain(value):
+def _plain(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: _plain(item) for key, item in value.items()}
     if isinstance(value, (list, tuple, np.ndarray)):
@@ -310,7 +312,7 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
         axis.grid(True, alpha=0.3, which="both")
         axis.legend(fontsize=8)
 
-    def bandwidth_plot(axis):
+    def bandwidth_plot(axis, bandwidth: dict[str, Any]):
         axis.plot(frequency_bw, response_bw, "o", ms=3, label="RF demodulator R (bandwidth sweep)")
         axis.plot(bandwidth["fit_freq_Hz"], bandwidth["fit_r_V"], "k--", label=f"Sqrt-Lorentzian fit (R²={bandwidth['r_squared']:.3f})")
         axis.axvline(bandwidth["center_Hz"], color="gray", linestyle=":", alpha=0.5)
@@ -349,7 +351,7 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
                 response_bw = np.asarray(data["demod3_r_V"], dtype=float)
             check_cancelled()
             figure, axis = new_figure(layout="constrained")
-            bandwidth_plot(axis)
+            bandwidth_plot(axis, bandwidth)
             save_figure_chart(figure, output / "bandwidth_fit.png", title="R bandwidth sqrt-Lorentzian fit")
     report_runtime_progress("analysis", "离线分析完成", 100)
     return analysis

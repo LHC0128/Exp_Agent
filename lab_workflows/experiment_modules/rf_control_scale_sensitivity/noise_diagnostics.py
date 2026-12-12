@@ -134,12 +134,12 @@ def diagnose(run_dir, output_dir=None, *, reference_scale=1.0, whole_group_ratio
             n_records=len(scores), n_rejected=int((~keep).sum()), n_accepted=int(keep.sum()),
             rejected_records=[name for name, ok in zip(files, keep) if not ok],
             slope_V_per_nT=slope, fit_error=fit_error,
-            kept_median_record_fT_per_sqrtHz=float(np.median(calibrated[keep])) if factor else None,
-            kept_q25_record_fT_per_sqrtHz=float(np.percentile(calibrated[keep], 25)) if factor else None,
+            kept_median_record_fT_per_sqrtHz=float(np.median(calibrated[keep])) if calibrated is not None else None,
+            kept_q25_record_fT_per_sqrtHz=float(np.percentile(calibrated[keep], 25)) if calibrated is not None else None,
             before_sensitivity_fT_per_sqrtHz=float(np.median(np.sqrt(original[mask])) * factor) if factor else None,
             after_sensitivity_fT_per_sqrtHz=float(np.median(np.sqrt(cleaned[mask])) * factor) if factor else None,
             record_asd_V_per_sqrtHz=scores.tolist(),
-            record_sensitivity_fT_per_sqrtHz=calibrated.tolist() if factor else None,
+            record_sensitivity_fT_per_sqrtHz=calibrated.tolist() if calibrated is not None else None,
             accepted_mask=keep.tolist(), record_filenames=files, actual_rates_Sa_s=rates,
             threshold_fT_per_sqrtHz=quality["threshold_asd_V_per_sqrtHz"] * factor if factor else None, **quality)
         groups.append(row)

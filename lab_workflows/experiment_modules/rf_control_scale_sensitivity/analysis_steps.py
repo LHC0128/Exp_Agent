@@ -310,7 +310,7 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
         group = [row for row in rows if row["control"] == name]
         reference = next((row for row in group if row["scale"] == 1), None)
         normalized = bool(reference and reference["valid"] and reference["slope_V_per_nT"] > 0)
-        if normalized:
+        if reference is not None and normalized:
             g0 = reference["slope_V_per_nT"]
             for row in group:
                 if row["valid"]:

@@ -104,6 +104,8 @@ def load_inputs(run_dir, params=None):
         if frequency is not None and (axis.shape != frequency.shape or not np.allclose(axis, frequency, rtol=1e-8, atol=1e-8)):
             raise AnalysisQualityError("各主场点的真实采样率或 Welch 频率轴不一致")
         frequency = axis
+    if frequency is None:
+        raise AnalysisQualityError("缺少主场点原始波形")
     if np.count_nonzero((frequency > 0) & (frequency <= params.control_frequency_stop_hz)) < 3:
         raise AnalysisQualityError("拟合频率点不足 3 个")
     return dict(completed_points=len(records), raw_format_version=config.get("raw_format_version"),

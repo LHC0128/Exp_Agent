@@ -299,7 +299,7 @@ class Workflow:
             errors.append(f"收尾状态保存失败: {save_error}")
         if errors and failure is None:
             raise RuntimeError("安全收尾失败：" + "；".join(errors))
-        if errors and hasattr(failure, "add_note"):
+        if errors and failure is not None and hasattr(failure, "add_note"):
             failure.add_note("安全收尾另失败：" + "；".join(errors))
 
 

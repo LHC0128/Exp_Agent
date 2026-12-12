@@ -209,8 +209,11 @@ class Workflow:
             self.auto_range = ScopeAutoRangeState(snapshot["actual_initial_scale_v_div"], snapshot["actual_initial_offset_v"])
             self.outputs["SDS"] = f"FSRate / {'AC' if p.scope_ac_coupling else 'DC'}"
         elif item == "A08":
-            self.state["data_files"] = acquisition._acquire_scan(p, self.directory, d, c, self.scope_config, self.auto_range)
-            self.state.update(final_scope_scale_v_div=self.auto_range.scale_v_div, final_scope_offset_v=self.auto_range.offset_v)
+            auto_range = self.auto_range
+            if auto_range is None:
+                raise RuntimeError("示波器自动量程尚未初始化，请先执行 A07")
+            self.state["data_files"] = acquisition._acquire_scan(p, self.directory, d, c, self.scope_config, auto_range)
+            self.state.update(final_scope_scale_v_div=auto_range.scale_v_div, final_scope_offset_v=auto_range.offset_v)
             self.outputs.update(GS200="最近扫描电流", **{"温控": "ON", "SDS": "STOP"})
         elif item == "A09":
             errors = self._shutdown(disconnect_tec=False)
