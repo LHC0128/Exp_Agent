@@ -19,7 +19,9 @@ class RFSensitivityKnownNoiseParams(RFSensitivityDirectAWParams):
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
     system_settle_s: float = parameter(default=0.5, external_name="SYSTEM_SETTLE_S", label="系统稳定时间", unit="s", group="basic", minimum=0, description="配置和温控门控共同稳定的采集前等待；组内每次换点或换态后重新等待。")
     arb_waveform_file: str = parameter(default="", external_name="ARB_WAVEFORM_FILE", label="当前控制文件", visible=False)
-    control_waveform_files: list[str] = parameter(default_factory=list, external_name="CONTROL_WAVEFORM_FILES", label="控制波形版本（可多选）", group="basic")
+    # 参数框架按注解解析取值：本实验要求显式控制清单（validate() 逐项遍历），不接受基类
+    # 表示旧式单文件的 None；与基类 list[str] | None 注解不同是有意的。
+    control_waveform_files: list[str] = parameter(default_factory=list, external_name="CONTROL_WAVEFORM_FILES", label="控制波形版本（可多选）", group="basic")  # pyright: ignore[reportIncompatibleVariableOverride]
     z_burst_phase_init: float = parameter(default=181.5, external_name="Z_BURST_PHASE_INIT", label="RF 正弦分量相位", unit="°", group="basic", description="开启扫描时为初始相位；关闭扫描时全部控制版本共用此手动相位。相位仅作用于 RF 分量，不改变噪声相位，整体 Z 任意波 Burst 相位固定为 0°。")
     noise_band_starts_hz: list[float] = parameter(default_factory=lambda: [8000.0], external_name="NOISE_BAND_STARTS_HZ", label="噪声频带起点", unit="Hz", group="basic")
     noise_band_stops_hz: list[float] = parameter(default_factory=lambda: [10000.0], external_name="NOISE_BAND_STOPS_HZ", label="噪声频带终点", unit="Hz", group="basic")

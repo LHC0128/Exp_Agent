@@ -8,13 +8,13 @@ import numpy as np
 
 from ...common import validate_safety_limit
 from ...control_sources import resolve_control_results_root
-from .models import RFSensitivityDirectAWParams
+from .models import RFSensitivityDirectAWSingleParams
 
 # DG 任意波幅度的仪器下限；自动满量程低于该值时拒绝上传，避免静默失真。
 AW_AMPLITUDE_FLOOR_VPP = 0.001
 
 
-def load_envelope(params: RFSensitivityDirectAWParams, max_points: int) -> dict:
+def load_envelope(params: RFSensitivityDirectAWSingleParams, max_points: int) -> dict:
     if not params.arb_waveform_file:
         raise ValueError("请选择 oc_sens 中的最优控制波形版本")
     base = resolve_control_results_root("oc_sens").resolve()
@@ -73,7 +73,7 @@ def load_envelope(params: RFSensitivityDirectAWParams, max_points: int) -> dict:
     }
 
 
-def synthesize_xy(params: RFSensitivityDirectAWParams, envelope: dict, phase_deg: float) -> dict:
+def synthesize_xy(params: RFSensitivityDirectAWSingleParams, envelope: dict, phase_deg: float) -> dict:
     """按包络峰值自动选择 AW 满量程，offset 恒为 0。
 
     vpp = 2 × max|envelope_V|（与校相相位无关，X/Y 共用同一满量程）。

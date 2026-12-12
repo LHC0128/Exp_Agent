@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 313,
+ "total": 310,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -267,9 +267,6 @@
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/excitation.py": {
    "reportArgumentType": 2
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/models.py": {
-   "reportIncompatibleVariableOverride": 1
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
    "reportArgumentType": 1
   },
@@ -289,9 +286,6 @@
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/comparison.py": {
    "reportArgumentType": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/models.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/noise_analysis.py": {
    "reportArgumentType": 1
