@@ -57,7 +57,7 @@ def fingerprint(run_dir) -> dict[str, Any]:
     return {p.relative_to(root).as_posix(): signature(p) for p in paths}
 
 
-def _read_csv(path: Path) -> dict[str, np.ndarray]:
+def _read_csv(path: Path) -> dict[str, Any]:
     rows = []
     with path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
@@ -74,6 +74,14 @@ def _read_csv(path: Path) -> dict[str, np.ndarray]:
                 sign=np.asarray([row.get("sign", "") for row in rows]),
                 theta_pi=optional("theta_pi"), q_a_s=optional("q_a_s"),
                 i_base_a=optional("i_base_a"), peak_a=optional("peak_a"))
+
+
+def _zero_current_a(data: dict[str, Any], path: Path) -> np.ndarray:
+    """零点日志的线圈电流列；采集端总写此列，缺失说明文件已损坏。"""
+    current = data["current_a"]
+    if current is None:
+        raise ValueError(f"raw/{path.name} 缺少 current_a 列")
+    return current
 
 
 def _stats(values, elapsed, dt_s) -> dict[str, Any]:
@@ -137,10 +145,13 @@ def zero_report(run_dir, params):
             continue
         check_cancelled()
         data = _read_csv(path)
-        if not data or data["current_a"].size < 2:
+        if not data:
+            continue
+        current = _zero_current_a(data, path)
+        if current.size < 2:
             continue
         elapsed = np.asarray(data["elapsed_s"], float)
-        values = np.asarray(data["current_a"], float) * 1e3 * b_nt_per_ma
+        values = np.asarray(current, float) * 1e3 * b_nt_per_ma
         keep = elapsed >= params.settle_exclude_s
         excluded = int(np.count_nonzero(~keep))
         elapsed, values = elapsed[keep], values[keep]
@@ -283,7 +294,10 @@ def _plot_zero(run_dir, segments, b_nt_per_ma):
             if not path.is_file():
                 continue
             data = _read_csv(path)
-            axis.plot(data["elapsed_s"], data["current_a"] * 1e3 * b_nt_per_ma, ".", ms=2, color=color, label=mode)
+            if not data:
+                continue
+            axis.plot(data["elapsed_s"], _zero_current_a(data, path) * 1e3 * b_nt_per_ma, ".", ms=2,
+                      color=color, label=mode)
         format_axis(axis, xlabel="Elapsed (s)", ylabel="Field equivalent (nT)")
         if axis.get_legend_handles_labels()[0]:
             axis.legend(loc="best", fontsize=7)

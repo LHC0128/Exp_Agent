@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 119,
+ "total": 118,
  "counts": {
   "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
    "reportArgumentType": 3,
@@ -84,9 +84,6 @@
   },
   "lab_workflows/experiment_modules/z_chain_common/sine_control.py": {
    "reportArgumentType": 3
-  },
-  "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
-   "reportReturnType": 1
   }
  }
 }

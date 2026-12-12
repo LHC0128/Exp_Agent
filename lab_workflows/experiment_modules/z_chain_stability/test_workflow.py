@@ -332,6 +332,30 @@ class AnalysisTest(unittest.TestCase):
             # 缺数据占位图没有可交互数据，不写 .chart.json；历史页回退显示占位 PNG。
             self.assert_static_only(name)
 
+    def test_zero_log_without_current_column_is_rejected(self):
+        with (self.run_dir / "raw" / "zero_dg0.csv").open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["timestamp", "elapsed_s", "mean_v", "std_v"])
+            for index in range(5):
+                writer.writerow(["2026-01-01T00:00:00", index, 0.001 * index, 0.0001])
+        _, params = analysis_steps.load_config(self.run_dir)
+        with self.assertRaisesRegex(ValueError, "raw/zero_dg0.csv 缺少 current_a 列"):
+            analysis_steps.zero_report(self.run_dir, params)
+
+    def test_header_only_zero_log_is_skipped(self):
+        header = ["timestamp", "elapsed_s", "mean_v", "std_v", "current_a"]
+        with (self.run_dir / "raw" / "zero_dg0.csv").open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(header)
+            for index in range(5):
+                writer.writerow(["2026-01-01T00:00:00", index, 0.001 * index, 0.0001, 0.0001 * index])
+        with (self.run_dir / "raw" / "zero_baseline.csv").open("w", newline="", encoding="utf-8") as handle:
+            csv.writer(handle).writerow(header)
+        _, params = analysis_steps.load_config(self.run_dir)
+        zero = analysis_steps.zero_report(self.run_dir, params)
+        self.assertEqual(list(zero["segments"]), ["dg0"])
+        self.assert_chart("zero_timeseries.png")
+
     def test_pulse_report_recomputes_from_frames(self):
         _, params = analysis_steps.load_config(self.run_dir)
         wave = processing.pulse_waveform(params.pulse_period_us, params.pulse_width_us, params.pulse_edge_us,
