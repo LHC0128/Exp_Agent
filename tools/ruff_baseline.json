@@ -80,14 +80,7 @@
   "GUI/backend/xy_direct_aw_dc_calibration.py": {
    "F401": 1
   },
-  "experiments/optimize_scan.py": {
-   "E722": 1,
-   "S110": 1
-  },
-  "experiments/optimize_scan_round2.py": {
-   "E722": 1,
-   "S110": 1
-  },
+
 
   "lab_workflows/analysis/two_stage_analysis.py": {
    "BLE001": 1

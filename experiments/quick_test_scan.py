@@ -16,6 +16,8 @@ from lockin_amplifier import (
 from sensitivity_analysis import fit_dispersive, compute_sensitivity, write_run_record
 from lockin_amplifier import result_rate, acquisition_metadata, save_acquisition_metadata
 from lab_workflows.experiment_runtime import check_cancelled
+from lab_workflows.steps import (DGChannelShutdown, STANDARD_PRESERVED_OUTPUTS, TemperatureSwitchRestore,
+                                 run_safety_shutdown)
 
 # ========== config ==========
 MAPPING = load_mapping()
@@ -252,16 +254,15 @@ try:
               f"R^2={fr.r_squared:.3f} [{r['status']}]")
 
 finally:
-    # 逐设备收尾：只处理已建立的连接，一台失败不跳过另一台；失败打印后继续
-    if dg_temp is not None:
-        try:
-            dg_temp.set_output(True, channel=2)
-        except Exception as exc:  # noqa: BLE001 - 收尾尽力恢复，打印后继续关闭其余输出
-            print(f"Cleanup: 温控开关恢复失败: {exc}")
-    if dg_sweep is not None:
-        try:
-            dg_sweep.set_output(False, channel=1)
-            dg_sweep.set_sync_state(False, channel=1)
-        except Exception as exc:  # noqa: BLE001 - 收尾尽力恢复，打印后继续
-            print(f"Cleanup: Z 扫描输出关闭失败: {exc}")
+    # 只收尾已建立的连接；各项独立尝试，未完成项汇总后上抛
+    report = run_safety_shutdown(
+        dg_channels=() if dg_sweep is None else (
+            DGChannelShutdown(dg_sweep, 1, "Z_magnetic_field", "Z 扫描", disable_sync=True),),
+        temperature_switch=TemperatureSwitchRestore(dg_temp, 2),
+        preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, "X_magnetic_field", "Y_magnetic_field"),
+    )
+    if not report.completed:
+        for error in report.errors:
+            print(f"  安全收尾未完成：{error}")
+        raise RuntimeError("安全收尾未完成：" + "；".join(report.errors))
     print("Cleanup done")

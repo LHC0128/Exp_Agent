@@ -16,6 +16,9 @@ from lockin_amplifier import (
 from sensitivity_analysis import fit_dispersive, compute_sensitivity, write_run_record
 from lockin_amplifier import result_rate, acquisition_metadata, save_acquisition_metadata
 from lab_workflows.experiment_runtime import check_cancelled
+from typing import Any
+from lab_workflows.steps import (DGChannelShutdown, STANDARD_PRESERVED_OUTPUTS, TemperatureSwitchRestore,
+                                 run_safety_shutdown)
 
 MAPPING = load_mapping()
 
@@ -94,127 +97,135 @@ OPTIMIZE_SEQUENCE = [
 total_iters = sum(len(s["values"]) for s in OPTIMIZE_SEQUENCE)
 print(f"优化扫描: {len(OPTIMIZE_SEQUENCE)} 个维度, 共 {total_iters} 次迭代")
 
-# ===== Connect devices =====
-print("\n连接设备...")
-gs = GS200Instrument(MAPPING["main_magnetic_field"]["resource"]); gs.connect()
-gs.set_source_function("CURRent"); gs.set_current_limit(10 / 1000)
-print(f"  GS200: {gs.idn()}")
-
-dg_sweep = create_signal_generator(MAPPING["Z_magnetic_field"]["resource"], channel=1)
-dg_sweep.connect(); dg_sweep.set_ref_clock_source("EXTernal")
-
-dg_laser = create_signal_generator(MAPPING["Pump_laser_power"]["resource"], channel=1)
-dg_laser.connect()
-
-dg_comp = create_signal_generator(MAPPING["X_magnetic_field"]["resource"], channel=1)
-dg_comp.connect(); dg_comp.set_ref_clock_source("EXTernal")
-
-dg_mod = create_signal_generator(MAPPING["Pump_modulation"]["resource"], channel=1)
-dg_mod.connect()
-
-dg_temp = create_signal_generator(MAPPING["Temp_Switch"]["resource"], channel=2)
-dg_temp.connect()
-
-hfi = create_lockin(MAPPING["lockin_demod0"], acquisition_requests=ACQUISITION_REQUESTS)
-hfi.connect(); hfi.set_extclk(True)
-print(f"  HF2: {hfi.idn}")
-
-# ===== Setup baseline =====
-print("\n设置基准参数...")
-dg_laser.setup_dc(BASELINE["Pump_laser_power"], channel=1)
-dg_laser.setup_dc(BASELINE["Probe_laser_power"], channel=2)
-dg_comp.setup_dc(BASELINE["X_magnetic_field"], channel=1)
-dg_comp.set_output(abs(BASELINE["X_magnetic_field"]) > 0, channel=1)
-dg_comp.setup_dc(BASELINE["Y_magnetic_field"], channel=2)
-dg_comp.set_output(abs(BASELINE["Y_magnetic_field"]) > 0, channel=2)
-gs.set_current(BASELINE["main_magnetic_field"] / 1000); gs.set_output(True)
-dg_temp.setup_dc(5.0, channel=2)
-dg_sweep.setup_square(freq=10, amplitude=10, offset=0, dcycle=50, channel=2)
-dg_sweep.set_output(True, channel=2)
-
-# Pump modulation
-current_duty = BASELINE["PUMP_MOD_DUTY"]
-dg_mod.setup_sine(freq=100e6, amplitude=PUMP_MOD_AMPLITUDE, offset=0, phase=0, channel=1)
-pw = (current_duty / 100) / PUMP_MOD_FREQ
-dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
-                   offset=RF_GATE_OFFSET, width=pw, channel=2)
-
-# ===== Phase calibration =====
-print("初始相位校准...")
-dg_temp.set_output(False, channel=2)
-dg_sweep.setup_dc(0, channel=1); dg_sweep.set_output(False, channel=1)
-sig_cfg = SignalInputConfig(input_index=0, range=2.0, ac_coupling=True, diff=False, impedance=50)
-demod.configure_signal_input(hfi, sig_cfg)
-osc_cfg = OscillatorConfig(osc_index=0, frequency=PUMP_MOD_FREQ, source="manual")
-demod.configure_oscillator(hfi, osc_cfg)
-demod_cfg = DemodulatorConfig(demod_index=0, enable=True, rate=1000, input_channel=0,
-                               osc_select=0, harmonic=1, time_constant=0.001, order=4, phase=0)
-actual_rate = demod.configure_demodulator(hfi, demod_cfg)
-phase = demod.auto_calibrate_phase(hfi, demod_idx=0, tolerance_deg=1, max_attempts=5, settle_time=0.2)
-dg_temp.set_output(True, channel=2)
-print(f"  Phase={phase:.2f}deg, rate={actual_rate:.0f} Sa/s")
-
-# ===== Helper functions =====
-def recalibrate():
-    """重校准 HF2 相位."""
-    global phase, actual_rate
-    dg_temp.set_output(False, channel=2)
-    dg_sweep.setup_dc(0, channel=1); dg_sweep.set_output(False, channel=1)
-    phase = demod.auto_calibrate_phase(hfi, demod_idx=0, tolerance_deg=1, max_attempts=5, settle_time=0.2)
-    dg_temp.set_output(True, channel=2); time.sleep(0.5)
-    return phase
-
-def restore_baseline():
-    """恢复所有参数到基准值."""
-    global current_duty
-    current_duty = BASELINE["PUMP_MOD_DUTY"]
-    dg_laser.setup_dc(BASELINE["Pump_laser_power"], channel=1)
-    dg_laser.setup_dc(BASELINE["Probe_laser_power"], channel=2)
-    gs.set_current(BASELINE["main_magnetic_field"] / 1000)
-    pw_new = (current_duty / 100) / PUMP_MOD_FREQ
-    dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
-                       offset=RF_GATE_OFFSET, width=pw_new, channel=2)
-    dg_comp.setup_dc(BASELINE["X_magnetic_field"], channel=1)
-    dg_comp.set_output(abs(BASELINE["X_magnetic_field"]) > 0, channel=1)
-    dg_comp.setup_dc(BASELINE["Y_magnetic_field"], channel=2)
-    dg_comp.set_output(abs(BASELINE["Y_magnetic_field"]) > 0, channel=2)
-    time.sleep(1.0)
-
-def apply_param(name, val):
-    """应用单个参数."""
-    global current_duty
-    validate_safety_limit(name, val)
-    if name == "Pump_laser_power":
-        dg_laser.setup_dc(val, channel=1)
-    elif name == "Probe_laser_power":
-        dg_laser.setup_dc(val, channel=2)
-    elif name == "main_magnetic_field":
-        gs.set_current(val / 1000)
-    elif name == "PUMP_MOD_DUTY":
-        current_duty = int(val)
-        pw_new = (current_duty / 100) / PUMP_MOD_FREQ
-        dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
-                           offset=RF_GATE_OFFSET, width=pw_new, channel=2)
-    elif name == "X_magnetic_field":
-        dg_comp.setup_dc(val, channel=1)
-        dg_comp.set_output(abs(val) > 0, channel=1)
-    elif name == "Y_magnetic_field":
-        dg_comp.setup_dc(val, channel=2)
-        dg_comp.set_output(abs(val) > 0, channel=2)
-
-def get_all_params(override=None):
-    p = dict(BASELINE)
-    p["PUMP_MOD_AMPLITUDE"] = PUMP_MOD_AMPLITUDE
-    p["PUMP_MOD_DUTY"] = current_duty
-    if override: p.update(override)
-    return p
-
-# ===== Scan loop =====
+# ===== 设备句柄先置空：连接或配置中途失败时，finally 只收尾已建立的连接 =====
+gs: Any = None
+dg_sweep: Any = None
+dg_laser: Any = None
+dg_comp: Any = None
+dg_mod: Any = None
+dg_temp: Any = None
+hfi: Any = None
 summary_path = Path("data") / EXPERIMENT_TYPE / "run_summary.csv"
 all_results = []
 t_start = datetime.now()
 
 try:
+    # ===== Connect devices =====
+    print("\n连接设备...")
+    gs = GS200Instrument(MAPPING["main_magnetic_field"]["resource"]); gs.connect()
+    gs.set_source_function("CURRent"); gs.set_current_limit(10 / 1000)
+    print(f"  GS200: {gs.idn()}")
+
+    dg_sweep = create_signal_generator(MAPPING["Z_magnetic_field"]["resource"], channel=1)
+    dg_sweep.connect(); dg_sweep.set_ref_clock_source("EXTernal")
+
+    dg_laser = create_signal_generator(MAPPING["Pump_laser_power"]["resource"], channel=1)
+    dg_laser.connect()
+
+    dg_comp = create_signal_generator(MAPPING["X_magnetic_field"]["resource"], channel=1)
+    dg_comp.connect(); dg_comp.set_ref_clock_source("EXTernal")
+
+    dg_mod = create_signal_generator(MAPPING["Pump_modulation"]["resource"], channel=1)
+    dg_mod.connect()
+
+    dg_temp = create_signal_generator(MAPPING["Temp_Switch"]["resource"], channel=2)
+    dg_temp.connect()
+
+    hfi = create_lockin(MAPPING["lockin_demod0"], acquisition_requests=ACQUISITION_REQUESTS)
+    hfi.connect(); hfi.set_extclk(True)
+    print(f"  HF2: {hfi.idn}")
+
+    # ===== Setup baseline =====
+    print("\n设置基准参数...")
+    dg_laser.setup_dc(BASELINE["Pump_laser_power"], channel=1)
+    dg_laser.setup_dc(BASELINE["Probe_laser_power"], channel=2)
+    dg_comp.setup_dc(BASELINE["X_magnetic_field"], channel=1)
+    dg_comp.set_output(abs(BASELINE["X_magnetic_field"]) > 0, channel=1)
+    dg_comp.setup_dc(BASELINE["Y_magnetic_field"], channel=2)
+    dg_comp.set_output(abs(BASELINE["Y_magnetic_field"]) > 0, channel=2)
+    gs.set_current(BASELINE["main_magnetic_field"] / 1000); gs.set_output(True)
+    dg_temp.setup_dc(5.0, channel=2)
+    dg_sweep.setup_square(freq=10, amplitude=10, offset=0, dcycle=50, channel=2)
+    dg_sweep.set_output(True, channel=2)
+
+    # Pump modulation
+    current_duty = BASELINE["PUMP_MOD_DUTY"]
+    dg_mod.setup_sine(freq=100e6, amplitude=PUMP_MOD_AMPLITUDE, offset=0, phase=0, channel=1)
+    pw = (current_duty / 100) / PUMP_MOD_FREQ
+    dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
+                       offset=RF_GATE_OFFSET, width=pw, channel=2)
+
+    # ===== Phase calibration =====
+    print("初始相位校准...")
+    dg_temp.set_output(False, channel=2)
+    dg_sweep.setup_dc(0, channel=1); dg_sweep.set_output(False, channel=1)
+    sig_cfg = SignalInputConfig(input_index=0, range=2.0, ac_coupling=True, diff=False, impedance=50)
+    demod.configure_signal_input(hfi, sig_cfg)
+    osc_cfg = OscillatorConfig(osc_index=0, frequency=PUMP_MOD_FREQ, source="manual")
+    demod.configure_oscillator(hfi, osc_cfg)
+    demod_cfg = DemodulatorConfig(demod_index=0, enable=True, rate=1000, input_channel=0,
+                                   osc_select=0, harmonic=1, time_constant=0.001, order=4, phase=0)
+    actual_rate = demod.configure_demodulator(hfi, demod_cfg)
+    phase = demod.auto_calibrate_phase(hfi, demod_idx=0, tolerance_deg=1, max_attempts=5, settle_time=0.2)
+    dg_temp.set_output(True, channel=2)
+    print(f"  Phase={phase:.2f}deg, rate={actual_rate:.0f} Sa/s")
+
+    # ===== Helper functions =====
+    def recalibrate():
+        """重校准 HF2 相位."""
+        global phase, actual_rate
+        dg_temp.set_output(False, channel=2)
+        dg_sweep.setup_dc(0, channel=1); dg_sweep.set_output(False, channel=1)
+        phase = demod.auto_calibrate_phase(hfi, demod_idx=0, tolerance_deg=1, max_attempts=5, settle_time=0.2)
+        dg_temp.set_output(True, channel=2); time.sleep(0.5)
+        return phase
+
+    def restore_baseline():
+        """恢复所有参数到基准值."""
+        global current_duty
+        current_duty = BASELINE["PUMP_MOD_DUTY"]
+        dg_laser.setup_dc(BASELINE["Pump_laser_power"], channel=1)
+        dg_laser.setup_dc(BASELINE["Probe_laser_power"], channel=2)
+        gs.set_current(BASELINE["main_magnetic_field"] / 1000)
+        pw_new = (current_duty / 100) / PUMP_MOD_FREQ
+        dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
+                           offset=RF_GATE_OFFSET, width=pw_new, channel=2)
+        dg_comp.setup_dc(BASELINE["X_magnetic_field"], channel=1)
+        dg_comp.set_output(abs(BASELINE["X_magnetic_field"]) > 0, channel=1)
+        dg_comp.setup_dc(BASELINE["Y_magnetic_field"], channel=2)
+        dg_comp.set_output(abs(BASELINE["Y_magnetic_field"]) > 0, channel=2)
+        time.sleep(1.0)
+
+    def apply_param(name, val):
+        """应用单个参数."""
+        global current_duty
+        validate_safety_limit(name, val)
+        if name == "Pump_laser_power":
+            dg_laser.setup_dc(val, channel=1)
+        elif name == "Probe_laser_power":
+            dg_laser.setup_dc(val, channel=2)
+        elif name == "main_magnetic_field":
+            gs.set_current(val / 1000)
+        elif name == "PUMP_MOD_DUTY":
+            current_duty = int(val)
+            pw_new = (current_duty / 100) / PUMP_MOD_FREQ
+            dg_mod.setup_pulse(freq=PUMP_MOD_FREQ, amplitude=RF_GATE_AMPLITUDE,
+                               offset=RF_GATE_OFFSET, width=pw_new, channel=2)
+        elif name == "X_magnetic_field":
+            dg_comp.setup_dc(val, channel=1)
+            dg_comp.set_output(abs(val) > 0, channel=1)
+        elif name == "Y_magnetic_field":
+            dg_comp.setup_dc(val, channel=2)
+            dg_comp.set_output(abs(val) > 0, channel=2)
+
+    def get_all_params(override=None):
+        p = dict(BASELINE)
+        p["PUMP_MOD_AMPLITUDE"] = PUMP_MOD_AMPLITUDE
+        p["PUMP_MOD_DUTY"] = current_duty
+        if override: p.update(override)
+        return p
+
+    # ===== Scan loop =====
     iter_counter = 0
     for seq_idx, seq_cfg in enumerate(OPTIMIZE_SEQUENCE):
         pname = seq_cfg["parameter"]
@@ -381,30 +392,37 @@ try:
                       f"Sens={best['sens'].sens_flat:.0f} fT/sqrtHz")
 
 finally:
-    t_end = datetime.now()
-    print("\n" + "=" * 60)
-    print("OPTIMIZATION COMPLETE")
-    print(f"Duration: {(t_end - t_start).total_seconds() / 60:.1f} min")
-    print("=" * 60)
-
-    valid_res = [r for r in all_results if r["status"] == "OK"]
-    rejected = [r for r in all_results if r["status"] != "OK"]
-    print(f"Valid: {len(valid_res)}/{len(all_results)}, Rejected: {len(rejected)}")
-
-    valid_res.sort(key=lambda r: r["sens"].sens_flat)
-
-    print("\n=== All Results (sorted) ===")
-    print(f"{'Rank':<5} {'Param':<24} {'Value':<10} {'Sens(fT/sqrtHz)':<16} {'HWHM(nT)':<10} {'Slope(V/fT)':<14} {'R^2':<7}")
-    print("-" * 90)
-    for rank, r in enumerate(valid_res):
-        fr = r["fit"]; sr = r["sens"]
-        print(f"{rank+1:<5} {r['param']:<24} {str(r['value']):<10} "
-              f"{sr.sens_flat:<16.0f} {fr.gamma_nT:<10.1f} "
-              f"{fr.slope_V_per_fT:<14.2e} {fr.r_squared:<7.3f}")
-
+    report = run_safety_shutdown(
+        dg_channels=() if dg_sweep is None else (
+            DGChannelShutdown(dg_sweep, 1, "Z_magnetic_field", "Z 扫描", disable_sync=True),),
+        temperature_switch=TemperatureSwitchRestore(dg_temp, 2),
+        preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, "X_magnetic_field", "Y_magnetic_field"),
+    )
     try:
-        dg_temp.set_output(True, channel=2)
-        dg_sweep.set_output(False, channel=1)
-        dg_sweep.set_sync_state(False, channel=1)
-    except: pass
-    print("\nCleanup done")
+        t_end = datetime.now()
+        print("\n" + "=" * 60)
+        print("OPTIMIZATION COMPLETE")
+        print(f"Duration: {(t_end - t_start).total_seconds() / 60:.1f} min")
+        print("=" * 60)
+
+        valid_res = [r for r in all_results if r["status"] == "OK"]
+        rejected = [r for r in all_results if r["status"] != "OK"]
+        print(f"Valid: {len(valid_res)}/{len(all_results)}, Rejected: {len(rejected)}")
+
+        valid_res.sort(key=lambda r: r["sens"].sens_flat)
+
+        print("\n=== All Results (sorted) ===")
+        print(f"{'Rank':<5} {'Param':<24} {'Value':<10} {'Sens(fT/sqrtHz)':<16} {'HWHM(nT)':<10} {'Slope(V/fT)':<14} {'R^2':<7}")
+        print("-" * 90)
+        for rank, r in enumerate(valid_res):
+            fr = r["fit"]; sr = r["sens"]
+            print(f"{rank+1:<5} {r['param']:<24} {str(r['value']):<10} "
+                  f"{sr.sens_flat:<16.0f} {fr.gamma_nT:<10.1f} "
+                  f"{fr.slope_V_per_fT:<14.2e} {fr.r_squared:<7.3f}")
+
+    finally:
+        if not report.completed:
+            for error in report.errors:
+                print(f"  安全收尾未完成：{error}")
+            raise RuntimeError("安全收尾未完成：" + "；".join(report.errors))
+        print("\nCleanup done")

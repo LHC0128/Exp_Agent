@@ -71,6 +71,79 @@ def test_legacy_debug_scripts_reject_scope_before_connection(script):
     connect.assert_not_called()
 
 
+class _LegacyScanDevice:
+    """记录调用顺序的假仪器：任意方法都记入日志，fail 判定为真时抛错。"""
+
+    def __init__(self, name, log, fail, attrs):
+        self._name, self._log, self._fail = name, log, fail
+        self.__dict__.update(attrs)
+
+    def __getattr__(self, method):
+        if method.startswith("_"):
+            raise AttributeError(method)
+
+        def call(*args, **kwargs):
+            self._log.append((self._name, method, args, kwargs))
+            if self._fail(self._name, method, args, kwargs):
+                raise RuntimeError(f"{self._name}.{method} 失败")
+        return call
+
+
+_LEGACY_SCAN_KEYS = ("main_magnetic_field", "Z_magnetic_field", "Pump_laser_power", "X_magnetic_field",
+                     "Pump_modulation", "Temp_Switch")
+
+
+def _run_legacy_scan(script, fail):
+    """整份执行旧调试扫描脚本，设备全部换成假仪器；返回调用日志与脚本抛出的异常。"""
+    path = Path(__file__).resolve().parents[1] / "experiments" / script
+    log, devices = [], {}
+
+    def device(name, **attrs):
+        return devices.setdefault(name, _LegacyScanDevice(name, log, fail, attrs))
+
+    mapping = {key: {"resource": key} for key in _LEGACY_SCAN_KEYS}
+    mapping["lockin_demod0"] = {"model": "HF2", "device_id": "dev0"}
+    with patch("lab_workflows.common.load_mapping", return_value=mapping), \
+         patch("lab_workflows.devices.create_signal_generator", lambda resource, channel=1: device(resource)), \
+         patch("lab_workflows.devices.create_lockin", lambda config, **_: device("lockin", idn="FAKE-HF2")), \
+         patch("gs200.GS200Instrument", lambda resource: device(resource)), \
+         pytest.raises(RuntimeError) as caught:
+        exec(compile(path.read_text(encoding="utf-8-sig"), str(path), "exec"), {"__file__": str(path)})
+    return log, caught.value
+
+
+def _setup_sine_fails(name, method, args, kwargs):
+    return (name, method) == ("Pump_modulation", "setup_sine")
+
+
+@pytest.mark.parametrize("script", ["quick_test_scan.py", "optimize_scan.py", "optimize_scan_round2.py"])
+def test_legacy_debug_scripts_shut_down_after_setup_failure(script):
+    log, error = _run_legacy_scan(script, _setup_sine_fails)
+    assert str(error) == "Pump_modulation.setup_sine 失败"
+    failed = next(index for index, call in enumerate(log) if call[:2] == ("Pump_modulation", "setup_sine"))
+    after = [(name, method, args, kwargs) for name, method, args, kwargs in log[failed + 1:]]
+    for call in (("Z_magnetic_field", "set_sync_state", (False,), {"channel": 1}),
+                 ("Z_magnetic_field", "setup_dc", (0.0,), {"channel": 1}),
+                 ("Z_magnetic_field", "set_output", (False,), {"channel": 1}),
+                 ("Temp_Switch", "setup_dc", (5.0,), {"channel": 2}),
+                 ("Temp_Switch", "set_output", (True,), {"channel": 2})):
+        assert call in after, call
+    # 主磁场、激光、X/Y 偏置、泵浦调制与锁相保持原样，Z 的时序通道 2 也不动。
+    assert {name for name, *_ in after} == {"Z_magnetic_field", "Temp_Switch"}
+    assert all(kwargs.get("channel") == 1 for name, _, _, kwargs in after if name == "Z_magnetic_field")
+
+
+@pytest.mark.parametrize("script", ["quick_test_scan.py", "optimize_scan.py", "optimize_scan_round2.py"])
+def test_legacy_debug_scripts_report_incomplete_shutdown(script):
+    def fail(name, method, args, kwargs):
+        return _setup_sine_fails(name, method, args, kwargs) or (
+            (name, method, args, kwargs) == ("Z_magnetic_field", "set_output", (False,), {"channel": 1}))
+
+    _, error = _run_legacy_scan(script, fail)
+    assert str(error).startswith("安全收尾未完成：关闭 Z 扫描 输出失败")
+    assert str(error.__context__) == "Pump_modulation.setup_sine 失败"
+
+
 @pytest.mark.parametrize("header", [False, True])
 def test_daq_chunk_finished_flag_is_valid_and_loss_is_rejected(header):
     instr = fake_instrument()
