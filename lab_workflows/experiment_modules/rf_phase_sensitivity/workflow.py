@@ -34,7 +34,7 @@ class Workflow(StagedWorkflow):
         self.main_field_state = None
         self.carrier = None
         self._round_marker = None
-        self._completed_rounds: dict[str, str] = {}
+        self._completed_rounds: dict[str, str | None] = {}
         self._new_files: list[str] = []
 
     def preflight(self, params):

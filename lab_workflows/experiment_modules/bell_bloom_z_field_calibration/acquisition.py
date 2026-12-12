@@ -15,7 +15,7 @@ class RPointQualityError(RuntimeError):
     """重采仍超标，保留所有尝试并阻断扫描后继。"""
 
 
-def acquire_point(params, devices, channels, directory, metadata, actual_rate, device_id, *, switch=None, wait=None,
+def acquire_point(params, devices, channels, directory, metadata, actual_rate: float, device_id, *, switch=None, wait=None,
                   recovery=None, reader=None):
     switch, wait, recovery, reader = switch or set_temperature_switch, wait or sleep, recovery or recovery_wait, reader or acquire_r
     for attempt in range(params.r_point_max_attempts):
