@@ -315,9 +315,9 @@ def _ratio_stats(arr, label):
 def _to_jsonable(o):
     if isinstance(o, np.ndarray):
         return o.tolist()
-    if isinstance(o, (np.float32, np.float64)):
+    if isinstance(o, np.floating):
         return float(o)
-    if isinstance(o, (np.int32, np.int64)):
+    if isinstance(o, np.integer):
         return int(o)
     if isinstance(o, (np.bool_,)):
         return bool(o)

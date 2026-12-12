@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 255,
+ "total": 251,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -231,7 +231,6 @@
    "reportAttributeAccessIssue": 2
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
-   "reportArgumentType": 2,
    "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
@@ -295,9 +294,6 @@
   },
   "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_algorithms.py": {
-   "reportArgumentType": 2
   },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1
