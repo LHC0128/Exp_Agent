@@ -189,6 +189,40 @@ class PointReadTest(unittest.TestCase):
                 acquisition._acquire_point(ctx, None, 10000.0)
 
 
+class WriteRetryTest(unittest.TestCase):
+    def setUp(self):
+        self.sleeps = []
+        patcher = patch.object(acquisition.preparation, "sleep", self.sleeps.append)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_transient_failure_retries_then_returns(self):
+        calls = []
+        def action():
+            calls.append(1)
+            if len(calls) < 3:
+                raise OSError("VISA 写超时")
+            return "ok"
+        self.assertEqual(acquisition._write_retry(action), "ok")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(self.sleeps, [0.2, 0.2])
+
+    def test_exhausted_retries_raise_last_original_error(self):
+        errors = [OSError("第 1 次"), OSError("第 2 次"), OSError("第 3 次")]
+        def action():
+            raise errors.pop(0)
+        with self.assertRaises(OSError) as caught:
+            acquisition._write_retry(action)
+        self.assertEqual(str(caught.exception), "第 3 次")
+        self.assertEqual(self.sleeps, [0.2, 0.2])
+
+    def test_non_positive_attempts_rejected_without_calling_action(self):
+        calls = []
+        with self.assertRaisesRegex(ValueError, "attempts 必须为正整数"):
+            acquisition._write_retry(lambda: calls.append(1), attempts=0)
+        self.assertEqual(calls, [])
+
+
 class AnalysisTest(unittest.TestCase):
     def _make_run(self, tmp, null=(-12.0, 5.0), bias=(0.0, 0.0), noise=0.0):
         root = Path(tmp)

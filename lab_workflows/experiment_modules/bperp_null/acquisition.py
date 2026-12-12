@@ -155,6 +155,8 @@ def _write_retry(action, attempts=3, delay_s=0.2):
             last = exc
             if attempt + 1 < attempts:
                 preparation.sleep(delay_s)
+    if last is None:
+        raise ValueError("attempts 必须为正整数")
     raise last
 
 
