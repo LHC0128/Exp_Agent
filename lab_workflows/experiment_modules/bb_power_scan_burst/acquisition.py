@@ -148,7 +148,9 @@ def acquire_scan(ctx):
         for idx, voltage in enumerate(p.pump_power):
             check_cancelled()
             current_scale = next(c for c in ctx.scope_config.channels if c.number == p.sds_pd_channel).scale
-            for retry in range(3):
+            # 每点最多三次探测；固定次数的重试写成计数循环，循环体至少执行一次。
+            retry = 0
+            while True:
                 shot = acquire_single_shot(ctx, voltage, current_scale, raw/f"probe_p{idx:02d}_{retry}.npz")
                 new_scale, changed = auto_scale_signal(shot["signal"], current_scale, p)
                 if not changed or retry >= 2:
@@ -156,6 +158,7 @@ def acquire_scan(ctx):
                     next(c for c in ctx.scope_config.channels if c.number == p.sds_pd_channel).scale = current_scale
                     break
                 current_scale = new_scale
+                retry += 1
             shots = [shot]
             save_npz(raw/f"shot_p{idx:02d}_r0.npz", **(shot | {"rep_index": 0}))
             for rep in range(1, p.acq_repeats):

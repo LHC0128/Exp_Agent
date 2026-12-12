@@ -122,13 +122,15 @@ def acquire_scan(ctx):
         for index, duty in enumerate(p.duty_cycle_list):
             check_cancelled()
             # 每点最多三次探测；记录实际采集档位，不把下一档写成 scale_used。
-            for attempt in range(3):
+            attempt = 0
+            while True:
                 probe = capture(ctx, duty, f"raw/probe_d{index:02d}_a{attempt}.npz")
                 scale = probe["scale_used"]
                 next_scale = auto_scale_signal(probe["signal"], scale, p)
                 if next_scale == scale or attempt == 2:
                     break
                 scope.set_channel_scale(p.sds_pd_channel, next_scale)
+                attempt += 1
             # 最后一次探测就是 r0；后续重复帧不再改变垂直档位。
             np.savez(ctx.directory.raw / f"shot_d{index:02d}_r0.npz", **(probe | {"rep_index": 0}), accepted=True, temperature_restored=True)
             ctx.state["data_files"].append(f"raw/shot_d{index:02d}_r0.npz")

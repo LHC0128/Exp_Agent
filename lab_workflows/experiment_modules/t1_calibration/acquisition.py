@@ -109,11 +109,14 @@ def measure_single(ctx, voltage, point_index):
     accepted, scale = [], p.scope_volt_scale
     for rep in range(p.acq_repeats):
         check_cancelled()
-        for retry in range(3):
+        # 每帧最多三次采集；固定次数的重试写成计数循环，循环体至少执行一次。
+        retry = 0
+        while True:
             shot = acquire_frame(ctx, voltage, scale, ctx.directory.raw/f"frame_p{point_index:02d}_r{rep:02d}_a{retry}.npz")
             new_scale, changed = auto_scale_signal(shot["signal_v"], scale, p)
             if changed and retry < 2:
                 scale = new_scale
+                retry += 1
                 continue
             break
         if accepted and (shot["time_s"].shape != accepted[0]["time_s"].shape

@@ -502,3 +502,18 @@ def fake_main():
 
 if __name__ == "__main__":
     fake_main()
+
+
+def test_autoscale_probes_at_most_three_times_and_r0_is_last_probe(tmp_path, monkeypatch, rig):
+    """档位始终要求变化时每点探测三次（a0–a2）后停止，最后一次探测即 r0。"""
+    ctx = prepare(tmp_path, rig)
+    monkeypatch.setattr(acquisition, "auto_scale_signal", lambda signal, scale, p: scale * 2)
+    ctx.execute(["A07"])
+    for i in range(len(rig.params.duty_cycle_list)):
+        probes = sorted(path.name for path in ctx.directory.raw.glob(f"probe_d{i:02d}_a*.npz"))
+        assert probes == [f"probe_d{i:02d}_a{k}.npz" for k in range(3)]
+        with np.load(ctx.directory.raw / probes[-1]) as last, \
+                np.load(ctx.directory.raw / f"shot_d{i:02d}_r0.npz") as r0:
+            np.testing.assert_array_equal(last["signal"], r0["signal"])
+            assert float(last["scale_used"]) == float(r0["scale_used"])
+    ctx.finish()

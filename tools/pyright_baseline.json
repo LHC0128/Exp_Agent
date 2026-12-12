@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 310,
+ "total": 301,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -40,8 +40,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
-   "reportArgumentType": 3,
-   "reportPossiblyUnboundVariable": 2
+   "reportArgumentType": 3
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_steps.py": {
    "reportArgumentType": 1,
@@ -50,9 +49,6 @@
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/fitting.py": {
    "reportPossiblyUnboundVariable": 1
-  },
-  "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
-   "reportPossiblyUnboundVariable": 2
   },
   "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/acquisition.py": {
    "reportArgumentType": 2,
@@ -315,14 +311,8 @@
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/t1_calibration/acquisition.py": {
-   "reportPossiblyUnboundVariable": 3
-  },
   "lab_workflows/experiment_modules/t1_calibration/analysis_steps.py": {
    "reportArgumentType": 3
-  },
-  "lab_workflows/experiment_modules/t2_calibration/acquisition.py": {
-   "reportPossiblyUnboundVariable": 2
   },
   "lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/analysis_steps.py": {
    "reportAttributeAccessIssue": 1

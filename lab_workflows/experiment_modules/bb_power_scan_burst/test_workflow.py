@@ -414,3 +414,14 @@ if __name__ == "__main__":
             os.environ["LAB_TYPED_PARAMETERS"]=json.dumps(params.to_external())
             workflow.main()
         else: serve(workflow.Workflow(params,project_root=root,session_id=session_id),sys.stdin)
+
+
+def test_autoscale_probes_at_most_three_times_per_point(rig, monkeypatch):
+    """档位始终要求变化时每点探测三次（0–2）后停止，并以最后一次档位继续采集。"""
+    ctx = prepared(rig)
+    monkeypatch.setattr(acquisition, "auto_scale_signal", lambda waveform, scale, p: (scale * 2, True))
+    ctx.execute(["A07"])
+    for idx in range(len(rig.params.pump_power)):
+        probes = sorted(path.name for path in ctx.directory.raw.glob(f"probe_p{idx:02d}_*.npz"))
+        assert probes == [f"probe_p{idx:02d}_{k}.npz" for k in range(3)]
+    ctx.finish()

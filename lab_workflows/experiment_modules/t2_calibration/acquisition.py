@@ -39,7 +39,8 @@ def _acquire_fid(params: T2CalibrationParams, probe_power: float, devices: dict[
     current_scale = auto_range.scale
     for repeat in range(params.acq_repeats):
         cancel()
-        result = None
+        # 本次重复已接受的帧 (time, voltage)；触发超时或需要换档重采时为 None。
+        frame: tuple[np.ndarray, np.ndarray] | None = None
         for retry in range(3):
             cancel()
             with DeferredAcquisitionWrites() as pending:
@@ -53,6 +54,7 @@ def _acquire_fid(params: T2CalibrationParams, probe_power: float, devices: dict[
                     result = acquirer.acquire_channel(params.scope_pd_channel, scope_config.timebase_scale, scope_config.horizontal_divisions, trim_points=0)
                     frame_time = np.asarray(result.time, dtype=float).copy()
                     frame_voltage = np.asarray(result.voltage, dtype=float).copy()
+                    frame = (frame_time, frame_voltage)
                     if recovery_dir is not None:
                         pending.add(np.savez, recovery_dir / f'''frame_r{repeat:03d}_a{retry}.npz''', time_s=frame_time, waveform_v=frame_voltage, probe_power_v=probe_power, scale_v_div=current_scale, repeat_index=repeat, attempt_index=retry)
             abs_max = float(np.max(np.abs(frame_voltage)))
@@ -71,13 +73,14 @@ def _acquire_fid(params: T2CalibrationParams, probe_power: float, devices: dict[
             if need_retry and retry < 2:
                 scope.trigger_run()
                 wait(0.02)
-                result = None
+                frame = None
                 continue
             break
-        if result is None:
+        if frame is None:
             scope.trigger_run()
             wait(0.02)
             continue
+        frame_time, frame_voltage = frame
         waveforms.append(frame_voltage)
         scales.append(float(current_scale))
         if time_axis is None:
