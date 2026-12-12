@@ -38,7 +38,7 @@ def upload_z(ctx, amplitude, phase_base=None):
     name = f"z_sum_{stage}_{index:05d}.npz"
     pending = getattr(ctx, "pending_writes", None)
     if pending is None:
-        np.savez(ctx.directory.raw / name, **wave)
+        np.savez(ctx.directory.raw / name, allow_pickle=True, **wave)
     else:
         pending.add(np.savez, ctx.directory.raw / name, **wave)
     ctx.state["z_waveform_records"][stage] = index + 1

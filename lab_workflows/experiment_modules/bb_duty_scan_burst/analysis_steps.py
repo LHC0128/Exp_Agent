@@ -178,7 +178,7 @@ def fit(run_dir, params, files):
         result["file"] = name
         results.append(result)
     payload = {f"p{i}_{key}": (np.nan if value is None else value) for i, result in enumerate(results) for key, value in result.items()}
-    np.savez(output_path(run_dir, "results/fits.npz"), count=len(results), **payload)
+    np.savez(output_path(run_dir, "results/fits.npz"), allow_pickle=True, count=len(results), **payload)
     stats = statistics(results)
     summary = write_fit_report(run_dir, results, stats)
     if stats["quality_errors"]:

@@ -456,7 +456,7 @@ class AnalysisWorkflow:
         # 保留历史 full_range_* 输出键；三种实验现在统一以共享全轴分析为主结果。
         full_range_fit = fit
         good = fit["fit_mask"]
-        np.savez(results/"popt_fit.npz",**{k: val for k,val in fit.items() if k not in ("model_matrix","S_beta","N_S1")},
+        np.savez(results/"popt_fit.npz", allow_pickle=True,**{k: val for k,val in fit.items() if k not in ("model_matrix","S_beta","N_S1")},
                  **{f"full_range_{k}": val for k, val in full_range_fit.items()
                     if k not in ("model_matrix", "S_beta", "N_S1")},
                  freq_axis=f,param_names=["gamma","Amp","D","dw"])

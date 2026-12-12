@@ -6,7 +6,7 @@ import json
 import matplotlib
 import numpy as np
 from scipy import optimize as scipy_optimize
-from scipy import signal as scipy_signal
+from scipy.signal.windows import hann
 import yaml
 from lab_workflows.experiment_runtime import runtime_run_dir
 from lab_workflows.plotting import COLOR_GRAY, COLOR_OPTIMAL, COLOR_ORANGE, COLOR_PURPLE, COLOR_TRAD, PAPER_WIDE, format_axis, new_figure, save_figure_chart, set_plot_style, style_legend
@@ -48,7 +48,7 @@ def nearest_bin_fft_amp(y, fs, drive_freq):
     if len(y) < 4 or fs <= 0:
         return np.nan
     y0 = y - np.mean(y)
-    window = scipy_signal.windows.hann(len(y0), sym=False)
+    window = hann(len(y0), sym=False)
     coherent_gain = float(np.mean(window))
     spectrum = np.fft.rfft(y0 * window)
     freqs = np.fft.rfftfreq(len(y0), d=1.0 / fs)

@@ -159,7 +159,7 @@ def acquire_scan(ctx):
             ctx.extra += f''', y_n={ctx.y_n}'''
             ctx.tag = ' (BASELINE)' if ctx.is_baseline else ''
             print(f'''  [{ctx.fi + 1}/{len(ctx.freq_list)}] f={ctx.z_rf_freq:.2f} Hz{ctx.tag}{ctx.extra}''')
-    np.savez(ctx.raw_dir / 'frequency_index.npz', **{'records': np.array(ctx.freq_index_records, dtype=object)})
+    np.savez(ctx.raw_dir / 'frequency_index.npz', allow_pickle=True, **{'records': np.array(ctx.freq_index_records, dtype=object)})
     print(f'''\n频点索引已保存: {ctx.raw_dir / 'frequency_index.npz'}''')
     with open(ctx.raw_dir / 'frequency_index.json', 'w', encoding='utf-8') as ctx.f:
         json.dump(ctx.freq_index_records, ctx.f, indent=2, ensure_ascii=False)

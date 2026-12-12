@@ -101,7 +101,7 @@ def _save_average(ctx, index, duty, shots):
     actual = dict(ctx.state["scope_actual"], points_actual=len(reference),
         sample_rate_actual_Hz=shots[0]["sample_rate_actual_Hz"],
         capture_duration_actual_s=len(reference) / shots[0]["sample_rate_actual_Hz"])
-    np.savez(ctx.directory.root / relative, time_s=reference, signal=np.mean([s["signal"] for s in shots], axis=0),
+    np.savez(ctx.directory.root / relative, allow_pickle=True, time_s=reference, signal=np.mean([s["signal"] for s in shots], axis=0),
         duty_cycle=duty, pump_power_voltage=p.fixed_pump_power_voltage, modulation_frequency_hz=p.modulation_frequency_hz,
         burst_cycles=p.burst_cycles, burst_duration_s=p.burst_duration_s, pre_baseline_time_s=p.pre_baseline_time_s,
         post_dark_time_s=p.post_dark_time_s, z_field_setpoint=p.z_field_setpoint, acq_repeats=len(shots),
@@ -132,7 +132,7 @@ def acquire_scan(ctx):
                 scope.set_channel_scale(p.sds_pd_channel, next_scale)
                 attempt += 1
             # 最后一次探测就是 r0；后续重复帧不再改变垂直档位。
-            np.savez(ctx.directory.raw / f"shot_d{index:02d}_r0.npz", **(probe | {"rep_index": 0}), accepted=True, temperature_restored=True)
+            np.savez(ctx.directory.raw / f"shot_d{index:02d}_r0.npz", allow_pickle=True, **(probe | {"rep_index": 0}), accepted=True, temperature_restored=True)
             ctx.state["data_files"].append(f"raw/shot_d{index:02d}_r0.npz")
             shots = [probe]
             for rep in range(1, p.acq_repeats):

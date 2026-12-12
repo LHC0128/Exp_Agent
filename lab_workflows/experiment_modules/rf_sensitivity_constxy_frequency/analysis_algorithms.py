@@ -2,6 +2,7 @@
 from typing import Any
 import numpy as np
 from scipy import signal as scipy_signal, optimize as scipy_optimize
+from scipy.signal.windows import hann
 
 def _windowed_fft_full(y: np.ndarray, fs: float):
     """整段 N 点 Hann FFT，返回单边振幅谱 (V).
@@ -11,7 +12,7 @@ def _windowed_fft_full(y: np.ndarray, fs: float):
     """
     n = len(y)
     y = y - np.mean(y)
-    window = scipy_signal.windows.hann(n, sym=False)
+    window = hann(n, sym=False)
     yw = y * window
     Y = np.fft.rfft(yw)
     freqs = np.fft.rfftfreq(n, d=1.0 / fs)

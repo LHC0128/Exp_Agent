@@ -160,7 +160,7 @@ def step_B04(ctx):
         background_on=n_on, background_off=n_off,
     )
     np.savez_compressed(
-        results / "popt_fit.npz", freq_axis=f,
+        results / "popt_fit.npz", allow_pickle=True, freq_axis=f,
         **{f"{key}_{state}": value for state, fit in (("on", fit_on), ("off", fit_off))
            for key, value in fit.items() if key != "model_matrix"},
     )

@@ -325,6 +325,7 @@ def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
     每帧叠画阶跃拟合（同色虚线），并在图上标注拟合得到的固定延迟与时间常数。
     """
     import matplotlib as mpl
+    from matplotlib import cm, colors, ticker
 
     from lab_workflows.plotting import COLOR_OPTIMAL, format_axis, new_figure, plot_style_context, save_figure_chart
 
@@ -336,7 +337,7 @@ def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
     with plot_style_context("paper"):
         figure, axis = new_figure(kind="wide")
         cmap = mpl.colormaps["viridis"]
-        norm = (mpl.colors.LogNorm(vmin=min(widths), vmax=max(widths))
+        norm = (colors.LogNorm(vmin=min(widths), vmax=max(widths))
                 if len(set(widths)) > 1 else None)
         for width, time_s, current in ordered:
             color = cmap(norm(width * 1e6)) if norm else COLOR_OPTIMAL
@@ -348,11 +349,11 @@ def plot_pulse(traces: Sequence[tuple[float, np.ndarray, np.ndarray]],
                     time_s >= fit.delay_s, 1.0 - np.exp(-ratio), 0.0)
                 axis.plot(time_s * 1e6, model * 1e3, lw=0.9, ls="--", color=color)
         if norm is not None:
-            bar = figure.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap=cmap), ax=axis, pad=0.015)
+            bar = figure.colorbar(cm.ScalarMappable(norm=norm, cmap=cmap), ax=axis, pad=0.015)
             bar.set_label("Pulse width (µs)")
             bar.set_ticks(_width_ticks(widths))
-            bar.ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda value, _: f"{value:g}"))
-            bar.ax.yaxis.set_minor_formatter(mpl.ticker.NullFormatter())
+            bar.ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda value, _: f"{value:g}"))
+            bar.ax.yaxis.set_minor_formatter(ticker.NullFormatter())
         delays = [fit.delay_s for fit in fits.values() if fit is not None]
         taus = [fit.tau_s for fit in fits.values() if fit is not None]
         if delays and taus:

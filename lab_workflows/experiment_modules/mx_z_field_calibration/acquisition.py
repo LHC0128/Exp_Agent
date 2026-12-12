@@ -56,7 +56,7 @@ def _save_point(
 ) -> dict[str, float]:
     summary = summarize_r(payload)
     np.savez(
-        path,
+        path, allow_pickle=True,
         time_s=payload["time_s"],
         r_v=payload["r"],
         actual_rate_sa_s=payload.get("actual_rate_Sa_s", np.float64(actual_rate)),

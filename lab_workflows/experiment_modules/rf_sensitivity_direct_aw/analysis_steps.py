@@ -161,7 +161,7 @@ def response_fit(directory, config, *, component="X"):
     if not math.isfinite(slope_ft) or slope_ft <= 1e-30:
         raise ValueError(f"{component} 响应斜率过小或无效，无法计算灵敏度")
     gamma = abs(float(fit["popt"][1])) if fit["success"] else float("nan")
-    np.savez(directory / "results/response_fit.npz", **fit, **response, z_v_to_nT=z_v_to_nt,
+    np.savez(directory / "results/response_fit.npz", allow_pickle=True, **fit, **response, z_v_to_nT=z_v_to_nt,
              slope_V_per_fT=slope_ft, gamma_nT=gamma, f_larmor_Hz=gamma * LARMOR_PER_NT,
              response_component=component, slope_estimated=not fit["success"])
     return _plain({key: value for key, value in fit.items() if not key.startswith("fit_")})

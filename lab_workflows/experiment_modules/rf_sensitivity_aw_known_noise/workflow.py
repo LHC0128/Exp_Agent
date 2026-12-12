@@ -149,7 +149,7 @@ class Workflow(DirectAWControlRun):
         affected = {stage.id for item in selected if item != "A01" for stage in invalidated_stages(self.stages, item)}
         self.controls = {}
         noise = generate_noise(self.params)
-        np.savez(self.directory.raw / "noise_waveform.npz", **noise)
+        np.savez(self.directory.raw / "noise_waveform.npz", allow_pickle=True, **noise)
         self.state["data_files"] = ["raw/noise_waveform.npz"]
         self.state["controls_sealed"] = False
         for relative in self.params.control_waveform_files:
