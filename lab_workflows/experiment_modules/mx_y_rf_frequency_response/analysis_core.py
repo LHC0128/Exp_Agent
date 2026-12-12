@@ -46,8 +46,8 @@ class BlochFitResult:
     """5 参数布洛赫线形拟合结果与派生量。"""
 
     success: bool
-    parameters: tuple[float, float, float, float, float]
-    uncertainties: tuple[float, float, float, float, float]
+    parameters: tuple[float, ...]
+    uncertainties: tuple[float, ...]
     r_squared: float
     rmse: float
     relative_gamma_uncertainty: float

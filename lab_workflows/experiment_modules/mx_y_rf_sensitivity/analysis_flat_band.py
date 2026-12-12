@@ -154,7 +154,8 @@ def _detect_flat_band_variant(
 
     flat_x = x[flat_bins]
     flat_z = z[flat_bins]
-    slope = float(theilslopes(flat_z, flat_x)[0])
+    fit: Any = theilslopes(flat_z, flat_x)  # scipy 未附类型存根，TheilslopesResult 动态生成
+    slope = float(fit.slope)
     drift = abs(
         float(
             np.expm1(

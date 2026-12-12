@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 154,
+ "total": 145,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -35,9 +35,6 @@
   },
   "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
    "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis.py": {
-   "reportAssignmentType": 1
   },
   "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py": {
    "reportArgumentType": 5,
@@ -81,9 +78,6 @@
    "reportArgumentType": 1,
    "reportIncompatibleMethodOverride": 1
   },
-  "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
-   "reportArgumentType": 5
-  },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
    "reportGeneralTypeIssues": 1
   },
@@ -91,14 +85,8 @@
    "reportArgumentType": 1,
    "reportAttributeAccessIssue": 1
   },
-  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_flat_band.py": {
-   "reportArgumentType": 1
-  },
   "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
    "reportAttributeAccessIssue": 1
-  },
-  "lab_workflows/experiment_modules/noise_spectrum_xy/calibration.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.stats import theilslopes
@@ -56,9 +57,9 @@ def fit_robust_linear_calibration(
         [np.median(y[finite & (x == value)]) for value in unique_x],
         dtype=float,
     )
-    slope, intercept, _, _ = theilslopes(representative_y, unique_x)
-    slope = float(slope)
-    intercept = float(intercept)
+    fit: Any = theilslopes(representative_y, unique_x)  # scipy 未附类型存根，TheilslopesResult 动态生成
+    slope = float(fit.slope)
+    intercept = float(fit.intercept)
 
     inlier = finite.copy()
     residual_sigma = float("nan")
