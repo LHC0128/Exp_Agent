@@ -210,6 +210,8 @@ class Workflow:
             excitation.xy_phase(self)
             self.outputs.update(X="校相 AW ON", Y="校相 AW ON")
         elif item == "A10":
+            if self.xy_phase_deg is None:
+                raise RuntimeError("DirectAW 尚未校相，请先执行 A09")
             rate, _ = excitation.configure_demod3(self, p.demod3_freq_start_hz)
             self.state.setdefault("actual_rates", {})["demod3_Sa_s"] = float(rate)
             hfi = d["lockin"]

@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 208,
+ "total": 201,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -34,8 +34,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/analysis_steps.py": {
-   "reportAttributeAccessIssue": 3,
-   "reportOptionalMemberAccess": 1
+   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/acquisition.py": {
    "reportArgumentType": 2
@@ -148,9 +147,6 @@
   "lab_workflows/experiment_modules/noise_spectrum_xy/calibration.py": {
    "reportArgumentType": 2
   },
-  "lab_workflows/experiment_modules/noise_spectrum_xy_demod3_r/workflow.py": {
-   "reportArgumentType": 1
-  },
   "lab_workflows/experiment_modules/photon_shot_noise/analysis_steps.py": {
    "reportArgumentType": 3,
    "reportAttributeAccessIssue": 1,
@@ -191,19 +187,11 @@
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/comparison.py": {
-   "reportArgumentType": 1,
-   "reportCallIssue": 1
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/noise_analysis.py": {
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
    "reportAttributeAccessIssue": 5
-  },
-  "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalOperand": 1
   },
   "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
    "reportArgumentType": 1
@@ -238,9 +226,6 @@
   },
   "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "src/lockin_amplifier/daq.py": {
-   "reportOperatorIssue": 1
   }
  }
 }

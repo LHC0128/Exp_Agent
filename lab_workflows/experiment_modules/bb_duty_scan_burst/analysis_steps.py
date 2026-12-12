@@ -48,6 +48,8 @@ def fingerprint(run_dir):
 
 def load_inputs(run_dir, params, *, compute=True):
     config, _ = load_config(run_dir)
+    if not isinstance(config, dict):
+        raise ValueError("运行配置必须为映射")
     raw = output_path(run_dir, "raw")
     index = output_path(run_dir, "raw/duty_scan_summary.npz")
     duties = None

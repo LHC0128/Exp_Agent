@@ -78,6 +78,8 @@ def compare_runs(runs: list[dict], output_dir: Path, *, identity=run_format) -> 
                     raise ValueError(reason)
                 from .control_analysis import control_inputs
                 for number, (version, child, _) in enumerate(control_inputs(directory, config), 1):
+                    if version is None:
+                        raise ValueError("多控制运行缺少控制版本名")
                     label = f"Control {number}" if re.search(r"[\u3400-\u9fff\uf900-\ufaff]", version) else version
                     loaded.append(_load_result({**item, "control": version, "run_dir": str(child),
                         "legend": f"{item['legend']} / {label}"}, identity=identity, check_analysis=False))

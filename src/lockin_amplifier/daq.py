@@ -334,6 +334,8 @@ def acquire_data(
                     raise RuntimeError(f"DAQ {signal_name} 返回空波形或非有限值")
                 stamps = np.asarray(burst.get("timestamp", [])) if isinstance(burst, dict) else np.array([])
                 if stamps.size:
+                    if origin is None:
+                        raise RuntimeError(f"DAQ {signal_name} 有时间戳但未得到时间起点")
                     stamps = np.broadcast_to(stamps, values.shape)
                     # 先做整数差，避免大时间戳转换 float 后损失精度或无符号回绕。
                     axis = np.array([int(tick) - origin for tick in stamps.ravel()], dtype=float).reshape(values.shape) / clockbase
