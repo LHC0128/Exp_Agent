@@ -106,7 +106,7 @@ class DirectAWAnalysis(StagedAnalysis):
     算法由 steps_module 注入，本类只管修订、指纹、分派、归档与状态写回。
     """
 
-    stages: ClassVar[tuple[Any, ...]]
+    stages: tuple[Any, ...]
     identity: ClassVar[Any] = None
     analysis_version: ClassVar[str] = ""
     steps_module: ClassVar[Any] = None

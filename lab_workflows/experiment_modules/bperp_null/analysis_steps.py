@@ -5,7 +5,7 @@
 全部量以电压（V）和斜率（mV/V）报告，不做线圈常数或磁场换算。
 """
 from __future__ import annotations
-from typing import Any
+from typing import Any, cast
 
 import csv
 import hashlib
@@ -151,7 +151,7 @@ def _jsonable(value):
     return value
 
 
-def scan_report(run_dir, params: BperpNullParams):
+def scan_report(run_dir, params: BperpNullParams) -> dict[str, Any]:
     """写 results/null_summary.json、next_run.yaml 与两张图；返回摘要字典。"""
     run_dir = Path(run_dir)
     rows = _read_rows(run_dir)
@@ -212,7 +212,8 @@ def scan_report(run_dir, params: BperpNullParams):
     _plot_component_maps(run_dir, x_mv, y_mv, c2, fit2, null2, c1, fit1, null1, bias_mv)
     _plot_complex_plane(run_dir, x_mv, y_mv, c2, fit2)
     _plot_residuals(run_dir, x_mv, y_mv, fit2, bias_mv=bias_mv)
-    return _jsonable(summary)
+    # summary 是字典，_jsonable 逐键转换后仍是字典。
+    return cast("dict[str, Any]", _jsonable(summary))
 
 
 def _zero_line_angle(fit):

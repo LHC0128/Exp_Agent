@@ -335,9 +335,10 @@ class StagedAnalysis:
     """离线分析。子类必填：stages、analysis_keys、steps（含 output_path/load_config/resolve_options/
     signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs。"""
 
-    stages: ClassVar[tuple[Stage, ...]]
+    # stages / steps 可由子类按实例改写（如多控制运行换清单、步骤绑定本实例），不声明为 ClassVar。
+    stages: tuple[Stage, ...]
     analysis_keys: ClassVar[tuple[str, ...]]
-    steps: ClassVar[Any]
+    steps: Any
     final_id: ClassVar[str]
     label: ClassVar[str] = "分析"
     first_id: ClassVar[str] = "B01"
@@ -364,7 +365,8 @@ class StagedAnalysis:
         self._refresh()
 
     # ---- 子类实现 ----
-    def run_step(self, item: str) -> dict[str, Any]:
+    def run_step(self, item: str) -> dict[str, Any] | None:
+        """执行一个分析节点，返回并入分析摘要的字典；无摘要时返回 None。"""
         raise NotImplementedError
 
     def prepare(self, selected: list[str]) -> None:

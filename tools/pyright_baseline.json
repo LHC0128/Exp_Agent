@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 352,
+ "total": 348,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -36,10 +36,6 @@
    "reportOptionalSubscript": 2,
    "reportPossiblyUnboundVariable": 4
   },
-  "lab_workflows/analysis/direct_aw_analysis.py": {
-   "reportAttributeAccessIssue": 2,
-   "reportIncompatibleMethodOverride": 1
-  },
   "lab_workflows/analysis/noise_spectrum_separation.py": {
    "reportArgumentType": 1
   },
@@ -69,9 +65,6 @@
   "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
    "reportGeneralTypeIssues": 1,
    "reportOptionalSubscript": 4
-  },
-  "lab_workflows/experiment_modules/bperp_null/analysis.py": {
-   "reportIncompatibleMethodOverride": 1
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
    "reportGeneralTypeIssues": 3
