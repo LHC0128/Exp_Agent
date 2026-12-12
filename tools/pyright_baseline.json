@@ -1,21 +1,15 @@
 {
  "pyright": "1.1.414",
- "total": 1441,
+ "total": 1420,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
-   "reportArgumentType": 2,
-   "reportOptionalMemberAccess": 4
+   "reportArgumentType": 2
   },
   "GUI/backend/legacy_history/static_sensitivity.py": {
    "reportArgumentType": 1
   },
   "GUI/backend/rf_aw_extra_api.py": {
-   "reportArgumentType": 5,
-   "reportOptionalMemberAccess": 11,
-   "reportOptionalSubscript": 1
-  },
-  "GUI/backend/runs_api.py": {
-   "reportOptionalMemberAccess": 1
+   "reportArgumentType": 4
   },
   "GUI/backend/session_factory.py": {
    "reportAttributeAccessIssue": 7
@@ -23,10 +17,6 @@
   "GUI/backend/workflow_history.py": {
    "reportArgumentType": 2,
    "reportAttributeAccessIssue": 1
-  },
-  "GUI/backend/workflow_sessions.py": {
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 2
   },
   "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
    "reportArgumentType": 3,

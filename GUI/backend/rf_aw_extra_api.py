@@ -141,7 +141,7 @@ def _rf_aw_summary(rt: Runtime, experiment_id, run_id):
     validate_run_identifier(run_id)
     directory = run_dir(rt, experiment_id, run_id)
     config = rt.read_yaml(directory / "experiment_config.yaml")
-    if not identity.is_new_run(config):
+    if config is None or not identity.is_new_run(config):
         raise HTTPException(404, "不是 RF 灵敏度 DirectAW 新格式运行")
     reason = identity.analysis_block_reason(config)
     results = directory / "results"

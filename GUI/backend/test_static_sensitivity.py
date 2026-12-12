@@ -112,6 +112,17 @@ def test_running_format_errors_precede_busy_and_valid_raw_keeps_conflict(client,
     assert not create.called
 
 
+def test_unreadable_config_is_rejected_as_format_error(client,tmp_path,monkeypatch):
+    """运行配置读不到（并发删除或截断）时按格式错误 400 拒绝，不因取空配置字段报 500。"""
+    run=create_run(tmp_path)
+    (run / "experiment_config.yaml").write_text("",encoding="utf-8")
+    create=Mock()
+    monkeypatch.setattr(main.manager,"create",create)
+    response=client.post("/api/runs/v3/analyze",json={"experiment_id":"static-sensitivity"})
+    assert response.status_code==400,response.text
+    assert not create.called
+
+
 @pytest.fixture
 def workflow_client(tmp_path,monkeypatch):
     with fake_rig(tmp_path) as rig:

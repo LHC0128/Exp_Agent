@@ -184,7 +184,7 @@ def _create_analysis_job(run_id: str, body: AnalysisBody):
     if definition.id == STATIC_SENSITIVITY_ID:
         config = rt.read_yaml(directory / "experiment_config.yaml")
         if reason := static_analysis_block_reason(config):
-            if config.get("completion_status") == "running" and not static_format_block_reason(config):
+            if config is not None and config.get("completion_status") == "running" and not static_format_block_reason(config):
                 raise rt.conflict(reason, "run_busy")
             raise HTTPException(400, reason)
     for service in rt.workflow_session_services():

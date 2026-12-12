@@ -217,8 +217,8 @@ class WorkflowSessionService:
 
     def command(self, session_id, revision, action, **payload):
         with self.lock:
-            item = self.sessions.get(session_id)
-            state = self.get(session_id)
+            state = self.get(session_id)  # 会话不存在时 404
+            item = self.sessions[session_id]
             if revision != state["revision"]:
                 raise conflict("会话修订已改变，请刷新后重试", "revision_conflict")
             if item.get("communication_closed") or state["status"] != "waiting" or state.get("pending_request"):

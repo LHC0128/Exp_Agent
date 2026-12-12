@@ -116,7 +116,7 @@ def _mx_y_optimal_control_frequency_runs(page_size: int, offset: int) -> dict[st
             if not path.is_dir():
                 continue
             config = rt.read_yaml(path / "experiment_config.yaml")
-            if mx_y_optimal_frequency_format.format_block_reason(config):
+            if config is None or mx_y_optimal_frequency_format.format_block_reason(config):
                 continue
             comparison = config.get("comparison")
             runs.append(
