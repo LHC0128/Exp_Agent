@@ -591,6 +591,26 @@ def test_scope_failure_always_restores(fault):
     instr.daq.module.clear.assert_called_once()
 
 
+def test_daq_result_validation_error_still_clears_module():
+    """DAQ 结果组装失败时 finally 仍清理模块，严格清理失败不覆盖原始校验异常。"""
+    instr = fake_instrument()
+    instr.acquisition_mode = "daq"
+    base = instr.demod_path(0)
+    module = instr.daq.module
+    module.read.return_value = {f"{base}/sample.x": [dict(value=[[1.0, 2.0]], flags=4)]}
+    config = DAQConfig(grid_cols=2, signal_paths=["sample.x"])
+
+    with pytest.raises(RuntimeError, match="丢样"):
+        daq.acquire_data(instr, config, actual_rate=1000)
+    module.clear.assert_called_once()
+
+    module.clear.reset_mock()
+    module.clear.side_effect = RuntimeError("DAQ清理失败")
+    with pytest.raises(RuntimeError, match="丢样"):
+        daq.acquire_data(instr, config, actual_rate=1000, strict_cleanup=True)
+    module.clear.assert_called_once()
+
+
 def test_explicit_daq_and_requested_boundary_survive_rate_rounding():
     instr = fake_instrument()
     instr.acquisition_mode = "daq"
