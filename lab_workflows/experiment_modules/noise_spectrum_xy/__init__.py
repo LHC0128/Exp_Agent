@@ -1,6 +1,12 @@
 """XY 正弦控制噪声谱实验。"""
 
+from typing import TYPE_CHECKING
+
 from .models import NoiseSpectrumXYParams
+
+if TYPE_CHECKING:
+    # 仅供类型检查；运行时仍经模块 __getattr__ 惰性加载。
+    from .definition import ADAPTER, DEFINITION
 
 __all__ = ["ADAPTER", "DEFINITION", "NoiseSpectrumXYParams"]
 

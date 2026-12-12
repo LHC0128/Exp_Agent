@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 251,
+ "total": 247,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -11,12 +11,6 @@
   "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
    "reportArgumentType": 3,
    "reportOperatorIssue": 1
-  },
-  "experiments/Noise_Spectrum_XY_Ctrl.py": {
-   "reportAttributeAccessIssue": 1
-  },
-  "experiments/Noise_Spectrum_XY_Ctrl_plot.py": {
-   "reportAttributeAccessIssue": 1
   },
   "experiments/optimize_scan.py": {
    "reportArgumentType": 1,
@@ -35,9 +29,6 @@
    "reportOptionalOperand": 1,
    "reportOptionalSubscript": 2,
    "reportPossiblyUnboundVariable": 4
-  },
-  "lab_workflows/analysis/noise_spectrum_separation.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
    "reportArgumentType": 1
@@ -229,9 +220,6 @@
   },
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/workflow.py": {
    "reportAttributeAccessIssue": 2
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
-   "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
    "reportGeneralTypeIssues": 2

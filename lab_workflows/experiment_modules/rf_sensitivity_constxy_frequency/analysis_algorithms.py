@@ -522,7 +522,8 @@ def _dl_global_search(f_v, r_v, start, bounds, include_offset, Gamma_min, Omega_
 
             res_de = scipy_optimize.differential_evolution(
                 obj, bounds=bounds["bounds_full"],
-                maxiter=300, tol=1e-9, seed=42,
+                # 存根只列出新参数名 rng；改用 rng=42 会换随机数流、改变拟合结果，保留 seed。
+                maxiter=300, tol=1e-9, seed=42,  # pyright: ignore[reportCallIssue]
                 polish=False, init="sobol",
             )
             if res_de.fun < best_resid:

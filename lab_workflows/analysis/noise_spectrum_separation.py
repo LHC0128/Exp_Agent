@@ -216,7 +216,8 @@ def fit_noise_separation(
                     source_indices,
                     parameters[source_mask, parameter_index],
                     kind="linear",
-                    fill_value="extrapolate",
+                    # scipy 文档允许 "extrapolate"，存根只标了数值类型。
+                    fill_value="extrapolate",  # pyright: ignore[reportArgumentType]
                 )
                 parameters[fill_indices, parameter_index] = interpolation(fill_indices)
             interpolated_mask[fill_indices] = True
