@@ -19,6 +19,7 @@ from ...experiment_runtime import load_runtime_params, report_runtime_progress
 from ...steps import direct_aw_state
 from ...steps.direct_aw_control import DirectAWControlRun
 from ...steps.direct_aw_control_runs import create_control_run as _create_control_run
+from ...steps.run_directory import require_run_directory
 from ..rf_sensitivity_direct_aw import preparation as direct_preparation
 from ..rf_sensitivity_direct_aw._helpers import _RuntimeCancellation
 from ..rf_sensitivity_direct_aw.stages import FINISH_ID, SINGLE_ACQUISITION, invalidate, invalidated_stages
@@ -149,7 +150,7 @@ class Workflow(DirectAWControlRun):
         affected = {stage.id for item in selected if item != "A01" for stage in invalidated_stages(self.stages, item)}
         self.controls = {}
         noise = generate_noise(self.params)
-        np.savez(self.directory.raw / "noise_waveform.npz", allow_pickle=True, **noise)
+        np.savez(require_run_directory(self.directory).raw / "noise_waveform.npz", allow_pickle=True, **noise)
         self.state["data_files"] = ["raw/noise_waveform.npz"]
         self.state["controls_sealed"] = False
         for relative in self.params.control_waveform_files:
@@ -206,7 +207,7 @@ def run(params, *, project_root=None):
         ctx.execute(selected)
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

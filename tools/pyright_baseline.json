@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 240,
+ "total": 234,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -46,10 +46,6 @@
   },
   "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
    "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/experiment_modules/detection_chain_frequency_response/workflow.py": {
-   "reportOperatorIssue": 1,
-   "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/mx_main_field_calibration/analysis.py": {
    "reportArgumentType": 1,
@@ -214,9 +210,6 @@
   "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/preparation.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_aw_known_noise/workflow.py": {
-   "reportAttributeAccessIssue": 2
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
    "reportGeneralTypeIssues": 2
   },
@@ -232,14 +225,8 @@
    "reportOperatorIssue": 1,
    "reportOptionalOperand": 1
   },
-  "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/workflow.py": {
-   "reportAttributeAccessIssue": 1
-  },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw_frequency/workflow.py": {
    "reportAttributeAccessIssue": 5
-  },
-  "lab_workflows/experiment_modules/scope_capture/workflow.py": {
-   "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
    "reportOptionalMemberAccess": 1,

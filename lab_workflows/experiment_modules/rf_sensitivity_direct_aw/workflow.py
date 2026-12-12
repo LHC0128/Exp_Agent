@@ -21,6 +21,7 @@ from ...steps import synchronize_connected_clocks
 from ...steps import direct_aw_state
 from ...steps.direct_aw_control import DirectAWControlRun
 from ...steps.direct_aw_control_runs import create_control_run as _create_control_run
+from ...steps.run_directory import require_run_directory
 from ...steps.safety_shutdown import disconnect_device_mapping
 from . import preparation, excitation, phase, acquisition, run_format
 from ._helpers import _RuntimeCancellation, hf2_snapshot, wait
@@ -304,7 +305,7 @@ def run(params: RFSensitivityDirectAWParams, *, project_root=None, workflow_type
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID and stage.id not in skip])
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

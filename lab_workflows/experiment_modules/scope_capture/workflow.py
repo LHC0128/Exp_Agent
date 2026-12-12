@@ -73,6 +73,12 @@ class Workflow:
         return (snapshot["device_library_revision"], snapshot["physical_mapping_revision"],
                 (self.root / "params/safety_limits.yaml").read_bytes())
 
+    def _require_run_dir(self) -> Path:
+        """返回准备步骤创建的运行目录；尚未创建时抛出 RuntimeError。"""
+        if self.run_dir is None:
+            raise RuntimeError("运行目录尚未创建")
+        return self.run_dir
+
     def snapshot(self) -> dict[str, Any]:
         return dict(session_id=self.session_id, revision=self.revision,
             status="closed" if self.closed else "running" if self.current_step else "waiting",
@@ -229,7 +235,7 @@ def run(params: ScopeCaptureParams, *, project_root: Path | None = None,
     failure = None
     try:
         ctx.execute([stage.id for stage in ctx.acquisition_stages if stage.id != ctx.finish_id])
-        return ctx.run_dir
+        return ctx._require_run_dir()
     except BaseException as exc:
         failure = exc
         raise

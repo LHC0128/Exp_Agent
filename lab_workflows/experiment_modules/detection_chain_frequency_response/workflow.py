@@ -62,6 +62,12 @@ class Workflow:
         return (snapshot["device_library_revision"], snapshot["physical_mapping_revision"],
                 (self.root / "params/safety_limits.yaml").read_bytes())
 
+    def _require_run_dir(self) -> Path:
+        """返回准备步骤创建的运行目录；尚未创建时抛出 RuntimeError。"""
+        if self.run_dir is None:
+            raise RuntimeError("运行目录尚未创建")
+        return self.run_dir
+
     def snapshot(self):
         return dict(session_id=self.session_id, revision=self.revision,
             status="closed" if self.closed else "running" if self.current_step else "waiting",
@@ -163,10 +169,11 @@ class Workflow:
             if self.actual_rate is None:
                 raise ValueError("HF2 尚未配置，请先执行 A05 HF2 解调配置")
             acquisition.acquire_scan(self)
+            run_dir = self._require_run_dir()
             self.states[item]["artifacts"] = [
                 "experiment_config.yaml", "raw/frequency_response.npz", "results/results_summary.yaml",
-                *[str(path.relative_to(self.run_dir)).replace("\\", "/")
-                    for path in sorted((self.run_dir / "raw").glob("waveform_*.npy"))]]
+                *[str(path.relative_to(run_dir)).replace("\\", "/")
+                    for path in sorted((run_dir / "raw").glob("waveform_*.npy"))]]
 
     def shutdown_outputs(self):
         aom = self.devices.get("aom")
@@ -224,7 +231,7 @@ def run(params: DetectionChainFrequencyResponseParams, *, project_root: Path | N
     failure = None
     try:
         ctx.execute([stage.id for stage in ACQUISITION if stage.id != "A08"])
-        return ctx.run_dir
+        return ctx._require_run_dir()
     except BaseException as exc:
         failure = exc
         raise
