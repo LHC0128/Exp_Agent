@@ -1,11 +1,7 @@
 {
  "pyright": "1.1.414",
- "total": 117,
+ "total": 113,
  "counts": {
-  "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
-   "reportArgumentType": 3,
-   "reportOperatorIssue": 1
-  },
   "experiments/optimize_scan.py": {
    "reportArgumentType": 1,
    "reportOptionalOperand": 1,

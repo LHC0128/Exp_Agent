@@ -29,7 +29,7 @@ def _latest_run(root: Path) -> Path:
 
 def _read_points(run_dir: Path) -> dict[str, Any]:
     raw_dir = run_dir / "raw"
-    selected: dict[tuple[int, int, int], tuple[int, Path]] = {}
+    selected: dict[tuple[int, ...], tuple[tuple[int, float, int], Path]] = {}
     for path in raw_dir.glob("grid_Z*_X*_Y*_attempt_*.npz"):
         match = FILE_RE.fullmatch(path.stem)
         if match is None:
