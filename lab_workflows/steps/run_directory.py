@@ -45,6 +45,13 @@ class RunDirectory:
         return data
 
 
+def require_run_directory(directory: RunDirectory | None) -> RunDirectory:
+    """返回已创建的运行目录；尚未创建时抛出 RuntimeError。"""
+    if directory is None:
+        raise RuntimeError("运行目录尚未创建")
+    return directory
+
+
 def create_run_directory(
     experiment_type: str,
     run_tag: str,

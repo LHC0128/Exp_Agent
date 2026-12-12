@@ -27,6 +27,7 @@ from .waveform import generate_noise
 from .excitation import upload_z
 from .acquisition import execute_controls, seal_controls
 from . import run_format, stages
+from ...steps.run_directory import require_run_directory
 
 
 # 采集与结束节点：A15 完成本轮采集，A16 安全收尾并关闭会话。
@@ -70,7 +71,7 @@ class ControlWorkflow(DirectAWControlRun):
             shared_calibration=shared_calibration, stage_states=stage_states,
             previous=previous, affected_stages=affected_stages)
         ctx.noise, ctx.z_rf_frequency_hz = noise, params.z_rf_freq
-        np.savez(ctx.directory.raw / "noise_waveform.npz", **noise)
+        np.savez(require_run_directory(ctx.directory).raw / "noise_waveform.npz", **noise)
         return ctx
 
     def _control_run_metadata(self):
@@ -153,7 +154,7 @@ class Workflow(DirectAWControlRun):
                 noise=noise, shared_calibration=self.state["calibration"],
                 stage_states=self.states, previous=old_controls.get(Path(relative).parent.parent.name),
                 affected_stages=affected)
-            self.controls[ctx.directory.root.name] = ctx
+            self.controls[require_run_directory(ctx.directory).root.name] = ctx
         self.save()
 
     def _execute_step(self, item):

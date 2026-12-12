@@ -16,6 +16,7 @@ from . import preparation, acquisition
 from .models import ProjectionNoiseParams
 from .run_format import EXPERIMENT_ID, DATA_TYPE
 from .stages import ACQUISITION, FINISH_ID, invalidate, validate_selection
+from ...steps.run_directory import require_run_directory
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -271,7 +272,7 @@ def run(params: ProjectionNoiseParams, *, project_root=None, workflow_type=Workf
     failure = None
     try:
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

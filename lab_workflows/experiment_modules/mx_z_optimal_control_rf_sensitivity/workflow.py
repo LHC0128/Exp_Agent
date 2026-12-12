@@ -26,6 +26,7 @@ from .excitation import (_configure_y_rf_output, _validate_y_rf_envelope, _resto
     _rearm_y_rf, _rearm_control)
 from .acquisition import _save_rxy_point, _rxy_summary_arrays, _reacquire_phase_outliers_once
 from .stages import ACQUISITION, FINISH_ID, invalidate, invalidated_stages, validate_selection
+from ...steps.run_directory import require_run_directory
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -287,8 +288,8 @@ class Workflow:
                 self.main_field_state = snapshot_main_field_state(self.devices["gs200"])
                 self.state["device_snapshot"] = preparation._initial_state_snapshot(self.devices, self.channels)
                 self.state["device_snapshot"]["main_field_before_configuration"] = asdict(self.main_field_state)
-            save_corrected_control_source_snapshot(self.directory.raw, self.corrected, self.applied)
-            if hashlib.sha256((self.directory.raw / "source_corrected_control_waveform.npz").read_bytes()).hexdigest() != self.corrected.waveform_sha256:
+            save_corrected_control_source_snapshot(require_run_directory(self.directory).raw, self.corrected, self.applied)
+            if hashlib.sha256((require_run_directory(self.directory).raw / "source_corrected_control_waveform.npz").read_bytes()).hexdigest() != self.corrected.waveform_sha256:
                 raise ValueError("复制的闭环冻结文件与 A01 来源 SHA 不一致，拒绝配置输出")
         elif item == "A03":
             rate, temperature, clocks, snapshot = _configure_common_outputs(
@@ -320,12 +321,12 @@ class Workflow:
             self.demod_mode = "noise"
             self.state["actual_rates"]["noise_sa_s"] = _acquire_control_noise(params, self.directory, devices, channels,
                 str(self.mapping["lockin_demod0"]["device_id"]), self.selected_phase)
-            self.state["noise_rf"] = yaml.safe_load(self.directory.config_path.read_text(encoding="utf-8"))["noise_rf"]
+            self.state["noise_rf"] = yaml.safe_load(require_run_directory(self.directory).config_path.read_text(encoding="utf-8"))["noise_rf"]
         elif item == "A07":
             if errors := self._shutdown(disconnect_tec=False):
                 raise RuntimeError("安全收尾失败：" + "；".join(errors))
             self.state.update(completion_status="completed", failure_reason=None, finished_at=datetime.now().isoformat(),
-                data_files=[path.relative_to(self.directory.root).as_posix() for path in sorted(self.directory.raw.glob("*")) if path.is_file()])
+                data_files=[path.relative_to(require_run_directory(self.directory).root).as_posix() for path in sorted(require_run_directory(self.directory).raw.glob("*")) if path.is_file()])
             self.save()
             self.round_sealed = True
             invalidate(self.stages, self.states, "A03")
@@ -408,7 +409,7 @@ def run(params, *, project_root=None, workflow_type=Workflow):
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

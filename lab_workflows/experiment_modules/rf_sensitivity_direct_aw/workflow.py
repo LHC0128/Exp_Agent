@@ -28,6 +28,7 @@ from .models import RFSensitivityDirectAWParams
 from .control_runs import execute_controls, seal_controls
 from .stages import SINGLE_ACQUISITION, MULTI_ACQUISITION, FINISH_ID, invalidate, invalidated_stages
 from ...steps.direct_aw_control import aw_devices
+from ...steps.run_directory import require_run_directory
 
 
 _ControlWorkflow = TypeVar("_ControlWorkflow", bound="SingleControlWorkflow")
@@ -254,7 +255,7 @@ class Workflow(SingleControlWorkflow):
                 project_root=self.root, session_id=self.session_id, devices=self.devices,
                 shared_calibration=self.state["calibration"], stage_states=self.states,
                 previous=old_controls.get(Path(relative).parent.parent.name), affected_stages=affected)
-            self.controls[ctx.directory.root.name] = ctx
+            self.controls[require_run_directory(ctx.directory).root.name] = ctx
         self.save()
 
     def _execute_step(self, item):

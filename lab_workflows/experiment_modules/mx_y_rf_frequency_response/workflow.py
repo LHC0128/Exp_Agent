@@ -40,6 +40,7 @@ from .acquisition_steps import (
     build_frequency_axis,
     build_rf_amplitude_axis,
 )
+from ...steps.run_directory import require_run_directory
 from lab_workflows.common import data_root
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
@@ -290,7 +291,7 @@ class Workflow:
             self.outputs["Y RF"] = "未知"
             self.state["actual_rates"]["response_sa_s"] = _acquire_frequency_response(
                 params,
-                self.directory.raw,
+                require_run_directory(self.directory).raw,
                 devices,
                 channels,
                 self.state["actual_rates"]["response_sa_s"],
@@ -306,8 +307,8 @@ class Workflow:
             self.outputs.update(X="OFF", Z="OFF", **{"Y RF": "OFF", "温控": "ON"})
             self.state.update(completion_status="completed", failure_reason=None,
                 finished_at=datetime.now().isoformat())
-            self.state["data_files"] = [path.relative_to(self.directory.root).as_posix()
-                for path in sorted(self.directory.raw.glob("*.npz"))]
+            self.state["data_files"] = [path.relative_to(require_run_directory(self.directory).root).as_posix()
+                for path in sorted(require_run_directory(self.directory).raw.glob("*.npz"))]
             self.save()
             self.round_sealed = True
             # 本轮收尾关闭 Y RF；重新采集必须显式重新准备解调与激励。
@@ -387,7 +388,7 @@ def run(params: MxYRFFrequencyResponseParams, *, project_root=None, workflow_typ
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

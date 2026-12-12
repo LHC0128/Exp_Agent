@@ -20,6 +20,7 @@ from lab_workflows.workflow_stages import initial_states
 
 # 保留剩磁标定现有调用边界；它仍使用自己的采集和配置流程。
 from .preparation import _connect_devices, _device_snapshot, _set_pump_gate_on, safe_shutdown
+from ...steps.run_directory import require_run_directory
 from lab_workflows.common import data_root
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
@@ -271,7 +272,7 @@ def run(params: MxMainFieldScopeNoiseSpectrumParams, *, project_root=None, workf
     failure = None
     try:
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

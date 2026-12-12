@@ -14,6 +14,7 @@ from .stages import ACQUISITION, FINISH_ID, RUN_ID, invalidate, validate_selecti
 from lab_workflows.workflow_stages import initial_states
 # 兼容已有直接导入；实际业务已移到采集模块。
 from .acquisition import _acquire_grid, _set_power_point, _initial_manifest, _write_manifest, acquire_mx_y_rf_point
+from ...steps.run_directory import require_run_directory
 from lab_workflows.common import data_root
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
@@ -251,7 +252,7 @@ def run(params, *, project_root=None):
     failure = None
     try:
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

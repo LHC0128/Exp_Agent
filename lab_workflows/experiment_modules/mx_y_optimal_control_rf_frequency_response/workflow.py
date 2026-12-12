@@ -18,6 +18,7 @@ from lab_workflows.workflow_stages import initial_states
 from .acquisition import (ScanProgress, scan_point_counts, build_frequency_axis, build_phase_axis,
     OPTIMAL_CONTROL_DATA_FILE, CONSTANT_CONTROL_DATA_FILE, CONSTANT_CONTROL_PHASE_DEG,
     ACQUISITION_PERCENT_BUDGET, _point_metadata, _configure_constant_control_z, _restore_optimal_control_z)
+from ...steps.run_directory import require_run_directory
 from lab_workflows.common import data_root
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
@@ -232,7 +233,7 @@ class Workflow:
             if errors:
                 raise RuntimeError("安全收尾失败：" + "；".join(errors))
             self.state.update(completion_status="completed", failure_reason=None, finished_at=datetime.now().isoformat(),
-                data_files=[path.relative_to(self.directory.root).as_posix() for path in sorted(self.directory.raw.glob("*")) if path.is_file()])
+                data_files=[path.relative_to(require_run_directory(self.directory).root).as_posix() for path in sorted(require_run_directory(self.directory).raw.glob("*")) if path.is_file()])
             self.save()
             self.round_sealed = True
             invalidate(self.stages, self.states, "A03")
@@ -299,7 +300,7 @@ def run(params, *, project_root=None, workflow_type=Workflow):
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

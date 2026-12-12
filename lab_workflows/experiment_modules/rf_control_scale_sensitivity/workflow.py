@@ -22,6 +22,7 @@ from .models import RFControlScaleParams
 from .preparation import preflight, new_directory
 from .acquisition import acquire_scales, seal_points
 from . import stages, run_format
+from ...steps.run_directory import require_run_directory
 
 
 # 采集与结束节点：A13 逐控制 × Scale 测量，A15 结束本轮采集。
@@ -118,7 +119,7 @@ class Workflow(DirectAWControlRun):
     def _execute_step(self, item):
         if item == "A13":
             # 首点校相失败时还没有响应计数，也必须给重试创建新目录。
-            if (self.directory.raw / "point_manifest.json").exists():
+            if (require_run_directory(self.directory).raw / "point_manifest.json").exists():
                 self._new_directory([item])
             acquire_scales(self)
             return
@@ -148,7 +149,7 @@ def run(params, *, project_root=None):
         ctx.execute([step.id for step in ctx.stages if step.id != FINISH_ID])
         if ctx.quality_error:
             raise ctx.quality_error
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

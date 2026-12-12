@@ -26,6 +26,7 @@ from .excitation import (_set_pump_gate_on, _configure_y_rf_sine_source, _config
     _set_y_rf_zero_off_with_temperature_sequence, restore_mx_y_rf_laser_powers)
 from .acquisition_steps import (RPointQualityError, _save_point, _acquire_frequency_scan,
     _acquire_amplitude_scan, _acquire_noise, acquire_mx_y_rf_point)
+from ...steps.run_directory import require_run_directory
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
 DATA_TYPE = run_format.DATA_TYPE
@@ -142,7 +143,7 @@ class Workflow(SessionWorkflow):
                 raise RuntimeError("安全收尾失败：" + "；".join(report.errors))
             self.outputs.update(X="OFF", Z="OFF", **{"Y RF": "OFF", "温控": "ON"})
             self.state.update(completion_status="completed", failure_reason=None, finished_at=datetime.now().isoformat())
-            self.state["data_files"] = [path.relative_to(self.directory.root).as_posix() for path in sorted(self.directory.raw.glob("*.npz"))]
+            self.state["data_files"] = [path.relative_to(require_run_directory(self.directory).root).as_posix() for path in sorted(require_run_directory(self.directory).raw.glob("*.npz"))]
             self.save()
             self.round_sealed = True
             # 本轮收尾关闭 Y RF；重新采集必须显式重新准备解调与激励。

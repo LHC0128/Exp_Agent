@@ -20,7 +20,7 @@ from ..workflow_stages import DependencyRules, initial_states
 from ..workflow_state import write_state
 from . import direct_aw_state
 from .direct_aw_phase import CalibrationQualityError
-from .run_directory import create_run_directory
+from .run_directory import create_run_directory, require_run_directory
 
 if TYPE_CHECKING:
     from gs200 import GS200Instrument
@@ -301,7 +301,7 @@ class DirectAWControlRun(StagedWorkflow):
             if not self.sealed:
                 self.save()
             if errors and self.sealed and self.sealed_failure_write_back:
-                self.directory.update_config(completion_status="failed", failure_reason="；".join(errors),
+                require_run_directory(self.directory).update_config(completion_status="failed", failure_reason="；".join(errors),
                                              safety_shutdown=self.state.get("safety_shutdown"))
             self.publish("会话已结束" + ("；" + "；".join(errors) if errors else ""))
             report_runtime_progress("finished", f"采集{self.state['completion_status']}", 100)
@@ -319,7 +319,7 @@ class DirectAWControlRun(StagedWorkflow):
             ctx.execute([stage.id for stage in cls.stages if stage.id != cls.finish_id])
             if ctx.quality_error is not None:
                 raise ctx.quality_error
-            return ctx.directory.root
+            return require_run_directory(ctx.directory).root
         except BaseException as exc:
             failure = exc
             raise

@@ -13,6 +13,7 @@ from . import acquisition, excitation, preparation, run_format
 from .models import NoiseSpectrumXYDemod3RParams
 from .scan import build_scan_axes, estimate_scan_duration_s
 from .stages import ACQUISITION, FINISH_ID, invalidate, validate_selection
+from ...steps.run_directory import require_run_directory
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -162,7 +163,7 @@ class Workflow:
                 self.current_step = None
                 try:
                     if item == "A11" and self.round_sealed and failure is None:
-                        write_state(self.directory.root / "acquisition_state.json", self.snapshot())
+                        write_state(require_run_directory(self.directory).root / "acquisition_state.json", self.snapshot())
                     self.publish(f"{item} {self.states[item]['status']}")
                 except Exception:
                     if failure is None:
@@ -273,7 +274,7 @@ def run(params: NoiseSpectrumXYDemod3RParams, *, project_root=None) -> Path:
     failure = None
     try:
         ctx.execute([s.id for s in ACQUISITION if s.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

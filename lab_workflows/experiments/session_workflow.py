@@ -19,6 +19,7 @@ from ..instrument_config import instrument_config_snapshot
 from ..steps import DeviceSession, create_run_directory, disconnect_device_mapping
 from ..workflow_stages import initial_states
 from ..workflow_state import write_state
+from ..steps.run_directory import require_run_directory
 
 
 class SessionWorkflow:
@@ -324,7 +325,7 @@ class SessionWorkflow:
             ctx.execute([stage.id for stage in ctx.stages if stage.id != cls.finish_id])
             if ctx.quality_error:
                 raise ctx.quality_error
-            return ctx.directory.root
+            return require_run_directory(ctx.directory).root
         except BaseException as exc:
             failure = exc
             raise

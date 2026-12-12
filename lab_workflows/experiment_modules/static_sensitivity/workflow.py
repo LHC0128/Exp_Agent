@@ -17,6 +17,7 @@ from lab_workflows.workflow_state import write_state
 from . import preparation, excitation, phase, acquisition
 from .models import StaticSensitivityParams
 from .stages import ACQUISITION, FINISH_ID, invalidate, invalidated_stages, validate_selection
+from ...steps.run_directory import require_run_directory
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -219,7 +220,7 @@ class Workflow:
             phase.require_mode(self, "dispersion")
             acquisition.acquire_dispersion(self.params, self.devices["dg_sweep"], self.channels["Z_magnetic_field"],
                 self.devices["dg_temp"], self.channels["Temp_Switch"], self.devices["hf2"],
-                self.directory.raw / "dispersion_scan.npz")
+                require_run_directory(self.directory).raw / "dispersion_scan.npz")
             self.outputs.update(Z="OFF", 温控="ON")
         elif item == "A10":
             acquisition.prepare_noise(self)
@@ -287,7 +288,7 @@ def run(params: StaticSensitivityParams) -> Path:
     failure = None
     try:
         ctx.execute([stage.id for stage in ACQUISITION if stage.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

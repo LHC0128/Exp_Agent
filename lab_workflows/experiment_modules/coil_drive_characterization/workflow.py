@@ -11,6 +11,7 @@ from ...steps import DeviceSession, disconnect_device_mapping
 from . import acquisition, preparation, run_format
 from .models import CoilDriveCharacterizationParams
 from .stages import ACQUISITION, FINISH_ID, RUN_ID
+from ...steps.run_directory import require_run_directory
 
 MEASUREMENTS = {"A03": acquisition.measure_zero_and_gain, "A04": acquisition.measure_transfer,
                 "A05": acquisition.measure_steps}
@@ -56,7 +57,7 @@ class Workflow(StagedWorkflow):
     def on_new_directory(self, previous, old_state):
         if previous and self.states["A03"]["status"] == "completed":
             # A03 参数未变仍有效：复制其原始帧，使新目录可独立分析；原目录不改动。
-            raw = self.directory.root / "raw"
+            raw = require_run_directory(self.directory).root / "raw"
             raw.mkdir(exist_ok=True)
             for name in self.states["A03"].get("artifacts", []):
                 shutil.copy2(previous.root / name, raw / Path(name).name)

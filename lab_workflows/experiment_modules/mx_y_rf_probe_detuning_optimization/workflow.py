@@ -16,6 +16,7 @@ from ..mx_y_rf_sensitivity.acquisition_steps import RPointQualityError, acquire_
 from . import acquisition, preparation, run_format
 from .models import MxYRFProbeDetuningOptimizationParams
 from .stages import ACQUISITION, FINISH_ID, invalidate, validate_selection
+from ...steps.run_directory import require_run_directory
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -307,7 +308,7 @@ def run(params: MxYRFProbeDetuningOptimizationParams, *, project_root=None) -> P
     failure = None
     try:
         ctx.execute([stage.id for stage in ctx.stages if stage.id != FINISH_ID])
-        return ctx.directory.root
+        return require_run_directory(ctx.directory).root
     except BaseException as exc:
         failure = exc
         raise

@@ -18,6 +18,7 @@ from ._helpers import RuntimeCancellation, sleep
 from .preparation import connect_devices, configure_outputs, safe_shutdown
 from .excitation import set_gate_frequency, set_demod_frequency
 from .acquisition import acquire_r, summarize_r
+from ...steps.run_directory import require_run_directory
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
 DATA_TYPE = run_format.DATA_TYPE
@@ -70,7 +71,7 @@ class Workflow(SessionWorkflow):
 
     def _step_completed(self, item):
         if item == "A09":
-            write_state(self.directory.root / "acquisition_state.json",
+            write_state(require_run_directory(self.directory).root / "acquisition_state.json",
                         self.snapshot() | {"parameters": self.run_parameters, "current_step": None, "status": "waiting"})
 
     def _step_failed(self, item, exc):

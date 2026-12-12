@@ -11,6 +11,7 @@ from ...steps import DeviceSession
 from . import acquisition, excitation, preparation, run_format
 from .models import CoilConstantCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, RUN_ID
+from ...steps.run_directory import require_run_directory
 
 MEASUREMENTS = {"A04": acquisition.measure_zero_and_dc_check,
                 "A08": acquisition.measure_scan}
@@ -90,7 +91,7 @@ class Workflow(StagedWorkflow):
                 source = previous.root / name
                 if not source.is_file():
                     continue
-                target = self.directory.root / name
+                target = require_run_directory(self.directory).root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
                 copied.append(name)

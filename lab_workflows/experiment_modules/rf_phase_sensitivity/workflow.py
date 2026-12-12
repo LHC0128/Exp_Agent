@@ -10,6 +10,7 @@ from ...steps.coil_drive_chain import SafetyAbort
 from . import acquisition, preparation, run_format
 from .models import RfPhaseSensitivityParams
 from .stages import ACQUISITION, FINISH_ID, MEASUREMENT_IDS, RUN_ID
+from ...steps.run_directory import require_run_directory
 
 # 这些状态说明本轮的该段已经写入过原始帧；再跑必须整链换新目录，不能与旧帧拼接。
 _REPEAT_STATUSES = ("failed", "cancelled", "quality_failed")
@@ -77,7 +78,7 @@ class Workflow(StagedWorkflow):
 
     def _new_directory(self, selected=None):
         super()._new_directory(selected)
-        self._round_marker = self.directory.root.name
+        self._round_marker = require_run_directory(self.directory).root.name
         self._completed_rounds = {}
         self.carrier = None
 

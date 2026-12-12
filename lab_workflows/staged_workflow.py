@@ -21,6 +21,7 @@ from .instrument_config import instrument_config_snapshot
 from .steps import create_run_directory
 from .workflow_stages import DependencyRules, Stage, initial_states
 from .workflow_state import read_state, write_state
+from .steps.run_directory import require_run_directory
 
 CANCELLED = (WorkflowCancelled, KeyboardInterrupt)
 
@@ -285,7 +286,7 @@ class StagedWorkflow:
                 self.current_step = None
                 try:
                     if self._just_sealed and failure is None:
-                        write_state(self.directory.root / "acquisition_state.json", self.snapshot())
+                        write_state(require_run_directory(self.directory).root / "acquisition_state.json", self.snapshot())
                     self._just_sealed = False
                     self.publish(f"{item} {self.states[item]['status']}")
                 except Exception:
@@ -305,7 +306,7 @@ class StagedWorkflow:
         try:
             self.save()
             if errors and self.round_sealed and self.sealed_failure_write_back:
-                self.directory.update_config(completion_status="failed", failure_reason="；".join(errors),
+                require_run_directory(self.directory).update_config(completion_status="failed", failure_reason="；".join(errors),
                                              safety_shutdown=self.state.get("safety_shutdown"))
             self.publish(self.finished_message)
             self._module_value("report_runtime_progress")(
@@ -322,7 +323,7 @@ class StagedWorkflow:
         ctx, failure = cls(params, project_root=project_root), None
         try:
             ctx.execute([s.id for s in cls.stages if s.id != cls.finish_id])
-            return ctx.directory.root
+            return require_run_directory(ctx.directory).root
         except BaseException as exc:
             failure = exc
             raise
