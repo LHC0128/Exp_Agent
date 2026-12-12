@@ -20,6 +20,7 @@ from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
 
 if TYPE_CHECKING:
+    from types import ModuleType
     from ..workflow_stages import Stage
 
 
@@ -27,7 +28,6 @@ class ResponseAnalysisWorkflow:
     """内容指纹与逐阶段输入复验的离线分析；子类声明阶段动作与产物校验。"""
 
     stages: tuple = ()
-    steps = None
     analysis_version: str = ""
     final_id: str = "B03"
     analysis_keys: tuple[str, ...] = ()
@@ -40,10 +40,13 @@ class ResponseAnalysisWorkflow:
         _invalidate: ClassVar[Callable[..., None]]
         _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
         _validate_selection: ClassVar[Callable[..., list[str]]]
+        # 子类赋值为本实验的分析步骤模块。
+        steps: ClassVar[ModuleType]
     else:
         _invalidate = None
         _invalidated = None
         _validate_selection = None
+        steps = None
 
     # ---- 子类实现 ----
     def _load_config(self):

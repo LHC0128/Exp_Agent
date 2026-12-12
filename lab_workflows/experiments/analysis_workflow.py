@@ -13,7 +13,7 @@ import sys
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, ClassVar, Sequence
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Sequence
 
 from ..common import WorkflowCancelled, add_exception_note
 from ..experiment_runtime import runtime_run_dir
@@ -21,6 +21,7 @@ from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
 
 if TYPE_CHECKING:
+    from types import ModuleType
     from ..workflow_stages import Stage
 
 
@@ -28,7 +29,6 @@ class OutputsAnalysisWorkflow:
     """按阶段产物记录进度的离线分析；子类声明阶段清单与阶段动作。"""
 
     stages: tuple = ()
-    steps = None
     analysis_keys: tuple[str, ...] = ()
     first_id: str = "B01"
     final_id: str = "B03"
@@ -42,10 +42,13 @@ class OutputsAnalysisWorkflow:
         _invalidate: ClassVar[Callable[..., None]]
         _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
         _validate_selection: ClassVar[Callable[..., list[str]]]
+        # 子类赋值为本实验的分析步骤模块。
+        steps: ClassVar[ModuleType]
     else:
         _invalidate = None
         _invalidated = None
         _validate_selection = None
+        steps = None
 
     # ---- 子类实现 ----
     def _run_stage(self, item: str, data) -> tuple[dict, set[str]]:
@@ -77,7 +80,7 @@ class OutputsAnalysisWorkflow:
                     parameter_fingerprint=hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest())
 
     def _persist_data(self) -> dict:
-        data = {"analysis_workflow": self.snapshot()}
+        data: dict[str, Any] = {"analysis_workflow": self.snapshot()}
         if self.persist_eta:
             data["estimated_remaining_seconds"] = None
         return data

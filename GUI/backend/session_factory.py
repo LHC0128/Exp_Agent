@@ -3,6 +3,9 @@
 各实验只声明 run_format 与参数迁移钩子，不再复制 run_directory 覆写及
 /runs、/runs/{run_id}/summary 的路由装配。路由路径、响应模型与错误语义保持不变。
 """
+from types import ModuleType
+from typing import TYPE_CHECKING, ClassVar
+
 from importlib import import_module
 
 from fastapi import HTTPException, Query
@@ -47,7 +50,11 @@ class RunFormatGate(HistoryService):
     parent_allow_running 用于既有实现固定按 allow_running=True 调用父类目录检查的接口。
     """
 
-    run_format = None
+    if TYPE_CHECKING:
+        # 子类赋值为本实验的 run_format 模块。
+        run_format: ClassVar[ModuleType]
+    else:
+        run_format = None
     format_always = False
     analysis_when_readonly = False
     analysis_error_code = None
@@ -74,7 +81,11 @@ class IdentityRunFormatGate(HistoryService):
     顺序与既有实现一致：先原始格式（422），再在非 allow_running 时判定写入状态忙。
     """
 
-    run_format = None
+    if TYPE_CHECKING:
+        # 子类赋值为本实验的 run_format 模块。
+        run_format: ClassVar[ModuleType]
+    else:
+        run_format = None
     running_states = ("running",)
     running_message = "测量模块仍在写入数据"
 

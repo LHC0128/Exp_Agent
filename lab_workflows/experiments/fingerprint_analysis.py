@@ -23,6 +23,7 @@ from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
 
 if TYPE_CHECKING:
+    from types import ModuleType
     from ..workflow_stages import Stage
 
 
@@ -35,16 +36,18 @@ class FingerprintAnalysisWorkflow:
     final_id: str = "B04"
     override_invalidate_id: str = "B03"
     ensure_results_dir: bool = True
-    steps = None
     if TYPE_CHECKING:
         # 子类以 staticmethod 绑定本实验清单的规则（见 workflow_stages.bind_rules）；基类不提供默认实现。
         _invalidate: ClassVar[Callable[..., None]]
         _invalidated: ClassVar[Callable[..., Sequence[Stage]]]
         _validate_selection: ClassVar[Callable[..., list[str]]]
+        # 子类赋值为本实验的分析步骤模块。
+        steps: ClassVar[ModuleType]
     else:
         _invalidate = None
         _invalidated = None
         _validate_selection = None
+        steps = None
 
     # ---- 子类实现 ----
     def _load_params(self):

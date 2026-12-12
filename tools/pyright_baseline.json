@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 930,
+ "total": 892,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -12,7 +12,7 @@
    "reportArgumentType": 4
   },
   "GUI/backend/session_factory.py": {
-   "reportAttributeAccessIssue": 7
+   "reportAttributeAccessIssue": 3
   },
   "GUI/backend/workflow_history.py": {
    "reportArgumentType": 2,
@@ -221,7 +221,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis.py": {
-   "reportArgumentType": 4,
+   "reportArgumentType": 3,
    "reportIncompatibleMethodOverride": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
@@ -625,24 +625,11 @@
   "lab_workflows/experiment_modules/z_field_bandwidth/preparation.py": {
    "reportArgumentType": 7
   },
-  "lab_workflows/experiments/analysis_workflow.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 14
-  },
-  "lab_workflows/experiments/contained_analysis.py": {
-   "reportAttributeAccessIssue": 13
-  },
-  "lab_workflows/experiments/fingerprint_analysis.py": {
-   "reportAttributeAccessIssue": 2
-  },
   "lab_workflows/experiments/mx_preparation.py": {
    "reportArgumentType": 3
   },
   "lab_workflows/experiments/preflight.py": {
    "reportAttributeAccessIssue": 5
-  },
-  "lab_workflows/experiments/response_analysis.py": {
-   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/instrument_config.py": {
    "reportArgumentType": 1,
