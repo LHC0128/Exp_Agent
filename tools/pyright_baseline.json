@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 321,
+ "total": 313,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -179,18 +179,12 @@
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_steps.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiment_modules/mx_z_control_params.py": {
-   "reportIncompatibleVariableOverride": 1
-  },
   "lab_workflows/experiment_modules/mx_z_field_calibration/acquisition.py": {
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/mx_z_field_calibration/analysis.py": {
    "reportArgumentType": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/experiment_modules/mx_z_field_calibration/workflow.py": {
-   "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_calibration.py": {
    "reportPossiblyUnboundVariable": 5
@@ -201,9 +195,6 @@
   "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis.py": {
    "reportArgumentType": 2,
    "reportCallIssue": 2
-  },
-  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/analysis_steps.py": {
-   "reportAttributeAccessIssue": 3
   },
   "lab_workflows/experiment_modules/noise_spectrum_xy/analysis.py": {
    "reportArgumentType": 2

@@ -6,7 +6,7 @@ from ...experiments import analysis_steps_helpers
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar, overload
 
 import numpy as np
 import yaml
@@ -17,12 +17,18 @@ from .models import MxYRFParams
 
 
 _builtin = analysis_steps_helpers.builtin_value
+_Params = TypeVar("_Params", bound=MxYRFParams)
 
 
+@overload
+def _load_params(run_dir: Path) -> tuple[MxYRFParams, dict[str, Any]]: ...
+@overload
+def _load_params(run_dir: Path, params_type: type[_Params]) -> tuple[_Params, dict[str, Any]]: ...
 def _load_params(
     run_dir: Path,
     params_type: type[MxYRFParams] = MxYRFParams,
 ) -> tuple[MxYRFParams, dict[str, Any]]:
+    """按运行配置重建参数模型；返回传入参数类的实例与原始配置。"""
     config_path = run_dir / "experiment_config.yaml"
     if not config_path.exists():
         raise FileNotFoundError(f"未找到实验配置: {config_path}")

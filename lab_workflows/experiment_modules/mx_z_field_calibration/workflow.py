@@ -216,12 +216,14 @@ def run_calibration(
         )
         sense_scope = _configure_sense_scope(params, devices) if include_scope else None
         if sense_scope is not None:
+            # include_scope 只由归档的电流耦合标定传入，其参数子类另带采样电阻与示波器字段。
+            scope_params: Any = params
             run_dir.update_config(
                 sense_resistor={
-                    "resistance_ohm": float(params.sense_resistor_ohm),
-                    "tolerance_percent": float(params.sense_resistor_tolerance_percent),
-                    "power_rating_w": float(params.sense_resistor_power_rating_w),
-                    "scope_channel": int(params.sense_scope_channel),
+                    "resistance_ohm": float(scope_params.sense_resistor_ohm),
+                    "tolerance_percent": float(scope_params.sense_resistor_tolerance_percent),
+                    "power_rating_w": float(scope_params.sense_resistor_power_rating_w),
+                    "scope_channel": int(scope_params.sense_scope_channel),
                 },
                 sense_scope_configuration=sense_scope[3],
             )

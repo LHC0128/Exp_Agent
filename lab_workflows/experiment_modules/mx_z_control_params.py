@@ -52,7 +52,9 @@ class CommonMxZControlParams(MxYRFParams):
         label="运行标签",
         group="basic",
     )
-    linewidth_mode: str = parameter(
+    # 参数框架按注解解析取值：保留 str 使历史配置解析不变，取值由 validate() 限定为
+    # amplitude_equivalent；与基类的 Literal 注解不同是有意的。
+    linewidth_mode: str = parameter(  # pyright: ignore[reportIncompatibleVariableOverride]
         default="amplitude_equivalent",
         external_name="LINEWIDTH_MODE",
         label="固定幅度等效线宽模式",
