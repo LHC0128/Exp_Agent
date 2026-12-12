@@ -1,5 +1,6 @@
 """离线输入资格、原拟合数值与报告；不连接仪器，不重写历史 raw。"""
 from pathlib import Path
+from typing import Any
 import hashlib
 import json
 import math
@@ -134,7 +135,7 @@ def statistics(results):
         "e_GBB", "e_GD", "e_R", "rms_limit", "suspect", "hq", "coeff", "quality_errors")}
 
 
-def to_builtin(value):
+def to_builtin(value: Any) -> Any:
     if isinstance(value, np.ndarray):
         return to_builtin(value.tolist())
     if isinstance(value, np.generic):

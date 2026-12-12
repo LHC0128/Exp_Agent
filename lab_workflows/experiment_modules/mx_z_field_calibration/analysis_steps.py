@@ -328,7 +328,7 @@ def report(run_dir, params, config):
     return write_report(run_dir, curves, payload)
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """会话 JSON 不允许 NaN；原分析文件保留历史 NaN 约定。"""
     import math
     value = _builtin(value)

@@ -42,7 +42,7 @@ def signature(path):
     return [path.stat().st_size, digest.hexdigest()]
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     value = _builtin(value)
     if isinstance(value, dict):
         return {key: plain(item) for key, item in value.items()}

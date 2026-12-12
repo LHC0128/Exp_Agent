@@ -20,7 +20,7 @@ from .stages import ANALYSIS_KEYS
 from . import run_format
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """接口状态使用严格 JSON；原科学数组和科学报告仍沿用原格式。"""
     if isinstance(value, dict):
         return {key: plain(item) for key, item in value.items()}

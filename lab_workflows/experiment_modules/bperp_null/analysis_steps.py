@@ -139,7 +139,7 @@ def _null(fit, x_bias_v, y_bias_v) -> dict[str, Any] | None:
                 slope_mv_per_v=[complex(b * 1000.0), complex(c * 1000.0)])
 
 
-def _jsonable(value):
+def _jsonable(value: Any) -> Any:
     if isinstance(value, complex):
         return dict(real=float(value.real), imag=float(value.imag))
     if isinstance(value, dict):

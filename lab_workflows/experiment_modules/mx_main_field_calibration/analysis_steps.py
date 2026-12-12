@@ -352,7 +352,7 @@ def report(run_dir, params, config):
     return serializable
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """会话 JSON 不允许 NaN；原分析文件仍保留历史 NaN 约定。"""
     import math
     value = _builtin(value)

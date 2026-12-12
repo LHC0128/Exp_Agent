@@ -312,7 +312,7 @@ def _ratio_stats(arr, label):
     }
 
 
-def _to_jsonable(o):
+def _to_jsonable(o: Any) -> Any:
     if isinstance(o, np.ndarray):
         return o.tolist()
     if isinstance(o, np.floating):

@@ -3,6 +3,7 @@ from dataclasses import asdict
 import json
 import math
 from pathlib import Path
+from typing import Any
 import numpy as np
 import yaml
 from .analysis_core import FitResult
@@ -15,7 +16,7 @@ class AnalysisQualityError(ValueError):
     """拟合门槛失败，诊断已经保留。"""
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """会话 JSON 不允许 NaN；科学数组在数值缓存中原样保存。"""
     if isinstance(value, dict):
         return {key: plain(item) for key, item in value.items()}
@@ -28,7 +29,7 @@ def plain(value):
     return value
 
 
-def _encode(value):
+def _encode(value: Any) -> Any:
     if isinstance(value, FitResult):
         return {"__fit__": asdict(value)}
     if isinstance(value, np.ndarray):
@@ -42,7 +43,7 @@ def _encode(value):
     return value
 
 
-def _decode(value):
+def _decode(value: Any) -> Any:
     if isinstance(value, dict):
         if "__fit__" in value:
             return FitResult(**value["__fit__"])

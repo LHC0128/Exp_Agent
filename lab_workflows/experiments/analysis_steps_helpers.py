@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -26,7 +27,7 @@ def load_config(run_dir, run_format):
     return config, run_format.parameters(config)
 
 
-def builtin_value(value):
+def builtin_value(value: Any) -> Any:
     """把 numpy 标量/数组与元组递归转换为可 JSON 序列化的内建类型。"""
     if isinstance(value, dict):
         return {str(key): builtin_value(item) for key, item in value.items()}

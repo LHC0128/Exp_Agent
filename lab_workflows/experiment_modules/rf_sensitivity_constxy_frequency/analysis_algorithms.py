@@ -724,7 +724,7 @@ def fit_doublelorentzian(freqs: np.ndarray, response: np.ndarray,
     return _dl_finalize(out, f_v, r_v, best_popt, best_pcov, include_offset, start)
 
 
-def _to_jsonable(o):
+def _to_jsonable(o: Any) -> Any:
     if isinstance(o, np.ndarray):
         return o.tolist()
     if isinstance(o, np.floating):

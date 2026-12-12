@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
+from typing import Any
 import numpy as np
 import yaml
 from ...experiment_runtime import runtime_run_dir
@@ -17,7 +18,7 @@ class AnalysisQualityError(ValueError):
     """原始数据不支持每频率的相位中位数；保留诊断。"""
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: plain(item) for key, item in value.items()}
     if isinstance(value, (list, tuple, np.ndarray)):
@@ -74,7 +75,7 @@ def evaluate(run_dir, config):
     np.savez(results / "optimal_control_median_response.npz", frequency_hz=optimal["frequency_hz"], response_median_v=response, valid_phase_count=counts)
     return diagnostics
 
-def _builtin(value):
+def _builtin(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _builtin(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

@@ -25,7 +25,7 @@ class AnalysisQualityError(ValueError):
         self.diagnostics = diagnostics
 
 
-def plain(value):
+def plain(value: Any) -> Any:
     """会话 JSON 不允许 NaN；科学数组在数值缓存中原样保存。"""
     if isinstance(value, dict):
         return {key: plain(item) for key, item in value.items()}
