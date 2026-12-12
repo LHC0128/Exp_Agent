@@ -1,4 +1,5 @@
 """无硬件预检、设备路由、时钟和统一安全收尾。"""
+from typing import Any
 import math
 from gs200 import GS200Instrument
 from tec_controller import TECInstrument
@@ -31,7 +32,7 @@ def preflight(params, root):
     mapping = load_mapping(root)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     limits = load_safety_limits(root)
-    spans = {
+    spans: dict[str, Any] = {
         "main_magnetic_field": (params.main_magnetic_field,), "temperature": (params.temperature,),
         "Pump_laser_power": (params.pump_laser_power,), "Probe_laser_power": (params.probe_laser_power,),
         "Temp_Switch": (0, 5), "Z_magnetic_field": (-params.z_drive_amplitude/2, params.z_drive_amplitude/2),
@@ -70,7 +71,7 @@ def connect(ctx):
 
 
 def clocks(ctx):
-    physical = {route.mapping_key: route.device for route in ctx.devices["sg"].iter_physical_routes()}
+    physical: dict[str, Any] = {route.mapping_key: route.device for route in ctx.devices["sg"].iter_physical_routes()}
     physical["lockin_demod0"] = ctx.devices["lockin"]
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical})
 
@@ -143,7 +144,7 @@ def configure_main(ctx, *, calibration=False):
 def lockin_snapshot(ctx):
     h, p = ctx.devices["lockin"], ctx.params
     paths = {"main": h.demod_path(p.hf2_demod0_idx), "rf": h.demod_path(p.demod_r_idx)}
-    value = {name: {key: h.get_int(path+"/"+key) for key in ("adcselect", "oscselect", "order", "enable")} |
+    value: dict[str, Any] = {name: {key: h.get_int(path+"/"+key) for key in ("adcselect", "oscselect", "order", "enable")} |
         {key: h.get_double(path+"/"+key) for key in ("rate", "timeconstant", "phaseshift")} for name, path in paths.items()}
     value["inputs"] = [{key: h.get_int(h.sig_in_path(i)+"/"+key) for key in ("ac", "imp50", "diff")} |
         {"range": h.get_double(h.sig_in_path(i)+"/range")} for i in (0, p.sigin2_index)]

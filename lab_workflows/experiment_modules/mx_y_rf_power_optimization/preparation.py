@@ -38,7 +38,7 @@ def initial_config(params) -> dict[str, Any]:
             "probe_power_v": params.probe_laser_power_v, "outputs_on": True})
 
 
-def shutdown(devices, channels, pump_params, power_params, *, disconnect_tec=True):
+def shutdown(devices, channels, pump_params, power_params, *, disconnect_tec=True) -> dict[str, Any]:
     """任一恢复失败仍尝试其它安全动作，绝不把断开通信当作关闭输出。"""
     errors = []
     try:
@@ -47,7 +47,7 @@ def shutdown(devices, channels, pump_params, power_params, *, disconnect_tec=Tru
     except Exception as exc:
         report = {"completed": False, "errors": [str(exc)]}
         errors.append(str(exc))
-    restore = dict(pump_power_v=power_params.pump_laser_power_v,
+    restore: dict[str, Any] = dict(pump_power_v=power_params.pump_laser_power_v,
         probe_power_v=power_params.probe_laser_power_v, outputs_on=True, success=False, error=None)
     try:
         restore_mx_y_rf_laser_powers(devices, channels,

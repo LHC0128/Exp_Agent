@@ -1,5 +1,6 @@
 """离线输入资格、零点/脉冲 CSV 读取与两段表征；不连接仪器，不改写 raw。"""
 from __future__ import annotations
+from typing import Any
 
 import csv
 import hashlib
@@ -52,7 +53,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     root = Path(run_dir)
     raw = output_path(root, "raw")
     paths = [output_path(root, "experiment_config.yaml"), *sorted(raw.glob("*.csv")), *sorted(raw.glob("*.npz"))]
@@ -78,7 +79,7 @@ def _read_csv(path: Path) -> dict[str, np.ndarray]:
                 i_base_a=optional("i_base_a"), peak_a=optional("peak_a"))
 
 
-def _stats(values, elapsed, dt_s):
+def _stats(values, elapsed, dt_s) -> dict[str, Any]:
     values = np.asarray(values, float)
     elapsed = np.asarray(elapsed, float)
     taus, devs = processing.allan_deviation(values, dt_s)
@@ -113,7 +114,7 @@ def _decile_change(values):
     return change, se
 
 
-def _sampling(elapsed, nominal_dt_s):
+def _sampling(elapsed, nominal_dt_s) -> dict[str, Any]:
     """采样完整性：间隔中位数、最大间隔与超长间隔个数。"""
     dt = np.diff(np.asarray(elapsed, float))
     if dt.size == 0:
@@ -132,7 +133,7 @@ def zero_report(run_dir, params):
     (output_path(run_dir, "results")).mkdir(parents=True, exist_ok=True)
     b_nt_per_ma = params.coil_constant_hz_per_ma / GYROMAGNETIC_RATIO_HZ_PER_NT
     windows = _window_report(run_dir, params, b_nt_per_ma)
-    segments = {}
+    segments: dict[str, Any] = {}
     for mode in ("dg0", "baseline"):
         path = _mode_file(run_dir, mode)
         if not path.is_file():
@@ -200,7 +201,7 @@ def _load_window(path):
     return volts, meta
 
 
-def _window_report(run_dir, params, b_nt_per_ma):
+def _window_report(run_dir, params, b_nt_per_ma) -> dict[str, Any]:
     """逐帧读原始 NPZ：窗口内噪声、窗口均值时间序列与中位功率谱；缺帧时返回空。"""
     summary, series, psd = {}, {}, {}
     for mode in ("dg0", "baseline"):
@@ -244,7 +245,7 @@ def _window_report(run_dir, params, b_nt_per_ma):
     return dict(summary=summary, series=series, psd=psd)
 
 
-def _median_psd(frames, interval_s, b_nt_per_ma):
+def _median_psd(frames, interval_s, b_nt_per_ma) -> dict[str, Any]:
     """一帧一个 Welch 谱，取各频点中位数；频率上限为采样率的奈奎斯特频率。"""
     from scipy.signal import welch
     spectra = []
@@ -409,7 +410,7 @@ def _pulse_rows_from_frames(run_dir, params):
 def pulse_report(run_dir, params):
     """B02：优先由逐帧原始波形重算 Q/θ，再给分布、漂移、Allan 与不对称。"""
     (output_path(run_dir, "results")).mkdir(parents=True, exist_ok=True)
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID, coil_constant_hz_per_ma=params.coil_constant_hz_per_ma,
+    summary: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID, coil_constant_hz_per_ma=params.coil_constant_hz_per_ma,
                    b_nt_per_ma=params.coil_constant_hz_per_ma / GYROMAGNETIC_RATIO_HZ_PER_NT,
                    pulse_width_us=params.pulse_width_us, pulse_period_us=params.pulse_period_us)
     rows, captures, adc_step = _pulse_rows_from_frames(run_dir, params)
@@ -433,7 +434,7 @@ def pulse_report(run_dir, params):
     sign, theta, elapsed = data["sign"], data["theta_pi"], data["elapsed_s"]
     positive, negative = sign == "+", sign == "-"
     dt = float(np.median(np.diff(elapsed))) if elapsed.size > 1 else 0.0
-    stats = {}
+    stats: dict[str, Any] = {}
     for name, mask in (("plus", positive), ("minus", negative)):
         if np.count_nonzero(mask) >= 2:
             stats[name] = _stats(theta[mask], elapsed[mask], dt)

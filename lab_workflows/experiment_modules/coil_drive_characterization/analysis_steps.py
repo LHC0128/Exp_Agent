@@ -1,5 +1,6 @@
 """离线输入资格、帧读取与两段分析；不连接仪器，不改写 raw。"""
 from __future__ import annotations
+from typing import Any
 
 import hashlib
 import json
@@ -42,7 +43,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     root = Path(run_dir)
     paths = [output_path(root, "experiment_config.yaml"), *sorted(output_path(root, "raw").glob("*.npz"))]
     return {p.relative_to(root).as_posix(): signature(p) for p in paths}
@@ -75,7 +76,7 @@ def transfer(run_dir, params):
     noise = [float(np.std(v)) for _, _, _, v in load_frames(run_dir, {"zero_on"})]
     baseline = float(np.mean(zero["zero_off"]))
     offset = (float(np.mean(zero["zero_on"])) - baseline) / r
-    result = {"zero_offset": dict(scope_baseline_v=baseline, offset_current_a=offset,
+    result: dict[str, Any] = {"zero_offset": dict(scope_baseline_v=baseline, offset_current_a=offset,
                                   offset_current_frame_std_a=float(np.std(zero["zero_on"]) / r),
                                   noise_rms_a=float(np.mean(noise) / r))}
     gain = load_frames(run_dir, {"gain_check"})

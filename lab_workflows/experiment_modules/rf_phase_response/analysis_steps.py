@@ -10,6 +10,7 @@
 本模块不连接仪器；只读运行目录的配置与原始帧，产物写 ``results/``。
 """
 from __future__ import annotations
+from typing import Any
 
 import csv
 import hashlib
@@ -74,7 +75,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     """分步分析用的输入指纹：配置与 raw 下全部原始文件。"""
     root = Path(run_dir)
     raw = output_path(root, "raw")
@@ -88,7 +89,7 @@ def _run_state(run_dir):
     return run_format.read_config(Path(run_dir) / "experiment_config.yaml") or {}
 
 
-def _base_summary(params, version):
+def _base_summary(params, version) -> dict[str, Any]:
     return dict(experiment_id=run_format.EXPERIMENT_ID,
                 raw_format_version=version,
                 rf_frequency_hz=params.y_rf_freq_hz, rf_vpp=params.y_rf_vpp,
@@ -196,12 +197,12 @@ def _point_complex(point):
     return point["R_mean_v"] * np.exp(1j * math.radians(point["theta_mean_deg"]))
 
 
-def _component_record(value, sem=0.0):
+def _component_record(value, sem=0.0) -> dict[str, Any]:
     return dict(re_v=float(value.real), im_v=float(value.imag), abs_v=float(abs(value)),
                 arg_deg=float(math.degrees(math.atan2(value.imag, value.real))), sem_v=float(sem))
 
 
-def _repeat_components(rows, phases):
+def _repeat_components(rows, phases) -> dict[str, Any]:
     """每次重复都齐全时逐重复分解，给三分量的标准误；不齐全时返回空。"""
     by_repeat: dict[int, dict[float, complex]] = {}
     for row in rows:

@@ -1,4 +1,5 @@
 """Probe 逐点扫描；每次重复独立门控，已读数据先恢复温控再写盘。"""
+from typing import Any
 from pathlib import Path
 from uuid import uuid4
 import json
@@ -37,7 +38,7 @@ def persist_power(path, power, index, records):
         raise
 
 
-def read_record(ctx):
+def read_record(ctx) -> dict[str, Any]:
     p = ctx.params
     results = daq.acquire_data(ctx.devices["lockin"], DAQConfig(
         device=ctx.mapping["lockin_demod0"]["device_id"], trigger_type=0, duration=p.acq_duration,
@@ -53,7 +54,7 @@ def read_record(ctx):
     return dict(x=x, y=y, time_s=axis, metadata=acquisition_metadata(results), rate=rate)
 
 
-def acquire_scan(ctx):
+def acquire_scan(ctx) -> dict[str, Any]:
     preparation.verify_ready(ctx)
     p, raw = ctx.params, ctx.directory.raw
     powers = np.linspace(p.probe_power_start, p.probe_power_stop, p.probe_power_points)

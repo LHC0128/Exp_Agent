@@ -1,4 +1,5 @@
 """Pump 触发、主解调校相与恒定 XY 外部 AM 链路。"""
+from typing import Any
 import math
 from lockin_amplifier import demod
 from ...steps import acquisition_window, calibrate_demod_phase, PhaseCalibrationConfig
@@ -59,7 +60,7 @@ def xy_field(ctx):
         sg.set_burst_state(False, channel=ch[envelope]); sg.set_mod_state(False, channel=ch[envelope])
         sg.setup_dc(p.xy_dc_voltage, channel=ch[envelope])
         sg.set_output(True, channel=ch[carrier]); sg.set_output(True, channel=ch[envelope])
-    result = dict(enabled=p.enable_xy_carrier_phase_cal, x_carrier_phase_initial_deg=x_phase,
+    result: dict[str, Any] = dict(enabled=p.enable_xy_carrier_phase_cal, x_carrier_phase_initial_deg=x_phase,
         y_carrier_phase_initial_deg=y_phase, am_dc_V=p.xy_dc_voltage, target_xy_phase_diff_deg=90,
         x_carrier_phase_calibrated_deg=x_phase, y_carrier_phase_calibrated_deg=y_phase,
         phase_cal_success_x=False, phase_cal_success_y=False, n_iter_x=0, n_iter_y=0)

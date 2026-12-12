@@ -1,5 +1,6 @@
 """离线分析：按宽度汇总逐发 θ，线性内插 θ = 目标角 的宽度，并反推等效线圈常数。"""
 from __future__ import annotations
+from typing import Any
 
 import csv
 import hashlib
@@ -43,7 +44,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     """分步分析用的输入指纹：配置、扫描表与全部原始帧。"""
     root = Path(run_dir)
     raw = output_path(root, "raw")
@@ -68,7 +69,7 @@ def scan_report(run_dir, params):
     """B01：θ(宽度) 的线性内插、π 宽度、等效线圈常数与残差。"""
     (output_path(run_dir, "results")).mkdir(parents=True, exist_ok=True)
     path = output_path(run_dir, "raw/scan.csv")
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID,
+    summary: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID,
                    coil_constant_hz_per_ma=params.coil_constant_hz_per_ma,
                    target_angle_pi=params.target_angle_pi,
                    predicted_width_us=params.predicted_width_us(),

@@ -4,6 +4,7 @@
 实验的参数、帧标签与状态键绑定，并继续保存 A05/A06 的基带扫频与噪声分段流程。
 """
 from __future__ import annotations
+from typing import Any
 
 import math
 import time
@@ -108,7 +109,7 @@ def _sweep(ctx, carrier, cal, lockin):
         if not math.isfinite(pm_rad) or pm_rad <= 0:
             raise SafetyAbort(f"MFLI MF-MOD 调相深度回读无效：{pm_rad}")
         xy_label = f"pm_{i:02d}_xy"
-        row = dict(frequency_hz=f_hz, repeat=False, scope_label=None, xy_label=None,
+        row: dict[str, Any] = dict(frequency_hz=f_hz, repeat=False, scope_label=None, xy_label=None,
                    phase_pk_rad=pm_rad, modulation_hz=f_hz, electrical_accepted=True,
                    accepted=False, reason="尚未完成")
         ctx.state["transfer"].append(row)
@@ -128,7 +129,7 @@ def _baseline(ctx, carrier, lockin):
     report_runtime_progress("A06", "关闭调制边带保留 5 kHz 连续载波", 10, estimated_remaining_seconds=None)
     carrier.stop_pm()
     count = int(ctx.params.noise_n_avg)
-    state = dict(
+    state: dict[str, Any] = dict(
         accepted=False,
         electrical_accepted=True,
         quality_passed=False,

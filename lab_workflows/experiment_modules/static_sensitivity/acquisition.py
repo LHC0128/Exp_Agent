@@ -1,6 +1,7 @@
 """静磁场直流色散采集；只接收已连接设备，导入无硬件副作用。"""
 
 from __future__ import annotations
+from typing import Any
 from ...steps.acquisition_window import acquisition_window, DeferredAcquisitionWrites
 
 import time
@@ -56,7 +57,7 @@ def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp
                         temp_channel: int, hf2, path: Path) -> None:
     """纯 DC 正向扫描，逐点中位数；即使失败也保留已经读取的样本。"""
     offsets = np.linspace(params.dispersion_start_v, params.dispersion_stop_v, params.dispersion_steps)
-    data = {
+    data: dict[str, Any] = {
         "schema_version": np.array(RAW_FORMAT_VERSION),
         "offsets_v": offsets,
         "completed_mask": np.zeros(offsets.size, dtype=bool),
@@ -170,7 +171,7 @@ def acquire_noise(ctx):
         name = f"gs200_range_{current_range * 1000:g}mA"
         noise_dir = directory.raw / "noise_raw" / name
         noise_dir.mkdir(parents=True, exist_ok=True)
-        measurement = dict(directory=name, current_range_set_A=current_range,
+        measurement: dict[str, Any] = dict(directory=name, current_range_set_A=current_range,
                            current_range_actual_A=actual_range, current_setpoint_actual_A=actual_current,
                            samples_saved=0)
         measurements.append(measurement)

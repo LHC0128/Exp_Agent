@@ -5,6 +5,7 @@
 全部量以电压（V）和斜率（mV/V）报告，不做线圈常数或磁场换算。
 """
 from __future__ import annotations
+from typing import Any
 
 import csv
 import hashlib
@@ -49,7 +50,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()] if path.is_file() else None
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     root = Path(run_dir)
     paths = [output_path(root, "experiment_config.yaml"), output_path(root, GRID_FILE)]
     return {p.relative_to(root).as_posix(): signature(p) for p in paths if p.is_file()}
@@ -87,7 +88,7 @@ def _point_means(rows):
             np.asarray(sem2), np.asarray(sem1))
 
 
-def _fit_plane(x_mv, y_mv, values):
+def _fit_plane(x_mv, y_mv, values) -> dict[str, Any]:
     """复数平面拟合 c = a + b·x + c·y（x、y 以 mV 计）；返回系数、协方差与残差。"""
     design = np.column_stack([np.ones_like(x_mv), x_mv, y_mv])
     coef, *_ = np.linalg.lstsq(design, values, rcond=None)

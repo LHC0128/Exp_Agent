@@ -1,4 +1,5 @@
 """离线输入资格、参数覆盖、内容指纹与科学产物存取。"""
+from typing import Any
 from dataclasses import fields
 from pathlib import Path
 import hashlib
@@ -67,7 +68,7 @@ def signature(path):
     return [path.stat().st_size, digest.hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     load_config(run_dir)
     return dict(analysis_version="z-field-bandwidth-v1", config=signature(output_path(run_dir, "experiment_config.yaml")),
         raw={path.relative_to(run_dir).as_posix(): signature(output_path(run_dir, path.relative_to(run_dir)))
@@ -147,13 +148,13 @@ def read_product(path):
     return restore(value)
 
 
-def write_responses(run_dir, points, params):
+def write_responses(run_dir, points, params) -> dict[str, Any]:
     responses = extract_responses(points, params)
     write_product(output_path(run_dir, "results/responses.json"), responses)
     return dict(n_points=len(points), baseline_present=any(point["is_baseline"] for point in points))
 
 
-def write_bandwidth(run_dir, config, params, points):
+def write_bandwidth(run_dir, config, params, points) -> dict[str, Any]:
     responses = read_product(output_path(run_dir, "results/responses.json"))
     result = calculate_bandwidth(responses, config, params, points, run_dir)
     save_npz(output_path(run_dir, "results/frequency_response.npz"), **result.pop("save_npz"))

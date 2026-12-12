@@ -1,4 +1,5 @@
 """原 ConstXY 科学算法，保持公式、有效掩码及优化器设置。"""
+from typing import Any
 import numpy as np
 from scipy import signal as scipy_signal, optimize as scipy_optimize
 
@@ -46,7 +47,7 @@ def extract_drive_response(y: np.ndarray, fs: float, drive_freq: float,
         amplitude_V, picked_freq_Hz, freq_error_Hz, method, is_suspicious,
         bin_freq_Hz, nperseg_used, df_Hz
     """
-    out = {
+    out: dict[str, Any] = {
         "amplitude_V": np.nan,
         "picked_freq_Hz": np.nan,
         "freq_error_Hz": np.nan,
@@ -163,7 +164,7 @@ def extract_offline_lockin_response(y: np.ndarray, fs: float, drive_freq: float,
         offline_lockin_phase_rad, offline_lockin_phase_deg,
         n_cycles_used, n_samples_used, is_valid
     """
-    out = {
+    out: dict[str, Any] = {
         "offline_lockin_x_V": np.nan,
         "offline_lockin_y_V": np.nan,
         "offline_lockin_r_V": np.nan,
@@ -238,7 +239,7 @@ def compute_bandwidth(freqs: np.ndarray, response: np.ndarray,
         peak_freq_Hz, peak_value, f_low_Hz, f_high_Hz, bandwidth_Hz,
         q_factor, threshold, bandwidth_is_censored, n_points, n_excluded
     """
-    out = {
+    out: dict[str, Any] = {
         "peak_freq_Hz": None,
         "peak_value": None,
         "f_low_Hz": None,
@@ -338,7 +339,7 @@ def fit_lorentzian(freqs: np.ndarray, response: np.ndarray,
                 "n_points",
                 "fit_curve_freqs", "fit_curve_values",
                 "message", "model"]
-    out = {k: None for k in out_keys}
+    out: dict[str, Any] = {k: None for k in out_keys}
     out["model"] = "A * hwhm / sqrt((f - f0)^2 + hwhm^2)"
     out["model_type"] = "sqrt_lorentzian_amplitude"
     out["width_definition"] = "power_hwhm_fwhm_and_amplitude_3db_half_full_width"
@@ -435,7 +436,7 @@ def _double_lorentzian_no_offset(f, P0, Gamma, Omega):
     return _double_lorentzian_model(f, P0, Gamma, Omega, 0.0)
 
 
-def _dl_start_values(f_v, r_v, p0_P0, p0_Gamma, p0_Omega, p0_offset):
+def _dl_start_values(f_v, r_v, p0_P0, p0_Gamma, p0_Omega, p0_offset) -> dict[str, Any]:
     """峰位/谷值统计与原自动初始猜测。"""
     f_min_data = float(f_v.min())
     f_max_data = float(f_v.max())
@@ -463,7 +464,7 @@ def _dl_start_values(f_v, r_v, p0_P0, p0_Gamma, p0_Omega, p0_offset):
                 Omega_0=Omega_0, Gamma_0=Gamma_0, P0_0=P0_0, C_0=C_0)
 
 
-def _dl_bounds(start, r_v, include_offset, Gamma_min, Gamma_max, Omega_min, Omega_max):
+def _dl_bounds(start, r_v, include_offset, Gamma_min, Gamma_max, Omega_min, Omega_max) -> dict[str, Any]:
     """原边界规则：以数据跨度与初始猜测给出 Γ/Ω/P0 上界。"""
     f_min_data = start["f_min_data"]
     f_max_data = start["f_max_data"]
@@ -683,7 +684,7 @@ def fit_doublelorentzian(freqs: np.ndarray, response: np.ndarray,
                 "residual_std", "residual_max", "n_points",
                 "fit_curve_freqs", "fit_curve_values",
                 "message", "model", "LARMOR_FREQ_Hz_input"]
-    out = {k: None for k in out_keys}
+    out: dict[str, Any] = {k: None for k in out_keys}
     out["model"] = (
         "C + P0 * sqrt(Gamma^2 + f^2) / "
         "sqrt((Gamma^2 - f^2 + Omega_Ctrl^2)^2 + 4 * Gamma^2 * f^2)")
@@ -742,7 +743,7 @@ def _to_jsonable_friendly(fit_dict):
     if not isinstance(fit_dict, dict):
         return {}
     skip = {"fit_curve_freqs", "fit_curve_values"}
-    out = {}
+    out: dict[str, Any] = {}
     for k, v in fit_dict.items():
         if k in skip:
             continue

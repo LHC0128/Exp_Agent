@@ -102,7 +102,7 @@ def load_scan(run_dir):
     return scan
 
 
-def load_inputs(run_dir, config):
+def load_inputs(run_dir, config) -> dict[str, Any]:
     scan = load_scan(run_dir)
     fs = config.get("actual_rates", {}).get("hf2_noise_rate_Sa_s")
     duration = config["parameters"].get("noise_duration")
@@ -131,7 +131,7 @@ def load_inputs(run_dir, config):
     return dict(dispersion_points=int(scan["offsets_v"].size), noise_files=len(files))
 
 
-def dispersion_fit(run_dir, config, z_v_to_nt):
+def dispersion_fit(run_dir, config, z_v_to_nt) -> dict[str, Any]:
     results = run_dir / "results"
     scan = load_scan(run_dir)
     offsets = scan["offsets_v"]
@@ -163,7 +163,7 @@ def dispersion_fit(run_dir, config, z_v_to_nt):
         _save_summary(results, {"success": False, "experiment_id": "static-sensitivity", "fit_valid": False,
                                 "fit_rejection_reasons": fit_result.rejection_reasons})
         raise ValueError(error)
-    payload = {"fit_" + name: value if value is not None else np.empty((0, 0))
+    payload: dict[str, Any] = {"fit_" + name: value if value is not None else np.empty((0, 0))
                for name, value in asdict(fit_result).items()}
     payload["fit_rejection_reasons"] = np.asarray(fit_result.rejection_reasons, dtype=str)
     np.savez(results / "dispersion_fit.npz", offsets_v=offsets, fit_mask=fit_mask,
@@ -173,7 +173,7 @@ def dispersion_fit(run_dir, config, z_v_to_nt):
                 fit_r_squared=float(fit_result.r_squared), fit_rmse=float(fit_result.rmse))
 
 
-def noise_psd(run_dir, config):
+def noise_psd(run_dir, config) -> dict[str, Any]:
     freq, psd, ranges, actual, current, n_avg = _load_noise(run_dir / "raw", config["parameters"],
         config.get("actual_rates", {}), config.get("gs200_range_measurements", []))
     np.savez(run_dir / "results/noise_psd.npz", freq=freq, psd_avg_by_range=psd,

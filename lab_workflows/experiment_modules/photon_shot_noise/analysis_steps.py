@@ -1,4 +1,5 @@
 """离线输入资格、原 Welch/ASD 算法与加权线性拟合；不连接仪器。"""
+from typing import Any
 from dataclasses import fields
 from pathlib import Path
 import hashlib
@@ -59,7 +60,7 @@ def resolve_options(params, values):
     return resolved
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     config, _ = load_config(run_dir)
     config = {key: value for key, value in config.items() if key not in ("analysis_status", "analysis_error")}
     raw = output_path(run_dir, "raw")
@@ -134,7 +135,7 @@ def load_inputs(run_dir, params, *, compute=False):
             all_psd_y.append(np.mean(py, axis=0) if py else np.full_like(freqs_saved, np.nan))
     if not compute:
         return dict(completed_points=len(powers), valid_records=int(np.count_nonzero(valid)))
-    data = dict(probe_powers=powers, actual_rate=np.asarray(reference_rate), flat_freq_limit=np.asarray(flat_limit),
+    data: dict[str, Any] = dict(probe_powers=powers, actual_rate=np.asarray(reference_rate), flat_freq_limit=np.asarray(flat_limit),
         frequencies=freqs_saved, all_asd_x=np.asarray(all_asd_x), all_asd_y=np.asarray(all_asd_y),
         psd_xm=np.asarray(all_psd_x), psd_ym=np.asarray(all_psd_y), all_rms=np.asarray(all_rms),
         valid_records=np.asarray(valid))
@@ -149,13 +150,13 @@ def load_inputs(run_dir, params, *, compute=False):
     return data
 
 
-def write_statistics(run_dir, data):
+def write_statistics(run_dir, data) -> dict[str, Any]:
     save_npz(output_path(run_dir, "results/noise_statistics.npz"), **data)
     return dict(completed_points=len(data["probe_powers"]),
         valid_records=int(np.count_nonzero(data["valid_records"])))
 
 
-def statistics(run_dir):
+def statistics(run_dir) -> dict[str, Any]:
     with np.load(output_path(run_dir, "results/noise_statistics.npz"), allow_pickle=False) as data:
         return {key: data[key] for key in data.files}
 
@@ -164,7 +165,7 @@ def linear_model(power, alpha, beta):
     return alpha * power + beta
 
 
-def fit(run_dir, params):
+def fit(run_dir, params) -> dict[str, Any]:
     data = statistics(run_dir)
     powers = data["probe_powers"]
     report = dict(method="Welch PSD->ASD flat median->ASD^2 fit", fit={},
@@ -209,7 +210,7 @@ def read_fit_summary(run_dir):
     return summary
 
 
-def write_report(run_dir):
+def write_report(run_dir) -> dict[str, Any]:
     fit_result = read_fit_summary(run_dir)
     if fit_result.get("status") != "completed":
         raise AnalysisQualityError("拟合质量未通过")

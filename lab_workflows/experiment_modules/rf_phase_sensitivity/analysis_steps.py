@@ -1,5 +1,6 @@
 """从封存的 XY 帧测量基带增益和噪声；兼容旧版含示波器监视帧的归档目录。"""
 from __future__ import annotations
+from typing import Any
 
 from collections import Counter
 import csv
@@ -108,7 +109,7 @@ def resolve_options(base, options):
     return base
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     """按语义绑定采集配置并逐帧检查内容；忽略适配器回写的分析状态。"""
     config = run_format.read_config(output_path(run_dir, "experiment_config.yaml"))
     if not isinstance(config, dict):
@@ -154,7 +155,7 @@ def _lockin(metadata):
     state = metadata.get("lockin")
     if not isinstance(state, dict):
         raise ValueError("缺少锁相回读状态")
-    attestation = {key: _number(state.get(key)) for key in LOCKIN_KEYS}
+    attestation: dict[str, Any] = {key: _number(state.get(key)) for key in LOCKIN_KEYS}
     if (any(value is None for value in attestation.values())
             or any(attestation[key] <= 0 for key in LOCKIN_KEYS[1:])
             or not 1 <= attestation["order"] <= 8 or not attestation["order"].is_integer()):
@@ -201,7 +202,7 @@ def _transfer_rows(run_dir, attempts, configured, calibration):
         if not isinstance(electrical, bool):
             electrical = item.get("accepted")
         scope, xy = _text(item.get("scope_label")), _text(item.get("xy_label"))
-        row = dict(attempt=index, frequency_hz=f, repeat=repeat if isinstance(repeat, bool) else None,
+        row: dict[str, Any] = dict(attempt=index, frequency_hz=f, repeat=repeat if isinstance(repeat, bool) else None,
                    scope_label=scope, xy_label=xy, phase_pk_rad=pm, phase_scatter_rad=_number(item.get("phase_scatter_rad")),
                    am_fraction_pk=_number(item.get("am_fraction_pk")), center_error_deg=_number(item.get("center_error_deg")),
                    electrical_accepted=electrical if isinstance(electrical, bool) else None,
@@ -273,7 +274,7 @@ def _transfer_rows(run_dir, attempts, configured, calibration):
 
 
 def _gates(rows, accepted, lowest, anchor, *, repeat_expected=None):
-    closure = dict(frequency_hz=lowest, accepted_range=list(CLOSURE_RANGE), passed=False)
+    closure: dict[str, Any] = dict(frequency_hz=lowest, accepted_range=list(CLOSURE_RANGE), passed=False)
     if (gain := accepted.get(lowest, {}).get("normalized_gain")) is None:
         closure["reason"] = "最低配置频点缺少合格增益或有效静态 K0"
     else:
@@ -287,7 +288,7 @@ def _gates(rows, accepted, lowest, anchor, *, repeat_expected=None):
     if not repeat_expected and not has_repeat:
         return closure, dict(frequency_hz=None, configured=False, passed=True, reason="")
 
-    repeat = dict(frequency_hz=anchor, configured=True, passed=False)
+    repeat: dict[str, Any] = dict(frequency_hz=anchor, configured=True, passed=False)
     if (len(rows) < 2 or rows[0]["frequency_hz"] != anchor or rows[0]["repeat"] is not False
             or rows[-1]["frequency_hz"] != anchor or rows[-1]["repeat"] is not True
             or sum(row["repeat"] is True for row in rows) != 1):
@@ -343,7 +344,7 @@ def _noise(run_dir, noise, rows, reference, segment_s, *, expected_segments=None
     raw_electrical = noise.get("electrical_accepted")
     electrical = (raw_electrical if isinstance(raw_electrical, bool) else noise.get("accepted")) is True
     explicit_rejected = raw_electrical is False or (raw_electrical is None and noise.get("accepted") is False)
-    details = dict(xy_label=xy, xy_labels=labels or [], electrical_accepted=electrical,
+    details: dict[str, Any] = dict(xy_label=xy, xy_labels=labels or [], electrical_accepted=electrical,
                    electrical_reason=_text(noise.get("reason")))
     hard_reasons, warnings = [], []
     if explicit_rejected or (bool(labels) and not electrical):
@@ -690,7 +691,7 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
     """全量计算可解析的频响与等效相位噪声；参考质检超限记为告警但不扣留绘图。"""
     configured = sorted(params.pm_frequencies_hz)
     config_calibration = _mapping(config.get("calibration"))
-    calibration = {key: value for key in CALIBRATION_KEYS if (value := _number(config_calibration.get(key))) is not None}
+    calibration: dict[str, Any] = {key: value for key in CALIBRATION_KEYS if (value := _number(config_calibration.get(key))) is not None}
     cal_warnings = [w for w in config_calibration.get("quality_warnings") or [] if isinstance(w, str) and w]
     if config_calibration.get("accepted") is not True and not cal_warnings:
         calibration.pop("k0_v_per_rad", None)
@@ -760,7 +761,7 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
     complete = bool(metrics) and len(accepted) == len(configured) and status == "completed"
     clean_primary = sum(1 for row in accepted.values() if row["quality_passed"])
     quality_passed = bool(metrics) and not block_reasons and not advisory_warnings
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
+    summary: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
                    analysis_version=ANALYSIS_VERSION, input_fingerprint=expected_fingerprint,
                    acquisition_status=status, acquisition_failure_reason=_text(config.get("failure_reason")),
                    result_status="complete" if complete else "partial" if rows or frequency.size else "no_usable_data",

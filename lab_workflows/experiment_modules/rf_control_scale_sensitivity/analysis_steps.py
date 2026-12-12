@@ -1,4 +1,5 @@
 """只读原始数据，按 DirectAW 色散中心斜率及固定目标 RF 口径分析各倍率。"""
+from typing import Any
 from pathlib import Path
 import csv
 import json
@@ -139,12 +140,12 @@ def fit_dispersive_slope(field, response):
         fitted=dispersive(field, *parameters), fit_field_nT=fit["fit_x_nT"], fit_x_V=fit["fit_y_V"])
 
 
-def response_fit(directory, config, *, component="X"):
+def response_fit(directory, config, *, component="X") -> dict[str, Any]:
     rows, arrays = [], {}
     for index, (record, path, child) in enumerate(load_inputs(directory, config)):
         key = f"p{index:04d}"
         factor = child["parameters"].get("CONTROL_SCALE_FACTORS", {}).get(record["control"], 1.0)
-        row = dict(record, key=key, control_scale_factor=factor,
+        row: dict[str, Any] = dict(record, key=key, control_scale_factor=factor,
             effective_control_scale=record["scale"] * factor,
             valid=False, dispersive_fit_valid=False, lorentzian_fit_valid=False,
             rf_phase_mode="nominal_control" if child["raw_format_version"] == 1 else "scan" if child["parameters"].get("Z_PHASE_SCAN_ENABLED", True) else "manual",
@@ -218,7 +219,7 @@ def load_noise_spectra(directory, parameters, nperseg):
     return frequency, np.asarray(spectra), rates, files
 
 
-def noise_psd(directory, config, nperseg_config):
+def noise_psd(directory, config, nperseg_config) -> dict[str, Any]:
     index, arrays, quality_rows = [], {}, []
     low, high = (config["analysis_options"][name] for name in ("band_min_hz", "band_max_hz"))
     policy = config["analysis_options"]["noise_outlier_policy"]
@@ -277,7 +278,7 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
     valid = [row for row in rows if row["valid"]]
     # HWHM 不是硬截止，不能让一个点屏蔽整组；各点只检查设定频带的实际 PSD 覆盖。
     band_valid = config["parameters"]["INCLUDE_NOISE"] and bool(valid)
-    arrays = {}
+    arrays: dict[str, Any] = {}
     quality_summary = read_json(directory / "results/psd_index.json")
     noise_quality = {record["key"]: record for record in quality_summary["points"]}
     for row in rows:
@@ -305,7 +306,7 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
             arrays.update({key + "_frequency_Hz": frequency, key + "_raw_fT_per_sqrtHz": raw,
                            key + "_single_pole_estimate_fT_per_sqrtHz": estimated,
                            key + "_unfiltered_fT_per_sqrtHz": unfiltered})
-    controls = {}
+    controls: dict[str, Any] = {}
     for name in dict.fromkeys(row["control"] for row in rows):
         group = [row for row in rows if row["control"] == name]
         reference = next((row for row in group if row["scale"] == 1), None)

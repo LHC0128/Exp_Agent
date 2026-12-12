@@ -54,7 +54,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     root = Path(run_dir)
     raw = output_path(root, "raw")
     paths = [output_path(root, "experiment_config.yaml")]
@@ -110,7 +110,7 @@ def _load_scan_entry(run_dir, path):
     return entry
 
 
-def load_inputs(run_dir, config, params):
+def load_inputs(run_dir, config, params) -> dict[str, Any]:
     if reason := run_format.analysis_block_reason(config):
         raise AnalysisQualityError(reason)
     index_path = output_path(run_dir, "raw/current_scan_index.npz")
@@ -146,7 +146,7 @@ def load_inputs(run_dir, config, params):
 
 # ---- B02 逐曲线拟合 ----
 def _analyze_curve(entry, params):
-    base = dict(index=None, summary_file=entry["summary_file"], current_ma=entry["current_ma"],
+    base: dict[str, Any] = dict(index=None, summary_file=entry["summary_file"], current_ma=entry["current_ma"],
                 current_a=entry["current_a"], drive_v=entry["drive_v"],
                 scan_direction=entry["scan_direction"], predicted_center_hz=entry["predicted_center_hz"],
                 near_zero_skipped=entry["near_zero_skipped"],
@@ -204,7 +204,7 @@ def _analyze_curve(entry, params):
     return base
 
 
-def fit_curves(run_dir, params, config):
+def fit_curves(run_dir, params, config) -> dict[str, Any]:
     inputs = load_inputs(run_dir, config, params)
     curves = []
     try:
@@ -239,7 +239,7 @@ def read_curves(run_dir):
 
 
 # ---- B03 标定 ----
-def _weighted_linear_fit(x, y, sigma):
+def _weighted_linear_fit(x, y, sigma) -> dict[str, Any]:
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     sigma = np.asarray(sigma, dtype=float)
@@ -348,7 +348,7 @@ def _fit_absolute(x, y, sigma, initial):
                 rejection_reasons=[] if solution.success else [str(solution.message)])
 
 
-def evaluate(run_dir, params, config):
+def evaluate(run_dir, params, config) -> dict[str, Any]:
     curves = read_curves(run_dir)
     inputs = load_inputs(run_dir, config, params)
     accepted = np.asarray([curve["fit"]["success"] for curve in curves], dtype=bool)
@@ -513,7 +513,7 @@ def evaluate(run_dir, params, config):
 
 
 # ---- B04 报告 ----
-def report(run_dir, params, config):
+def report(run_dir, params, config) -> dict[str, Any]:
     from . import analysis_plotting
     results = output_path(run_dir, "results")
     curves = read_curves(run_dir)

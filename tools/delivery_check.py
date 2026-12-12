@@ -1,5 +1,6 @@
 """只读汇总交付元数据与当前任务证据；不运行验证，也不决定上传或整仓就绪。"""
 from __future__ import annotations
+from typing import Any
 
 import argparse
 import hashlib
@@ -45,7 +46,7 @@ def _file_signature(path: Path) -> dict:
 
 def _snapshot(root: Path, runner) -> dict:
     raw = _git(root, "head", runner)
-    result = {"head_commit": os.fsdecode(raw).rstrip("\r\n") if raw is not None else None}
+    result: dict[str, Any] = {"head_commit": os.fsdecode(raw).rstrip("\r\n") if raw is not None else None}
     # HEAD 文件内容捕获同一提交上的分支切换，提交 ID 则捕获引用推进。
     for key in ("head_path", "index_path"):
         path = Path(os.fsdecode(_git(root, key, runner)).rstrip("\r\n"))
@@ -68,7 +69,7 @@ def _status(raw: bytes) -> tuple[list[dict], list[dict], list[dict]]:
         if len(field) < 4 or field[2] != " ":
             raise ValueError("Git porcelain v1 记录无效")
         xy, path = field[:2], field[3:]
-        item = {"path": path, "xy": xy}
+        item: dict[str, Any] = {"path": path, "xy": xy}
         if "R" in xy or "C" in xy:
             if index >= len(fields) or not fields[index]:
                 raise ValueError("Git rename/copy 缺少原路径")
@@ -139,7 +140,7 @@ def main(argv: list[str] | None = None, *, _root: Path | None = None, _run_git=N
     parser.add_argument("--report", metavar=".cache/delivery/NAME.json")
     args = parser.parse_args(argv)
     root, runner = (ROOT if _root is None else _root).resolve(), _run_git or subprocess.run
-    result = {"schema_version": 1, "tool": "tools.delivery_check", "root": str(root),
+    result: dict[str, Any] = {"schema_version": 1, "tool": "tools.delivery_check", "root": str(root),
               "status": "collected", "changed": [], "staged": [], "untracked": [],
               "candidates": [], "ignored": [], "local_only": [], "errors": [],
               "task": {"task": args.task, "status": "not_verified", "verified_profiles": [],

@@ -13,6 +13,7 @@ c−1 在峰之后最接近零的位置（实部、虚部各做二次拟合）�
 两种模式下信号小于单点标准误中位数的 5 倍时标记 ``signal_low``。本实验不做漂移校正。
 """
 from __future__ import annotations
+from typing import Any
 
 import csv
 import hashlib
@@ -62,7 +63,7 @@ def signature(path):
     return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     """分步分析用的输入指纹：配置、扫描表与全部逐点序列。"""
     root = Path(run_dir)
     raw = output_path(root, "raw")
@@ -158,7 +159,7 @@ def _complex_sem(values):
     return float(math.sqrt(variance / values.size))
 
 
-def _complex_record(value):
+def _complex_record(value) -> dict[str, Any]:
     return dict(re_v=float(value.real), im_v=float(value.imag), abs_v=float(abs(value)),
                 arg_deg=float(math.degrees(math.atan2(value.imag, value.real))))
 
@@ -391,7 +392,7 @@ def scan_report(run_dir, params):
     output_path(root, "results").mkdir(parents=True, exist_ok=True)
     config = _run_state(root)
     rf_phase_deg, phase_check, phase_source = _phase_record(config, params)
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID,
+    summary: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID,
                    rf_frequency_hz=params.y_rf_freq_hz, rf_vpp=params.y_rf_vpp,
                    pulse_period_us=params.pulse_period_us, peak_current_ma=params.z_peak_current_ma,
                    edge_us=params.z_pulse_edge_us, n_repeat=params.n_repeat,

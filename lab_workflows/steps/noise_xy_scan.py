@@ -119,7 +119,7 @@ class NoiseXYScan(StagedWorkflow):
             raise RuntimeError("设备库、映射或安全限值已改变，请结束会话后重新连接")
         self.params, self.mapping, self.limits, self.axes = self._preflight_state(self.params)
 
-    def snapshot(self):
+    def snapshot(self) -> dict[str, Any]:
         return dict(session_id=self.session_id, revision=self.revision,
             status="closed" if self.closed else "running" if self.current_step else "waiting",
             parameters=self.params.to_external(), steps=self.states, current_step=self.current_step,

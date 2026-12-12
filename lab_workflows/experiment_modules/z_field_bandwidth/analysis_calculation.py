@@ -1,8 +1,9 @@
 """按原 Z 带宽步骤提取响应、计算三路带宽并生成兼容数据。"""
+from typing import Any
 import numpy as np
 from .analysis_algorithms import (extract_drive_response, extract_baseline_amplitude, extract_offline_lockin_response, compute_bandwidth, _interp_at, _ratio_stats)
 
-def extract_responses(point_data, params):
+def extract_responses(point_data, params) -> dict[str, Any]:
     acquisition_mode = params.acquisition_mode
     DAQ_RESPONSE_METHOD = params.daq_response_method
     LOCAL_PEAK_REL_WINDOW = params.local_peak_rel_window
@@ -148,7 +149,7 @@ def extract_responses(point_data, params):
     return dict(records_daq=records_daq, records_demod_r=records_demod_r, records_offline_lockin=records_offline_lockin, baseline_amp=baseline_amp, freqs_daq=freqs_daq, amps_raw=amps_raw, amps_corr=amps_corr, picked_freqs=picked_freqs, freq_errors=freq_errors, is_suspicious_arr=is_suspicious_arr, freqs_dR=freqs_dR, R_vec=R_vec, R_scalar=R_scalar, R_scalar_std=R_scalar_std, X_mean=X_mean, Y_mean=Y_mean, phase_vec_deg=phase_vec_deg, phase_vec_rad=phase_vec_rad, freqs_li=freqs_li, li_x=li_x, li_y=li_y, li_r=li_r, li_phase_deg=li_phase_deg, li_phase_rad=li_phase_rad, li_n_cycles=li_n_cycles, li_n_samples=li_n_samples, li_valid=li_valid)
 
 
-def _compute_bandwidths(acquisition_mode, responses, params):
+def _compute_bandwidths(acquisition_mode, responses, params) -> dict[str, Any]:
     """按采集模式计算 direct FFT、离线锁相与硬件 demod_r 的 -3 dB 带宽。"""
     freqs_daq = responses['freqs_daq']
     amps_raw = responses['amps_raw']
@@ -475,7 +476,7 @@ def _npz_response_fields(freq_response, demod_r_response, baseline_amp, params):
     """NPZ 的频响数组、基线与取值方法属性；旧字段按存在性写入。"""
     DAQ_RESPONSE_METHOD = params.daq_response_method
     OFFLINE_LOCKIN_USE_INTEGER_CYCLES = params.offline_lockin_use_integer_cycles
-    save_npz = {"freq_Hz": np.array(freq_response["freq_Hz"])}
+    save_npz: dict[str, Any] = {"freq_Hz": np.array(freq_response["freq_Hz"])}
     # 用户要求的新字段
     save_npz["fft_amp_V"] = np.array(freq_response["fft_amp_V"])
     save_npz["offline_lockin_r_V"] = np.array(freq_response["offline_lockin_r_V"])
@@ -534,7 +535,7 @@ def _npz_response_fields(freq_response, demod_r_response, baseline_amp, params):
 
 
 
-def calculate_bandwidth(responses, config, params, point_data, run_dir):
+def calculate_bandwidth(responses, config, params, point_data, run_dir) -> dict[str, Any]:
     """按阶段计算三路响应带宽、比值与频点表，并组装分析报告与落盘数组。"""
     acquisition_mode = params.acquisition_mode
     DAQ_RESPONSE_METHOD = params.daq_response_method

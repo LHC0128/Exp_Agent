@@ -5,6 +5,7 @@
 逐帧存盘与安全守卫。
 """
 from __future__ import annotations
+from typing import Any
 
 import csv
 import json
@@ -67,14 +68,14 @@ def _acquire(ctx, config):
             arm_sync_output(ctx.devices["sg"])
 
 
-def _meta(result, extra):
+def _meta(result, extra) -> dict[str, Any]:
     return {**extra, "scope": result.config_snapshot, "preamble": result.preamble_dict}
 
 
 def _save_frame(ctx, name, t, sense, sync, meta):
     path = ctx.directory.root / "raw" / f"{name}.npz"
     path.parent.mkdir(exist_ok=True)
-    payload = dict(time=t, sense_v=sense, meta=json.dumps(meta, default=str, ensure_ascii=False))
+    payload: dict[str, Any] = dict(time=t, sense_v=sense, meta=json.dumps(meta, default=str, ensure_ascii=False))
     if sync is not None:
         payload["sync_v"] = sync
     np.savez(path, **payload)

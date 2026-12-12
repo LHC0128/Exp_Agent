@@ -1,5 +1,6 @@
 """可选 OFF→ON 采集、逐次温控门控、原子写盘与故障帧抢救。"""
 from __future__ import annotations
+from typing import Any
 from pathlib import Path
 import time
 from uuid import uuid4
@@ -45,7 +46,7 @@ def _save_frame(path, payload, *, phase, frame_index, params, main_field_output_
 
 
 def _save_acquisition_index(run_dir, records):
-    columns = {key: np.asarray([item[key] for item in records], dtype=dtype) for key, dtype in (
+    columns: dict[str, Any] = {key: np.asarray([item[key] for item in records], dtype=dtype) for key, dtype in (
         ("phase", str), ("frame_index", int), ("main_field_output_on", bool), ("main_field_current_ma", float),
         ("actual_rate_sa_s", float), ("actual_duration_s", float), ("scale_used_v_div", float),
         ("offset_used_v", float), ("attempt_count", int))}

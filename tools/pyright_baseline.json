@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 892,
+ "total": 760,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -102,7 +102,6 @@
    "reportArgumentType": 9,
    "reportAttributeAccessIssue": 4,
    "reportCallIssue": 2,
-   "reportIndexIssue": 3,
    "reportOperatorIssue": 7
   },
   "lab_workflows/experiment_modules/bperp_null/definition.py": {
@@ -115,7 +114,7 @@
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py": {
-   "reportArgumentType": 38,
+   "reportArgumentType": 21,
    "reportIndexIssue": 2,
    "reportOperatorIssue": 2
   },
@@ -127,9 +126,6 @@
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
    "reportGeneralTypeIssues": 3
-  },
-  "lab_workflows/experiment_modules/coil_drive_characterization/analysis_steps.py": {
-   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/coil_drive_characterization/definition.py": {
    "reportArgumentType": 1
@@ -159,9 +155,6 @@
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/preparation.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/workflow.py": {
    "reportArgumentType": 2
@@ -240,9 +233,6 @@
   },
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
    "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/preparation.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/mx_y_rf_probe_detuning_optimization/analysis_steps.py": {
    "reportUndefinedVariable": 1
@@ -361,24 +351,14 @@
    "reportAssignmentType": 3,
    "reportOperatorIssue": 1
   },
-  "lab_workflows/experiment_modules/photon_shot_noise/acquisition.py": {
-   "reportArgumentType": 2
-  },
   "lab_workflows/experiment_modules/photon_shot_noise/analysis_steps.py": {
-   "reportArgumentType": 7,
+   "reportArgumentType": 3,
    "reportAttributeAccessIssue": 1,
-   "reportCallIssue": 4,
    "reportIndexIssue": 2,
    "reportOperatorIssue": 1
   },
   "lab_workflows/experiment_modules/photon_shot_noise/definition.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/pi_pulse_calibration/acquisition.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/pi_pulse_calibration/analysis_steps.py": {
-   "reportArgumentType": 4
   },
   "lab_workflows/experiment_modules/pi_pulse_calibration/definition.py": {
    "reportArgumentType": 1
@@ -387,7 +367,7 @@
    "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/pi_width_scan/analysis_steps.py": {
-   "reportArgumentType": 5,
+   "reportArgumentType": 3,
    "reportAttributeAccessIssue": 4,
    "reportOperatorIssue": 1
   },
@@ -397,9 +377,6 @@
   "lab_workflows/experiment_modules/pi_width_scan/preparation.py": {
    "reportArgumentType": 3
   },
-  "lab_workflows/experiment_modules/projection_noise/acquisition.py": {
-   "reportArgumentType": 1
-  },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1
   },
@@ -408,10 +385,6 @@
   },
   "lab_workflows/experiment_modules/projection_noise/workflow.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_control_scale_sensitivity/analysis_steps.py": {
-   "reportArgumentType": 1,
-   "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_control_scale_sensitivity/definition.py": {
    "reportArgumentType": 1
@@ -425,7 +398,7 @@
    "reportOperatorIssue": 4
   },
   "lab_workflows/experiment_modules/rf_phase_response/analysis_steps.py": {
-   "reportArgumentType": 4,
+   "reportArgumentType": 3,
    "reportRedeclaration": 1
   },
   "lab_workflows/experiment_modules/rf_phase_response/definition.py": {
@@ -439,17 +412,12 @@
    "reportOperatorIssue": 1,
    "reportOptionalOperand": 1
   },
-  "lab_workflows/experiment_modules/rf_phase_sensitivity/acquisition.py": {
-   "reportArgumentType": 2
-  },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/analysis_steps.py": {
-   "reportArgumentType": 18,
+   "reportArgumentType": 2,
    "reportAttributeAccessIssue": 3,
-   "reportCallIssue": 2,
+   "reportCallIssue": 1,
    "reportGeneralTypeIssues": 2,
-   "reportOperatorIssue": 5,
-   "reportOptionalMemberAccess": 2,
-   "reportOptionalOperand": 2,
+   "reportOptionalMemberAccess": 1,
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/experiment_modules/rf_phase_sensitivity/run_format.py": {
@@ -477,20 +445,17 @@
    "reportAttributeAccessIssue": 4
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_algorithms.py": {
-   "reportArgumentType": 32,
+   "reportArgumentType": 16,
    "reportAttributeAccessIssue": 1,
-   "reportCallIssue": 2
+   "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_calculation.py": {
-   "reportArgumentType": 13
+   "reportArgumentType": 8
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/analysis_plotting.py": {
    "reportRedeclaration": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/definition.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/rf_sensitivity_constxy_frequency/excitation.py": {
    "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/_helpers.py": {
@@ -531,15 +496,9 @@
    "reportAttributeAccessIssue": 5
   },
   "lab_workflows/experiment_modules/scope_capture/workflow.py": {
-   "reportArgumentType": 2,
    "reportReturnType": 1
   },
-  "lab_workflows/experiment_modules/static_sensitivity/acquisition.py": {
-   "reportArgumentType": 1,
-   "reportOperatorIssue": 1
-  },
   "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
-   "reportArgumentType": 1,
    "reportOptionalMemberAccess": 1,
    "reportOptionalOperand": 1,
    "reportPossiblyUnboundVariable": 1
@@ -551,8 +510,7 @@
    "reportPossiblyUnboundVariable": 3
   },
   "lab_workflows/experiment_modules/t1_calibration/analysis_steps.py": {
-   "reportArgumentType": 4,
-   "reportGeneralTypeIssues": 4
+   "reportArgumentType": 3
   },
   "lab_workflows/experiment_modules/t1_calibration/definition.py": {
    "reportArgumentType": 1
@@ -592,12 +550,7 @@
   "lab_workflows/experiment_modules/z_chain_common/welch_psd.py": {
    "reportOperatorIssue": 3
   },
-  "lab_workflows/experiment_modules/z_chain_stability/acquisition.py": {
-   "reportArgumentType": 1
-  },
   "lab_workflows/experiment_modules/z_chain_stability/analysis_steps.py": {
-   "reportArgumentType": 11,
-   "reportOperatorIssue": 1,
    "reportPossiblyUnboundVariable": 1,
    "reportRedeclaration": 1,
    "reportReturnType": 1
@@ -610,20 +563,13 @@
    "reportAttributeAccessIssue": 1
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py": {
-   "reportArgumentType": 3
+   "reportArgumentType": 2
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis_plotting.py": {
    "reportRedeclaration": 1
   },
-  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_steps.py": {
-   "reportCallIssue": 1,
-   "reportOptionalSubscript": 2
-  },
   "lab_workflows/experiment_modules/z_field_bandwidth/definition.py": {
    "reportArgumentType": 1
-  },
-  "lab_workflows/experiment_modules/z_field_bandwidth/preparation.py": {
-   "reportArgumentType": 7
   },
   "lab_workflows/experiments/mx_preparation.py": {
    "reportArgumentType": 3
@@ -679,7 +625,7 @@
   "lab_workflows/steps/noise_xy_scan.py": {
    "reportAttributeAccessIssue": 1,
    "reportGeneralTypeIssues": 1,
-   "reportIncompatibleMethodOverride": 3,
+   "reportIncompatibleMethodOverride": 2,
    "reportIncompatibleVariableOverride": 2
   },
   "lab_workflows/z_arbitrary_control.py": {
@@ -735,10 +681,10 @@
    "reportAttributeAccessIssue": 15
   },
   "tools/delivery_check.py": {
-   "reportArgumentType": 6
+   "reportArgumentType": 5
   },
   "tools/lab_client.py": {
-   "reportArgumentType": 2
+   "reportArgumentType": 1
   },
   "tools/migrate_wiring_v4.py": {
    "reportAttributeAccessIssue": 1

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 from uuid import uuid4
 
 import numpy as np
@@ -73,7 +73,7 @@ class Workflow:
         return (snapshot["device_library_revision"], snapshot["physical_mapping_revision"],
                 (self.root / "params/safety_limits.yaml").read_bytes())
 
-    def snapshot(self):
+    def snapshot(self) -> dict[str, Any]:
         return dict(session_id=self.session_id, revision=self.revision,
             status="closed" if self.closed else "running" if self.current_step else "waiting",
             parameters=self.params.to_external(), steps=self.states, current_step=self.current_step,
@@ -199,7 +199,7 @@ class Workflow:
             self.revision += 1
             if self.run_directory is not None:
                 try:
-                    updates = dict(safety_shutdown=self.shutdown)
+                    updates: dict[str, Any] = dict(safety_shutdown=self.shutdown)
                     config = yaml.safe_load(self.run_directory.config_path.read_text(encoding="utf-8")) or {}
                     if errors or (failure is not None and config.get("completion_status") == "running"):
                         status = "cancelled" if isinstance(failure, WorkflowCancelled) else "failed"

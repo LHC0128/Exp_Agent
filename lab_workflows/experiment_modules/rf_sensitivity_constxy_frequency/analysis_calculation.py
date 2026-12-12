@@ -1,8 +1,9 @@
 """三路响应提取、带宽/拟合和原报告构建；不连接仪器。"""
+from typing import Any
 import numpy as np
 from .analysis_algorithms import (extract_drive_response, extract_baseline_amplitude, extract_offline_lockin_response, compute_bandwidth, fit_lorentzian, fit_doublelorentzian, _to_jsonable_friendly)
 
-def extract_responses(point_data, params):
+def extract_responses(point_data, params) -> dict[str, Any]:
     acquisition_mode = params.acquisition_mode
     baseline_pts = [p for p in point_data if p["is_baseline"]]
     signal_pts = [p for p in point_data if not p["is_baseline"]]
@@ -202,7 +203,7 @@ def extract_responses(point_data, params):
 
 
 
-def _compute_bandwidths(acquisition_mode, responses, params):
+def _compute_bandwidths(acquisition_mode, responses, params) -> dict[str, Any]:
     """按采集模式计算 direct FFT、离线锁相与硬件 demod_r 的 -3 dB 带宽。"""
     freqs_daq = responses['freqs_daq']
     amps_raw = responses['amps_raw']
@@ -478,7 +479,7 @@ def _compute_ratios(acquisition_mode, responses, is_susp_daq):
             stat_fft_li, stat_hw_li)
 
 
-def _empty_freq_response():
+def _empty_freq_response() -> dict[str, Any]:
     """频点级结果容器（按用户要求的字段命名，并保留兼容旧字段名）。"""
     return {
         "freq_Hz": [],
@@ -659,7 +660,7 @@ def _build_demod_r_response(acquisition_mode, records_demod_r):
 
 def _npz_response_fields(freq_response, demod_r_response, baseline_amp, params):
     """NPZ 的频响数组、基线与取值方法属性；旧字段按存在性写入。"""
-    save_npz = {"freq_Hz": np.array(freq_response["freq_Hz"])}
+    save_npz: dict[str, Any] = {"freq_Hz": np.array(freq_response["freq_Hz"])}
     # 用户要求的新字段
     save_npz["fft_amp_V"] = np.array(freq_response["fft_amp_V"])
     save_npz["offline_lockin_r_V"] = np.array(freq_response["offline_lockin_r_V"])
@@ -758,7 +759,7 @@ def _build_save_npz(freq_response, demod_r_response, baseline_amp,
     return save_npz
 
 
-def fit_responses(responses, config, params, point_data, run_dir):
+def fit_responses(responses, config, params, point_data, run_dir) -> dict[str, Any]:
     """按阶段计算三路响应带宽、Lorentzian 拟合、比值与频点表，并组装落盘数组。"""
     acquisition_mode = params.acquisition_mode
     xy_const = config.get("xy_const_field", {})

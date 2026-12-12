@@ -139,7 +139,7 @@ def resolve_parameters(
         raise LabClientError("参数未经 --allow-param 授权：" + "、".join(unauthorized))
     for name, value in overrides.items():
         bounds[name].check(value)
-    values = {field["name"]: field.get("default") for field in fields}
+    values: dict[str, Any] = {field["name"]: field.get("default") for field in fields}
     values.update(overrides)
     return values
 
@@ -219,7 +219,7 @@ class LabClient:
         experiment = self.get(f"/api/experiments/{experiment_id}")
         schema = self.get(f"/api/experiments/{experiment_id}/schema")
         flow = self.workflow(experiment_id)
-        result = {
+        result: dict[str, Any] = {
             "experiment_id": experiment_id,
             "title": experiment.get("title"),
             "data_type": experiment.get("data_type"),
@@ -257,7 +257,7 @@ class LabClient:
         return self.get(f"/api/jobs/{job_id}")
 
     def wait_job(self, job_id: str, deadline: float) -> dict[str, Any]:
-        last = {"stage": None}
+        last: dict[str, Any] = {"stage": None}
 
         def fetch():
             job = self.job(job_id)

@@ -1,4 +1,5 @@
 """纯离线输入资格、历史兼容、内容指纹与科学结果，不连接仪器。"""
+from typing import Any
 from pathlib import Path
 import hashlib
 import json
@@ -46,7 +47,7 @@ def signature(path):
     return [path.stat().st_size, digest.hexdigest()]
 
 
-def fingerprint(run_dir):
+def fingerprint(run_dir) -> dict[str, Any]:
     load_config(run_dir)
     paths = [output_path(run_dir, "raw/"+name) for name in run_format.RAW_FILES]
     paths += sorted(output_path(run_dir, "raw").glob("point_p*.npz"))
@@ -62,7 +63,7 @@ def _wave(t, voltage):
     return t, voltage
 
 
-def load_inputs(run_dir, params=None, *, compute=True):
+def load_inputs(run_dir, params=None, *, compute=True) -> dict[str, Any]:
     _, base = load_config(run_dir)
     raw = output_path(run_dir, "raw")
     points = []
@@ -102,7 +103,7 @@ def load_inputs(run_dir, params=None, *, compute=True):
     return dict(points=points, scan=scan)
 
 
-def write_statistics(run_dir, data):
+def write_statistics(run_dir, data) -> dict[str, Any]:
     write_state(output_path(run_dir, "results/input_manifest.json"),
         dict(fingerprint=fingerprint(run_dir), n_points=len(data["points"]), scan=data["scan"],
              has_waveforms=all(p["t_axis"] is not None for p in data["points"])))
@@ -119,13 +120,13 @@ def fit(run_dir, params):
         else:
             valid = math.isfinite(point["T1"]) and point["T1"] > 0 and math.isfinite(point["T1_err"]) and point["T1_err"] >= 0
             point.update(popt=np.full(3, np.nan), pcov=np.zeros((3, 3)), reason="" if valid else "历史 T1 或误差无效")
-    arrays = {key: np.array([p[key] for p in points]) for key in ("probe_power", "T1", "T1_err", "popt", "pcov", "reason")}
+    arrays: dict[str, Any] = {key: np.array([p[key] for p in points]) for key in ("probe_power", "T1", "T1_err", "popt", "pcov", "reason")}
     valid = np.isfinite(arrays["T1"]) & (arrays["T1"] > 0) & np.isfinite(arrays["T1_err"]) & (arrays["T1_err"] >= 0) & (arrays["reason"] == "")
     arrays["valid_mask"] = valid
     powers, t1, errors = (arrays[key][valid] for key in ("probe_power", "T1", "T1_err"))
     inv, inv_err = 1/t1, errors/t1**2
     linear = data["scan"] and len(powers) >= 2 and len(np.unique(powers)) >= 2
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID, n_points=len(points), valid_points=int(valid.sum()),
+    summary: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID, n_points=len(points), valid_points=int(valid.sum()),
         mode="scan" if data["scan"] else "single", scientific_quality="usable" if valid.any() else "diagnostic_only",
         has_waveforms=all(p["t_axis"] is not None for p in points), linear_fit_available=bool(linear),
         fit_bounds_s=list(params.t1_bounds), probe_power=powers.tolist(), inv_T1=inv.tolist(), inv_T1_err=inv_err.tolist(),
