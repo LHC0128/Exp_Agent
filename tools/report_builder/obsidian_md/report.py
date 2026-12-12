@@ -14,6 +14,7 @@ from .fragments import _extract_callouts, _postprocess_figures
 from .models import AssetHrefResolver, AssetRef, ChartRef, ParsedDocument
 from .protection import (
     _ProtectionVault,
+    _render_html,
     _protect_code_blocks,
     _protect_inline_code,
     _protect_math,
@@ -63,8 +64,8 @@ def _render_single_block(
         warnings=warnings,
         asset_href_resolver=asset_href_resolver,
     )
-    prepared = _extract_callouts(protected, vault, lambda s: callout_md(s).strip())
-    raw_html = md_engine(prepared)
+    prepared = _extract_callouts(protected, vault, lambda s: _render_html(callout_md, s).strip())
+    raw_html = _render_html(md_engine, prepared)
     restored = vault.restore_html(raw_html)
     return _postprocess_figures(restored).strip()
 
@@ -181,8 +182,8 @@ def parse_report_markdown(
             warnings=warnings,
             asset_href_resolver=asset_href_resolver,
         )
-        prepared = _extract_callouts(protected, vault, lambda s: callout_md(s).strip())
-        raw_html = md_engine(prepared)
+        prepared = _extract_callouts(protected, vault, lambda s: _render_html(callout_md, s).strip())
+        raw_html = _render_html(md_engine, prepared)
         restored = vault.restore_html(raw_html)
         final_html = _postprocess_figures(restored)
 

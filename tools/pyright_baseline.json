@@ -1,22 +1,12 @@
 {
  "pyright": "1.1.414",
- "total": 621,
+ "total": 524,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
-   "reportArgumentType": 2
+   "reportArgumentType": 1
   },
   "GUI/backend/legacy_history/static_sensitivity.py": {
    "reportArgumentType": 1
-  },
-  "GUI/backend/rf_aw_extra_api.py": {
-   "reportArgumentType": 4
-  },
-  "GUI/backend/session_factory.py": {
-   "reportAttributeAccessIssue": 3
-  },
-  "GUI/backend/workflow_history.py": {
-   "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 1
   },
   "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
    "reportArgumentType": 3,
@@ -51,11 +41,7 @@
    "reportIncompatibleMethodOverride": 1
   },
   "lab_workflows/analysis/noise_spectrum_separation.py": {
-   "reportArgumentType": 3
-  },
-  "lab_workflows/common.py": {
-   "reportArgumentType": 2,
-   "reportCallIssue": 1
+   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/acquisition.py": {
    "reportArgumentType": 3,
@@ -554,42 +540,11 @@
   "lab_workflows/experiment_modules/z_field_bandwidth/definition.py": {
    "reportArgumentType": 1
   },
-  "lab_workflows/experiments/mx_preparation.py": {
-   "reportArgumentType": 3
-  },
-  "lab_workflows/experiments/preflight.py": {
-   "reportAttributeAccessIssue": 5
-  },
-  "lab_workflows/instrument_config.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 1,
-   "reportCallIssue": 1
-  },
   "lab_workflows/instrument_control/generator.py": {
    "reportPossiblyUnboundVariable": 1
   },
   "lab_workflows/lockin_compatibility.py": {
-   "reportMissingImports": 3,
    "reportPossiblyUnboundVariable": 1
-  },
-  "lab_workflows/plotting/interactive.py": {
-   "reportArgumentType": 4
-  },
-  "lab_workflows/plotting/poster_style.py": {
-   "reportArgumentType": 2,
-   "reportAttributeAccessIssue": 1,
-   "reportCallIssue": 1
-  },
-  "lab_workflows/staged_workflow.py": {
-   "reportArgumentType": 1
-  },
-  "lab_workflows/steps/clock.py": {
-   "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/steps/direct_aw_control.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 1,
-   "reportIncompatibleMethodOverride": 2
   },
   "lab_workflows/steps/direct_aw_control_runs.py": {
    "reportAttributeAccessIssue": 8,
@@ -601,79 +556,14 @@
    "reportIncompatibleMethodOverride": 2,
    "reportIncompatibleVariableOverride": 2
   },
-  "src/dho900/instrument.py": {
-   "reportAttributeAccessIssue": 3
-  },
-  "src/lockin_amplifier/base.py": {
-   "reportArgumentType": 2
-  },
   "src/lockin_amplifier/daq.py": {
    "reportOperatorIssue": 1
   },
-  "src/lockin_amplifier/demod.py": {
-   "reportAttributeAccessIssue": 1,
-   "reportPossiblyUnboundVariable": 1
-  },
-  "src/oscilloscope/__init__.py": {
-   "reportArgumentType": 2
-  },
-  "src/sds_acquisition/plotting.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 1
-  },
-  "src/sds_acquisition/save.py": {
-   "reportArgumentType": 4,
-   "reportAttributeAccessIssue": 2,
-   "reportIndexIssue": 2,
-   "reportOptionalMemberAccess": 1,
-   "reportOptionalSubscript": 1
-  },
-  "src/signal_generator/_visa.py": {
-   "reportAttributeAccessIssue": 6
-  },
   "tools/agent_check.py": {
-   "reportAttributeAccessIssue": 3
+   "reportAttributeAccessIssue": 2
   },
   "tools/check.py": {
-   "reportAttributeAccessIssue": 3
-  },
-  "tools/code_health.py": {
-   "reportUndefinedVariable": 1
-  },
-  "tools/delivery_check.py": {
-   "reportArgumentType": 5
-  },
-  "tools/lab_client.py": {
-   "reportArgumentType": 1
-  },
-  "tools/migrate_wiring_v4.py": {
-   "reportAttributeAccessIssue": 1
-  },
-  "tools/report_builder/checker.py": {
-   "reportArgumentType": 1
-  },
-  "tools/report_builder/obsidian_md/protection.py": {
-   "reportAttributeAccessIssue": 1
-  },
-  "tools/report_builder/obsidian_md/renderer.py": {
-   "reportReturnType": 2
-  },
-  "tools/report_builder/obsidian_md/report.py": {
-   "reportArgumentType": 2,
    "reportAttributeAccessIssue": 2
-  },
-  "tools/report_builder/obsidian_md/slides.py": {
-   "reportArgumentType": 3,
-   "reportAttributeAccessIssue": 2
-  },
-  "tools/report_builder/provenance.py": {
-   "reportArgumentType": 1
-  },
-  "tools/report_builder/server.py": {
-   "reportArgumentType": 1
-  },
-  "tools/wiring_show.py": {
-   "reportAttributeAccessIssue": 1
   }
  }
 }

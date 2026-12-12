@@ -205,7 +205,7 @@ class StagedWorkflow:
     def _needs_new_directory(self, selected):
         if not [s for s in selected if s not in (*self.hardware_free, self.finish_id)]:
             return False
-        rerun = (self.new_directory_on_rerun and self.run_id in selected
+        rerun = (self.new_directory_on_rerun and self.run_id is not None and self.run_id in selected
                  and self.states[self.run_id]["status"] != "pending")
         return (self.directory is None or self.round_sealed or rerun
                 or self.run_parameters != self.params.to_external())

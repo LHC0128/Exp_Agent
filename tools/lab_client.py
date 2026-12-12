@@ -330,7 +330,7 @@ class LabClient:
             return report
 
         deadline = self.clock() + timeout
-        if flow:
+        if flow and selected is not None:
             return self._run_session(experiment_id, flow, parameters, selected, report, deadline, cleanup_timeout)
         job = self.post(f"/api/experiments/{experiment_id}/runs", {"parameters": parameters})
         report["job_id"] = job["id"]

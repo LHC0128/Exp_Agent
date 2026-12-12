@@ -16,7 +16,9 @@ from .plugins import _build_inline_plugins
 from .protection import _ProtectionVault
 
 _STATIC_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"}
-_INTERACTIVE_SUFFIXES = ((".plotly.json", "plotly"), (".echarts.json", "echarts"))
+_INTERACTIVE_SUFFIXES: tuple[tuple[str, Literal["plotly", "echarts"]], ...] = (
+    (".plotly.json", "plotly"), (".echarts.json", "echarts"),
+)
 _DRIVE_PATH_RE = re.compile(r"^[A-Za-z]:[/\\]")
 _UNSAFE_SCHEME_RE = re.compile(r"^\s*(?:javascript|vbscript)\s*:", re.IGNORECASE)
 

@@ -25,7 +25,7 @@ _COMMANDS = {
 _LOCAL_DIRS = {".agents", ".claude", ".codex", ".vscode", ".zcode", ".pi"}
 
 
-def _git(root: Path, key: str, runner, stdin: bytes = b"") -> bytes | None:
+def _run_git(root: Path, key: str, runner, stdin: bytes = b""):
     # 固定命令，不接受用户提供的 Git 子命令；临时禁用 fsmonitor，不写配置。
     result = runner(["git", *_COMMANDS[key]], cwd=root,
                     env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}, input=stdin,
@@ -33,7 +33,17 @@ def _git(root: Path, key: str, runner, stdin: bytes = b"") -> bytes | None:
     accepted = (0, 1) if key in ("head", "ignored") else (0,)
     if result.returncode not in accepted:
         raise ValueError(f"Git {key} 查询失败: {os.fsdecode(result.stderr).rstrip()}")
-    return None if key == "head" and result.returncode == 1 else result.stdout
+    return result
+
+
+def _git(root: Path, key: str, runner, stdin: bytes = b"") -> bytes:
+    return _run_git(root, key, runner, stdin).stdout
+
+
+def _git_head(root: Path, runner) -> bytes | None:
+    # 尚无提交时 rev-parse 返回 1，HEAD 记为空。
+    result = _run_git(root, "head", runner)
+    return None if result.returncode == 1 else result.stdout
 
 
 def _file_signature(path: Path) -> dict:
@@ -45,7 +55,7 @@ def _file_signature(path: Path) -> dict:
 
 
 def _snapshot(root: Path, runner) -> dict:
-    raw = _git(root, "head", runner)
+    raw = _git_head(root, runner)
     result: dict[str, Any] = {"head_commit": os.fsdecode(raw).rstrip("\r\n") if raw is not None else None}
     # HEAD 文件内容捕获同一提交上的分支切换，提交 ID 则捕获引用推进。
     for key in ("head_path", "index_path"):
@@ -189,7 +199,7 @@ def main(argv: list[str] | None = None, *, _root: Path | None = None, _run_git=N
         if after is not None and before != after:
             result["errors"].append("查询期间 Git HEAD/index 指纹改变；结果不稳定，不能归因于本工具。")
     result["status"] = "failed" if result["errors"] else "collected"
-    if writable:
+    if writable and args.report is not None:
         try:
             _write_report(root, args.report, result)
         except (OSError, ValueError, TypeError, RuntimeError) as exc:

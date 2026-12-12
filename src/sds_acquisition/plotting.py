@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from matplotlib.typing import RcKeyType
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +16,7 @@ _PAPER_COLORS = [
     "#E69F00", "#56B4E9", "#999999",
 ]
 
-_PAPER_STYLE = {
+_PAPER_STYLE: dict[RcKeyType, Any] = {
     "font.family": "sans-serif",
     "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
     "font.size": 8,
@@ -38,6 +42,7 @@ def quick_plot(results, output_dir: str) -> None:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
+        from matplotlib.rcsetup import cycler
     except ImportError:
         logger.warning("matplotlib 未安装，跳过绘图")
         return
@@ -45,7 +50,7 @@ def quick_plot(results, output_dir: str) -> None:
     out_dir = Path(output_dir) if Path(output_dir).is_dir() else Path(output_dir).parent
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    style = {**_PAPER_STYLE, "axes.prop_cycle": matplotlib.cycler(color=_PAPER_COLORS)}
+    style: dict[RcKeyType, Any] = {**_PAPER_STYLE, "axes.prop_cycle": cycler(color=_PAPER_COLORS)}
     with matplotlib.rc_context(style):
         fig, ax = plt.subplots(figsize=(7.0, 65 / 25.4), constrained_layout=True)
         for result in results:

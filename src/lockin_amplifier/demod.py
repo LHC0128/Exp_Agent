@@ -12,7 +12,7 @@
 import math
 import time
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from .base import LockinInstrument, _driver_class
 from .config import (
@@ -356,7 +356,7 @@ def read_demod_sample(
     result = {}
     for key in ("x", "y", "frequency", "phase", "timestamp"):
         values = sample.get(key, [])
-        value = values[-1] if len(values) else 0.0
+        value: Any = values[-1] if len(values) else 0.0
         if hasattr(value, "item"):
             value = value.item()
         result[key] = value
@@ -401,6 +401,7 @@ def auto_calibrate_phase(
     RuntimeError
     """
     base = instr.demod_path(demod_idx)
+    theta_deg = math.nan  # max_attempts < 1 时不采样，失败信息记为 nan
 
     for attempt in range(1, max_attempts + 1):
         time.sleep(settle_time)

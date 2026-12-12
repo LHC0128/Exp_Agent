@@ -230,7 +230,7 @@ class Workflow(SingleControlWorkflow):
     def multi_control(self):
         return self.params.control_waveform_files is not None
 
-    def _new_directory(self, selected):
+    def _new_directory(self, selected=()):
         if not self.multi_control:
             super()._new_directory(selected)
             self.state.update(raw_format_version=1, control_layout="single")

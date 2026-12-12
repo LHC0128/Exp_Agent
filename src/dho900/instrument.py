@@ -70,7 +70,7 @@ class DHO900Instrument:
         # 这是客户端分块预算，不是手册未给出的单次传输硬件上限。
         self.read_chunk_points = _integer(read_chunk_points, "读取分块点数", 1, 50_000_000)
         self._rm = None
-        self._inst = None
+        self._inst: MessageBasedResource | None = None
         self._waveform_start = 0
         self._single_armed = False
 
@@ -80,7 +80,9 @@ class DHO900Instrument:
             return
         self._rm = pyvisa.ResourceManager()
         try:
-            self._inst = self._rm.open_resource(self.resource_string, open_timeout=self.timeout)
+            # DHO900 以 USB/TCPIP INSTR 会话访问，均为基于消息的 VISA 资源。
+            self._inst = cast(MessageBasedResource,
+                              self._rm.open_resource(self.resource_string, open_timeout=self.timeout))
             self._inst.timeout = self.timeout
             self._inst.read_termination = "\n"
             self._inst.write_termination = "\n"

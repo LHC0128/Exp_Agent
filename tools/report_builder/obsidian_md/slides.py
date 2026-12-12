@@ -13,6 +13,7 @@ from .fragments import _extract_callouts, _postprocess_figures
 from .models import AssetHrefResolver, AssetRef, ChartRef, ParsedDeck, SlideItem
 from .protection import (
     _ProtectionVault,
+    _render_html,
     _protect_code_blocks,
     _protect_inline_code,
     _protect_math,
@@ -189,12 +190,12 @@ def parse_slides_markdown(
         )
 
         def _render_frag(frag: str) -> str:
-            frag_callout = _extract_callouts(frag, vault, lambda s: md_engine(s).strip())
-            return _postprocess_figures(vault.restore_html(md_engine(frag_callout)))
+            frag_callout = _extract_callouts(frag, vault, lambda s: _render_html(md_engine, s).strip())
+            return _postprocess_figures(vault.restore_html(_render_html(md_engine, frag_callout)))
 
         page_body = _transform_slide_containers(page_body, vault, _render_frag)
-        page_body = _extract_callouts(page_body, vault, lambda s: md_engine(s).strip())
-        body_html = _postprocess_figures(vault.restore_html(md_engine(page_body))) if page_body else ""
+        page_body = _extract_callouts(page_body, vault, lambda s: _render_html(md_engine, s).strip())
+        body_html = _postprocess_figures(vault.restore_html(_render_html(md_engine, page_body))) if page_body else ""
 
         if editable and body_html:
             body_start = (title_line + 1) if title_line is not None else page_start
@@ -219,7 +220,7 @@ def parse_slides_markdown(
                 warnings=warnings,
                 asset_href_resolver=asset_href_resolver,
             )
-            notes_html = notes_vault.restore_html(n_engine(n_prot))
+            notes_html = notes_vault.restore_html(_render_html(n_engine, n_prot))
 
         slides.append(
             SlideItem(

@@ -89,7 +89,7 @@ def _rf_aw_runs(rt: Runtime, experiment_id, limit, offset, *, starred_only=False
         if directory.parent != base:
             continue
         config = rt.read_yaml(path)
-        if identity.is_new_run(config):
+        if config is not None and identity.is_new_run(config):
             item = _rf_direct_aw_run_item(path.parent.name, config, directory, identity=identity)
             if not starred_only or item["starred"]:
                 items.append(item)
@@ -101,7 +101,7 @@ def _rf_aw_runs(rt: Runtime, experiment_id, limit, offset, *, starred_only=False
 def _manageable_rf_run(rt: Runtime, run_id: str, *, recursive=False):
     directory = checked_run_path(rt.root(), rf_aw_format.DATA_TYPE, run_id, recursive=recursive)
     config = rt.read_yaml(directory / "experiment_config.yaml")
-    if not is_rf_direct_aw_run(config):
+    if config is None or not is_rf_direct_aw_run(config):
         raise HTTPException(404, "不是 RF 灵敏度 DirectAW 新格式运行")
     return directory, config
 

@@ -111,7 +111,8 @@ def lockin_preflight(experiment_id: str, values: dict[str, Any], root: Path | No
             from .experiment_modules.mx_z_field_calibration.models import MxZFieldCalibrationParams
             from .experiment_modules.mx_z_field_calibration.scan import predicted_center_hz
             if experiment_id == "mx-z-current-coupling-calibration":
-                from .experiment_modules.mx_z_current_coupling_calibration.models import MxZCurrentCouplingCalibrationParams
+                # 归档实验模块经 experiment_modules.__path__ 追加的 old/ 目录解析，静态检查找不到。
+                from .experiment_modules.mx_z_current_coupling_calibration.models import MxZCurrentCouplingCalibrationParams  # pyright: ignore[reportMissingImports]
                 params = MxZCurrentCouplingCalibrationParams.from_external(values)
             else:
                 params = MxZFieldCalibrationParams.from_external(values)
@@ -122,8 +123,9 @@ def lockin_preflight(experiment_id: str, values: dict[str, Any], root: Path | No
             params = MxMainFieldCalibrationParams.from_external(values)
             centers = [predicted_center_hz(params, value) for value in (params.main_field_start_ma, params.main_field_stop_ma)]
         elif experiment_id == "mx-keithley-6221-main-field-calibration":
-            from .experiment_modules.mx_keithley_6221_main_field_calibration.models import MxKeithley6221MainFieldCalibrationParams
-            from .experiment_modules.mx_keithley_6221_main_field_calibration.scan import predicted_center_hz
+            # 归档实验模块经 experiment_modules.__path__ 追加的 old/ 目录解析，静态检查找不到。
+            from .experiment_modules.mx_keithley_6221_main_field_calibration.models import MxKeithley6221MainFieldCalibrationParams  # pyright: ignore[reportMissingImports]
+            from .experiment_modules.mx_keithley_6221_main_field_calibration.scan import predicted_center_hz  # pyright: ignore[reportMissingImports]
             params = MxKeithley6221MainFieldCalibrationParams.from_external(values)
             centers = [predicted_center_hz(params, value) for value in (params.keithley_current_start_ma, params.keithley_current_stop_ma)]
         if centers is not None:

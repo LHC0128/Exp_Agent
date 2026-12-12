@@ -14,8 +14,9 @@ from lab_workflows.wiring import (
 def main(argv: list[str] | None = None) -> int:
     # 链路文本含中文与箭头符号；重定向到管道时按 UTF-8 输出，避免本地代码页无法编码。
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="打印实验目标接线链路")
     parser.add_argument("experiment_id", nargs="?", help="实验稳定 ID；省略时列出已有目标")
     parser.add_argument("--root", default=".", help="仓库根目录")

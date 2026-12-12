@@ -28,7 +28,14 @@ def _reject(reason, code):
     return HTTPException(422, reason)
 
 
-class HistoryService:
+if TYPE_CHECKING:
+    # 历史契约混入类只与 WorkflowSessionService 组合，类型检查时按其子类看待。
+    _SessionBase = WorkflowSessionService
+else:
+    _SessionBase = object
+
+
+class HistoryService(_SessionBase):
     """只读历史接口的会话契约：配置读取、参数迁移与摘要补充钩子。"""
 
     history_config_reader = staticmethod(read_config)

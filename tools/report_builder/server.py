@@ -28,7 +28,7 @@ class WatchableReportState:
 
     def __init__(self, source_path: Path, *, mode: Literal["report", "slides"]) -> None:
         self.source_path = source_path.resolve()
-        self.mode = mode
+        self.mode: Literal["report", "slides"] = mode
         self._lock = threading.Lock()
         self._version = 0
         self._html_bytes = b""

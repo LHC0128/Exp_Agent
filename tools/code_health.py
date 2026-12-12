@@ -22,6 +22,7 @@ from .code_health_scan import (
     DuplicateBlock,
     EXCLUDED_DIR_NAMES,
     GENERATED_FILES,
+    SourceFile,
     find_duplicate_blocks,
     walk_repository,
 )

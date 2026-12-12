@@ -3,9 +3,11 @@
 import math
 from pathlib import Path
 import time
+from typing import cast
 
 import pyvisa
 from pyvisa.constants import StatusCode
+from pyvisa.resources import MessageBasedResource
 from hardware_gate import require_hardware_access
 
 
@@ -115,7 +117,7 @@ def recover_connection(driver, drain_reads, *, wait_seconds=None):
             # 恢复入口不能依赖 connect() 的首次 IDN 查询成功。
             require_hardware_access(f"信号源 {driver.resource_string}")
             driver._rm = pyvisa.ResourceManager()
-            driver._inst = driver._rm.open_resource(driver.resource_string)
+            driver._inst = cast(MessageBasedResource, driver._rm.open_resource(driver.resource_string))
         instrument = driver._inst
         instrument.read_termination = "\n"
         instrument.write_termination = "\n"

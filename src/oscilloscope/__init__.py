@@ -37,12 +37,10 @@ def create_oscilloscope(config: Mapping[str, Any]) -> SDSInstrument | DHO900Inst
 def create_scope_acquisition(instrument, *, check_cancelled=None, maximum_points=None):
     """采集器与具体驱动配对；不把 RIGOL preamble 交给 SDS 解码器。"""
     if isinstance(instrument, DHO900Instrument):
-        acquirer = DHO900Acquisition
-    elif isinstance(instrument, SDSInstrument):
-        acquirer = SDSAcquisition
-    else:
-        raise TypeError("请传入统一工厂支持的 SDS 或 DHO900 仪器实例")
-    return acquirer(instrument, check_cancelled=check_cancelled, maximum_points=maximum_points)
+        return DHO900Acquisition(instrument, check_cancelled=check_cancelled, maximum_points=maximum_points)
+    if isinstance(instrument, SDSInstrument):
+        return SDSAcquisition(instrument, check_cancelled=check_cancelled, maximum_points=maximum_points)
+    raise TypeError("请传入统一工厂支持的 SDS 或 DHO900 仪器实例")
 
 
 def save_to_npz(filepath: str, results: list[AcquisitionResult], config_dict: dict | None = None,

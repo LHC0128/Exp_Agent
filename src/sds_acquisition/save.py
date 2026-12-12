@@ -2,7 +2,7 @@ import json
 import logging
 import os
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 import numpy as np
 
@@ -69,7 +69,7 @@ def save_to_npz(filepath: str,
 
     path = _resolve_path(filepath, ".npz")
 
-    arrays: Dict[str, np.ndarray] = {}
+    arrays: Dict[str, Any] = {}
     for r in results:
         prefix = f"ch{r.channel}"
         if save_mode in ("raw", "all"):
@@ -240,11 +240,12 @@ def load_h5(filepath: str) -> Tuple[List[AcquisitionResult], Optional[Dict]]:
         if config_raw:
             config_dict = json.loads(config_raw)
 
-        for ch_name in f:
+        for ch_name in f.keys():
             if not ch_name.startswith("ch"):
                 continue
-            grp = f[ch_name]
-            raw = grp["raw"][:].astype(np.int16)
+            # 本模块写入的 chN 均为组，组内 raw 为数据集。
+            grp = cast("h5py.Group", f[ch_name])
+            raw = cast("h5py.Dataset", grp["raw"])[:].astype(np.int16)
 
             # 重建 preamble dict
             preamble_dict = {}
@@ -392,7 +393,7 @@ def save_to_mat(filepath: str,
 
     path = _resolve_path(filepath, ".mat")
 
-    md: Dict[str, np.ndarray] = {}
+    md: Dict[str, Any] = {}
     for r in results:
         prefix = f"ch{r.channel}"
         md[f"{prefix}_time"] = r.time

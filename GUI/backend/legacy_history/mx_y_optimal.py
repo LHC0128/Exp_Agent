@@ -78,6 +78,7 @@ def _build_mx_y_optimal_control_frequency_summary(
         comparison = {}
     optimal = analysis.get("optimal_control")
     constant = analysis.get("constant_control")
+    control_source = config.get("control_source")
     artifacts_dir = directory / "results"
     artifacts: dict[str, str] = {}
     try:
@@ -97,7 +98,7 @@ def _build_mx_y_optimal_control_frequency_summary(
         comparison_enabled=bool(comparison.get("enabled")),
         parameters=parameters,
         calibration=comparison,
-        control_source=config.get("control_source") if isinstance(config.get("control_source"), dict) else {},
+        control_source=control_source if isinstance(control_source, dict) else {},
         optimal_response_metadata=optimal if isinstance(optimal, dict) else {},
         constant_response_metadata=constant if isinstance(constant, dict) else {},
         artifacts=artifacts,

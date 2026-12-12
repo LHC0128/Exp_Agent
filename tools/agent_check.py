@@ -531,7 +531,7 @@ def _run_command(command: list[str], *, cwd: Path, timeout_s: float) -> subproce
         except Exception as exc:
             notes.append(f"本次父进程回收失败: {type(exc).__name__}: {exc}")
         if notes:
-            original.__notes__ = [*getattr(original, "__notes__", ()), *notes]
+            setattr(original, "__notes__", [*getattr(original, "__notes__", ()), *notes])
         raise
     return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 

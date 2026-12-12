@@ -8,7 +8,7 @@ import os
 import re
 from pathlib import Path
 from threading import Lock
-from typing import Any, Callable, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal
 from urllib.parse import quote
 
 import yaml
@@ -77,7 +77,7 @@ class _HistoryCacheEntry:
     items: dict[str, tuple[int, int, dict[str, str] | None]]
 
 
-_HistoryCacheKey = tuple[Path, int, str]
+_HistoryCacheKey = tuple[Path, int]
 _HISTORY_CACHE: dict[_HistoryCacheKey, _HistoryCacheEntry] = {}
 _HISTORY_CACHE_GUARD = Lock()
 _HISTORY_LOCKS: dict[Path, Lock] = {}
@@ -428,7 +428,7 @@ def _load_charts(run_path: Path) -> dict[str, dict[str, Any]]:
         title = payload.get("title")
         option = payload.get("option")
         static_name = payload.get("static_name")
-        if (not isinstance(title, str) or not isinstance(option, dict)
+        if (not isinstance(title, str) or not isinstance(option, dict) or not isinstance(static_name, str)
                 or not isinstance(option.get("series"), list) or not option["series"]
                 or static_name != f"{chart_id}.png"):
             continue
@@ -506,7 +506,16 @@ def run_summary(service, run_id: str, *, config_reader=read_config):
     }
 
 
-class RunHistoryGate:
+if TYPE_CHECKING:
+    from .workflow_sessions import WorkflowSessionService
+
+    # 资格门混入类只与 WorkflowSessionService 组合，类型检查时按其子类看待。
+    _SessionBase = WorkflowSessionService
+else:
+    _SessionBase = object
+
+
+class RunHistoryGate(_SessionBase):
     """按实验声明的 run_format 追加原始资格判定；须排在 WorkflowSessionService 之前。"""
 
     run_history: RunHistory | None = None

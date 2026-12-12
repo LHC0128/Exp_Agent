@@ -118,9 +118,10 @@ def _normalize_heading(title: str) -> str:
 
 def _headings_and_anchors(
     source: str, markdown: mistune.Markdown
-) -> tuple[dict[str, int], dict[str, list[int]]]:
-    headings: dict[str, int] = {}
-    duplicates: dict[str, list[int]] = {}
+) -> tuple[dict[str, int | None], dict[str, list[int | None]]]:
+    # 行号为 None 表示可见源码中未定位到该标题行。
+    headings: dict[str, int | None] = {}
+    duplicates: dict[str, list[int | None]] = {}
     visible_lines = _mask_fenced_code(source.splitlines())
     tokens = _parse_ast(markdown, "\n".join(visible_lines))
     search_start = 0

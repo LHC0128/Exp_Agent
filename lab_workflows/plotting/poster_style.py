@@ -8,10 +8,14 @@ from __future__ import annotations
 
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import matplotlib as mpl
 import numpy as np
+from matplotlib.rcsetup import cycler
+
+if TYPE_CHECKING:
+    from matplotlib.typing import RcKeyType
 
 
 # 色盲友好配色（Wong 2011 / Nature 风格）。
@@ -72,7 +76,7 @@ PAPER_RCPARAMS: dict[str, Any] = {
     "savefig.format": "pdf",
     "axes.linewidth": 0.8,
     "axes.grid": False,
-    "axes.prop_cycle": mpl.cycler(color=[
+    "axes.prop_cycle": cycler(color=[
         COLOR_OPTIMAL, COLOR_TRAD, COLOR_GREEN, COLOR_PURPLE,
         COLOR_ORANGE, COLOR_CYAN, COLOR_GRAY,
     ]),
@@ -194,14 +198,19 @@ def figure_size(
 
 def set_plot_style(profile: PlotProfile = DEFAULT_PROFILE) -> None:
     """将指定科研绘图配置应用到后续 Matplotlib 绘图。"""
-    mpl.rcParams.update(PROFILE_RCPARAMS[_validate_profile(profile)])
+    mpl.rcParams.update(_profile_rcparams(profile))
 
 
 def plot_style_context(
     profile: PlotProfile = DEFAULT_PROFILE,
 ) -> AbstractContextManager[None]:
     """返回临时科研绘图配置上下文，退出后恢复调用方设置。"""
-    return mpl.rc_context(PROFILE_RCPARAMS[_validate_profile(profile)])
+    return mpl.rc_context(_profile_rcparams(profile))
+
+
+def _profile_rcparams(profile: PlotProfile) -> dict[RcKeyType, Any]:
+    """配置字典键由 Matplotlib 在应用时校验。"""
+    return cast("dict[RcKeyType, Any]", PROFILE_RCPARAMS[_validate_profile(profile)])
 
 
 def set_poster_style() -> None:

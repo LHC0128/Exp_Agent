@@ -130,7 +130,7 @@ class Workflow(DirectAWControlRun):
     def preflight(self, params):
         return preflight(params, self.root)
 
-    def _new_directory(self, selected):
+    def _new_directory(self, selected=()):
         previous, inherited = self.directory, deepcopy(self.state)
         old_controls = self.controls
         if previous and self.state["completion_status"] in ("running", "acquired"):

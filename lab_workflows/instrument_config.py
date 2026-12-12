@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 from threading import RLock
-from typing import TYPE_CHECKING, Any, Mapping, cast
+from typing import TYPE_CHECKING, Any, Literal, Mapping, cast
 
 import yaml
 
@@ -633,6 +633,7 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
     manager = None
     try:
         import pyvisa
+        import pyvisa.rname
 
         manager = pyvisa.ResourceManager()
         try:
@@ -722,12 +723,13 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
             import json
             from zhinst.core import ziDAQServer
 
-            server = ziDAQServer(host, port, api_level)
+            # API Level 来自设备库，取值由 LabOne 在构造时校验。
+            server = ziDAQServer(host, port, cast("Literal[0, 1, 4, 5, 6]", api_level))
             device_info = {
                 str(key).lower(): value
                 for key, value in json.loads(server.getString("/zi/devices")).items()
             }
-            for node in server.listNodes("/", 0):
+            for node in server.listNodes("/"):
                 device_id = str(node).strip("/").lower()
                 if not device_id.startswith("dev"):
                     continue

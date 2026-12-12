@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import cast
 from urllib.parse import unquote, urlsplit
 
 import mistune
@@ -88,7 +89,7 @@ def _markdown_resources(md_path: Path) -> list[Path]:
     source = md_path.read_text(encoding="utf-8")
     markdown = mistune.create_markdown(renderer="ast", plugins=["table"])
     resources: list[Path] = []
-    for token in _walk_tokens(markdown(source)):
+    for token in _walk_tokens(cast(list[dict], markdown(source))):
         if token.get("type") in {"image", "link"}:
             raw = token.get("attrs", {}).get("url", "")
             path = _resolve_reference(md_path.parent, raw)

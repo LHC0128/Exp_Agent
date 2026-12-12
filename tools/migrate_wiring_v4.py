@@ -171,8 +171,9 @@ def report(body: WiringBody, notes: list[str]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="把无片段的接线清单拆出共用片段，写成 v4")
     parser.add_argument("--root", default=".", help="仓库根目录")
     parser.add_argument("--output", default=".cache/wiring-v4/wiring.yaml", help="拆分结果输出路径")

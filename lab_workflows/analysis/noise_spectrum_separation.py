@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import interp1d
@@ -128,7 +129,7 @@ def fit_noise_separation(
                 float(np.nanmax(np.abs(psd_slice[fit_valid]))),
                 np.finfo(float).tiny,
             )
-        curve_fit_kwargs: dict[str, object] = {}
+        curve_fit_kwargs: dict[str, Any] = {}
         gamma_start_hz = gamma_guess_hz
         if fit_half_width_hz is not None:
             gamma_start_hz = float(

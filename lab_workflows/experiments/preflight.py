@@ -5,6 +5,14 @@ from __future__ import annotations
 from importlib import import_module
 from typing import TYPE_CHECKING, Any, Callable, ClassVar
 
+if TYPE_CHECKING:
+    from .typed import TypedWorkflowAdapter
+
+    # 混入类只与 TypedWorkflowAdapter 组合，类型检查时按其子类看待以获得 root、_resolved 等成员。
+    _AdapterBase = TypedWorkflowAdapter[Any]
+else:
+    _AdapterBase = object
+
 
 def workflow_preflight(adapter):
     """返回直接调用适配器与真实工作流预检的 preflight(values) 入口。"""
@@ -22,7 +30,7 @@ def workflow_preflight(adapter):
     return preflight
 
 
-class WorkflowPreflightMixin:
+class WorkflowPreflightMixin(_AdapterBase):
     """适配器预检复用工作流模块同一份无硬件业务校验，异常按原契约转成错误列表。"""
 
     if TYPE_CHECKING:

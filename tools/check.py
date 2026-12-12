@@ -102,7 +102,7 @@ def _run_command(command: list[str], *, cwd: Path, timeout_s: float) -> int:
             notes.append(f"本次父进程回收失败: {type(exc).__name__}: {exc}")
         if notes:
             # Python 3.10 没有 add_note；显式保留属性，交给报告如实呈现。
-            original.__notes__ = [*getattr(original, "__notes__", ()), *notes]
+            setattr(original, "__notes__", [*getattr(original, "__notes__", ()), *notes])
         raise
 
 

@@ -3,7 +3,7 @@
 import logging
 import math
 import re
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Literal, Optional, cast
 
 from hardware_gate import require_hardware_access
 from hardware_gate.journal import journaled
@@ -102,9 +102,10 @@ class LockinInstrument:
         if self.connected:
             return
         require_hardware_access(f"锁相 {self.device_id} @ {self.host}:{self.port}")
-        server = _zi.ziDAQServer(self.host, self.port, self.api_level)
+        # API Level 与接口名来自设备库，取值由 LabOne 在连接时校验。
+        server = _zi.ziDAQServer(self.host, self.port, cast("Literal[0, 1, 4, 5, 6]", self.api_level))
         try:
-            server.connectDevice(self.device_id, self.interface)
+            server.connectDevice(self.device_id, cast("Literal['USB', 'PCIe', '1GbE']", self.interface))
             actual_model = server.getString(f"/{self.device_id}/features/devtype").upper()
             if not actual_model.startswith(self.model):
                 raise ValueError(f"配置型号 {self.model} 与实际设备 {actual_model} 不一致")

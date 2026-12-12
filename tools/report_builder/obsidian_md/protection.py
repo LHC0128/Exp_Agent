@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import html
 import re
-from typing import Any
+from typing import Any, cast
 
 import mistune
+
+
+def _render_html(md: mistune.Markdown, text: str) -> str:
+    """HTML 渲染器的 Markdown 返回字符串。"""
+    return cast(str, md(text))
 
 
 class _ProtectionVault:
@@ -107,7 +112,7 @@ def _protect_code_blocks(text: str, vault: _ProtectionVault, code_md: mistune.Ma
                 break
             i += 1
         raw_block = "".join(block_lines)
-        rendered_block = code_md(raw_block).strip()
+        rendered_block = _render_html(code_md, raw_block).strip()
         token = vault.store("code_block", rendered_block)
         out.append(f"\n{token}\n")
     return "".join(out)

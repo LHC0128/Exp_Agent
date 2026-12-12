@@ -108,7 +108,7 @@ class Workflow(DirectAWControlRun):
     def preflight(self, params):
         return preflight(params, self.root)
 
-    def _new_directory(self, selected):
+    def _new_directory(self, selected=()):
         new_directory(self, selected, ControlWorkflow)
 
     def update_parameters(self, values):

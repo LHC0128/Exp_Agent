@@ -177,18 +177,17 @@ def _build_plotly(spec: ChartSpec) -> Any:
     )
     for index, panel in enumerate(spec.panels):
         row, col = divmod(index, spec.cols)
+        # Plotly 的 add_vline/add_vrect 存根把 row/col 标成 str，运行时接受整数子图序号。
+        cell: dict[str, Any] = {"row": row + 1, "col": col + 1}
         for series_index, series in enumerate(panel.series):
-            fig.add_trace(_plotly_trace(series, series_index), row=row + 1, col=col + 1)
+            fig.add_trace(_plotly_trace(series, series_index), **cell)
         for marker in panel.markers:
             if marker.kind == "vline":
-                fig.add_vline(
-                    x=marker.value, line_dash=marker.dash, line_color=marker.color,
-                    row=row + 1, col=col + 1,
-                )
+                fig.add_vline(x=marker.value, line_dash=marker.dash, line_color=marker.color, **cell)
             else:
                 fig.add_vrect(
                     x0=marker.value, x1=marker.high, fillcolor=marker.color, opacity=0.12,
-                    line_width=0, row=row + 1, col=col + 1,
+                    line_width=0, **cell,
                 )
         axis_title_size = 9 if compact else 12
         tick_size = 8 if compact else 10

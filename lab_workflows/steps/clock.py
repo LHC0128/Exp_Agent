@@ -173,7 +173,7 @@ def synchronize_connected_clocks(
         if mapping_key not in mapping:
             raise KeyError(f"mapping 缺少时钟设备配置: {mapping_key}")
         instrument = devices[semantic_name]
-        route_getter = getattr(instrument, "iter_physical_routes", None)
+        route_getter: Callable[[], Any] | None = getattr(instrument, "iter_physical_routes", None)
         if callable(route_getter):
             candidates = [
                 (route.device, route.mapping_key)

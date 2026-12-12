@@ -84,7 +84,8 @@ def atomic_write(
     is_text = isinstance(content, str) if text is None else text
     temporary: Path | None = None
     try:
-        options = dict(mode="w", encoding=encoding, newline=newline) if is_text else dict(mode="wb")
+        options: dict[str, Any] = (dict(mode="w", encoding=encoding, newline=newline) if is_text
+                                   else dict(mode="wb"))
         with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False,
                                 **options) as stream:
             temporary = Path(stream.name)

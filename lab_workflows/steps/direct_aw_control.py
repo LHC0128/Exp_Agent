@@ -76,6 +76,8 @@ class DirectAWControlRun(StagedWorkflow):
     # 分析会写回这两个键，采集保存不得把它们冲回初值。
     state_write_exclusions: ClassVar[tuple[str, ...]] = ("analysis_status", "analysis_error")
     phase_stage_ids: ClassVar[tuple[str, ...]] = _PHASE_STAGES
+    # 子类绑定本实验参数类型；未声明时 update_parameters 会直接报错。
+    params_type: ClassVar[type[Any]]
 
     def __init__(self, params, *, project_root=None, session_id=None):
         self.root = Path(project_root).resolve() if project_root else find_project_root()
@@ -175,7 +177,7 @@ class DirectAWControlRun(StagedWorkflow):
             or any(self.states[item]["status"] in ("completed", "quality_failed", "failed", "stale")
                    for item in hardware if item in ("A09", "A11", "A13B", "A14")))
 
-    def _new_directory(self, selected):
+    def _new_directory(self, selected=()):
         previous, inherited = self.directory, deepcopy(self.state)
         if previous and self.state["completion_status"] in ("running", "acquired"):
             self.state.update(completion_status="failed", failure_reason="本轮被重跑替代，保留已采集数据",
@@ -264,10 +266,10 @@ class DirectAWControlRun(StagedWorkflow):
                 str(path.relative_to(self.directory.root)).replace("\\", "/")
                 for name in stage.artifacts for path in self.directory.root.glob(name)]
 
-    def seal_round(self, errors: list[str]) -> None:
+    def seal_round(self, errors: list[str], *, error_prefix: str | None = None) -> None:
         """本轮收尾成功后封存：只置封存标记，不再额外写快照。"""
         if errors:
-            raise RuntimeError("安全收尾失败：" + "；".join(errors))
+            raise RuntimeError((error_prefix or "安全收尾失败：") + "；".join(errors))
         self.state.update(completion_status="completed", failure_reason=None)
         self.save()
         self.round_sealed = True
@@ -281,7 +283,7 @@ class DirectAWControlRun(StagedWorkflow):
                 self.state["phase_calibration_status"] = "failed"
         elif errors and not sealed:
             self.state.update(completion_status="failed", failure_reason="安全收尾失败：" + "；".join(errors))
-        elif self.states[self.run_id]["status"] == "completed":
+        elif self.run_id is not None and self.states[self.run_id]["status"] == "completed":
             self.state["completion_status"] = "completed"
         elif self.directory:
             self.state.update(completion_status="failed", failure_reason="本轮采集未完整完成，仅可查看诊断")

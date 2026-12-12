@@ -71,8 +71,7 @@ def configure_reference_clocks(devices: dict[str, Any], mapping: dict[str, dict[
                                settle_wait) -> dict[str, dict[str, str]]:
     """同步本工作流使用的全部信号源和 HF2，并强制回读验证。"""
     records = synchronize_connected_clocks(devices, mapping, dict(CLOCK_BINDINGS),
-                                           **({} if profile is None else {"profile": profile}),
-                                           settle_wait=settle_wait)
+                                           profile=profile, settle_wait=settle_wait)
     return {
         name: {"target": str(record["target"]), "actual": str(record["actual"])}
         for name, record in records.items()
