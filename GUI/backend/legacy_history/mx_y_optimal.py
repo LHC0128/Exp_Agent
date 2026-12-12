@@ -102,7 +102,7 @@ def _build_mx_y_optimal_control_frequency_summary(
         optimal_response_metadata=optimal if isinstance(optimal, dict) else {},
         constant_response_metadata=constant if isinstance(constant, dict) else {},
         artifacts=artifacts,
-        charts=load_run_charts(directory),
+        charts={key: WorkflowChart.model_validate(chart) for key, chart in load_run_charts(directory).items()},
     )
 
 

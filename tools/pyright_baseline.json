@@ -1,13 +1,7 @@
 {
  "pyright": "1.1.414",
- "total": 121,
+ "total": 119,
  "counts": {
-  "GUI/backend/legacy_history/mx_y_optimal.py": {
-   "reportArgumentType": 1
-  },
-  "GUI/backend/legacy_history/static_sensitivity.py": {
-   "reportArgumentType": 1
-  },
   "experiments/Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_Bloch_fit.py": {
    "reportArgumentType": 3,
    "reportOperatorIssue": 1

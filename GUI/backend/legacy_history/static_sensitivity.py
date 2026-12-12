@@ -77,7 +77,7 @@ def _build_static_sensitivity_summary(run_id: str) -> StaticSensitivityRunSummar
         parameters=parameters if isinstance(parameters, dict) else {},
         analysis=analysis,
         artifacts=artifacts,
-        charts=load_run_charts(directory),
+        charts={key: WorkflowChart.model_validate(chart) for key, chart in load_run_charts(directory).items()},
     )
 
 
