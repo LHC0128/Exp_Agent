@@ -188,6 +188,8 @@ def lorentzian_psd(
 
 def _load_params(run_dir: Path) -> tuple[ProjectionNoiseParams, dict[str, Any]]:
     config, params = load_config(run_dir)
+    if params is None:
+        raise AnalysisQualityError("旧版双文件运行没有参数模型，应走 analyze_legacy")
     return params, config
 
 

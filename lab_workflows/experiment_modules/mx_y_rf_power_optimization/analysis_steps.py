@@ -61,6 +61,10 @@ def load_inputs(run_dir):
 class _AnalysisCancelled(BaseException):
     """穿过原网格分析器的逐点 Exception 诊断捕获，不把取消当作坏点。"""
 
+    def __init__(self, cancelled: WorkflowCancelled):
+        super().__init__(cancelled)
+        self.cancelled = cancelled
+
 
 def evaluate(run_dir, params):
     """只替换允许覆盖的分析参数；轴顺序、科学计算、双排名与图仍复用原实现。"""
@@ -68,7 +72,7 @@ def evaluate(run_dir, params):
         try:
             check_cancelled()
         except WorkflowCancelled as exc:
-            raise _AnalysisCancelled() from exc
+            raise _AnalysisCancelled(exc) from exc
 
     def point(raw, captured_params, **kwargs):
         checkpoint()
@@ -82,7 +86,7 @@ def evaluate(run_dir, params):
         return analyze_mx_y_rf_grid(Path(run_dir), params_type=MxYRFPowerOptimizationParams,
             spec=GRID_SPEC, evaluate_point=point, plot_full_analysis=plot)
     except _AnalysisCancelled as exc:
-        raise exc.__cause__
+        raise exc.cancelled
     except RuntimeError as exc:
         path = Path(run_dir) / "results/optimization.yaml"
         if path.is_file() and yaml.safe_load(path.read_text(encoding="utf-8")).get("success") is False:

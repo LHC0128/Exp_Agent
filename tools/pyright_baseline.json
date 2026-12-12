@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 123,
+ "total": 121,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -74,12 +74,6 @@
   "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/workflow.py": {
    "reportArgumentType": 1,
    "reportIncompatibleMethodOverride": 1
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
-   "reportGeneralTypeIssues": 1
-  },
-  "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
-   "reportReturnType": 1
   },
   "lab_workflows/experiment_modules/z_chain_common/mx_carrier.py": {
    "reportArgumentType": 3
