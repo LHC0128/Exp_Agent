@@ -35,8 +35,8 @@ def lorentzian_response(x: np.ndarray, amplitude: float, gamma: float, center: f
 class FitResult:
     method: str
     success: bool
-    parameters: tuple[float, float, float, float]
-    uncertainties: tuple[float, float, float, float]
+    parameters: tuple[float, ...]  # 四个拟合参数
+    uncertainties: tuple[float, ...]
     r_squared: float
     rmse: float
     relative_gamma_uncertainty: float

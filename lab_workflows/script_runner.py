@@ -14,7 +14,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 class OverrideTransformer(ast.NodeTransformer):
@@ -52,16 +52,16 @@ class OverrideTransformer(ast.NodeTransformer):
             )
         return override
 
-    def visit_Assign(self, node: ast.Assign) -> ast.AST:
-        node = self.generic_visit(node)
+    def visit_Assign(self, node: ast.Assign) -> ast.AST | list[ast.stmt]:
+        node = cast(ast.Assign, self.generic_visit(node))
         if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             name = node.targets[0].id
             if name in self.override_names:
                 return self._override_once(node, name, node.value)
         return node
 
-    def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST:
-        node = self.generic_visit(node)
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> ast.AST | list[ast.stmt]:
+        node = cast(ast.AnnAssign, self.generic_visit(node))
         if (
             isinstance(node.target, ast.Name)
             and node.target.id in self.override_names
@@ -105,7 +105,7 @@ class OverrideTransformer(ast.NodeTransformer):
         return [node, mark_applied]
 
     @staticmethod
-    def _with_cancel_check(node: ast.stmt) -> ast.stmt:
+    def _with_cancel_check(node: ast.For | ast.While) -> ast.stmt:
         check = ast.Expr(
             value=ast.Call(
                 func=ast.Name(id="__lab_check_cancel", ctx=ast.Load()),
@@ -117,11 +117,11 @@ class OverrideTransformer(ast.NodeTransformer):
         return node
 
     def visit_For(self, node: ast.For) -> ast.AST:
-        node = self.generic_visit(node)
+        node = cast(ast.For, self.generic_visit(node))
         return self._with_cancel_check(node)
 
     def visit_While(self, node: ast.While) -> ast.AST:
-        node = self.generic_visit(node)
+        node = cast(ast.While, self.generic_visit(node))
         return self._with_cancel_check(node)
 
 

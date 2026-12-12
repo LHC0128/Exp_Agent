@@ -92,9 +92,9 @@ def _axis(ax: Axes, *, y: bool, grid_index: int):
     if logarithmic and np.isfinite(low) and np.isfinite(high) and high > low:
         # 对数轴必须给范围：自动推断会被极小的有效频点撑到 1e-16 量级。
         if low <= 0:
-            positive = [float(line.get_ydata().min()) for line in ax.lines
-                        if line.get_ydata().size and np.isfinite(line.get_ydata().min())
-                        and float(line.get_ydata().min()) > 0]
+            ydata = [np.asarray(line.get_ydata()) for line in ax.lines]
+            positive = [float(values.min()) for values in ydata
+                        if values.size and np.isfinite(values.min()) and float(values.min()) > 0]
             if not positive:
                 return result
             low = min(positive)
@@ -214,12 +214,12 @@ def figure_option(figure: Figure, title: str):
                 if not isinstance(collection, PathCollection):
                     continue
                 offsets = collection.get_offsets()
-                if offsets is None or not len(offsets):
+                if offsets is None:
                     continue
                 values = np.asarray(offsets, dtype=float)
-                if values.ndim != 2 or values.shape[1] < 2:
+                if not len(values) or values.ndim != 2 or values.shape[1] < 2:
                     continue
-                facecolors = collection.get_facecolors()
+                facecolors = collection.get_facecolor()
                 color = _color(facecolors[0]) if len(facecolors) else color
                 color_values = collection.get_array()
                 data = _points(values[:, 0], values[:, 1])

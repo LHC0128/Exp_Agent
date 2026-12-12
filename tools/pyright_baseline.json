@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 760,
+ "total": 648,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 2
@@ -52,10 +52,6 @@
   },
   "lab_workflows/analysis/noise_spectrum_separation.py": {
    "reportArgumentType": 3
-  },
-  "lab_workflows/clock_sync.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 6
   },
   "lab_workflows/common.py": {
    "reportArgumentType": 2,
@@ -248,9 +244,6 @@
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis.py": {
    "reportArgumentType": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_curves.py": {
-   "reportArgumentType": 8
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/analysis_flat_band.py": {
    "reportArgumentType": 1
@@ -540,10 +533,6 @@
   "lab_workflows/experiment_modules/z_chain_common/phase_plot.py": {
    "reportAttributeAccessIssue": 1
   },
-  "lab_workflows/experiment_modules/z_chain_common/rf_phase.py": {
-   "reportArgumentType": 6,
-   "reportOperatorIssue": 2
-  },
   "lab_workflows/experiment_modules/z_chain_common/sine_control.py": {
    "reportArgumentType": 3
   },
@@ -579,7 +568,7 @@
   },
   "lab_workflows/instrument_config.py": {
    "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 8,
+   "reportAttributeAccessIssue": 1,
    "reportCallIssue": 1
   },
   "lab_workflows/instrument_control/generator.py": {
@@ -589,10 +578,6 @@
    "reportMissingImports": 3,
    "reportPossiblyUnboundVariable": 1
   },
-  "lab_workflows/plotting/echarts.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 25
-  },
   "lab_workflows/plotting/interactive.py": {
    "reportArgumentType": 4
   },
@@ -600,11 +585,6 @@
    "reportArgumentType": 2,
    "reportAttributeAccessIssue": 1,
    "reportCallIssue": 1
-  },
-  "lab_workflows/script_runner.py": {
-   "reportAssignmentType": 4,
-   "reportAttributeAccessIssue": 1,
-   "reportReturnType": 2
   },
   "lab_workflows/staged_workflow.py": {
    "reportArgumentType": 1,
@@ -628,10 +608,6 @@
    "reportIncompatibleMethodOverride": 2,
    "reportIncompatibleVariableOverride": 2
   },
-  "lab_workflows/z_arbitrary_control.py": {
-   "reportArgumentType": 1,
-   "reportAttributeAccessIssue": 20
-  },
   "src/dho900/instrument.py": {
    "reportAttributeAccessIssue": 3
   },
@@ -647,9 +623,6 @@
   },
   "src/oscilloscope/__init__.py": {
    "reportArgumentType": 2
-  },
-  "src/sds_acquisition/acquire.py": {
-   "reportAttributeAccessIssue": 7
   },
   "src/sds_acquisition/plotting.py": {
    "reportArgumentType": 1,
@@ -677,9 +650,6 @@
   "tools/code_health.py": {
    "reportUndefinedVariable": 1
   },
-  "tools/code_health_python.py": {
-   "reportAttributeAccessIssue": 15
-  },
   "tools/delivery_check.py": {
    "reportArgumentType": 5
   },
@@ -690,7 +660,7 @@
    "reportAttributeAccessIssue": 1
   },
   "tools/report_builder/checker.py": {
-   "reportArgumentType": 7
+   "reportArgumentType": 1
   },
   "tools/report_builder/obsidian_md/protection.py": {
    "reportAttributeAccessIssue": 1

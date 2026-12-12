@@ -6,14 +6,18 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
+import sys
 from threading import RLock
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping, cast
 
 import yaml
 
 from hardware_gate import require_hardware_access
 
 from .common import WorkflowCancelled, atomic_write, find_project_root
+
+if TYPE_CHECKING:
+    from pyvisa.resources import MessageBasedResource
 
 
 class RevisionConflict(ValueError):
@@ -166,12 +170,12 @@ def _process_config_lock(root: Path | None = None):
             stream.write(b"0")
             stream.flush()
         stream.seek(0)
-        try:
+        if sys.platform == "win32":
             import msvcrt
 
             msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
             unlock = lambda: msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
-        except ImportError:
+        else:
             import fcntl
 
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
@@ -647,7 +651,8 @@ def discover_visa_devices(root: Path | None = None) -> dict[str, Any]:
                 if canonical in seen_resources:
                     continue
                 seen_resources.add(canonical)
-                instrument = manager.open_resource(resource, open_timeout=2000)
+                # 上面已限定为 INSTR/SOCKET 资源，均为基于消息的 VISA 会话。
+                instrument = cast("MessageBasedResource", manager.open_resource(resource, open_timeout=2000))
                 instrument.timeout = 2000
                 if resource.upper().endswith("::SOCKET"):
                     instrument.read_termination = "\n"

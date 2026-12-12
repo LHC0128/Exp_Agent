@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from urllib.parse import unquote, urlsplit
 
 import mistune
@@ -107,6 +107,11 @@ def _plain_inline(children: list[dict]) -> str:
     return html.unescape("".join(parts))
 
 
+def _parse_ast(markdown: mistune.Markdown, text: str) -> list[dict]:
+    """renderer="ast" 的 Markdown 返回 token 列表。"""
+    return cast(list[dict], markdown(text))
+
+
 def _normalize_heading(title: str) -> str:
     return " ".join(title.strip().rstrip("#").strip().split())
 
@@ -117,7 +122,7 @@ def _headings_and_anchors(
     headings: dict[str, int] = {}
     duplicates: dict[str, list[int]] = {}
     visible_lines = _mask_fenced_code(source.splitlines())
-    tokens = markdown("\n".join(visible_lines))
+    tokens = _parse_ast(markdown, "\n".join(visible_lines))
     search_start = 0
 
     def collect(items: list[dict]) -> None:
@@ -132,7 +137,7 @@ def _headings_and_anchors(
                 for number, line in enumerate(visible_lines[search_start:], search_start + 1):
                     found = pattern.match(line)
                     if found and _normalize_heading(
-                        _plain_inline(markdown(found.group(1)))
+                        _plain_inline(_parse_ast(markdown, found.group(1)))
                     ) == _normalize_heading(title):
                         line_number = number
                         search_start = number
@@ -289,10 +294,10 @@ class _MarkdownHTMLResourceParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
-        if tag == "img" and attributes.get("src"):
-            self.resources.append(("image", attributes["src"], None))
-        elif tag in {"a", "link"} and attributes.get("href"):
-            self.resources.append(("link", attributes["href"], None))
+        if tag == "img" and (src := attributes.get("src")):
+            self.resources.append(("image", src, None))
+        elif tag in {"a", "link"} and (href := attributes.get("href")):
+            self.resources.append(("link", href, None))
 
 
 def check_markdown_sources(md_path: Path) -> CheckReport:
@@ -333,13 +338,13 @@ def check_markdown_sources(md_path: Path) -> CheckReport:
     local_count = 0
     sidecars: set[Path] = set()
     resources: list[tuple[str, str, int | None]] = []
-    for token in _walk_tokens(markdown(visible_source)):
+    for token in _walk_tokens(_parse_ast(markdown, visible_source)):
         if token.get("type") in {"image", "link"}:
             resources.append((
                 token["type"], token.get("attrs", {}).get("url", ""), None,
             ))
     html_resources = _MarkdownHTMLResourceParser()
-    for token in _walk_tokens(markdown(visible_source)):
+    for token in _walk_tokens(_parse_ast(markdown, visible_source)):
         if token.get("type") in {"inline_html", "block_html"}:
             raw_html = _mask_anchor_code_samples([token.get("raw", "")])[0]
             html_resources.feed(raw_html)

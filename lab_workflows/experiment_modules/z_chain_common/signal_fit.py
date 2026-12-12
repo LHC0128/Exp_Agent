@@ -1,6 +1,8 @@
 """MFLI 整周切线对齐、理论式 (2.2.2) 色散拟合与零频 sqrt-Lorentzian 频响拟合。"""
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import numpy as np
@@ -188,7 +190,7 @@ def _optional_linear_slope(dphi, volts):
         return None
 
 
-def local_slopes(center, degrees, times_s, values, full_span_deg, center_indices=(0, 2)):
+def local_slopes(center, degrees, times_s, values, full_span_deg, center_indices=(0, 2)) -> dict[str, Any]:
     """细角度局部扫描：用首尾中心点扣除线性漂移，再用理论式 (2.2.2) 拟合工作点斜率 K0。"""
     dphi = np.deg2rad(wrap_deg(np.asarray(degrees) - center))
     time = np.asarray(times_s) - np.mean(times_s)

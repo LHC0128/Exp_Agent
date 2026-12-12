@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from typing import cast
 from dataclasses import dataclass
 from collections import Counter, defaultdict
 import re
@@ -71,9 +72,12 @@ class ScanResult:
     warnings: list[str]
 
 
-def _iter_definition_nodes(tree: ast.Module) -> list[tuple[ast.AST, str]]:
+DefinitionNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+
+
+def _iter_definition_nodes(tree: ast.Module) -> list[tuple[DefinitionNode, str]]:
     """按语句层级遍历函数/类定义，不进入表达式子树。"""
-    found: list[tuple[ast.AST, str]] = []
+    found: list[tuple[DefinitionNode, str]] = []
 
     def visit_statements(statements: list[ast.stmt], context: str) -> None:
         for node in statements:
@@ -90,11 +94,13 @@ def _iter_definition_nodes(tree: ast.Module) -> list[tuple[ast.AST, str]]:
             elif isinstance(node, (ast.With, ast.AsyncWith)):
                 visit_statements(node.body, context)
             elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
-                visit_statements(node.body, context)
-                for handler in node.handlers:
+                # TryStar（3.11+）与 Try 字段相同。
+                try_node = cast(ast.Try, node)
+                visit_statements(try_node.body, context)
+                for handler in try_node.handlers:
                     visit_statements(handler.body, context)
-                visit_statements(node.orelse, context)
-                visit_statements(node.finalbody, context)
+                visit_statements(try_node.orelse, context)
+                visit_statements(try_node.finalbody, context)
             elif isinstance(node, ast.Match):
                 for case in node.cases:
                     visit_statements(case.body, context)

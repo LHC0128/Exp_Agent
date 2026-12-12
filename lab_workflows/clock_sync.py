@@ -22,7 +22,7 @@ class LoadResult:
     label: str
     device_type: str
     device_id: str
-    policy: dict[int, str]
+    policy: dict[str, str]  # 通道号以字符串为键，与 JSON 输出一致
     ok: bool
     error: str = ""
 
@@ -148,23 +148,22 @@ def synchronize_clocks(
         kind = ""
         try:
             if spec["type"] in {"DG4000", "DG900"}:
-                instrument = create_signal_generator(
+                instrument = generator = create_signal_generator(
                     spec["config"], channel=min(spec["channels"]),
                     apply_load_policy=False,
                 )
                 kind = "signal_generator"
-            else:
-                instrument = create_lockin(spec["config"])
-                kind = "lockin_amplifier"
-            instrument.connect()
-            if kind == "signal_generator":
-                before = normalize_clock_source(instrument.get_ref_clock_source())
-                instrument.set_ref_clock_source(
+                generator.connect()
+                before = normalize_clock_source(generator.get_ref_clock_source())
+                generator.set_ref_clock_source(
                     "EXTernal" if target == "EXT" else "INTernal"
                 )
             else:
-                before = "EXT" if instrument.get_extclk() else "INT"
-                instrument.set_extclk(target == "EXT")
+                instrument = lockin = create_lockin(spec["config"])
+                kind = "lockin_amplifier"
+                lockin.connect()
+                before = "EXT" if lockin.get_extclk() else "INT"
+                lockin.set_extclk(target == "EXT")
         except Exception as exc:
             if instrument is not None and hasattr(instrument, "disconnect"):
                 try:

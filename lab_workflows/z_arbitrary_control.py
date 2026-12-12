@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 import math
 
 import numpy as np
@@ -16,6 +16,9 @@ from .common import CancellationToken, emit, find_project_root, validate_safety_
 from .current_feedback import load_corrected_control_waveform, sha256_file
 from . import instrument_control as control
 from lab_workflows.common import data_root
+
+if TYPE_CHECKING:
+    from .device_types import SignalGenerator
 
 
 OPTIMAL_CONTROL_BURST_TRIGGER_SLOPE = "NEGative"
@@ -308,7 +311,8 @@ class ZArbitraryControlService:
         z_channel = contexts[0][2].index
         trigger_channel = contexts[1][2].index if link else None
         cancellation.raise_if_cancelled()
-        instrument = control._connect(contexts[0][1])
+        # preflight 已限定首个目标为 DG4000/DG900 信号源通道。
+        instrument = cast("SignalGenerator", control._connect(contexts[0][1]))
         mutated = False
         try:
             if waveform is not None:
@@ -321,7 +325,7 @@ class ZArbitraryControlService:
             if waveform is not None:
                 emit(progress, "configure", "输出已关闭，配置触发与任意波", 25)
                 if link:
-                    configure_optimal_control_trigger(settings, instrument, trigger_channel, output=False)
+                    configure_optimal_control_trigger(settings, instrument, contexts[1][2].index, output=False)
                 cancellation.raise_if_cancelled()
                 from .control_sources import corrected_control_contract
                 theory, applied = corrected_control_contract(waveform)

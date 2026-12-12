@@ -23,6 +23,18 @@ class WaveformPreamble:
         (0x148, "f", "probe_atten"),     # probe attenuation
     ]
 
+    # 以下字段由 _parse 按 FIELDS 逐个写入。
+    data_bytes: int
+    point_num: int
+    vertical_gain: float
+    vertical_offset: float
+    code_per_div: float
+    adc_bit: int
+    horiz_interval: float
+    horiz_offset: float
+    tdiv_index: int
+    probe_atten: float
+
     def __init__(self, raw_bytes: bytes):
         self.raw_data = raw_bytes
         self._parse()
