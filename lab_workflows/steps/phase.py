@@ -10,7 +10,7 @@ from typing import Any, Callable, Iterator
 
 from lockin_amplifier import demod
 
-from ..common import CancellationToken, ProgressCallback, emit
+from ..common import ProgressCallback, SupportsCancellationCheck, emit
 from .state import StateGuard
 
 
@@ -40,7 +40,7 @@ def calibrate_demod_phase(
     hf2: Any,
     config: PhaseCalibrationConfig,
     *,
-    cancellation: CancellationToken | None = None,
+    cancellation: SupportsCancellationCheck | None = None,
     progress: ProgressCallback | None = None,
     settle_wait: Callable[[float], None] | None = None,
 ) -> PhaseCalibrationResult:

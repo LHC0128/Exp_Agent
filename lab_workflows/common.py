@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Event
-from typing import IO, Any, Callable
+from typing import IO, Any, Callable, Protocol
 
 import yaml
 
@@ -199,6 +199,12 @@ class CancellationToken:
     def wait(self, timeout: float | None = None) -> bool:
         """等待取消请求，供子进程监视线程使用。"""
         return self._event.wait(timeout)
+
+
+class SupportsCancellationCheck(Protocol):
+    """公共步骤的协作式取消接口：在检查点调用，已取消时抛出取消异常。"""
+
+    def raise_if_cancelled(self) -> None: ...
 
 
 def emit(

@@ -235,7 +235,7 @@ def _restore_residual_phase_outputs(
         message = "恢复剩磁扫描输出失败：" + "；".join(restore_errors)
         if failure is None:
             raise RuntimeError(message)
-        failure.acquisition_cleanup_notes = [*getattr(failure, "acquisition_cleanup_notes", ()), message]
+        setattr(failure, "acquisition_cleanup_notes", [*getattr(failure, "acquisition_cleanup_notes", ()), message])
         getattr(failure, "add_note", print)(message)
 
 

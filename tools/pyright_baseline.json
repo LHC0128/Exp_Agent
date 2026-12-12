@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 126,
+ "total": 123,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -78,17 +78,8 @@
   "lab_workflows/experiment_modules/mx_y_rf_power_optimization/analysis_steps.py": {
    "reportGeneralTypeIssues": 1
   },
-  "lab_workflows/experiment_modules/mx_y_rf_sensitivity/acquisition_steps.py": {
-   "reportAttributeAccessIssue": 1
-  },
-  "lab_workflows/experiment_modules/mx_z_optimal_control_rf_sensitivity/acquisition_phase_scan.py": {
-   "reportAttributeAccessIssue": 1
-  },
   "lab_workflows/experiment_modules/projection_noise/analysis_steps.py": {
    "reportReturnType": 1
-  },
-  "lab_workflows/experiment_modules/static_sensitivity/phase.py": {
-   "reportArgumentType": 1
   },
   "lab_workflows/experiment_modules/z_chain_common/mx_carrier.py": {
    "reportArgumentType": 3

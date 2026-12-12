@@ -428,9 +428,9 @@ def acquire_mx_y_rf_point(
         except BaseException as cleanup_error:
             if primary_failure is None:
                 raise
-            primary_failure.safety_cleanup_errors = (
+            setattr(primary_failure, "safety_cleanup_errors", (
                 *getattr(primary_failure, "safety_cleanup_errors", ()), cleanup_error
-            )
+            ))
             message = f"Y RF 归零与温控恢复失败: {cleanup_error}"
             add_exception_note(primary_failure, message)
             print(message)
