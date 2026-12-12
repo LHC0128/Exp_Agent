@@ -71,7 +71,7 @@ def source_revision(params, root):
 def initial_state(params, root) -> dict[str, Any]:
     calibration = load_main_field_calibration(root, params.main_field_calibration_source_run)
     current = calibration.current_for_frequency(params.target_larmor_frequency_hz)
-    phases = ([dict(id="field_off", main_field_output="OFF", description="GS200 output-off background")]
+    phases: list[dict[str, Any]] = ([dict(id="field_off", main_field_output="OFF", description="GS200 output-off background")]
               if params.measure_field_off_control else [])
     phases.append(dict(id="field_on", main_field_output="ON", main_field_current_ma=current,
                        predicted_larmor_frequency_hz=params.target_larmor_frequency_hz))

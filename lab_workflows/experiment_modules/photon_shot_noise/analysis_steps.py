@@ -168,7 +168,7 @@ def linear_model(power, alpha, beta):
 def fit(run_dir, params) -> dict[str, Any]:
     data = statistics(run_dir)
     powers = data["probe_powers"]
-    report = dict(method="Welch PSD->ASD flat median->ASD^2 fit", fit={},
+    report: dict[str, Any] = dict(method="Welch PSD->ASD flat median->ASD^2 fit", fit={},
         params=dict(nperseg=params.psd_nperseg, flat_freq=float(data["flat_freq_limit"]), fit_start=params.fit_start_idx))
     errors, diagnostics = [], {}
     for channel in ("x", "y"):

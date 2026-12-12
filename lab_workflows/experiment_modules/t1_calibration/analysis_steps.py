@@ -66,7 +66,7 @@ def _wave(t, voltage):
 def load_inputs(run_dir, params=None, *, compute=True) -> dict[str, Any]:
     _, base = load_config(run_dir)
     raw = output_path(run_dir, "raw")
-    points = []
+    points: list[dict[str, Any]] = []
     paths = sorted(raw.glob("point_p*.npz"), key=lambda path: int(path.stem.removeprefix("point_p")))
     if paths:
         for original in paths:

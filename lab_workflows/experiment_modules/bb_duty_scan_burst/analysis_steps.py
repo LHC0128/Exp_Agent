@@ -150,7 +150,7 @@ def to_builtin(value: Any) -> Any:
 
 
 def write_fit_report(run_dir, results, stats):
-    report = dict(experiment_id=run_format.EXPERIMENT_ID, experiment_type=run_format.DATA_TYPE, data_dir=str(run_dir),
+    report: dict[str, Any] = dict(experiment_id=run_format.EXPERIMENT_ID, experiment_type=run_format.DATA_TYPE, data_dir=str(run_dir),
         method="Hilbert envelope -> build-up env fit (3 params) -> decay full-osc fit (5 params)",
         n_points=len(results), quality_passed=not stats["quality_errors"], quality_errors=stats["quality_errors"],
         suspect_rules=dict(r2_build_min=0.7, rms_decay_limit_V=stats["rms_limit"], max_relative_error_ratio=3.0),

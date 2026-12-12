@@ -125,7 +125,7 @@ def fit_dispersive_slope(field, response):
     residual = response - dispersive(field, *parameters)
     hwhm = abs(float(gamma))
     hwhm_error = float(np.sqrt(covariance[1, 1]))
-    row = dict(slope_V_per_nT=slope,
+    row: dict[str, Any] = dict(slope_V_per_nT=slope,
         slope_se_V_per_nT=float(np.sqrt(max(0., slope_variance))),
         signed_slope_V_per_nT=float(amplitude / gamma**2),
         zero_field_slope_V_per_nT=float(amplitude * (gamma**2 - center**2) / (center**2 + gamma**2)**2),

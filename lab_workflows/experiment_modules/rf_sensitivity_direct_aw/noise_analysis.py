@@ -72,7 +72,7 @@ def noise_psd(directory, config, nperseg_config, noise_files):
     (output / "noise_rejection_summary.json").write_text(json.dumps(quality, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     fields = ("record_index", "record_number", "filename", "accepted", "band_median_asd_V_per_sqrtHz", "threshold_asd_V_per_sqrtHz", "reason")
     with (output / "noise_record_quality.csv").open("w", newline="", encoding="utf-8-sig") as stream:
-        writer = csv.DictWriter(stream, fields)
+        writer: csv.DictWriter[str] = csv.DictWriter(stream, fields)
         writer.writeheader()
         for index, (name, accepted, score) in enumerate(zip(filenames, keep, scores)):
             writer.writerow(dict(record_index=index, record_number=index + 1, filename=name, accepted=bool(accepted),

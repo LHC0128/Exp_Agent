@@ -38,7 +38,7 @@ def welch_spectrum(time_s, y_v, rate_sa_s, segment_s):
     keep = frequency >= MIN_NOISE_HZ
     if not keep.any() or not np.isfinite(psd).all() or (psd < 0).any():
         raise ValueError("没有有效的 1 Hz 以上噪声谱")
-    details = dict(rate_sa_s=rate, samples=int(y.size), duration_s=float(t[-1] + 1.0 / rate),
+    details: dict[str, Any] = dict(rate_sa_s=rate, samples=int(y.size), duration_s=float(t[-1] + 1.0 / rate),
                    nperseg=nperseg, noverlap=noverlap,
                    overlap_fraction=noverlap / nperseg, segments=nsegments, window="hann", detrend="linear",
                    one_sided=True, segment_s=nperseg / rate, requested_segment_s=segment_s,

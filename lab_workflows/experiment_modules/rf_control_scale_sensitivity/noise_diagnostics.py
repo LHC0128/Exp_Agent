@@ -2,6 +2,7 @@
 from datetime import datetime
 import argparse
 from pathlib import Path
+from typing import Any
 import csv
 import math
 import numpy as np
@@ -148,7 +149,7 @@ def diagnose(run_dir, output_dir=None, *, reference_scale=1.0, whole_group_ratio
                 filename=name, accepted=bool(ok), band_median_asd_V_per_sqrtHz=float(score),
                 band_median_sensitivity_fT_per_sqrtHz=float(score * factor) if factor else None))
     classify_groups(groups, reference_scale, whole_group_ratio)
-    report = dict(run_dir=str(run), output_dir=str(output), comparison_band_Hz=[low, high],
+    report: dict[str, Any] = dict(run_dir=str(run), output_dir=str(output), comparison_band_Hz=[low, high],
         phase_calibration_scope=calibration_scope(ctx.config),
         reference_scale=reference_scale, whole_group_ratio=whole_group_ratio,
         total_groups=len(groups), total_records=len(records),

@@ -436,7 +436,8 @@ class AnalysisWorkflow:
         np.savez(results/"calibration.npz",**ridge,amplitudes=v,freq_axis=f)
         plot_ridge(results,data,f,v,ridge)
         summary["noise_spectrum_2d"] = dict(control_axis="calibrated_control_frequency_khz", calibrated=True)
-        summary["calibration"] = {key: float(ridge[key]) for key in ("k","b","residual_std_hz","coverage")}
+        calibration: dict[str, Any] = {key: float(ridge[key]) for key in ("k","b","residual_std_hz","coverage")}
+        summary["calibration"] = calibration
         summary["calibration"]["support_points"] = len(ridge["V_cal"])
         summary["calibration"]["half_slopes"] = ridge["half_slopes"].tolist()
         support = ridge["k"]*ridge["V_cal"]+ridge["b"]
