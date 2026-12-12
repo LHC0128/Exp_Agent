@@ -53,13 +53,15 @@ class MissingSync(SafetyAbort):
 
 def capture(ctx, name, config, meta):
     """采集一帧并保存；缺少同步时重新锁存后重采本帧，削顶时逐级放大量程。返回 (t, sense_v)。"""
-    for attempt in range(SYNC_ARM_ATTEMPTS):
+    attempt = 0
+    while True:
         try:
             return _capture_frame(ctx, name, config, meta)
         except MissingSync:
             if attempt == SYNC_ARM_ATTEMPTS - 1:
                 raise
             arm_sync_output(coil_devices(ctx)["sg"])
+        attempt += 1
 
 
 def _capture_frame(ctx, name, config, meta):

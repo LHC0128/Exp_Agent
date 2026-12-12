@@ -100,7 +100,8 @@ def _acquire_point(ctx, config, rate):
 
 def _acquire_point_with_retry(ctx, config, rate):
     """``_acquire_point`` 遇到 ``PointDataError`` 时原地重采，最多 ``POINT_RETRIES`` 次，耗尽后上抛最后一次异常。"""
-    for attempt in range(POINT_RETRIES + 1):
+    attempt = 0
+    while True:
         try:
             return _acquire_point(ctx, config, rate)
         except PointDataError as exc:
@@ -109,6 +110,7 @@ def _acquire_point_with_retry(ctx, config, rate):
             check_cancelled()
             ctx.state["scan_point_retries"] = ctx.state.get("scan_point_retries", 0) + 1
             ctx.state.setdefault("scan_point_retry_reasons", []).append(str(exc))
+        attempt += 1
 
 
 def _start_table(path):

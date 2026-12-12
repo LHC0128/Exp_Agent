@@ -1,6 +1,6 @@
 {
  "pyright": "1.1.414",
- "total": 247,
+ "total": 240,
  "counts": {
   "GUI/backend/legacy_history/mx_y_optimal.py": {
    "reportArgumentType": 1
@@ -45,11 +45,7 @@
    "reportCallIssue": 1
   },
   "lab_workflows/experiment_modules/bperp_null/acquisition.py": {
-   "reportGeneralTypeIssues": 1,
-   "reportOptionalSubscript": 4
-  },
-  "lab_workflows/experiment_modules/coil_drive_characterization/acquisition.py": {
-   "reportGeneralTypeIssues": 3
+   "reportGeneralTypeIssues": 1
   },
   "lab_workflows/experiment_modules/detection_chain_frequency_response/workflow.py": {
    "reportOperatorIssue": 1,
