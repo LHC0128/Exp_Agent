@@ -231,6 +231,208 @@ def _capture_sense_point(
     }
 
 
+def _build_z_scan_axis(
+    params: MxZFieldCalibrationParams,
+) -> tuple[np.ndarray, np.ndarray]:
+    """按参数生成 Z 偏置扫描轴与每点的扫描方向标记。"""
+    forward_axis = build_z_axis(params)
+    if bool(getattr(params, "bidirectional_scan", False)):
+        z_axis = np.concatenate((forward_axis, forward_axis[-2::-1]))
+        scan_directions = np.asarray(
+            ["forward"] * forward_axis.size
+            + ["reverse"] * max(0, forward_axis.size - 1),
+            dtype="U8",
+        )
+    else:
+        z_axis = forward_axis
+        scan_directions = np.asarray(["forward"] * forward_axis.size, dtype="U8")
+    return z_axis, scan_directions
+
+
+def _save_sense_record(point_dir: Path, sense_record: dict[str, Any]) -> Path:
+    """把单个 Z 点的采样电阻记录写入 sense_current.npz 并返回路径。"""
+    path = point_dir / "sense_current.npz"
+    np.savez(
+        path,
+        time_s=sense_record["time_s"],
+        sense_voltage_v=sense_record["sense_voltage_v"],
+        current_a=sense_record["current_a"],
+        sense_voltage_mean_v=np.float64(sense_record["sense_voltage_mean_v"]),
+        sense_voltage_std_v=np.float64(sense_record["sense_voltage_std_v"]),
+        current_mean_a=np.float64(sense_record["current_mean_a"]),
+        current_std_a=np.float64(sense_record["current_std_a"]),
+        actual_rate_sa_s=np.float64(sense_record["actual_rate_sa_s"]),
+        scale_used_v_div=np.float64(sense_record["scale_used_v_div"]),
+        offset_used_v=np.float64(sense_record["offset_used_v"]),
+        auto_range_attempt_count=np.int64(
+            sense_record["auto_range_attempt_count"]
+        ),
+        display_edge_fraction=np.float64(
+            sense_record["display_edge_fraction"]
+        ),
+    )
+    return path
+
+
+def _capture_sense_record(
+    params: MxZFieldCalibrationParams,
+    devices: dict[str, Any],
+    sense_scope: tuple[
+        Any,
+        ScopeCaptureSettings,
+        ScopeAutoRangeState,
+        dict[str, Any],
+    ],
+    point_dir: Path,
+) -> dict[str, Any]:
+    """采集并保存一个 DC 工作点的采样电阻记录。"""
+    sense_config, sense_settings, sense_auto_range, _sense_snapshot = sense_scope
+    sense_record = _capture_sense_point(
+        params,
+        devices,
+        sense_config,
+        sense_settings,
+        sense_auto_range,
+    )
+    _save_sense_record(point_dir, sense_record)
+    return sense_record
+
+
+def _acquire_frequency_series(
+    params: MxZFieldCalibrationParams,
+    point_dir: Path,
+    devices: dict[str, Any],
+    channels: dict[str, int],
+    *,
+    rf: Any,
+    hf2: Any,
+    frequency_axis: np.ndarray,
+    z_index: int,
+    z_bias: float,
+    commanded_z_bias: float,
+    predicted: float,
+    actual_rate: float,
+    device_id: str,
+) -> tuple[list[dict[str, float]], list[int], list[str]]:
+    """逐频点设置 Y RF 与锁相振荡器并采集 R，返回汇总与已接受尝试。"""
+    summaries: list[dict[str, float]] = []
+    accepted_attempts: list[int] = []
+    accepted_files: list[str] = []
+    for frequency_index, frequency in enumerate(frequency_axis):
+        check_cancelled()
+        print(
+            f"  频率点 {frequency_index + 1}/{len(frequency_axis)}: "
+            f"{frequency:.3f} Hz"
+        )
+        validate_safety_limit("rf_coil", params.y_rf_amplitude_vpp)
+        rf.set_frequency(float(frequency), channel=channels["y_rf"])
+        rf.set_phase_adjust(0.0, channel=channels["y_rf"])
+        rf.set_amplitude(params.y_rf_amplitude_vpp, channel=channels["y_rf"])
+        rf.set_output(True, channel=channels["y_rf"])
+        demod.configure_oscillator(
+            hf2,
+            OscillatorConfig(
+                osc_index=params.demod_osc_idx, frequency=float(frequency)
+            ),
+        )
+        summary, attempt, filename = _acquire_valid_r_point(
+            params,
+            point_dir,
+            devices,
+            channels,
+            file_stem=f"frequency_{frequency_index:04d}",
+            metadata={
+                "z_index": np.int64(z_index),
+                "z_bias_v": np.float64(z_bias),
+                "z_bias_commanded_v": np.float64(commanded_z_bias),
+                "predicted_center_hz": np.float64(predicted),
+                "frequency_index": np.int64(frequency_index),
+                "frequency_hz": np.float64(frequency),
+                "rf_amplitude_vpp": np.float64(params.y_rf_amplitude_vpp),
+            },
+            actual_rate=actual_rate,
+            device_id=device_id,
+        )
+        summaries.append(summary)
+        accepted_attempts.append(attempt)
+        accepted_files.append(filename)
+    return summaries, accepted_attempts, accepted_files
+
+
+def _save_z_point_summary(
+    summary_path: Path,
+    *,
+    z_index: int,
+    z_bias: float,
+    commanded_z_bias: float,
+    scan_direction: np.ndarray,
+    predicted: float,
+    frequency_axis: np.ndarray,
+    summaries: list[dict[str, float]],
+    sense_record: dict[str, Any] | None,
+    accepted_attempts: list[int],
+    accepted_files: list[str],
+    actual_rate: float,
+) -> None:
+    """写单个 Z 点的 frequency_scan.npz 汇总。"""
+    np.savez(
+        summary_path,
+        z_index=np.int64(z_index),
+        z_bias_v=np.float64(z_bias),
+        z_bias_commanded_v=np.float64(commanded_z_bias),
+        scan_direction=scan_direction,
+        predicted_center_hz=np.float64(predicted),
+        frequency_hz=frequency_axis,
+        r_mean_v=[item["r_mean_v"] for item in summaries],
+        r_scalar_mean_v=[item["r_scalar_mean_v"] for item in summaries],
+        r_std_v=[item["r_std_v"] for item in summaries],
+        sense_voltage_mean_v=np.float64(
+            sense_record["sense_voltage_mean_v"] if sense_record else np.nan
+        ),
+        sense_voltage_std_v=np.float64(
+            sense_record["sense_voltage_std_v"] if sense_record else np.nan
+        ),
+        current_mean_a=np.float64(
+            sense_record["current_mean_a"] if sense_record else np.nan
+        ),
+        current_std_a=np.float64(
+            sense_record["current_std_a"] if sense_record else np.nan
+        ),
+        sense_scale_used_v_div=np.float64(
+            sense_record["scale_used_v_div"] if sense_record else np.nan
+        ),
+        sense_offset_used_v=np.float64(
+            sense_record["offset_used_v"] if sense_record else np.nan
+        ),
+        sense_display_edge_fraction=np.float64(
+            sense_record["display_edge_fraction"] if sense_record else np.nan
+        ),
+        accepted_attempt_index=accepted_attempts,
+        accepted_file=np.asarray(accepted_files, dtype=str),
+        actual_rate_sa_s=np.float64(summaries[0].get("actual_rate_sa_s", actual_rate)),
+    )
+
+
+def _save_z_scan_index(
+    path: Path,
+    *,
+    z_axis: np.ndarray,
+    commanded_z_biases: list[float],
+    predicted_centers: list[float],
+    scan_directions: np.ndarray,
+    summary_files: list[str],
+) -> None:
+    """写整个 Z 扫描的 z_scan_index.npz。"""
+    np.savez(
+        path,
+        z_bias_v=z_axis,
+        z_bias_commanded_v=np.asarray(commanded_z_biases, dtype=float),
+        predicted_center_hz=np.asarray(predicted_centers, dtype=float),
+        scan_direction=scan_directions,
+        summary_file=np.asarray(summary_files, dtype=str),
+    )
+
+
 def _acquire_scan(
     params: MxZFieldCalibrationParams,
     run_dir: Any,
@@ -245,17 +447,7 @@ def _acquire_scan(
         dict[str, Any],
     ] | None = None,
 ) -> list[str]:
-    forward_axis = build_z_axis(params)
-    if bool(getattr(params, "bidirectional_scan", False)):
-        z_axis = np.concatenate((forward_axis, forward_axis[-2::-1]))
-        scan_directions = np.asarray(
-            ["forward"] * forward_axis.size
-            + ["reverse"] * max(0, forward_axis.size - 1),
-            dtype="U8",
-        )
-    else:
-        z_axis = forward_axis
-        scan_directions = np.asarray(["forward"] * forward_axis.size, dtype="U8")
+    z_axis, scan_directions = _build_z_scan_axis(params)
     z_field = devices["z_field"]
     rf = devices["xy_field"]
     hf2 = devices["hf2"]
@@ -288,112 +480,38 @@ def _acquire_scan(
         point_dir.mkdir()
         sense_record: dict[str, Any] | None = None
         if sense_scope is not None:
-            sense_config, sense_settings, sense_auto_range, _sense_snapshot = sense_scope
-            sense_record = _capture_sense_point(
-                params,
-                devices,
-                sense_config,
-                sense_settings,
-                sense_auto_range,
-            )
-            np.savez(
-                point_dir / "sense_current.npz",
-                time_s=sense_record["time_s"],
-                sense_voltage_v=sense_record["sense_voltage_v"],
-                current_a=sense_record["current_a"],
-                sense_voltage_mean_v=np.float64(sense_record["sense_voltage_mean_v"]),
-                sense_voltage_std_v=np.float64(sense_record["sense_voltage_std_v"]),
-                current_mean_a=np.float64(sense_record["current_mean_a"]),
-                current_std_a=np.float64(sense_record["current_std_a"]),
-                actual_rate_sa_s=np.float64(sense_record["actual_rate_sa_s"]),
-                scale_used_v_div=np.float64(sense_record["scale_used_v_div"]),
-                offset_used_v=np.float64(sense_record["offset_used_v"]),
-                auto_range_attempt_count=np.int64(
-                    sense_record["auto_range_attempt_count"]
-                ),
-                display_edge_fraction=np.float64(
-                    sense_record["display_edge_fraction"]
-                ),
-            )
-        summaries: list[dict[str, float]] = []
-        accepted_attempts: list[int] = []
-        accepted_files: list[str] = []
-        for frequency_index, frequency in enumerate(frequency_axis):
-            check_cancelled()
-            print(
-                f"  频率点 {frequency_index + 1}/{len(frequency_axis)}: "
-                f"{frequency:.3f} Hz"
-            )
-            validate_safety_limit("rf_coil", params.y_rf_amplitude_vpp)
-            rf.set_frequency(float(frequency), channel=channels["y_rf"])
-            rf.set_phase_adjust(0.0, channel=channels["y_rf"])
-            rf.set_amplitude(params.y_rf_amplitude_vpp, channel=channels["y_rf"])
-            rf.set_output(True, channel=channels["y_rf"])
-            demod.configure_oscillator(
-                hf2,
-                OscillatorConfig(
-                    osc_index=params.demod_osc_idx, frequency=float(frequency)
-                ),
-            )
-            summary, attempt, filename = _acquire_valid_r_point(
-                params,
-                point_dir,
-                devices,
-                channels,
-                file_stem=f"frequency_{frequency_index:04d}",
-                metadata={
-                    "z_index": np.int64(z_index),
-                    "z_bias_v": np.float64(z_bias),
-                    "z_bias_commanded_v": np.float64(commanded_z_bias),
-                    "predicted_center_hz": np.float64(predicted),
-                    "frequency_index": np.int64(frequency_index),
-                    "frequency_hz": np.float64(frequency),
-                    "rf_amplitude_vpp": np.float64(params.y_rf_amplitude_vpp),
-                },
-                actual_rate=actual_rate,
-                device_id=device_id,
-            )
-            summaries.append(summary)
-            accepted_attempts.append(attempt)
-            accepted_files.append(filename)
+            sense_record = _capture_sense_record(params, devices, sense_scope, point_dir)
+        summaries, accepted_attempts, accepted_files = _acquire_frequency_series(
+            params,
+            point_dir,
+            devices,
+            channels,
+            rf=rf,
+            hf2=hf2,
+            frequency_axis=frequency_axis,
+            z_index=z_index,
+            z_bias=float(z_bias),
+            commanded_z_bias=commanded_z_bias,
+            predicted=predicted,
+            actual_rate=actual_rate,
+            device_id=device_id,
+        )
         rf.set_output(False, channel=channels["y_rf"])
 
         summary_path = point_dir / "frequency_scan.npz"
-        np.savez(
+        _save_z_point_summary(
             summary_path,
-            z_index=np.int64(z_index),
-            z_bias_v=np.float64(z_bias),
-            z_bias_commanded_v=np.float64(commanded_z_bias),
+            z_index=z_index,
+            z_bias=float(z_bias),
+            commanded_z_bias=commanded_z_bias,
             scan_direction=np.asarray(scan_directions[z_index]),
-            predicted_center_hz=np.float64(predicted),
-            frequency_hz=frequency_axis,
-            r_mean_v=[item["r_mean_v"] for item in summaries],
-            r_scalar_mean_v=[item["r_scalar_mean_v"] for item in summaries],
-            r_std_v=[item["r_std_v"] for item in summaries],
-            sense_voltage_mean_v=np.float64(
-                sense_record["sense_voltage_mean_v"] if sense_record else np.nan
-            ),
-            sense_voltage_std_v=np.float64(
-                sense_record["sense_voltage_std_v"] if sense_record else np.nan
-            ),
-            current_mean_a=np.float64(
-                sense_record["current_mean_a"] if sense_record else np.nan
-            ),
-            current_std_a=np.float64(
-                sense_record["current_std_a"] if sense_record else np.nan
-            ),
-            sense_scale_used_v_div=np.float64(
-                sense_record["scale_used_v_div"] if sense_record else np.nan
-            ),
-            sense_offset_used_v=np.float64(
-                sense_record["offset_used_v"] if sense_record else np.nan
-            ),
-            sense_display_edge_fraction=np.float64(
-                sense_record["display_edge_fraction"] if sense_record else np.nan
-            ),
-            accepted_attempt_index=accepted_attempts,
-            accepted_file=np.asarray(accepted_files, dtype=str),
-            actual_rate_sa_s=np.float64(summaries[0].get("actual_rate_sa_s", actual_rate)),
+            predicted=predicted,
+            frequency_axis=frequency_axis,
+            summaries=summaries,
+            sense_record=sense_record,
+            accepted_attempts=accepted_attempts,
+            accepted_files=accepted_files,
+            actual_rate=actual_rate,
         )
         summary_files.append(str(summary_path.relative_to(run_dir.root)).replace("\\", "/"))
         if sense_record is not None:
@@ -402,12 +520,12 @@ def _acquire_scan(
             )
 
     rf.set_output(False, channel=channels["y_rf"])
-    np.savez(
+    _save_z_scan_index(
         run_dir.raw / "z_scan_index.npz",
-        z_bias_v=z_axis,
-        z_bias_commanded_v=np.asarray(commanded_z_biases, dtype=float),
-        predicted_center_hz=np.asarray(predicted_centers, dtype=float),
-        scan_direction=scan_directions,
-        summary_file=np.asarray(summary_files, dtype=str),
+        z_axis=z_axis,
+        commanded_z_biases=commanded_z_biases,
+        predicted_centers=predicted_centers,
+        scan_directions=scan_directions,
+        summary_files=summary_files,
     )
     return ["raw/z_scan_index.npz", *summary_files, *auxiliary_files]
