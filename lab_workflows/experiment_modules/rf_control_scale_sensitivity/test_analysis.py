@@ -377,6 +377,17 @@ def test_numeric_gradient_fallback_is_rejected(monkeypatch):
         fit_dispersive_slope(np.linspace(-2, 2, 21), np.linspace(-1, 1, 21))
 
 
+def test_non_sweep_child_bandwidth_is_recorded_as_point_rejection(tmp_path, monkeypatch):
+    from . import analysis_steps
+    path = synthetic_run(tmp_path / "run")
+    config = yaml.safe_load((path / "experiment_config.yaml").read_text(encoding="utf-8"))
+    monkeypatch.setattr(analysis_steps, "fit_bandwidth", lambda *args, **kwargs: None)
+    analysis_steps.response_fit(path, config)
+    rows = json.loads((path / "results/response_fits.json").read_text(encoding="utf-8"))["points"]
+    assert rows and all(not row["lorentzian_fit_valid"] and not row["valid"] for row in rows)
+    assert all("子运行线宽模式不是扫频" in row["rejection_reason"] for row in rows)
+
+
 def test_noise_record_selection_is_conservative_and_reversible():
     scores = np.r_[np.ones(8), 100.]
     keep, quality = select_noise_records(scores)

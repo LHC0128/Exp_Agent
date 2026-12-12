@@ -166,6 +166,9 @@ def response_fit(directory, config, *, component="X"):
             rejections.append(str(exc))
         try:
             bandwidth = fit_bandwidth(path, child)
+            if bandwidth is None:
+                # 父运行强制扫频且子运行参数须与之一致；子运行配置被改动时记为本点拒绝，不中断整轮分析。
+                raise ValueError("子运行线宽模式不是扫频，无法拟合洛伦兹带宽")
             row.update(center_Hz=bandwidth["center_Hz"], hwhm_Hz=bandwidth["hwhm_Hz"],
                        lorentzian_hwhm_Hz=bandwidth["hwhm_Hz"],
                        frequency_shift_Hz=bandwidth["center_Hz"] - child["parameters"]["Z_RF_FREQ"],

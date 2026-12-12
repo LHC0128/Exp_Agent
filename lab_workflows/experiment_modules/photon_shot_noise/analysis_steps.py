@@ -201,8 +201,16 @@ def fit(run_dir, params):
     return dict(fit=report["fit"], diagnostics=diagnostics)
 
 
+def read_fit_summary(run_dir):
+    """读取 B02 写出的拟合结果；文件缺失时要求重跑 B02。"""
+    summary = read_state(output_path(run_dir, "results/fit_summary.json"))
+    if summary is None:
+        raise FileNotFoundError("缺少 results/fit_summary.json，请重新执行 B02")
+    return summary
+
+
 def write_report(run_dir):
-    fit_result = read_state(output_path(run_dir, "results/fit_summary.json"))
+    fit_result = read_fit_summary(run_dir)
     if fit_result.get("status") != "completed":
         raise AnalysisQualityError("拟合质量未通过")
     output_path(run_dir, "results/analysis.yaml").write_text(

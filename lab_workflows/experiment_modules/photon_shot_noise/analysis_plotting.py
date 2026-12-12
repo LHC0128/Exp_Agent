@@ -5,14 +5,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 from ...experiment_runtime import check_cancelled
 from ...plotting import new_figure, save_figure_chart, set_plot_style
-from lab_workflows.workflow_state import read_state
-from .analysis_steps import output_path, statistics
+from .analysis_steps import output_path, read_fit_summary, statistics
 
 
 def render(run_dir):
     set_plot_style("paper")
     data = statistics(run_dir)
-    report = read_state(output_path(run_dir, "results/fit_summary.json"))["report"]
+    report = read_fit_summary(run_dir)["report"]
     powers, fit = data["probe_powers"], report["fit"]
     pf = np.linspace(powers[0], powers[-1], 100)
     created = []

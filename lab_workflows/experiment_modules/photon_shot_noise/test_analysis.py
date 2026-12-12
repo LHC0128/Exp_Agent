@@ -236,6 +236,17 @@ def test_quality_failure_retains_diagnostics_and_blocks_plot(tmp_path):
     assert not list((run / "results").glob("*.png"))
 
 
+def test_missing_fit_summary_reports_rerun_b02(tmp_path):
+    from . import analysis_plotting
+    run = synthetic_run(tmp_path / "run")
+    for sid in ("B01", "B02"):
+        analysis.AnalysisWorkflow(run).execute([sid])
+    (run / "results/fit_summary.json").unlink()
+    for step in (steps.write_report, analysis_plotting.render):
+        with pytest.raises(FileNotFoundError, match="请重新执行 B02"):
+            step(run)
+
+
 def test_nonfinite_records_stay_masked_not_interpolated(tmp_path):
     run = synthetic_run(tmp_path / "run")
     replace_npz(run / "raw/waveforms_P000.npz", x_waveforms=np.full((4,256),np.nan))
