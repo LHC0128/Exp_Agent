@@ -21,9 +21,6 @@ class Workflow(NoiseXYScan):
     experiment_id = 'noise-spectrum-xy-uncontrolled-probe-am'
     acquisition_stages = stages.ACQUISITION
     finish_id = stages.FINISH_ID
-    preflight = staticmethod(preflight)
-    invalidate = staticmethod(stages.invalidate)
-    validate_selection = staticmethod(stages.validate_selection)
     output_keys = ("X", "Y", "Z", "温控", "Pump", "共用触发", "Probe AM")
 
     def __init__(self, params, *, project_root=None, session_id=None):
@@ -32,6 +29,15 @@ class Workflow(NoiseXYScan):
         self.z_waveform = None
         self.noise_readback = None
         self.z_readback = None
+
+    def preflight(self, params, root):
+        return preflight(params, root)
+
+    def invalidate(self, stages_, states, stage_id):
+        return stages.invalidate(stages_, states, stage_id)
+
+    def validate_selection(self, stages_, states, selected):
+        return stages.validate_selection(stages_, states, selected)
 
     def shutdown_outputs(self):
         report = safe_scan_outputs_off(self.devices, self.mapping)
@@ -98,6 +104,8 @@ class Workflow(NoiseXYScan):
                 raise ValueError("解调器已恢复，请重新执行 A13 DAQ 准备")
             if not self.xy_result or not self.xy_result.converged:
                 raise ValueError("XY 校相未通过，禁止扫描")
+            if self.calibrated_phase is None:
+                raise ValueError("HF2 尚未校相，禁止扫描")
             verify_xy_mode(self.devices["dg_comp"], self.params)
             verify_lockin_acquisition_mode(self.devices["hf2"],
                 demod_index=self.params.hf2_demod_idx, requested_rate_hz=self.params.hf2_daq_rate,
@@ -109,9 +117,10 @@ class Workflow(NoiseXYScan):
                 self.z_readback = excitation.verify_z_noise(self.devices["dg_sweep"],
                     int(self.mapping["Z_magnetic_field"]["channel"]), self.z_waveform, self.params, self.limits)
             acquisition.acquire_scan(self)
+            run_dir = self.require_run_dir()
             self.states[item]["artifacts"] = ["experiment_config.yaml",
-                *[str(path.relative_to(self.run_dir)).replace("\\", "/")
-                  for path in sorted((self.run_dir / "raw").iterdir())]]
+                *[str(path.relative_to(run_dir)).replace("\\", "/")
+                  for path in sorted((run_dir / "raw").iterdir())]]
             last_on = bool(len(self.axes[1]) % 2)
             self.outputs.update(X="ON" if last_on else "OFF", Y="ON" if last_on else "OFF", 温控="ON",
                                 **{"Probe AM": f"载波 ON·噪声 {'ON' if last_on else 'OFF'}"})

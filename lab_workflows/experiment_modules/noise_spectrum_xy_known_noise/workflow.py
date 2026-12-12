@@ -21,11 +21,23 @@ class Workflow(NoiseXYScan):
     experiment_id = 'noise-spectrum-xy-known-noise'
     acquisition_stages = stages.ACQUISITION
     finish_id = stages.FINISH_ID
-    preflight = staticmethod(preflight)
-    invalidate = staticmethod(stages.invalidate)
-    validate_selection = staticmethod(stages.validate_selection)
     always_shutdown = True
     output_keys = ("X", "Y", "Z", "温控", "Pump", "共用触发")
+
+    def __init__(self, params, *, project_root=None, session_id=None):
+        super().__init__(params, project_root=project_root, session_id=session_id)
+        # A11 由 excitation.prepare_noise 写入波形；A13 扫描前回读核对。
+        self.noise_waveform = None
+        self.noise_readback = None
+
+    def preflight(self, params, root):
+        return preflight(params, root)
+
+    def invalidate(self, stages_, states, stage_id):
+        return stages.invalidate(stages_, states, stage_id)
+
+    def validate_selection(self, stages_, states, selected):
+        return stages.validate_selection(stages_, states, selected)
 
     def shutdown_outputs(self):
         report = safe_scan_outputs_off(self.devices)
@@ -55,6 +67,8 @@ class Workflow(NoiseXYScan):
                 raise ValueError("解调器已恢复，请重新执行 A12 DAQ 准备")
             if not self.xy_result or not self.xy_result.converged:
                 raise ValueError("XY 校相未通过，禁止扫描")
+            if self.calibrated_phase is None:
+                raise ValueError("HF2 尚未校相，禁止扫描")
             phase.verify_xy_mode(_xy_devices(self)["dg_comp"], self.params)
             verify_lockin_acquisition_mode(_xy_devices(self)["hf2"],
                 demod_index=self.params.hf2_demod_idx, requested_rate_hz=self.params.hf2_daq_rate,
@@ -62,7 +76,8 @@ class Workflow(NoiseXYScan):
                 phase_deg=self.calibrated_phase)
             self.noise_readback = excitation.verify_noise_waveform(_xy_devices(self)["dg_sweep"], self.noise_waveform, self.params, self.limits)
             acquisition.acquire_scan(self)
-            self.states[item]["artifacts"] = ["experiment_config.yaml", *[str(path.relative_to(self.run_dir)).replace("\\", "/") for path in sorted((self.run_dir / "raw").iterdir())]]
+            run_dir = self.require_run_dir()
+            self.states[item]["artifacts"] = ["experiment_config.yaml", *[str(path.relative_to(run_dir)).replace("\\", "/") for path in sorted((run_dir / "raw").iterdir())]]
             self.outputs.update(X="ON" if self.axes[1][-1] else "OFF", Y="ON" if self.axes[1][-1] else "OFF",
                                 Z="ON" if len(self.axes[1]) % 2 else "OFF", 温控="ON")
         elif item == "A14":

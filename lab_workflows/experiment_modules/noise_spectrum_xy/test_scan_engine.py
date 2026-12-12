@@ -32,12 +32,12 @@ def data_hashes(directory: Path) -> dict[str, str]:
 
 
 def test_engine_hooks_keep_noise_family_semantics(tmp_path):
-    """G8：骨架目录轮换不参与；父类模块型 after_step 不得覆盖节点终态。"""
+    """G8：本族不继承骨架，骨架的目录轮换与模块型 after_step 无从覆盖节点终态。"""
     copy_config(tmp_path)
     ctx = workflow.Workflow(scan_params(), project_root=tmp_path)
     assert isinstance(ctx, NoiseXYScan)
-    assert ctx._needs_new_directory([stage.id for stage in ACQUISITION]) is False
-    assert NoiseXYScan.after_step is not StagedWorkflow.after_step
+    assert not issubclass(NoiseXYScan, StagedWorkflow)
+    assert not hasattr(ctx, "_new_directory") and not hasattr(ctx, "after_step")
     assert not hasattr(ctx, "directory") and not hasattr(ctx, "state")
     ctx.finish()
 
@@ -99,7 +99,7 @@ def test_quality_failed_keeps_terminal_state_and_initializing_config(tmp_path):
         assert ctx.states["A10"] == {"status": "quality_failed", "error": "XY 校相未收敛，禁止扫描；可以调整参数后重试"}
         assert ctx.states["A11"]["status"] == "pending" and ctx.states["A12"]["status"] == "pending"
         config = yaml.safe_load((ctx.run_dir / "experiment_config.yaml").read_text(encoding="utf-8"))
-        # 父类的模块型 after_step 会写 completed；本族保留节点声明的终态。
+        # 骨架的模块型 after_step 会写 completed；本族保留节点声明的终态。
         assert config["completion_status"] == "initializing"
         ctx.finish()
     config = yaml.safe_load((ctx.run_dir / "experiment_config.yaml").read_text(encoding="utf-8"))

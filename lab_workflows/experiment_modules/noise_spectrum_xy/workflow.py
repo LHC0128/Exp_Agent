@@ -119,13 +119,19 @@ class Workflow(NoiseXYScan):
 
     acquisition_stages = ACQUISITION
     finish_id = "A14"
-    preflight = staticmethod(preparation.preflight)
-    invalidate = staticmethod(invalidate)
-    validate_selection = staticmethod(validate_selection)
     always_shutdown = False
     data_type = preparation.EXPERIMENT_TYPE
     experiment_id = "noise-spectrum-xy"
     output_keys = ("X", "Y", "Z", "温控", "Pump", "共用触发")
+
+    def preflight(self, params, root):
+        return preparation.preflight(params, root)
+
+    def invalidate(self, stages, states, stage_id):
+        return invalidate(stages, states, stage_id)
+
+    def validate_selection(self, stages, states, selected):
+        return validate_selection(stages, states, selected)
 
     def shutdown_outputs(self):
         return safe_scan_outputs_off(self.devices)
@@ -146,7 +152,7 @@ def run(params: NoiseSpectrumXYParams, *, project_root: Path | None = None) -> P
         ctx.execute([stage.id for stage in ACQUISITION if stage.id != "A14"])
         if ctx.states["A10"]["status"] != "completed":
             raise ValueError(ctx.states["A10"]["error"])
-        return ctx.run_dir
+        return ctx.require_run_dir()
     except BaseException as exc:
         failure = exc
         raise
