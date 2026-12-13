@@ -44,7 +44,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
                                 description="由 MFLI Signal Output 1（MF-MOD 载波）按峰值 Vpk = Vpp / 2 输出；"
                                             "11-25 实机记录 0.5 Vpp 饱和、0.05 Vpp 线性，默认取 0.05 Vpp。")
     x_bias_v: float = parameter(default=0.0, external_name="X_BIAS_V", label="X 静态偏置", unit="V", group="basic")
-    y_bias_v: float = parameter(default=0.0, external_name="Y_BIAS_V", label="Y 正弦直流偏置", unit="V", group="basic",
+    y_bias_v: float = parameter(default=0.105, external_name="Y_BIAS_V", label="Y 正弦直流偏置", unit="V", group="basic",
                                 description="叠加在 MFLI Signal Output 1 的直流偏置（sigouts/0/offset）。")
     main_field_current_ma: float = parameter(default=-0.028, external_name="MAIN_FIELD_CURRENT_MA", label="主磁场电流",
                                              unit="mA", group="basic", description="0 表示关闭；会话结束恢复原状态。")
