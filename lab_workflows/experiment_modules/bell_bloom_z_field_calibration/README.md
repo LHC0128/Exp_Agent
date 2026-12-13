@@ -15,4 +15,4 @@
 - 默认参数：`params/experiments/bell-bloom-z-field-calibration.yaml`
 
 ## 相关仪器
-设备：GS200、DG4000、锁相放大器。型号说明与协议见 `docs/instruments/`。
+设备：GS200、DG4000/DG900、锁相放大器。型号说明与协议见 `docs/instruments/`。

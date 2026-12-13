@@ -28,7 +28,6 @@ def wait(predicate):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    use_dg4000_pump(tmp_path)
     diagram = tmp_path / "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/workflow.excalidraw"
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
@@ -84,11 +83,12 @@ def steps(client, session_id, ids):
     return value
 
 
-def test_preflight_rejects_dg900_pump_mapping_and_accepts_test_dg4000_mapping(tmp_path):
-    # 王湾真实映射仍把 Pump/Time 指向 DG900：实验定义继续要求 DG4000，预检必须拒绝。
+def test_preflight_accepts_dg900_and_dg4000_gate_mapping(tmp_path):
+    # 王湾装置是 DG900：实验同时支持 DG4000/DG900 门控方案，两种映射都必须通过预检。
     copy_config(tmp_path)
-    with pytest.raises(ValueError, match="Pump_modulation 需要已确认的 DG4000 硬件方案"):
-        preflight(small_params(), tmp_path)
+    _, mapping = preflight(small_params(), tmp_path)
+    assert mapping["Pump_modulation"]["model"] == "DG900"
+    assert mapping["Time_sequence"]["model"] == "DG900"
     use_dg4000_pump(tmp_path)
     _, mapping = preflight(small_params(), tmp_path)
     assert mapping["Pump_modulation"]["model"] == "DG4000"

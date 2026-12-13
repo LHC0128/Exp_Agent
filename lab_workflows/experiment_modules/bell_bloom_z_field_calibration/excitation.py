@@ -22,6 +22,20 @@ def set_demod_frequency(hf2, frequency):
         raise RuntimeError("HF2 解调频率回读与门控频率不匹配")
 
 
+# DG4000 的脉冲延时/边沿命令：显式把延时设为 0、边沿设为最小。DG900 驱动没有这三条命令，
+# 其脉冲延时固定为 0、边沿为最快档，跳过即可（实验预检允许 DG4000/DG900 两种门控方案）。
+_PULSE_EDGE_DEFAULTS = (("set_pulse_delay", 0), ("set_pulse_leading", "MINimum"),
+                        ("set_pulse_trailing", "MINimum"))
+
+
+def apply_gate_pulse_defaults(gate, channel: int) -> None:
+    """把门控脉冲的延时/边沿显式设成默认值；设备没有对应命令（DG900）时保持驱动默认。"""
+    for method, value in _PULSE_EDGE_DEFAULTS:
+        command = getattr(gate, method, None)
+        if callable(command):
+            command(value, channel=channel)
+
+
 def configure_pump(params, devices, channels):
     carrier, carrier_channel = devices["Pump_modulation"], channels["Pump_modulation"]
     gate, gate_channel = devices["Time_sequence"], channels["Time_sequence"]
@@ -45,9 +59,7 @@ def configure_pump(params, devices, channels):
     gate.set_mod_state(False, channel=gate_channel)
     gate.setup_pulse(freq=initial_frequency, amplitude=5, offset=2.5,
                      width=params.pump_mod_duty / 100 / initial_frequency, channel=gate_channel)
-    gate.set_pulse_delay(0, channel=gate_channel)
-    gate.set_pulse_leading("MINimum", channel=gate_channel)
-    gate.set_pulse_trailing("MINimum", channel=gate_channel)
+    apply_gate_pulse_defaults(gate, gate_channel)
     # 在开启门控之前验证首频点，后续每点同样回读。
     set_gate_frequency(params, gate, gate_channel, initial_frequency)
     gate.set_output(True, channel=gate_channel)

@@ -30,7 +30,7 @@ mapping_keys:
     role: fixed
   lockin_demod0:
     role: detection
-required_devices: [GS200, DG4000, DG900, 锁相放大器]
+required_devices: [GS200, DG4000/DG900, 锁相放大器]
 learned_notes:
   - TEC103 为可选设备；连接失败时由外部软件控温。
   - Z 电压保存命令值，不将信号源内部查询当作物理输出实测值。
@@ -40,7 +40,7 @@ learned_notes:
 
 # Bell-Bloom 小线圈 Z 场（Z DC）频率标定
 
-本实验在 Bell-Bloom 门控构型下标定 Z 小线圈产生的 Z 方向磁场：主场由 GS200 固定，逐点写 DG4000 的 `Z_magnetic_field` 并寻找共振频率，离线给出带符号 Hz/V。
+本实验在 Bell-Bloom 门控构型下标定 Z 小线圈产生的 Z 方向磁场：主场由 GS200 固定，逐点写 DG4000/DG900 的 `Z_magnetic_field` 并寻找共振频率，离线给出带符号 Hz/V。
 
 ## 采集时序与系统稳定
 
@@ -56,7 +56,7 @@ TEC 可连接时仅下发 UI 目标温度，不启停、不轮询判稳；串口
 
 时序复用设备库全局 `acquisition_mode`：自动时 HF2 用 DAQ，MFLI 请求 ≤70 kSa/s 用 DAQ、>70 kSa/s 用 Scope；显式模式优先。解调 Scope 需要 MF-DIG，限无触发、单解调器、单段及设备内存；不支持的要求在输出启动前拒绝。Scope 档位按最近值选择，分析使用返回的最终实际率和真实时间轴。原文件名、信号键和目录保留，NPZ 新增模块/速率/时长/派生关系快照，`.npy` 配套 `_acquisition.npz` 旁文件；旧数据缺新字段时沿用原运行快照。预检与日志显示模块及速率，停流恢复和量程规则见[公共采集说明](../instruments/lockin_amplifier.md#解调时序的模块选择)。
 
-本实验以静磁场灵敏度实验的 Bell Bloom 外部门控设置为基础，改变 DG4000 的 Z 方向 DC 电压，同步扫描 Pump 脉冲频率和 锁相放大器 解调频率，采集 R。以 Mx Z 标定的拟合方法提取每个电压下的共振中心，得到 `f0 = K_Z × V_Z + b`。`K_Z` 的单位是 Hz/V，表示电压每增加 1 V 时的频率变化量，保留正负号；`b` 是拟合的零偏截距。
+本实验以静磁场灵敏度实验的 Bell Bloom 外部门控设置为基础，改变 DG4000/DG900 的 Z 方向 DC 电压，同步扫描 Pump 脉冲频率和 锁相放大器 解调频率，采集 R。以 Mx Z 标定的拟合方法提取每个电压下的共振中心，得到 `f0 = K_Z × V_Z + b`。`K_Z` 的单位是 Hz/V，表示电压每增加 1 V 时的频率变化量，保留正负号；`b` 是拟合的零偏截距。
 
 锁相输入初始化复用 `lab_workflows.steps.initialize_lockin_inputs()`：连接后统一关闭全部主电压输入的 50 Ω 终端和 AC 耦合，使用高阻、DC 耦合；量程与差分设置按实验参数配置。后续校相、回环和采集配置保持这两项关闭。旧耦合/阻抗参数键仍可读取，但统一归一到关闭值，GUI 不再提供开启选项。
 

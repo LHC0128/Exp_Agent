@@ -48,12 +48,14 @@ def copy_config(root):
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
-# 设备库里的 DG4000 Pump/时序信号源（LHC 装置在用）；王湾装置当前 Pump/时序仍是 DG900。
+# 设备库里的 DG4000 Pump/时序信号源（LHC 装置在用）；王湾装置当前 Pump/时序是 DG900。
+# 双支持中的 DG4000 分支用它构造映射副本，DG900 分支直接用当前映射。
 DG4000_PUMP_DEVICE = "dg4e222800868"
+DG4000_ONLY_PULSE_METHODS = ("set_pulse_delay", "set_pulse_leading", "set_pulse_trailing")
 
 
 def use_dg4000_pump(root):
-    """只改 pytest 临时根里的映射副本，让预检走实验声明的 DG4000 方案；真实 params/ 不动。"""
+    """把 pytest 临时根里的映射副本切到 DG4000 Pump/时序源（覆盖 DG4000 门控分支）；真实 params/ 不动。"""
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     for key in ("Pump_modulation", "Time_sequence"):
@@ -62,8 +64,8 @@ def use_dg4000_pump(root):
 
 
 class FakeSignal:
-    def __init__(self, resource, rig):
-        self.resource, self.rig = resource, rig
+    def __init__(self, resource, rig, model=""):
+        self.resource, self.rig, self.model = resource, rig, model
         self.output, self.amplitude, self.phase, self.frequency, self.dc = {}, {}, {}, {}, {}
         self.width = {}
         self.clock = "INT"
@@ -83,7 +85,8 @@ class FakeSignal:
         return self.clock
 
     def __getattr__(self, name):
-        if name.startswith("iter_"):
+        if name.startswith("iter_") or (name in DG4000_ONLY_PULSE_METHODS and self.model == "DG900"):
+            # 真实 DG900 驱动没有 DG4000 的脉冲延时/边沿命令。
             raise AttributeError(name)
         def command(*args, channel=1, **kwargs):
             self.rig.commands.append((self.resource, channel, name, args, kwargs))
@@ -201,7 +204,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
     rig.params = params or small_params()
     for config in mapping.values():
         if config["instrument"] == "signal_generator":
-            rig.generators.setdefault(config["resource"], FakeSignal(config["resource"], rig))
+            rig.generators.setdefault(config["resource"], FakeSignal(config["resource"], rig, config.get("model", "")))
     monkeypatch.setattr(preparation, "create_signal_generator", lambda config: rig.generators[config["resource"]])
     monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: rig.gs200)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kwargs: rig.tec)
@@ -270,10 +273,49 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    # 工作流/分析回归按实验声明的 DG4000 门控方案构造假仪器映射；真实王湾映射的拒绝行为由
-    # GUI/backend/test_bell_bloom_z_field_calibration.py 的预检用例覆盖。
-    use_dg4000_pump(tmp_path)
+    # 默认按王湾现接线（Pump/时序 DG900）跑；DG4000 分支由
+    # test_dg4000_gate_sets_pulse_delay_and_minimum_edges 显式覆盖。
     return install_rig(tmp_path, monkeypatch)
+
+
+def test_validate_hardware_accepts_dg4000_and_dg900_and_rejects_others():
+    from .definition import validate_hardware
+    mapping = {key: {"model": "DG900"} for key in ("Z_magnetic_field", "Pump_modulation", "Time_sequence")}
+    mapping["lockin_demod0"] = {"demod_idx": 0}
+    validate_hardware(mapping)
+    mapping["Time_sequence"] = {"model": "DG4000"}
+    validate_hardware(mapping)
+    mapping["Time_sequence"] = {"model": "DG912"}
+    with pytest.raises(ValueError, match="DG4000 或 DG900"):
+        validate_hardware(mapping)
+
+
+def _gate_calls(rig):
+    gate = rig.mapping["Time_sequence"]
+    return [(entry[2], entry[3]) for entry in rig.commands
+            if entry[0] == gate["resource"] and entry[1] == gate["channel"]]
+
+
+def test_dg900_gate_skips_dg4000_pulse_defaults(rig):
+    workflow.run(rig.params)
+    assert rig.mapping["Time_sequence"]["model"] == "DG900"
+    names = {name for name, _args in _gate_calls(rig)}
+    assert not names & set(DG4000_ONLY_PULSE_METHODS)
+    assert {"setup_pulse", "set_pulse_width", "set_frequency"} <= names
+
+
+def test_dg4000_gate_sets_pulse_delay_and_minimum_edges(tmp_path, monkeypatch):
+    root = tmp_path / "dg4000"
+    root.mkdir()
+    copy_config(root)
+    use_dg4000_pump(root)
+    rig = install_rig(root, monkeypatch)
+    workflow.run(rig.params)
+    assert rig.mapping["Time_sequence"]["model"] == "DG4000"
+    calls = set(_gate_calls(rig))
+    assert ("set_pulse_delay", (0,)) in calls
+    assert ("set_pulse_leading", ("MINimum",)) in calls
+    assert ("set_pulse_trailing", ("MINimum",)) in calls
 
 
 def through(last):
