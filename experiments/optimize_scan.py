@@ -1,12 +1,11 @@
 """多参数优化扫描 — 精细扫描 Pump, Probe, Duty, main_B，XY验证."""
 import sys; sys.path.insert(0, '.')
 import time, numpy as np
-from pathlib import Path
 from datetime import datetime
 from scipy import signal as scipy_signal
 from gs200 import GS200Instrument
 from lab_workflows.devices import create_signal_generator, create_lockin
-from lab_workflows.common import load_mapping, validate_safety_limit
+from lab_workflows.common import data_root, load_mapping, validate_safety_limit
 from lab_workflows.lockin_acquisition import acquisition_preflight
 from lockin_amplifier import (
     AcquisitionRequest, DAQConfig,
@@ -105,11 +104,14 @@ dg_comp: Any = None
 dg_mod: Any = None
 dg_temp: Any = None
 hfi: Any = None
-summary_path = Path("data") / EXPERIMENT_TYPE / "run_summary.csv"
 all_results = []
 t_start = datetime.now()
 
 try:
+    # ===== 数据根：一次解析，汇总 CSV 与每次运行目录共用 =====
+    data_dir = data_root() / EXPERIMENT_TYPE
+    summary_path = data_dir / "run_summary.csv"
+
     # ===== Connect devices =====
     print("\n连接设备...")
     gs = GS200Instrument(MAPPING["main_magnetic_field"]["resource"]); gs.connect()
@@ -247,7 +249,7 @@ try:
             iter_counter += 1
             ts = datetime.now().strftime("%m%d_%H%M")
             tag = f"{pname}_{val}"
-            run_dir = Path("data") / EXPERIMENT_TYPE / f"{ts}_{tag}"
+            run_dir = data_dir / f"{ts}_{tag}"
             run_dir.mkdir(parents=True, exist_ok=True)
             (run_dir / "raw").mkdir(exist_ok=True)
             (run_dir / "results").mkdir(exist_ok=True)

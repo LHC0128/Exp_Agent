@@ -93,8 +93,11 @@ _LEGACY_SCAN_KEYS = ("main_magnetic_field", "Z_magnetic_field", "Pump_laser_powe
                      "Pump_modulation", "Temp_Switch")
 
 
-def _run_legacy_scan(script, fail):
-    """整份执行旧调试扫描脚本，设备全部换成假仪器；返回调用日志与脚本抛出的异常。"""
+def _run_legacy_scan(script, fail, data_root_path):
+    """整份执行旧调试扫描脚本，设备全部换成假仪器；返回调用日志与脚本抛出的异常。
+
+    数据根固定指向临时目录，避免脚本把数据写进仓库根或开发目录。
+    """
     path = Path(__file__).resolve().parents[1] / "experiments" / script
     log, devices = [], {}
 
@@ -104,6 +107,7 @@ def _run_legacy_scan(script, fail):
     mapping = {key: {"resource": key} for key in _LEGACY_SCAN_KEYS}
     mapping["lockin_demod0"] = {"model": "HF2", "device_id": "dev0"}
     with patch("lab_workflows.common.load_mapping", return_value=mapping), \
+         patch("lab_workflows.common.data_root", return_value=data_root_path), \
          patch("lab_workflows.devices.create_signal_generator", lambda resource, channel=1: device(resource)), \
          patch("lab_workflows.devices.create_lockin", lambda config, **_: device("lockin", idn="FAKE-HF2")), \
          patch("gs200.GS200Instrument", lambda resource: device(resource)), \
@@ -117,8 +121,8 @@ def _setup_sine_fails(name, method, args, kwargs):
 
 
 @pytest.mark.parametrize("script", ["quick_test_scan.py", "optimize_scan.py", "optimize_scan_round2.py"])
-def test_legacy_debug_scripts_shut_down_after_setup_failure(script):
-    log, error = _run_legacy_scan(script, _setup_sine_fails)
+def test_legacy_debug_scripts_shut_down_after_setup_failure(tmp_path, script):
+    log, error = _run_legacy_scan(script, _setup_sine_fails, tmp_path)
     assert str(error) == "Pump_modulation.setup_sine 失败"
     failed = next(index for index, call in enumerate(log) if call[:2] == ("Pump_modulation", "setup_sine"))
     after = [(name, method, args, kwargs) for name, method, args, kwargs in log[failed + 1:]]
@@ -134,12 +138,12 @@ def test_legacy_debug_scripts_shut_down_after_setup_failure(script):
 
 
 @pytest.mark.parametrize("script", ["quick_test_scan.py", "optimize_scan.py", "optimize_scan_round2.py"])
-def test_legacy_debug_scripts_report_incomplete_shutdown(script):
+def test_legacy_debug_scripts_report_incomplete_shutdown(tmp_path, script):
     def fail(name, method, args, kwargs):
         return _setup_sine_fails(name, method, args, kwargs) or (
             (name, method, args, kwargs) == ("Z_magnetic_field", "set_output", (False,), {"channel": 1}))
 
-    _, error = _run_legacy_scan(script, fail)
+    _, error = _run_legacy_scan(script, fail, tmp_path)
     assert str(error).startswith("安全收尾未完成：关闭 Z 扫描 输出失败")
     assert str(error.__context__) == "Pump_modulation.setup_sine 失败"
 
