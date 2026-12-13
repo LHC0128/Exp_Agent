@@ -42,12 +42,8 @@ def _r_squared_label(value: Any) -> str:
     return f"{number:.3f}" if np.isfinite(number) else "n/a"
 
 
-def _plot_quadrature_phase_calibration(
-    raw_dir: Path,
-    results_dir: Path,
-    payload: dict[str, Any],
-) -> str:
-    """绘制同步 X/Y 与基线参考的成对同相/正交响应。"""
+def _load_quadrature_scan(raw_dir: Path) -> dict[str, np.ndarray]:
+    """读入相位扫描数组；旧运行缺少重新捕获标记时视为全 False。"""
     with np.load(Path(raw_dir) / "phase_scan.npz") as data:
         phase_deg = np.asarray(data["scanned_phase_deg"], dtype=float)
         r_mean_v = np.asarray(data["r_mean_v"], dtype=float)
@@ -70,7 +66,23 @@ def _plot_quadrature_phase_calibration(
             if "cross_phase_reacquired" in data
             else np.zeros(phase_deg.size, dtype=bool)
         )
+    return {
+        "phase_deg": phase_deg,
+        "r_mean_v": r_mean_v,
+        "r_std_v": r_std_v,
+        "x_mean_v": x_mean_v,
+        "x_std_v": x_std_v,
+        "y_mean_v": y_mean_v,
+        "y_std_v": y_std_v,
+        "pair_phase_deg": pair_phase_deg,
+        "pair_in_phase_v": pair_in_phase_v,
+        "pair_quadrature_v": pair_quadrature_v,
+        "reacquired": reacquired,
+    }
 
+
+def _quadrature_fit_curves(payload: dict[str, Any]) -> dict[str, Any]:
+    """从负载的四个拟合系数重建 0–360° 同相与正交拟合曲线。"""
     fit = payload.get("quadrature_fit", {})
     cos_coefficient = float(fit["fit_cos_coefficient_v"])
     sin_coefficient = float(fit["fit_sin_coefficient_v"])
@@ -87,15 +99,24 @@ def _plot_quadrature_phase_calibration(
         q_cos_coefficient * np.cos(radians)
         + q_sin_coefficient * np.sin(radians)
     )
+    return {
+        "dense": dense,
+        "in_phase_fit": in_phase_fit,
+        "quadrature_fit": quadrature_fit,
+        "selected": selected,
+    }
 
-    set_plot_style("paper")
-    width, height = figure_size("wide")
-    fig, axes = new_figure(
-        nrows=2,
-        figsize=(width, height * 1.55),
-        sharex=False,
-    )
-    ax_xy, ax_pair = axes
+
+def _draw_demod_means(ax_xy: Any, scan: dict[str, np.ndarray]) -> None:
+    """画同步 R/X/Y 解调均值、重新捕获标记与相位轴。"""
+    phase_deg = scan["phase_deg"]
+    r_mean_v = scan["r_mean_v"]
+    r_std_v = scan["r_std_v"]
+    x_mean_v = scan["x_mean_v"]
+    x_std_v = scan["x_std_v"]
+    y_mean_v = scan["y_mean_v"]
+    y_std_v = scan["y_std_v"]
+    reacquired = scan["reacquired"]
     order = np.argsort(np.mod(phase_deg, 360.0))
     ax_xy.errorbar(
         np.mod(phase_deg[order], 360.0),
@@ -164,6 +185,22 @@ def _plot_quadrature_phase_calibration(
     ax_xy.set_xlim(0.0, 360.0)
     style_legend(ax_xy)
 
+
+def _draw_paired_response(
+    ax_pair: Any,
+    payload: dict[str, Any],
+    scan: dict[str, np.ndarray],
+    curves: dict[str, Any],
+) -> None:
+    """画成对同相/正交响应、拟合曲线与选中相位。"""
+    fit = payload.get("quadrature_fit", {})
+    pair_phase_deg = scan["pair_phase_deg"]
+    pair_in_phase_v = scan["pair_in_phase_v"]
+    pair_quadrature_v = scan["pair_quadrature_v"]
+    dense = curves["dense"]
+    in_phase_fit = curves["in_phase_fit"]
+    quadrature_fit = curves["quadrature_fit"]
+    selected = curves["selected"]
     ax_pair.plot(
         pair_phase_deg,
         pair_in_phase_v,
@@ -211,6 +248,26 @@ def _plot_quadrature_phase_calibration(
     )
     ax_pair.set_xlim(0.0, 360.0)
     style_legend(ax_pair)
+
+
+def _plot_quadrature_phase_calibration(
+    raw_dir: Path,
+    results_dir: Path,
+    payload: dict[str, Any],
+) -> str:
+    """绘制同步 X/Y 与基线参考的成对同相/正交响应。"""
+    scan = _load_quadrature_scan(raw_dir)
+    curves = _quadrature_fit_curves(payload)
+    set_plot_style("paper")
+    width, height = figure_size("wide")
+    fig, axes = new_figure(
+        nrows=2,
+        figsize=(width, height * 1.55),
+        sharex=False,
+    )
+    ax_xy, ax_pair = axes
+    _draw_demod_means(ax_xy, scan)
+    _draw_paired_response(ax_pair, payload, scan, curves)
     filename = "phase_calibration.png"
     save_figure_chart(fig, Path(results_dir) / filename,
                       title="Quadrature phase calibration: demod means and paired responses")
