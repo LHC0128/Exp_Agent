@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import yaml
 from scipy import signal as scipy_signal
-from ...analysis.noise_spectrum_separation import fit_noise_separation
+from ...analysis.noise_spectrum_separation import NoiseSeparationResult, fit_noise_separation
 from ...experiment_runtime import check_cancelled
 from ...plotting import set_plot_style
 from .global_analysis import assess_global_noise_accuracy, fit_global_noise_separation, project_global_noise_separation
@@ -63,17 +63,11 @@ from .analysis_inputs import (
 )
 from .analysis_point_fit import _compute_psd_matrix, _fit_local
 
-def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
-    """只读取指定运行目录中的 PD 原始波形并写入 ``results/``。"""
-    set_plot_style("paper")
-    run_dir = Path(run_dir).resolve()
-    saved_params, config = _load_params(run_dir)
-    params = params or saved_params
-    raw_dir = run_dir / "raw"
-    results_dir = run_dir / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
-    records = _load_waveforms(raw_dir)
-
+def _scan_arrays(
+    records: list[dict[str, Any]],
+    params: MxMainFieldScopeNoiseSpectrumParams,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """提取扫描点索引与实测数组，并校验保存的主场标定与频率轴。"""
     point_indices = np.asarray([record["point_index"] for record in records], dtype=int)
     saved_control_hz = np.asarray(
         [record["control_frequency_hz"] for record in records], dtype=float
@@ -100,7 +94,25 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         raise ValueError("原始数据中的 Larmor 频率与控制频率不一致")
     if np.any(np.diff(calibrated_control_hz) <= 0.0):
         raise ValueError("主场控制频率轴必须严格递增")
+    return (
+        point_indices,
+        calibrated_control_hz,
+        main_field_current_ma,
+        actual_rate_sa_s,
+        scale_used_v_div,
+    )
 
+def _compute_and_save_psd(
+    records: list[dict[str, Any]],
+    params: MxMainFieldScopeNoiseSpectrumParams,
+    results_dir: Path,
+    point_indices: np.ndarray,
+    calibrated_control_hz: np.ndarray,
+    main_field_current_ma: np.ndarray,
+    actual_rate_sa_s: np.ndarray,
+    scale_used_v_div: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """计算 Welch PSD 矩阵并写入 ``psd_matrix.npz``。"""
     frequency_axis_hz, psd_matrix = _compute_psd_matrix(
         records, params.welch_nperseg
     )
@@ -116,18 +128,20 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         scale_used_v_div=scale_used_v_div,
         welch_nperseg=np.int64(params.welch_nperseg),
     )
+    return frequency_axis_hz, psd_matrix
 
-    fit_frequency_axis_hz, fit_psd_matrix, fit = _fit_local(
-        params, results_dir, frequency_axis_hz, psd_matrix, calibrated_control_hz, main_field_current_ma)
-    global_files, global_payload = _fit_global(
-        params, results_dir, records, frequency_axis_hz, psd_matrix, calibrated_control_hz)
-
-    files = [
-        "psd_matrix.npz",
-        "popt_fit.npz",
-        "noise_spectra.npz",
-        "noise_spectra.csv",
-        "lorentzian_fit_parameters.csv",
+def _plot_primary_figures(
+    results_dir: Path,
+    params: MxMainFieldScopeNoiseSpectrumParams,
+    main_field_current_ma: np.ndarray,
+    calibrated_control_hz: np.ndarray,
+    frequency_axis_hz: np.ndarray,
+    psd_matrix: np.ndarray,
+    fit_frequency_axis_hz: np.ndarray,
+    fit: NoiseSeparationResult,
+) -> list[str]:
+    """绘制控制轴、PSD 矩阵、提取谱与拟合参数图，返回文件名单。"""
+    return [
         _plot_control_axis(
             results_dir, main_field_current_ma, calibrated_control_hz
         ),
@@ -143,11 +157,20 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         ),
         _plot_fit_parameters(results_dir, fit_frequency_axis_hz, fit),
     ]
-    files.extend(global_files)
+
+def _plot_example_figures(
+    results_dir: Path,
+    params: MxMainFieldScopeNoiseSpectrumParams,
+    calibrated_control_hz: np.ndarray,
+    fit_frequency_axis_hz: np.ndarray,
+    fit_psd_matrix: np.ndarray,
+    fit: NoiseSeparationResult,
+) -> list[str]:
+    """清理上一轮示例图后按当前频点绘制拟合示例，返回文件名单。"""
     # fit_example 名称随频点变化：先清掉上一轮的全部同名族（PNG/PDF/交互数据），避免残留。
     for stale_example in results_dir.glob("fit_example_*.*"):
         stale_example.unlink()
-    example_files = _plot_fit_examples(
+    return _plot_fit_examples(
         results_dir,
         calibrated_control_hz,
         fit_frequency_axis_hz,
@@ -158,9 +181,25 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
     )
     files.extend(example_files)
 
-    fitted_count = int(np.count_nonzero(fit.fit_mask))
-    interpolated_count = int(np.count_nonzero(fit.interpolated_mask))
-    payload = {
+def _build_payload(
+    run_dir: Path,
+    config: dict[str, Any],
+    params: MxMainFieldScopeNoiseSpectrumParams,
+    records: list[dict[str, Any]],
+    calibrated_control_hz: np.ndarray,
+    main_field_current_ma: np.ndarray,
+    actual_rate_sa_s: np.ndarray,
+    frequency_axis_hz: np.ndarray,
+    fit_frequency_axis_hz: np.ndarray,
+    fit: NoiseSeparationResult,
+    fitted_count: int,
+    interpolated_count: int,
+    example_files: list[str],
+    global_payload: dict[str, Any],
+    files: list[str],
+) -> dict[str, Any]:
+    """组装分析输出的兼容负载。"""
+    return {
         "success": fitted_count > 0,
         "experiment_id": config.get(
             "experiment_id", "mx-main-field-scope-noise-spectrum"
@@ -210,6 +249,96 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         "global_2d_fit": global_payload,
         "files": files,
     }
+
+def _write_reports(results_dir: Path, serializable: dict[str, Any]) -> None:
+    """把分析负载同时写成 YAML 与 JSON。"""
+    with (results_dir / "analysis.yaml").open("w", encoding="utf-8") as stream:
+        yaml.safe_dump(serializable, stream, allow_unicode=True, sort_keys=False)
+    with (results_dir / "analysis.json").open("w", encoding="utf-8") as stream:
+        json.dump(serializable, stream, ensure_ascii=False, indent=2)
+
+def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
+    """只读取指定运行目录中的 PD 原始波形并写入 ``results/``。"""
+    set_plot_style("paper")
+    run_dir = Path(run_dir).resolve()
+    saved_params, config = _load_params(run_dir)
+    params = params or saved_params
+    raw_dir = run_dir / "raw"
+    results_dir = run_dir / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    records = _load_waveforms(raw_dir)
+
+    (
+        point_indices,
+        calibrated_control_hz,
+        main_field_current_ma,
+        actual_rate_sa_s,
+        scale_used_v_div,
+    ) = _scan_arrays(records, params)
+    frequency_axis_hz, psd_matrix = _compute_and_save_psd(
+        records,
+        params,
+        results_dir,
+        point_indices,
+        calibrated_control_hz,
+        main_field_current_ma,
+        actual_rate_sa_s,
+        scale_used_v_div,
+    )
+    fit_frequency_axis_hz, fit_psd_matrix, fit = _fit_local(
+        params, results_dir, frequency_axis_hz, psd_matrix, calibrated_control_hz, main_field_current_ma)
+    global_files, global_payload = _fit_global(
+        params, results_dir, records, frequency_axis_hz, psd_matrix, calibrated_control_hz)
+
+    files = [
+        "psd_matrix.npz",
+        "popt_fit.npz",
+        "noise_spectra.npz",
+        "noise_spectra.csv",
+        "lorentzian_fit_parameters.csv",
+    ]
+    files.extend(
+        _plot_primary_figures(
+            results_dir,
+            params,
+            main_field_current_ma,
+            calibrated_control_hz,
+            frequency_axis_hz,
+            psd_matrix,
+            fit_frequency_axis_hz,
+            fit,
+        )
+    )
+    files.extend(global_files)
+    example_files = _plot_example_figures(
+        results_dir,
+        params,
+        calibrated_control_hz,
+        fit_frequency_axis_hz,
+        fit_psd_matrix,
+        fit,
+    )
+    files.extend(example_files)
+
+    fitted_count = int(np.count_nonzero(fit.fit_mask))
+    interpolated_count = int(np.count_nonzero(fit.interpolated_mask))
+    payload = _build_payload(
+        run_dir,
+        config,
+        params,
+        records,
+        calibrated_control_hz,
+        main_field_current_ma,
+        actual_rate_sa_s,
+        frequency_axis_hz,
+        fit_frequency_axis_hz,
+        fit,
+        fitted_count,
+        interpolated_count,
+        example_files,
+        global_payload,
+        files,
+    )
     payload["files"].extend(["analysis.yaml", "analysis.json"])
     serializable = _builtin(payload)
     with (results_dir / "analysis.yaml").open("w", encoding="utf-8") as stream:
