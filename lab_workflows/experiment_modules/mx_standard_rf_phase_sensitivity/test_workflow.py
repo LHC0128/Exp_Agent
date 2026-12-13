@@ -32,6 +32,12 @@ from .workflow import Workflow
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = "lab_workflows.experiment_modules.mx_standard_rf_phase_sensitivity"
+# 临时设备库里的 MFLI 条目：预检读它的 capabilities.options 判选件。
+LOCKIN_DEVICE_ID = "mfli_dev30661"
+# 假仪器的默认选件：四解调器 + MF-MOD（标准 Mx 载波必需）。
+DEFAULT_OPTIONS = ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"]
+# 只有 MF-MD 的机器：标准 Mx 载波需要 MF-MOD，连接预检必须报错。
+MD_ONLY_OPTIONS = ["MF-F5M", "MF-MD", "MF-DIG"]
 # 合成相图：|S| 恒为 RADIUS_V，相位角 = 指令相位 + PHASE_OFFSET_DEG；噪声为 30 uV 白噪声。
 # 边带开启时把调相深度按 1/sqrt(1 + (f/FREQ_CORNER_HZ)²) 衰减，模拟基带频响滚降。
 RADIUS_V = 16.4e-3
@@ -82,7 +88,7 @@ class FakeGenerator:
         self.channels = {channel: dict(output=False, shape="DC", frequency=5000.0, amplitude=0.05,
                                        offset=0.0, dc_level=0.0, output_load="INF", voltage_unit="VPP",
                                        burst_state=False, mod_state=False, sync_state=False,
-                                       square_dcycle=50.0, burst_phase=0.0)
+                                       square_dcycle=50.0, burst_phase=0.0, sine_phase=0.0)
                          for channel in (1, 2)}
         # 温控恢复失败注入：正整数表示后续恢复次数，None 表示不注入。
         self.restore_failures: int | None = None
@@ -119,6 +125,11 @@ class FakeGenerator:
     def setup_square(self, *, freq, amplitude, offset, dcycle, phase, channel):
         self.channels[channel].update(shape="SQUare", frequency=float(freq), amplitude=float(amplitude),
                                       offset=float(offset), square_dcycle=float(dcycle))
+
+    def setup_sine(self, *, freq, amplitude, offset, phase, channel):
+        """正弦写入：真机 setup_sine 一键配波形并打开输出，这里按同一约定回读。"""
+        self.channels[channel].update(shape="SINusoid", frequency=float(freq), amplitude=float(amplitude),
+                                      offset=float(offset), sine_phase=float(phase), output=True)
 
     def get_frequency(self, *, channel):
         return self.channels[channel]["frequency"]
@@ -290,7 +301,7 @@ class FakeTEC:
 
 
 class FakeLockin:
-    """按节点路径读写，复现 MF-MOD 载波、Demod 4 静态读出与收尾归零。"""
+    """按节点路径读写，复现 MF-MOD 载波、正弦射频通道、Demod 4 静态读出与收尾归零。"""
 
     model = "MFLI"
     device_id = "dev30661"
@@ -299,9 +310,11 @@ class FakeLockin:
     def __init__(self, events):
         self.events = events
         self.connected = True
+        # 写入流水：用于断言哪些节点被写过（例如跳过频响时不得写 mods/0/carrier/*）。
+        self.writes = []
         self.capabilities = {
             "model": "MFLI",
-            "options": ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"],
+            "options": list(DEFAULT_OPTIONS),
             "demodulators": 4,
             "oscillators": 4,
             "voltage_inputs": 1,
@@ -332,6 +345,9 @@ class FakeLockin:
             f"/{dev}/sigouts/0/add": 0,
             f"/{dev}/sigouts/0/range": 1.0,
             f"/{dev}/sigouts/0/offset": 0.0,
+            # 主输出的 4 路混频：幅度与使能按 MFLI 节点命名（跳过频响时用第 4 路）。
+            **{f"/{dev}/sigouts/0/amplitudes/{index}": 0.0 for index in range(4)},
+            **{f"/{dev}/sigouts/0/enables/{index}": 0 for index in range(4)},
             f"/{dev}/mods/0/enable": 0,
             f"/{dev}/mods/0/mode": 1,
             f"/{dev}/mods/0/freqdevenable": 0,
@@ -356,8 +372,12 @@ class FakeLockin:
     def sig_in_path(self, index):
         return f"/{self.device_id}/sigins/{index}"
 
+    def sig_out_path(self, index):
+        return f"/{self.device_id}/sigouts/{index}"
+
     def set_double(self, path, value):
         self._live()
+        self.writes.append((path, float(value)))
         self.values[path] = float(value)
 
     def get_double(self, path):
@@ -366,6 +386,7 @@ class FakeLockin:
 
     def set_int(self, path, value):
         self._live()
+        self.writes.append((path, int(value)))
         self.values[path] = int(value)
 
     def get_int(self, path):
@@ -404,8 +425,13 @@ def fast_params(**overrides):
     return replace(base, **overrides)
 
 
-def install_rig(root: Path, monkeypatch, params=None):
-    """在无硬件环境下装配假仪器并替换硬件边界；返回可断言的 rig。"""
+def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
+    """在无硬件环境下装配假仪器并替换硬件边界；返回可断言的 rig。
+
+    ``lockin_options`` 非空时同时改写临时设备库与假锁相的选件声明：A01 预检按设备库
+    声明（``params/devices.yaml``）判选件，A02 连接后按实机 ``capabilities`` 判，
+    两处必须一致才能模拟「MFLI 只装 MF-MD」。
+    """
     params = params or fast_params()
     (root / "params").mkdir(parents=True, exist_ok=True)
     if not (root / "params" / "mapping.yaml").is_file():
@@ -414,6 +440,13 @@ def install_rig(root: Path, monkeypatch, params=None):
     events = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
     lockin = FakeLockin(events)
+    if lockin_options is not None:
+        options = [str(item) for item in lockin_options]
+        lockin.capabilities["options"] = options
+        path = root / "params" / "devices.yaml"
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        payload["devices"][LOCKIN_DEVICE_ID]["capabilities"]["options"] = options
+        path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
     gs200 = FakeGS200()
     tec = FakeTEC()
     channels = dict(z=1, trigger=2, x=3, temp=4)
@@ -451,7 +484,15 @@ def install_rig(root: Path, monkeypatch, params=None):
                                      sidebands_on=bool(lockin.values[f"/{dev}/mods/0/sidebands/0/enable"]
                                                        and lockin.values[f"/{dev}/mods/0/sidebands/1/enable"]),
                                      carrier_deg=float(lockin.command_deg),
-                                     pm_hz=float(lockin.values[f"/{dev}/oscs/{MOD_SIDEBAND_OSC_IDXS[0]}/freq"])))
+                                     pm_hz=float(lockin.values[f"/{dev}/oscs/{MOD_SIDEBAND_OSC_IDXS[0]}/freq"]),
+                                     output_on=int(lockin.values[f"/{dev}/sigouts/0/on"]),
+                                     mod_enable=int(lockin.values[f"/{dev}/mods/0/enable"]),
+                                     sine_vpk=float(lockin.values[f"/{dev}/sigouts/0/amplitudes/{READOUT_OSC_IDX}"]),
+                                     sine_enable=int(lockin.values[f"/{dev}/sigouts/0/enables/{READOUT_OSC_IDX}"]),
+                                     mixer_enables=[int(lockin.values[f"/{dev}/sigouts/0/enables/{index}"])
+                                                    for index in range(4)],
+                                     demod_phase_deg=float(
+                                         lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/phaseshift"])))
         rig.reads += 1
         if rig.cancel_after is not None and rig.cancel_file is not None and rig.reads >= rig.cancel_after:
             rig.cancel_file.touch()
@@ -550,6 +591,25 @@ def test_preflight_and_defaults():
     migrated = MxStandardRfPhaseSensitivityParams.from_external(legacy, schema_version=1)
     assert migrated.pm_tone_duration_s == pytest.approx(4.0) and len(migrated.pm_frequencies_hz) == 37
     assert migrated.demod_dynamic_tc_s == pytest.approx(1e-6) and migrated.validate_model() == []
+    # v3 新增：Z 通道正弦控制场与跳过基带频响，默认均关闭。
+    assert p.z_ctrl_sine_enabled is False and p.skip_frequency_response is False
+    assert p.z_ctrl_vpp == pytest.approx(0.05) and p.default_response_fc_hz == pytest.approx(130.0)
+    assert migrated.z_ctrl_sine_enabled is False and migrated.skip_frequency_response is False
+    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 0.5}) == []
+    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 50.0})
+    # 未启用正弦控制场时 Z_CTRL_VPP 不参与校验。
+    assert ADAPTER.preflight({"Z_CTRL_VPP": 50.0}) == []
+    assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True}) == []
+    assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True, "DEFAULT_RESPONSE_FC_HZ": 0.5})
+    # 跳过 A05 时不再要求频率表覆盖最低频点 10 个周期。
+    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0})
+    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0,
+                              "SKIP_FREQUENCY_RESPONSE": True}) == []
+    derived = MxStandardRfPhaseSensitivityParams().derive_external(p.to_external())
+    assert derived["z_ctrl_peak_v"] == pytest.approx(0.025) and derived["response_fc_hz_effective"] is None
+    derived_skip = MxStandardRfPhaseSensitivityParams.derive_external(
+        p.to_external() | {"SKIP_FREQUENCY_RESPONSE": True})
+    assert derived_skip["response_fc_hz_effective"] == pytest.approx(130.0)
     assert ADAPTER.preflight({"TARGET_TEMPERATURE_C": 200.0}) == []
     assert ADAPTER.preflight({"SET_TEC_TARGET": True, "TARGET_TEMPERATURE_C": 200.0})
     fields = MxStandardRfPhaseSensitivityParams().schema(ROOT)["fields"]
@@ -1045,6 +1105,244 @@ def test_historical_v1_run_without_transfer_still_analyzes(tmp_path):
         assert chart["schema_version"] == 1 and chart["static_name"] == name
         assert chart["option"]["series"]
     assert not (run_dir / "results" / run_format.chart_name(run_format.PHASE_NOISE_PLOT)).exists()
+
+
+def test_z_ctrl_sine_writes_continuous_sine(tmp_path, monkeypatch):
+    """Z_CTRL_SINE_ENABLED：A02 在 Z 通道写连续正弦，形状/频率/幅度/偏置/输出/Burst/调制全对。
+
+    频点恒等于 Y_RF_FREQ_HZ、不设相位；收尾后 Z 通道归零并关输出。
+    """
+    params = fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=0.4)
+    rig = install_rig(tmp_path / "sine", monkeypatch, params)
+    ctx = Workflow(params, project_root=rig.root)
+    ctx.execute(["A01", "A02"])
+    try:
+        channel = rig.z.channels[1]
+        assert channel["shape"].upper() in {"SIN", "SINE", "SINUSOID"}
+        assert channel["frequency"] == pytest.approx(params.y_rf_freq_hz)
+        assert channel["amplitude"] == pytest.approx(params.z_ctrl_vpp)
+        assert channel["offset"] == pytest.approx(0.0)
+        assert channel["sine_phase"] == pytest.approx(0.0)
+        assert channel["output"] is True
+        assert channel["burst_state"] is False and channel["mod_state"] is False
+        config = run_config(ctx.directory.root)
+        assert config["z_control"]["mode"] == "sine"
+        assert config["z_control"]["frequency_hz"] == pytest.approx(params.y_rf_freq_hz)
+        assert config["z_control"]["vpp"] == pytest.approx(params.z_ctrl_vpp)
+        readback = config["z_control"]["readback"]
+        assert readback["output"] is True
+        assert readback["burst"] is False and readback["modulation"] is False
+        assert readback["frequency_hz"] == pytest.approx(params.y_rf_freq_hz)
+        assert readback["vpp"] == pytest.approx(params.z_ctrl_vpp)
+        assert readback["offset_v"] == pytest.approx(0.0, abs=1e-6)
+        assert config["z_pulse_chain"]["mode"] == "sine"
+        assert "正弦控制场" in ctx.outputs["Z 通道"]
+    finally:
+        ctx.finish(None)
+    assert rig.z.channels[1]["output"] is False
+
+
+def test_z_ctrl_sine_peak_checked_against_safety_limits(tmp_path):
+    """正弦控制场峰值按 Z_magnetic_field 限值校验：越界在预检阶段即拒绝，不进入 A02。"""
+    root = tmp_path / "limited"
+    copy_config(root)
+    path = root / "params" / "safety_limits.yaml"
+    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    payload["safety_limits"]["Z_magnetic_field"].update(min=-1.0, max=1.0)
+    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
+    # 4 Vpp 的峰值 2 V 越过收紧后的 ±1 V；同一组参数在仓库默认 ±20 V 下预检通过。
+    with pytest.raises(ValueError, match="Z_magnetic_field"):
+        Workflow(fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=4.0), project_root=root)
+    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 4.0}) == []
+
+
+def test_z_ctrl_sine_requires_limit_rule(tmp_path):
+    """safety_limits.yaml 缺 Z_magnetic_field 规则时直接报错，不把「查不到规则」当放行。
+
+    A01 预检（SOURCE_KEY 属于 _DG_ROLES）与 A02 的 configure_z_control 各自都要拦住。
+    """
+    root = tmp_path / "no_rule"
+    copy_config(root)
+    path = root / "params" / "safety_limits.yaml"
+    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    payload["safety_limits"].pop("Z_magnetic_field")
+    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
+    params = fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=0.4)
+    with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
+        preparation.preflight(params, root)
+    # 直接调 A02 的实现（不跑预检）也必须在写设备前报错，且不留下半成品状态。
+    ctx = SimpleNamespace(params=params, root=root, state={}, outputs={})
+    with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
+        preparation.configure_z_control(ctx)
+    assert ctx.state == {} and ctx.outputs == {}
+
+
+def test_z_ctrl_disabled_keeps_pulse_chain_off(rig):
+    """默认不开正弦控制场：Z 通道保持脉冲链关闭并回读，z_control 记为 off。"""
+    ctx = Workflow(rig.params, project_root=rig.root)
+    ctx.execute(["A01", "A02"])
+    try:
+        channel = rig.z.channels[1]
+        assert channel["output"] is False
+        assert channel["burst_state"] is False and channel["mod_state"] is False
+        config = run_config(ctx.directory.root)
+        assert config["z_control"] == {"mode": "off"}
+        assert config["z_pulse_chain"]["z_source_output"] is False
+        assert "脉冲链关闭" in ctx.outputs["Z 通道"]
+    finally:
+        ctx.finish(None)
+
+
+def test_skip_frequency_response_switches_wideband_without_sweep(tmp_path, monkeypatch):
+    """SKIP_FREQUENCY_RESPONSE：A05 不开边带、不出 PM 帧，仍切宽带档；A06 无频响记录也运行。
+
+    分析改走默认线宽口径：fc 取参数值、H0 取工作点斜率 K0，summary 显式标记，
+    相位灵敏度逐频点满足 phase = ASD_y / (K0 / sqrt(1 + (f/fc)²))。
+    """
+    params = fast_params(skip_frequency_response=True)
+    rig = install_rig(tmp_path / "skip", monkeypatch, params)
+    run_dir = Workflow.run(params, project_root=rig.root)
+    config = run_config(run_dir)
+    dev = rig.lockin.device_id
+    # A05 全程未开 PM 边带，也没有任何 PM 帧。
+    assert all(item["sidebands_on"] is False for item in rig.acquisitions)
+    labels = sorted(path.name for path in (run_dir / "raw").glob("*.npz"))
+    assert not any(name.startswith("mx_std_pm_") for name in labels)
+    assert config["transfer"] == []
+    assert config["transfer_skip"]["skipped"] is True
+    assert config["transfer_skip"]["fc_hz"] == pytest.approx(params.default_response_fc_hz)
+    assert config["transfer_lockin"]["skipped"] is True
+    assert config["transfer_lockin"]["frequencies_hz"] == []
+    # 宽带档仍然切换并回读，供 A06 使用。
+    assert config["dynamic_lockin"]["time_constant_s"] == pytest.approx(params.demod_dynamic_tc_s)
+    assert rig.lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/timeconstant"] == pytest.approx(
+        params.demod_dynamic_tc_s)
+    assert len(config["noise"]["labels"]) == params.noise_segments
+    assert config["completion_status"] == "completed"
+    assert rig.lockin.values[f"/{dev}/mods/0/sidebands/0/enable"] == 0
+    assert rig.lockin.values[f"/{dev}/sigouts/0/on"] == 0
+    # 离线分析：默认线宽口径。
+    summary = analysis.analyze(run_dir)
+    assert summary["transfer_skipped"] is True
+    assert summary["response_fc_hz"] == pytest.approx(params.default_response_fc_hz)
+    assert summary["phase_referral"]["quality"] == "ok"
+    payload = json.loads((run_dir / "results" / run_format.SUMMARY).read_text(encoding="utf-8"))
+    assert payload["analysis_version"] == "mx-standard-rf-phase-sensitivity-v3"
+    assert payload["transfer_skipped"] is True
+    assert payload["response_model"] == "default_fc_lorentzian"
+    assert payload["response_fc_hz"] == pytest.approx(params.default_response_fc_hz)
+    assert payload["configured_frequencies_hz"] == [] and payload["transfer_attempts"] == 0
+    assert payload["k0_closure"]["passed"] is False and "A05 已跳过" in payload["k0_closure"]["reason"]
+    # 跳过 A05 是正常路径：默认模型来源写在 transfer_skipped/response_model 里，不再降级质量。
+    assert payload["advisory_warnings"] == []
+    assert payload["quality_passed"] is True
+    bands = payload["phase_referral"]["bands"]
+    assert len(bands) == 1 and bands[0]["source"] == "default_fc"
+    # H0 = K0、fc 取参数值：逐频点核对相位折算关系。
+    lor = payload["phase_referral"]["lorentzian_full_band"]
+    k0 = abs(payload["working_point"]["fine_scan"]["slope_v_per_rad"])
+    assert lor["available"] is True
+    assert lor["h0_v_per_rad"] == pytest.approx(k0)
+    assert lor["fc_hz"] == pytest.approx(params.default_response_fc_hz)
+    freqs = np.asarray(payload["asd"]["frequency_hz"])
+    asd_y = np.asarray(payload["asd"]["y_v_per_sqrt_hz"])
+    expected = asd_y / (lor["h0_v_per_rad"] / np.sqrt(1.0 + (freqs / lor["fc_hz"]) ** 2))
+    valid = np.isfinite(expected) & (expected > 0)
+    assert bands[0]["bins"] == int(valid.sum())
+    assert bands[0]["median_rad_per_sqrt_hz"] == pytest.approx(float(np.median(expected[valid])))
+    assert bands[0]["frequency_min_hz"] == pytest.approx(float(freqs[valid][0]))
+    assert bands[0]["frequency_max_hz"] == pytest.approx(float(freqs[valid][-1]))
+    # 跳过时仍出 phase_transfer.png，且交互数据非空。
+    for name in (run_format.PHASE_TRANSFER_PLOT, run_format.PHASE_NOISE_PLOT):
+        assert (run_dir / "results" / name).stat().st_size > 0
+        assert (run_dir / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
+    chart = json.loads((run_dir / "results" / run_format.chart_name(run_format.PHASE_TRANSFER_PLOT))
+                       .read_text(encoding="utf-8"))
+    assert chart["option"]["series"]
+
+
+def test_mf_mod_required_even_when_frequency_response_skipped(tmp_path, monkeypatch):
+    """标准 Mx 的载波与相位扫描始终走 MF-MOD：跳过 A05 不能省掉 MF-MOD 选件。"""
+    rig = install_rig(tmp_path / "no_mod", monkeypatch,
+                      fast_params(skip_frequency_response=True), lockin_options=MD_ONLY_OPTIONS)
+    ctx, failure = Workflow(rig.params, project_root=rig.root), None
+    try:
+        ctx.execute(["A01", "A02"])
+    except ValueError as exc:
+        failure = exc
+    finally:
+        ctx.finish(failure)
+    assert failure is not None and "MF-MOD" in str(failure)
+    written = {path for path, _ in rig.lockin.writes}
+    assert not any(path.endswith("/phaseshift") for path in written)
+    assert not any(path.startswith(f"/{rig.lockin.device_id}/sigouts/0/amplitudes") for path in written)
+
+
+def test_not_skipped_keeps_mf_mod_carrier_nodes(tmp_path, monkeypatch):
+    """未跳过时仍走 MF-MOD 载波：写 carrier/* 与边带节点，正弦通道不参与。"""
+    rig = install_rig(tmp_path / "mod", monkeypatch, fast_params())
+    dev = rig.lockin.device_id
+    sigout = f"/{dev}/sigouts/0"
+    ctx = Workflow(rig.params, project_root=rig.root)
+    ctx.execute(["A01", "A02"])
+    try:
+        written = {path for path, _ in rig.lockin.writes}
+        for node in ("enable", "mode", "freqdevenable", "output", "index",
+                     "carrier/enable", "carrier/oscselect", "carrier/amplitude", "carrier/phaseshift",
+                     "sidebands/0/enable", "sidebands/1/enable", "sidebands/0/oscselect",
+                     "sidebands/1/oscselect"):
+            assert f"/{dev}/mods/0/{node}" in written
+        assert rig.lockin.values[f"/{dev}/mods/0/enable"] == 1
+        assert rig.lockin.values[f"/{dev}/mods/0/carrier/amplitude"] == pytest.approx(rig.params.y_carrier_vpk)
+        assert rig.lockin.values[f"/{dev}/mods/0/carrier/phaseshift"] == pytest.approx(0.0)
+        # 正弦通道全程未参与。
+        assert rig.lockin.values[f"{sigout}/amplitudes/{READOUT_OSC_IDX}"] == 0.0
+        assert rig.lockin.values[f"{sigout}/enables/{READOUT_OSC_IDX}"] == 0
+        assert not any(path.startswith(f"{sigout}/amplitudes") for path in written)
+        config = run_config(ctx.directory.root)
+    finally:
+        ctx.finish(None)
+    assert rig.lockin.values[f"{sigout}/on"] == 0
+    assert rig.lockin.values[f"/{dev}/mods/0/carrier/amplitude"] == 0.0
+
+
+def test_default_lorentzian_referral_matches_model():
+    """默认 √Lorentzian 回补：h_lor = H0/sqrt(1+(f/fc)²)、phase_lor = ASD/h_lor；参数无效即阻断。"""
+    frequency = np.array([1.0, 10.0, 130.0, 500.0])
+    asd = np.full(frequency.shape, 2.0e-4)
+    fit = analysis_steps.transfer.default_lorentzian_fit(130.0, 0.02)
+    assert fit["available"] is True and fit["source"] == "default_fc"
+    assert fit["h0_se_v_per_rad"] is None and fit["reason"] == ""
+    h_lor, phase_lor, lor = analysis_steps.transfer.refer_phase_asd_from_lorentzian(frequency, asd, fit)
+    assert h_lor == pytest.approx(0.02 / np.sqrt(1.0 + (frequency / 130.0) ** 2))
+    assert phase_lor == pytest.approx(asd / h_lor)
+    assert lor["available"] is True and lor["bins"] == 4
+    assert lor["fc_hz"] == pytest.approx(130.0) and lor["h0_v_per_rad"] == pytest.approx(0.02)
+    assert lor["median_urad_per_sqrt_hz"] == pytest.approx(float(np.median(phase_lor)) * 1e6)
+    for blocked_fit in (analysis_steps.transfer.default_lorentzian_fit(0.0, 0.02),
+                        analysis_steps.transfer.default_lorentzian_fit(130.0, -1.0),
+                        analysis_steps.transfer.default_lorentzian_fit(float("nan"), 0.02)):
+        assert blocked_fit["available"] is False and blocked_fit["reason"]
+        nan_h, nan_p, blocked = analysis_steps.transfer.refer_phase_asd_from_lorentzian(
+            frequency, asd, blocked_fit)
+        assert blocked["available"] is False and np.isnan(nan_h).all() and np.isnan(nan_p).all()
+
+
+def test_v2_snapshot_migrates_without_sine_or_skip():
+    """v2 历史快照缺 4 个新键：按默认值补齐（正弦控制场关、不跳过频响），run_format 接受 1/2/3。"""
+    values = MxStandardRfPhaseSensitivityParams().to_external()
+    for key in ("Z_CTRL_SINE_ENABLED", "Z_CTRL_VPP", "SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
+        values.pop(key)
+    migrated = MxStandardRfPhaseSensitivityParams.from_external(values, schema_version=2)
+    assert migrated.z_ctrl_sine_enabled is False and migrated.skip_frequency_response is False
+    assert migrated.z_ctrl_vpp == pytest.approx(0.05)
+    assert migrated.default_response_fc_hz == pytest.approx(130.0)
+    assert migrated.validate_model() == []
+    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2, 3})
+    config = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
+                  raw_format_version=run_format.RAW_FORMAT_VERSION, schema_version=2, parameters=values)
+    recorded = run_format.parameters(config)
+    assert recorded.z_ctrl_sine_enabled is False and recorded.skip_frequency_response is False
 
 
 def fake_main():

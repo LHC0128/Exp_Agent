@@ -2,8 +2,12 @@
 
 A03/A04 的圆拟合、工作点斜率与帧体检同时用作采集期判据；A05 的基带频响用共享泄漏模型
 拟合音调幅值，并按 √Lorentzian H0 归一化；A06 的无调制噪声经 Welch PSD 与共享回补折算成
-相位灵敏度（µrad/√Hz）。绘图与 Mx 脉冲射频相位灵敏度实验共用 z_chain_common.spectrum_plot，
-两个实验的结果可以直接对比。所有拟合都基于已保存的原始帧，可离线重算。
+相位灵敏度（µrad/√Hz）。A05 被跳过时不拟合实测频响，改用默认 √Lorentzian（fc 取参数、
+H0 = K0）回补全频段，summary 标记 transfer_skipped 与 response_model。
+绘图与 Mx 脉冲射频相位灵敏度实验共用 z_chain_common.spectrum_plot，
+两个实验的结果可以直接对比。帧体检、圆拟合、切线指标、细扫斜率与锁相回读校验与 Mx 正弦
+控制场优化实验共用 z_chain_common.mx_phase，两实验的采集判据由同一份代码保证。
+所有拟合都基于已保存的原始帧，可离线重算。
 """
 from __future__ import annotations
 
@@ -16,22 +20,27 @@ import numpy as np
 import yaml
 
 from ...experiment_runtime import check_cancelled
-from ..z_chain_common import spectrum_plot, tone_fit, transfer, welch_psd
+from ..z_chain_common import mx_phase, spectrum_plot, tone_fit, transfer, welch_psd
 from . import run_format
 from .models import FINE_SPAN_DEG, FINE_STEP_DEG, MxStandardRfPhaseSensitivityParams
 from .run_format import (DIAGRAM_PLOT, NOISE_PLOT, PHASE_NOISE_PLOT, PHASE_TRANSFER_PLOT, SUMMARY,
                          require_raw_format)
 from .stages import ANALYSIS_KEYS
 
-# 帧体检：帧内最强单音不得超过直流的这一比例，否则该帧不是滤波后的解调直流。
-# 只查 100 Hz 以上的单音：低频段的涨落就是待测噪声本身，不能当单音。
-MAX_TONE_OVER_DC = 0.2
-TONE_MIN_HZ = 100.0
-# 宽带档的帧体检只看目标分析频段：5 kHz 载波泄漏连同它的工频边带（实测 −5050 Hz）属于
-# 读出链已知寄生项，落在 1–1000 Hz 之外，不能据此把整帧判坏。
-TONE_MAX_HZ_DYNAMIC = 1200.0
-MAX_STD_OVER_DC = 5.0
-MIN_DC_MV = 0.5
+# 帧体检、圆拟合、逐段切线指标、细扫斜率与锁相回读校验与 Mx 正弦控制场优化实验共用
+# z_chain_common.mx_phase；模块级别名保持既有导入路径不变。标准 Mx 的细扫斜率取默认的
+# measured 口径（实测相位角）。
+frame_quality = mx_phase.frame_quality
+circle_fit = mx_phase.circle_fit
+phasor_angles_deg = mx_phase.phasor_angles_deg
+diagram_metrics = mx_phase.diagram_metrics
+choose_working_point = mx_phase.choose_working_point
+as_phasors = mx_phase.as_phasors
+frame_phasors = mx_phase.frame_phasors
+_lockin_state = mx_phase._lockin_state
+_same_lockin = mx_phase.same_lockin
+fine_scan_slope = mx_phase.fine_scan_slope
+
 # 测量口径固定取 y 走线（工作点切线投影）：线性折算不受相角缠绕影响。
 # θ 走线只作诊断；宽带档（TC 1 µs）解调输出带出 −5 kHz 载波镜像（输入直流偏置经解调混频
 # 落到载波频率，实测幅值可达圆半径的 49 倍），不先隔离就会把 atan2 拖成整周缠绕。
@@ -40,17 +49,17 @@ THETA_WRAP_LIMIT_RAD = 0.25
 # 与 rf_phase_response / rf_phase_sensitivity 研究同口径的低频段；50/100 Hz 工频另行报告。
 BAND_HZ = (3.0, 50.0)
 MAINS_HZ = (50.0, 100.0, 150.0, 200.0, 250.0)
-# 宽带档下 5 kHz 载波泄漏是读出链的已知寄生项：帧体检不看这些频点的单音。
-LEAKAGE_EXCLUSION_HZ = tone_fit.CARRIER_HARMONICS_HZ
-# 剔除窗口既给绝对下限，也按 FFT bin 宽自适应：真机的 5 kHz 泄漏会偏到整频点 1 Hz 处
-# （实测 −4999.0 Hz），固定 ±1 Hz 会把边界上的强单音误判成坏帧。
-TONE_EXCLUSION_TOL_HZ = 1.0
-TONE_EXCLUSION_BINS = 8.0
-LOCKIN_KEYS = ("phase_deg", "order", "time_constant_s", "stream_rate_sa_s", "oscillator_hz")
-LOCKIN_PHASE_ATOL_DEG = 1e-3
-LOCKIN_RTOL = 1e-6
-DAQ_STREAM_RTOL = 0.003
 FRAME_ERRORS = (OSError, ValueError, TypeError, KeyError, EOFError, np.linalg.LinAlgError)
+
+
+def fine_offsets() -> np.ndarray:
+    """工作点附近等步长细扫的偏移序列（默认 ±5°、步长 1°，共 11 点）。"""
+    return mx_phase.fine_offsets(FINE_SPAN_DEG, FINE_STEP_DEG)
+
+
+def load_frames(run_dir: Path, labels, *, dynamic: bool = False) -> list[dict]:
+    """按标签读取原始 XY 帧并体检；任一帧不合格即中止。"""
+    return mx_phase.load_frames(run_dir, labels, read_frame=run_format.read_frame, dynamic=dynamic)
 
 
 def output_path(run_dir, name):
@@ -112,187 +121,6 @@ def _verify_attestations(metadata, **expected):
         raise ValueError("帧的频率、激励模式或监视标签与采集清单不符")
 
 
-def frame_quality(label: str, x_v: np.ndarray, y_v: np.ndarray, rate_sa_s: float, *, dynamic: bool = False) -> dict:
-    """体检一段 XY 帧：直流幅度、最强单音幅度与频率；不合格直接报错，不把坏帧当有效记录。
-
-    宽带档（dynamic=True）下 5 kHz 载波及其低次谐波是读出链的已知寄生项，单音搜索限制在
-    TONE_MAX_HZ_DYNAMIC 以内的目标分析频段，并把剔除的谐波记进 excluded_hz；窄带档沿用原来的
-    全频段单音判据。标准差判据只作用于窄带帧，宽带帧的交流分量主要来自该泄漏。
-    """
-    x = np.asarray(x_v, dtype=float)
-    y = np.asarray(y_v, dtype=float)
-    if x.size != y.size or x.size < 64:
-        raise ValueError(f"{label} 帧样本数异常：x={x.size}, y={y.size}")
-    z = x + 1j * y
-    dc = complex(np.mean(z))
-    spectrum = np.fft.fft(z - dc)
-    freqs = np.fft.fftfreq(z.size, 1.0 / float(rate_sa_s))
-    high = np.abs(freqs) >= TONE_MIN_HZ
-    excluded: list[float] = []
-    if dynamic:
-        high &= np.abs(freqs) <= TONE_MAX_HZ_DYNAMIC
-        bin_hz = float(rate_sa_s) / float(z.size)
-        tolerance = max(TONE_EXCLUSION_TOL_HZ, TONE_EXCLUSION_BINS * bin_hz)
-        for spur in LEAKAGE_EXCLUSION_HZ:
-            if spur < 0.5 * float(rate_sa_s):
-                high &= np.abs(np.abs(freqs) - spur) > tolerance
-                excluded.append(float(spur))
-    if not np.any(high):
-        raise ValueError(f"{label} 帧没有可用于单音体检的频段")
-    peak = int(np.argmax(np.where(high, np.abs(spectrum), -1.0)))
-    tone_v = float(2.0 * abs(spectrum[peak]) / z.size)
-    std_x, std_y = float(np.std(x)), float(np.std(y))
-    if dynamic:
-        # 宽带帧的全频段涨落主要由 5 kHz 泄漏贡献；判据只看分析频段内的分量，
-        # 全频段标准差仍记录，便于事后核查。
-        in_band = np.fft.ifft(np.where(np.abs(freqs) <= TONE_MAX_HZ_DYNAMIC, spectrum, 0.0))
-        std_x_band, std_y_band = float(np.std(in_band.real)), float(np.std(in_band.imag))
-    else:
-        std_x_band, std_y_band = std_x, std_y
-    quality = dict(label=label, samples=int(z.size), rate_sa_s=float(rate_sa_s), dynamic=bool(dynamic),
-                   dc_v=float(abs(dc)), tone_v=tone_v, tone_hz=float(freqs[peak]),
-                   std_x_v=std_x, std_y_v=std_y,
-                   std_x_band_v=std_x_band, std_y_band_v=std_y_band, excluded_hz=excluded)
-    if quality["dc_v"] * 1e3 < MIN_DC_MV:
-        raise ValueError(f"{label} 直流幅度 {quality['dc_v'] * 1e3:.3f} mV 低于 {MIN_DC_MV:g} mV，"
-                         "不能当解调输出")
-    if tone_v > MAX_TONE_OVER_DC * quality["dc_v"]:
-        raise ValueError(
-            f"{label} 帧内 {quality['tone_hz']:.1f} Hz 单音 {tone_v * 1e3:.1f} mV 超过直流 "
-            f"{quality['dc_v'] * 1e3:.1f} mV 的 {MAX_TONE_OVER_DC:.0%}；该帧不是滤波后的解调直流")
-    # std 判据按分析频段内的分量判定：宽带档全频段涨落主要由 5 kHz 泄漏贡献（实测约
-    # 250 mV 对直流 14 mV），只有频段内分量才反映这一帧能否当解调直流用。
-    if quality["std_x_band_v"] > MAX_STD_OVER_DC * quality["dc_v"]:
-        raise ValueError(
-            f"{label} 帧内分析频段标准差 {quality['std_x_band_v'] * 1e3:.1f} mV 超过直流 "
-            f"{quality['dc_v'] * 1e3:.1f} mV 的 {MAX_STD_OVER_DC:g} 倍；该帧被宽带分量主导，"
-            "不能用于噪声谱")
-    return quality
-
-
-def circle_fit(x: np.ndarray, y: np.ndarray) -> dict:
-    """代数最小二乘圆拟合：x^2+y^2 = a*x + b*y + c。"""
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    if x.size < 3 or x.size != y.size:
-        raise ValueError(f"圆拟合至少需要 3 个同长数据点：x={x.size}, y={y.size}")
-    design = np.column_stack([x, y, np.ones_like(x)])
-    sol, *_ = np.linalg.lstsq(design, x * x + y * y, rcond=None)
-    cx, cy = float(sol[0] / 2.0), float(sol[1] / 2.0)
-    radius_sq = float(sol[2] + cx * cx + cy * cy)
-    if not math.isfinite(radius_sq) or radius_sq <= 0:
-        raise ValueError(f"圆拟合失败：半径平方 {radius_sq}")
-    radius = math.sqrt(radius_sq)
-    residual = np.hypot(x - cx, y - cy) - radius
-    return dict(center_x_v=cx, center_y_v=cy, radius_v=radius,
-                rms_residual_v=float(np.sqrt(np.mean(residual ** 2))),
-                max_abs_residual_v=float(np.max(np.abs(residual))))
-
-
-def phasor_angles_deg(phasors, fit: dict) -> np.ndarray:
-    """相量相对拟合圆心的角度（度）；相图上沿圆周转过的角度，用它做差分而不是用指令相位。"""
-    rel = np.asarray(phasors, dtype=complex) - complex(fit["center_x_v"], fit["center_y_v"])
-    return np.degrees(np.arctan2(rel.imag, rel.real))
-
-
-def diagram_metrics(phasors, fit: dict) -> dict:
-    """逐段差分给出切线斜率 |dS/dphi| 与 |dY/dphi|；角度取实测相位角，闭合回绕到首点。
-
-    圆上切线斜率恒等于半径 |dS/dphi| = R；|dY/dphi| = R|cos phi| 只是切线在 Y 上的投影，
-    随相位角在 0 与 R 之间变化，报告斜率时只用前者。
-    """
-    phasors = np.asarray(phasors, dtype=complex)
-    angles = phasor_angles_deg(phasors, fit)
-    # 相位角跨 ±180° 时原始差分会出现 ±360° 跳变：先解缠再差分，闭合方向随扫描方向。
-    unwrapped = np.unwrap(np.radians(angles))
-    steps = np.diff(unwrapped)
-    if steps.size == 0 or np.median(np.abs(steps)) <= 0:
-        raise ValueError(f"相图相邻点相位角没有推进：{np.round(angles, 3).tolist()}")
-    closing = unwrapped[0] + math.copysign(2.0 * math.pi, float(np.median(steps)))
-    closed_angles = np.r_[unwrapped, closing]
-    closed = np.r_[phasors, phasors[0]]
-    dphi = np.diff(closed_angles)
-    dphi_deg = np.degrees(dphi)
-    step_deg = float(np.median(np.abs(dphi_deg)))
-    dphasor = np.diff(closed)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        # 弦长 = 2R sin(dphi/2)：直接用弦长除 dphi 会带 sinc 偏差（15° 步进低 0.29%），
-        # 这里按 sin(dphi/2) 精确反解，圆上得到的就是半径本身。
-        tangent = np.abs(dphasor) / (2.0 * np.abs(np.sin(dphi / 2.0)))
-        abs_dy = np.abs(np.diff(closed.imag) / dphi)
-    accepted = np.abs(np.abs(dphi_deg) - step_deg) <= max(0.2 * step_deg, 1.0)
-    valid = accepted & np.isfinite(tangent) & np.isfinite(abs_dy)
-    if not np.any(valid):
-        raise ValueError(f"相图没有可用的段差分：步进 {step_deg:.3f}°，相位角 {np.round(angles, 3).tolist()}")
-    return dict(
-        phasor_angle_deg=angles.tolist(),
-        tangent_v_per_rad=tangent.tolist(),
-        abs_dy_v_per_rad=abs_dy.tolist(),
-        segment_dphi_deg=dphi_deg.tolist(),
-        segment_center_deg=(np.degrees((closed_angles[:-1] + closed_angles[1:]) / 2.0) % 360.0).tolist(),
-        accepted=accepted.tolist(),
-        step_deg_median=step_deg,
-        tangent_median_v_per_rad=float(np.median(tangent[valid])),
-        tangent_relative_spread=float((np.max(tangent[valid]) - np.min(tangent[valid]))
-                                      / max(np.median(tangent[valid]), 1e-15)),
-        abs_dy_median_v_per_rad=float(np.median(abs_dy[valid])),
-        accepted_count=int(np.sum(valid)),
-        accepted_total=int(valid.size),
-    )
-
-
-def choose_working_point(phases_deg, phasors, fit: dict) -> dict:
-    """按圆模型取 |dY/dphi| = R|cos phi| 最大的相图点，作为细扫中心。"""
-    angles = phasor_angles_deg(phasors, fit)
-    score = np.abs(np.cos(np.radians(angles)))
-    index = int(np.argmax(score))
-    radius = float(fit["radius_v"])
-    return dict(index=index,
-                command_deg=float(np.asarray(phases_deg, dtype=float)[index]),
-                phasor_angle_deg=float(angles[index]),
-                cos_phi=float(score[index]),
-                radius_v=radius,
-                analytic_dy_dphi_v_per_rad=float(radius * score[index]))
-
-
-def as_phasors(values) -> np.ndarray:
-    """把复数相量或 [[real, imag], ...] 记录统一成一维复数数组。"""
-    items = []
-    for item in values:
-        if isinstance(item, (complex, int, float, np.floating, np.integer)):
-            items.append(complex(item))
-        else:
-            items.append(complex(float(item[0]), float(item[1])))
-    return np.asarray(items, dtype=complex)
-
-
-def fine_offsets() -> np.ndarray:
-    """工作点附近等步长细扫的偏移序列（默认 ±5°、步长 1°，共 11 点）。"""
-    return np.arange(-FINE_SPAN_DEG, FINE_SPAN_DEG + 0.5 * FINE_STEP_DEG, FINE_STEP_DEG)
-
-
-def fine_scan_slope(commands_deg, phasors, fit: dict) -> dict:
-    """用细扫各点的实测相位角线性拟合 dY/dphi，并给出最接近切向沿 Y 的那个点。"""
-    values = as_phasors(phasors)
-    if values.size < 3:
-        raise ValueError(f"细扫点数不足 3 个，无法拟合斜率：{values.size}")
-    angles = phasor_angles_deg(values, fit)
-    unwrapped = np.unwrap(np.radians(angles))
-    design = unwrapped - unwrapped.mean()
-    slope, intercept = np.polyfit(design, values.imag, 1)
-    score = np.abs(np.cos(np.radians(angles)))
-    best = int(np.argmax(score))
-    residual = values.imag - (intercept + slope * design)
-    return dict(slope_v_per_rad=float(slope), intercept_v=float(intercept),
-                residual_v=float(np.std(residual)),
-                best_index=best,
-                best_command_deg=float(np.asarray(commands_deg, dtype=float)[best]),
-                best_phasor_angle_deg=float(angles[best]),
-                best_cos_phi=float(score[best]),
-                analytic_v_per_rad=float(fit["radius_v"] * score[best]),
-                phasor_angle_deg=angles.tolist())
-
-
 def band_median(freqs, asd, band=BAND_HZ) -> float:
     mask = (freqs >= band[0]) & (freqs <= band[1])
     return float(np.median(asd[mask])) if np.any(mask) else float("nan")
@@ -321,43 +149,6 @@ def lowpass_keep_dc(values, rate_sa_s: float, hi_hz: float = NOISE_LOWPASS_HZ) -
     if np.any(taper):
         mask[taper] = np.linspace(1.0, 0.0, int(taper.sum()))
     return np.fft.irfft(spectrum * mask, data.size)
-
-
-def _lockin_state(metadata) -> dict:
-    """从帧元数据读回锁相状态：相位、阶数、时间常数、传输率与振荡器频率。"""
-    state = metadata.get("lockin")
-    if not isinstance(state, dict):
-        raise ValueError("缺少锁相回读状态")
-    attestation = {key: _number(state.get(key)) for key in LOCKIN_KEYS}
-    if (any(value is None for value in attestation.values())
-            or any(attestation[key] <= 0 for key in LOCKIN_KEYS[1:])
-            or not 1 <= attestation["order"] <= 8 or not attestation["order"].is_integer()):
-        raise ValueError("锁相回读状态不完整或数值无效")
-    if not math.isclose(metadata["rate_sa_s"], attestation["stream_rate_sa_s"], rel_tol=DAQ_STREAM_RTOL):
-        raise ValueError("XY 帧实际率与锁相传输率回读不一致")
-    attestation["order"] = int(attestation["order"])
-    return attestation
-
-
-def _same_lockin(a: dict, b: dict) -> bool:
-    return (abs(math.remainder(a["phase_deg"] - b["phase_deg"], 360.0)) <= LOCKIN_PHASE_ATOL_DEG
-            and a["order"] == b["order"]
-            and all(math.isclose(a[key], b[key], rel_tol=LOCKIN_RTOL) for key in LOCKIN_KEYS[2:]))
-
-
-def load_frames(run_dir: Path, labels, *, dynamic: bool = False) -> list[dict]:
-    """按标签读取原始 XY 帧并体检；任一帧不合格即中止。"""
-    frames = []
-    for label in labels:
-        meta, arrays = run_format.read_frame(run_dir, label, "xy")
-        quality = frame_quality(label, arrays["x_v"], arrays["y_v"], float(meta["rate_sa_s"]), dynamic=dynamic)
-        frames.append(dict(label=label, metadata=meta, quality=quality, time_s=arrays["time_s"],
-                           x_v=arrays["x_v"], y_v=arrays["y_v"]))
-    return frames
-
-
-def frame_phasors(frames) -> np.ndarray:
-    return np.asarray([complex(np.mean(f["x_v"]), np.mean(f["y_v"])) for f in frames], dtype=complex)
 
 
 def _frames_are_dynamic(run_dir: Path, labels, params) -> bool:
@@ -553,21 +344,34 @@ def _noise_route(diagram, noise, fine_state, segment_s):
 
 
 def _transfer_stage(run_dir, config, params, route):
-    """A05 基带频响：共享泄漏模型拟合 + √Lorentzian H0 归一化。"""
-    configured = sorted(float(value) for value in params.pm_frequencies_hz)
+    """A05 基带频响：共享泄漏模型拟合 + √Lorentzian H0 归一化。
+
+    A05 已跳过（无频响记录且 SKIP_FREQUENCY_RESPONSE 为真）时不拟合实测频响，改用默认模型：
+    fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点实测斜率 K0；configured/rows/accepted 均为空。
+    """
     attempts = config.get("transfer")
-    rows = transfer_rows(run_dir, [_mapping(item) for item in attempts] if isinstance(attempts, list) else [])
-    accepted = {row["frequency_hz"]: row for row in rows if row["accepted"]}
+    attempts = [_mapping(item) for item in attempts] if isinstance(attempts, list) else []
     k0_reference = abs(float((route["fine_summary"] or {}).get("slope_v_per_rad") or route["slope_y"]))
+    if params.skip_frequency_response and not attempts:
+        return dict(configured=[], rows=[], accepted={}, k0_reference=k0_reference,
+                    lor_fit=transfer.default_lorentzian_fit(params.default_response_fc_hz, k0_reference),
+                    bands=[], skipped=True,
+                    closure=dict(frequency_hz=None, accepted_range=list(transfer.CLOSURE_RANGE),
+                                 passed=False, reason="A05 已跳过：无最低频点闭合校验"))
+    configured = sorted(float(value) for value in params.pm_frequencies_hz)
+    rows = transfer_rows(run_dir, attempts)
+    accepted = {row["frequency_hz"]: row for row in rows if row["accepted"]}
     lor_fit = transfer.fit_transfer_lorentzian(rows, accepted, k0_reference)
     bands = transfer.transfer_bands(configured, accepted)
     closure = _closure(configured, accepted, k0_reference)
     return dict(configured=configured, rows=rows, accepted=accepted,
-                k0_reference=k0_reference, lor_fit=lor_fit, bands=bands, closure=closure)
+                k0_reference=k0_reference, lor_fit=lor_fit, bands=bands, closure=closure, skipped=False)
 
 
 def _referral_stage(config, route, transfer_ctx, alignment_state, noise_state, dynamic):
     """A06 相位灵敏度：相邻合格频点插值 + 全频段 √Lorentzian 回补。"""
+    if transfer_ctx.get("skipped"):
+        return _skipped_referral(config, route, transfer_ctx, alignment_state, noise_state, dynamic)
     freqs = route["freqs"]
     welch_details = route["welch_details"]
     asd = np.sqrt(route["psd_y"])
@@ -620,6 +424,70 @@ def _referral_stage(config, route, transfer_ctx, alignment_state, noise_state, d
                 block_reasons=block_reasons, advisory_warnings=advisory_warnings,
                 referral_available=referral_available, referral_quality=referral_quality,
                 complete=complete, clean_primary=clean_primary)
+
+
+def _skipped_referral(config, route, transfer_ctx, alignment_state, noise_state, dynamic):
+    """A05 已跳过时的相位折算：只用默认 √Lorentzian（fc 取参数、H0 = K0）回补全频段。
+
+    没有实测频点可插值，h/phase 保持 NaN、band_ids 保持 0；referral_bands 用一条
+    source=default_fc 的合成记录说明回补覆盖范围，没有有效 bin 时保持空列表并记 block_reason。
+    """
+    freqs = route["freqs"]
+    asd = np.sqrt(route["psd_y"])
+    welch_details = route["welch_details"]
+    lor_fit = transfer_ctx["lor_fit"]
+    h = np.full(freqs.shape, np.nan)
+    phase = np.full(freqs.shape, np.nan)
+    band_ids = np.zeros(freqs.shape, dtype=int)
+    h_lor, phase_lor, lor_summary = transfer.refer_phase_asd_from_lorentzian(freqs, asd, lor_fit)
+    block_reasons = []
+    if welch_details["segments"] < welch_psd.MIN_WELCH_SEGMENTS:
+        block_reasons.append("噪声帧长度不足最少 Welch 分段数")
+    referral_bands = []
+    if lor_summary.get("available"):
+        valid = np.isfinite(phase_lor)
+        if valid.any():
+            values = phase_lor[valid]
+            chosen = freqs[valid]
+            middle = int(np.argmin(np.abs(chosen - (chosen[0] + chosen[-1]) / 2.0)))
+            median = float(np.median(values))
+            referral_bands = [dict(transfer_band=1, bins=int(valid.sum()),
+                                   frequency_min_hz=float(chosen[0]), frequency_max_hz=float(chosen[-1]),
+                                   midpoint_bin_hz=float(chosen[middle]),
+                                   midpoint_rad_per_sqrt_hz=float(values[middle]),
+                                   midpoint_urad_per_sqrt_hz=float(values[middle] * 1e6),
+                                   midpoint_deg_per_sqrt_hz=float(math.degrees(values[middle])),
+                                   median_rad_per_sqrt_hz=median,
+                                   median_urad_per_sqrt_hz=median * 1e6,
+                                   median_deg_per_sqrt_hz=float(math.degrees(median)),
+                                   source=transfer.DEFAULT_SOURCE)]
+        else:
+            block_reasons.append("默认 √Lorentzian 回补没有可用频点")
+    else:
+        block_reasons.append(str(lor_summary.get("reason") or "默认 √Lorentzian 回补不可用"))
+
+    # 跳过 A05 是用户选择的正常测量路径：默认 fc/H0 来源已写入 summary 的
+    # transfer_skipped / response_model / response_fc_hz，不再作为质量告警。
+    advisory_warnings: list[str] = []
+    for text in alignment_state.get("quality_warnings") or ():
+        if isinstance(text, str) and text:
+            advisory_warnings.append(f"调制对准：{text}")
+    for text in noise_state.get("quality_warnings") or ():
+        if isinstance(text, str) and text:
+            advisory_warnings.append(f"噪声：{text}")
+    if dynamic and not welch_details["resolution_met"]:
+        advisory_warnings.append("噪声帧未达到请求的 Welch 频率分辨率")
+    advisory_warnings = list(dict.fromkeys(advisory_warnings))
+    referral_available = bool(referral_bands)
+    status = _text(config.get("completion_status"))
+    # 跳过时没有 PM 频响点数可对账，完整性只看折算是否可用与终态。
+    complete = bool(referral_bands) and status == "completed"
+    return dict(h=h, phase=phase, band_ids=band_ids, referral_bands=referral_bands,
+                h_lor=h_lor, phase_lor=phase_lor, lor_summary=lor_summary,
+                block_reasons=block_reasons, advisory_warnings=advisory_warnings,
+                referral_available=referral_available,
+                referral_quality="ok" if referral_available and not advisory_warnings else "advisory",
+                complete=complete, clean_primary=0)
 
 
 def analyze_data(run_dir: Path, config: dict) -> dict:
@@ -676,15 +544,18 @@ def _summary_identity(ctx):
     config = ctx['config']
     freqs = ctx['freqs']
     params = ctx['params']
+    lor_fit = ctx['lor_fit']
     referral_available = ctx['referral_available']
     referral_bands = ctx['referral_bands']
     referral_quality = ctx['referral_quality']
     rows = ctx['rows']
     run_dir = ctx['run_dir']
+    skipped = bool(ctx['skipped'])
+    response_fc_hz = lor_fit.get("fc_hz") if lor_fit.get("available") else None
     return {
         "run_dir": str(Path(run_dir).resolve()),
         "experiment_id": config.get("experiment_id"),
-        "analysis_version": "mx-standard-rf-phase-sensitivity-v2",
+        "analysis_version": "mx-standard-rf-phase-sensitivity-v3",
         "gs200_target_ma": (config.get("main_field") or {}).get("current_after_ma"),
         "calibration_formula": config.get("calibration_formula"),
         "rf_frequency_hz": params.y_rf_freq_hz,
@@ -695,6 +566,9 @@ def _summary_identity(ctx):
         "referral_available": referral_available,
         "referral_quality": referral_quality,
         "referral_warnings": list(advisory_warnings),
+        "transfer_skipped": skipped,
+        "response_fc_hz": response_fc_hz,
+        "response_model": "default_fc_lorentzian" if skipped else "measured_lorentzian",
     }
 
 
@@ -819,7 +693,9 @@ def _summary_tail(ctx):
         "k0_closure": closure,
         "transfer_lorentzian_fit": lor_fit,
         "transfer_bands_hz": [[band[0], band[-1]] for band in bands],
-        "transfer_plot_title": "A05/A06: Phase sensitivity ASD (left) and |H(f)| / H0 (right)",
+        "transfer_plot_title": ("A05 skipped: A06 phase sensitivity (left) and default sqrt-Lorentzian response (right)"
+                                if ctx['skipped'] else
+                                "A05/A06: Phase sensitivity ASD (left) and |H(f)| / H0 (right)"),
         "phase_referral": dict(available=bool(referral_bands), reasons=block_reasons,
                                advisory_warnings=advisory_warnings, bands=referral_bands,
                                lorentzian_full_band=lor_summary,
@@ -831,16 +707,11 @@ def _summary_tail(ctx):
             "A05 行内 y_pk_se_v / y_snr 保留未扣工频与载波泄漏的原始口径，y_pk_se_clean_v / y_snr_clean 为联合扣除 50–250 Hz 工频谐波与 5 kHz 载波泄漏（含 10/15/20 kHz 谐波）后的 clean 口径；与基频/二次谐波不碰撞的工频谐波在最小二乘正交解调中一并投影去除。",
             "A05 的 5 kHz 载波泄漏来自 Demod 4 宽带解调（DEMOD_DYNAMIC_TC 为微秒级）：输入直流偏置经解调混频落到载波频率，10/15/20 kHz 为其谐波；它是读出链已知寄生项、不是原子信号，只作为回归干扰项扣除。",
             "A05 对 |H(f)| 拟合以 0 Hz 为中心的 √Lorentzian 线型 H0 / sqrt(1 + (f/fc)²) 并以零频截距 H0 归一化；A06 灵敏度谱用同一模型做全频段回补。",
+            "A05 被跳过（SKIP_FREQUENCY_RESPONSE）时不测基带频响，改用默认 √Lorentzian：fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点实测斜率 K0，summary 标记 transfer_skipped=true 与 response_model=default_fc_lorentzian，属假设口径而非实测拟合。",
             "A06 灵敏度谱以 µrad/√Hz 输出：多温控分段各自计算 Welch PSD 后按段数等权平均，不跨恢复温控窗口拼接波形；只要存在 ≥2 个相邻硬合格频点就做对数插值与全频段回补，质检不足只标 referral_quality=advisory。",
             "相位灵敏度测量口径为 y 走线（工作点切线投影）：宽带档 A06 帧先按保留直流低通隔离 −5 kHz 载波镜像再取切线投影；θ 走线只作诊断，帧内相角散布超过阈值即判为缠绕不可用，不参与灵敏度结果。",
             "低频闭合（|H|/|K0| 0.8–1.2）等参考指标仅作告警与图例标注，不阻止有效频点参与出图与相位噪声折算。"],
     }
-
-
-
-    (results / SUMMARY).write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    _plots(results, summary, rows, accepted, freqs, phase, band_ids, phase_lor)
-    return compact(summary)
 
 
 def _plots(directory: Path, summary: dict, rows, accepted, frequency, phase, band_ids, phase_lor) -> None:
@@ -852,13 +723,70 @@ def _plots(directory: Path, summary: dict, rows, accepted, frequency, phase, ban
     save_figure_chart(plot_noise(summary), directory / NOISE_PLOT, title="Phase sensitivity paths")
     check_cancelled()
     with plot_style_context("paper"):
-        figure = spectrum_plot.phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
-        save_figure_chart(figure, directory / PHASE_TRANSFER_PLOT,
-                          title="Phase sensitivity and normalized response")
+        if summary.get("transfer_skipped"):
+            # A05 已跳过：不出 PM 实测点，只画 A06 灵敏度与默认 √Lorentzian 归一化响应。
+            figure = _default_response_figure(summary, frequency, phase_lor)
+            save_figure_chart(figure, directory / PHASE_TRANSFER_PLOT,
+                              title="A05 skipped: phase sensitivity and default sqrt-Lorentzian response")
+        else:
+            figure = spectrum_plot.phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
+            save_figure_chart(figure, directory / PHASE_TRANSFER_PLOT,
+                              title="Phase sensitivity and normalized response")
         check_cancelled()
         figure = spectrum_plot.phase_noise_figure(frequency, phase, phase_lor, band_ids, summary,
                                                   title="A06: Phase sensitivity spectrum")
         save_figure_chart(figure, directory / PHASE_NOISE_PLOT, title="A06: Phase sensitivity spectrum")
+
+
+def _default_response_figure(summary: dict, frequency, phase_lor):
+    """A05 已跳过时的合并图：左 A06 相位灵敏度，右默认 √Lorentzian 归一化响应。
+
+    右轴不画 PM 实测点，只画 H(f)/H0 = 1 / sqrt(1 + (f/fc)²) 并标注 default fc；左轴画按同一
+    默认模型回补的 A06 灵敏度。图中文字用英文。
+    """
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    from ...plotting import figure_size
+
+    _pin_aggregate_backend()
+    lo_hz, hi_hz = spectrum_plot.PLOT_FREQUENCY_RANGE_HZ
+    fc = _number(summary.get("response_fc_hz"))
+    fig = Figure(figsize=figure_size("wide", height_mm=98), layout="constrained")
+    FigureCanvasAgg(fig)
+    ax_phase = fig.subplots()
+    ax_gain = ax_phase.twinx()
+    ax_phase.set(xscale="log", xlabel="Frequency (Hz)",
+                 ylabel=r"Phase sensitivity ASD ($\mu$rad/$\sqrt{\mathrm{Hz}}$)")
+    freq = np.asarray(frequency, dtype=float)
+    with np.errstate(invalid="ignore"):
+        values = np.asarray(phase_lor, dtype=float) * 1e6
+    band = (freq >= lo_hz) & (freq <= hi_hz) & np.isfinite(values) & (values > 0)
+    if np.any(band):
+        median = float(np.nanmedian(values[band]))
+        ax_phase.loglog(freq[band], values[band], color="#1f77b4", lw=0.95, alpha=0.85,
+                        label=f"A06 sensitivity, default sqrt-Lorentzian (median {median:.3g} urad/sqrt(Hz))")
+        ax_phase.grid(True, which="both", alpha=0.2)
+        ax_phase.legend(fontsize=7.3, loc="lower left")
+    else:
+        ax_phase.text(0.5, 0.5, "No A06 phase sensitivity after referral", ha="center", va="center",
+                      transform=ax_phase.transAxes)
+    if fc is not None and fc > 0:
+        grid = np.geomspace(lo_hz, hi_hz, 300)
+        ax_gain.plot(grid, 1.0 / np.sqrt(1.0 + (grid / fc) ** 2), "-", color="#d55e00", lw=1.4,
+                     label=f"default sqrt-Lorentzian response (fc = {fc:.1f} Hz)")
+        ax_gain.axvline(fc, color="#7f7f7f", ls=":", lw=1.0)
+        ax_gain.text(0.98, 0.08, f"default fc = {fc:.1f} Hz", transform=ax_gain.transAxes,
+                     ha="right", va="bottom", fontsize=7.5,
+                     bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#999999", alpha=0.85))
+        ax_gain.legend(fontsize=7.0, loc="upper right")
+    else:
+        ax_gain.text(0.5, 0.42, "Default fc is not a positive number", ha="center", va="center",
+                     transform=ax_gain.transAxes)
+    ax_gain.set(yscale="linear", ylim=(0.0, 1.08), ylabel="Normalized |H(f)| / H0 (default model)")
+    ax_phase.set_xlim(lo_hz, hi_hz)
+    fig.suptitle(summary.get("transfer_plot_title") or "A05 skipped: default sqrt-Lorentzian response")
+    return fig
 
 
 def _pin_aggregate_backend() -> None:
@@ -887,6 +815,8 @@ def compact(summary: dict) -> dict:
         "segments": summary["segments"],
         "rate_sa_s": summary["rate_sa_s"],
         "demod_dynamic": summary["demod_dynamic"],
+        "transfer_skipped": bool(summary.get("transfer_skipped")),
+        "response_fc_hz": summary.get("response_fc_hz"),
         "measurement_route": summary["measurement_route"],
         "theta_diagnostic": summary["theta_diagnostic"],
         "circle_verdict": summary["circle_verdict"],

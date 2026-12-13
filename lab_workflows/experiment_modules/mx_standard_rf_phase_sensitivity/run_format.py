@@ -24,8 +24,10 @@ from ..z_chain_common.keys import (
 EXPERIMENT_ID = "mx-standard-rf-phase-sensitivity"
 DATA_TYPE = "mx_standard_rf_phase_sensitivity"
 RAW_FORMAT_VERSION = 1
-# 参数版本：1 只有窄带静态读出；2 增加 A05 基带调相扫频与 A05/A06 宽带档。
-_KNOWN_SCHEMA_VERSIONS = frozenset({1, MxStandardRfPhaseSensitivityParams.schema_version})
+# 参数版本：1 只有窄带静态读出；2 增加 A05 基带调相扫频与 A05/A06 宽带档；
+# 3 增加 Z 通道正弦控制场与跳过基带频响选项。历史 v1/v2 目录仍要能离线分析，
+# 所以已知版本显式列全，不随当前版本自动收窄。
+_KNOWN_SCHEMA_VERSIONS = frozenset({1, 2, 3})
 
 SUMMARY = "summary.json"
 DIAGRAM_PLOT = "phase_diagram.png"
@@ -118,9 +120,17 @@ def initial_metadata(params) -> dict:
                                  main_field_current_ma=params.main_field_current_ma),
         carrier=dict(frequency_hz=params.y_rf_freq_hz, vpp=params.y_rf_vpp, vpk=params.y_carrier_vpk,
                      pm_sidebands_enabled=False),
+        # Z 通道默认关闭；启用正弦控制场时由 A02 的 prepare 写实际模式、频点、幅度与回读。
+        z_control=dict(mode="off", frequency_hz=None, vpp=None),
         predicted=dict(pm_sweep_order_hz=params.sweep_order_hz, pm_depth_deg_peak=math.degrees(params.y_pm_depth_rad),
                        demod_dynamic_tc_s=params.demod_dynamic_tc_s,
-                       demod_dynamic_rate_sa_s=params.demod_dynamic_rate_sa_s),
+                       demod_dynamic_rate_sa_s=params.demod_dynamic_rate_sa_s,
+                       # 跳过 A05 时的默认线宽口径：fc 取参数、response_fc_hz 仅在跳过时有值；
+                       # transfer_skip 统一按 {requested, skipped, fc_hz, reason} 记录请求与实际结果，
+                       # 未跳过时 skipped=false，A05 跳过时覆盖并写入实际 fc 与原因。
+                       response_fc_hz=params.response_fc_hz_effective,
+                       transfer_skip=dict(requested=params.skip_frequency_response, skipped=False,
+                                          fc_hz=params.response_fc_hz_effective, reason="")),
         z_pulse_chain={}, settle={}, phase_diagram={}, fine_scan={}, working_point={},
         pm_alignment={}, transfer=[], noise={})
 

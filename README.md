@@ -559,6 +559,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 | Mx 脉冲射频相位灵敏度 | `experiments/RfPhaseSensitivity.py`、`experiments/RfPhaseSensitivity_plot.py` | [实验说明](docs/experiments/rf_phase_sensitivity.md) |
 | Mx 标准射频相位灵敏度测量 | `experiments/MxStandardRfPhaseSensitivity.py`、`experiments/MxStandardRfPhaseSensitivity_plot.py` | [实验说明](docs/experiments/mx_standard_rf_phase_sensitivity.md) |
 | Mx 脉冲射频相位灵敏度：主磁场扫描 | `experiments/RfPhaseSensitivityMainFieldScan.py`、`experiments/RfPhaseSensitivityMainFieldScan_plot.py` | [实验说明](docs/experiments/rf_phase_sensitivity_main_field_scan.md) |
+| Mx 正弦控制场最优幅度扫描 | `experiments/MxSineControlFieldOptimization.py`、`experiments/MxSineControlFieldOptimization_plot.py` | [实验说明](docs/experiments/mx_sine_control_field_optimization.md) |
 
 <!-- END GENERATED EXPERIMENTS -->
 

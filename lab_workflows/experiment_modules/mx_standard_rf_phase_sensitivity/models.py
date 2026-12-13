@@ -1,9 +1,17 @@
 """Mx 标准射频相位灵敏度测量的强类型参数。
 
-标准 Mx 构型：MFLI Out1 连续 5 kHz 载波、Z 双脉冲链关闭并回读、GS200 常量主场、
+标准 Mx 构型：MFLI Out1 的 MF-MOD 连续载波、Z 双脉冲链关闭并回读、GS200 常量主场、
 读出锁 Demod 4。A03/A04 保持窄带静态读出（DEMOD_TC / DEMOD_RATE）；A05 起把 Demod 4
 切到高带宽档（DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE），并开启 MF-MOD 的 2° 峰值相干边带
 PM 按 PM_FREQUENCIES_HZ 单次顺序扫频；A06 关闭边带后仍用同一宽带档采集无调制噪声。
+
+A02 可选在 Z 通道加连续正弦控制场（Z_CTRL_SINE_ENABLED）：频率恒等于 Y_RF_FREQ_HZ、
+偏置 0、幅度以 Vpp 写入，峰值 ±Vpp/2 按 Z_magnetic_field ±20 V 校验，不设相位；关闭时
+沿用脉冲链 OFF 回读。
+
+SKIP_FREQUENCY_RESPONSE 只跳过 A05 的 PM 扫频：相位扫描仍写 MF-MOD 载波相移，
+A05 仍把 Demod 4 切到宽带档供 A06 使用，分析按默认 √Lorentzian（fc 取
+DEFAULT_RESPONSE_FC_HZ、H0 = K0）回补。
 
 主磁场电流只由主磁场标定式反解，不提供手填电流：
 
@@ -19,6 +27,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ..z_chain_common import sine_control
 from ..z_chain_common.rf_phase import (MFLI_MAX_SIGOUT_V, PM_DEPTH_DEG, PM_TONE_DURATION_S,
                                        default_pm_frequencies_hz)
 
@@ -42,6 +51,10 @@ DYNAMIC_RATE_SA_S = 50000.0
 # √Lorentzian 回补才成立。
 CAL_K_HZ_PER_MA = 11089.0
 CAL_B_HZ = 279.7
+DEFAULT_RESPONSE_FC_HZ = 130.0
+# 正弦控制场：Z 通道 DG4000/DG900 直驱（1200B 已拆除），偏置 0、幅度以 Vpp 写入；
+# 峰值 ±Vpp/2 只用 params/safety_limits.yaml 的 Z_magnetic_field 校验，模型不重复硬编码限值。
+Z_CTRL_DEFAULT_VPP = 0.05
 # 整周相位网格步长（度）：360 / 步长必须取整。
 PHASE_GRID_STEP_DEG = 15.0
 # 工作点局部细扫半宽与步长（度）：量 |dy/dphi|，与圆模型 R|cos phi| 互校。
@@ -51,11 +64,11 @@ FINE_STEP_DEG = 1.0
 
 @dataclass(slots=True)
 class MxStandardRfPhaseSensitivityParams(ExperimentParams):
-    schema_version: ClassVar[int] = 2
+    schema_version: ClassVar[int] = 3
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # 本实验从无旧温度键迁移；保留声明供共享采集契约核对。
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
-    # 本实验的 Z 双脉冲链整体关闭：1200B 功放已物理旁路，DG 直驱 Z 通道且输出保持 OFF。
+    # 本实验的 Z 双脉冲链整体关闭：1200B 功放已从实验系统拆除，DG 直驱 Z 通道且输出保持 OFF。
     z_drive_amplifier_enabled: ClassVar[bool] = False
     # 公共 Z 链协议字段；标准 Mx 不打脉冲，这些值只为共享步骤的结构兼容，不参与写入。
     amplifier_write_settings: ClassVar[bool] = False
@@ -77,6 +90,14 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
         default=0.0, external_name="Y_BIAS_V", label="载波直流偏置", unit="V", group="basic",
         minimum=-10.0, maximum=10.0,
         description="叠加在 MFLI Signal Output 1 的直流偏置（sigouts/0/offset）。")
+    z_ctrl_sine_enabled: bool = parameter(
+        default=False, external_name="Z_CTRL_SINE_ENABLED", label="正弦控制场", group="basic",
+        description="启用后由 Z 通道（DG4000/DG900 直驱、1200B 已拆除）写连续正弦控制场，频率恒等于"
+                    " Y_RF_FREQ_HZ、偏置 0、不设相位；关闭时保持脉冲链输出 OFF 并回读。")
+    z_ctrl_vpp: float = parameter(
+        default=Z_CTRL_DEFAULT_VPP, external_name="Z_CTRL_VPP", label="正弦控制场幅度", unit="Vpp",
+        group="basic", minimum=0.001, maximum=20.0, active_when="Z_CTRL_SINE_ENABLED",
+        description="正弦控制场幅度（Vpp）；峰值 ±Vpp/2 按 Z_magnetic_field ±20 V 校验。")
     cal_k_hz_per_ma: float = parameter(
         default=CAL_K_HZ_PER_MA, external_name="CAL_K_HZ_PER_MA", label="主磁场标定斜率 K",
         unit="Hz/mA", group="basic", minimum=1.0, maximum=1.0e6,
@@ -138,6 +159,15 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
         default=PM_TONE_DURATION_S, external_name="PM_TONE_DURATION_S", label="每档调相采集时长", unit="s",
         minimum=0.5, maximum=12.0,
         description="A05 每个频点关闭温控窗口内的连续采集时长；须覆盖最低频点至少 10 个周期。")
+    skip_frequency_response: bool = parameter(
+        default=False, external_name="SKIP_FREQUENCY_RESPONSE", label="跳过基带频响测量", group="basic",
+        description="启用后 A05 不开启 PM 边带、不扫频（仍把 Demod 4 切到宽带档给 A06 用），"
+                    "相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补"
+                    "（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。")
+    default_response_fc_hz: float = parameter(
+        default=DEFAULT_RESPONSE_FC_HZ, external_name="DEFAULT_RESPONSE_FC_HZ", label="默认响应拐点 fc",
+        unit="Hz", group="basic", minimum=1.0, maximum=2000.0, active_when="SKIP_FREQUENCY_RESPONSE",
+        description="跳过 A05 时使用的 √Lorentzian 拐点 fc：H(f) = H0 / sqrt(1 + (f/fc)²)。")
     dynamic_temp_switch_on_lag_s: float = parameter(
         default=4.0, external_name="DYNAMIC_TEMP_SWITCH_ON_LAG_S", label="A05/A06 温控恢复等待", unit="s",
         group="basic", minimum=0.1, maximum=30.0,
@@ -199,6 +229,19 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
         return (self.y_rf_freq_hz - self.cal_b_hz) / self.cal_k_hz_per_ma
 
     @property
+    def z_ctrl_peak_v(self) -> float | None:
+        """正弦控制场峰值电压（V）= Vpp / 2；幅度无效时不给值。"""
+        try:
+            return max(abs(value) for value in sine_control.sine_levels(self.z_ctrl_vpp))
+        except ValueError:
+            return None
+
+    @property
+    def response_fc_hz_effective(self) -> float | None:
+        """跳过 A05 时实际使用的默认 √Lorentzian 拐点 fc（Hz）；未跳过时为 None。"""
+        return float(self.default_response_fc_hz) if self.skip_frequency_response else None
+
+    @property
     def sweep_order_hz(self) -> list[float]:
         """A05 基带调相扫描顺序：与 PM_FREQUENCIES_HZ 严格一致，不重排、不插入频点。"""
         return list(self.pm_frequencies_hz)
@@ -233,6 +276,14 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
         if max(abs(y_min), abs(y_max)) > MFLI_MAX_SIGOUT_V + 1e-9:
             errors.append(f"载波、调相边带与偏置包络 {y_min:g}～{y_max:g} V 超出 MFLI Signal Output 1 "
                           f"±{MFLI_MAX_SIGOUT_V:g} V 安全范围")
+        if self.z_ctrl_sine_enabled:
+            try:
+                sine_control.sine_levels(self.z_ctrl_vpp)
+            except ValueError as exc:
+                errors.append(str(exc))
+        if self.skip_frequency_response:
+            if not math.isfinite(self.default_response_fc_hz) or self.default_response_fc_hz <= 0:
+                errors.append("跳过基带频响时 DEFAULT_RESPONSE_FC_HZ 必须是有限正数")
         if self.welch_segment_s > self.noise_duration_s + 1e-9:
             errors.append("WELCH_SEGMENT_S 不得大于 NOISE_DURATION_S")
         samples = self.demod_rate_sa_s * self.point_duration_s
@@ -244,7 +295,10 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
                 or any(a >= b for a, b in zip(frequencies, frequencies[1:]))):
             errors.append("PM_FREQUENCIES_HZ 须含 2–40 个严格递增的 1–1000 Hz 频点")
         else:
-            if self.pm_tone_duration_s * frequencies[0] < 10 or self.demod_dynamic_rate_sa_s < 10 * max(frequencies):
+            # 跳过 A05 时不要求频率表覆盖 10 个周期，也不要求宽带档采样率高于最高调相频率 10 倍。
+            if not self.skip_frequency_response and (
+                    self.pm_tone_duration_s * frequencies[0] < 10
+                    or self.demod_dynamic_rate_sa_s < 10 * max(frequencies)):
                 errors.append("A05 采集至少覆盖最低频点 10 个周期，A05/A06 采样率至少为最高频点的 10 倍")
         if self.system_settle_s < 10 * self.demod_order * max(self.demod_tc_s, self.demod_dynamic_tc_s):
             errors.append("SYSTEM_SETTLE_S 必须覆盖至少 10 × 滤波阶数 × 时间常数")
@@ -269,17 +323,27 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
             migrated.setdefault("PM_FREQUENCIES_HZ", default_pm_frequencies_hz())
             migrated.setdefault("PM_TONE_DURATION_S", PM_TONE_DURATION_S)
             migrated.setdefault("DYNAMIC_TEMP_SWITCH_ON_LAG_S", 4.0)
+        if schema_version < 3:
+            # 3：新增 Z 通道正弦控制场与跳过基带频响选项；历史 v1/v2 快照没有这些键，
+            # 按当前默认值补齐（正弦控制场默认关闭），原采集链行为不变。
+            migrated.setdefault("Z_CTRL_SINE_ENABLED", False)
+            migrated.setdefault("Z_CTRL_VPP", Z_CTRL_DEFAULT_VPP)
+            migrated.setdefault("SKIP_FREQUENCY_RESPONSE", False)
+            migrated.setdefault("DEFAULT_RESPONSE_FC_HZ", DEFAULT_RESPONSE_FC_HZ)
         return migrated
 
     @classmethod
     def derive_external(cls, values):
-        """表单派生预览：由 K、b 反算的 GS200 电流、调相频点与噪声统计量；校验不通过时不给值。"""
+        """表单派生预览：由 K、b 反算的 GS200 电流、正弦控制场峰值、调相频点与噪声统计量；校验不通过时不给值。"""
         params = cls.from_external(values)
         if params.validate_model():
             return {}
         return dict(
             main_field_current_ma=params.main_field_current_ma,
             y_rf_vpk=params.y_carrier_vpk,
+            z_ctrl_vpp=params.z_ctrl_vpp,
+            z_ctrl_peak_v=params.z_ctrl_peak_v,
+            response_fc_hz_effective=params.response_fc_hz_effective,
             pm_depth_deg_peak=PM_DEPTH_DEG,
             pm_sweep_order_hz=params.sweep_order_hz,
             phase_point_count=len(params.phase_grid_deg),

@@ -3,31 +3,30 @@
 每帧顺序固定：确认锁相配置未变 → 关温控 → SYSTEM_SETTLE_S 稳定 → DAQ 采到内存 →
 恢复温控（5 V DC + ON）→ 等恢复滞后 → 写盘。帧体检在写盘前完成，含 100 Hz 以上单音
 （宽带档忽略 5 kHz 载波泄漏的已知寄生频点）或标准差过大的帧直接抛错，不落盘。
-A05 起把 Demod 4 切到高带宽档并开启 MF-MOD 2° 峰值相干边带 PM 按频率表逐点扫频；
-A06 关闭边带后仍在同一宽带档分段采集无调制噪声。判据算法在 analysis_steps，采集只调用不复制。
+
+A05 起把 Demod 4 切到高带宽档；未跳过时再开启 MF-MOD 2° 峰值相干边带 PM 按频率表逐点扫频，
+SKIP_FREQUENCY_RESPONSE 为真时不开边带、不扫频，但仍把 Demod 4 切到宽带档供 A06 用。
+A06 保持宽带档分段采集无调制噪声。判据算法在 analysis_steps，采集只调用不复制；
+XY 帧采集编排抽到 z_chain_common.mx_acquisition，本模块保留参数、帧标签与状态键绑定。
 """
+
 from __future__ import annotations
 
 import math
 import time
 
 import numpy as np
-from lockin_amplifier import DAQConfig, daq
+from lockin_amplifier import daq  # noqa: F401  历史测试与脚本按 acquisition.daq 替换 DAQ 读取
 
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...instrument_monitor import report_value
-from ...steps import DeferredAcquisitionWrites, acquisition_window
 from ...steps.coil_drive_chain import SafetyAbort
+from ..z_chain_common import mx_acquisition
 from . import preparation, run_format
 from .analysis_steps import (choose_working_point, circle_fit, diagram_metrics, fine_offsets,
                              fine_scan_slope, frame_quality)
 from .models import READOUT_OSC_IDX
 
-# 开扫前等原子响应建立：相邻两次直流相量差降到阈值以下再扫，超时带读数继续并记录。
-STABLE_TOL_V = 0.1e-3
-STABLE_TIMEOUT_S = 180.0
-STABLE_POLL_S = 3.0
-STABLE_READ_S = 0.2
 # 加载到帧元数据里的激励模式：A03/A04 连续无调制载波，A05 相干边带 PM，A06 无调制载波。
 SOURCE_UNPULSED = "mx_standard_unpulsed"
 SOURCE_PM = "mx_standard_pm_sideband"
@@ -40,125 +39,41 @@ def lockin_readback(ctx, *, dynamic: bool = False) -> dict:
     dynamic 为真时按 A05/A06 的宽带档核对时间常数，并要求传输率不低于最高调相频率的 10 倍；
     A02–A04 仍按窄带静态读出核对。
     """
-    d, p = ctx.devices["hf2"], ctx.params
-    base = d.demod_path(p.demod_idx)
-    expected_tc = p.demod_dynamic_tc_s if dynamic else p.demod_tc_s
-    min_rate = 10 * max(p.pm_frequencies_hz) if dynamic else 0.0
-    state = dict(
-        phase_deg=float(d.get_double(f"{base}/phaseshift")),
-        time_constant_s=float(d.get_double(f"{base}/timeconstant")),
-        stream_rate_sa_s=float(d.get_double(f"{base}/rate")),
-        order=int(d.get_int(f"{base}/order")),
-        oscillator_hz=float(d.get_double(f"{d.osc_path(READOUT_OSC_IDX)}/freq")),
-    )
-    if (not d.get_extclk() or not all(math.isfinite(value) for value in state.values())
-            or state["stream_rate_sa_s"] <= 0
-            or state["stream_rate_sa_s"] < min_rate
-            or not math.isclose(state["oscillator_hz"], p.y_rf_freq_hz, rel_tol=1e-6)
-            or not math.isclose(state["time_constant_s"], expected_tc, rel_tol=0.01)
-            or state["order"] != p.demod_order
-            or any(d.get_int(f"{base}/{node}") != value for node, value in
-                   (("adcselect", 0), ("oscselect", READOUT_OSC_IDX), ("harmonic", 1), ("enable", 1)))):
-        raise SafetyAbort(f"MFLI Demod {p.demod_idx + 1} 输入、参考、解调滤波或采样率回读不符：{state}")
-    return state
+    return mx_acquisition.lockin_readback(ctx, dynamic=dynamic, readout_osc_idx=READOUT_OSC_IDX)
 
 
 def _daq(ctx, duration_s: float, lockin: dict, *, requested_rate: float):
     """连续流采一帧同步 X/Y；短帧、丢样、配置改变或无真实时间戳都拒绝。"""
-    rate = lockin["stream_rate_sa_s"]
-    d, p = ctx.devices["hf2"], ctx.params
-    cols = round(rate * duration_s)
-    cfg = DAQConfig(device=d.device_id, duration=duration_s, grid_cols=cols, grid_rows=1, grid_mode=4,
-                    signal_paths=["sample.x", "sample.y"])
-    results = daq.acquire_data(d, cfg, p.demod_idx, rate, timeout=duration_s + 15.0,
-                               requested_rate=requested_rate, cancellation_check=check_cancelled,
-                               strict_cleanup=True)
-    by_name = {result.signal_name: result for result in results}
-    if len(results) != 2 or set(by_name) != {"sample.x", "sample.y"}:
-        raise SafetyAbort("DAQ 未返回完整同步 X/Y")
-    x, y = by_name["sample.x"], by_name["sample.y"]
-    details = x.config_snapshot
-    got = details["actual_rate"]
-    if (x.config_snapshot != y.config_snapshot or not np.array_equal(x.time, y.time)
-            or any(result.record_slices != [(0, cols)] or len(result.values) != cols for result in results)
-            or details.get("acquisition_module") != "daq" or details.get("time_source") != "module_timestamp"
-            or details.get("unit") != "V" or not math.isclose(got, rate, rel_tol=0.003)):
-        raise SafetyAbort("DAQ 短帧、丢样、配置改变或无真实同步时间戳，不把插值波形当作有效记录")
-    return dict(rate_sa_s=got, time_source=details["time_source"], lockin=lockin, daq=details), dict(
-        time_s=x.time, x_v=x.values, y_v=y.values)
+    return mx_acquisition.daq_frame(ctx, duration_s, lockin, requested_rate=requested_rate)
+
+
+def _save_frame(root, label: str, kind: str, metadata: dict, **arrays):
+    """把本实验的 run_format 写盘适配成共享采集的 save_frame 回调。"""
+    return run_format.write_frame(root, label, kind, metadata, **arrays)
 
 
 def _xy(ctx, label: str, duration_s: float, *, lockin=None, dynamic: bool = False, **record) -> complex:
     """仪器设置在关温控前，缓冲数据仅在开温控后保存；返回该帧直流相量。"""
-    before = lockin_readback(ctx, dynamic=dynamic)
-    if lockin is not None and before != lockin:
-        raise SafetyAbort("MFLI 配置发生变化，拒绝并入同轮记录")
-    p = ctx.params
-    requested_rate = p.demod_dynamic_rate_sa_s if dynamic else p.demod_rate_sa_s
-    recovery_wait_s = p.dynamic_temp_switch_on_lag_s if dynamic else p.temp_switch_on_lag_s
-    temperature_on = True
-
-    def set_enabled(enabled):
-        nonlocal temperature_on
-        if not enabled:
-            temperature_on = False
-        preparation.write_temperature(ctx, enabled)
-        temperature_on = enabled
-
-    def retry_restore():
-        if not temperature_on:
-            set_enabled(True)
-
-    def write_record(metadata, **arrays):
-        path = run_format.write_frame(ctx.directory.root, label, "xy", metadata, **arrays)
-        ctx.state["data_files"].append(path)
-
-    with DeferredAcquisitionWrites(restore=retry_restore) as pending:
-        with acquisition_window(set_enabled, preparation.wait, p.system_settle_s):
-            metadata, arrays = _daq(ctx, duration_s, before, requested_rate=requested_rate)
-            quality = frame_quality(label, arrays["x_v"], arrays["y_v"], metadata["rate_sa_s"], dynamic=dynamic)
-            pending.add(write_record, dict(metadata, quality=quality, dynamic=dynamic, **record), **arrays)
-        if recovery_wait_s > 0:
-            preparation.wait(recovery_wait_s)
-        if lockin_readback(ctx, dynamic=dynamic) != before:
-            raise SafetyAbort("MFLI 采集前后回读不一致；原始记录仅供诊断")
-    return complex(np.mean(arrays["x_v"]), np.mean(arrays["y_v"]))
+    return mx_acquisition.xy_frame(
+        ctx, label, duration_s, lockin=lockin, dynamic=dynamic, record_dynamic=True,
+        save_frame=_save_frame, write_temperature=preparation.write_temperature,
+        wait=preparation.wait, readback=lockin_readback, read_daq=_daq,
+        quality=lambda name, x_v, y_v, rate_sa_s: frame_quality(name, x_v, y_v, rate_sa_s, dynamic=dynamic),
+        **record)
 
 
 def _read_point(ctx, label: str, duration_s: float, lockin: dict, *, dynamic: bool = False,
                 source_mode: str = SOURCE_UNPULSED, **record) -> complex:
     """采一段 XY 并返回其直流相量；温控窗口、写盘与前后回读一致性由 _xy 保证。"""
-    return _xy(ctx, label, duration_s, lockin=lockin, dynamic=dynamic,
-               command_deg=float(ctx.carrier["command_deg"]) if ctx.carrier else None,
-               source_mode=source_mode, **record)
+    return mx_acquisition.read_point(ctx, label, duration_s, lockin, frame=_xy, dynamic=dynamic,
+                                     source_mode=source_mode, **record)
 
 
 def wait_for_stable(ctx, phase_deg: float, lockin: dict) -> dict:
     """等原子响应建立：相邻两次直流相量差小于阈值才开扫；超时也继续，但记进状态。"""
-    preparation.carrier_set_phase(ctx, phase_deg)
-    history: list[complex] = []
-    started = time.monotonic()
-    index = 0
-    while True:
-        mean = _read_point(ctx, f"mx_std_settle_{index:02d}", STABLE_READ_S, lockin)
-        history.append(mean)
-        elapsed = time.monotonic() - started
-        delta = abs(history[-1] - history[-2]) if len(history) > 1 else float("nan")
-        if len(history) > 1 and delta <= STABLE_TOL_V:
-            record = dict(stable=True, waited_s=elapsed, reads=len(history), last_delta_v=float(delta),
-                          phasors=[[float(z.real), float(z.imag)] for z in history])
-            ctx.state["settle"] = record
-            ctx.save()
-            return record
-        if elapsed >= STABLE_TIMEOUT_S:
-            record = dict(stable=False, waited_s=elapsed, reads=len(history), last_delta_v=float(delta),
-                          phasors=[[float(z.real), float(z.imag)] for z in history])
-            ctx.state["settle"] = record
-            ctx.save()
-            print(f"  [警告] 稳定等待超时（{elapsed:.1f} s），按当前读数继续", flush=True)
-            return record
-        index += 1
-        preparation.wait(STABLE_POLL_S)
+    return mx_acquisition.wait_for_stable(
+        ctx, phase_deg, lockin, read_point=_read_point, set_phase=preparation.carrier_set_phase,
+        wait=preparation.wait, label_prefix="mx_std_settle", state_key="settle")
 
 
 def acquire_phase_diagram(ctx) -> dict:
@@ -271,6 +186,8 @@ def acquire_frequency_response(ctx) -> list[dict]:
     phase_deg = float(lockin_readback(ctx)["phase_deg"])
     preparation.configure_dynamic_lockin(ctx, phase_deg=phase_deg)
     lockin = lockin_readback(ctx, dynamic=True)
+    if p.skip_frequency_response:
+        return _skip_frequency_response(ctx, lockin)
     pm_settings = preparation.carrier_begin_pm(ctx)
     pm_rad = float(pm_settings["mod_index_rad"])
     if not math.isfinite(pm_rad) or pm_rad <= 0:
@@ -312,13 +229,31 @@ def acquire_frequency_response(ctx) -> list[dict]:
     return ctx.state["transfer"]
 
 
+def _skip_frequency_response(ctx, lockin: dict) -> list[dict]:
+    """A05 跳过分支：登记跳过原因与默认线宽，不开 PM 边带、不采 PM 帧，返回空频响表。"""
+    p = ctx.params
+    reason = "用户跳过基带频响测量"
+    fc_hz = float(p.default_response_fc_hz)
+    ctx.state["transfer"] = []
+    ctx.state["transfer_skip"] = dict(requested=True, skipped=True, fc_hz=fc_hz, reason=reason)
+    ctx.state["transfer_lockin"] = dict(lockin, frequencies_hz=[], skipped=True, fc_hz=fc_hz)
+    ctx.state["pm_alignment"] = dict(skipped=True, method="frequency_response_skipped",
+                                    command_deg=float(ctx.carrier["command_deg"]) if ctx.carrier else None,
+                                    index_rad=None, quality_passed=True, quality_warnings=[], reason=reason)
+    ctx.save()
+    ctx.outputs["基带频响"] = f"已跳过：按默认 fc {fc_hz:g} Hz 计算线宽（H0 取工作点斜率 K0）"
+    report_runtime_progress("A05", "基带频响已跳过", 95, estimated_remaining_seconds=None)
+    return ctx.state["transfer"]
+
+
 def acquire_noise(ctx) -> dict:
     """A06：关闭调相边带、保持宽带档，按独立温控窗口分段采集无调制噪声。"""
     p = ctx.params
     working = ctx.state.get("working_point") or {}
     if "command_deg" not in working:
         raise SafetyAbort("缺少本轮工作点；A06 必须在 A04 之后按同一轮执行")
-    if not any(row.get("accepted") for row in ctx.state.get("transfer") or ()):
+    if (not p.skip_frequency_response
+            and not any(row.get("accepted") for row in ctx.state.get("transfer") or ())):
         raise SafetyAbort("缺少本轮有效频响采集记录；A06 必须在 A05 之后按同一轮执行")
     preparation.carrier_set_phase(ctx, float(working["command_deg"]))
     preparation.carrier_stop_pm(ctx)

@@ -1,10 +1,12 @@
-schema_version: 2
+schema_version: 3
 parameters:
   RUN_TAG: mx_std_phase_noise
   Y_RF_FREQ_HZ: 5000.0
   Y_RF_VPP: 0.5
   X_BIAS_V: 0.0
   Y_BIAS_V: 0.0
+  Z_CTRL_SINE_ENABLED: false
+  Z_CTRL_VPP: 0.05
   CAL_K_HZ_PER_MA: 11089.0
   CAL_B_HZ: 279.7
   PHASE_GRID_STEP_DEG: 15.0
@@ -58,6 +60,8 @@ parameters:
   - 950.0
   - 1000.0
   PM_TONE_DURATION_S: 4.0
+  SKIP_FREQUENCY_RESPONSE: false
+  DEFAULT_RESPONSE_FC_HZ: 130.0
   DYNAMIC_TEMP_SWITCH_ON_LAG_S: 4.0
   SYSTEM_SETTLE_S: 0.5
   TEMP_SWITCH_ON_LAG_S: 2.0

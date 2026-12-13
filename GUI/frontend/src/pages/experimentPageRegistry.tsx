@@ -38,6 +38,7 @@ import { MxZOptimalControlRFSensitivityPage } from "./MxZOptimalControlRFSensiti
 import { MxMainFieldCalibrationPage } from "./MxMainFieldCalibrationPage";
 import { MxMainFieldScopeNoiseSpectrumPage } from "./MxMainFieldScopeNoiseSpectrumPage";
 import { MxZFieldCalibrationPage } from "./MxZFieldCalibrationPage";
+import { MxSineControlFieldOptimizationPage } from "./MxSineControlFieldOptimizationPage";
 
 export type ExperimentPageRoute = () => ReactElement;
 
@@ -83,6 +84,7 @@ export const experimentPageRoutes: Readonly<Record<string, ExperimentPageRoute>>
   "rf-phase-response": () => <RfPhaseResponsePage />,
   "rf-phase-sensitivity": () => <RfPhaseSensitivityPage />,
   "mx-standard-rf-phase-sensitivity": () => <MxStandardRfPhaseSensitivityPage />,
+  "mx-sine-control-field-optimization": () => <MxSineControlFieldOptimizationPage />,
   "rf-phase-sensitivity-main-field-scan": () => <RfPhaseSensitivityMainFieldScanPage />,
   "bperp-null": () => <BperpNullPage />,
   "z-field-bandwidth": () => <ZFieldBandwidthPage />,
