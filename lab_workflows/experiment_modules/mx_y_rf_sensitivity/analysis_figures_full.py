@@ -25,29 +25,13 @@ from .analysis_core import absolute_dispersive_response
 from .models import MxYRFParams
 
 
-def _plot_full_analysis(
+def _full_analysis_geometry(
     *,
-    results_dir: Path,
     params: MxYRFParams,
     amplitude_vpp: np.ndarray,
-    r_mean_v: np.ndarray,
-    fit_mask: np.ndarray,
-    bad_point_mask: np.ndarray,
-    response_fit: Any,
     primary_slope: float,
-    frequency_hz: np.ndarray,
-    sensitivity: dict[str, Any],
-    hwhm_hz: float | None,
-    filename: str = "full_analysis.png",
-    title: str | None = None,
-    slope_method_label: str | None = None,
-    local_slope_fit: dict[str, Any] | None = None,
-) -> str | None:
-    """按静磁场完整分析图版式绘制磁场灵敏度。"""
-    if "corrected_ft_per_sqrt_hz" not in sensitivity:
-        return None
-
-    set_plot_style("paper")
+) -> dict[str, Any]:
+    """按 Y RF 标定换算场幅度、密集幅度轴与 V/fT 斜率。"""
     dense_amplitude = np.linspace(
         float(amplitude_vpp.min()),
         float(amplitude_vpp.max()),
@@ -57,13 +41,44 @@ def _plot_full_analysis(
     field_nt = amplitude_vpp * calibration
     dense_field_nt = dense_amplitude * calibration
     slope_v_per_ft = primary_slope / (calibration * 1e6)
+    return {
+        "dense_amplitude": dense_amplitude,
+        "calibration": calibration,
+        "field_nt": field_nt,
+        "dense_field_nt": dense_field_nt,
+        "slope_v_per_ft": slope_v_per_ft,
+    }
 
+
+def _new_full_analysis_figure() -> tuple[Any, Any, Any]:
+    """建上响应、下灵敏度的两行一列图，高度比例保持原设定。"""
     fig, (ax1, ax2) = new_figure(
         (PAPER_STANDARD[0], PAPER_STANDARD[1] * 2.25),
         2,
         1,
         height_ratios=[1.0, 1.0],
     )
+    return fig, ax1, ax2
+
+
+def _plot_response_panel(
+    ax1: Any,
+    *,
+    amplitude_vpp: np.ndarray,
+    r_mean_v: np.ndarray,
+    fit_mask: np.ndarray,
+    bad_point_mask: np.ndarray,
+    response_fit: Any,
+    local_slope_fit: dict[str, Any] | None,
+    slope_method_label: str | None,
+    title: str | None,
+    geometry: dict[str, Any],
+) -> None:
+    """上幅：场幅度响应、排除点、绝对值色散拟合与可选局部斜率。"""
+    field_nt = geometry["field_nt"]
+    dense_field_nt = geometry["dense_field_nt"]
+    dense_amplitude = geometry["dense_amplitude"]
+    calibration = geometry["calibration"]
     ax1.plot(
         field_nt[fit_mask],
         r_mean_v[fit_mask],
@@ -127,9 +142,9 @@ def _plot_full_analysis(
         0.03,
         0.08,
         (
-            f"{slope_method_label}: {slope_v_per_ft:.2e} V/fT"
+            f"{slope_method_label}: {geometry['slope_v_per_ft']:.2e} V/fT"
             if slope_method_label
-            else f"Slope = {slope_v_per_ft:.2e} V/fT"
+            else f"Slope = {geometry['slope_v_per_ft']:.2e} V/fT"
         ),
         transform=ax1.transAxes,
     )
@@ -137,6 +152,15 @@ def _plot_full_analysis(
         ax1.set_title(title)
     style_legend(ax1, loc="upper right", fontsize=7.5)
 
+
+def _plot_sensitivity_panel(
+    ax2: Any,
+    *,
+    frequency_hz: np.ndarray,
+    sensitivity: dict[str, Any],
+    hwhm_hz: float | None,
+) -> None:
+    """下幅：原始/线宽校正灵敏度谱、平坦段及其中位数与 HWHM 参考线。"""
     positive = frequency_hz > 0
     corrected_ft = sensitivity["corrected_ft_per_sqrt_hz"]
     raw_ft = sensitivity["raw_ft_per_sqrt_hz"]
@@ -204,12 +228,70 @@ def _plot_full_analysis(
         labelspacing=0.25,
     )
 
+
+def _save_full_analysis_figure(
+    fig: Any,
+    results_dir: Path,
+    filename: str,
+    title: str | None,
+) -> str:
+    """按交互数据 + 成对 PNG/PDF 保存并返回图片文件名。"""
     save_figure_chart(
         fig,
         results_dir / filename,
         title=title or "Field sensitivity: amplitude response and noise spectrum",
     )
     return filename
+
+
+def _plot_full_analysis(
+    *,
+    results_dir: Path,
+    params: MxYRFParams,
+    amplitude_vpp: np.ndarray,
+    r_mean_v: np.ndarray,
+    fit_mask: np.ndarray,
+    bad_point_mask: np.ndarray,
+    response_fit: Any,
+    primary_slope: float,
+    frequency_hz: np.ndarray,
+    sensitivity: dict[str, Any],
+    hwhm_hz: float | None,
+    filename: str = "full_analysis.png",
+    title: str | None = None,
+    slope_method_label: str | None = None,
+    local_slope_fit: dict[str, Any] | None = None,
+) -> str | None:
+    """按静磁场完整分析图版式绘制磁场灵敏度。"""
+    if "corrected_ft_per_sqrt_hz" not in sensitivity:
+        return None
+
+    set_plot_style("paper")
+    geometry = _full_analysis_geometry(
+        params=params,
+        amplitude_vpp=amplitude_vpp,
+        primary_slope=primary_slope,
+    )
+    fig, ax1, ax2 = _new_full_analysis_figure()
+    _plot_response_panel(
+        ax1,
+        amplitude_vpp=amplitude_vpp,
+        r_mean_v=r_mean_v,
+        fit_mask=fit_mask,
+        bad_point_mask=bad_point_mask,
+        response_fit=response_fit,
+        local_slope_fit=local_slope_fit,
+        slope_method_label=slope_method_label,
+        title=title,
+        geometry=geometry,
+    )
+    _plot_sensitivity_panel(
+        ax2,
+        frequency_hz=frequency_hz,
+        sensitivity=sensitivity,
+        hwhm_hz=hwhm_hz,
+    )
+    return _save_full_analysis_figure(fig, results_dir, filename, title)
 
 
 def _plot_full_analyses(results_dir, params, evaluation):

@@ -5,10 +5,12 @@ import json
 import os
 import subprocess
 import sys
+from types import SimpleNamespace
 import numpy as np
 import pytest
 import yaml
 from . import workflow, analysis, analysis_steps, run_format
+from .analysis_plotting import _plot_full_analysis
 from .models import MxYRFParams
 from .stages import ANALYSIS, definition
 from .test_workflow import rig
@@ -194,3 +196,72 @@ def test_real_caller_config_failure_preserves_bytes_and_original_error(rig, monk
 
     run = workflow.run(rig.params)
     check_real_caller_config_failure(analysis.AnalysisWorkflow(run), analysis_steps, monkeypatch, fault, original_error)
+
+
+def _full_analysis_arrays():
+    """完整分析图直接调用所需的最小合成输入。"""
+    params = replace(MxYRFParams(), y_rf_nt_per_vpp=10.0)
+    amplitude = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
+    r_mean = np.array([0.3, 0.6, 0.1, 0.7, 0.4])
+    fit_mask = np.array([True, True, False, True, True])
+    bad_point_mask = np.array([False, False, True, False, True])
+    frequency_hz = np.array([0.0, 1.0, 10.0, 100.0, 1000.0])
+    sensitivity = dict(
+        corrected_ft_per_sqrt_hz=np.array([np.nan, 8.0, 7.0, 9.0, 12.0]),
+        raw_ft_per_sqrt_hz=np.array([np.nan, 9.0, 8.0, 10.0, 13.0]),
+        flat_mask=np.array([False, True, True, False, False]),
+        flat_median_ft_per_sqrt_hz=7.5,
+    )
+    response_fit = SimpleNamespace(parameters=(0.5, 1.0, 0.2, 0.05), r_squared=0.98, center=0.1)
+    return dict(params=params, amplitude_vpp=amplitude, r_mean_v=r_mean, fit_mask=fit_mask,
+        bad_point_mask=bad_point_mask, frequency_hz=frequency_hz, sensitivity=sensitivity,
+        response_fit=response_fit, primary_slope=0.001, hwhm_hz=50.0)
+
+
+def test_plot_full_analysis_characterizes_series_and_early_exit(tmp_path):
+    """锁定完整分析图的双面板序列、坐标轴与缺键早退。"""
+    inputs = _full_analysis_arrays()
+    local_slope_fit = dict(success=True, mask=np.array([True, True, False, True]), slope=2.0,
+                           intercept=1.0, r_squared=0.9)
+    name = _plot_full_analysis(results_dir=tmp_path, **inputs, local_slope_fit=local_slope_fit,
+        slope_method_label="Zero-point slope", title="Custom title")
+    assert name == "full_analysis.png"
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "full_analysis.chart.json", "full_analysis.pdf", "full_analysis.png"]
+    chart = json.loads((tmp_path / "full_analysis.chart.json").read_text(encoding="utf-8"))
+    assert chart["chart_id"] == "full_analysis" and chart["static_name"] == "full_analysis.png"
+    assert chart["title"] == "Custom title"
+    option = chart["option"]
+    assert [series["name"] for series in option["series"]] == [
+        "Data", "Excluded", "Fit ($R^2$=0.980)", "Local data ($R^2$=0.900)", "axis 1",
+        "Corrected", "Flat: 1-10 Hz", "axis 2", "Sensitivity (flat median): 7.5 fT/√Hz", "Raw",
+        "Gamma (3 dB half-width): 50 Hz"]
+    field_nt = inputs["amplitude_vpp"] * inputs["params"].y_rf_nt_per_vpp
+    np.testing.assert_allclose(np.asarray(option["series"][0]["data"], dtype=float),
+        np.c_[field_nt[inputs["fit_mask"]], inputs["r_mean_v"][inputs["fit_mask"]]], rtol=0, atol=0)
+    positive = inputs["frequency_hz"] > 0
+    np.testing.assert_allclose(np.asarray(option["series"][5]["data"], dtype=float),
+        np.c_[inputs["frequency_hz"][positive],
+              inputs["sensitivity"]["corrected_ft_per_sqrt_hz"][positive]], rtol=0, atol=0)
+    assert option["xAxis"][0]["name"] == "Signed Y RF field amplitude (nT)"
+    assert option["yAxis"][0]["name"] == "Demod R (V)"
+    assert option["xAxis"][1]["name"] == "Frequency (Hz)"
+    assert option["yAxis"][1]["name"] == "Sensitivity (fT/√Hz)"
+    assert option["yAxis"][1]["type"] == "log" and len(option["grid"]) == 2
+    missing = tmp_path / "missing"
+    missing.mkdir()
+    assert _plot_full_analysis(results_dir=missing, **(inputs | {"sensitivity": {}})) is None
+    assert not list(missing.iterdir())
+
+
+def test_plot_full_analysis_defaults_without_local_fit_hwhm_or_median(tmp_path):
+    """无局部拟合、HWHM 与有效平坦中位数时仍按默认标题出图，少画对应曲线。"""
+    inputs = _full_analysis_arrays()
+    sensitivity = dict(inputs["sensitivity"], flat_median_ft_per_sqrt_hz=float("nan"))
+    name = _plot_full_analysis(results_dir=tmp_path, **(inputs | {"sensitivity": sensitivity,
+        "bad_point_mask": np.zeros_like(inputs["bad_point_mask"]), "hwhm_hz": None}))
+    assert name == "full_analysis.png"
+    chart = json.loads((tmp_path / "full_analysis.chart.json").read_text(encoding="utf-8"))
+    assert chart["title"] == "Field sensitivity: amplitude response and noise spectrum"
+    assert [series["name"] for series in chart["option"]["series"]] == [
+        "Data", "Fit ($R^2$=0.980)", "axis 1", "Corrected", "Flat: 1-10 Hz", "axis 2", "Raw"]
