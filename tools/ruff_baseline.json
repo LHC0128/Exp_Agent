@@ -213,9 +213,6 @@
   "lab_workflows/experiment_modules/mx_main_field_calibration/stages.py": {
    "F401": 2
   },
-  "lab_workflows/experiment_modules/mx_main_field_calibration/test_analysis.py": {
-   "F401": 1
-  },
   "lab_workflows/experiment_modules/mx_main_field_calibration/test_workflow.py": {
    "F401": 1
   },
@@ -384,9 +381,6 @@
   },
   "lab_workflows/experiment_modules/mx_z_field_calibration/stages.py": {
    "F401": 2
-  },
-  "lab_workflows/experiment_modules/mx_z_field_calibration/test_analysis.py": {
-   "F401": 1
   },
   "lab_workflows/experiment_modules/mx_z_field_calibration/workflow.py": {
    "F401": 13
