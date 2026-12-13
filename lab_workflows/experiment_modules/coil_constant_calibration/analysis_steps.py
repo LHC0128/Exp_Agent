@@ -348,9 +348,8 @@ def _fit_absolute(x, y, sigma, initial) -> dict[str, Any]:
                 rejection_reasons=[] if solution.success else [str(solution.message)])
 
 
-def evaluate(run_dir, params, config) -> dict[str, Any]:
-    curves = read_curves(run_dir)
-    inputs = load_inputs(run_dir, config, params)
+def _select_curves(curves: list[dict[str, Any]], params: Any) -> dict[str, Any]:
+    """筛出拟合成功且中心/不确定度有限的曲线，返回后续标定所需数组。"""
     accepted = np.asarray([curve["fit"]["success"] for curve in curves], dtype=bool)
     current = np.asarray([curve["current_ma"] for curve in curves], dtype=float)
     centers = np.asarray([curve["center_hz"] for curve in curves], dtype=float)
@@ -363,6 +362,18 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
             f"有效曲线 {int(np.count_nonzero(selected))} 条，少于 MIN_ACCEPTED_POINTS={params.min_accepted_points}")
     current, centers, sigmas = current[selected], centers[selected], sigmas[selected]
     drive, directions = drive[selected], directions[selected]
+    return {"current": current, "centers": centers, "sigmas": sigmas, "drive": drive,
+            "directions": directions, "selected_count": int(np.count_nonzero(selected))}
+
+
+def _fit_global_calibration(
+    inputs: dict[str, Any],
+    params: Any,
+    current: np.ndarray,
+    centers: np.ndarray,
+    sigmas: np.ndarray,
+) -> dict[str, Any]:
+    """绝对值模型全局拟合，并给出过零几何与初值。"""
     anchor_hz = float(inputs["anchor_center_hz"])
     initial_slope = float(params.initial_hz_per_ma)
     initial_crossing = float(-params.polarity_sign * anchor_hz / initial_slope)
@@ -381,6 +392,18 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
                     branch_counts={
                         "below": int(np.count_nonzero(current < crossing)),
                         "above": int(np.count_nonzero(current > crossing))})
+    return dict(anchor_hz=anchor_hz, initial_slope=initial_slope, initial_crossing=initial_crossing,
+                global_fit=global_fit, crossing=crossing, inside=inside, step=step, geometry=geometry)
+
+
+def _fit_branches(
+    current: np.ndarray,
+    centers: np.ndarray,
+    sigmas: np.ndarray,
+    crossing: float,
+    inside: bool,
+) -> tuple[dict[str, Any], float | None]:
+    """过零时分别拟合两侧分支并给出一致性指标。"""
     below = current < crossing
     above = current > crossing
     branch_fits: dict[str, Any] = {}
@@ -398,6 +421,20 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
             branch_fits["intersection_current_ma"] = (
                 float((branch_fits["above"]["intercept"] - branch_fits["below"]["intercept"]) / denominator)
                 if abs(denominator) > 1e-15 else float("nan"))
+    return branch_fits, consistency
+
+
+def _fit_voltage_response(
+    inputs: dict[str, Any],
+    drive: np.ndarray,
+    centers: np.ndarray,
+    sigmas: np.ndarray,
+    below: np.ndarray,
+    above: np.ndarray,
+    inside: bool,
+    crossing: float,
+) -> dict[str, Any]:
+    """电压轴的线性与绝对值模型拟合。"""
     if inside:
         voltage_fit = _weighted_linear_fit(drive[above], centers[above], sigmas[above])
         voltage_fit_below = _weighted_linear_fit(drive[below], centers[below], sigmas[below])
@@ -410,12 +447,19 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
     crossing_v = (crossing * 1e-3 - offset_guess) / k_dc_guess if k_dc_guess else 0.0
     voltage_abs = _fit_absolute(drive, centers, sigmas,
                                 (max(abs(float(voltage_fit["slope"])), 1.0), crossing_v))
-    gamma = params.gyromagnetic_ratio_hz_per_nt
-    k_nT_per_mA = float(global_fit["slope"]) / gamma
-    s_f = float(voltage_fit["slope"])
-    k_dc = float(inputs["dc_check"]["k_a_per_v"])
-    closure_ratio = s_f / (1000.0 * float(global_fit["slope"]) * k_dc) if k_dc else float("nan")
+    return dict(voltage_fit=voltage_fit, voltage_fit_below=voltage_fit_below, voltage_abs=voltage_abs)
 
+
+def _fit_hysteresis(
+    params: Any,
+    directions: np.ndarray,
+    current: np.ndarray,
+    centers: np.ndarray,
+    sigmas: np.ndarray,
+    initial_slope: float,
+    initial_crossing: float,
+) -> dict[str, Any]:
+    """正反向扫描的绝对值拟合与斜率/过零差异。"""
     hysteresis: dict[str, Any] = {"available": False, "reason": "未做正反向扫描"}
     if params.bidirectional_scan and np.any(directions == "forward") and np.any(directions == "reverse"):
         forward = _fit_absolute(current[directions == "forward"], centers[directions == "forward"],
@@ -427,6 +471,20 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
             hysteresis = dict(available=True, forward=forward, reverse=reverse,
                               slope_relative_difference=abs(forward["slope"] - reverse["slope"]) / scale,
                               crossing_difference_ma=abs(forward["crossing"] - reverse["crossing"]))
+    return hysteresis
+
+
+def _collect_eval_reasons(
+    curves: list[dict[str, Any]],
+    params: Any,
+    calibration: dict[str, Any],
+    consistency: float | None,
+    hysteresis: dict[str, Any],
+) -> tuple[list[str], list[str]]:
+    """汇总全局、分支、迟滞与逐曲线拒绝原因，以及曲线告警。"""
+    global_fit = calibration["global_fit"]
+    inside = calibration["inside"]
+    geometry = calibration["geometry"]
     reasons = list(global_fit["rejection_reasons"])
     if inside and (geometry["branch_counts"]["below"] < params.min_branch_points
                    or geometry["branch_counts"]["above"] < params.min_branch_points):
@@ -446,16 +504,56 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
             reasons.append(f"{curve['summary_file']}: " + "；".join(curve["fit"]["rejection_reasons"]))
     curve_warnings = [f"{curve['summary_file']}: {item}" for curve in curves
                       for item in (curve["fit"].get("warnings") or [])]
+    return reasons, curve_warnings
+
+
+def _signed_slope_hz_per_ma(
+    branch_fits: dict[str, Any],
+    inside: bool,
+    current: np.ndarray,
+    centers: np.ndarray,
+) -> float:
+    """带符号斜率：优先单侧分支，其次全段一次拟合。"""
+    if inside and branch_fits.get("above", {}).get("success"):
+        return float(branch_fits["above"]["slope"])
+    if inside and branch_fits.get("below", {}).get("success"):
+        return -float(branch_fits["below"]["slope"])
+    if current.size >= 2:
+        return float(np.polyfit(current, centers, 1)[0])
+    return float("nan")
+
+
+def _build_evaluation_payload(
+    run_dir,
+    params: Any,
+    curves: list[dict[str, Any]],
+    inputs: dict[str, Any],
+    arrays: dict[str, Any],
+    calibration: dict[str, Any],
+    branch_fits: dict[str, Any],
+    voltage: dict[str, Any],
+    hysteresis: dict[str, Any],
+    reasons: list[str],
+    curve_warnings: list[str],
+) -> dict[str, Any]:
+    """组装 calibration_evaluation.json 的负载。"""
+    current, centers = arrays["current"], arrays["centers"]
+    global_fit = calibration["global_fit"]
+    crossing = calibration["crossing"]
+    inside = calibration["inside"]
+    geometry = calibration["geometry"]
+    anchor_hz = calibration["anchor_hz"]
+    voltage_fit = voltage["voltage_fit"]
+    voltage_fit_below = voltage["voltage_fit_below"]
+    voltage_abs = voltage["voltage_abs"]
+    gamma = params.gyromagnetic_ratio_hz_per_nt
+    k_nT_per_mA = float(global_fit["slope"]) / gamma
+    s_f = float(voltage_fit["slope"])
+    k_dc = float(inputs["dc_check"]["k_a_per_v"])
+    closure_ratio = s_f / (1000.0 * float(global_fit["slope"]) * k_dc) if k_dc else float("nan")
     success = not reasons
 
-    if inside and branch_fits.get("above", {}).get("success"):
-        signed_slope_hz_per_ma = float(branch_fits["above"]["slope"])
-    elif inside and branch_fits.get("below", {}).get("success"):
-        signed_slope_hz_per_ma = -float(branch_fits["below"]["slope"])
-    elif current.size >= 2:
-        signed_slope_hz_per_ma = float(np.polyfit(current, centers, 1)[0])
-    else:
-        signed_slope_hz_per_ma = float("nan")
+    signed_slope_hz_per_ma = _signed_slope_hz_per_ma(branch_fits, inside, current, centers)
     payload = plain({
         "success": bool(success),
         "experiment_id": run_format.EXPERIMENT_ID,
@@ -497,7 +595,7 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
             probe_laser_power_v=params.probe_laser_power_v, y_rf_amplitude_vpp=params.y_rf_amplitude_vpp,
             sense_resistor_ohm=params.sense_resistor_ohm,
             gyromagnetic_ratio_hz_per_nt=gamma),
-        "accepted_curve_count": int(np.count_nonzero(selected)),
+        "accepted_curve_count": arrays["selected_count"],
         "total_curve_count": len(curves),
         "rejection_reasons": reasons,
         "curve_warnings": curve_warnings,
@@ -507,6 +605,27 @@ def evaluate(run_dir, params, config) -> dict[str, Any]:
                    for curve in curves],
         "files": [*RESULT_FIGURE_FILES, "calibration_results.npz"],
     })
+    return payload
+
+
+def evaluate(run_dir, params, config) -> dict[str, Any]:
+    curves = read_curves(run_dir)
+    inputs = load_inputs(run_dir, config, params)
+    arrays = _select_curves(curves, params)
+    current, centers = arrays["current"], arrays["centers"]
+    sigmas, drive, directions = arrays["sigmas"], arrays["drive"], arrays["directions"]
+    calibration = _fit_global_calibration(inputs, params, current, centers, sigmas)
+    crossing = calibration["crossing"]
+    below, above = current < crossing, current > crossing
+    branch_fits, consistency = _fit_branches(current, centers, sigmas, crossing, calibration["inside"])
+    voltage = _fit_voltage_response(inputs, drive, centers, sigmas, below, above,
+                                    calibration["inside"], crossing)
+    hysteresis = _fit_hysteresis(params, directions, current, centers, sigmas,
+                                 calibration["initial_slope"], calibration["initial_crossing"])
+    reasons, curve_warnings = _collect_eval_reasons(curves, params, calibration,
+                                                    consistency, hysteresis)
+    payload = _build_evaluation_payload(run_dir, params, curves, inputs, arrays, calibration, branch_fits,
+                                        voltage, hysteresis, reasons, curve_warnings)
     write_state(output_path(run_dir, "results/calibration_evaluation.json"), payload)
     return {key: payload[key] for key in ("success", "K_Hz_per_mA", "K_B_nT_per_mA", "I0_ma",
                                           "rejection_reasons", "accepted_curve_count")}
