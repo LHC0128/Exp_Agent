@@ -180,18 +180,9 @@ def _detect_flat_band_variant(
     }
 
 
-def detect_flat_sensitivity_band(
-    frequency_hz: np.ndarray,
-    sensitivity: np.ndarray,
-    *,
-    hwhm_hz: float | None,
-    minimum_frequency_hz: float,
-) -> dict[str, Any]:
-    """自动识别连续平坦段，并验证不同分析设置下的中位数稳定性。"""
-    frequency = np.asarray(frequency_hz, dtype=float)
-    values = np.asarray(sensitivity, dtype=float)
-    empty_mask = np.zeros_like(values, dtype=bool)
-    empty = {
+def _empty_flat_band_result(empty_mask: np.ndarray) -> dict[str, Any]:
+    """构造未识别平台时的完整占位结果。"""
+    return {
         "success": False,
         "reason": "",
         "band_hz": np.asarray([np.nan, np.nan], dtype=float),
@@ -212,12 +203,16 @@ def detect_flat_sensitivity_band(
             dtype=float,
         ),
     }
-    if frequency.shape != values.shape:
-        raise ValueError("灵敏度与频率轴形状不一致")
-    if hwhm_hz is None or not np.isfinite(hwhm_hz) or hwhm_hz <= 0:
-        return {**empty, "reason": "缺少有效 HWHM，无法确定平台搜索尺度"}
 
-    candidates = [
+def _collect_flat_band_candidates(
+    frequency: np.ndarray,
+    values: np.ndarray,
+    *,
+    hwhm_hz: float,
+    minimum_frequency_hz: float,
+) -> list[dict[str, float]]:
+    """按全部分箱数与观测窗口组合收集有效平台候选。"""
+    return [
         candidate
         for bin_count in _FLAT_BIN_COUNTS
         for observation_factor in _FLAT_OBSERVATION_FACTORS
@@ -233,13 +228,11 @@ def detect_flat_sensitivity_band(
         )
         is not None
     ]
-    if len(candidates) < 6:
-        return {
-            **empty,
-            "reason": "有效平台候选少于 6 组",
-            "candidate_count": len(candidates),
-        }
 
+def _flat_band_statistics(
+    candidates: list[dict[str, float]],
+) -> tuple[float, float, float, float, float, np.ndarray, np.ndarray]:
+    """汇总候选平台的中位数稳健性、漂移、相对 MAD 与边界分布。"""
     medians = np.asarray(
         [item["median"] for item in candidates],
         dtype=float,
@@ -269,7 +262,25 @@ def detect_flat_sensitivity_band(
     rise_sigma = float(
         np.median([item["rise_sigma"] for item in candidates])
     )
+    return (
+        median_cv,
+        median_span,
+        drift,
+        relative_mad,
+        rise_sigma,
+        low_boundaries,
+        high_boundaries,
+    )
 
+def _flat_band_failures(
+    *,
+    median_cv: float,
+    median_span: float,
+    drift: float,
+    relative_mad: float,
+    rise_sigma: float,
+) -> list[str]:
+    """按原阈值逐项列出平台失败原因。"""
     failures: list[str] = []
     if median_cv > _FLAT_MEDIAN_CV_MAX:
         failures.append(
@@ -293,16 +304,73 @@ def detect_flat_sensitivity_band(
         failures.append(
             f"高频上升证据={rise_sigma:.1f}σ<{_FLAT_RISE_SIGMA_MIN:.1f}σ"
         )
+    return failures
 
-    low_hz = float(np.median(low_boundaries))
-    high_hz = float(np.median(high_boundaries))
-    flat_mask = (
+def _flat_band_mask(
+    frequency: np.ndarray,
+    values: np.ndarray,
+    low_hz: float,
+    high_hz: float,
+) -> np.ndarray:
+    """返回自动平台区间内的有效频谱点掩码。"""
+    return (
         np.isfinite(frequency)
         & np.isfinite(values)
         & (values > 0)
         & (frequency >= low_hz)
         & (frequency <= high_hz)
     )
+
+def detect_flat_sensitivity_band(
+    frequency_hz: np.ndarray,
+    sensitivity: np.ndarray,
+    *,
+    hwhm_hz: float | None,
+    minimum_frequency_hz: float,
+) -> dict[str, Any]:
+    """自动识别连续平坦段，并验证不同分析设置下的中位数稳定性。"""
+    frequency = np.asarray(frequency_hz, dtype=float)
+    values = np.asarray(sensitivity, dtype=float)
+    empty_mask = np.zeros_like(values, dtype=bool)
+    empty = _empty_flat_band_result(empty_mask)
+    if frequency.shape != values.shape:
+        raise ValueError("灵敏度与频率轴形状不一致")
+    if hwhm_hz is None or not np.isfinite(hwhm_hz) or hwhm_hz <= 0:
+        return {**empty, "reason": "缺少有效 HWHM，无法确定平台搜索尺度"}
+
+    candidates = _collect_flat_band_candidates(
+        frequency,
+        values,
+        hwhm_hz=float(hwhm_hz),
+        minimum_frequency_hz=float(minimum_frequency_hz),
+    )
+    if len(candidates) < 6:
+        return {
+            **empty,
+            "reason": "有效平台候选少于 6 组",
+            "candidate_count": len(candidates),
+        }
+
+    (
+        median_cv,
+        median_span,
+        drift,
+        relative_mad,
+        rise_sigma,
+        low_boundaries,
+        high_boundaries,
+    ) = _flat_band_statistics(candidates)
+    failures = _flat_band_failures(
+        median_cv=median_cv,
+        median_span=median_span,
+        drift=drift,
+        relative_mad=relative_mad,
+        rise_sigma=rise_sigma,
+    )
+
+    low_hz = float(np.median(low_boundaries))
+    high_hz = float(np.median(high_boundaries))
+    flat_mask = _flat_band_mask(frequency, values, low_hz, high_hz)
     if not np.any(flat_mask):
         failures.append("自动平台区间内没有有效频谱点")
     success = not failures
