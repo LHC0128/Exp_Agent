@@ -80,8 +80,6 @@
   "GUI/backend/xy_direct_aw_dc_calibration.py": {
    "F401": 1
   },
-
-
   "lab_workflows/analysis/two_stage_analysis.py": {
    "BLE001": 1
   },
@@ -104,7 +102,7 @@
    "F401": 1
   },
   "lab_workflows/experiment_modules/bb_duty_scan_burst/test_workflow.py": {
-   "F401": 3
+   "F401": 2
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/acquisition.py": {
    "BLE001": 1
@@ -123,9 +121,6 @@
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/stages.py": {
    "F401": 2
-  },
-  "lab_workflows/experiment_modules/bb_power_scan_burst/test_workflow.py": {
-   "F401": 1
   },
   "lab_workflows/experiment_modules/bb_power_scan_burst/workflow.py": {
    "F401": 4
@@ -253,16 +248,11 @@
   "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py": {
    "F401": 3
   },
-  "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/preparation.py": {
-   "BLE001": 6,
-   "F841": 1,
-   "S110": 1
-  },
   "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/stages.py": {
    "F401": 1
   },
   "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/test_workflow.py": {
-   "F401": 3,
+   "F401": 2,
    "F841": 1
   },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/acquisition.py": {
@@ -273,8 +263,7 @@
    "F401": 11
   },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/analysis_steps.py": {
-   "F401": 1,
-   "F841": 1
+   "F401": 1
   },
   "lab_workflows/experiment_modules/mx_y_optimal_control_rf_frequency_response/stages.py": {
    "F401": 2
@@ -788,9 +777,6 @@
   },
   "lab_workflows/experiment_modules/static_sensitivity/acquisition.py": {
    "BLE001": 1
-  },
-  "lab_workflows/experiment_modules/static_sensitivity/analysis_steps.py": {
-   "F841": 1
   },
   "lab_workflows/experiment_modules/static_sensitivity/preparation.py": {
    "F401": 3
