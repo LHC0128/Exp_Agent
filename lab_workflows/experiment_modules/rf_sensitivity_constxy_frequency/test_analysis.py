@@ -11,6 +11,7 @@ import pytest
 import yaml
 from . import analysis, analysis_steps as steps, run_format, stages
 from .analysis_algorithms import extract_drive_response, extract_offline_lockin_response, compute_bandwidth, fit_doublelorentzian
+from .analysis_calculation import extract_responses
 from .models import RFConstXYFrequencyParams
 from .test_workflow import small_params, ROOT
 
@@ -72,6 +73,75 @@ def test_original_fft_lockin_and_bandwidth_rules():
     bw=compute_bandwidth(np.array([0,1,2,3,4]),np.array([100,0,2,1.5,0]))
     assert bw["peak_freq_Hz"] == 2 and bw["bandwidth_Hz"] == 1
     assert not bw["bandwidth_is_censored"]
+
+def response_points(*, with_y=True, demod=True):
+    """构造覆盖响应提取各分支的合成频点：0 Hz 基线 + 两个整数 bin 信号点。"""
+    fs, n = 1024.0, 1024
+    t = np.arange(n) / fs
+    baseline = dict(actual_rate_Sa_s=fs)
+    if with_y:
+        baseline["y_V"] = np.random.default_rng(0).normal(0.0, 1e-6, n)
+    points = [dict(idx=0, freq_Hz=0.0, is_baseline=True, data=baseline)]
+    for idx, freq in enumerate((100.0, 200.0), start=1):
+        data = dict(actual_rate_Sa_s=fs)
+        if with_y:
+            data["y_V"] = 0.02 * np.sin(2 * np.pi * freq * t + 0.3)
+        if demod:
+            data.update(demod_r_r_vector_mean_V=0.01, demod_r_r_mean_scalar_V=0.011,
+                demod_r_r_std_scalar_V=0.0001, demod_r_x_mean_V=0.01, demod_r_y_mean_V=0.0,
+                demod_r_phase_vector_rad=0.0, demod_r_phase_vector_deg=0.0)
+        points.append(dict(idx=idx, freq_Hz=freq, is_baseline=False, data=data))
+    return points
+
+
+def test_extract_responses_characterizes_arrays_and_offline_lockin():
+    """锁定 both 模式返回键、数组数值与离线锁相结果。"""
+    params = replace(small_params(), acquisition_mode="both")
+    out = extract_responses(response_points(), params)
+    assert set(out) == {"records_daq", "records_demod_r", "baseline_amp", "freqs_daq", "amps_raw",
+        "amps_corr", "picked_freqs", "freq_errors", "is_suspicious_arr", "freqs_dR", "R_vec", "R_scalar",
+        "R_scalar_std", "X_mean", "Y_mean", "phase_vec_deg", "phase_vec_rad", "records_offline_lockin",
+        "freqs_li", "li_x", "li_y", "li_r", "li_phase_deg", "li_phase_rad", "li_n_cycles", "li_n_samples",
+        "li_valid"}
+    assert [r["method"] for r in out["records_daq"]] == ["nearest_fft_bin", "nearest_fft_bin"]
+    assert 0.0 <= out["baseline_amp"] < 1e-6
+    np.testing.assert_array_equal(out["freqs_daq"], [100.0, 200.0])
+    np.testing.assert_allclose(out["amps_raw"], 0.02, rtol=1e-12)
+    np.testing.assert_allclose(out["amps_corr"], 0.02 - out["baseline_amp"], rtol=1e-12)
+    np.testing.assert_array_equal(out["picked_freqs"], [100.0, 200.0])
+    np.testing.assert_allclose(out["freq_errors"], [0.0, 0.0], atol=1e-12)
+    assert out["is_suspicious_arr"].tolist() == [False, False]
+    assert out["records_demod_r"][1] == dict(freq_Hz=200.0, R_vector_V=0.01, R_scalar_mean_V=0.011,
+        R_scalar_std_V=0.0001, X_mean_V=0.01, Y_mean_V=0.0, phase_vector_deg=0.0, phase_vector_rad=0.0)
+    np.testing.assert_array_equal(out["freqs_dR"], [100.0, 200.0])
+    np.testing.assert_allclose(out["R_vec"], 0.01)
+    np.testing.assert_allclose(out["R_scalar"], 0.011)
+    np.testing.assert_allclose(out["R_scalar_std"], 0.0001)
+    np.testing.assert_allclose(out["X_mean"], 0.01)
+    np.testing.assert_allclose(out["Y_mean"], 0.0)
+    assert len(out["records_offline_lockin"]) == 2
+    np.testing.assert_array_equal(out["freqs_li"], [100.0, 200.0])
+    np.testing.assert_allclose(out["li_x"], 0.02 * np.sin(0.3), rtol=1e-12)
+    np.testing.assert_allclose(out["li_y"], 0.02 * np.cos(0.3), rtol=1e-12)
+    np.testing.assert_allclose(out["li_r"], 0.02, rtol=1e-12)
+    np.testing.assert_allclose(out["li_phase_deg"], np.degrees(np.arctan2(np.cos(0.3), np.sin(0.3))))
+    assert out["li_n_cycles"].tolist() == [100, 200]
+    assert out["li_n_samples"].tolist() == [1024, 1024]
+    assert out["li_valid"].tolist() == [True, True]
+
+
+def test_extract_responses_empty_daq_and_lockin_branches():
+    """无可用 Y 波形时各数组为空、基线为 NaN，且不构造任何记录。"""
+    params = replace(small_params(), acquisition_mode="daq_fft_y")
+    out = extract_responses(response_points(with_y=False, demod=False), params)
+    assert np.isnan(out["baseline_amp"])
+    for key in ("freqs_daq", "amps_raw", "amps_corr", "picked_freqs", "freq_errors", "is_suspicious_arr",
+            "freqs_dR", "R_vec", "R_scalar", "R_scalar_std", "X_mean", "Y_mean", "phase_vec_deg",
+            "phase_vec_rad", "freqs_li", "li_x", "li_y", "li_r", "li_phase_deg", "li_phase_rad"):
+        assert out[key].size == 0, key
+    assert out["li_n_cycles"].dtype.kind == "i" and out["li_n_samples"].dtype.kind == "i"
+    assert out["li_valid"].dtype.kind == "b"
+    assert out["records_daq"] == [] and out["records_demod_r"] == [] and out["records_offline_lockin"] == []
 
 
 def test_double_lorentzian_no_offset_covariance_and_original_model():
