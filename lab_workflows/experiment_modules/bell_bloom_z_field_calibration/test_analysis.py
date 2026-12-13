@@ -92,7 +92,7 @@ def test_history_without_index_and_raw_version_is_supported_but_not_unknown_iden
     assert analysis.analyze(directory)["success"]
     config.pop("experiment_id")
     config.pop("data_type")
-    assert "不是 Bell Bloom" in run_format.analysis_block_reason(config)
+    assert "不是 Bell-Bloom" in run_format.analysis_block_reason(config)
 
 
 def test_missing_raw_and_modified_stage_artifacts_cannot_be_reused(rig):

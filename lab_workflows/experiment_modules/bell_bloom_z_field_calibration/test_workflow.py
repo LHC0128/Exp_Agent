@@ -48,6 +48,19 @@ def copy_config(root):
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
+# 设备库里的 DG4000 Pump/时序信号源（LHC 装置在用）；王湾装置当前 Pump/时序仍是 DG900。
+DG4000_PUMP_DEVICE = "dg4e222800868"
+
+
+def use_dg4000_pump(root):
+    """只改 pytest 临时根里的映射副本，让预检走实验声明的 DG4000 方案；真实 params/ 不动。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for key in ("Pump_modulation", "Time_sequence"):
+        config["mapping"][key]["device_id"] = DG4000_PUMP_DEVICE
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
 class FakeSignal:
     def __init__(self, resource, rig):
         self.resource, self.rig = resource, rig
@@ -257,6 +270,9 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
     copy_config(tmp_path)
+    # 工作流/分析回归按实验声明的 DG4000 门控方案构造假仪器映射；真实王湾映射的拒绝行为由
+    # GUI/backend/test_bell_bloom_z_field_calibration.py 的预检用例覆盖。
+    use_dg4000_pump(tmp_path)
     return install_rig(tmp_path, monkeypatch)
 
 

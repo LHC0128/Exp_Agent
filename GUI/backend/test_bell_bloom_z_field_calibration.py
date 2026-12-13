@@ -8,22 +8,12 @@ from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.preparation import preflight
-from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.test_workflow import copy_config, small_params
+from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.test_workflow import (
+    copy_config, small_params, use_dg4000_pump)
 from .jobs import JobManager
 from .bell_bloom_z_field_calibration import BellBloomZFieldCalibrationSessionService, create_router
 
 BASE = "/api/experiments/bell-bloom-z-field-calibration"
-# 设备库中的 DG4000 Pump/时序信号源（LHC 装置在用）；王湾装置现在的 Pump/时序仍是 DG900。
-DG4000_PUMP_DEVICE = "dg4e222800868"
-
-
-def use_dg4000_pump(root):
-    """只改写 pytest 临时根里的映射副本，让预检用 DG4000 装置；真实 params/ 不动。"""
-    path = root / "params/mapping.yaml"
-    config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("Pump_modulation", "Time_sequence"):
-        config["mapping"][key]["device_id"] = DG4000_PUMP_DEVICE
-    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
 def wait(predicate):
