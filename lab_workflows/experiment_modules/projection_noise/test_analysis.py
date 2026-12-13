@@ -1,5 +1,6 @@
 """独立目录、原 Welch/洛伦兹科学结果、格式兼容及真实离线入口回归。"""
 from dataclasses import replace
+import csv
 import json
 from pathlib import Path
 import subprocess
@@ -91,6 +92,94 @@ def legacy_run(root):
 def no_render(monkeypatch):
     monkeypatch.setattr(steps, "_plot_overview", lambda *a, **kw: "scope_psd_overview.png")
     monkeypatch.setattr(steps, "_plot_fit", lambda *a, **kw: "spin_noise_lorentzian_fit.png")
+
+
+@pytest.mark.parametrize("control", [False, True])
+def test_evaluate_characterizes_payload_psd_products_and_csv(tmp_path, no_render, capsys, control):
+    """锁定 evaluate 直接调用的返回键、PSD/拟合产物、CSV 与落盘 JSON/YAML。"""
+    run = synthetic_run(tmp_path / "eval", control=control)
+    payload = steps.evaluate(run)
+    params = small_params()
+    assert list(payload) == ["success", "experiment_id", "acquisition_backend", "run_dir",
+        "control_group_measured", "analysis_mode", "phase_frame_counts", "welch", "fit_model", "fit",
+        "pnl_metrics_emitted", "files"]
+    assert payload["success"] is True and payload["pnl_metrics_emitted"] is False
+    assert payload["experiment_id"] == "projection-noise"
+    assert payload["acquisition_backend"] == "sds_pd_raw"
+    assert payload["run_dir"] == str(run.resolve())
+    assert payload["control_group_measured"] is control
+    assert payload["analysis_mode"] == ("field_on_minus_field_off" if control else "field_on_only")
+    assert payload["phase_frame_counts"] == {"field_off": params.acq_repeats if control else 0,
+                                             "field_on": params.acq_repeats}
+    welch = payload["welch"]
+    assert list(welch)[:6] == ["window", "nperseg", "noverlap", "detrend",
+        "field_on_actual_rate_min_sa_s", "field_on_actual_rate_max_sa_s"]
+    assert welch["window"] == "hann" and welch["nperseg"] == params.welch_nperseg
+    assert welch["noverlap"] == params.welch_nperseg // 2 and welch["detrend"] == "constant"
+    assert welch["field_on_actual_rate_min_sa_s"] == welch["field_on_actual_rate_max_sa_s"] == 8192.0
+    assert ("field_off_actual_rate_min_sa_s" in welch) is control
+    assert payload["fit_model"] == "C + A*gamma^2/((f-f0)^2+gamma^2)"
+    assert payload["files"] == ["psd_spectra.npz", "lorentzian_fit.npz", "lorentzian_fit.csv",
+        "scope_psd_overview.png", "spin_noise_lorentzian_fit.png", "analysis.yaml", "analysis.json"]
+    fit = payload["fit"]
+    assert list(fit) == ["success", "reason", "parameters", "uncertainties", "r_squared",
+        "optimizer_message", "amplitude_v2_hz", "gamma_hz", "center_hz", "offset_v2_hz", "fwhm_hz",
+        "t2_s", "lorentzian_area_v2", "fit_min_hz", "fit_max_hz", "frequency_resolution_hz"]
+    assert fit["success"] is True
+    assert fit["fwhm_hz"] == 2 * fit["gamma_hz"]
+    assert fit["t2_s"] == 1 / (2 * np.pi * fit["gamma_hz"])
+    assert fit["lorentzian_area_v2"] == np.pi * fit["amplitude_v2_hz"] * fit["gamma_hz"]
+    assert fit["fit_min_hz"] == 1000.0 - params.fit_half_width_hz
+    assert fit["fit_max_hz"] == 1000.0 + params.fit_half_width_hz
+    with np.load(run / "results/psd_spectra.npz") as data:
+        expected_keys = {"frequency_hz", "field_on_mean_psd_v2_hz", "field_on_sem_psd_v2_hz",
+            "fit_input_psd_v2_hz", "fit_input_sem_psd_v2_hz", "field_on_actual_rates_sa_s",
+            "field_on_actual_durations_s", "control_group_measured", "analysis_mode", "welch_nperseg",
+            "predicted_center_hz", "fit_mask"}
+        if control:
+            expected_keys |= {"field_off_mean_psd_v2_hz", "field_off_sem_psd_v2_hz", "delta_psd_v2_hz",
+                "delta_sem_psd_v2_hz", "field_off_actual_rates_sa_s", "field_off_actual_durations_s"}
+        assert set(data.files) == expected_keys
+        assert data["control_group_measured"] == control
+        assert data["welch_nperseg"] == params.welch_nperseg
+        assert data["predicted_center_hz"] == 1000.0
+        assert data["analysis_mode"] == payload["analysis_mode"]
+        assert data["fit_mask"].dtype == np.dtype(bool) and data["fit_mask"].sum() > 0
+        psds = []
+        for path in sorted((run / "raw/field_on").glob("waveform_*.npz")):
+            results, _ = load_npz(str(path))
+            result = results[0]
+            frequency, psd = signal.welch(result.voltage, fs=1 / np.median(np.diff(result.time)),
+                window="hann", nperseg=params.welch_nperseg, noverlap=params.welch_nperseg // 2,
+                detrend="constant", scaling="density", return_onesided=True)
+            psds.append(psd)
+        np.testing.assert_allclose(data["frequency_hz"], frequency, rtol=0, atol=0)
+        np.testing.assert_allclose(data["field_on_mean_psd_v2_hz"], np.mean(psds, axis=0), rtol=0, atol=0)
+    with np.load(run / "results/lorentzian_fit.npz") as data:
+        assert set(data.files) == {"parameters", "uncertainties", "covariance", "frequency_hz",
+            "observed_psd_v2_hz", "fitted_psd_v2_hz", "residual_psd_v2_hz"}
+        np.testing.assert_allclose(data["parameters"], fit["parameters"], rtol=0, atol=0)
+    with (run / "results/lorentzian_fit.csv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 1
+    assert list(rows[0]) == ["success", "amplitude_v2_hz", "gamma_hz", "center_hz", "offset_v2_hz",
+        "fwhm_hz", "t2_s", "lorentzian_area_v2", "r_squared", "reason"]
+    assert rows[0]["success"] == "True" and rows[0]["reason"] == ""
+    assert float(rows[0]["center_hz"]) == fit["center_hz"]
+    plain = steps.plain(payload)
+    assert json.loads((run / "results/analysis.json").read_text(encoding="utf-8")) == plain
+    assert yaml.safe_load((run / "results/analysis.yaml").read_text(encoding="utf-8")) == plain
+    assert (f"投影噪声示波器分析完成：f0={fit['center_hz']:.6g} Hz，FWHM={fit['fwhm_hz']:.6g} Hz"
+            in capsys.readouterr().out)
+
+
+def test_evaluate_legacy_run_uses_original_psd_branch(tmp_path):
+    """旧版双文件运行在 evaluate 入口直接走 analyze_legacy，不写新格式产物。"""
+    run = legacy_run(tmp_path / "legacy")
+    payload = steps.evaluate(run)
+    assert payload["acquisition_backend"] == "legacy_hf2_demod_xy"
+    assert (run / "results/legacy_psd_spectra.npz").is_file()
+    assert not (run / "results/psd_spectra.npz").exists()
 
 
 @pytest.mark.parametrize("control", [False, True])

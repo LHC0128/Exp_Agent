@@ -396,68 +396,93 @@ def fit_spin_noise_lorentzian(
     }
 
 
-def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
-    """只读取指定运行目录，生成 PSD、洛伦兹拟合和英文图表。"""
-    check_cancelled()
-    set_plot_style("paper")
-    run_dir = Path(run_dir).resolve()
-    raw_dir = run_dir / "raw"
-    if (raw_dir / "waveforms_phase1_light.npz").is_file() and (
-        raw_dir / "waveforms_thermal.npz"
-    ).is_file():
-        return analyze_legacy(run_dir)
-
-    saved_params, config = _load_params(run_dir)
-    params = params or saved_params
-    results_dir = run_dir / "results"
-    results_dir.mkdir(exist_ok=True)
-    files = _indexed_files(
-        raw_dir, require_field_off=params.measure_field_off_control
+def _load_spectra(
+    files: dict[str, list[Path]], nperseg: int
+) -> dict[str, Any]:
+    """读取 field_on 与可选 field_off 的 PSD，并核对两阶段频率轴一致。"""
+    frequency_hz, on_mean, on_sem, on_rates, on_durations = _load_phase_psd(
+        files["field_on"], nperseg
     )
-    on = _load_phase_psd(files["field_on"], params.welch_nperseg)
-    frequency_hz, on_mean, on_sem, on_rates, on_durations = on
-    off_mean: np.ndarray | None = None
-    off_sem: np.ndarray | None = None
-    off_rates: np.ndarray | None = None
-    off_durations: np.ndarray | None = None
+    spectra: dict[str, Any] = {
+        "frequency_hz": frequency_hz,
+        "on_mean": on_mean,
+        "on_sem": on_sem,
+        "on_rates": on_rates,
+        "on_durations": on_durations,
+        "off_mean": None,
+        "off_sem": None,
+        "off_rates": None,
+        "off_durations": None,
+    }
     if files["field_off"]:
-        off = _load_phase_psd(files["field_off"], params.welch_nperseg)
-        frequency_off, off_mean, off_sem, off_rates, off_durations = off
+        frequency_off, off_mean, off_sem, off_rates, off_durations = _load_phase_psd(
+            files["field_off"], nperseg
+        )
         if not np.allclose(frequency_hz, frequency_off, rtol=1e-8, atol=1e-8):
             raise ValueError("GS200 OFF/ON 两阶段 PSD 频率轴不一致")
-        fit_psd = on_mean - off_mean
-        fit_sem = np.sqrt(on_sem**2 + off_sem**2)
-        analysis_mode = "field_on_minus_field_off"
-        fit_input_label = "PSD difference (V²/Hz)"
-    else:
-        fit_psd = on_mean
-        fit_sem = on_sem
-        analysis_mode = "field_on_only"
-        fit_input_label = "Field-on PSD (V²/Hz)"
+        spectra.update({
+            "off_mean": off_mean,
+            "off_sem": off_sem,
+            "off_rates": off_rates,
+            "off_durations": off_durations,
+        })
+    return spectra
+
+
+def _fit_input_arrays(spectra: dict[str, Any]) -> dict[str, Any]:
+    """按控制组是否可用选择差值 PSD 或仅 field-on PSD 作为拟合输入。"""
+    if spectra["off_mean"] is not None:
+        off_mean = spectra["off_mean"]
+        off_sem = spectra["off_sem"]
+        assert off_sem is not None
+        return {
+            "psd": spectra["on_mean"] - off_mean,
+            "sem": np.sqrt(spectra["on_sem"] ** 2 + off_sem ** 2),
+            "analysis_mode": "field_on_minus_field_off",
+            "label": "PSD difference (V²/Hz)",
+        }
+    return {
+        "psd": spectra["on_mean"],
+        "sem": spectra["on_sem"],
+        "analysis_mode": "field_on_only",
+        "label": "Field-on PSD (V²/Hz)",
+    }
+
+
+def _predicted_center_hz(config: dict[str, Any], params: ProjectionNoiseParams) -> float:
+    """优先用本次运行的标定预测中心，缺失时回退参数目标 Larmor 频率。"""
     calibration = config.get("main_field_calibration", {})
-    predicted_center_hz = float(
+    return float(
         calibration.get(
             "predicted_larmor_frequency_hz",
             params.target_larmor_frequency_hz,
         )
     )
-    fit = fit_spin_noise_lorentzian(
-        frequency_hz,
-        fit_psd,
-        fit_sem,
-        predicted_center_hz=predicted_center_hz,
-        fit_half_width_hz=params.fit_half_width_hz,
-    )
+
+
+def _save_psd_spectra(
+    results_dir: Path,
+    spectra: dict[str, Any],
+    fit_inputs: dict[str, Any],
+    fit: dict[str, Any],
+    params: ProjectionNoiseParams,
+    predicted_center_hz: float,
+) -> None:
+    """保存 PSD 频响 NPZ：field_on 均值/标准误、拟合输入，有控制组时增加差值键。"""
+    off_mean = spectra["off_mean"]
+    off_sem = spectra["off_sem"]
+    off_rates = spectra["off_rates"]
+    off_durations = spectra["off_durations"]
     spectra_payload: dict[str, Any] = {
-        "frequency_hz": frequency_hz,
-        "field_on_mean_psd_v2_hz": on_mean,
-        "field_on_sem_psd_v2_hz": on_sem,
-        "fit_input_psd_v2_hz": fit_psd,
-        "fit_input_sem_psd_v2_hz": fit_sem,
-        "field_on_actual_rates_sa_s": on_rates,
-        "field_on_actual_durations_s": on_durations,
+        "frequency_hz": spectra["frequency_hz"],
+        "field_on_mean_psd_v2_hz": spectra["on_mean"],
+        "field_on_sem_psd_v2_hz": spectra["on_sem"],
+        "fit_input_psd_v2_hz": fit_inputs["psd"],
+        "fit_input_sem_psd_v2_hz": fit_inputs["sem"],
+        "field_on_actual_rates_sa_s": spectra["on_rates"],
+        "field_on_actual_durations_s": spectra["on_durations"],
         "control_group_measured": np.bool_(off_mean is not None),
-        "analysis_mode": np.asarray(analysis_mode),
+        "analysis_mode": np.asarray(fit_inputs["analysis_mode"]),
         "welch_nperseg": np.int64(params.welch_nperseg),
         "predicted_center_hz": np.float64(predicted_center_hz),
         "fit_mask": np.asarray(fit["fit_mask"], dtype=bool),
@@ -470,13 +495,17 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
             {
                 "field_off_mean_psd_v2_hz": off_mean,
                 "field_off_sem_psd_v2_hz": off_sem,
-                "delta_psd_v2_hz": fit_psd,
-                "delta_sem_psd_v2_hz": fit_sem,
+                "delta_psd_v2_hz": fit_inputs["psd"],
+                "delta_sem_psd_v2_hz": fit_inputs["sem"],
                 "field_off_actual_rates_sa_s": off_rates,
                 "field_off_actual_durations_s": off_durations,
             }
         )
     np.savez(results_dir / "psd_spectra.npz", **spectra_payload)
+
+
+def _save_lorentzian_fit(results_dir: Path, fit: dict[str, Any]) -> dict[str, Any]:
+    """保存拟合 NPZ（失败时只带成功标志），返回去掉大数组的拟合摘要。"""
     fit_summary = {
         key: value
         for key, value in fit.items()
@@ -503,26 +532,11 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         )
     else:
         np.savez(results_dir / "lorentzian_fit.npz", success=np.bool_(False))
+    return fit_summary
 
-    overview_file = _plot_overview(
-        results_dir,
-        frequency_hz,
-        off_mean,
-        on_mean,
-        fit_psd,
-        predicted_center_hz,
-        fit_input_label=fit_input_label,
-    )
-    fit_file = _plot_fit(
-        results_dir,
-        frequency_hz,
-        off_mean,
-        on_mean,
-        fit_psd,
-        fit,
-        fit_input_label=fit_input_label,
-    )
-    csv_path = results_dir / "lorentzian_fit.csv"
+
+def _save_fit_csv(results_dir: Path, fit_summary: dict[str, Any]) -> None:
+    """把拟合摘要按固定字段写成 CSV，缺失字段留空。"""
     csv_fields = (
         "success",
         "amplitude_v2_hz",
@@ -535,18 +549,87 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
         "r_squared",
         "reason",
     )
-    with csv_path.open("w", newline="", encoding="utf-8") as stream:
+    with (results_dir / "lorentzian_fit.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as stream:
         writer = csv.DictWriter(stream, fieldnames=csv_fields)
         writer.writeheader()
         writer.writerow({field: fit_summary.get(field, "") for field in csv_fields})
+
+
+def _write_report(results_dir: Path, payload: dict[str, Any]) -> None:
+    """写 analysis.yaml/json，并打印中文拟合摘要。"""
+    with (results_dir / "analysis.yaml").open("w", encoding="utf-8") as stream:
+        yaml.safe_dump(_builtin(payload), stream, allow_unicode=True, sort_keys=False)
+    with (results_dir / "analysis.json").open("w", encoding="utf-8") as stream:
+        json.dump(_builtin(payload), stream, ensure_ascii=False, indent=2)
+    fit = payload["fit"]
+    print(
+        "投影噪声示波器分析完成："
+        + (f"f0={fit['center_hz']:.6g} Hz，FWHM={fit['fwhm_hz']:.6g} Hz" if fit.get("success") else f"拟合失败：{fit.get('reason', '')}")
+    )
+
+
+def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
+    """只读取指定运行目录，生成 PSD、洛伦兹拟合和英文图表。"""
+    check_cancelled()
+    set_plot_style("paper")
+    run_dir = Path(run_dir).resolve()
+    raw_dir = run_dir / "raw"
+    if (raw_dir / "waveforms_phase1_light.npz").is_file() and (
+        raw_dir / "waveforms_thermal.npz"
+    ).is_file():
+        return analyze_legacy(run_dir)
+
+    saved_params, config = _load_params(run_dir)
+    params = params or saved_params
+    results_dir = run_dir / "results"
+    results_dir.mkdir(exist_ok=True)
+    files = _indexed_files(
+        raw_dir, require_field_off=params.measure_field_off_control
+    )
+    spectra = _load_spectra(files, params.welch_nperseg)
+    fit_inputs = _fit_input_arrays(spectra)
+    predicted_center_hz = _predicted_center_hz(config, params)
+    fit = fit_spin_noise_lorentzian(
+        spectra["frequency_hz"],
+        fit_inputs["psd"],
+        fit_inputs["sem"],
+        predicted_center_hz=predicted_center_hz,
+        fit_half_width_hz=params.fit_half_width_hz,
+    )
+    _save_psd_spectra(
+        results_dir, spectra, fit_inputs, fit, params, predicted_center_hz
+    )
+    fit_summary = _save_lorentzian_fit(results_dir, fit)
+
+    overview_file = _plot_overview(
+        results_dir,
+        spectra["frequency_hz"],
+        spectra["off_mean"],
+        spectra["on_mean"],
+        fit_inputs["psd"],
+        predicted_center_hz,
+        fit_input_label=fit_inputs["label"],
+    )
+    fit_file = _plot_fit(
+        results_dir,
+        spectra["frequency_hz"],
+        spectra["off_mean"],
+        spectra["on_mean"],
+        fit_inputs["psd"],
+        fit,
+        fit_input_label=fit_inputs["label"],
+    )
+    _save_fit_csv(results_dir, fit_summary)
 
     payload = {
         "success": bool(fit.get("success", False)),
         "experiment_id": "projection-noise",
         "acquisition_backend": "sds_pd_raw",
         "run_dir": str(run_dir),
-        "control_group_measured": off_mean is not None,
-        "analysis_mode": analysis_mode,
+        "control_group_measured": spectra["off_mean"] is not None,
+        "analysis_mode": fit_inputs["analysis_mode"],
         "phase_frame_counts": {
             "field_off": len(files["field_off"]),
             "field_on": len(files["field_on"]),
@@ -556,8 +639,8 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
             "nperseg": params.welch_nperseg,
             "noverlap": params.welch_nperseg // 2,
             "detrend": "constant",
-            "field_on_actual_rate_min_sa_s": float(np.min(on_rates)),
-            "field_on_actual_rate_max_sa_s": float(np.max(on_rates)),
+            "field_on_actual_rate_min_sa_s": float(np.min(spectra["on_rates"])),
+            "field_on_actual_rate_max_sa_s": float(np.max(spectra["on_rates"])),
         },
         "fit_model": "C + A*gamma^2/((f-f0)^2+gamma^2)",
         "fit": fit_summary,
@@ -572,19 +655,12 @@ def evaluate(run_dir: Path, params=None) -> dict[str, Any]:
             "analysis.json",
         ],
     }
-    if off_rates is not None:
+    if spectra["off_rates"] is not None:
         payload["welch"].update(
             {
-                "field_off_actual_rate_min_sa_s": float(np.min(off_rates)),
-                "field_off_actual_rate_max_sa_s": float(np.max(off_rates)),
+                "field_off_actual_rate_min_sa_s": float(np.min(spectra["off_rates"])),
+                "field_off_actual_rate_max_sa_s": float(np.max(spectra["off_rates"])),
             }
         )
-    with (results_dir / "analysis.yaml").open("w", encoding="utf-8") as stream:
-        yaml.safe_dump(_builtin(payload), stream, allow_unicode=True, sort_keys=False)
-    with (results_dir / "analysis.json").open("w", encoding="utf-8") as stream:
-        json.dump(_builtin(payload), stream, ensure_ascii=False, indent=2)
-    print(
-        "投影噪声示波器分析完成："
-        + (f"f0={fit['center_hz']:.6g} Hz，FWHM={fit['fwhm_hz']:.6g} Hz" if fit.get("success") else f"拟合失败：{fit.get('reason', '')}")
-    )
+    _write_report(results_dir, payload)
     return payload
