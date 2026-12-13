@@ -18,9 +18,7 @@ NEW_FILE_LIMIT = 3
 # 迁移完成后把该行删除，而不是改大数字。
 PENDING_MIGRATION = {
     "bell_bloom_z_field_calibration/test_analysis.py": 12,
-    "mx_main_field_calibration/test_analysis.py": 11,
     "mx_y_rf_sensitivity/test_analysis_stages.py": 7,
-    "mx_z_field_calibration/test_analysis.py": 13,
 }
 
 

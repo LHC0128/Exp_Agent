@@ -1,8 +1,10 @@
 """离线算法与分阶段分析：小数组与假仪器生成的真实运行目录。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import shutil
 
 import numpy as np
 import pytest
@@ -19,6 +21,33 @@ REGRESSION_CASES = {
         "tests": ["test_area_tolerance_override_only_reruns_b02", "test_step_metrics_first_order"],
     }},
 }
+
+
+def _digest_tree(path):
+    return {p.relative_to(path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in path.rglob("*") if p.is_file()}
+
+
+@pytest.fixture(scope="module")
+def captured_template(tmp_path_factory):
+    """本模块只跑一次真实假仪器采集（默认小参数），结果作只读模板。"""
+    root = tmp_path_factory.mktemp("coil_drive_characterization_template")
+    with pytest.MonkeyPatch.context() as patch:
+        copy_config(root)
+        install(patch, Rig())
+        directory = workflow.run(small_params(), project_root=root)
+    return root, directory.relative_to(root), _digest_tree(root)
+
+
+@pytest.fixture
+def run_dir(captured_template, tmp_path, monkeypatch):
+    """每例照旧建立自己的假仪器环境，再把整个模板项目根深拷贝到本例 tmp_path，用例间不共享可写文件。"""
+    copy_config(tmp_path)
+    install(monkeypatch, Rig())
+    template, relative, digest = captured_template
+    assert _digest_tree(template) == digest, "共享采集模板被改动，用例间可能互相污染"
+    shutil.copytree(template, tmp_path, dirs_exist_ok=True)
+    return tmp_path / relative
 
 
 def chart_payload(path):
@@ -85,10 +114,8 @@ def test_truncated_pulse_frame_is_skipped_not_fatal(tmp_path, monkeypatch):
     assert summary["shortest_usable_pulse_width_s"] is not None
 
 
-def test_area_tolerance_override_only_reruns_b02(tmp_path, monkeypatch):
-    copy_config(tmp_path)
-    install(monkeypatch, Rig())
-    directory = workflow.run(small_params(), project_root=tmp_path)
+def test_area_tolerance_override_only_reruns_b02(run_dir):
+    directory = run_dir
     first = analysis.analyze(directory)
     assert first["shortest_usable_pulse_width_s"] == pytest.approx(20e-6)
     ctx = analysis.AnalysisWorkflow(directory, {"AREA_TOLERANCE": 0.1})
@@ -101,11 +128,9 @@ def test_area_tolerance_override_only_reruns_b02(tmp_path, monkeypatch):
         analysis.AnalysisWorkflow(directory, {"AREA_TOLERANCE": 0.9})
 
 
-def test_figures_are_exported_as_png_and_pdf(tmp_path, monkeypatch):
+def test_figures_are_exported_as_png_and_pdf(run_dir):
     """幅频、相频、脉冲与正弦时域各出一张单图，均成对导出 PNG/PDF。"""
-    copy_config(tmp_path)
-    install(monkeypatch, Rig())
-    directory = workflow.run(small_params(), project_root=tmp_path)
+    directory = run_dir
     analysis.analyze(directory)
     results = directory / "results"
     for name in ("coil_drive_transfer", "coil_drive_phase", "coil_drive_pulse", "coil_drive_sine"):

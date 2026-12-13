@@ -1,4 +1,5 @@
 """真实历史原始文件上的整次、分阶段分析与归档回归。"""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import pytest
 import yaml
 from . import analysis, workflow, run_format
 from .models import MxZFieldCalibrationParams
-from .test_workflow import rig
+from .test_workflow import copy_config, install_rig
 
 
 REGRESSION_CASES = {
@@ -44,8 +45,40 @@ REGRESSION_CASES = {
 }
 
 
-def test_complete_and_staged_analysis_share_calibration_and_archive_only_dependents(rig):
-    directory = workflow.run(rig.params)
+def _digest_tree(path):
+    return {p.relative_to(path).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in path.rglob("*") if p.is_file()}
+
+
+@pytest.fixture(scope="module")
+def captured_template(tmp_path_factory):
+    """本模块只跑一次真实假仪器采集，结果作只读模板；采集/安全/取消路径仍由 test_workflow.py 独立覆盖。"""
+    root = tmp_path_factory.mktemp("mx_z_field_calibration_template")
+    with pytest.MonkeyPatch.context() as patch:
+        copy_config(root)
+        rig = install_rig(root, patch)
+        directory = workflow.run(rig.params)
+    return root, directory.relative_to(root), _digest_tree(root)
+
+
+@pytest.fixture
+def run_root(captured_template, tmp_path, monkeypatch):
+    """每例照旧建立自己的假仪器环境，再把整个模板项目根深拷贝到本例 tmp_path，用例间不共享可写文件。"""
+    copy_config(tmp_path)
+    install_rig(tmp_path, monkeypatch)
+    template, _, digest = captured_template
+    assert _digest_tree(template) == digest, "共享采集模板被改动，用例间可能互相污染"
+    shutil.copytree(template, tmp_path, dirs_exist_ok=True)
+    return tmp_path
+
+
+@pytest.fixture
+def run_dir(run_root, captured_template):
+    return run_root / captured_template[1]
+
+
+def test_complete_and_staged_analysis_share_calibration_and_archive_only_dependents(run_dir):
+    directory = run_dir
     original_parameters = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"]
     full = analysis.analyze(directory)
     assert full["success"]
@@ -72,8 +105,8 @@ def test_complete_and_staged_analysis_share_calibration_and_archive_only_depende
     assert set((directory / "results").glob("before_*/curve_fits.json")) == archived_curves
 
 
-def test_history_without_index_and_raw_version_is_supported_but_not_unknown_identity(rig):
-    directory = workflow.run(rig.params)
+def test_history_without_index_and_raw_version_is_supported_but_not_unknown_identity(run_dir):
+    directory = run_dir
     (directory / "raw/z_scan_index.npz").unlink()
     path = directory / "experiment_config.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -85,8 +118,8 @@ def test_history_without_index_and_raw_version_is_supported_but_not_unknown_iden
     assert "无法识别" in run_format.analysis_block_reason(config)
 
 
-def test_missing_raw_and_modified_stage_artifacts_cannot_be_reused(rig):
-    directory = workflow.run(rig.params)
+def test_missing_raw_and_modified_stage_artifacts_cannot_be_reused(run_dir):
+    directory = run_dir
     ctx = analysis.AnalysisWorkflow(directory)
     with pytest.raises(ValueError, match="缺少前置"):
         ctx.execute(["B03"])
@@ -104,8 +137,8 @@ def test_missing_raw_and_modified_stage_artifacts_cannot_be_reused(rig):
     assert renewed.states["B01"]["status"] == "failed"
 
 
-def test_quality_failure_still_writes_diagnostics_and_original_nan_arrays(rig):
-    directory = workflow.run(rig.params)
+def test_quality_failure_still_writes_diagnostics_and_original_nan_arrays(run_dir):
+    directory = run_dir
     for path in (directory / "raw").glob("z_*/frequency_scan.npz"):
         with np.load(path) as source:
             payload = {key: source[key] for key in source.files}
@@ -120,9 +153,9 @@ def test_quality_failure_still_writes_diagnostics_and_original_nan_arrays(rig):
     assert analysis.AnalysisWorkflow(directory).snapshot()["summary"]["status"] == "completed"
 
 
-def test_result_figures_write_png_pdf_and_chart_sidecars(rig):
+def test_result_figures_write_png_pdf_and_chart_sidecars(run_dir):
     """单面板标定图同时写 PNG、PDF 与同名交互数据；多面板频响网格只写静态图。"""
-    directory = workflow.run(rig.params)
+    directory = run_dir
     analysis.analyze(directory)
     results = directory / "results"
     for name in ("frequency_response_fits.png", "z_frequency_calibration.png", "z_frequency_residuals.png"):
@@ -167,8 +200,8 @@ def test_raw_format_is_independent_of_parameter_schema_and_rejects_invalid_marke
         assert run_format.analysis_block_reason(config | {"raw_format_version": marker})
 
 
-def test_empty_scan_index_blocks_analysis_before_fitting(rig):
-    directory = workflow.run(rig.params)
+def test_empty_scan_index_blocks_analysis_before_fitting(run_dir):
+    directory = run_dir
     np.savez(directory / "raw/z_scan_index.npz", z_bias_v=[], predicted_center_hz=[], summary_file=[])
     ctx = analysis.AnalysisWorkflow(directory)
     with pytest.raises(ValueError, match="没有已完成"):
@@ -176,8 +209,8 @@ def test_empty_scan_index_blocks_analysis_before_fitting(rig):
     assert ctx.states["B01"]["status"] == "failed" and ctx.states["B02"]["status"] == "pending"
 
 
-def test_finite_lorentzian_centers_use_uncertainty_weights_and_keep_failed_linear_diagnostics(rig):
-    directory = workflow.run(rig.params)
+def test_finite_lorentzian_centers_use_uncertainty_weights_and_keep_failed_linear_diagnostics(run_dir):
+    directory = run_dir
     for index, path in enumerate(sorted((directory / "raw").glob("z_*/frequency_scan.npz"))):
         with np.load(path) as source:
             payload = {key: source[key] for key in source.files}
@@ -208,8 +241,8 @@ def test_finite_lorentzian_centers_use_uncertainty_weights_and_keep_failed_linea
         np.testing.assert_allclose(saved["fitted_center_hz"], centers)
 
 
-def test_raw_index_cannot_read_a_sibling_run_and_config_change_invalidates_all_stages(rig):
-    directory = workflow.run(rig.params)
+def test_raw_index_cannot_read_a_sibling_run_and_config_change_invalidates_all_stages(run_dir):
+    directory = run_dir
     ctx = analysis.AnalysisWorkflow(directory)
     ctx.execute(["B01", "B02"])
     path = directory / "experiment_config.yaml"
@@ -233,8 +266,8 @@ def test_raw_index_cannot_read_a_sibling_run_and_config_change_invalidates_all_s
 
 
 @pytest.mark.parametrize("fault", ["write", "replace"])
-def test_state_save_failure_keeps_original_config_bytes(rig, monkeypatch, fault):
-    directory = workflow.run(rig.params)
+def test_state_save_failure_keeps_original_config_bytes(run_dir, monkeypatch, fault):
+    directory = run_dir
     ctx = analysis.AnalysisWorkflow(directory)
     before = ctx.config_path.read_bytes()
     dump, replace = yaml.safe_dump, Path.replace
@@ -265,8 +298,8 @@ def test_state_save_failure_keeps_original_config_bytes(rig, monkeypatch, fault)
 
 
 @pytest.mark.parametrize("fault", ["write", "replace"])
-def test_analysis_error_survives_secondary_state_save_and_cleanup_errors(rig, monkeypatch, caplog, fault):
-    directory = workflow.run(rig.params)
+def test_analysis_error_survives_secondary_state_save_and_cleanup_errors(run_dir, monkeypatch, caplog, fault):
+    directory = run_dir
     (directory / "raw/z_000/frequency_scan.npz").unlink()
     ctx = analysis.AnalysisWorkflow(directory)
     dump, replace, unlink = yaml.safe_dump, Path.replace, Path.unlink
@@ -310,8 +343,8 @@ def test_analysis_error_survives_secondary_state_save_and_cleanup_errors(rig, mo
 
 
 @pytest.mark.parametrize("mode", ["explicit", "missing", "nonexistent"])
-def test_real_analysis_module_outside_repository_requires_explicit_directory(rig, mode):
-    directory = workflow.run(rig.params)
+def test_real_analysis_module_outside_repository_requires_explicit_directory(run_dir, mode):
+    directory = run_dir
     original = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
     repository = Path(__file__).resolve().parents[3]
     with TemporaryDirectory(prefix="p1-2-analysis-cwd-") as temporary:
@@ -352,16 +385,16 @@ def test_real_analysis_module_outside_repository_requires_explicit_directory(rig
             assert ("缺少 LAB_RUN_DIR" if mode == "missing" else "运行目录不存在") in result.stderr
 
 
-def test_real_registered_adapter_analysis_discards_old_run_context(rig, monkeypatch):
+def test_real_registered_adapter_analysis_discards_old_run_context(run_dir, run_root, monkeypatch):
     from lab_workflows.experiments import get_experiment, typed
 
-    directory = workflow.run(rig.params)
+    directory = run_dir
     decoy = directory.with_name("9999_latest")
     shutil.copytree(directory, decoy)
     before = {p.relative_to(decoy): p.read_bytes() for p in decoy.rglob("*") if p.is_file()}
     adapter = get_experiment(run_format.EXPERIMENT_ID).analysis_runner.__self__
     assert adapter.analysis_module == analysis.__name__
-    monkeypatch.setattr(adapter, "root", rig.root)
+    monkeypatch.setattr(adapter, "root", run_root)
     popen, launches = typed.subprocess.Popen, []
 
     def launch(command, **kwargs):
@@ -376,7 +409,7 @@ def test_real_registered_adapter_analysis_discards_old_run_context(rig, monkeypa
     assert len(launches) == 1
     command, kwargs = launches[0]
     assert command[-2:] == ["-m", analysis.__name__]
-    assert kwargs["cwd"] == rig.root and not rig.root.is_relative_to(Path(__file__).resolve().parents[3])
+    assert kwargs["cwd"] == run_root and not run_root.is_relative_to(Path(__file__).resolve().parents[3])
     assert kwargs["env"]["LAB_RUN_DIR"] == str(directory.resolve())
     assert "LAB_TYPED_PARAMETERS" not in kwargs["env"]
     assert result["run_dir"] == str(directory.resolve())
@@ -384,7 +417,7 @@ def test_real_registered_adapter_analysis_discards_old_run_context(rig, monkeypa
     assert report["success"] and report["K_Z_Hz_per_V"] == pytest.approx(1000, rel=1e-4)
     assert str(directory / "results/calibration_results.npz") in result["artifacts"]
     assert {p.relative_to(decoy): p.read_bytes() for p in decoy.rglob("*") if p.is_file()} == before
-    assert not list((rig.root / "data/.gui_jobs").glob("*.cancel"))
+    assert not list((run_root / "data/.gui_jobs").glob("*.cancel"))
 
 
 @pytest.mark.parametrize(("override", "error"), [
@@ -396,8 +429,8 @@ def test_real_registered_adapter_analysis_discards_old_run_context(rig, monkeypa
     ({"LINEAR_R_SQUARED_MIN": "0.5"}, TypeError),
     ({"RUN_TAG": "wrong"}, ValueError),
 ])
-def test_invalid_analysis_overrides_do_not_rewrite_history(rig, override, error):
-    directory = workflow.run(rig.params)
+def test_invalid_analysis_overrides_do_not_rewrite_history(run_dir, override, error):
+    directory = run_dir
     original = (directory / "experiment_config.yaml").read_bytes()
     with pytest.raises(error):
         analysis.AnalysisWorkflow(directory, override)
@@ -406,11 +439,11 @@ def test_invalid_analysis_overrides_do_not_rewrite_history(rig, override, error)
 
 
 @pytest.mark.parametrize("bound", ["minimum", "maximum"])
-def test_analysis_overrides_keep_model_bounds_without_hardware_revalidation(rig, monkeypatch, bound):
+def test_analysis_overrides_keep_model_bounds_without_hardware_revalidation(run_dir, run_root, monkeypatch, bound):
     from dataclasses import fields
     from .stages import ANALYSIS_KEYS
 
-    directory = workflow.run(rig.params)
+    directory = run_dir
     path = directory / "experiment_config.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     config["parameters"]["FIXED_PARAMS.temperature"] = 1e9
@@ -418,7 +451,7 @@ def test_analysis_overrides_keep_model_bounds_without_hardware_revalidation(rig,
     overrides = {item.metadata["external_name"]: item.metadata[bound] for item in fields(MxZFieldCalibrationParams)
         if item.metadata["external_name"] in ANALYSIS_KEYS and item.metadata.get(bound) is not None}
     acquisition_params = MxZFieldCalibrationParams.from_external(config["parameters"] | overrides)
-    assert any("temperature" in error for error in acquisition_params.validate(rig.root))
+    assert any("temperature" in error for error in acquisition_params.validate(run_root))
     raw = {p: p.read_bytes() for p in (directory / "raw").rglob("*") if p.is_file()}
     # 不提供项目配置的仓库外 cwd；生产分析不能通过切 cwd 或复制配置绕过边界。
     with TemporaryDirectory(prefix="p1-2-validation-cwd-") as cwd, monkeypatch.context() as patch:
