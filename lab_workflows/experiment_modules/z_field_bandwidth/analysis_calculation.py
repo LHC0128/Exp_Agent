@@ -2,108 +2,149 @@
 from typing import Any
 import numpy as np
 from .analysis_algorithms import (extract_drive_response, extract_baseline_amplitude, extract_offline_lockin_response, compute_bandwidth, _interp_at, _ratio_stats)
+from .models import ZFieldBandwidthParams
 
-def extract_responses(point_data, params) -> dict[str, Any]:
-    acquisition_mode = params.acquisition_mode
+def _extract_daq_records(
+    baseline_pts: list[dict[str, Any]],
+    signal_pts: list[dict[str, Any]],
+    params: ZFieldBandwidthParams,
+) -> tuple[list[dict[str, Any]], float]:
+    """提取 direct FFT 每个频点的响应记录与基线背景幅度。"""
+    records_daq = []  # 每个元素是一个 dict
+    baseline_amp = np.nan
     DAQ_RESPONSE_METHOD = params.daq_response_method
     LOCAL_PEAK_REL_WINDOW = params.local_peak_rel_window
-    MAX_PICK_FREQ_ERROR_HZ = params.max_pick_freq_error_hz
-    EXCLUDE_SUSPICIOUS_FOR_BANDWIDTH = params.exclude_suspicious_for_bandwidth
-    OFFLINE_LOCKIN_USE_INTEGER_CYCLES = params.offline_lockin_use_integer_cycles
-    freqs_daq = amps_raw = amps_corr = picked_freqs = freq_errors = is_suspicious_arr = freqs_dR = R_vec = R_scalar = R_scalar_std = X_mean = Y_mean = phase_vec_deg = phase_vec_rad = freqs_li = li_x = li_y = li_r = li_phase_deg = li_phase_rad = li_n_cycles = li_n_samples = li_valid = np.array([])
-    baseline_pts = [p for p in point_data if p["is_baseline"]]
-    signal_pts = [p for p in point_data if not p["is_baseline"]]
-    records_daq = []  # 每个元素是一个 dict
+    # 先估计基线背景（与取值方法无关）
+    for p in baseline_pts:
+        d = p["data"]
+        if "y_V" not in d:
+            continue
+        y = d["y_V"]
+        fs = float(d.get("actual_rate_Sa_s", 0.0))
+        if fs <= 0:
+            continue
+        baseline_amp = extract_baseline_amplitude(y, fs)
+        break
+
+    # 提取每个频点
+    for p in signal_pts:
+        d = p["data"]
+        if "y_V" not in d:
+            continue
+        y = d["y_V"]
+        fs = float(d.get("actual_rate_Sa_s", 0.0))
+        if fs <= 0:
+            continue
+        res = extract_drive_response(
+            y, fs, p["freq_Hz"],
+            method=DAQ_RESPONSE_METHOD,
+            local_peak_rel_window=LOCAL_PEAK_REL_WINDOW, max_pick_freq_error_hz=params.max_pick_freq_error_hz,
+        )
+        amp = res["amplitude_V"]
+        amp_corrected = (max(amp - baseline_amp, 0.0)
+                         if np.isfinite(amp) else np.nan)
+        records_daq.append({
+            "freq_Hz": p["freq_Hz"],
+            "amp_raw_V": amp,
+            "amp_corrected_V": amp_corrected,
+            "picked_freq_Hz": res["picked_freq_Hz"],
+            "freq_error_Hz": res["freq_error_Hz"],
+            "is_suspicious": res["is_suspicious"],
+            "method": res["method"],
+            "bin_freq_Hz": res["bin_freq_Hz"],
+            "df_Hz": res["df_Hz"],
+        })
+    return records_daq, baseline_amp
+
+def _daq_record_arrays(
+    records_daq: list[dict[str, Any]],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """把 direct FFT 记录展开为频点数组；无记录时返回 6 个空数组。"""
+    if records_daq:
+        freqs_daq = np.array([r["freq_Hz"] for r in records_daq])
+        amps_raw = np.array([r["amp_raw_V"] for r in records_daq])
+        amps_corr = np.array([r["amp_corrected_V"] for r in records_daq])
+        picked_freqs = np.array([r["picked_freq_Hz"] for r in records_daq])
+        freq_errors = np.array([r["freq_error_Hz"] for r in records_daq])
+        is_suspicious_arr = np.array([r["is_suspicious"] for r in records_daq])
+    else:
+        freqs_daq = np.array([])
+        amps_raw = amps_corr = np.array([])
+        picked_freqs = freq_errors = is_suspicious_arr = np.array([])
+    return (
+        freqs_daq,
+        amps_raw,
+        amps_corr,
+        picked_freqs,
+        freq_errors,
+        is_suspicious_arr,
+    )
+
+def _extract_demod_r_records(
+    signal_pts: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """提取硬件 demod_r 每个频点的响应记录。"""
     records_demod_r = []
-    baseline_amp = np.nan
+    for p in signal_pts:
+        d = p["data"]
+        if "demod_r_r_vector_mean_V" not in d:
+            continue
+        records_demod_r.append({
+            "freq_Hz": p["freq_Hz"],
+            "R_vector_V": float(d["demod_r_r_vector_mean_V"]),
+            "R_scalar_mean_V": float(d["demod_r_r_mean_scalar_V"]),
+            "R_scalar_std_V": float(d["demod_r_r_std_scalar_V"]),
+            "X_mean_V": float(d["demod_r_x_mean_V"]),
+            "Y_mean_V": float(d["demod_r_y_mean_V"]),
+            "phase_vector_deg": float(d["demod_r_phase_vector_deg"]),
+            "phase_vector_rad": float(d["demod_r_phase_vector_rad"]),
+        })
+    return records_demod_r
 
-    if acquisition_mode in ("daq_fft_y", "both"):
-        # 先估计基线背景（与取值方法无关）
-        for p in baseline_pts:
-            d = p["data"]
-            if "y_V" not in d:
-                continue
-            y = d["y_V"]
-            fs = float(d.get("actual_rate_Sa_s", 0.0))
-            if fs <= 0:
-                continue
-            baseline_amp = extract_baseline_amplitude(y, fs)
-            break
+def _demod_r_arrays(
+    records_demod_r: list[dict[str, Any]],
+) -> tuple[
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+]:
+    """把硬件 demod_r 记录展开为频点数组；无记录时返回 8 个空数组。"""
+    if records_demod_r:
+        freqs_dR = np.array([r["freq_Hz"] for r in records_demod_r])
+        R_vec = np.array([r["R_vector_V"] for r in records_demod_r])
+        R_scalar = np.array([r["R_scalar_mean_V"] for r in records_demod_r])
+        R_scalar_std = np.array([r["R_scalar_std_V"] for r in records_demod_r])
+        X_mean = np.array([r["X_mean_V"] for r in records_demod_r])
+        Y_mean = np.array([r["Y_mean_V"] for r in records_demod_r])
+        phase_vec_deg = np.array([r["phase_vector_deg"] for r in records_demod_r])
+        phase_vec_rad = np.array([r["phase_vector_rad"] for r in records_demod_r])
+    else:
+        freqs_dR = np.array([])
+        R_vec = R_scalar = R_scalar_std = np.array([])
+        X_mean = Y_mean = np.array([])
+        phase_vec_deg = phase_vec_rad = np.array([])
+    return (
+        freqs_dR,
+        R_vec,
+        R_scalar,
+        R_scalar_std,
+        X_mean,
+        Y_mean,
+        phase_vec_deg,
+        phase_vec_rad,
+    )
 
-        # 提取每个频点
-        for p in signal_pts:
-            d = p["data"]
-            if "y_V" not in d:
-                continue
-            y = d["y_V"]
-            fs = float(d.get("actual_rate_Sa_s", 0.0))
-            if fs <= 0:
-                continue
-            res = extract_drive_response(
-                y, fs, p["freq_Hz"],
-                method=DAQ_RESPONSE_METHOD,
-                local_peak_rel_window=LOCAL_PEAK_REL_WINDOW, max_pick_freq_error_hz=params.max_pick_freq_error_hz,
-            )
-            amp = res["amplitude_V"]
-            amp_corrected = (max(amp - baseline_amp, 0.0)
-                             if np.isfinite(amp) else np.nan)
-            records_daq.append({
-                "freq_Hz": p["freq_Hz"],
-                "amp_raw_V": amp,
-                "amp_corrected_V": amp_corrected,
-                "picked_freq_Hz": res["picked_freq_Hz"],
-                "freq_error_Hz": res["freq_error_Hz"],
-                "is_suspicious": res["is_suspicious"],
-                "method": res["method"],
-                "bin_freq_Hz": res["bin_freq_Hz"],
-                "df_Hz": res["df_Hz"],
-            })
-
-        if records_daq:
-            freqs_daq = np.array([r["freq_Hz"] for r in records_daq])
-            amps_raw = np.array([r["amp_raw_V"] for r in records_daq])
-            amps_corr = np.array([r["amp_corrected_V"] for r in records_daq])
-            picked_freqs = np.array([r["picked_freq_Hz"] for r in records_daq])
-            freq_errors = np.array([r["freq_error_Hz"] for r in records_daq])
-            is_suspicious_arr = np.array([r["is_suspicious"] for r in records_daq])
-        else:
-            freqs_daq = np.array([])
-            amps_raw = amps_corr = np.array([])
-            picked_freqs = freq_errors = is_suspicious_arr = np.array([])
-
-    if acquisition_mode in ("demod_r", "both"):
-        for p in signal_pts:
-            d = p["data"]
-            if "demod_r_r_vector_mean_V" not in d:
-                continue
-            records_demod_r.append({
-                "freq_Hz": p["freq_Hz"],
-                "R_vector_V": float(d["demod_r_r_vector_mean_V"]),
-                "R_scalar_mean_V": float(d["demod_r_r_mean_scalar_V"]),
-                "R_scalar_std_V": float(d["demod_r_r_std_scalar_V"]),
-                "X_mean_V": float(d["demod_r_x_mean_V"]),
-                "Y_mean_V": float(d["demod_r_y_mean_V"]),
-                "phase_vector_deg": float(d["demod_r_phase_vector_deg"]),
-                "phase_vector_rad": float(d["demod_r_phase_vector_rad"]),
-            })
-        if records_demod_r:
-            freqs_dR = np.array([r["freq_Hz"] for r in records_demod_r])
-            R_vec = np.array([r["R_vector_V"] for r in records_demod_r])
-            R_scalar = np.array([r["R_scalar_mean_V"] for r in records_demod_r])
-            R_scalar_std = np.array([r["R_scalar_std_V"] for r in records_demod_r])
-            X_mean = np.array([r["X_mean_V"] for r in records_demod_r])
-            Y_mean = np.array([r["Y_mean_V"] for r in records_demod_r])
-            phase_vec_deg = np.array([r["phase_vector_deg"] for r in records_demod_r])
-            phase_vec_rad = np.array([r["phase_vector_rad"] for r in records_demod_r])
-        else:
-            freqs_dR = np.array([])
-            R_vec = R_scalar = R_scalar_std = np.array([])
-            X_mean = Y_mean = np.array([])
-            phase_vec_deg = phase_vec_rad = np.array([])
-
-    # ---- 离线锁相（对每一段 y_V，独立于采集模式）----
-    # 与 daq_fft_y 共用同一段时域数据；硬件 demod_r 来自 npz。
-    # 0 Hz baseline 不参与（整数周期为 0 → is_valid=False）。
+def _extract_offline_lockin_records(
+    signal_pts: list[dict[str, Any]],
+    params: ZFieldBandwidthParams,
+) -> list[dict[str, Any]]:
+    """对每段时域数据做离线锁相，返回频点记录。"""
+    OFFLINE_LOCKIN_USE_INTEGER_CYCLES = params.offline_lockin_use_integer_cycles
     records_offline_lockin = []
     for p in signal_pts:
         d = p["data"]
@@ -121,7 +162,22 @@ def extract_responses(point_data, params) -> dict[str, Any]:
             "freq_Hz": p["freq_Hz"],
             **res,
         })
+    return records_offline_lockin
 
+def _offline_lockin_arrays(
+    records_offline_lockin: list[dict[str, Any]],
+) -> tuple[
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+    np.ndarray,
+]:
+    """把离线锁相记录展开为频点数组；无记录时返回 9 个空数组。"""
     if records_offline_lockin:
         freqs_li = np.array([r["freq_Hz"] for r in records_offline_lockin])
         li_x = np.array([r["offline_lockin_x_V"] for r in records_offline_lockin])
@@ -144,7 +200,68 @@ def extract_responses(point_data, params) -> dict[str, Any]:
         li_phase_deg = li_phase_rad = np.array([])
         li_n_cycles = li_n_samples = np.array([], dtype=int)
         li_valid = np.array([], dtype=bool)
+    return (
+        freqs_li,
+        li_x,
+        li_y,
+        li_r,
+        li_phase_deg,
+        li_phase_rad,
+        li_n_cycles,
+        li_n_samples,
+        li_valid,
+    )
 
+def extract_responses(point_data, params) -> dict[str, Any]:
+    acquisition_mode = params.acquisition_mode
+    freqs_daq = amps_raw = amps_corr = picked_freqs = freq_errors = is_suspicious_arr = freqs_dR = R_vec = R_scalar = R_scalar_std = X_mean = Y_mean = phase_vec_deg = phase_vec_rad = freqs_li = li_x = li_y = li_r = li_phase_deg = li_phase_rad = li_n_cycles = li_n_samples = li_valid = np.array([])
+    baseline_pts = [p for p in point_data if p["is_baseline"]]
+    signal_pts = [p for p in point_data if not p["is_baseline"]]
+    records_daq = []  # 每个元素是一个 dict
+    records_demod_r = []
+    baseline_amp = np.nan
+
+    if acquisition_mode in ("daq_fft_y", "both"):
+        records_daq, baseline_amp = _extract_daq_records(
+            baseline_pts, signal_pts, params
+        )
+        (
+            freqs_daq,
+            amps_raw,
+            amps_corr,
+            picked_freqs,
+            freq_errors,
+            is_suspicious_arr,
+        ) = _daq_record_arrays(records_daq)
+
+    if acquisition_mode in ("demod_r", "both"):
+        records_demod_r = _extract_demod_r_records(signal_pts)
+        (
+            freqs_dR,
+            R_vec,
+            R_scalar,
+            R_scalar_std,
+            X_mean,
+            Y_mean,
+            phase_vec_deg,
+            phase_vec_rad,
+        ) = _demod_r_arrays(records_demod_r)
+
+    # ---- 离线锁相（对每一段 y_V，独立于采集模式）----
+    # 与 daq_fft_y 共用同一段时域数据；硬件 demod_r 来自 npz。
+    # 0 Hz baseline 不参与（整数周期为 0 → is_valid=False）。
+    records_offline_lockin = _extract_offline_lockin_records(signal_pts, params)
+    (
+        freqs_li,
+        li_x,
+        li_y,
+        li_r,
+        li_phase_deg,
+        li_phase_rad,
+        li_n_cycles,
+        li_n_samples,
+        li_valid,
+    ) = _offline_lockin_arrays(records_offline_lockin)
 
     return dict(records_daq=records_daq, records_demod_r=records_demod_r, records_offline_lockin=records_offline_lockin, baseline_amp=baseline_amp, freqs_daq=freqs_daq, amps_raw=amps_raw, amps_corr=amps_corr, picked_freqs=picked_freqs, freq_errors=freq_errors, is_suspicious_arr=is_suspicious_arr, freqs_dR=freqs_dR, R_vec=R_vec, R_scalar=R_scalar, R_scalar_std=R_scalar_std, X_mean=X_mean, Y_mean=Y_mean, phase_vec_deg=phase_vec_deg, phase_vec_rad=phase_vec_rad, freqs_li=freqs_li, li_x=li_x, li_y=li_y, li_r=li_r, li_phase_deg=li_phase_deg, li_phase_rad=li_phase_rad, li_n_cycles=li_n_cycles, li_n_samples=li_n_samples, li_valid=li_valid)
 
