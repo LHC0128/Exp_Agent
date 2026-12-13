@@ -411,7 +411,9 @@ def test_final_disconnect_failure_and_unapplied_pump_draft(rig):
     assert config["parameters"]["FIXED_PARAMS.Pump_laser_power"] == 0
 
 
-@pytest.mark.parametrize("key,value", [("hf2_demod_rate", float("nan")), ("probe_power_stop", 3),
+@pytest.mark.parametrize("key,value", [("hf2_demod_rate", float("nan")),
+    # Probe_laser_power 安全上限在 9e20c3be 放宽到 20 V（信号源满量程），3 V 已属合法值。
+    ("probe_power_stop", 21.0),
     ("shot_noise_field_ma", 100), ("system_settle_s", -1), ("hf2_demod_idx", 6), ("temp_switch", 0)])
 def test_invalid_parameters_before_connection(rig, key, value):
     with pytest.raises(ValueError):
