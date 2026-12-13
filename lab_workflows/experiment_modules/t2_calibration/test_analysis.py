@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
-from . import analysis
+from . import analysis, analysis_steps
 
 
 REGRESSION_CASES = {
@@ -122,3 +122,68 @@ def test_lazy_definition_preserves_public_exports():
     assert package.T2CalibrationParams is T2CalibrationParams
     with pytest.raises(AttributeError):
         getattr(package, "unknown_export")
+
+
+def test_power_scan_direct_characterizes_result_products_and_artifacts(tmp_path):
+    """直接调用 _analyze_power_scan 锁定结果键、数值、产物顺序与交互数据。"""
+    directory, time = prepare_run(tmp_path)
+    powers = np.arange(1, 6, dtype=float) * 0.05
+    expected_ms = 1 / (0.5 + 2 * powers)
+    waveforms = np.array([0.2 * np.exp(-time / (t2_ms / 1000)) * np.cos(2 * np.pi * 90000 * time)
+                          for t2_ms in expected_ms])
+    waveforms[-1] = 0.2 * np.cos(2 * np.pi * 90000 * time)
+    np.savez(directory / "raw/power_scan_waveforms.npz", t_axis=time, avg_stack=waveforms, probe_power=powers)
+    np.savez(directory / "raw/fid_p00.npz", rf_gate_freq=90000.0)
+    results = directory / "results"
+    results.mkdir()
+    analysis_steps.set_plot_style("paper")
+    result = analysis_steps._analyze_power_scan(directory / "raw", results)
+    assert list(result) == ["T2_0_ms", "alpha", "probe_power", "T2_ms", "T2_err_ms", "fit_success",
+        "fit_reason", "envelope_tail_ratio", "r_squared", "inv_T2", "f_L_set_Hz", "artifacts"]
+    assert result["probe_power"] == powers.tolist() and result["f_L_set_Hz"] == 90000.0
+    np.testing.assert_allclose(result["T2_ms"][:-1], expected_ms[:-1], rtol=1e-3)
+    assert not result["fit_success"][-1] and np.isnan(result["T2_ms"][-1])
+    assert result["fit_reason"][-1] == "no_measurable_decay"
+    assert result["T2_0_ms"] == pytest.approx(2.0, rel=1e-3)
+    assert result["alpha"] == pytest.approx(2.0, rel=1e-3)
+    np.testing.assert_allclose(result["inv_T2"], 1 / expected_ms[:-1], rtol=1e-3)
+    assert [Path(path).name for path in result["artifacts"]] == ["T2_vs_probe_power.png",
+        "inv_T2_vs_probe_power.png", "T2_all_fid_curves.png", "T2_all_fid_curves_0_10ms.png",
+        "analysis.yaml"]
+    for artifact in result["artifacts"]:
+        assert Path(artifact).stat().st_size > 0
+    for name in ("T2_vs_probe_power", "inv_T2_vs_probe_power"):
+        chart = json.loads((results / f"{name}.chart.json").read_text(encoding="utf-8"))
+        assert chart["schema_version"] == 1 and chart["chart_id"] == name
+        assert chart["static_name"] == name + ".png" and chart["option"]["series"]
+    for name in ("T2_all_fid_curves", "T2_all_fid_curves_0_10ms"):
+        assert not (results / f"{name}.chart.json").exists()
+    stored = yaml.safe_load((results / "analysis.yaml").read_text(encoding="utf-8"))
+    assert list(stored) == [key for key in result if key != "artifacts"]
+    assert stored["fit_reason"] == result["fit_reason"]
+    assert stored["T2_0_ms"] == pytest.approx(result["T2_0_ms"])
+
+
+def test_power_scan_direct_invalid_fits_clean_stale_and_default_gate(tmp_path):
+    """全部拟合失败时只留静态图、清理过期产物，缺 fid_p00 时回退 90 kHz。"""
+    directory, time = prepare_run(tmp_path)
+    powers = np.array([0.01, 0.02, 0.03])
+    waveforms = np.array([0.2 * np.cos(2 * np.pi * 90000 * time) for _ in powers])
+    np.savez(directory / "raw/power_scan_waveforms.npz", t_axis=time, avg_stack=waveforms, probe_power=powers)
+    results = directory / "results"
+    results.mkdir()
+    stale_chart = results / "T2_vs_probe_power.chart.json"
+    stale_chart.write_text("{}", encoding="utf-8")
+    (results / "inv_T2_vs_probe_power.png").write_bytes(b"stale")
+    (results / "inv_T2_vs_probe_power.chart.json").write_text("{}", encoding="utf-8")
+    analysis_steps.set_plot_style("paper")
+    result = analysis_steps._analyze_power_scan(directory / "raw", results)
+    assert result["f_L_set_Hz"] == 90000.0
+    assert not any(result["fit_success"]) and set(result["fit_reason"]) == {"no_measurable_decay"}
+    assert np.isnan(result["T2_0_ms"]) and np.isnan(result["alpha"]) and result["inv_T2"] == []
+    assert [Path(path).name for path in result["artifacts"]] == ["T2_vs_probe_power.png",
+        "T2_all_fid_curves.png", "T2_all_fid_curves_0_10ms.png", "analysis.yaml"]
+    assert not stale_chart.exists()
+    assert not (results / "inv_T2_vs_probe_power.png").exists()
+    assert not (results / "inv_T2_vs_probe_power.chart.json").exists()
+    assert not (results / "T2_vs_probe_power.chart.json").exists()

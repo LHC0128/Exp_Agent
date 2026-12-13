@@ -349,7 +349,8 @@ def _analyze_single(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
     return {**result, "artifacts": [str(figure_path), str(results_dir / "T2_results.yaml")]}
 
 
-def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
+def _load_power_scan(raw_dir: Path) -> dict[str, Any]:
+    """读取功率扫描波形/探针功率与 FID 门控频率；缺 fid_p00 时回退 90 kHz。"""
     source = raw_dir / "power_scan_waveforms.npz"
     with np.load(source) as loaded:
         time_axis = np.asarray(loaded["t_axis"], dtype=float)
@@ -361,7 +362,21 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
             gate_frequency = float(metadata["rf_gate_freq"])
     else:
         gate_frequency = 90000.0
+    return {
+        "time_axis": time_axis,
+        "average_stack": average_stack,
+        "powers": powers,
+        "gate_frequency": gate_frequency,
+    }
 
+
+def _fit_power_scan_points(
+    time_axis: np.ndarray,
+    average_stack: np.ndarray,
+    powers: np.ndarray,
+    gate_frequency: float,
+) -> dict[str, Any]:
+    """逐个功率点拟合 T2，返回数值数组、最优参数、成功率与诊断原因。"""
     t2_values = np.full(len(powers), np.nan)
     t2_uncertainties = np.full(len(powers), np.nan)
     optimums: list[np.ndarray] = []
@@ -378,8 +393,25 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
         fit_reasons.append(fit_result.reason)
         envelope_tail_ratios[index] = fit_result.envelope_tail_ratio
         r_squared_values[index] = fit_result.r_squared
+    return {
+        "t2_values": t2_values,
+        "t2_uncertainties": t2_uncertainties,
+        "optimums": optimums,
+        "successes": successes,
+        "fit_reasons": fit_reasons,
+        "envelope_tail_ratios": envelope_tail_ratios,
+        "r_squared_values": r_squared_values,
+    }
 
-    artifacts: list[str] = []
+
+def _plot_t2_vs_power(
+    results_dir: Path,
+    powers: np.ndarray,
+    t2_values: np.ndarray,
+    t2_uncertainties: np.ndarray,
+    successes: np.ndarray,
+) -> str:
+    """画 T2 随探针功率变化图；无有效拟合时只留静态占位图并清理过期交互数据。"""
     fig, axis = new_figure()
     valid_plot = successes & np.isfinite(t2_values) & np.isfinite(t2_uncertainties)
     if np.any(valid_plot):
@@ -407,8 +439,17 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
     if not interactive:
         path.with_suffix(".chart.json").unlink(missing_ok=True)
     save_figure_chart(fig, path, title="T2 vs probe power", interactive=interactive)
-    artifacts.append(str(path))
+    return str(path)
 
+
+def _plot_inverse_t2(
+    results_dir: Path,
+    powers: np.ndarray,
+    t2_values: np.ndarray,
+    t2_uncertainties: np.ndarray,
+    successes: np.ndarray,
+) -> tuple[str | None, float, float, np.ndarray]:
+    """按 1/T2 与探针功率做加权线性拟合；有效点不足 2 个时清理旧图并返回 NaN。"""
     valid = successes & np.isfinite(t2_values) & (t2_values > 0)
     valid_powers = powers[valid]
     inverse_t2 = 1.0 / t2_values[valid]
@@ -452,17 +493,31 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
         )
         style_legend(axis)
         save_figure_chart(fig, inverse_path, title="Inverse T2 vs probe power")
-        artifacts.append(str(inverse_path))
-    else:
-        inverse_path.unlink(missing_ok=True)
-        inverse_path.with_suffix(".chart.json").unlink(missing_ok=True)
+        return str(inverse_path), t2_zero_ms, alpha, inverse_t2
+    inverse_path.unlink(missing_ok=True)
+    inverse_path.with_suffix(".chart.json").unlink(missing_ok=True)
+    return None, t2_zero_ms, alpha, inverse_t2
 
+
+def _plot_power_scan_overview(
+    results_dir: Path,
+    *,
+    time_axis: np.ndarray,
+    average_stack: np.ndarray,
+    powers: np.ndarray,
+    t2_values: np.ndarray,
+    optimums: list[np.ndarray],
+    successes: np.ndarray,
+    fit_reasons: list[str],
+) -> list[str]:
+    """按 0-2 ms 与 0-10 ms 两个窗口逐功率点绘制 FID 网格，返回两张静态图路径。"""
     columns = min(5, len(powers))
     rows = int(np.ceil(len(powers) / columns))
     overview_plots = (
         (_PLOT_SHORT_WINDOW_S, results_dir / "T2_all_fid_curves.png"),
         (_PLOT_LONG_WINDOW_S, results_dir / "T2_all_fid_curves_0_10ms.png"),
     )
+    artifacts: list[str] = []
     for plot_window_s, path in overview_plots:
         fig, axes = new_figure(
             figsize=(PAPER_WIDE[0], 1.9 * rows),
@@ -514,6 +569,44 @@ def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
         # 每个 Probe 功率点一个面板，超出交互模板两个面板上限，只保存静态图。
         save_figure_chart(fig, path, title=title, interactive=False)
         artifacts.append(str(path))
+    return artifacts
+
+
+def _analyze_power_scan(raw_dir: Path, results_dir: Path) -> dict[str, Any]:
+    loaded = _load_power_scan(raw_dir)
+    time_axis = loaded["time_axis"]
+    average_stack = loaded["average_stack"]
+    powers = loaded["powers"]
+    gate_frequency = loaded["gate_frequency"]
+    fits = _fit_power_scan_points(time_axis, average_stack, powers, gate_frequency)
+    t2_values = fits["t2_values"]
+    t2_uncertainties = fits["t2_uncertainties"]
+    successes = fits["successes"]
+    fit_reasons = fits["fit_reasons"]
+    envelope_tail_ratios = fits["envelope_tail_ratios"]
+    r_squared_values = fits["r_squared_values"]
+    optimums = fits["optimums"]
+
+    artifacts: list[str] = [
+        _plot_t2_vs_power(results_dir, powers, t2_values, t2_uncertainties, successes)
+    ]
+    inverse_artifact, t2_zero_ms, alpha, inverse_t2 = _plot_inverse_t2(
+        results_dir, powers, t2_values, t2_uncertainties, successes
+    )
+    if inverse_artifact is not None:
+        artifacts.append(inverse_artifact)
+    artifacts.extend(
+        _plot_power_scan_overview(
+            results_dir,
+            time_axis=time_axis,
+            average_stack=average_stack,
+            powers=powers,
+            t2_values=t2_values,
+            optimums=optimums,
+            successes=successes,
+            fit_reasons=fit_reasons,
+        )
+    )
 
     result = {
         "T2_0_ms": float(t2_zero_ms),
