@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from ...steps.coil_drive_chain import SafetyAbort
 
@@ -78,7 +79,7 @@ def adjust_amplitude(device, channel: int, *, frequency_hz: float, vpp: float) -
 def verify(device, channel: int, *, frequency_hz: float, vpp: float, output: bool) -> dict:
     """回读形状、频率、幅度、偏置、输出与 Burst/调制，任一项不符就抛出。"""
     frequency = _require_frequency(frequency_hz)
-    readings = dict(
+    readings: dict[str, Any] = dict(
         output=bool(device.get_output(channel=channel)),
         shape=str(device.get_shape(channel=channel)).strip().upper(),
         frequency_hz=float(device.get_frequency(channel=channel)),

@@ -62,7 +62,7 @@ class Workflow(StagedWorkflow):
         if item == RUN_ID:
             self.states[item]["artifacts"] = list(self.state.get("data_files") or ())
 
-    def _shutdown(self, failure):
+    def _shutdown(self, failure: BaseException | None) -> list[str]:
         """调用本实验安全收尾并断开；收尾错误记录为列表，不覆盖原始采集错误。
 
         同一会话只收尾一次：运行节点内已收尾并断开设备后，结束会话会再调用本函数，
@@ -89,7 +89,7 @@ class Workflow(StagedWorkflow):
         self.active, self.main_field_state = False, None
         return list(self.state["safety_shutdown"]["errors"])
 
-    def shutdown(self, failure):
+    def shutdown(self, failure: BaseException | None) -> list[str]:
         return self._shutdown(failure)
 
 

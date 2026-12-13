@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -86,26 +87,29 @@ def frame_quality(label: str, x_v: np.ndarray, y_v: np.ndarray, rate_sa_s: float
         # 宽带帧的全频段涨落主要由 5 kHz 泄漏贡献；判据只看分析频段内的分量，
         # 全频段标准差仍记录，便于事后核查。
         in_band = np.fft.ifft(np.where(np.abs(freqs) <= TONE_MAX_HZ_DYNAMIC, spectrum, 0.0))
-        std_x_band, std_y_band = float(np.std(in_band.real)), float(np.std(in_band.imag))
+        std_x_band = float(np.std(np.real(in_band)))
+        std_y_band = float(np.std(np.imag(in_band)))
     else:
         std_x_band, std_y_band = std_x, std_y
+    dc_v = float(abs(dc))
+    tone_hz = float(freqs[peak])
     quality = dict(label=label, samples=int(z.size), rate_sa_s=float(rate_sa_s), dynamic=bool(dynamic),
-                   dc_v=float(abs(dc)), tone_v=tone_v, tone_hz=float(freqs[peak]),
+                   dc_v=dc_v, tone_v=tone_v, tone_hz=tone_hz,
                    std_x_v=std_x, std_y_v=std_y,
                    std_x_band_v=std_x_band, std_y_band_v=std_y_band, excluded_hz=excluded)
-    if quality["dc_v"] * 1e3 < MIN_DC_MV:
-        raise ValueError(f"{label} 直流幅度 {quality['dc_v'] * 1e3:.3f} mV 低于 {MIN_DC_MV:g} mV，"
+    if dc_v * 1e3 < MIN_DC_MV:
+        raise ValueError(f"{label} 直流幅度 {dc_v * 1e3:.3f} mV 低于 {MIN_DC_MV:g} mV，"
                          "不能当解调输出")
-    if tone_v > MAX_TONE_OVER_DC * quality["dc_v"]:
+    if tone_v > MAX_TONE_OVER_DC * dc_v:
         raise ValueError(
-            f"{label} 帧内 {quality['tone_hz']:.1f} Hz 单音 {tone_v * 1e3:.1f} mV 超过直流 "
-            f"{quality['dc_v'] * 1e3:.1f} mV 的 {MAX_TONE_OVER_DC:.0%}；该帧不是滤波后的解调直流")
+            f"{label} 帧内 {tone_hz:.1f} Hz 单音 {tone_v * 1e3:.1f} mV 超过直流 "
+            f"{dc_v * 1e3:.1f} mV 的 {MAX_TONE_OVER_DC:.0%}；该帧不是滤波后的解调直流")
     # std 判据按分析频段内的分量判定：宽带档全频段涨落主要由 5 kHz 泄漏贡献（实测约
     # 250 mV 对直流 14 mV），只有频段内分量才反映这一帧能否当解调直流用。
-    if quality["std_x_band_v"] > MAX_STD_OVER_DC * quality["dc_v"]:
+    if std_x_band > MAX_STD_OVER_DC * dc_v:
         raise ValueError(
-            f"{label} 帧内分析频段标准差 {quality['std_x_band_v'] * 1e3:.1f} mV 超过直流 "
-            f"{quality['dc_v'] * 1e3:.1f} mV 的 {MAX_STD_OVER_DC:g} 倍；该帧被宽带分量主导，"
+            f"{label} 帧内分析频段标准差 {std_x_band * 1e3:.1f} mV 超过直流 "
+            f"{dc_v * 1e3:.1f} mV 的 {MAX_STD_OVER_DC:g} 倍；该帧被宽带分量主导，"
             "不能用于噪声谱")
     return quality
 
@@ -228,8 +232,8 @@ def fine_scan_slope(commands_deg, phasors, fit: dict, *, basis: str = "measured"
     if basis == "measured":
         unwrapped = np.unwrap(np.radians(angles))
         design = unwrapped - unwrapped.mean()
-        slope, intercept = np.polyfit(design, values.imag, 1)
-        residual = values.imag - (intercept + slope * design)
+        slope, intercept = np.polyfit(design, np.imag(values), 1)
+        residual = np.imag(values) - (intercept + slope * design)
         return dict(slope_v_per_rad=float(slope), intercept_v=float(intercept),
                     residual_v=float(np.std(residual)),
                     best_index=best,
@@ -242,10 +246,10 @@ def fine_scan_slope(commands_deg, phasors, fit: dict, *, basis: str = "measured"
         raise ValueError(f"未知的细扫斜率口径：{basis!r}")
     command_rad = np.unwrap(np.radians(np.asarray(commands_deg, dtype=float)))
     design = command_rad - command_rad.mean()
-    slope, intercept = np.polyfit(design, values.imag, 1)
-    slope_x, _ = np.polyfit(design, values.real, 1)
+    slope, intercept = np.polyfit(design, np.imag(values), 1)
+    slope_x, _ = np.polyfit(design, np.real(values), 1)
     local_radius = float(np.hypot(float(slope_x), float(slope)))
-    residual = values.imag - (intercept + slope * design)
+    residual = np.imag(values) - (intercept + slope * design)
     return dict(slope_v_per_rad=float(slope), abs_slope_v_per_rad=float(abs(slope)),
                 intercept_v=float(intercept), residual_v=float(np.std(residual)),
                 best_index=best,
@@ -257,19 +261,24 @@ def fine_scan_slope(commands_deg, phasors, fit: dict, *, basis: str = "measured"
                 phasor_angle_deg=angles.tolist())
 
 
-def _lockin_state(metadata) -> dict:
+def _lockin_state(metadata) -> dict[str, Any]:
     """从帧元数据读回锁相状态：相位、阶数、时间常数、传输率与振荡器频率。"""
     state = metadata.get("lockin")
     if not isinstance(state, dict):
         raise ValueError("缺少锁相回读状态")
-    attestation = {key: _number(state.get(key)) for key in LOCKIN_KEYS}
-    if (any(value is None for value in attestation.values())
-            or any(attestation[key] <= 0 for key in LOCKIN_KEYS[1:])
-            or not 1 <= attestation["order"] <= 8 or not attestation["order"].is_integer()):
+    numbers = {key: _number(state.get(key)) for key in LOCKIN_KEYS}
+    attestation: dict[str, float] = {}
+    for key, value in numbers.items():
+        if value is None:
+            raise ValueError("锁相回读状态不完整或数值无效")
+        attestation[key] = value
+    order = attestation["order"]
+    if (any(attestation[key] <= 0 for key in LOCKIN_KEYS[1:])
+            or not 1 <= order <= 8 or not order.is_integer()):
         raise ValueError("锁相回读状态不完整或数值无效")
     if not math.isclose(metadata["rate_sa_s"], attestation["stream_rate_sa_s"], rel_tol=DAQ_STREAM_RTOL):
         raise ValueError("XY 帧实际率与锁相传输率回读不一致")
-    attestation["order"] = int(attestation["order"])
+    attestation["order"] = int(order)
     return attestation
 
 

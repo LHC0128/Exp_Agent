@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
@@ -103,7 +104,7 @@ def fingerprint(run_dir):
     return {p.relative_to(root).as_posix(): signature(p) for p in paths}
 
 
-def _number(value):
+def _number(value) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     try:
@@ -141,7 +142,7 @@ def recompute_diagram(run_dir: Path, record: dict) -> dict:
     """从该频率的相图帧重算圆心、半径、切线指标与工作点相位。"""
     frames = load_frames(run_dir, record["labels"])
     phasors = frame_phasors(frames)
-    fit = circle_fit(phasors.real, phasors.imag)
+    fit = circle_fit(np.real(phasors), np.imag(phasors))
     metrics = diagram_metrics(phasors, fit)
     grid = [float(value) for value in record.get("grid_deg") or ()]
     if len(grid) != phasors.size:
@@ -177,7 +178,11 @@ def recompute_point(run_dir: Path, row: dict, diagram: dict) -> dict:
     runtime_abs = abs(runtime) if runtime is not None else None
     delta = (None if runtime_abs is None
              else float(slope["abs_slope_v_per_rad"] - runtime_abs))
-    return dict(amplitude_index=row.get("amplitude_index"), vpp=float(row.get("vpp")),
+    if delta is None or runtime_abs is None or runtime_abs == 0:
+        runtime_consistent = None
+    else:
+        runtime_consistent = abs(delta) / runtime_abs <= RUNTIME_SLOPE_RTOL
+    return dict(amplitude_index=row.get("amplitude_index"), vpp=vpp,
                 available=True, reason="", labels=len(labels),
                 slope_v_per_rad=slope["slope_v_per_rad"],
                 abs_slope_v_per_rad=slope["abs_slope_v_per_rad"],
@@ -187,14 +192,18 @@ def recompute_point(run_dir: Path, row: dict, diagram: dict) -> dict:
                 analytic_v_per_rad=slope["analytic_v_per_rad"],
                 runtime_abs_slope_v_per_rad=runtime_abs,
                 slope_delta_v_per_rad=delta,
-                runtime_consistent=(None if runtime_abs is None or runtime_abs == 0
-                                    else abs(delta) / runtime_abs <= RUNTIME_SLOPE_RTOL))
+                runtime_consistent=runtime_consistent)
 
 
 def _working_point_angle_spread(points) -> float | None:
     """同一频率各幅度点工作点实测相位角的圆统计散布（度）；点数不足时不给值。"""
-    angles = [_number(point.get("best_phasor_angle_deg")) for point in points
-              if point.get("available") and _number(point.get("best_phasor_angle_deg")) is not None]
+    angles = []
+    for point in points:
+        if not point.get("available"):
+            continue
+        angle = _number(point.get("best_phasor_angle_deg"))
+        if angle is not None:
+            angles.append(angle)
     if len(angles) < 2:
         return None
     radians = np.radians(np.asarray(angles, dtype=float))
@@ -252,8 +261,8 @@ def fit_optimum_line(optima, params) -> dict:
     """用最优点拟合 V_opt = k·f[kHz] + b，报标准误、R² 与估计值对照。"""
     usable = [item for item in optima
               if item.get("available") and _number(item.get("optimum_vpp")) is not None]
-    comparison = dict(est_slope_vpp_per_khz=float(params.est_slope_vpp_per_khz),
-                      est_intercept_vpp=float(params.est_intercept_vpp))
+    comparison: dict[str, Any] = dict(est_slope_vpp_per_khz=float(params.est_slope_vpp_per_khz),
+                                      est_intercept_vpp=float(params.est_intercept_vpp))
     if len(usable) < 2:
         return dict(available=False, reason="有效最优点少于 2 个，无法拟合斜率与截距",
                     points=len(usable), frequencies_hz=[item["frequency_hz"] for item in usable],

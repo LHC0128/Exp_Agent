@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import time
+from typing import Any
 
 import numpy as np
 from lockin_amplifier import daq  # noqa: F401  历史测试与脚本按 acquisition.daq 替换 DAQ 读取
@@ -259,12 +260,13 @@ def acquire_noise(ctx) -> dict:
     preparation.carrier_stop_pm(ctx)
     lockin = lockin_readback(ctx, dynamic=True)
     segments = int(p.noise_segments)
-    state = dict(accepted=False, electrical_accepted=True, quality_passed=False, quality_warnings=[],
-                 reason="未完成噪声采集", labels=[], xy_label=None, segments=segments, duration_s=p.noise_duration_s,
-                 segments_requested=segments, segments_completed=0,
-                 demod_dynamic=True, time_constant_s=lockin["time_constant_s"],
-                 stream_rate_sa_s=lockin["stream_rate_sa_s"],
-                 carrier_command_deg=float(working["command_deg"]))
+    state: dict[str, Any] = dict(accepted=False, electrical_accepted=True, quality_passed=False,
+                                 quality_warnings=[], reason="未完成噪声采集", labels=[], xy_label=None,
+                                 segments=segments, duration_s=p.noise_duration_s,
+                                 segments_requested=segments, segments_completed=0,
+                                 demod_dynamic=True, time_constant_s=lockin["time_constant_s"],
+                                 stream_rate_sa_s=lockin["stream_rate_sa_s"],
+                                 carrier_command_deg=float(working["command_deg"]))
     ctx.state["noise"] = state
     ctx.save()
     start = time.monotonic()

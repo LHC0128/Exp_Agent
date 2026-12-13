@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import asdict
+from typing import Any
 
 from gs200 import GS200Instrument
 from hardware_gate import HardwareAccessDenied
@@ -345,7 +346,7 @@ def configure_trigger(ctx, *, frequency_hz: float | None = None, announce: bool 
     device, channel = route(ctx, "trigger")
     device.wait_for_operation_complete()
     device.raise_for_errors()
-    readings = dict(output=dg_output(device, channel), frequency_hz=device.get_frequency(channel=channel),
+    readings: dict[str, Any] = dict(output=dg_output(device, channel), frequency_hz=device.get_frequency(channel=channel),
                     vpp=device.get_amplitude(channel=channel), offset_v=device.get_offset(channel=channel),
                     duty_cycle=device.get_square_dcycle(channel=channel), shape=device.get_shape(channel=channel),
                     burst=device.get_burst_state(channel=channel), modulation=device.get_mod_state(channel=channel),

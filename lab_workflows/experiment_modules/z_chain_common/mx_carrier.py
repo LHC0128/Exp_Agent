@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled
@@ -188,7 +189,7 @@ class MfModCarrier:
         device.set_int(self._mod_path("output"), 1)
         device.set_int(self._mod_path("enable"), 1)
         device.set_int(self._sigout_path("on"), 1)
-        session = dict(command_deg=0.0, safety_key=safety_key, frequency_hz=frequency,
+        session: dict[str, Any] = dict(command_deg=0.0, safety_key=safety_key, frequency_hz=frequency,
                        carrier_osc_idx=self.carrier_osc_idx, readout_osc_idx=self.readout_osc_idx,
                        pm_enabled=False)
         if self.pm_supported:
@@ -285,7 +286,8 @@ def shutdown(ctx) -> None:
     lockin = ctx.devices["hf2"]
     dev = lockin.device_id
     safety_key = mfli_sigout_safety_key(ctx.mapping)
-    record = ctx.state.setdefault("shutdown_readbacks", {})[safety_key] = {"channel": 0}
+    record: dict[str, Any] = {"channel": 0}
+    ctx.state.setdefault("shutdown_readbacks", {})[safety_key] = record
     errors = []
     try:
         lockin.set_int(_sigout(dev, "on"), 0)

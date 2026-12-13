@@ -157,7 +157,11 @@ def _validate_frame(label, kind, metadata, arrays):
     if not isinstance(metadata, dict) or metadata.get("kind") != kind or metadata.get("label") != label:
         raise ValueError(f"{label} 原始帧身份不符")
     rate = metadata.get("rate_sa_s")
-    if type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0:
+    # 布尔是 int 子类但不接受；显式 isinstance 再转 float，后续推导按真实数值类型走。
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        raise ValueError(f"{label} 缺少真实采样率")
+    rate = float(rate)
+    if not math.isfinite(rate) or rate <= 0:
         raise ValueError(f"{label} 缺少真实采样率")
     if kind == "xy" and (metadata.get("time_source") != "module_timestamp"
                          or not isinstance(metadata.get("lockin"), dict)):

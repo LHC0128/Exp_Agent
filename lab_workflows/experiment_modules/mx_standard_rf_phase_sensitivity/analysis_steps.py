@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import yaml
@@ -170,8 +171,8 @@ def transfer_rows(run_dir: Path, attempts) -> list[dict]:
         frequency = _number(item.get("frequency_hz"))
         pm_rad = _number(item.get("phase_pk_rad"))
         label = _text(item.get("xy_label"))
-        row = dict(attempt=index, frequency_hz=frequency, repeat=False, phase_pk_rad=pm_rad,
-                   xy_label=label, accepted=False, quality_passed=False, warnings="", reason="")
+        row: dict[str, Any] = dict(attempt=index, frequency_hz=frequency, repeat=False, phase_pk_rad=pm_rad,
+                                   xy_label=label, accepted=False, quality_passed=False, warnings="", reason="")
         hard, warnings = [], []
         if frequency is None:
             hard.append("频点缺失或不是有限数值")
@@ -236,7 +237,7 @@ def _coarse_diagram(run_dir, coarse_labels, diagram_state):
     """A03 相图：圆拟合、切线指标与工作点选择。"""
     coarse = load_frames(run_dir, coarse_labels)
     phasors = frame_phasors(coarse)
-    fit = circle_fit(phasors.real, phasors.imag)
+    fit = circle_fit(np.real(phasors), np.imag(phasors))
     radius = float(fit["radius_v"])
     metrics = diagram_metrics(phasors, fit)
     grid = [float(value) for value in diagram_state.get("grid_deg") or ()]
