@@ -226,7 +226,7 @@
    "F401": 2
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/analysis_steps.py": {
-   "F401": 36
+   "F401": 35
   },
   "lab_workflows/experiment_modules/mx_main_field_scope_noise_spectrum/preparation.py": {
    "F401": 7
@@ -282,8 +282,7 @@
    "F401": 6
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/analysis_core.py": {
-   "BLE001": 2,
-   "F841": 1
+   "BLE001": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_frequency_response/preparation.py": {
    "F401": 1
@@ -357,7 +356,7 @@
    "F401": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/test_analysis_stages.py": {
-   "F401": 3
+   "F401": 2
   },
   "lab_workflows/experiment_modules/mx_y_rf_sensitivity/test_shutdown_parameters.py": {
    "F401": 1
@@ -687,7 +686,7 @@
    "F401": 3
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/analysis_steps.py": {
-   "F401": 2
+   "F401": 1
   },
   "lab_workflows/experiment_modules/rf_sensitivity_direct_aw/control_runs.py": {
    "F401": 2
@@ -881,9 +880,6 @@
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/analysis.py": {
    "F401": 2
-  },
-  "lab_workflows/experiment_modules/z_field_bandwidth/analysis_calculation.py": {
-   "F841": 2
   },
   "lab_workflows/experiment_modules/z_field_bandwidth/stages.py": {
    "F401": 2
