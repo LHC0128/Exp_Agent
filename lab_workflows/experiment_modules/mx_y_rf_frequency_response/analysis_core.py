@@ -245,45 +245,37 @@ def _estimate_split_guess(
     return center0, gamma0, saturation0
 
 
-def fit_bloch_response(
-    frequency_hz: np.ndarray,
-    response_v: np.ndarray,
-    *,
-    r_squared_min: float | None = 0.85,
-    relative_gamma_uncertainty_max: float | None = 0.5,
-) -> BlochFitResult:
-    """两步拟合统一布洛赫线形。
-
-    弱驱动区 S 与 gamma 在 S≈0 附近简并，直接做 5 参数拟合会滑向
-    gamma 偏小的局部解。因此先固定 S=0 拟合 4 参数 sqrt-Lorentzian，
-    只有 5 参数拟合明确给出 S>1（Rabi 劈裂）时才采用强驱动解。
-    """
-    empty = BlochFitResult(
+def _rejected_fit(reason: str) -> BlochFitResult:
+    """构造拒绝拟合结果，保留统一的占位参数与不确定度。"""
+    return BlochFitResult(
         False,
         (0.0, 0.0, 0.0, 0.0, 0.0),
         (np.nan,) * 5,
         0.0,
         np.nan,
         np.nan,
-        ("拟合未执行",),
+        (reason,),
     )
+
+def _finite_fit_data(
+    frequency_hz: np.ndarray, response_v: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """去掉非有限点，返回可拟合的频率与响应数组。"""
     x = np.asarray(frequency_hz, dtype=float)
     y = np.asarray(response_v, dtype=float)
     valid = np.isfinite(x) & np.isfinite(y)
     x, y = x[valid], y[valid]
-    if x.size < 6:
-        return BlochFitResult(
-            False,
-            (0.0, 0.0, 0.0, 0.0, 0.0),
-            (np.nan,) * 5,
-            0.0,
-            np.nan,
-            np.nan,
-            ("有效点不足 6",),
-        )
+    return x, y
 
-    span = float(np.ptp(x))
-    step = float(np.median(np.diff(np.sort(x))))
+def _weak_drive_fit(
+    x: np.ndarray, y: np.ndarray, *, step: float, span: float
+) -> tuple[
+    tuple[np.ndarray, np.ndarray, float] | None,
+    tuple[float, float, float, float],
+    tuple[float, float, float, float],
+    tuple[float, float, float, float],
+]:
+    """先固定 S=0 拟合 4 参数 sqrt-Lorentzian，返回结果与 5 参数拟合边界。"""
     lorentz = fit_lorentzian_response(x, y, r_squared_min=None, relative_gamma_uncertainty_max=None)
     amplitude0 = abs(float(lorentz.amplitude))
     gamma0 = float(np.clip(lorentz.gamma, step * 0.05, span))
@@ -308,11 +300,21 @@ def fit_bloch_response(
         lower4,
         upper4,
     )
-    guess5 = four[0] if four is not None else (amplitude0, gamma0, center0, offset0)
-    lower5 = (*lower4, 0.0)
-    upper5 = (*upper4, np.inf)
+    return four, (amplitude0, gamma0, center0, offset0), lower4, upper4
+
+def _candidate_initial_points(
+    x: np.ndarray,
+    y: np.ndarray,
+    four: tuple[np.ndarray, np.ndarray, float] | None,
+    base4: tuple[float, float, float, float],
+    *,
+    step: float,
+    span: float,
+) -> list[tuple[float, float, float, float, float]]:
+    """生成 5 参数拟合初值序列，含劈裂双峰反演猜测。"""
+    guess5 = four[0] if four is not None else base4
     split_guess = _estimate_split_guess(x, y, step=step, span=span)
-    bases = [guess5, (amplitude0, gamma0, center0, offset0)]
+    bases = [guess5, base4]
     initial_points: list[tuple[float, float, float, float, float]] = []
     for base in bases:
         initial_points.extend(
@@ -335,13 +337,13 @@ def fit_bloch_response(
                         saturation0,
                     )
                 )
-    candidates: list[tuple[np.ndarray, np.ndarray, float]] = []
-    for initial in initial_points:
-        outcome = _attempt_fit(x, y, initial, lower5, upper5)
-        if outcome is not None:
-            candidates.append(outcome)
-    five = min(candidates, key=lambda item: item[2]) if candidates else None
+    return initial_points
 
+def _select_best_fit(
+    four: tuple[np.ndarray, np.ndarray, float] | None,
+    five: tuple[np.ndarray, np.ndarray, float] | None,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """按原规则选择最终模型：仅 5 参数解明确劈裂时采用强驱动解。"""
     if five is not None and float(five[0][4]) > 1.0:
         popt, pcov = five[0], five[1]
     elif four is not None:
@@ -351,16 +353,20 @@ def fit_bloch_response(
     elif five is not None:
         popt, pcov = five[0], five[1]
     else:
-        return BlochFitResult(
-            False,
-            (0.0, 0.0, 0.0, 0.0, 0.0),
-            (np.nan,) * 5,
-            0.0,
-            np.nan,
-            np.nan,
-            ("所有初值拟合均异常",),
-        )
+        return None
+    return popt, pcov
 
+def _summarize_fit(
+    x: np.ndarray,
+    y: np.ndarray,
+    popt: np.ndarray,
+    pcov: np.ndarray,
+    *,
+    span: float,
+    r_squared_min: float | None,
+    relative_gamma_uncertainty_max: float | None,
+) -> BlochFitResult:
+    """计算拟合优度、不确定度与拒绝原因，组装拟合结果。"""
     predicted = bloch_response(x, *popt)
     residual = y - predicted
     ss_res = float(np.sum(residual**2))
@@ -397,6 +403,49 @@ def fit_bloch_response(
         rmse,
         relative,
         tuple(reasons),
+    )
+
+def fit_bloch_response(
+    frequency_hz: np.ndarray,
+    response_v: np.ndarray,
+    *,
+    r_squared_min: float | None = 0.85,
+    relative_gamma_uncertainty_max: float | None = 0.5,
+) -> BlochFitResult:
+    """两步拟合统一布洛赫线形。
+
+    弱驱动区 S 与 gamma 在 S≈0 附近简并，直接做 5 参数拟合会滑向
+    gamma 偏小的局部解。因此先固定 S=0 拟合 4 参数 sqrt-Lorentzian，
+    只有 5 参数拟合明确给出 S>1（Rabi 劈裂）时才采用强驱动解。
+    """
+    x, y = _finite_fit_data(frequency_hz, response_v)
+    if x.size < 6:
+        return _rejected_fit("有效点不足 6")
+
+    span = float(np.ptp(x))
+    step = float(np.median(np.diff(np.sort(x))))
+    four, base4, lower4, upper4 = _weak_drive_fit(x, y, step=step, span=span)
+    lower5 = (*lower4, 0.0)
+    upper5 = (*upper4, np.inf)
+    initial_points = _candidate_initial_points(x, y, four, base4, step=step, span=span)
+    candidates: list[tuple[np.ndarray, np.ndarray, float]] = []
+    for initial in initial_points:
+        outcome = _attempt_fit(x, y, initial, lower5, upper5)
+        if outcome is not None:
+            candidates.append(outcome)
+    five = min(candidates, key=lambda item: item[2]) if candidates else None
+    selected = _select_best_fit(four, five)
+    if selected is None:
+        return _rejected_fit("所有初值拟合均异常")
+    popt, pcov = selected
+    return _summarize_fit(
+        x,
+        y,
+        popt,
+        pcov,
+        span=span,
+        r_squared_min=r_squared_min,
+        relative_gamma_uncertainty_max=relative_gamma_uncertainty_max,
     )
 
 
