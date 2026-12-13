@@ -1,12 +1,11 @@
 """最小测试扫描: 3 个主磁场值, 验证完整采集→拟合→灵敏度流程."""
 import sys; sys.path.insert(0, '.')
 import time, numpy as np
-from pathlib import Path
 from datetime import datetime
 from scipy import signal as scipy_signal
 from gs200 import GS200Instrument
 from lab_workflows.devices import create_signal_generator, create_lockin
-from lab_workflows.common import load_mapping, validate_safety_limit
+from lab_workflows.common import data_root, load_mapping, validate_safety_limit
 from lab_workflows.lockin_acquisition import acquisition_preflight
 from lockin_amplifier import (
     AcquisitionRequest, DAQConfig,
@@ -99,12 +98,13 @@ try:
     print(f"  Phase={phase:.2f}deg, rate={actual_rate:.0f} Sa/s")
 
     # ===== Scan loop =====
-    summary_path = Path("data") / EXPERIMENT_TYPE / "run_summary.csv"
+    data_path = data_root()
+    summary_path = data_path / EXPERIMENT_TYPE / "run_summary.csv"
 
     for i, field_ma in enumerate(scan_values):
         ts = datetime.now().strftime("%m%d_%H%M")
         tag = f"mainB_{field_ma}"
-        run_dir = Path("data") / EXPERIMENT_TYPE / f"{ts}_{tag}"
+        run_dir = data_path / EXPERIMENT_TYPE / f"{ts}_{tag}"
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "raw").mkdir(exist_ok=True)
         (run_dir / "results").mkdir(exist_ok=True)
