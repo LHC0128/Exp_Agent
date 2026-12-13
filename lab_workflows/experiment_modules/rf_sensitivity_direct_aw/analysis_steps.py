@@ -181,15 +181,12 @@ def noise_psd(directory, config, nperseg_config):
     return calculate(directory, config, nperseg_config, noise_files)
 
 
-def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_format):
-    if run_format.is_multi_control(config):
-        from . import control_analysis
-        return control_analysis.sensitivity_and_plots(directory, config, nperseg_config, identity=identity)
-    component = identity.RESPONSE_COMPONENT
+def _load_cached_analysis(directory: Path, component: str) -> dict[str, Any]:
+    """读入已保存的响应拟合与 PSD 结果，重建灵敏度计算与绘图所需数组。"""
     with np.load(directory / "results/response_fit.npz", allow_pickle=False) as saved:
         cached = dict(saved)
     response = {key: cached[key] for key in ("amplitudes_V", "amplitudes_nT", "demod3_x_V", "demod3_y_V", "demod3_r_V")}
-    fit = {key: cached[key].item() if cached[key].ndim == 0 else cached[key]
+    fit: dict[str, Any] = {key: cached[key].item() if cached[key].ndim == 0 else cached[key]
            for key in ("success", "method", "failure_reason", "r_squared", "popt", "perr", "slope_V_per_nT", "optimum_nT", "fit_x_nT", "fit_y_V")}
     fit.update(success=bool(fit["success"]), method=str(fit["method"]), failure_reason=str(fit["failure_reason"]))
     z_v_to_nt = float(cached["z_v_to_nT"])
@@ -201,18 +198,42 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
         keep = saved["included_record_mask"] if "included_record_mask" in saved else np.ones(len(matrix), dtype=bool)
     quality_path = directory / "results/noise_rejection_summary.json"
     quality = json.loads(quality_path.read_text(encoding="utf-8")) if quality_path.is_file() else {"policy": "none", "n_rejected": 0}
-    spectra = matrix
+    return {"response": response, "fit": fit, "z_v_to_nt": z_v_to_nt, "slope_nt": slope_nt, "slope_ft": slope_ft,
+            "field": field, "x": x, "frequency": frequency, "average": average, "matrix": matrix, "rates": rates,
+            "before": before, "keep": keep, "quality": quality, "spectra": matrix}
+
+
+def _resolve_hwhm(
+    directory: Path,
+    config: dict[str, Any],
+    fit: dict[str, Any],
+) -> tuple[dict[str, Any] | None, float | None, float | None]:
+    """优先用 A13B R 均值带宽扫频，否则回退幅度域色散 gamma 作为等效 HWHM。"""
     hwhm_nT = None
     hwhm_hz = None
-    bandwidth = fit_bandwidth(directory, config)
+    bandwidth: dict[str, Any] | None = fit_bandwidth(directory, config)
     if bandwidth is not None:
-        hwhm_hz = bandwidth["hwhm_Hz"]
+        hwhm_hz = float(bandwidth["hwhm_Hz"])
     elif fit["success"]:
         # 回退：未选择带宽扫频时，用幅度域色散 gamma 作为等效频域 HWHM。
         fitted_gamma_nT = abs(float(np.asarray(fit["popt"], dtype=float)[1]))
         if math.isfinite(fitted_gamma_nT) and fitted_gamma_nT > 0:
             hwhm_nT = fitted_gamma_nT
             hwhm_hz = fitted_gamma_nT * LARMOR_PER_NT
+    return bandwidth, hwhm_nT, hwhm_hz
+
+
+def _compute_sensitivity_metrics(
+    frequency: np.ndarray,
+    average: np.ndarray,
+    before: np.ndarray,
+    rates: np.ndarray,
+    quality: dict[str, Any],
+    *,
+    slope_ft: float,
+    hwhm_hz: float | None,
+) -> dict[str, Any]:
+    """计算校正前后灵敏度与平坦段统计量，并把噪声剔除统计补进 quality。"""
     sensitivity_result = compute_sensitivity(
         average,
         frequency,
@@ -233,6 +254,34 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
     actual_rate = float(np.median(rates))
     quality.update(before_flat_median_fT_per_sqrtHz=float(np.median(before_result.sens_corrected[flat_mask])) if flat_mask.any() else None,
                    after_flat_median_fT_per_sqrtHz=median)
+    return {"sensitivity_result": sensitivity_result, "before_result": before_result,
+            "sensitivity": sensitivity, "sensitivity_raw": sensitivity_raw,
+            "sensitivity_corrected": sensitivity_corrected, "flat_mask": flat_mask,
+            "median": median, "raw_median": raw_median, "flat_min": flat_min,
+            "flat_max": flat_max, "actual_rate": actual_rate}
+
+
+def _build_analysis_payload(
+    identity: Any,
+    config: dict[str, Any],
+    directory: Path,
+    component: str,
+    inputs: dict[str, Any],
+    bandwidth: dict[str, Any] | None,
+    hwhm_nT: float | None,
+    hwhm_hz: float | None,
+    metrics: dict[str, Any],
+    nperseg_config: int,
+) -> dict[str, Any]:
+    """组装 analysis.yaml/json 负载；R 分量额外记录跨 RF 频率增益假设。"""
+    fit = inputs["fit"]
+    quality = inputs["quality"]
+    slope_ft = inputs["slope_ft"]
+    z_v_to_nt, keep, spectra = inputs["z_v_to_nt"], inputs["keep"], inputs["spectra"]
+    frequency, rates = inputs["frequency"], inputs["rates"]
+    median, raw_median = metrics["median"], metrics["raw_median"]
+    flat_min, flat_max = metrics["flat_min"], metrics["flat_max"]
+    actual_rate = metrics["actual_rate"]
     analysis = _plain({
         "experiment_id": identity.EXPERIMENT_ID, "experiment_type": identity.DATA_TYPE, "schema_version": 2,
         "data_dir": str(directory), "signal_chain": config.get("signal_chain", identity.SIGNAL_CHAIN), "response_component": component, "noise_component": "X",
@@ -262,6 +311,31 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
             "gain_equivalence_verified": False,
             "description": "假定 R 标定中心斜率可用于另一 RF 频率的 X 噪声；增益一致性及等效线宽补偿待实测验证。",
         }
+    return analysis
+
+
+def _write_sensitivity_results(
+    directory: Path,
+    component: str,
+    inputs: dict[str, Any],
+    metrics: dict[str, Any],
+    analysis: dict[str, Any],
+    bandwidth: dict[str, Any] | None,
+    hwhm_nT: float | None,
+    hwhm_hz: float | None,
+) -> Path:
+    """全部输入与计算验证完成后写 sensitivity.npz 与 analysis.yaml/json。"""
+    frequency = inputs["frequency"]
+    before, keep, average = inputs["before"], inputs["keep"], inputs["average"]
+    sensitivity = metrics["sensitivity"]
+    sensitivity_raw = metrics["sensitivity_raw"]
+    sensitivity_corrected = metrics["sensitivity_corrected"]
+    sensitivity_result = metrics["sensitivity_result"]
+    before_result = metrics["before_result"]
+    slope_nt, slope_ft = inputs["slope_nt"], inputs["slope_ft"]
+    median, raw_median = metrics["median"], metrics["raw_median"]
+    flat_min, flat_max = metrics["flat_min"], metrics["flat_max"]
+    flat_mask = metrics["flat_mask"]
     # 全部输入和计算验证完成后才创建或写入结果，旧格式不产生任何结果文件。
     check_cancelled()
     output = directory / "results"
@@ -270,6 +344,32 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
     np.savez(output / "sensitivity.npz", freq_Hz=frequency, unfiltered_psd_avg_V2_per_Hz=before, unfiltered_sensitivity_fT_per_sqrtHz=before_result.sens_corrected, included_record_mask=keep, sensitivity_fT_per_sqrtHz=sensitivity, sensitivity_raw_fT_per_sqrtHz=sensitivity_raw, sensitivity_corrected_fT_per_sqrtHz=sensitivity_corrected, correction_factor=sensitivity_result.correction_factor, psd_avg_V2_per_Hz=average, slope_V_per_nT=slope_nt, slope_V_per_fT=slope_ft, gamma_nT=np.nan if hwhm_nT is None else hwhm_nT, f_larmor_Hz=np.nan if hwhm_hz is None else hwhm_hz, bandwidth_hwhm_Hz=np.nan if bandwidth is None else bandwidth["hwhm_Hz"], best_median_fT_per_sqrtHz=median, flat_median_fT_per_sqrtHz=median, raw_flat_median_fT_per_sqrtHz=raw_median, flat_fmin_Hz=flat_min, flat_fmax_Hz=flat_max, flat_mask=flat_mask.astype(np.uint8))
     (output / "analysis.yaml").write_text(yaml.safe_dump(analysis, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (output / "analysis.json").write_text(json.dumps(analysis, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    return output
+
+
+def _save_sensitivity_figures(
+    directory: Path,
+    output: Path,
+    component: str,
+    inputs: dict[str, Any],
+    metrics: dict[str, Any],
+    bandwidth: dict[str, Any] | None,
+    hwhm_hz: float | None,
+) -> None:
+    """绘制并保存响应曲线、灵敏度、噪声 PSD 与带宽诊断图。"""
+    response = inputs["response"]
+    fit = inputs["fit"]
+    quality = inputs["quality"]
+    slope_nt = inputs["slope_nt"]
+    field, x = inputs["field"], inputs["x"]
+    frequency = inputs["frequency"]
+    before, average, keep = inputs["before"], inputs["average"], inputs["keep"]
+    before_result = metrics["before_result"]
+    sensitivity = metrics["sensitivity"]
+    sensitivity_raw = metrics["sensitivity_raw"]
+    flat_mask = metrics["flat_mask"]
+    flat_min, flat_max = metrics["flat_min"], metrics["flat_max"]
+    median = metrics["median"]
 
     def response_plot(axis):
         for other in ("X", "Y", "R"):
@@ -358,6 +458,22 @@ def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_for
             figure, axis = new_figure(layout="constrained")
             bandwidth_plot(axis, bandwidth)
             save_figure_chart(figure, output / "bandwidth_fit.png", title="R bandwidth sqrt-Lorentzian fit")
+
+
+def sensitivity_and_plots(directory, config, nperseg_config, *, identity=run_format):
+    if run_format.is_multi_control(config):
+        from . import control_analysis
+        return control_analysis.sensitivity_and_plots(directory, config, nperseg_config, identity=identity)
+    component = identity.RESPONSE_COMPONENT
+    inputs = _load_cached_analysis(directory, component)
+    bandwidth, hwhm_nT, hwhm_hz = _resolve_hwhm(directory, config, inputs["fit"])
+    metrics = _compute_sensitivity_metrics(
+        inputs["frequency"], inputs["average"], inputs["before"], inputs["rates"], inputs["quality"],
+        slope_ft=inputs["slope_ft"], hwhm_hz=hwhm_hz)
+    analysis = _build_analysis_payload(
+        identity, config, directory, component, inputs, bandwidth, hwhm_nT, hwhm_hz, metrics, nperseg_config)
+    output = _write_sensitivity_results(directory, component, inputs, metrics, analysis, bandwidth, hwhm_nT, hwhm_hz)
+    _save_sensitivity_figures(directory, output, component, inputs, metrics, bandwidth, hwhm_hz)
     report_runtime_progress("analysis", "离线分析完成", 100)
     return analysis
 
