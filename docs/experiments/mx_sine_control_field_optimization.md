@@ -45,7 +45,9 @@ learned_notes:
 在标准 Mx 构型上叠加以载波频率振动的 Z 向正弦控制场，回答一个问题：
 **不同射频频率下的最优正弦控制场幅度是否不同，且是否随频率线性增长**。
 
-做法是对频率表里的每个射频频率 f 各做一次完整测点：先扫整周相位图定该频点的工作点相位，
+**完整相图模式**（`FULL_PHASE_SCAN=true`）用于比较同频不同幅度的相图形状，适合近线段响应。A03 只登记网格；A04 每个频率稳定后，逐个幅度独立扫描一整周，按 `PHASE_GRID_STEP_DEG` 从 0° 起、不含 360°，另回采首点量漂移。省去圆拟合、工作点筛选和局部细扫。每帧沿用相同温控、等待、保存和取消收尾。B01 按频率、幅度、指令相位核验原始帧及回采首点，只写 `results/summary.json`，不推断最优幅度。
+
+**快速模式**（`FULL_PHASE_SCAN=false`，也是缺少此字段的历史默认行为）做法是对频率表里的每个射频频率 f 各做一次完整测点：先扫整周相位图定该频点的工作点相位，
 再在该相位上按 Vpp 网格逐点做 ±5° 细扫、回归得到斜率幅值 |K|（Vpp 换算的相量对相位的灵敏度），
 取 |K| 最大的 Vpp 作为该频率的最优控制场幅度 V_opt(f)。最后把全部 (f, V_opt) 拟合成
 `V_opt = k·f[kHz] + b`，用斜率、截距、标准误与 R² 回答「是否线性、标度是多少」。
@@ -148,6 +150,7 @@ learned_notes:
   按首频点建立主场电流、载波频率与读出参考、Z 正弦控制场
   （`sine_control.configure(频率 = 首频点, vpp = 首频点预测 Vpp)`）、所选解调器 窄带读出；
   **不开启** PM 边带。
+- **完整模式 A03/A04**：见实验目的。频率、幅度和相位的嵌套索引均从 0 开始，幅度按 `amplitude_grids_vpp` 中该频率的实际网格顺序。以下两条适用于快速模式。
 - **A03 逐频率整周相图与工作点**：对 `FREQUENCIES_HZ` 每个频点依次
   ① 核对该点主场电流，切换载波频率与读出参考；② `sine_control.configure(...)` 写该频点预测 Vpp；
   ③ 等原子响应稳定（与标准 Mx 同一判据：相邻两次直流相量差 ≤ 0.1 mV，超时带读数继续并记录）；
@@ -170,7 +173,7 @@ learned_notes:
 `mx_sine_settle_*`（A03 稳定等待）、`mx_sine_scan_settle_*`（A04 重设后稳定等待）、
 `mx_sine_diagram_<freqIdx>_<pt>`（整周相图点）、`mx_sine_scan_<freqIdx>_<ampIdx>_<pt>`（幅度点细扫）。
 
-## 判据与拟合口径
+## 快速模式判据与拟合口径
 
 单点判据：
 
@@ -198,7 +201,7 @@ V_opt = k_vpp_per_khz · f[kHz] + b_vpp
 - 斜率符号与 R² 直接进结论句：`k` 为负或 R² 明显偏低时写明「未观察到最优幅度随频率增长」，
   不静默当作通过。
 
-## 离线分析（B01）
+## 快速模式离线分析（B01）
 
 输入是本轮 `raw/` 帧与 `experiment_config.yaml` 的 `frequencies` / `amplitude_scan` / `optimum` 记录
 （拒绝仍在写入的目录）。分析步骤：
@@ -218,6 +221,8 @@ V_opt = k_vpp_per_khz · f[kHz] + b_vpp
 ```text
 data/mx_sine_control_field_optimization/<MMDD_HHMMSS_tag>/
   experiment_config.yaml                        # 参数、映射与设备库快照、分步状态、frequencies/amplitude_scan/optimum 记录
+  raw/mx_sine_full_FF_AA_PP.npz                # 完整模式频率、幅度、相位索引；metadata 含 frequency_hz、vpp、command_deg
+  raw/mx_sine_scan_repeat_FF_AA.npz            # 完整模式回采首点，不计入整周网格
   raw/mx_sine_settle_NN.npz                     # A03 稳定等待读数
   raw/mx_sine_scan_settle_NN.npz                # A04 重设后稳定等待读数
   raw/mx_sine_diagram_<freqIdx>_<pt>.npz        # 每频点整周相图点

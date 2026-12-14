@@ -77,6 +77,13 @@ def acquire_phase_diagrams(ctx) -> list[dict]:
         raise SafetyAbort(f"相位网格点数过少：{len(grid)}")
     frequencies = list(p.frequencies_hz)
     ctx.state["frequencies"] = []
+    if p.full_phase_scan:
+        ctx.state["frequencies"] = [
+            dict(index=i, frequency_hz=f, main_field_current_ma=p.main_field_current_ma_for(f),
+                 grid_deg=grid, labels=[]) for i, f in enumerate(frequencies)]
+        ctx.outputs["相位扫描"] = f"每幅度独立采 {len(grid)} 个整周相位点，A04 执行"
+        ctx.save()
+        return ctx.state["frequencies"]
     start = time.monotonic()
     for frequency_index, frequency in enumerate(frequencies):
         check_cancelled()
@@ -142,12 +149,54 @@ def acquire_phase_diagrams(ctx) -> list[dict]:
     return ctx.state["frequencies"]
 
 
+def _full_scan(ctx) -> list[dict]:
+    """每频率稳定后逐幅度采整周，末尾回采首点，不假定圆形响应。"""
+    p = ctx.params
+    grid = p.phase_grid_deg
+    rows = ctx.state["amplitude_scan"] = []
+    total = len(p.frequencies_hz) * p.amplitude_point_count
+    start = time.monotonic()
+    for fi, frequency in enumerate(p.frequencies_hz):
+        preparation.switch_frequency(ctx, fi)
+        lockin = lockin_readback(ctx)
+        wait_for_stable(ctx, grid[0], lockin, frequency_index=fi, label_prefix="mx_sine_scan_settle",
+                        state_key="", collect_key="amplitude_scan_settle")
+        for ai, vpp in enumerate(p.amplitude_grid(frequency)):
+            check_cancelled()
+            preparation.set_z_control_amplitude(ctx, frequency_hz=frequency, vpp=vpp)
+            report_value("sine_vpp", vpp, "Vpp", label="正弦控制场幅度")
+            labels = []
+            samples = []
+            for pi, phase in enumerate((*grid, grid[0])):
+                check_cancelled()
+                preparation.carrier_set_phase(ctx, phase)
+                label = (f"mx_sine_full_{fi:02d}_{ai:02d}_{pi:02d}" if pi < len(grid)
+                         else f"mx_sine_scan_repeat_{fi:02d}_{ai:02d}")
+                samples.append(_read_point(ctx, label, p.point_duration_s, lockin,
+                                           frequency_hz=frequency, vpp=vpp))
+                labels.append(label)
+                report_value("rf_phase_deg", phase, "°", label="RF 相位指令")
+                done = len(rows) + len(labels) / (len(grid) + 1)
+                report_runtime_progress(
+                    "A04", f"整周 {len(rows)+1}/{total}，{frequency:g} Hz，{vpp:g} Vpp，{phase:g}°",
+                    5 + 90 * done / total,
+                    estimated_remaining_seconds=(time.monotonic() - start) / done * (total - done))
+            rows.append(dict(index=fi, frequency_hz=frequency, amplitude_index=ai, vpp=vpp,
+                             labels=labels[:-1], commands_deg=list(grid), repeat_label=labels[-1],
+                             first_point_drift_v=float(abs(samples[-1] - samples[0]))))
+            ctx.save()
+    ctx.outputs["幅度扫描"] = f"{len(rows)} 张整周相图，不推断最优幅度"
+    return rows
+
+
 def acquire_amplitude_scan(ctx) -> list[dict]:
     """A04：逐频率在预测 Vpp 为中心的幅度网格上逐点改幅度，并在工作点相位附近细扫回归斜率。"""
     p = ctx.params
     diagrams = ctx.state.get("frequencies") or []
     if len(diagrams) != len(p.frequencies_hz):
         raise SafetyAbort("缺少本轮逐频率相图结果；A04 必须在 A03 之后按同一轮执行")
+    if p.full_phase_scan:
+        return _full_scan(ctx)
     offsets = [float(value) for value in fine_offsets()]
     ctx.state["amplitude_scan"] = []
     ctx.state["optimum"] = []

@@ -88,6 +88,9 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         default=0.0, external_name="EST_INTERCEPT_VPP", label="估计截距 b", unit="Vpp", group="basic",
         minimum=-5.0, maximum=5.0,
         description="预测最优幅度的截距；实测最优点与拟合结果由分析阶段给出。")
+    full_phase_scan: bool = parameter(
+        default=False, external_name="FULL_PHASE_SCAN", label="逐幅度完整相图", group="basic",
+        description="每个幅度独立测整周 XY；不选圆形工作点、不做局部细扫、不推断最优幅度。")
     amplitudes_vpp: list[float] = parameter(
         default_factory=list, external_name="AMPLITUDES_VPP", label="Z 幅度列表", unit="Vpp", group="basic",
         description="留空沿用对称网格；指定时按严格递增列表扫描，首点用于整周相图。")
@@ -336,7 +339,7 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
             amplitude_grid_max_vpp=[max(grid) for grid in grids],
             amplitude_point_count=params.amplitude_point_count,
             phase_point_count=len(params.phase_grid_deg),
-            fine_point_count=int(round(2 * FINE_SPAN_DEG / FINE_STEP_DEG)) + 1,
+            fine_point_count=0 if params.full_phase_scan else int(round(2 * FINE_SPAN_DEG / FINE_STEP_DEG)) + 1,
             y_rf_vpk=params.y_carrier_vpk,
         )
 

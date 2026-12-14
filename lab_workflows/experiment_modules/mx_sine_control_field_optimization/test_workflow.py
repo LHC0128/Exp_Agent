@@ -606,6 +606,30 @@ def test_validate_model_rejects_out_of_range_amplitude_grid():
     assert not any("超出" in text for text in fast_params().validate_model())
 
 
+def test_full_phase_scan(tmp_path, monkeypatch):
+    p = fast_params(demod_idx=0, main_field_mode="fixed", full_phase_scan=True, amplitudes_vpp=[0.1, 0.11])
+    assert not MxSineControlFieldOptimizationParams().full_phase_scan
+    assert ADAPTER.preflight(p.to_external()) == []
+    rig = install_rig(tmp_path, monkeypatch, p)
+    monkeypatch.setattr(acquisition, "circle_fit", lambda *a: pytest.fail("完整采集不得拟合圆"))
+    run = Path(Workflow.run(p, project_root=rig.root))
+    cfg = run_config(run)
+    assert cfg["amplitude_grids_vpp"] == [[0.1, 0.11]] * 2
+    assert [w[0] for w in rig.z.sine_writes] == [
+        "configure", "configure", "amplitude", "amplitude", "configure", "amplitude", "amplitude"]
+    assert len(list((run / "raw").glob("mx_sine_scan_repeat_*.npz"))) == 4
+    assert cfg["optimum"] == [] and len(cfg["amplitude_scan"]) == 4
+    assert len(list((run / "raw").glob("mx_sine_full_*.npz"))) == 32
+    assert not list((run / "raw").glob("mx_sine_scan_[0-9]*.npz"))
+    assert not list((run / "raw").glob("mx_sine_diagram_*.npz"))
+    assert cfg["safety_shutdown"]["completed"] and not rig.z.channels[1]["output"]
+    assert rig.gs.state["current"] == pytest.approx(PRE_RUN_CURRENT_A)
+    analysis.analyze(run)
+    report = json.loads((run / "results" / "summary.json").read_text(encoding="utf-8"))
+    assert report["quality_passed"] and report["diagram_count"] == 4
+    assert "optimum_fit" not in report and not (run / "results" / run_format.OPTIMUM_PLOT).exists()
+
+
 @pytest.mark.parametrize("value", [-0.028, 0.0])
 def test_basic_fixed_field_frequency_sweep(tmp_path, monkeypatch, value):
     params = fast_params(demod_idx=0, main_field_mode="fixed", main_field_current_ma=value)
@@ -818,8 +842,10 @@ def test_slow_disk_writes_after_temperature_restore(rig, monkeypatch):
     assert config["safety_shutdown"]["errors"] == []
 
 
-def test_cancel_keeps_completed_frames_and_restores_outputs(rig, tmp_path, monkeypatch):
+@pytest.mark.parametrize("full_phase_scan", [False, True])
+def test_cancel_keeps_completed_frames_and_restores_outputs(full_phase_scan, tmp_path, monkeypatch):
     """运行中取消：已完成帧留在盘上并登记，温控、主场、Z/X 与载波按安全收尾恢复。"""
+    rig = install_rig(tmp_path, monkeypatch, fast_params(full_phase_scan=full_phase_scan))
     rig.cancel_file = tmp_path / "cancel.flag"
     rig.cancel_after = 8
     monkeypatch.setenv("LAB_CANCEL_FILE", str(rig.cancel_file))

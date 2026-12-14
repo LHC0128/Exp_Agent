@@ -1,4 +1,5 @@
 """Mx 正弦控制场最优幅度扫描的完整/分步离线分析；骨架来自 StagedAnalysis。"""
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,13 @@ from .stages import ANALYSIS, ANALYSIS_KEYS
 class AnalysisWorkflow(StagedAnalysis):
     stages, analysis_keys, steps, final_id = ANALYSIS, ANALYSIS_KEYS, analysis_steps, "B01"
     label = "Mx 正弦控制场最优幅度分析"
+
+    def __init__(self, run_dir, analysis_parameters=None):
+        # 完整模式没有细扫斜率和最优点，故不要求快速模式的图件。
+        _, params = analysis_steps.load_config(run_dir)
+        if params.full_phase_scan:
+            self.stages = (replace(ANALYSIS[0], artifacts=(analysis_steps.SUMMARY,)),)
+        super().__init__(run_dir, analysis_parameters)
 
     def run_step(self, item):
         return analysis_steps.analyze_data(self.run_dir, self.config)

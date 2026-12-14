@@ -119,6 +119,7 @@ def initial_metadata(params) -> dict:
                                  main_field_currents_ma=params.main_field_currents_ma),
         carrier=dict(frequency_hz=None, vpp=params.y_rf_vpp, vpk=params.y_carrier_vpk,
                      pm_sidebands_enabled=False),
+        amplitude_grids_vpp=[params.amplitude_grid(f) for f in params.frequencies_hz],
         predicted=dict(est_slope_vpp_per_khz=params.est_slope_vpp_per_khz,
                        est_intercept_vpp=params.est_intercept_vpp,
                        predicted_vpp=params.predicted_vpps,

@@ -300,14 +300,44 @@ def fit_optimum_line(optima, params) -> dict:
                 comparison=comparison)
 
 
+def _verify_full_scan(run_dir, params, config, results):
+    """逐幅度验证独立的完整相位网格；不将研究性指标用作正式判据。"""
+    commands = params.phase_grid_deg
+    rows = []
+    for fi, frequency in enumerate(params.frequencies_hz):
+        for ai, vpp in enumerate(params.amplitude_grid(frequency)):
+            check_cancelled()
+            labels = [f"mx_sine_full_{fi:02d}_{ai:02d}_{pi:02d}" for pi in range(len(commands))]
+            repeat = f"mx_sine_scan_repeat_{fi:02d}_{ai:02d}"
+            frames = load_frames(run_dir, [*labels, repeat])
+            for phase, frame in zip((*commands, commands[0]), frames, strict=True):
+                meta = frame["metadata"]
+                if not all(math.isclose(float(meta[k]), value, abs_tol=1e-8) for k, value in (
+                        ("frequency_hz", frequency), ("vpp", vpp), ("command_deg", phase))):
+                    raise ValueError(f"{frame['label']} 频率、幅度或相位与整周网格不匹配")
+            points = frame_phasors(frames)
+            rows.append(dict(frequency_hz=frequency, vpp=vpp, labels=labels, repeat_label=repeat,
+                             first_point_drift_v=float(abs(points[-1] - points[0]))))
+    complete = config.get("completion_status") == "completed"
+    report = dict(experiment_id=config["experiment_id"], analysis_version=ANALYSIS_VERSION,
+                  full_phase_scan=True, result_status="complete" if complete else "partial",
+                  quality_passed=complete, diagram_count=len(rows),
+                  conclusion="逐幅度整周帧核验通过，不推断最优幅度。")
+    (results / SUMMARY).write_text(json.dumps(dict(report, diagrams=rows, grid_deg=commands),
+                                              ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    return report
+
+
 def analyze_data(run_dir: Path, config: dict) -> dict:
     """读原始帧，重算每点斜率、挑最优点并拟合最优幅度-频率线；输出 summary.json 与两张图。"""
-    records = _frequency_records(config)
-    if not records:
-        raise ValueError("运行目录缺少逐频率相图记录，无法分析")
     params = parameters(config)
     results = output_path(run_dir, "results")
     results.mkdir(parents=True, exist_ok=True)
+    if params.full_phase_scan:
+        return _verify_full_scan(run_dir, params, config, results)
+    records = _frequency_records(config)
+    if not records:
+        raise ValueError("运行目录缺少逐频率相图记录，无法分析")
     rows = [_mapping(item) for item in config.get("amplitude_scan") or ()]
 
     frequencies = []
