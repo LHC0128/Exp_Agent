@@ -19,7 +19,8 @@ from ...instrument_monitor import report_value
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import mx_acquisition
 from . import preparation, run_format
-from .analysis_steps import (choose_working_point, circle_fit, diagram_metrics, fine_offsets,
+from .models import DETAIL_OFFSETS_DEG
+from .analysis_steps import (choose_working_point, circle_fit, detail_center, diagram_metrics, fine_offsets,
                              fine_scan_slope, frame_quality)
 
 # 帧元数据里的激励模式：Z 通道连续正弦控制场 + 无调制载波。
@@ -165,25 +166,43 @@ def _full_scan(ctx) -> list[dict]:
             check_cancelled()
             preparation.set_z_control_amplitude(ctx, frequency_hz=frequency, vpp=vpp)
             report_value("sine_vpp", vpp, "Vpp", label="正弦控制场幅度")
+            offsets = DETAIL_OFFSETS_DEG if p.fine_phase_scan else ()
+            count = len(grid) + 1 + len(offsets)
             labels = []
             samples = []
-            for pi, phase in enumerate((*grid, grid[0])):
+            center = None
+            for pi in range(count):
                 check_cancelled()
+                record = {}
+                if pi < len(grid):
+                    phase = grid[pi]
+                    label = f"mx_sine_full_{fi:02d}_{ai:02d}_{pi:02d}"
+                elif pi == len(grid):
+                    phase = grid[0]
+                    label = f"mx_sine_scan_repeat_{fi:02d}_{ai:02d}"
+                else:
+                    j = pi - len(grid) - 1
+                    if center is None:
+                        center = detail_center(grid, samples[:-1])
+                    record["offset_deg"] = offsets[j]
+                    phase = (center + offsets[j]) % 360
+                    label = f"mx_sine_detail_{fi:02d}_{ai:02d}_{j:02d}"
                 preparation.carrier_set_phase(ctx, phase)
-                label = (f"mx_sine_full_{fi:02d}_{ai:02d}_{pi:02d}" if pi < len(grid)
-                         else f"mx_sine_scan_repeat_{fi:02d}_{ai:02d}")
                 samples.append(_read_point(ctx, label, p.point_duration_s, lockin,
-                                           frequency_hz=frequency, vpp=vpp))
+                                           frequency_hz=frequency, vpp=vpp, **record))
                 labels.append(label)
                 report_value("rf_phase_deg", phase, "°", label="RF 相位指令")
-                done = len(rows) + len(labels) / (len(grid) + 1)
+                done = len(rows) + len(labels) / count
+                mode = "细扫" if record else "整周"
                 report_runtime_progress(
-                    "A04", f"整周 {len(rows)+1}/{total}，{frequency:g} Hz，{vpp:g} Vpp，{phase:g}°",
+                    "A04", f"{mode} {len(rows)+1}/{total}，{frequency:g} Hz，{vpp:g} Vpp，{phase:g}°",
                     5 + 90 * done / total,
                     estimated_remaining_seconds=(time.monotonic() - start) / done * (total - done))
             rows.append(dict(index=fi, frequency_hz=frequency, amplitude_index=ai, vpp=vpp,
-                             labels=labels[:-1], commands_deg=list(grid), repeat_label=labels[-1],
-                             first_point_drift_v=float(abs(samples[-1] - samples[0]))))
+                             labels=labels[:len(grid)], commands_deg=list(grid), repeat_label=labels[len(grid)],
+                             first_point_drift_v=float(abs(samples[len(grid)] - samples[0]))))
+            if offsets:
+                rows[-1].update(detail_center_deg=center, detail_labels=labels[len(grid) + 1:])
             ctx.save()
     ctx.outputs["幅度扫描"] = f"{len(rows)} 张整周相图，不推断最优幅度"
     return rows

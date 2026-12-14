@@ -15,7 +15,7 @@ SETUP_KEYS = ("FREQUENCIES_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V",
               "MAIN_FIELD_MODE", "MAIN_FIELD_CURRENT_MA", "CAL_K_HZ_PER_MA", "CAL_B_HZ")
 READOUT_KEYS = ("DEMOD_IDX", "DEMOD_SIGNAL_RANGE", "DEMOD_ORDER", "DEMOD_TC", "DEMOD_RATE",
                 "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S", "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
-SCAN_KEYS = ("FULL_PHASE_SCAN", "PHASE_GRID_STEP_DEG", "POINT_DURATION_S")
+SCAN_KEYS = ("FULL_PHASE_SCAN", "FINE_PHASE_SCAN", "PHASE_GRID_STEP_DEG", "POINT_DURATION_S")
 # 估计模型与幅度网格只影响 A04 的扫描范围与 A03 的起始幅度；改任一项都要重做 A03–A04。
 SWEEP_KEYS = ("AMPLITUDES_VPP", "EST_SLOPE_VPP_PER_KHZ", "EST_INTERCEPT_VPP", "AMP_STEP_VPP", "AMP_STEPS_EACH_SIDE")
 MEASUREMENT_KEYS = tuple(SETUP_KEYS + READOUT_KEYS + SCAN_KEYS + SWEEP_KEYS)
@@ -41,7 +41,7 @@ ACQUISITION = (
                          "每帧体检后写盘，圆拟合给出圆心、半径与残差，工作点取 |cos phi| 最大的相图点。",)),
     Stage("A04", "逐幅度整周相图或局部细扫", "采集", ("A03",), SWEEP_KEYS,
           artifacts=("raw/mx_sine_scan_*.npz", "raw/mx_sine_full_*.npz"),
-          quality_gates=("完整模式逐频率、逐幅度采整周 XY 并回采首点；快速模式逐频率重设后，对每个 Vpp 用 "
+          quality_gates=("完整模式逐频率、逐幅度采整周 XY 并回采首点，可接 41 点细扫；快速模式逐频率重设后，对每个 Vpp 用 "
                          "sine_control.adjust_amplitude 只改幅度并回读，再在工作点相位附近 ±5°、步长 1° "
                          "细扫，用实测相位角回归 |dY/dphi|；记录最优点 Vpp、斜率、网格位置与边界命中。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
@@ -56,7 +56,7 @@ ANALYSIS = (
                      run_format.OPTIMUM_PLOT, run_format.OPTIMUM_PLOT.replace(".png", ".pdf"),
                      run_format.chart_name(run_format.SLOPE_PLOT),
                      run_format.chart_name(run_format.OPTIMUM_PLOT)),
-          quality_gates=("完整模式只核验整周帧并写 summary.json，不推断最优幅度；快速模式从细扫帧重算 |dY/dφ|，"
+          quality_gates=("完整模式核验整周帧与启用的细扫帧并写 summary.json，不推断最优幅度；快速模式从细扫帧重算 |dY/dφ|，"
                          "运行时记录值只作交叉核对；每频率取 |K| 最大的 Vpp 为最优点并在边界命中时标记 "
                          "at_grid_edge；对 (f[kHz], V_opt) 做最小二乘拟合 V_opt = k·f + b 并给出标准误、"
                          "R² 与估计值对照；输出 summary.json、斜率曲线族与最优幅度-频率图，"

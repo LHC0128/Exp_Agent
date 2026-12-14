@@ -606,8 +606,11 @@ def test_validate_model_rejects_out_of_range_amplitude_grid():
     assert not any("超出" in text for text in fast_params().validate_model())
 
 
-def test_full_phase_scan(tmp_path, monkeypatch):
-    p = fast_params(demod_idx=0, main_field_mode="fixed", full_phase_scan=True, amplitudes_vpp=[0.1, 0.11])
+@pytest.mark.parametrize("fine", [False, True])
+def test_full_phase_scan(tmp_path, monkeypatch, fine):
+    p = fast_params(demod_idx=0, main_field_mode="fixed", full_phase_scan=True, fine_phase_scan=fine,
+                    amplitudes_vpp=[0.1, 0.11])
+    assert ADAPTER.preflight(replace(p, full_phase_scan=False, fine_phase_scan=True).to_external())
     assert not MxSineControlFieldOptimizationParams().full_phase_scan
     assert ADAPTER.preflight(p.to_external()) == []
     rig = install_rig(tmp_path, monkeypatch, p)
@@ -627,6 +630,15 @@ def test_full_phase_scan(tmp_path, monkeypatch):
     analysis.analyze(run)
     report = json.loads((run / "results" / "summary.json").read_text(encoding="utf-8"))
     assert report["quality_passed"] and report["diagram_count"] == 4
+    assert report["fine_phase_scan"] is fine
+    assert len(list((run / "raw").glob("mx_sine_detail_*.npz"))) == (164 if fine else 0)
+    if fine:
+        row = report["diagrams"][0]
+        assert row["detail_center_deg"] == cfg["amplitude_scan"][0]["detail_center_deg"]
+        for j, label in enumerate(row["detail_labels"]):
+            meta, _ = run_format.read_frame(run, label, "xy")
+            assert meta["offset_deg"] == j / 2 - 10
+            assert meta["command_deg"] == (row["detail_center_deg"] + j / 2 - 10) % 360
     assert "optimum_fit" not in report and not (run / "results" / run_format.OPTIMUM_PLOT).exists()
 
 

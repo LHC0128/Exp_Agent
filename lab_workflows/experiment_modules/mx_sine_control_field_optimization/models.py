@@ -40,6 +40,7 @@ PHASE_GRID_STEP_DEG = 15.0
 # 工作点局部细扫半宽与步长（度）：每个幅度点都在工作点相位附近做 11 点细扫。
 FINE_SPAN_DEG = 5.0
 FINE_STEP_DEG = 1.0
+DETAIL_OFFSETS_DEG = tuple(i / 2 for i in range(-20, 21))
 # 默认频率与幅度网格：3–15 kHz 每 2 kHz 一点；步长 10 mVpp、单侧 5 步（共 11 点）。
 DEFAULT_FREQUENCIES_HZ = (3000.0, 5000.0, 7000.0, 9000.0, 11000.0, 13000.0, 15000.0)
 DEFAULT_AMP_STEP_VPP = 0.01
@@ -90,7 +91,10 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         description="预测最优幅度的截距；实测最优点与拟合结果由分析阶段给出。")
     full_phase_scan: bool = parameter(
         default=False, external_name="FULL_PHASE_SCAN", label="逐幅度完整相图", group="basic",
-        description="每个幅度独立测整周 XY；不选圆形工作点、不做局部细扫、不推断最优幅度。")
+        description="每个幅度独立测整周 XY；不选圆形工作点、不推断最优幅度。")
+    fine_phase_scan: bool = parameter(
+        default=False, external_name="FINE_PHASE_SCAN", label="整周后连续细扫", group="basic",
+        description="仅完整相图模式可用。每圈回采首点后，以 XY 中心差分模最大处为中心扫 ±10°，步长 0.5°。")
     amplitudes_vpp: list[float] = parameter(
         default_factory=list, external_name="AMPLITUDES_VPP", label="Z 幅度列表", unit="Vpp", group="basic",
         description="留空沿用对称网格；指定时按严格递增列表扫描，首点用于整周相图。")
@@ -245,6 +249,8 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
 
     def validate_model(self) -> list[str]:
         errors = [] if self.run_tag.strip() else ["RUN_TAG 不能为空"]
+        if self.fine_phase_scan and not self.full_phase_scan:
+            errors.append("FINE_PHASE_SCAN 需要 FULL_PHASE_SCAN=true")
         if self.demod_idx not in (0, READOUT_DEMOD_IDX):
             errors.append("DEMOD_IDX 只允许 0 或 3")
         errors.extend(self._validate_phase_grid())
@@ -339,7 +345,8 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
             amplitude_grid_max_vpp=[max(grid) for grid in grids],
             amplitude_point_count=params.amplitude_point_count,
             phase_point_count=len(params.phase_grid_deg),
-            fine_point_count=0 if params.full_phase_scan else int(round(2 * FINE_SPAN_DEG / FINE_STEP_DEG)) + 1,
+            fine_point_count=(len(DETAIL_OFFSETS_DEG) if params.fine_phase_scan else 0) if params.full_phase_scan
+            else int(round(2 * FINE_SPAN_DEG / FINE_STEP_DEG)) + 1,
             y_rf_vpk=params.y_carrier_vpk,
         )
 

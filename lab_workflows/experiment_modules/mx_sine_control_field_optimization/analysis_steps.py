@@ -23,7 +23,7 @@ import yaml
 
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common import mx_phase
-from .models import FINE_SPAN_DEG, FINE_STEP_DEG
+from .models import DETAIL_OFFSETS_DEG, FINE_SPAN_DEG, FINE_STEP_DEG
 from .run_format import (OPTIMUM_PLOT, SLOPE_PLOT, SUMMARY, parameters, read_frame,
                          require_raw_format)
 
@@ -300,6 +300,14 @@ def fit_optimum_line(optima, params) -> dict:
                 comparison=comparison)
 
 
+def detail_center(grid, samples) -> float:
+    """周期中心差分的分母相同，取复数差的模最大处。"""
+    z = np.asarray(samples, dtype=complex)
+    if z.shape != (len(grid),) or not np.isfinite(z).all():
+        raise ValueError("细扫选点需要完整有限的整周相量")
+    return float(grid[np.argmax(np.abs(np.roll(z, -1) - np.roll(z, 1)))])
+
+
 def _verify_full_scan(run_dir, params, config, results):
     """逐幅度验证独立的完整相位网格；不将研究性指标用作正式判据。"""
     commands = params.phase_grid_deg
@@ -318,8 +326,19 @@ def _verify_full_scan(run_dir, params, config, results):
             points = frame_phasors(frames)
             rows.append(dict(frequency_hz=frequency, vpp=vpp, labels=labels, repeat_label=repeat,
                              first_point_drift_v=float(abs(points[-1] - points[0]))))
+            if params.fine_phase_scan:
+                center = detail_center(commands, points[:-1])
+                detail = [f"mx_sine_detail_{fi:02d}_{ai:02d}_{pi:02d}" for pi in range(len(DETAIL_OFFSETS_DEG))]
+                for delta, frame in zip(DETAIL_OFFSETS_DEG, load_frames(run_dir, detail), strict=True):
+                    meta = frame["metadata"]
+                    if not all(math.isclose(float(meta[k]), value, abs_tol=1e-8) for k, value in (
+                            ("frequency_hz", frequency), ("vpp", vpp), ("offset_deg", delta),
+                            ("command_deg", (center + delta) % 360))):
+                        raise ValueError(f"{frame['label']} 与连续细扫网格不匹配")
+                rows[-1].update(detail_center_deg=center, detail_labels=detail)
     complete = config.get("completion_status") == "completed"
     report = dict(experiment_id=config["experiment_id"], analysis_version=ANALYSIS_VERSION,
+                  fine_phase_scan=params.fine_phase_scan,
                   full_phase_scan=True, result_status="complete" if complete else "partial",
                   quality_passed=complete, diagram_count=len(rows),
                   conclusion="逐幅度整周帧核验通过，不推断最优幅度。")
