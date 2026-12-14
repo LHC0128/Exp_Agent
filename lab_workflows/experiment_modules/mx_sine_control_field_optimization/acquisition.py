@@ -19,7 +19,6 @@ from ...instrument_monitor import report_value
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import mx_acquisition
 from . import preparation, run_format
-from .models import DETAIL_OFFSETS_DEG
 from .analysis_steps import (choose_working_point, circle_fit, detail_center, diagram_metrics, fine_offsets,
                              fine_scan_slope, frame_quality)
 
@@ -166,7 +165,7 @@ def _full_scan(ctx) -> list[dict]:
             check_cancelled()
             preparation.set_z_control_amplitude(ctx, frequency_hz=frequency, vpp=vpp)
             report_value("sine_vpp", vpp, "Vpp", label="正弦控制场幅度")
-            offsets = DETAIL_OFFSETS_DEG if p.fine_phase_scan else ()
+            offsets = p.detail_offsets_deg
             count = len(grid) + 1 + len(offsets)
             labels = []
             samples = []

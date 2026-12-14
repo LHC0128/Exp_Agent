@@ -606,10 +606,14 @@ def test_validate_model_rejects_out_of_range_amplitude_grid():
     assert not any("超出" in text for text in fast_params().validate_model())
 
 
-@pytest.mark.parametrize("fine", [False, True])
-def test_full_phase_scan(tmp_path, monkeypatch, fine):
+@pytest.mark.parametrize("fine,span", [(False, 10), (True, 10), (True, 15)])
+def test_full_phase_scan(tmp_path, monkeypatch, fine, span):
     p = fast_params(demod_idx=0, main_field_mode="fixed", full_phase_scan=True, fine_phase_scan=fine,
-                    amplitudes_vpp=[0.1, 0.11])
+                    detail_span_deg=span, amplitudes_vpp=[0.1, 0.11])
+    legacy = p.to_external()
+    legacy.pop("DETAIL_SPAN_DEG")
+    assert MxSineControlFieldOptimizationParams.from_external(legacy).detail_span_deg == 10
+    assert ADAPTER.preflight(legacy | {"DETAIL_SPAN_DEG": 16})
     assert ADAPTER.preflight(replace(p, full_phase_scan=False, fine_phase_scan=True).to_external())
     assert not MxSineControlFieldOptimizationParams().full_phase_scan
     assert ADAPTER.preflight(p.to_external()) == []
@@ -631,14 +635,15 @@ def test_full_phase_scan(tmp_path, monkeypatch, fine):
     report = json.loads((run / "results" / "summary.json").read_text(encoding="utf-8"))
     assert report["quality_passed"] and report["diagram_count"] == 4
     assert report["fine_phase_scan"] is fine
-    assert len(list((run / "raw").glob("mx_sine_detail_*.npz"))) == (164 if fine else 0)
+    count = 41 if span == 10 else 61
+    assert len(list((run / "raw").glob("mx_sine_detail_*.npz"))) == (4 * count if fine else 0)
     if fine:
         row = report["diagrams"][0]
         assert row["detail_center_deg"] == cfg["amplitude_scan"][0]["detail_center_deg"]
         for j, label in enumerate(row["detail_labels"]):
             meta, _ = run_format.read_frame(run, label, "xy")
-            assert meta["offset_deg"] == j / 2 - 10
-            assert meta["command_deg"] == (row["detail_center_deg"] + j / 2 - 10) % 360
+            assert meta["offset_deg"] == j / 2 - span
+            assert meta["command_deg"] == (row["detail_center_deg"] + j / 2 - span) % 360
     assert "optimum_fit" not in report and not (run / "results" / run_format.OPTIMUM_PLOT).exists()
 
 

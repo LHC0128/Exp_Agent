@@ -23,7 +23,7 @@ import yaml
 
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common import mx_phase
-from .models import DETAIL_OFFSETS_DEG, FINE_SPAN_DEG, FINE_STEP_DEG
+from .models import FINE_SPAN_DEG, FINE_STEP_DEG
 from .run_format import (OPTIMUM_PLOT, SLOPE_PLOT, SUMMARY, parameters, read_frame,
                          require_raw_format)
 
@@ -328,8 +328,9 @@ def _verify_full_scan(run_dir, params, config, results):
                              first_point_drift_v=float(abs(points[-1] - points[0]))))
             if params.fine_phase_scan:
                 center = detail_center(commands, points[:-1])
-                detail = [f"mx_sine_detail_{fi:02d}_{ai:02d}_{pi:02d}" for pi in range(len(DETAIL_OFFSETS_DEG))]
-                for delta, frame in zip(DETAIL_OFFSETS_DEG, load_frames(run_dir, detail), strict=True):
+                offsets = params.detail_offsets_deg
+                detail = [f"mx_sine_detail_{fi:02d}_{ai:02d}_{pi:02d}" for pi in range(len(offsets))]
+                for delta, frame in zip(offsets, load_frames(run_dir, detail), strict=True):
                     meta = frame["metadata"]
                     if not all(math.isclose(float(meta[k]), value, abs_tol=1e-8) for k, value in (
                             ("frequency_hz", frequency), ("vpp", vpp), ("offset_deg", delta),
