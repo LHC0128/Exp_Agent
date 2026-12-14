@@ -20,7 +20,8 @@ assert set(MEASUREMENT_KEYS) == set(RfPhaseSensitivityMainFieldScanParams.extern
 _SESSION_DISPLAY = ("MAIN_FIELD_CURRENTS_MA", "MAIN_FIELD_SETTLE_S", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V",
                     "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
 _POINT_DISPLAY = (
-    "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S", "NOISE_DURATION_S", "NOISE_N_AVG", "WELCH_SEGMENT_S",
+    "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S", "SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ",
+    "NOISE_DURATION_S", "NOISE_N_AVG", "WELCH_SEGMENT_S",
     "LOCAL_SPAN_DEG", "STATIC_POINT_DURATION_S", "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S",
     "DYNAMIC_TEMP_SWITCH_ON_LAG_S", "DEMOD0_TC", "DEMOD0_RATE", "DEMOD0_DYNAMIC_TC", "DEMOD0_DYNAMIC_RATE",
     "DEMOD0_ORDER", "DEMOD0_SIGNAL_RANGE", "DEMOD0_IDX", "Y_RF_FREQ_HZ", "Z_PULSE_VPP", "Z_PULSE_WIDTH_US",
@@ -42,7 +43,8 @@ ACQUISITION = (
           display_parameters=_POINT_DISPLAY,
           artifacts=("raw/p**/experiment_config.yaml", "raw/p**/raw/*.npz", "raw/p**/results/phase_noise.csv"),
           quality_gates=("每点先写电流、稳定等待后重做整周扫描与工作点选择、局部 K₀ 标定、基带频响与无调制噪声，"
-                         "再在采集进程内算该点底噪；任一点失败即停止整轮并保留已完成的点。",)),
+                         "再在采集进程内算该点底噪；基带频响默认固定带宽（跳过该点 A05、按默认 fc 回补，A06 噪声照采），"
+                         "取消 SKIP_FREQUENCY_RESPONSE 才实测该点频响；任一点失败即停止整轮并保留已完成的点。",)),
     Stage("A05", "底噪最优点选择", "结果", ("A04",), (),
           quality_gates=("在分析完整、折算可用且底噪有限的点中取底噪最低的电流；没有合格点时不选最优点。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (), (),

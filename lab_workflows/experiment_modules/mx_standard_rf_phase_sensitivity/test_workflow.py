@@ -62,6 +62,7 @@ ACQUISITION_CASES = {"mx-standard-rf-phase-sensitivity": {"mode": "single", "cas
                 "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/acquisition.py",
                 "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/workflow.py",
                 "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/session.py",
+                "lab_workflows/experiment_modules/z_chain_common/mx_phase_sensitivity_acquisition.py",
                 "experiments/MxStandardRfPhaseSensitivity.py"]}}
 REGRESSION_CASES = {"mx-standard-rf-phase-sensitivity": {
     "parameters": {
@@ -71,6 +72,7 @@ REGRESSION_CASES = {"mx-standard-rf-phase-sensitivity": {
     "analysis": {
         "sources": ["lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis_steps.py",
                     "lab_workflows/experiment_modules/mx_standard_rf_phase_sensitivity/analysis.py",
+                    "lab_workflows/experiment_modules/z_chain_common/mx_phase_sensitivity_analysis.py",
                     "lab_workflows/experiment_modules/z_chain_common/tone_fit.py",
                     "lab_workflows/experiment_modules/z_chain_common/transfer.py",
                     "lab_workflows/experiment_modules/z_chain_common/spectrum_plot.py",
@@ -421,7 +423,8 @@ def fast_params(**overrides):
         run_tag="mx_std_test", phase_grid_step_deg=45.0, point_duration_s=0.1,
         noise_segments=2, noise_duration_s=1.0, welch_segment_s=1.0,
         system_settle_s=0.1, temp_switch_on_lag_s=0.1, dynamic_temp_switch_on_lag_s=0.1,
-        demod_dynamic_rate_sa_s=2000.0, pm_frequencies_hz=[3.0, 40.0, 80.0], pm_tone_duration_s=4.0)
+        demod_dynamic_rate_sa_s=2000.0, pm_frequencies_hz=[3.0, 40.0, 80.0], pm_tone_duration_s=4.0,
+        skip_frequency_response=False)
     return replace(base, **overrides)
 
 
@@ -578,35 +581,36 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0]}) == []
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [5.0, 5.0, 20.0]})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [10.0, 1100.0]})
-    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0})
-    assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 500.0})
-    assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 5000.0})
+    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0,
+                              "SKIP_FREQUENCY_RESPONSE": False})
+    assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 500.0, "SKIP_FREQUENCY_RESPONSE": False})
+    assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 5000.0, "SKIP_FREQUENCY_RESPONSE": False})
     assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 20000.0}) == []
     assert ADAPTER.preflight({"SYSTEM_SETTLE_S": 0.101, "DEMOD_TC": 0.01})
     # v1 历史快照缺新键时按默认值补齐，仍可离线读取。
     legacy = p.to_external()
     for key in ("DEMOD_DYNAMIC_TC", "DEMOD_DYNAMIC_RATE", "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S",
-                "DYNAMIC_TEMP_SWITCH_ON_LAG_S"):
+                "DYNAMIC_TEMP_SWITCH_ON_LAG_S", "SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
         legacy.pop(key)
     migrated = MxStandardRfPhaseSensitivityParams.from_external(legacy, schema_version=1)
     assert migrated.pm_tone_duration_s == pytest.approx(4.0) and len(migrated.pm_frequencies_hz) == 37
     assert migrated.demod_dynamic_tc_s == pytest.approx(1e-6) and migrated.validate_model() == []
-    # v3 新增：Z 通道正弦控制场与跳过基带频响，默认均关闭。
-    assert p.z_ctrl_sine_enabled is False and p.skip_frequency_response is False
-    assert p.z_ctrl_vpp == pytest.approx(0.05) and p.default_response_fc_hz == pytest.approx(130.0)
-    assert migrated.z_ctrl_sine_enabled is False and migrated.skip_frequency_response is False
-    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 0.5}) == []
-    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 50.0})
-    # 未启用正弦控制场时 Z_CTRL_VPP 不参与校验。
-    assert ADAPTER.preflight({"Z_CTRL_VPP": 50.0}) == []
+    # v3 的跳过基带频响选项保留；v4 移除 Z 正弦控制场，模型里不再有这两个字段。
+    assert p.schema_version == 4 and p.skip_frequency_response is True
+    assert p.default_response_fc_hz == pytest.approx(130.0)
+    assert migrated.skip_frequency_response is False
+    assert "Z_CTRL_SINE_ENABLED" not in p.to_external() and "Z_CTRL_VPP" not in p.to_external()
     assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True}) == []
     assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True, "DEFAULT_RESPONSE_FC_HZ": 0.5})
     # 跳过 A05 时不再要求频率表覆盖最低频点 10 个周期。
-    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0})
+    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0}) == []
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0,
                               "SKIP_FREQUENCY_RESPONSE": True}) == []
+    derived_measured = MxStandardRfPhaseSensitivityParams().derive_external(
+        p.to_external() | {"SKIP_FREQUENCY_RESPONSE": False})
+    assert derived_measured["response_fc_hz_effective"] is None
     derived = MxStandardRfPhaseSensitivityParams().derive_external(p.to_external())
-    assert derived["z_ctrl_peak_v"] == pytest.approx(0.025) and derived["response_fc_hz_effective"] is None
+    assert derived["response_fc_hz_effective"] == pytest.approx(130.0)
     derived_skip = MxStandardRfPhaseSensitivityParams.derive_external(
         p.to_external() | {"SKIP_FREQUENCY_RESPONSE": True})
     assert derived_skip["response_fc_hz_effective"] == pytest.approx(130.0)
@@ -1107,90 +1111,34 @@ def test_historical_v1_run_without_transfer_still_analyzes(tmp_path):
     assert not (run_dir / "results" / run_format.chart_name(run_format.PHASE_NOISE_PLOT)).exists()
 
 
-def test_z_ctrl_sine_writes_continuous_sine(tmp_path, monkeypatch):
-    """Z_CTRL_SINE_ENABLED：A02 在 Z 通道写连续正弦，形状/频率/幅度/偏置/输出/Burst/调制全对。
-
-    频点恒等于 Y_RF_FREQ_HZ、不设相位；收尾后 Z 通道归零并关输出。
-    """
-    params = fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=0.4)
-    rig = install_rig(tmp_path / "sine", monkeypatch, params)
-    ctx = Workflow(params, project_root=rig.root)
-    ctx.execute(["A01", "A02"])
-    try:
-        channel = rig.z.channels[1]
-        assert channel["shape"].upper() in {"SIN", "SINE", "SINUSOID"}
-        assert channel["frequency"] == pytest.approx(params.y_rf_freq_hz)
-        assert channel["amplitude"] == pytest.approx(params.z_ctrl_vpp)
-        assert channel["offset"] == pytest.approx(0.0)
-        assert channel["sine_phase"] == pytest.approx(0.0)
-        assert channel["output"] is True
-        assert channel["burst_state"] is False and channel["mod_state"] is False
-        config = run_config(ctx.directory.root)
-        assert config["z_control"]["mode"] == "sine"
-        assert config["z_control"]["frequency_hz"] == pytest.approx(params.y_rf_freq_hz)
-        assert config["z_control"]["vpp"] == pytest.approx(params.z_ctrl_vpp)
-        readback = config["z_control"]["readback"]
-        assert readback["output"] is True
-        assert readback["burst"] is False and readback["modulation"] is False
-        assert readback["frequency_hz"] == pytest.approx(params.y_rf_freq_hz)
-        assert readback["vpp"] == pytest.approx(params.z_ctrl_vpp)
-        assert readback["offset_v"] == pytest.approx(0.0, abs=1e-6)
-        assert config["z_pulse_chain"]["mode"] == "sine"
-        assert "正弦控制场" in ctx.outputs["Z 通道"]
-    finally:
-        ctx.finish(None)
-    assert rig.z.channels[1]["output"] is False
-
-
-def test_z_ctrl_sine_peak_checked_against_safety_limits(tmp_path):
-    """正弦控制场峰值按 Z_magnetic_field 限值校验：越界在预检阶段即拒绝，不进入 A02。"""
-    root = tmp_path / "limited"
-    copy_config(root)
-    path = root / "params" / "safety_limits.yaml"
-    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-    payload["safety_limits"]["Z_magnetic_field"].update(min=-1.0, max=1.0)
-    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
-    # 4 Vpp 的峰值 2 V 越过收紧后的 ±1 V；同一组参数在仓库默认 ±20 V 下预检通过。
-    with pytest.raises(ValueError, match="Z_magnetic_field"):
-        Workflow(fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=4.0), project_root=root)
-    assert ADAPTER.preflight({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 4.0}) == []
-
-
-def test_z_ctrl_sine_requires_limit_rule(tmp_path):
-    """safety_limits.yaml 缺 Z_magnetic_field 规则时直接报错，不把「查不到规则」当放行。
-
-    A01 预检（SOURCE_KEY 属于 _DG_ROLES）与 A02 的 configure_z_control 各自都要拦住。
-    """
-    root = tmp_path / "no_rule"
-    copy_config(root)
-    path = root / "params" / "safety_limits.yaml"
-    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-    payload["safety_limits"].pop("Z_magnetic_field")
-    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
-    params = fast_params(z_ctrl_sine_enabled=True, z_ctrl_vpp=0.4)
-    with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
-        preparation.preflight(params, root)
-    # 直接调 A02 的实现（不跑预检）也必须在写设备前报错，且不留下半成品状态。
-    ctx = SimpleNamespace(params=params, root=root, state={}, outputs={})
-    with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
-        preparation.configure_z_control(ctx)
-    assert ctx.state == {} and ctx.outputs == {}
-
-
-def test_z_ctrl_disabled_keeps_pulse_chain_off(rig):
-    """默认不开正弦控制场：Z 通道保持脉冲链关闭并回读，z_control 记为 off。"""
+def test_z_pulse_chain_stays_off_and_reads_back(rig):
+    """标准 Mx 不打 Z 脉冲：A02 保持脉冲链关闭并逐项回读，不写任何 Z 时变输出。"""
     ctx = Workflow(rig.params, project_root=rig.root)
     ctx.execute(["A01", "A02"])
     try:
         channel = rig.z.channels[1]
         assert channel["output"] is False
         assert channel["burst_state"] is False and channel["mod_state"] is False
+        assert channel["sync_state"] is False
+        assert channel["shape"] == "DC"
         config = run_config(ctx.directory.root)
-        assert config["z_control"] == {"mode": "off"}
+        assert "z_control" not in config
         assert config["z_pulse_chain"]["z_source_output"] is False
         assert "脉冲链关闭" in ctx.outputs["Z 通道"]
     finally:
         ctx.finish(None)
+
+
+def test_z_pulse_chain_off_requires_limit_rule(tmp_path):
+    """Z 通道保持脉冲链 OFF 仍须有 Z_magnetic_field 限值规则：0 V 也要校验，缺规则即拒绝。"""
+    root = tmp_path / "no_rule"
+    copy_config(root)
+    path = root / "params" / "safety_limits.yaml"
+    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    payload["safety_limits"].pop("Z_magnetic_field")
+    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
+        preparation.preflight(fast_params(), root)
 
 
 def test_skip_frequency_response_switches_wideband_without_sweep(tmp_path, monkeypatch):
@@ -1328,21 +1276,39 @@ def test_default_lorentzian_referral_matches_model():
         assert blocked["available"] is False and np.isnan(nan_h).all() and np.isnan(nan_p).all()
 
 
-def test_v2_snapshot_migrates_without_sine_or_skip():
-    """v2 历史快照缺 4 个新键：按默认值补齐（正弦控制场关、不跳过频响），run_format 接受 1/2/3。"""
+def test_v2_snapshot_migrates_without_skip_options():
+    """v2 历史快照缺跳过选项：按默认值补齐（不跳过频响），run_format 接受 1–4。"""
     values = MxStandardRfPhaseSensitivityParams().to_external()
-    for key in ("Z_CTRL_SINE_ENABLED", "Z_CTRL_VPP", "SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
+    for key in ("SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
         values.pop(key)
     migrated = MxStandardRfPhaseSensitivityParams.from_external(values, schema_version=2)
-    assert migrated.z_ctrl_sine_enabled is False and migrated.skip_frequency_response is False
-    assert migrated.z_ctrl_vpp == pytest.approx(0.05)
+    assert migrated.skip_frequency_response is False
     assert migrated.default_response_fc_hz == pytest.approx(130.0)
     assert migrated.validate_model() == []
-    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2, 3})
+    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2, 3, 4})
     config = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
                   raw_format_version=run_format.RAW_FORMAT_VERSION, schema_version=2, parameters=values)
     recorded = run_format.parameters(config)
-    assert recorded.z_ctrl_sine_enabled is False and recorded.skip_frequency_response is False
+    assert recorded.skip_frequency_response is False
+
+
+def test_v3_snapshot_drops_z_control_keys():
+    """v3 快照带 Z 正弦控制场旧键：迁移时丢弃，旧运行目录仍可判定资格并离线分析。"""
+    values = MxStandardRfPhaseSensitivityParams().to_external()
+    values.update({"Z_CTRL_SINE_ENABLED": True, "Z_CTRL_VPP": 0.4, "SKIP_FREQUENCY_RESPONSE": True,
+                   "DEFAULT_RESPONSE_FC_HZ": 85.0})
+    migrated = MxStandardRfPhaseSensitivityParams.from_external(values, schema_version=3)
+    assert migrated.skip_frequency_response is True
+    assert migrated.default_response_fc_hz == pytest.approx(85.0)
+    assert migrated.validate_model() == []
+    assert "Z_CTRL_SINE_ENABLED" not in migrated.to_external()
+    config = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
+                  raw_format_version=run_format.RAW_FORMAT_VERSION, schema_version=3,
+                  parameters=values, completion_status="completed")
+    assert run_format.format_block_reason(config) == ""
+    assert run_format.analysis_block_reason(config) == ""
+    recorded = run_format.parameters(config)
+    assert recorded.skip_frequency_response is True
 
 
 def fake_main():

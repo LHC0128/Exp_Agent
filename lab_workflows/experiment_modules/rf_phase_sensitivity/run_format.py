@@ -49,7 +49,9 @@ _LEGACY_V1_ADDED_KEYS = frozenset({"DEMOD0_DYNAMIC_TC", "DEMOD0_DYNAMIC_RATE"})
 _LEGACY_V2_ADDED_KEYS = frozenset({"DYNAMIC_TEMP_SWITCH_ON_LAG_S", "NOISE_N_AVG"})
 # 4：功放物理旁路，新增 DG 直驱电压设定与源阻抗。
 _LEGACY_V3_ADDED_KEYS = frozenset({"Z_PULSE_VPP", "Z_DRIVE_SOURCE_IMPEDANCE_OHM"})
-_KNOWN_SCHEMA_VERSIONS = frozenset({1, 2, 3, RfPhaseSensitivityParams.schema_version})
+# 5：新增跳过基带频响选项与默认响应拐点。
+_LEGACY_V4_ADDED_KEYS = frozenset({"SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"})
+_KNOWN_SCHEMA_VERSIONS = frozenset({1, 2, 3, 4, RfPhaseSensitivityParams.schema_version})
 
 
 def initial_metadata(p: RfPhaseSensitivityParams) -> dict[str, Any]:
@@ -66,7 +68,12 @@ def initial_metadata(p: RfPhaseSensitivityParams) -> dict[str, Any]:
                                z_drive_amplifier_enabled=p.z_drive_amplifier_enabled,
                                z_drive_source_impedance_ohm=p.z_drive_source_impedance_ohm,
                                loop_resistance_ohm=p.loop_resistance_ohm,
-                               pm_sweep_order_hz=p.sweep_order_hz))
+                               pm_sweep_order_hz=p.sweep_order_hz,
+                               # 跳过 A05 时的默认线宽口径：fc 取参数、仅在跳过时有值；
+                               # transfer_skip 统一按 {requested, skipped, fc_hz, reason} 记录请求与结果。
+                               response_fc_hz=p.response_fc_hz_effective,
+                               transfer_skip=dict(requested=p.skip_frequency_response, skipped=False,
+                                                  fc_hz=p.response_fc_hz_effective, reason="")))
 
 
 def read_config(path):
@@ -90,6 +97,8 @@ def parameters(config):
         expected -= _LEGACY_V2_ADDED_KEYS
     if version < 4:
         expected -= _LEGACY_V3_ADDED_KEYS
+    if version < 5:
+        expected -= _LEGACY_V4_ADDED_KEYS
     if values.keys() != expected:
         raise ValueError("运行参数快照缺键或包含未知字段")
     return RfPhaseSensitivityParams.from_external(values, schema_version=version)

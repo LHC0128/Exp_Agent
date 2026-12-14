@@ -1,4 +1,9 @@
-"""从封存的 XY 帧测量基带增益和噪声；兼容旧版含示波器监视帧的归档目录。"""
+"""从封存的 XY 帧测量基带增益和噪声；兼容旧版含示波器监视帧的归档目录。
+
+A05 跳过（SKIP_FREQUENCY_RESPONSE 为真且没有频响记录）时不拟合实测 |H|，改用默认
+√Lorentzian（fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点实测斜率 K0）全频段回补，
+summary 标记 transfer_skipped 与 response_model；实测频响路径保持不变。
+"""
 from __future__ import annotations
 from typing import Any
 
@@ -21,7 +26,7 @@ from ...workflow_state import write_state
 from ..z_chain_common import phase_plot, spectrum_plot, tone_fit, transfer, welch_psd
 from . import run_format, signal_fit
 
-ANALYSIS_VERSION = "rf-phase-sensitivity-v1"
+ANALYSIS_VERSION = "rf-phase-sensitivity-v2"
 SUMMARY = run_format.SUMMARY
 TRANSFER_CSV = run_format.TRANSFER_TABLE
 NOISE_CSV = run_format.NOISE_TABLE
@@ -337,7 +342,8 @@ def _noise_labels(noise):
     return ([single] if single is not None else []), None
 
 
-def _noise(run_dir, noise, rows, reference, segment_s, *, expected_segments=None):
+def _noise(run_dir, noise, rows, reference, segment_s, *, expected_segments=None,
+           require_reference=True):
     empty = np.array([], dtype=float)
     frequency, psd = empty, empty
     labels, label_error = _noise_labels(noise)
@@ -400,7 +406,7 @@ def _noise(run_dir, noise, rows, reference, segment_s, *, expected_segments=None
                     details["lockin"] = first_state
                 elif not _same_lockin(state, first_state):
                     hard_reasons.append("分段噪声帧之间锁相状态不一致")
-                if reference is None or not _same_lockin(state, reference):
+                if require_reference and (reference is None or not _same_lockin(state, reference)):
                     hard_reasons.append("噪声帧锁相状态与有效频响不一致或无法比对")
         except FRAME_ERRORS as exc:
             hard_reasons.append(f"噪声帧或回读无效：{exc}")
@@ -417,6 +423,26 @@ _fit_transfer_lorentzian = transfer.fit_transfer_lorentzian
 
 
 _refer_noise = transfer.refer_phase_asd
+_refer_default_lorentzian = transfer.refer_phase_asd_from_lorentzian
+
+
+def _default_referral_band(frequency, phase_lor):
+    """跳过 A05 时用一条 source=default_fc 的合成记录说明默认模型回补覆盖范围。"""
+    valid = np.isfinite(phase_lor)
+    if not valid.any():
+        return None
+    values, chosen = phase_lor[valid], frequency[valid]
+    middle = int(np.argmin(np.abs(chosen - (chosen[0] + chosen[-1]) / 2.0)))
+    median = float(np.median(values))
+    return dict(transfer_band=1, bins=int(valid.sum()),
+                frequency_min_hz=float(chosen[0]), frequency_max_hz=float(chosen[-1]),
+                midpoint_bin_hz=float(chosen[middle]),
+                midpoint_rad_per_sqrt_hz=float(values[middle]),
+                midpoint_urad_per_sqrt_hz=float(values[middle] * 1e6),
+                midpoint_deg_per_sqrt_hz=float(math.degrees(values[middle])),
+                median_rad_per_sqrt_hz=median, median_urad_per_sqrt_hz=median * 1e6,
+                median_deg_per_sqrt_hz=float(math.degrees(median)),
+                source=transfer.DEFAULT_SOURCE)
 
 
 
@@ -659,6 +685,54 @@ def _save_result_figure(figure, path, title):
     save_figure_chart(figure, path, title=title, interactive=bool(axes))
 
 
+def _default_response_figure(summary, frequency, phase_lor):
+    """A05 已跳过时的合并图：左 A06 相位灵敏度，右默认 √Lorentzian 归一化响应。
+
+    右轴不画 PM 实测点，只画 H(f)/H0 = 1 / sqrt(1 + (f/fc)²) 并标注 default fc；左轴画按同一
+    默认模型回补的 A06 灵敏度。图中文字用英文。
+    """
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    from ...plotting import figure_size
+
+    lo_hz, hi_hz = PLOT_FREQUENCY_RANGE_HZ
+    fc = _number(summary.get("response_fc_hz"))
+    fig = Figure(figsize=figure_size("wide", height_mm=98), layout="constrained")
+    FigureCanvasAgg(fig)
+    ax_phase = fig.subplots()
+    ax_gain = ax_phase.twinx()
+    ax_phase.set(xscale="log", xlabel="Frequency (Hz)",
+                 ylabel=r"Phase sensitivity ASD ($\mu$rad/$\sqrt{\mathrm{Hz}}$)")
+    freq = np.asarray(frequency, dtype=float)
+    with np.errstate(invalid="ignore"):
+        values = np.asarray(phase_lor, dtype=float) * 1e6
+    band = (freq >= lo_hz) & (freq <= hi_hz) & np.isfinite(values) & (values > 0)
+    if np.any(band):
+        median = float(np.nanmedian(values[band]))
+        ax_phase.loglog(freq[band], values[band], color="#1f77b4", lw=0.95, alpha=0.85,
+                        label=f"A06 sensitivity, default sqrt-Lorentzian (median {median:.3g} urad/sqrt(Hz))")
+        ax_phase.grid(True, which="both", alpha=0.2)
+        ax_phase.legend(fontsize=7.3, loc="lower left")
+    else:
+        _diagnostic(ax_phase, "No A06 phase sensitivity after referral")
+    if fc is not None and fc > 0:
+        grid = np.geomspace(lo_hz, hi_hz, 300)
+        ax_gain.plot(grid, 1.0 / np.sqrt(1.0 + (grid / fc) ** 2), "-", color="#d55e00", lw=1.4,
+                     label=f"default sqrt-Lorentzian response (fc = {fc:.1f} Hz)")
+        ax_gain.axvline(fc, color="#7f7f7f", ls=":", lw=1.0)
+        ax_gain.text(0.98, 0.08, f"default fc = {fc:.1f} Hz", transform=ax_gain.transAxes,
+                     ha="right", va="bottom", fontsize=7.5,
+                     bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#999999", alpha=0.85))
+        ax_gain.legend(fontsize=7.0, loc="upper right")
+    else:
+        _diagnostic(ax_gain, "Default fc is not a positive number")
+    ax_gain.set(yscale="linear", ylim=(0.0, 1.08), ylabel="Normalized |H(f)| / H0 (default model)")
+    ax_phase.set_xlim(lo_hz, hi_hz)
+    fig.suptitle(summary.get("transfer_plot_title") or "A05 skipped: default sqrt-Lorentzian response")
+    return fig
+
+
 def _plots(directory, rows, accepted, summary, frequency, phase, band_ids, phase_lor, *,
            coarse_data=None, local_data=None):
     from ...plotting import plot_style_context, save_figure_chart
@@ -678,9 +752,15 @@ def _plots(directory, rows, accepted, summary, frequency, phase, band_ids, phase
         check_cancelled()
 
         # --- Fig 3: A05/A06 合并双纵轴图（左轴相位灵敏度、右轴归一化频响） ---
-        fig = phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
-        _save_result_figure(fig, directory / TRANSFER_PNG,
-                            "A05/A06: phase sensitivity ASD and normalized transfer gain")
+        if summary.get("transfer_skipped"):
+            # A05 已跳过：右轴不画 PM 实测点，只画默认 √Lorentzian 归一化响应。
+            fig = _default_response_figure(summary, frequency, phase_lor)
+            _save_result_figure(fig, directory / TRANSFER_PNG,
+                                "A05 skipped: phase sensitivity and default sqrt-Lorentzian response")
+        else:
+            fig = phase_transfer_figure(rows, accepted, summary, frequency, phase, phase_lor, band_ids)
+            _save_result_figure(fig, directory / TRANSFER_PNG,
+                                "A05/A06: phase sensitivity ASD and normalized transfer gain")
         check_cancelled()
 
         # --- Fig 4: A06 相位灵敏度单面板（µrad/√Hz） ---
@@ -690,8 +770,11 @@ def _plots(directory, rows, accepted, summary, frequency, phase, band_ids, phase
 
 
 def analyze_frames(run_dir, config, params, expected_fingerprint):
-    """全量计算可解析的频响与等效相位噪声；参考质检超限记为告警但不扣留绘图。"""
-    configured = sorted(params.pm_frequencies_hz)
+    """全量计算可解析的频响与等效相位噪声；参考质检超限记为告警但不扣留绘图。
+
+    A05 已跳过（参数要求跳过且没有频响记录）时不拟合实测 |H|，改用默认 √Lorentzian：
+    fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点实测斜率 K0，全频段回补；实测路径不变。
+    """
     config_calibration = _mapping(config.get("calibration"))
     calibration: dict[str, Any] = {key: value for key in CALIBRATION_KEYS if (value := _number(config_calibration.get(key))) is not None}
     cal_warnings = [w for w in config_calibration.get("quality_warnings") or [] if isinstance(w, str) and w]
@@ -703,14 +786,30 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
     calibration["quality_warnings"] = cal_warnings
     calibration["quality_passed"] = (config_calibration.get("accepted") is True) and not cal_warnings
     attempts = config.get("transfer")
-    rows, reference = _transfer_rows(run_dir, [_mapping(item) for item in attempts] if isinstance(attempts, list) else [],
-                                    configured, calibration)
-    accepted = {row["frequency_hz"]: row for row in rows if row["accepted"] and not row["repeat"]}
-    lorentzian_fit = _fit_transfer_lorentzian(rows, accepted, calibration.get("k0_v_per_rad"))
-    predicted_sweep = _mapping(config.get("predicted")).get("pm_sweep_order_hz")
-    repeat_expected = isinstance(predicted_sweep, list) and len(predicted_sweep) > len(set(predicted_sweep))
-    closure, repeat = _gates(rows, accepted, configured[0], params.pm_anchor_hz, repeat_expected=repeat_expected)
-    bands = _bands(configured, accepted)
+    attempts = [_mapping(item) for item in attempts] if isinstance(attempts, list) else []
+    transfer_skipped = bool(params.skip_frequency_response and not attempts)
+    if transfer_skipped:
+        # 跳过 A05：没有实测频点可拟合或插值，配置表与频响表都为空；H0 取工作点斜率 K0。
+        configured = []
+        rows, reference = [], None
+        accepted: dict[float, dict] = {}
+        k0_reference = calibration.get("k0_v_per_rad")
+        lorentzian_fit = transfer.default_lorentzian_fit(
+            params.default_response_fc_hz, abs(k0_reference) if k0_reference is not None else None)
+        closure = dict(frequency_hz=None, accepted_range=list(CLOSURE_RANGE), passed=False,
+                       reason="A05 已跳过：无最低频点闭合校验")
+        repeat = dict(frequency_hz=None, configured=False, passed=True, reason="")
+        bands = []
+    else:
+        configured = sorted(params.pm_frequencies_hz)
+        rows, reference = _transfer_rows(run_dir, attempts, configured, calibration)
+        accepted = {row["frequency_hz"]: row for row in rows if row["accepted"] and not row["repeat"]}
+        k0_reference = calibration.get("k0_v_per_rad")
+        lorentzian_fit = _fit_transfer_lorentzian(rows, accepted, k0_reference)
+        predicted_sweep = _mapping(config.get("predicted")).get("pm_sweep_order_hz")
+        repeat_expected = isinstance(predicted_sweep, list) and len(predicted_sweep) > len(set(predicted_sweep))
+        closure, repeat = _gates(rows, accepted, configured[0], params.pm_anchor_hz, repeat_expected=repeat_expected)
+        bands = _bands(configured, accepted)
     frequency, psd, noise = _noise(
         run_dir,
         _mapping(config.get("noise")),
@@ -718,22 +817,32 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
         reference,
         params.welch_segment_s,
         expected_segments=params.noise_n_avg,
+        require_reference=not transfer_skipped,
     )
     asd = np.sqrt(psd)
+    h = phase = h_lor = phase_lor = np.full(frequency.shape, np.nan)
+    band_ids = np.zeros(frequency.shape, dtype=int)
+    lor_summary = dict(available=False, reason="存在阻断噪声折算的完整性故障")
     block_reasons = list(noise["reasons"])
-    if not bands:
-        block_reasons.append("相邻有效主测频点不足，不能在任何频带插值")
     metrics = []
-    if not block_reasons:
-        h, phase, band_ids, metrics, h_lor, phase_lor, lor_summary = _refer_noise(
-            frequency, asd, bands, accepted, lorentzian_fit=lorentzian_fit
-        )
-        if not metrics:
-            block_reasons.append("有效频带内没有可折算的 Welch 频点")
+    if transfer_skipped:
+        if not lorentzian_fit.get("available"):
+            block_reasons.append(str(lorentzian_fit.get("reason") or "默认 √Lorentzian 回补不可用"))
+        elif not block_reasons:
+            h_lor, phase_lor, lor_summary = _refer_default_lorentzian(frequency, asd, lorentzian_fit)
+            band = _default_referral_band(frequency, phase_lor) if lor_summary.get("available") else None
+            metrics = [band] if band is not None else []
+            if not metrics:
+                block_reasons.append(str(lor_summary.get("reason") or "默认 √Lorentzian 回补没有可用频点"))
     else:
-        h = phase = h_lor = phase_lor = np.full(frequency.shape, np.nan)
-        band_ids = np.zeros(frequency.shape, dtype=int)
-        lor_summary = dict(available=False, reason="存在阻断噪声折算的完整性故障")
+        if not bands:
+            block_reasons.append("相邻有效主测频点不足，不能在任何频带插值")
+        if not block_reasons:
+            h, phase, band_ids, metrics, h_lor, phase_lor, lor_summary = _refer_noise(
+                frequency, asd, bands, accepted, lorentzian_fit=lorentzian_fit
+            )
+            if not metrics:
+                block_reasons.append("有效频带内没有可折算的 Welch 频点")
 
     advisory_warnings = []
     for text in cal_warnings:
@@ -743,13 +852,14 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
     for text in align_warnings:
         if isinstance(text, str) and text:
             advisory_warnings.append(f"调制对准：{text}")
-    for row in rows:
-        if row["accepted"] and row["warnings"]:
-            tag = f"{row['frequency_hz']:g} Hz（复测）" if row["repeat"] else f"{row['frequency_hz']:g} Hz"
-            advisory_warnings.append(f"频响 {tag}：{row['warnings']}")
-    for gate in (closure, repeat):
-        if not gate["passed"] and gate.get("reason"):
-            advisory_warnings.append(gate["reason"])
+    if not transfer_skipped:
+        for row in rows:
+            if row["accepted"] and row["warnings"]:
+                tag = f"{row['frequency_hz']:g} Hz（复测）" if row["repeat"] else f"{row['frequency_hz']:g} Hz"
+                advisory_warnings.append(f"频响 {tag}：{row['warnings']}")
+        for gate in (closure, repeat):
+            if not gate["passed"] and gate.get("reason"):
+                advisory_warnings.append(gate["reason"])
     advisory_warnings.extend(noise["warnings"])
     advisory_warnings = list(dict.fromkeys(advisory_warnings))
 
@@ -770,7 +880,12 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
                    quality_passed=quality_passed, advisory_warnings=advisory_warnings,
                    referral_available=referral_available, referral_warnings=referral_warnings,
                    referral_quality=referral_quality,
-                   transfer_plot_title="A05/A06: Phase sensitivity ASD (left) and |H(f)| / H0 (right)",
+                   transfer_skipped=transfer_skipped,
+                   response_fc_hz=(lorentzian_fit.get("fc_hz") if lorentzian_fit.get("available") else None),
+                   response_model="default_fc_lorentzian" if transfer_skipped else "measured_lorentzian",
+                   transfer_plot_title=("A05 skipped: A06 phase sensitivity (left) and default sqrt-Lorentzian response (right)"
+                                        if transfer_skipped else
+                                        "A05/A06: Phase sensitivity ASD (left) and |H(f)| / H0 (right)"),
                    calibration=calibration, lockin_reference=reference,
                    configured_frequencies_hz=configured, transfer_attempts=len(rows),
                    accepted_primary_points=len(accepted), clean_primary_points=clean_primary,
@@ -786,6 +901,7 @@ def analyze_frames(run_dir, config, params, expected_fingerprint):
                                  "A05 行内 y_pk_se_v / y_snr 保留未扣工频与载波泄漏的原始口径，y_pk_se_clean_v / y_snr_clean 为联合扣除 50–250 Hz 工频谐波与 5 kHz 载波泄漏（含 10/15/20 kHz 谐波）后的 clean 口径；质检与告警按 clean SNR 判定，mains_collision 记录与目标音调或二次谐波共线而跳过的工频谐波，carrier_terms_hz / carrier_skipped 记录实际纳入与跳过的载波泄漏项。",
                                  "A05 的 5 kHz 载波泄漏来自 Demod 4 宽带解调（DEMOD0_DYNAMIC_TC = 1 µs）：输入直流偏置经解调混频落到载波频率，10/15/20 kHz 为其谐波；它是读出链已知寄生项、不是原子信号，只作为回归干扰项扣除，不与目标音调幅值一起发布。",
                                  "A05 对 |H(f)| 拟合以 0 Hz 为中心的 √Lorentzian 线型 H0 / sqrt(1 + (f/fc)²)（若非碰撞点 ≥ 2 个则自动剔除 50–250 Hz 工频整倍频碰撞点）并以零频截距 H0 归一化；A05/A06 使用宽带滤波（默认 1 µs），不再做锁相软件滤波反卷积。",
+                                 "A05 被跳过（SKIP_FREQUENCY_RESPONSE）时不测基带频响，改用默认 √Lorentzian：fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点实测斜率 K0，summary 标记 transfer_skipped=true 与 response_model=default_fc_lorentzian，属假设口径而非实测拟合。",
                                  "A06 灵敏度谱以 µrad/√Hz 输出：多温控分段各自计算 Welch PSD 后按段数等权平均，不跨恢复温控窗口拼接波形；只要存在 ≥2 个相邻硬合格频点就做对数插值与全频段回补，质检不足只标 referral_quality=advisory，不再整段扣留。",
                                  "H 与标准误仅传播 Y 拟合误差（含时间序列相关修正）；归一增益另外传播 K0/H0 标准误，不含激励幅度标定不确定度。",
                                  "低频闭合（|H|/|K0| 0.8–1.2）等参考指标仅作告警与图例标注，不阻止有效频点参与出图与相位噪声折算。"])

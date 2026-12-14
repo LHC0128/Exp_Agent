@@ -133,6 +133,7 @@ def test_defaults_match_param_model_and_scan_axis():
     saved = yaml.safe_load((ROOT / "params/experiments/rf-phase-sensitivity-main-field-scan.yaml")
                            .read_text(encoding="utf-8"))
     params = RfPhaseSensitivityMainFieldScanParams()
+    assert params.skip_frequency_response is True
     assert saved["schema_version"] == params.schema_version == 1
     assert saved["parameters"] == params.to_external()
     assert params.main_field_currents_ma == [float(value) for value in DEFAULT_MAIN_FIELD_CURRENTS_MA]
@@ -146,6 +147,16 @@ def test_defaults_match_param_model_and_scan_axis():
     assert params.pm_tone_duration_s == pytest.approx(1.2)
     assert params.validate_model() == []
     assert ADAPTER.preflight({}) == []
+    # 旧快照没有继承自单点实验的两个跳过频响键时，按默认值补齐后仍可读取。
+    legacy = params.to_external()
+    for key in ("SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
+        legacy.pop(key)
+    legacy_config = run_format.initial_metadata(params) | {
+        "completion_status": "completed", "schema_version": params.schema_version, "parameters": legacy}
+    assert run_format.format_block_reason(legacy_config) == ""
+    restored = run_format.parameters(legacy_config)
+    assert restored.skip_frequency_response is False
+    assert restored.default_response_fc_hz == pytest.approx(130.0)
     # 扫描轴自身的拒绝条件。
     assert ADAPTER.preflight({"MAIN_FIELD_CURRENTS_MA": []})
     assert ADAPTER.preflight({"MAIN_FIELD_CURRENTS_MA": [-0.06, -0.06]})

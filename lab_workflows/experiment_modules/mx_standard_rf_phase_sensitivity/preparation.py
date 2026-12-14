@@ -1,15 +1,15 @@
 """标准 Mx 的设备预检、连接、初始条件、载波控制与安全收尾。
 
 链路：GS200 常量主场 + MFLI Signal Output 1 的 MF-MOD 连续载波（只开载波，PM 边带在
-A05 前保持关闭）+ Demod 4 / Osc 4 静态读出；Z 通道按 Z_CTRL_SINE_ENABLED 写连续正弦控制场，
-关闭时保持 Z 信号源输出关闭并回读。
+A05 前保持关闭）+ Demod 4 / Osc 4 静态读出；本实验不打 Z 脉冲，也不写任何 Z 通道时变输出，
+A02 保持 Z 信号源输出关闭（burst、调制、SYNC 与输出全关）并逐项回读。
 
 跳过基带频响（SKIP_FREQUENCY_RESPONSE）只跳过 A05 的 PM 扫频：载波与相位扫描路径不变，
 A05 仍把 Demod 4 切到宽带档供 A06 使用，分析按默认 √Lorentzian（fc 取参数、H0 = K0）回补。
 
 DG 路由/开关回读/可取消等待、温控开关、读出解调器、X 偏置、共同触发、主磁场、载波会话与
 park 安全收尾复用 z_chain_common.mx_prep / mx_carrier；本模块只保留实验特有的预检参数校验、
-设备连接入口、Z 正弦控制与分步编排，公开函数名与签名保持不变。
+设备连接入口、Z 脉冲链关断与分步编排，公开函数名与签名保持不变。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from __future__ import annotations
 from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled
 from ...steps.coil_drive_chain import SafetyAbort, set_amp_output
-from ..z_chain_common import mx_carrier, mx_prep, sine_control
+from ..z_chain_common import mx_carrier, mx_prep
 from ..z_chain_common.keys import (
     MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
@@ -56,9 +56,8 @@ def preflight(params, root):
                *((TEC_KEY,) if params.set_tec_target else ())]
     mx_prep.validate_limit_bounds(limits, checked)
     select_mfli_output_range(params)
-    # Z 通道电平：关闭时只需确认 0 V；启用正弦控制场时按峰值 ±Z_CTRL_VPP/2 逐项校验。
-    z_levels = ((0.0, *sine_control.sine_levels(params.z_ctrl_vpp))
-                if params.z_ctrl_sine_enabled else (0.0,))
+    # Z 通道只保持脉冲链 OFF，不写时变输出：按 0 V 校验。
+    z_levels = (0.0,)
     for key, values in (
         (sigout_key, mfli_output_levels(params)),
         (X_KEY, (0.0, params.x_bias_v)),
@@ -170,35 +169,6 @@ def disable_z_chain(ctx):
     ctx.outputs["Z 通道"] = "脉冲链关闭（标准 Mx：不打脉冲，输出已回读 OFF）"
 
 
-def configure_z_control(ctx) -> dict:
-    """A02：按 Z_CTRL_SINE_ENABLED 写 Z 通道连续正弦控制场，否则保持脉冲链关闭。
-
-    正弦频点恒等于 Y_RF_FREQ_HZ、偏置 0、不设相位；写入与严格回读由共享
-    z_chain_common.sine_control 完成，本函数只做安全限值校验与状态登记。
-    限值直接从 params/safety_limits.yaml 读；Z_magnetic_field 缺失或上下限不完整即报错，
-    不依赖 A01 预检是否已经跑过，也不把「查不到规则」解释为放行。
-    """
-    p = ctx.params
-    if not p.z_ctrl_sine_enabled:
-        disable_z_chain(ctx)
-        ctx.state["z_control"] = {"mode": "off"}
-        return ctx.state["z_control"]
-    limits = load_safety_limits(ctx.root)
-    mx_prep.require_finite_limit_bounds(limits, SOURCE_KEY)
-    validate_safety_limit(SOURCE_KEY, 0.0, limits)
-    for value in sine_control.sine_levels(p.z_ctrl_vpp):
-        validate_safety_limit(SOURCE_KEY, value, limits)
-    device, channel = _route(ctx, "z")
-    readback = sine_control.configure(device, channel, frequency_hz=p.y_rf_freq_hz, vpp=p.z_ctrl_vpp)
-    record = dict(mode="sine", frequency_hz=float(p.y_rf_freq_hz), vpp=float(p.z_ctrl_vpp),
-                  peak_v=float(p.z_ctrl_vpp) / 2.0, readback=readback)
-    ctx.state["z_control"] = record
-    ctx.state["z_pulse_chain"] = dict(record)
-    ctx.outputs["Z 通道"] = (f"正弦控制场 {p.y_rf_freq_hz:g} Hz、{p.z_ctrl_vpp:g} Vpp"
-                             "（频点等于载波、偏置 0、不设相位，已回读）")
-    return record
-
-
 def set_main_field(ctx) -> dict:
     """GS200 电流只由标定式反算：限值校验、写入与回读都由共享步骤完成。"""
     p = ctx.params
@@ -274,13 +244,13 @@ def stop_carrier(ctx) -> None:
 
 
 def prepare(ctx):
-    """A02：温控、X 偏置、共同触发、Z 控制场、Demod 4 读出、载波与主场。"""
+    """A02：温控、X 偏置、共同触发、Z 脉冲链关断、Demod 4 读出、载波与主场。"""
     check_cancelled()
     ctx.active = True
     configure_temperature(ctx)
     configure_x_bias(ctx)
     configure_trigger(ctx)
-    configure_z_control(ctx)
+    disable_z_chain(ctx)
     configure_lockin(ctx)
     carrier_begin(ctx)
     set_main_field(ctx)

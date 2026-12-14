@@ -71,15 +71,19 @@ def _true_h(f_hz):
 
 def _synthetic_run(run, *, status="completed", frequencies=None, missing=(), rejected=(), malformed=(),
                    low_snr=(), repeat_ratio=1.03, k0=K0, noise_bad=None, legacy_scope=False,
-                   mains_amp=0.0, carrier_amp=0.0):
+                   mains_amp=0.0, carrier_amp=0.0, skip_frequency_response=False):
     p = RfPhaseSensitivityParams(pm_frequencies_hz=frequencies or [5., 10., 20., 40., 80.],
+                                 skip_frequency_response=skip_frequency_response,
                                  noise_duration_s=16., noise_n_avg=1, welch_segment_s=1.)
     # 载波泄漏在 A05/A06 高带宽档下采集；默认沿用低速档，保持既有用例的帧内容不变。
-    tone_rate, tone_lockin = (DYNAMIC_RATE, LOCKIN_DYNAMIC) if carrier_amp else (RATE, LOCKIN)
+    dynamic = carrier_amp or skip_frequency_response
+    tone_rate, tone_lockin = (DYNAMIC_RATE, LOCKIN_DYNAMIC) if dynamic else (RATE, LOCKIN)
     (run / "raw").mkdir(parents=True)
     config = run_format.initial_metadata(p) | dict(completion_status=status, schema_version=p.schema_version,
                                                   parameters=p.to_external())
-    if legacy_scope:
+    if skip_frequency_response:
+        sweep_order = []
+    elif legacy_scope:
         anchor = p.pm_anchor_hz
         sweep_order = [anchor, *(f for f in p.pm_frequencies_hz if f != anchor), anchor]
         config["predicted"]["pm_sweep_order_hz"] = sweep_order
@@ -320,6 +324,52 @@ def test_legacy_scope_archive_remains_compatible(tmp_path):
         assert float(row["phase_scatter_rad"]) == pytest.approx(0.0007)
         expected = _true_h(float(row["frequency_hz"])) * (1.03 if row["repeat"] == "True" else 1)
         assert float(row["h_v_per_rad"]) == pytest.approx(expected, rel=0.001)
+
+
+def test_skipped_frequency_response_uses_default_lorentzian(tmp_path):
+    """SKIP 真且无频响记录：不拟合实测 |H|，用 fc 参数与 K0 的默认 √Lorentzian 全频段回补。"""
+    config = _synthetic_run(tmp_path, skip_frequency_response=True)
+    assert config["transfer"] == []
+    summary = analysis.analyze(tmp_path)
+    payload = _json(tmp_path / "results" / steps.SUMMARY)
+    assert summary["transfer_skipped"] is True and payload["transfer_skipped"] is True
+    assert payload["response_model"] == "default_fc_lorentzian"
+    assert payload["response_fc_hz"] == pytest.approx(130.0)
+    assert payload["configured_frequencies_hz"] == [] and payload["transfer_attempts"] == 0
+    assert payload["result_status"] == "complete"
+    # 跳过本身不降级质量：默认模型来源只写在 transfer_skipped / response_model 里。
+    assert payload["quality_passed"] is True and payload["referral_quality"] == "ok"
+    assert payload["advisory_warnings"] == []
+    assert payload["k0_closure"]["passed"] is False and "A05 已跳过" in payload["k0_closure"]["reason"]
+    lor = payload["transfer_lorentzian_fit"]
+    assert lor["available"] is True and lor["source"] == "default_fc"
+    assert lor["h0_v_per_rad"] == pytest.approx(K0)
+    assert lor["fc_hz"] == pytest.approx(130.0)
+    full = payload["phase_referral"]["lorentzian_full_band"]
+    assert full["available"] is True and full["fc_hz"] == pytest.approx(130.0)
+    bands = payload["phase_referral"]["bands"]
+    assert len(bands) == 1 and bands[0]["source"] == "default_fc"
+    # 相位折算逐频点满足 phase = ASD_y / (K0 / sqrt(1 + (f/fc)²))；无实测频带可插值。
+    expected = []
+    for row in _csv(tmp_path, steps.NOISE_CSV):
+        f = float(row["frequency_hz"])
+        h_lor = float(row["h_lorentzian_v_per_rad"])
+        assert h_lor == pytest.approx(K0 / math.sqrt(1.0 + (f / 130.0) ** 2), rel=1e-4)
+        assert row["phase_asd_rad_per_sqrt_hz"] == "" and row["transfer_band"] == ""
+        assert float(row["phase_asd_lorentzian_urad_per_sqrt_hz"]) == pytest.approx(
+            float(row["detector_y_asd_v_per_sqrt_hz"]) / h_lor * 1e6, rel=1e-4)
+        expected.append(float(row["detector_y_asd_v_per_sqrt_hz"]) / h_lor)
+    expected_arr = np.asarray(expected)
+    valid = np.isfinite(expected_arr) & (expected_arr > 0)
+    assert bands[0]["bins"] == int(valid.sum())
+    assert bands[0]["median_rad_per_sqrt_hz"] == pytest.approx(float(np.median(expected_arr[valid])))
+    assert bands[0]["frequency_min_hz"] == pytest.approx(1.0)
+    # 无 PM 实测点时合并图仍出图，右轴为默认 √Lorentzian。
+    for name in (steps.TRANSFER_PNG, steps.NOISE_PNG):
+        assert (tmp_path / "results" / name).stat().st_size > 0
+        assert (tmp_path / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
+    chart = _json(tmp_path / "results" / ("phase_transfer" + run_format.CHART_SUFFIX))
+    assert chart["option"]["series"]
 
 
 @pytest.mark.parametrize("missing, rejected, malformed", [

@@ -29,10 +29,10 @@ learned_notes:
   - 11-27 两轮实测（研究目录 1127_140556_mx_std_full2，24 点相图 + 6 段噪声）：标准 Mx 构型下相图是圆，R = 16.424 mV、残差 rms 0.033 mV；逐段切线斜率中位 16.422 mV/rad，与 R 之比 1.000（散布约 ±0.6%）。
   - 同一轮中（窄带静态档 TC 1 ms）theta = atan2(y-y0, x-x0) 与 y/K 两条路径在 3–50 Hz 的相位噪声中位比为 1.0009，即窄带档下两条路径等价；测量口径固定取 y 路径，因为它只依赖工作点斜率 K = R|cos phi|。
   - "|dY/dphi| = R|cos phi| 只是切线在 Y 上的投影，不是斜率本身：报告斜率只用弦长按 sin(dphi/2) 反解得到的 |dS/dphi|。"
-  - 标准 Mx 不打 Z 脉冲：1200B 功放已从实验系统拆除；Z 信号源默认输出关闭并回读，勾选 `Z_CTRL_SINE_ENABLED` 时改由 Z 通道写连续正弦控制场（频率等于载波、偏置 0、不设相位）。A02–A04 用窄带静态解调（DEMOD_TC / DEMOD_RATE），A05 基带频响与 A06 无调制噪声切到宽带档（DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE）。
+  - 标准 Mx 不打 Z 脉冲，也不写任何 Z 通道时变输出：1200B 功放已从实验系统拆除；A02 保持 Z 信号源 burst、调制、SYNC 与输出全关并逐项回读，Z 通道只按 0 V 做安全校验。A02–A04 用窄带静态解调（DEMOD_TC / DEMOD_RATE），A05 基带频响与 A06 无调制噪声切到宽带档（DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE）。
   - 宽带档下 5 kHz 载波泄漏（含 10/15/20 kHz 谐波）是读出链已知寄生项：它由输入直流偏置经宽带解调混频落到载波频点，不是原子信号；A05 的正交回归把它与 50–250 Hz 工频一起作为干扰项扣除，A06 帧体检同样跳过这些频点。
   - A05/A06 的频响归一化、√Lorentzian 回补与绘图样式与 Mx 脉冲射频相位灵敏度实验共用 z_chain_common 模块，两个实验的结果可直接对比。
-  - 预检公共校验、XY 帧采集与相图/细扫算法与 Mx 正弦控制场最优幅度扫描实验共用 `z_chain_common.mx_prep` / `mx_acquisition` / `mx_phase`，实验模块只保留参数、编排与产物绑定。
+  - 预检公共校验、XY 帧采集与相图/细扫算法与 Mx 正弦控制场最优幅度扫描实验共用 `z_chain_common.mx_prep` / `mx_acquisition` / `mx_phase`；A03–A06 编排与离线分析放在 `z_chain_common.mx_phase_sensitivity_acquisition` / `mx_phase_sensitivity_analysis`，本实验模块保留同名公开函数与产物绑定。
   - 宽带档实测（1127_174802_mx_std_smoke_v2c）：Demod 4 输出里 −5 kHz 镜像幅值 0.68 V，是圆半径 13.9 mV 的 49 倍；不隔离时 θ 帧内散布 1.81 rad（≈ π/√3，整周均匀）、θ/y 比值 0.0022；按保留直流低通（≤1.2 kHz）隔离后散布 0.016 rad、比值 1.0012。
   - 因此测量口径固定取 y 走线（切线投影），θ 只作诊断：只在帧内相角散布 ≤ 0.25 rad 时判为可用，超过即标为缠绕不可用，不参与灵敏度结果。
   - 主磁场电流只由标定式反算，界面不提供手填电流；改 CAL_K_HZ_PER_MA 或 CAL_B_HZ 会改变反算电流，越界值在预检阶段即被拒绝。
@@ -60,11 +60,9 @@ learned_notes:
   A05 用 Osc 2 / Osc 3 作上/下边带，其余阶段保持关闭）。A02–A04 用窄带静态解调读出，
   A05/A06 切到微秒级时间常数的宽带解调，两档参数都写后回读。
 - **GS200（`main_magnetic_field`，电流模式）供常量主场**；运行前状态快照，结束阶段恢复。
-- **Z 通道（`Z_magnetic_field`，DG4000/DG900 直驱、1200B 已拆除）**：默认保持脉冲链关闭——
-  burst、调制、SYNC 与输出全部关闭并逐项回读；勾选 `Z_CTRL_SINE_ENABLED` 时写入**连续正弦控制场**：
-  频率恒等于 `Y_RF_FREQ_HZ`、偏置 0、不设相位（写 `phase = 0`，相位自由但每次运行固定），
-  幅度以 `Z_CTRL_VPP` 设定，峰值 ±Vpp/2 按 `Z_magnetic_field` ±20 V 校验；
-  写入后回读形状、频率、幅度、偏置、输出与 Burst/调制，任一项不符即停止。
+- **Z 通道（`Z_magnetic_field`，DG4000/DG900 直驱、1200B 已拆除）**：本实验不打 Z 脉冲，
+  也不写任何 Z 通道时变输出——A02 保持脉冲链关闭，burst、调制、SYNC 与输出全部关闭并逐项回读，
+  任一项不符即停止；Z 通道只按 0 V 通过 `Z_magnetic_field` 限值校验。
 - **`Time_sequence_2` 提供 5 kHz 方波共同触发**（5 Vpp、2.5 V 偏置、50% 占空比，打开 SYNC），
   属于共享输出，安全收尾时保持。
 - **`Temp_Switch` 是温控门控**：关 0 V DC + ON、开 5 V DC + ON，写入后回读；
@@ -83,8 +81,6 @@ learned_notes:
 | `Y_RF_VPP` | 载波幅度（写入峰值为其一半） | Vpp | 与偏置叠加后须落在 Signal Output 1 ±10 V |
 | `Y_BIAS_V` | 载波直流偏置（`sigouts/0/offset`） | V | 同上 |
 | `X_BIAS_V` | X 通道静态偏置 | V | 写后回读，未生效即停止 |
-| `Z_CTRL_SINE_ENABLED` | 是否在 Z 通道加正弦控制场 | — | 关闭时保持脉冲链 OFF 回读 |
-| `Z_CTRL_VPP` | 正弦控制场幅度（峰值 ±Vpp/2） | Vpp | 0.001–20，且峰值按 `Z_magnetic_field` ±20 V 校验；仅在启用时校验 |
 | `CAL_K_HZ_PER_MA` | 主磁场标定式斜率 K | Hz/mA | 正有限值 |
 | `CAL_B_HZ` | 主磁场标定式截距 b | Hz | 与 K、频率一起决定反算电流 |
 | `PHASE_GRID_STEP_DEG` | 整周相位网格步长（点数 = 360/步长） | ° | 5–60，且 360/步长取整、至少 6 点 |
@@ -101,7 +97,7 @@ learned_notes:
 | `DEMOD_DYNAMIC_RATE` | A05/A06 宽带连续流传输率 | Sa/s | 1000–60000，未跳过时不低于最高调相频率的 10 倍 |
 | `PM_FREQUENCIES_HZ` | A05 调相频率表 | Hz | 2–40 点、严格递增、1–1000 Hz |
 | `PM_TONE_DURATION_S` | A05 单频率点的 XY 采集时长 | s | 0.5–12，未跳过时须覆盖最低频点至少 10 个周期 |
-| `SKIP_FREQUENCY_RESPONSE` | 是否跳过 A05 基带频响测量 | — | 跳过时仍把 Demod 4 切到宽带档给 A06 用 |
+| `SKIP_FREQUENCY_RESPONSE` | 是否跳过 A05 基带频响测量 | — | 默认 true（固定带宽）；跳过时仍把 Demod 4 切到宽带档给 A06 用 |
 | `DEFAULT_RESPONSE_FC_HZ` | 跳过时的 √Lorentzian 拐点 fc | Hz | 1–2000，有限正数；仅在跳过时校验 |
 | `DYNAMIC_TEMP_SWITCH_ON_LAG_S` | A05/A06 宽带档每次恢复温控后的等待 | s | 0.1–30 |
 | `SYSTEM_SETTLE_S` | 关温控后的系统稳定等待 | s | 0.1–4，且不小于 10 × 阶数 × 两档时间常数的较大值 |
@@ -128,10 +124,11 @@ I_mA = (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA
 ## 采集流程（A01–A07）
 
 - **A01 参数、映射与安全预检**：不连接硬件。校验参数字段、映射设备类型、
-  载波包络（含偏置）、X 偏置、共同触发电平、温控电平、反算主场电流与 Demod 4 索引。
+  载波包络（含偏置）、X 偏置、共同触发电平、温控电平、反算主场电流、Z 通道 0 V 与
+  Demod 4 索引。
 - **A02 连接设备、时钟、主场与载波准备**：连接信号源、MFLI、GS200、可选 TEC；同步 10 MHz 并回读；
-  温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；Z 通道按 `Z_CTRL_SINE_ENABLED`
-  写连续正弦控制场或保持脉冲链关闭（两者都逐项回读）；
+  温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；Z 通道保持脉冲链关闭
+  （burst、调制、SYNC 与输出逐项回读为 OFF）；
   配置 Demod 4 静态读出（量程、振荡器、时间常数、传输率、相位 0°）；启动 MF-MOD 载波并全节点回读；
   最后按标定式设 GS200 并回读。顺序保证：载波与读出先就绪，主场最后建立。
 - **A03 整周相位扫描与圆拟合**：先等原子响应稳定（相邻两次直流相量差不超过 0.1 mV，超时带读数继续并记录），
@@ -140,13 +137,12 @@ I_mA = (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA
 - **A04 工作点选择与细扫**：按圆模型取 |dY/dphi| = R|cos φ| 最大的相图点作细扫中心，
   在该点 ±5°、步长 1° 细扫；用各点**实测相位角**线性回归 dY/dphi，与 R|cos φ| 互校后把载波停在
   最接近切向的点上，作为最终工作点。
-- **A05 基带频率响应（可跳过）**：把载波停在 A04 选出并已对齐相位的工作点，切宽带解调并回读。
-  `SKIP_FREQUENCY_RESPONSE` 为假时打开 MF-MOD 上/下边带（2° 峰值调相）后按 `PM_FREQUENCIES_HZ`
-  逐点改调相频率，每点采 `PM_TONE_DURATION_S` 的 XY 帧，记录指令相位、调相深度与调制频率；
-  |H(f)| = |Y_pk(f)| / phase_pk，逐点用共享正交回归分离音调、50–250 Hz 工频与 5 kHz 载波泄漏。
-  `SKIP_FREQUENCY_RESPONSE` 为真时**不开边带、不扫频、不出 PM 帧**，但仍把 Demod 4 切到宽带档
+- **A05 基带频率响应（默认固定带宽，可改为实测）**：把载波停在 A04 选出并已对齐相位的工作点，切宽带解调并回读。
+  默认 `SKIP_FREQUENCY_RESPONSE=true`：**不开边带、不扫频、不出 PM 帧**，但仍把 Demod 4 切到宽带档
   （A06 噪声要用），并记录 `transfer_skip`（`requested`、`skipped`、`fc_hz`、`reason`）与 `transfer_lockin`；
-  分析改用默认频响模型（见「离线分析」）。
+  分析改用默认频响模型（见「离线分析」）。取消跳过（`false`）时打开 MF-MOD 上/下边带（2° 峰值调相）后
+  按 `PM_FREQUENCIES_HZ` 逐点改调相频率，每点采 `PM_TONE_DURATION_S` 的 XY 帧，记录指令相位、调相深度与调制频率；
+  |H(f)| = |Y_pk(f)| / phase_pk，逐点用共享正交回归分离音调、50–250 Hz 工频与 5 kHz 载波泄漏。
 - **A06 无调制噪声**：关闭边带调相并回读（此后不再打开），保持宽带解调，按 `NOISE_SEGMENTS` ×
   `NOISE_DURATION_S` 分段采集；A05 已跳过时不再要求 PM 频响记录，直接沿用同一宽带档采集。每段独立
   进出温控窗口，恢复温控并等待 `DYNAMIC_TEMP_SWITCH_ON_LAG_S` 后才写盘；分析时用 A05 的 |H(f)|
@@ -190,10 +186,10 @@ data/mx_standard_rf_phase_sensitivity/<MMDD_HHMMSS_tag>/
 原始帧格式为 `raw_format_version = 1`：数组 `time_s`/`x_v`/`y_v`，元数据含 `rate_sa_s`、
 `time_source = module_timestamp`、`lockin` 回读、帧标签与采集时的指令相位；A05 帧另带
 `frequency_hz`、`phase_pk_rad`、`modulation_hz`。参数版本 `schema_version` 与原始格式版本相互独立；
-参数升级不改写历史原始文件。当前参数版本为 3（v3 增加 Z 正弦控制场与跳过基带频响），
-v1/v2 历史目录仍可分析：`run_format` 显式识别 1/2/3 并按版本补默认值，缺少 A05 频响记录且未勾选
-跳过的目录照常出图，只是频响与相位灵敏度折算不可用
-（`phase_referral.available = false`，summary 里给出原因）。
+参数升级不改写历史原始文件。当前参数版本为 4（v3 增加 Z 正弦控制场与跳过基带频响，v4 移除 Z 正弦控制场参数），
+v1–v3 历史目录仍可分析：`run_format` 显式识别 1/2/3/4 并按版本补默认值，v3 快照里的
+`Z_CTRL_SINE_ENABLED` / `Z_CTRL_VPP` 旧键在迁移时丢弃；缺少 A05 频响记录且未勾选跳过的目录
+照常出图，只是频响与相位灵敏度折算不可用（`phase_referral.available = false`，summary 里给出原因）。
 
 ## 离线分析
 
@@ -250,7 +246,7 @@ v1/v2 历史目录仍可分析：`run_format` 显式识别 1/2/3 并按版本补
 ## 安全收尾与边界
 
 - 输出量写入前按 `params/safety_limits.yaml` 校验（`main_magnetic_field`、`lockin_demod0` 的 Signal Output 1、
-  `X_magnetic_field`、`Z_magnetic_field`（正弦控制场峰值 ±Vpp/2）、`Temp_Switch`、`Time_sequence_2`、
+  `X_magnetic_field`、`Z_magnetic_field`（脉冲链 OFF 回读的 0 V）、`Temp_Switch`、`Time_sequence_2`、
   可选 `temperature`）。
 - 生命周期用 `try/finally`：取消、异常与正常结束都进入同一安全收尾，
   复用 `lab_workflows/steps/safety_shutdown.py` 的 `run_safety_shutdown` 与共享 `set_temperature_switch`；

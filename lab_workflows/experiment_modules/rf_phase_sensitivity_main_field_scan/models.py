@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import parameter
-from ..rf_phase_sensitivity.models import RfPhaseSensitivityParams
+from ..rf_phase_sensitivity.models import DEFAULT_RESPONSE_FC_HZ, RfPhaseSensitivityParams
 
 # 默认扫描轴：−0.068 mA 到 +0.012 mA，步长 0.01 mA，共 9 点。
 DEFAULT_MAIN_FIELD_CURRENTS_MA = tuple(round(-0.068 + 0.01 * index, 6) for index in range(9))
@@ -73,11 +73,15 @@ class RfPhaseSensitivityMainFieldScanParams(RfPhaseSensitivityParams):
 
     @classmethod
     def migrate_external(cls, values: dict, schema_version: int) -> dict:
-        """新实验没有历史快照：不做父实验的旧键补齐，只拒绝超前版本。"""
+        """新实验没有历史快照：只拒绝超前版本；旧快照缺跳过键时按实测 A05 补齐。"""
         if schema_version > cls.schema_version:
             raise ValueError(
                 f"配置 schema_version={schema_version} 高于程序支持版本 {cls.schema_version}")
-        return dict(values)
+        migrated = dict(values)
+        # 旧点/整轮快照没有跳过键时按「实测 A05」读取，和当时的行为一致。
+        migrated.setdefault("SKIP_FREQUENCY_RESPONSE", False)
+        migrated.setdefault("DEFAULT_RESPONSE_FC_HZ", DEFAULT_RESPONSE_FC_HZ)
+        return migrated
 
     def validate_model(self) -> list[str]:
         errors = super().validate_model()

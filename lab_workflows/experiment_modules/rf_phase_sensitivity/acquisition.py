@@ -2,6 +2,8 @@
 
 整周扫描、局部标定与 XY 帧采集已抽到 ``z_chain_common.rf_phase``；本模块保留灵敏度
 实验的参数、帧标签与状态键绑定，并继续保存 A05/A06 的基带扫频与噪声分段流程。
+SKIP_FREQUENCY_RESPONSE 为真时 A05 不开边带、不扫频、不写 PM 帧，但仍把 Demod 4 切到
+宽带档供 A06 使用；A06 在没有频响记录时照常采集。
 """
 from __future__ import annotations
 from typing import Any
@@ -200,6 +202,8 @@ def frequency_response(ctx):
         cal, _ = _calibration_state(ctx, dynamic=False)
         preparation.configure_dynamic_lockin(ctx, phase_deg=float(cal["lockin_phase_deg"]))
         _, lockin = _calibration_state(ctx, dynamic=True)
+        if ctx.params.skip_frequency_response:
+            return _skip_frequency_response(ctx, lockin)
         pm_settings = ctx.carrier.begin_pm()
         pm_rad = float(pm_settings["mod_index_rad"])
         ctx.state["pm_alignment"] = dict(skipped=True, method="mf_mod_coherent_direct",
@@ -213,10 +217,26 @@ def frequency_response(ctx):
     report_runtime_progress("A05", "基带频响完成", 95, estimated_remaining_seconds=None)
 
 
+def _skip_frequency_response(ctx, lockin):
+    """A05 跳过分支：登记跳过原因与默认线宽，不开 PM 边带、不采 PM 帧，返回空频响表。"""
+    p = ctx.params
+    reason = "用户跳过基带频响测量"
+    fc_hz = float(p.default_response_fc_hz)
+    ctx.state["transfer"] = []
+    ctx.state["transfer_skip"] = dict(requested=True, skipped=True, fc_hz=fc_hz, reason=reason)
+    ctx.state["transfer_lockin"] = dict(lockin, frequencies_hz=[], skipped=True, fc_hz=fc_hz)
+    ctx.save()
+    ctx.outputs["相位灵敏度"] = (f"基带频响已跳过：按默认 fc {fc_hz:g} Hz 的 √Lorentzian 计算"
+                                 "（H0 取工作点斜率 K0）")
+    report_runtime_progress("A05", "基带频响已跳过", 95, estimated_remaining_seconds=None)
+    return ctx.state["transfer"]
+
+
 def noise_measurement(ctx):
     try:
         _, lockin = _calibration_state(ctx, dynamic=True)
-        if not any(row.get("accepted") for row in ctx.state.get("transfer") or ()):
+        if not ctx.params.skip_frequency_response and not any(
+                row.get("accepted") for row in ctx.state.get("transfer") or ()):
             raise SafetyAbort("缺少本轮有效频响采集记录；请先运行 A05")
         _baseline(ctx, ctx.carrier, lockin)
     except ValueError as exc:

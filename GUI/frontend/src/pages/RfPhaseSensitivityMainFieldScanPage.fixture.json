@@ -397,6 +397,30 @@
       "read_only": false
     },
     {
+      "name": "SKIP_FREQUENCY_RESPONSE",
+      "label": "跳过基带频响测量",
+      "type": "boolean",
+      "default": true,
+      "unit": "",
+      "group": "basic",
+      "minimum": null,
+      "maximum": null,
+      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
+      "read_only": false
+    },
+    {
+      "name": "DEFAULT_RESPONSE_FC_HZ",
+      "label": "默认响应拐点 fc",
+      "type": "number",
+      "default": 130.0,
+      "unit": "Hz",
+      "group": "basic",
+      "minimum": 1.0,
+      "maximum": 2000.0,
+      "description": "跳过 A05 时使用的 √Lorentzian 拐点 fc：H(f) = H0 / sqrt(1 + (f/fc)²)。",
+      "read_only": false
+    },
+    {
       "name": "NOISE_DURATION_S",
       "label": "单段无调制噪声采集时长",
       "type": "number",
@@ -661,6 +685,8 @@
           "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
           "PM_FREQUENCIES_HZ",
           "PM_TONE_DURATION_S",
+          "SKIP_FREQUENCY_RESPONSE",
+          "DEFAULT_RESPONSE_FC_HZ",
           "NOISE_DURATION_S",
           "NOISE_N_AVG",
           "WELCH_SEGMENT_S",
@@ -675,6 +701,8 @@
         "display_parameters": [
           "PM_FREQUENCIES_HZ",
           "PM_TONE_DURATION_S",
+          "SKIP_FREQUENCY_RESPONSE",
+          "DEFAULT_RESPONSE_FC_HZ",
           "NOISE_DURATION_S",
           "NOISE_N_AVG",
           "WELCH_SEGMENT_S",
@@ -708,7 +736,7 @@
           "AMPLIFIER_OUTPUT_IMPEDANCE_OHM"
         ],
         "quality_gates": [
-          "每点先写电流、稳定等待后重做整周扫描与工作点选择、局部 K₀ 标定、基带频响与无调制噪声，再在采集进程内算该点底噪；任一点失败即停止整轮并保留已完成的点。"
+          "每点先写电流、稳定等待后重做整周扫描与工作点选择、局部 K₀ 标定、基带频响与无调制噪声，再在采集进程内算该点底噪；基带频响默认固定带宽（跳过该点 A05、按默认 fc 回补，A06 噪声照采），取消 SKIP_FREQUENCY_RESPONSE 才实测该点频响；任一点失败即停止整轮并保留已完成的点。"
         ]
       },
       {
@@ -947,6 +975,14 @@
           "A05"
         ],
         "PM_TONE_DURATION_S": [
+          "A04",
+          "A05"
+        ],
+        "SKIP_FREQUENCY_RESPONSE": [
+          "A04",
+          "A05"
+        ],
+        "DEFAULT_RESPONSE_FC_HZ": [
           "A04",
           "A05"
         ],

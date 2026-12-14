@@ -19,8 +19,13 @@ DEFINITION = ExperimentDefinition(
     variant="rf-phase-sensitivity", data_type=run_format.DATA_TYPE,
     description=("采用 MFLI Signal Output 1（MF-MOD 相干边带）产生 Y 向 5 kHz 连续载波与可选偏置，"
                  "与 Z 外触发 ±π 双脉冲配合，使用独立解调器 Demod 4 整周初定并经多阶谐波细化工作点后对齐到 sample.y，"
-                 "以 MFLI 指令角加密局部斜率标定 K₀ 并据此更新后续 A05/A06 工作点。开启固定 2° 峰值相干边带 PM 单次顺序扫描基带调制频率，"
-                 "再关闭边带保留同一载波按独立温控分段采集无调制噪声（每点/每段均先恢复温控等待后再测下一段），全程仅在 MFLI 锁相采集并用同轮实测相位频响折算输入等效相位噪声；"
+                 "以 MFLI 指令角加密局部斜率标定 K₀ 并据此更新后续 A05/A06 工作点。"
+                 "A05 默认固定带宽（SKIP_FREQUENCY_RESPONSE=true）：不开固定 2° 峰值相干边带 PM、"
+                 "不扫频、不出 PM 帧，仍把 Demod 4 切到宽带档供 A06 使用；取消跳过时才顺序扫描基带调制频率。"
+                 "分析按默认 √Lorentzian（fc 取 DEFAULT_RESPONSE_FC_HZ=130 Hz（HWHM）、"
+                 "H0 取工作点斜率 K0）回补并标记 transfer_skipped。"
+                 "再关闭边带保留同一载波按独立温控分段采集无调制噪声（每点/每段均先恢复温控等待后再测下一段），"
+                 "全程仅在 MFLI 锁相采集并用同轮实测相位频响（或跳过时的默认模型）折算输入等效相位噪声；"
                  "参考质检（音调信噪比、低频闭合）仅作告警与 advisory 标注，不扣留折算。"),
     documentation="docs/experiments/rf_phase_sensitivity.md",
     required_devices=("DG4000", "MFLI", "GS200", "TEC103（可选设温）"),

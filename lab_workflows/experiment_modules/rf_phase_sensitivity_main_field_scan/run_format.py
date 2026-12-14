@@ -19,6 +19,8 @@ EXPERIMENT_ID = "rf-phase-sensitivity-main-field-scan"
 DATA_TYPE = "rf_phase_sensitivity_main_field_scan"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = point_format.REQUIRED_MAPPING_KEYS
+# 继承自单点实验的跳过基带频响键是后加的：旧快照没有这两个键时按模型默认值补齐后仍可读。
+_LEGACY_ADDED_KEYS = frozenset({"SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"})
 
 SUMMARY = "phase_sensitivity_main_field_scan_summary.json"
 POINT_TABLE = "point_noise_floor.csv"
@@ -94,7 +96,8 @@ def parameters(config) -> RfPhaseSensitivityMainFieldScanParams:
     values = config.get("parameters")
     if not isinstance(values, dict):
         raise ValueError("运行参数快照格式无效")
-    if values.keys() != set(RfPhaseSensitivityMainFieldScanParams.external_names()):
+    expected = set(RfPhaseSensitivityMainFieldScanParams.external_names())
+    if values.keys() not in (expected, expected - _LEGACY_ADDED_KEYS):
         raise ValueError("运行参数快照缺键或包含未知字段")
     return RfPhaseSensitivityMainFieldScanParams.from_external(
         values, schema_version=RfPhaseSensitivityMainFieldScanParams.schema_version)

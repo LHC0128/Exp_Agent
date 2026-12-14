@@ -443,6 +443,30 @@
       "read_only": false
     },
     {
+      "name": "SKIP_FREQUENCY_RESPONSE",
+      "label": "跳过基带频响测量",
+      "type": "boolean",
+      "default": true,
+      "unit": "",
+      "group": "basic",
+      "minimum": null,
+      "maximum": null,
+      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
+      "read_only": false
+    },
+    {
+      "name": "DEFAULT_RESPONSE_FC_HZ",
+      "label": "默认响应拐点 fc",
+      "type": "number",
+      "default": 130.0,
+      "unit": "Hz",
+      "group": "basic",
+      "minimum": 1.0,
+      "maximum": 2000.0,
+      "description": "跳过 A05 时使用的 √Lorentzian 拐点 fc：H(f) = H0 / sqrt(1 + (f/fc)²)。",
+      "read_only": false
+    },
+    {
       "name": "NOISE_DURATION_S",
       "label": "单段无调制噪声采集时长",
       "type": "number",
@@ -674,7 +698,7 @@
       },
       {
         "id": "A05",
-        "title": "基带频率响应测量",
+        "title": "基带频率响应测量（可跳过）",
         "group": "测量",
         "dependencies": [
           "A04"
@@ -684,7 +708,9 @@
           "DEMOD0_DYNAMIC_RATE",
           "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
           "PM_FREQUENCIES_HZ",
-          "PM_TONE_DURATION_S"
+          "PM_TONE_DURATION_S",
+          "SKIP_FREQUENCY_RESPONSE",
+          "DEFAULT_RESPONSE_FC_HZ"
         ],
         "artifacts": [
           "raw/pm_*.npz"
@@ -694,10 +720,12 @@
           "DEMOD0_DYNAMIC_RATE",
           "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
           "PM_FREQUENCIES_HZ",
-          "PM_TONE_DURATION_S"
+          "PM_TONE_DURATION_S",
+          "SKIP_FREQUENCY_RESPONSE",
+          "DEFAULT_RESPONSE_FC_HZ"
         ],
         "quality_gates": [
-          "仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待。"
+          "仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）；取消跳过时才开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；为真时不开 PM 边带、不采 PM 帧，只登记 transfer_skip / transfer_lockin 并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。"
         ]
       },
       {
@@ -721,7 +749,7 @@
           "WELCH_SEGMENT_S"
         ],
         "quality_gates": [
-          "保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待。"
+          "保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。"
         ]
       },
       {
@@ -759,7 +787,7 @@
         ],
         "display_parameters": [],
         "quality_gates": [
-          "绘制 A03 含放大插图相图与理论式 (2.2.2) 波形、A04 左相图右理论色散响应；A05 零频 √Lorentzian 拟合与 H₀ 归一化频响和 A06 折算相位灵敏度（µrad/√Hz，含全频段 √Lorentzian 回补）合并为一张双纵轴图（左轴相位灵敏度、右轴 |H|/H₀），另出一张相位灵敏度单面板图，两图 x 轴均为 log 1–1000 Hz；频响实测最高频点以外用 √Lorentzian 外推虚线并标 model extrapolation；参考检查仅作告警与标注，不扣留出图。"
+          "绘制 A03 含放大插图相图与理论式 (2.2.2) 波形、A04 左相图右理论色散响应；A05 零频 √Lorentzian 拟合与 H₀ 归一化频响和 A06 折算相位灵敏度（µrad/√Hz，含全频段 √Lorentzian 回补；A05 已跳过时改用默认模型：fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点斜率 K0，summary 标记 transfer_skipped 与 response_model）合并为一张双纵轴图（左轴相位灵敏度、右轴 |H|/H₀），另出一张相位灵敏度单面板图，两图 x 轴均为 log 1–1000 Hz；频响实测最高频点以外用 √Lorentzian 外推虚线并标 model extrapolation；参考检查仅作告警与标注，不扣留出图。"
         ]
       }
     ],
@@ -975,6 +1003,14 @@
           "A06"
         ],
         "PM_TONE_DURATION_S": [
+          "A05",
+          "A06"
+        ],
+        "SKIP_FREQUENCY_RESPONSE": [
+          "A05",
+          "A06"
+        ],
+        "DEFAULT_RESPONSE_FC_HZ": [
           "A05",
           "A06"
         ],

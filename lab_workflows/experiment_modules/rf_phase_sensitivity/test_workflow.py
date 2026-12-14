@@ -239,7 +239,8 @@ def rig(monkeypatch, tmp_path):
     monkeypatch.setattr(acquisition, "sleep", lambda s: events.append(("wait", s)))
     monkeypatch.setattr(acquisition, "_STATIC_GRID_DEG", tuple(range(0, 360, 45)))
     monkeypatch.setenv(PROGRESS_PROTOCOL_ENV, "jsonl")
-    p = replace(RfPhaseSensitivityParams(), pm_frequencies_hz=[20., 40.], pm_tone_duration_s=.5,
+    p = replace(RfPhaseSensitivityParams(), skip_frequency_response=False,
+                pm_frequencies_hz=[20., 40.], pm_tone_duration_s=.5,
                 noise_duration_s=4., noise_n_avg=2, welch_segment_s=2., static_point_duration_s=.05,
                 demod0_rate_sa_s=1000., demod0_dynamic_rate_sa_s=2000., system_settle_s=.1,
                 temp_switch_on_lag_s=.1, dynamic_temp_switch_on_lag_s=.2)
@@ -313,6 +314,8 @@ def test_preflight_and_defaults():
     assert p.pm_frequencies_hz == ([float(f) for f in range(3, 204, 10)]
                                    + [float(f) for f in range(250, 1001, 50)])
     assert p.pm_tone_duration_s == pytest.approx(4.0)
+    assert p.skip_frequency_response is True and p.default_response_fc_hz == pytest.approx(130.0)
+    assert p.response_fc_hz_effective == pytest.approx(130.0)
     assert p.noise_duration_s == pytest.approx(4.0) and p.noise_n_avg == 6
     assert p.temp_switch_on_lag_s == pytest.approx(2.0) and p.dynamic_temp_switch_on_lag_s == pytest.approx(4.0)
     # 功放物理旁路：DG 直驱电压设定与回路电阻估算，拖尾补偿默认关闭。
@@ -342,11 +345,17 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"Z_PULSE_WIDTH_US": 300})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [5., 5., 20.]})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [1., 5., 20.]})
-    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3., 103., 203.], "PM_TONE_DURATION_S": 2.0})
+    assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3., 103., 203.], "PM_TONE_DURATION_S": 2.0,
+                              "SKIP_FREQUENCY_RESPONSE": False})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3., 500., 1000.], "PM_TONE_DURATION_S": 4.0}) == []
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [10., 1100.], "PM_TONE_DURATION_S": 2.0})
     assert ADAPTER.preflight({"SYSTEM_SETTLE_S": 0.101, "DEMOD0_TC": .01})
-    assert ADAPTER.preflight({"DEMOD0_DYNAMIC_RATE": 1500.})
+    assert ADAPTER.preflight({"DEMOD0_DYNAMIC_RATE": 1500., "SKIP_FREQUENCY_RESPONSE": False})
+    # 跳过 A05 是正常选项；DEFAULT_RESPONSE_FC_HZ 只在跳过时参与校验。
+    assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True}) == []
+    assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True, "DEFAULT_RESPONSE_FC_HZ": 0.5})
+    assert ADAPTER.preflight({"DEFAULT_RESPONSE_FC_HZ": 0.5, "SKIP_FREQUENCY_RESPONSE": False}) == []
+    assert RfPhaseSensitivityParams(skip_frequency_response=True).response_fc_hz_effective == pytest.approx(130.0)
 
 
 def test_legacy_demod0_history_config_remains_readable():
@@ -355,9 +364,10 @@ def test_legacy_demod0_history_config_remains_readable():
         pm_frequencies_hz=[float(f) for f in range(10, 201, 10)], pm_tone_duration_s=2.0,
     )
     v4_only = ("Z_PULSE_VPP", "Z_DRIVE_SOURCE_IMPEDANCE_OHM")
+    v5_only = ("SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ")
     v1_params = legacy.to_external()
     for key in ("DEMOD0_DYNAMIC_TC", "DEMOD0_DYNAMIC_RATE", "NOISE_N_AVG", "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
-                *v4_only):
+                *v4_only, *v5_only):
         v1_params.pop(key)
     v1_params["DEMOD0_RATE"] = 2000.0
     cfg = run_format.initial_metadata(legacy) | {
@@ -375,7 +385,7 @@ def test_legacy_demod0_history_config_remains_readable():
     assert migrated.z_drive_source_impedance_ohm == pytest.approx(50.0)
 
     v2_params = legacy.to_external()
-    for key in ("NOISE_N_AVG", "DYNAMIC_TEMP_SWITCH_ON_LAG_S", *v4_only):
+    for key in ("NOISE_N_AVG", "DYNAMIC_TEMP_SWITCH_ON_LAG_S", *v4_only, *v5_only):
         v2_params.pop(key)
     cfg_v2 = run_format.initial_metadata(legacy) | {
         "completion_status": "completed",
@@ -389,7 +399,7 @@ def test_legacy_demod0_history_config_remains_readable():
 
     # 版本 3（功放仍在链路）的历史快照没有 DG 直驱键，按默认值补齐后仍可读。
     v3_params = legacy.to_external()
-    for key in v4_only:
+    for key in (*v4_only, *v5_only):
         v3_params.pop(key)
     cfg_v3 = run_format.initial_metadata(legacy) | {
         "completion_status": "completed",
@@ -401,6 +411,21 @@ def test_legacy_demod0_history_config_remains_readable():
     assert migrated_v3.z_pulse_vpp == pytest.approx(20.0)
     assert migrated_v3.z_drive_source_impedance_ohm == pytest.approx(50.0)
     assert migrated_v3.noise_n_avg == 6
+
+    # 版本 4 的历史快照没有跳过基带频响与默认拐点键，按默认值补齐后仍可读。
+    v4_params = legacy.to_external()
+    for key in v5_only:
+        v4_params.pop(key)
+    cfg_v4 = run_format.initial_metadata(legacy) | {
+        "completion_status": "completed",
+        "schema_version": 4,
+        "parameters": v4_params,
+    }
+    assert run_format.format_block_reason(cfg_v4) == ""
+    migrated_v4 = run_format.parameters(cfg_v4)
+    assert migrated_v4.skip_frequency_response is False
+    assert migrated_v4.default_response_fc_hz == pytest.approx(130.0)
+    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2, 3, 4, 5})
 
 
 def test_connect_rejects_missing_mod_option(rig):
@@ -496,6 +521,69 @@ def test_full_round_and_physical_phase_transfer(rig, capsys):
     assert "median_urad_per_sqrt_hz" in result["phase_referral"]["bands"][0]
     for artifact in (run_format.RESPONSE_PLOT, run_format.LOCAL_PLOT, run_format.TRANSFER_PLOT, run_format.NOISE_PLOT):
         assert (run_dir / "results" / artifact).is_file()
+
+
+def test_skip_frequency_response_switches_wideband_without_sweep(rig):
+    """SKIP_FREQUENCY_RESPONSE：A05 不开边带、不出 PM 帧，仍切宽带档；A06 无频响记录也运行。
+
+    分析改走默认线宽口径：fc 取参数值、H0 取工作点斜率 K0，summary 显式标记，
+    相位灵敏度逐频点满足 phase = ASD_y / (K0 / sqrt(1 + (f/fc)²))。
+    """
+    rig.p = replace(rig.p, skip_frequency_response=True)
+    run_dir = Workflow.run(rig.p, project_root=ROOT)
+    config = run_format.read_config(run_dir / "experiment_config.yaml")
+    dev = rig.lockin.device_id
+    # A05 全程未开 PM 边带，也没有任何 PM 帧。
+    assert not any(event[:2] == ("mfli", f"/{dev}/mods/0/sidebands/0/enable") and event[2] == 1
+                   for event in rig.events)
+    assert not any(event[:2] == ("mfli", f"/{dev}/mods/0/sidebands/1/enable") and event[2] == 1
+                   for event in rig.events)
+    labels = sorted(path.name for path in (run_dir / "raw").glob("*.npz"))
+    assert not any(name.startswith("pm_") for name in labels)
+    assert config["transfer"] == []
+    assert config["transfer_skip"]["requested"] is True and config["transfer_skip"]["skipped"] is True
+    assert config["transfer_skip"]["fc_hz"] == pytest.approx(rig.p.default_response_fc_hz)
+    assert config["transfer_skip"]["reason"]
+    assert config["transfer_lockin"]["skipped"] is True
+    assert config["transfer_lockin"]["frequencies_hz"] == []
+    assert config["transfer_lockin"]["time_constant_s"] == pytest.approx(rig.p.demod0_dynamic_tc_s)
+    # 宽带档仍然切换并回读，供 A06 使用。
+    assert config["dynamic_lockin"]["time_constant_s"] == pytest.approx(rig.p.demod0_dynamic_tc_s)
+    assert rig.lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/timeconstant"] == pytest.approx(
+        rig.p.demod0_dynamic_tc_s)
+    assert len(config["noise"]["xy_labels"]) == rig.p.noise_n_avg
+    assert config["completion_status"] == "completed"
+    assert rig.lockin.values[f"/{dev}/mods/0/sidebands/0/enable"] == 0
+    assert rig.lockin.values[f"/{dev}/sigouts/0/on"] == 0
+    _assert_parked(rig)
+    # 离线分析：默认线宽口径，跳过本身不降级质量。
+    summary = analysis.analyze(run_dir)
+    assert summary["transfer_skipped"] is True
+    assert summary["response_model"] == "default_fc_lorentzian"
+    assert summary["response_fc_hz"] == pytest.approx(rig.p.default_response_fc_hz)
+    assert summary["referral_quality"] == "ok" and summary["quality_passed"] is True
+    payload = json.loads((run_dir / "results" / run_format.SUMMARY).read_text(encoding="utf-8"))
+    assert payload["analysis_version"] == "rf-phase-sensitivity-v2"
+    assert payload["transfer_skipped"] is True
+    assert payload["response_model"] == "default_fc_lorentzian"
+    assert payload["response_fc_hz"] == pytest.approx(rig.p.default_response_fc_hz)
+    assert payload["configured_frequencies_hz"] == [] and payload["transfer_attempts"] == 0
+    assert payload["k0_closure"]["passed"] is False and "A05 已跳过" in payload["k0_closure"]["reason"]
+    assert payload["advisory_warnings"] == []
+    bands = payload["phase_referral"]["bands"]
+    assert len(bands) == 1 and bands[0]["source"] == "default_fc"
+    assert bands[0]["bins"] > 0
+    lor = payload["phase_referral"]["lorentzian_full_band"]
+    assert lor["available"] is True
+    assert lor["fc_hz"] == pytest.approx(rig.p.default_response_fc_hz)
+    assert lor["h0_v_per_rad"] == pytest.approx(abs(config["calibration"]["k0_v_per_rad"]))
+    # 跳过时仍出 phase_transfer.png，且交互数据非空。
+    for name in (run_format.TRANSFER_PLOT, run_format.NOISE_PLOT):
+        assert (run_dir / "results" / name).stat().st_size > 0
+        assert (run_dir / "results" / name.replace(".png", ".pdf")).stat().st_size > 0
+    chart = json.loads((run_dir / "results" / ("phase_transfer" + run_format.CHART_SUFFIX))
+                       .read_text(encoding="utf-8"))
+    assert chart["option"]["series"]
 
 
 def test_editable_y_rf_vpp_and_xy_biases(rig):

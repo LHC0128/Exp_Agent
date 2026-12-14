@@ -23,7 +23,8 @@ SETUP_KEYS = (
 )
 LOCAL_KEYS = ("LOCAL_SPAN_DEG",)
 SWEEP_KEYS = ("DEMOD0_DYNAMIC_TC", "DEMOD0_DYNAMIC_RATE", "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
-              "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S")
+              "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S", "SKIP_FREQUENCY_RESPONSE",
+              "DEFAULT_RESPONSE_FC_HZ")
 NOISE_KEYS = ("NOISE_DURATION_S", "NOISE_N_AVG", "WELCH_SEGMENT_S")
 MEASUREMENT_KEYS = tuple(SETUP_KEYS + LOCAL_KEYS + SWEEP_KEYS + NOISE_KEYS)
 assert set(MEASUREMENT_KEYS) == set(RfPhaseSensitivityParams.external_names()) - {"RUN_TAG"}
@@ -38,12 +39,15 @@ ACQUISITION = (
     Stage("A04", "局部 K₀ 标定", "测量", ("A03",), LOCAL_KEYS,
           artifacts=("raw/local_*_xy.npz",),
           quality_gates=("在工作点两侧以 MFLI 指令角加密细扫，按 Demod 4 Y 正交分量理论式 (2.2.2) 非线性拟合计算斜率 K₀ 与 X 正交泄漏（含首尾线性漂移扣除），并将 A05/A06 载波更新至局部拐点中心。",)),
-    Stage("A05", "基带频率响应测量", "测量", ("A04",), SWEEP_KEYS,
+    Stage("A05", "基带频率响应测量（可跳过）", "测量", ("A04",), SWEEP_KEYS,
           artifacts=("raw/pm_*.npz",),
-          quality_gates=("仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待。",)),
+          quality_gates=("仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；"
+                         "SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）；取消跳过时才开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；"
+                         "为真时不开 PM 边带、不采 PM 帧，只登记 transfer_skip / transfer_lockin 并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。",)),
     Stage("A06", "无调制噪声测量", "测量", ("A05",), NOISE_KEYS,
           artifacts=("raw/noise_*.npz",),
-          quality_gates=("保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待。",)),
+          quality_gates=("保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；"
+                         "A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (), (), quality_gates=(
         "DG 直驱无 1200B：先关 MFLI Out1/MOD 并清零偏置与幅值，Z/X 关闭归零并回读，"
         "停 Demod 4 传输并恢复温控与主场；共同触发保持。",)),
@@ -53,7 +57,8 @@ ANALYSIS = (
           artifacts=(run_format.SUMMARY, run_format.TRANSFER_TABLE, run_format.NOISE_TABLE,
                      *run_format.RESULT_FILES),
           quality_gates=("绘制 A03 含放大插图相图与理论式 (2.2.2) 波形、A04 左相图右理论色散响应；"
-                         "A05 零频 √Lorentzian 拟合与 H₀ 归一化频响和 A06 折算相位灵敏度（µrad/√Hz，含全频段 √Lorentzian 回补）"
+                         "A05 零频 √Lorentzian 拟合与 H₀ 归一化频响和 A06 折算相位灵敏度（µrad/√Hz，含全频段 √Lorentzian 回补；"
+                         "A05 已跳过时改用默认模型：fc 取 DEFAULT_RESPONSE_FC_HZ、H0 取工作点斜率 K0，summary 标记 transfer_skipped 与 response_model）"
                          "合并为一张双纵轴图（左轴相位灵敏度、右轴 |H|/H₀），另出一张相位灵敏度单面板图，两图 x 轴均为 log 1–1000 Hz；"
                          "频响实测最高频点以外用 √Lorentzian 外推虚线并标 model extrapolation；参考检查仅作告警与标注，不扣留出图。",)),
 )

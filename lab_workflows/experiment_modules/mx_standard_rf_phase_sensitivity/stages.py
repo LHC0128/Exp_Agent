@@ -12,10 +12,9 @@ FINISH_ID = "A07"
 RUN_ID = MEASUREMENT_IDS[-1]
 ANALYSIS_KEYS: tuple[str, ...] = ()
 
-# 建立本轮共同条件：射频、主场标定、读出、温控与 Z 通道正弦控制场。
-# 改任一项都要重做整条采集链（Z 控制场在 A02 写入，所以从 A02 起失效）。
-SETUP_KEYS = ("Y_RF_FREQ_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V", "CAL_K_HZ_PER_MA", "CAL_B_HZ",
-              "Z_CTRL_SINE_ENABLED", "Z_CTRL_VPP")
+# 建立本轮共同条件：射频、主场标定、读出与温控。
+# 改任一项都要重做整条采集链。
+SETUP_KEYS = ("Y_RF_FREQ_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V", "CAL_K_HZ_PER_MA", "CAL_B_HZ")
 # A02–A04 的窄带静态读出；A05/A06 改用 SWEEP_KEYS 里的宽带档。
 READOUT_KEYS = ("DEMOD_IDX", "DEMOD_SIGNAL_RANGE", "DEMOD_ORDER", "DEMOD_TC", "DEMOD_RATE",
                 "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S", "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
@@ -34,14 +33,14 @@ ACQUISITION = (
           display_parameters=("RUN_TAG", *SETUP_KEYS),
           quality_gates=("不连接硬件；GS200 电流由 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算并按 "
                          "main_magnetic_field 限值校验，载波包络按 A05 的 2° 峰值边带与偏置合计后按 "
-                         "MFLI Signal Output 1 ±10 V 校验；启用正弦控制场时按 Z_magnetic_field 校验 ±Z_CTRL_VPP/2 "
-                         "峰值，关闭时保持脉冲链输出 OFF 回读。",)),
+                         "MFLI Signal Output 1 ±10 V 校验；Z 通道保持脉冲链输出 OFF，只按 Z_magnetic_field "
+                         "校验 0 V。",)),
     Stage("A02", "连接设备、时钟、主场与载波准备", "准备", ("A01",), READOUT_KEYS,
           artifacts=("experiment_config.yaml",),
           quality_gates=("按设备库同步 10 MHz 并严格回读；温控开关 5 V DC + ON；X 偏置回读；共同触发方波与 "
-                         "SYNC 回读；Z 通道按 Z_CTRL_SINE_ENABLED 写连续正弦控制场（频率等于载波、偏置 0、不设相位，"
-                         "峰值按 Z_magnetic_field 校验）或保持脉冲链关闭，两者都逐项回读；Demod 4 / Osc 4 窄带静态"
-                         "读出；MF-MOD 只开连续载波（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。",)),
+                         "SYNC 回读；Z 通道保持脉冲链关闭（burst、调制、SYNC 与输出逐项回读为 OFF，"
+                         "Z_magnetic_field 校验 0 V）；Demod 4 / Osc 4 窄带静态读出；MF-MOD 只开连续载波"
+                         "（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。",)),
     Stage("A03", "整周相位扫描与圆拟合", "采集", ("A02",), SCAN_KEYS,
           artifacts=("raw/mx_std_settle_*.npz", "raw/mx_std_warmup_*.npz", "raw/mx_std_coarse_*.npz",
                      "raw/mx_std_repeat_*.npz"),
@@ -55,7 +54,7 @@ ACQUISITION = (
           artifacts=("raw/mx_std_pm_*.npz",),
           quality_gates=("仅对 A05/A06 把 MFLI Demod 4 切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE"
                          "（A03/A04 的窄带滤波不动）。MF-MOD 载波与 MF-MOD 选件始终必需；"
-                         "SKIP_FREQUENCY_RESPONSE 为假时额外开启 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换边带频率并逐点采集 XY 帧，"
+                         "SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）：取消跳过时才额外开启 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换边带频率并逐点采集 XY 帧，"
                          "每点恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待后写盘；为真时不开边带、不扫频、"
                          "不出 PM 帧，但仍把 Demod 4 切到宽带档供 A06 使用，并按 DEFAULT_RESPONSE_FC_HZ 与 "
                          "H0 = K0 的默认 √Lorentzian 线型回补。",)),

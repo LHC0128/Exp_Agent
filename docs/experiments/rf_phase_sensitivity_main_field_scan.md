@@ -67,7 +67,7 @@ learned_notes:
 2. 复位 MFLI Demod 4 的静态滤波与解调相位（上一点结束时停在 A05/A06 的高带宽设置）。
 3. 整周相位响应扫描并选择工作点，把解调相位转到切线方向。
 4. 在局部跨度内加密细扫，`(2.2.2)` 理论式拟合本点 K₀ 与 X 正交残留。
-5. 打开相干边带 PM，按 `PM_FREQUENCIES_HZ` 顺序测基带频率响应。
+5. 默认固定带宽：该点跳过 A05 的 PM 扫频，按 `DEFAULT_RESPONSE_FC_HZ`（默认 130 Hz，fc/HWHM）的 √Lorentzian 回补；取消勾选 `SKIP_FREQUENCY_RESPONSE` 时才打开相干边带 PM，按 `PM_FREQUENCIES_HZ` 顺序实测基带频率响应。
 6. 关闭边带保留连续载波，按 `NOISE_N_AVG × NOISE_DURATION_S` 分段独立进出温控窗口采集无调制噪声。
 7. 该点的 `raw/` 已落盘后，在采集进程内重跑单点实验的离线分析，得到该点相位灵敏度谱（µrad/√Hz）与 K₀，并算底噪。
 
@@ -118,5 +118,7 @@ data/rf_phase_sensitivity_main_field_scan/<MMDD_HHMMSS>_<RUN_TAG>/
 | `MAIN_FIELD_CURRENT_MA` | 兼容键，不参与扫描 | mA | 只读隐藏；点级参数快照里才等于该点电流 |
 
 > 当前取值以 [默认参数文件](../../params/experiments/rf-phase-sensitivity-main-field-scan.yaml) 为准；单次运行的真实参数见它自己的 `experiment_config.yaml`。
+
+单点实验的 `SKIP_FREQUENCY_RESPONSE` / `DEFAULT_RESPONSE_FC_HZ` 在本实验里按点生效，默认 `SKIP_FREQUENCY_RESPONSE=true`（固定带宽）：每个电流点仍照常做 A03/A04 与 A06，只跳过该点 A05 的 PM 扫频；跳过不降级该点质量结论，取消勾选才逐点实测频响。
 
 运行页是交互流程图：扫描轴与 Y 射频/X/Y 偏置、TEC 目标在 A03 节点编辑，基带频率、噪声分段、局部跨度、Z 脉冲与解调滤波在 A04 节点编辑；改任一测量参数都会使 A03 之后的节点失效。分步会话结束时按最优点决定主场结束状态；「运行所选」只执行勾选节点，缺前置会列出并拒绝。历史 Tab 的填回只把参数快照填成草稿，不改变下一次实验参数。

@@ -3,6 +3,9 @@
 1200B 功放已物理旁路，DG4000 直驱 Z 线圈：Z 脉冲按 ``Z_PULSE_VPP`` 设电压（默认 20 Vpp，
 DG 高阻档上限），线圈峰值电流按已知回路电阻估算、不是直接测量值；``Z_PEAK_CURRENT_MA``
 与 ``AMPLIFIER_*`` 只保留用于读取旧配置和历史快照。拖尾补偿默认关闭（只发原升余弦 ±脉冲）。
+
+``SKIP_FREQUENCY_RESPONSE`` 只跳过 A05 的 PM 扫频：A05 仍把 Demod 4 切到宽带档供 A06 用，
+不开边带、不采 PM 帧；分析改按默认 √Lorentzian（fc 取 ``DEFAULT_RESPONSE_FC_HZ``、H0 = K0）回补。
 """
 from __future__ import annotations
 
@@ -26,11 +29,13 @@ CARRIER_HZ = 5000.0
 # 11-25 实机记录：0.5 Vpp 下读出饱和、0.05 Vpp 保持线性，默认取 0.05 Vpp。
 CARRIER_VPP = 0.5
 READOUT_DEMOD_IDX = 3
+# 跳过 A05 时默认 √Lorentzian 的拐点 fc（HWHM，不是 FWHM 线宽），与标准 Mx 实验同一取值。
+DEFAULT_RESPONSE_FC_HZ = 130.0
 
 
 @dataclass
 class RfPhaseSensitivityParams(ExperimentParams):
-    schema_version: ClassVar[int] = 4
+    schema_version: ClassVar[int] = 5
     # 本实验的 1200B 已物理旁路：DG4000 直驱 Z 线圈，不连接也不开关功放。
     z_drive_amplifier_enabled: ClassVar[bool] = False
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
@@ -115,6 +120,15 @@ class RfPhaseSensitivityParams(ExperimentParams):
                     "共 21 点、250–1000 Hz 每 50 Hz 共 16 点，错开 50 Hz 工频）。")
     pm_tone_duration_s: float = parameter(default=PM_TONE_DURATION_S, external_name="PM_TONE_DURATION_S",
                                          label="每档 MFLI 音调采集时长", unit="s", minimum=0.5, maximum=12.)
+    skip_frequency_response: bool = parameter(
+        default=True, external_name="SKIP_FREQUENCY_RESPONSE", label="跳过基带频响测量", group="basic",
+        description="默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），"
+                    "相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补"
+                    "（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。")
+    default_response_fc_hz: float = parameter(
+        default=DEFAULT_RESPONSE_FC_HZ, external_name="DEFAULT_RESPONSE_FC_HZ", label="默认响应拐点 fc",
+        unit="Hz", group="basic", minimum=1.0, maximum=2000.0, active_when="SKIP_FREQUENCY_RESPONSE",
+        description="跳过 A05 时使用的 √Lorentzian 拐点 fc：H(f) = H0 / sqrt(1 + (f/fc)²)。")
     noise_duration_s: float = parameter(default=4., external_name="NOISE_DURATION_S", label="单段无调制噪声采集时长",
                                        unit="s", minimum=1., maximum=60., group="basic",
                                        description="A06 每次关闭温控窗口内连续采集无调制噪声的时长；推荐 4 s 以限制单次关温控温漂。")
@@ -193,6 +207,11 @@ class RfPhaseSensitivityParams(ExperimentParams):
     def sweep_order_hz(self) -> list[float]:
         return list(self.pm_frequencies_hz)
 
+    @property
+    def response_fc_hz_effective(self) -> float | None:
+        """跳过 A05 时实际使用的默认 √Lorentzian 拐点 fc（Hz）；未跳过时为 None。"""
+        return float(self.default_response_fc_hz) if self.skip_frequency_response else None
+
     @classmethod
     def migrate_external(cls, values: dict[str, Any], schema_version: int) -> dict[str, Any]:
         migrated = super().migrate_external(values, schema_version)
@@ -206,6 +225,10 @@ class RfPhaseSensitivityParams(ExperimentParams):
             # 4：功放物理旁路，新增 DG 直驱电压设定与源阻抗；旧快照按默认值补齐。
             migrated.setdefault("Z_PULSE_VPP", 20.0)
             migrated.setdefault("Z_DRIVE_SOURCE_IMPEDANCE_OHM", 50.0)
+        if schema_version < 5:
+            # 5：新增跳过基带频响与默认响应拐点；旧快照按实测路径补齐（False）。
+            migrated.setdefault("SKIP_FREQUENCY_RESPONSE", False)
+            migrated.setdefault("DEFAULT_RESPONSE_FC_HZ", DEFAULT_RESPONSE_FC_HZ)
         return migrated
 
     def _noise_welch_segments(self) -> int:
@@ -264,6 +287,9 @@ class RfPhaseSensitivityParams(ExperimentParams):
         if chain_params.amplifier_enabled(self) and math.isfinite(self.amplifier_gain_db) and not math.isclose(
                 self.amplifier_gain_db * 2, round(self.amplifier_gain_db * 2), abs_tol=1e-9):
             errors.append("1200B 增益须为 0.5 dB 的整数倍")
+        if self.skip_frequency_response and (not math.isfinite(self.default_response_fc_hz)
+                                             or self.default_response_fc_hz <= 0):
+            errors.append("跳过基带频响时 DEFAULT_RESPONSE_FC_HZ 必须是有限正数")
         return errors
 
     @classmethod
@@ -272,6 +298,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
         return {} if p.validate_model() else dict(
             y_rf_vpk=p.y_carrier_vpk, z_pulse_vpp=p.pulse_vpp, pulse_period_us=p.pulse_period_us,
             pm_depth_deg_peak=PM_DEPTH_DEG, pm_sweep_order_hz=p.sweep_order_hz,
+            response_fc_hz_effective=p.response_fc_hz_effective,
             welch_resolution_hz=1 / p.welch_segment_s,
             total_noise_duration_s=p.noise_n_avg * p.noise_duration_s,
             noise_welch_segments=p._noise_welch_segments())

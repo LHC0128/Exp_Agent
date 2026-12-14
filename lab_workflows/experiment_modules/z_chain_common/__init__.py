@@ -8,6 +8,10 @@ Y 射频相位写入、角度网格与 Z(φ) = c0 + c+1 e^{iφ} + c−1 e^{−i�
 - sine_control：Z 通道连续正弦控制场的写入、幅度调整与严格回读；
 - mx_phase：两个标准 Mx 实验共用的帧体检、圆拟合、工作点与细扫斜率纯算法；
 - mx_acquisition：两个标准 Mx 实验共用的锁相回读、XY 帧采集与稳定等待；
+- mx_phase_sensitivity_acquisition：Mx 相位灵敏度族共用的 A03–A06 采集编排（帧标签前缀与
+  激励模式由 AcquisitionSpec 参数化）；
+- mx_phase_sensitivity_analysis：Mx 相位灵敏度族共用的相图、频响与相位灵敏度分析
+  （run_format、分析版本与产物文件名由 AnalysisSpec 参数化）；
 - mx_prep：两个标准 Mx 实验共用的映射/选件/限值检查、温控、触发、主场与安全收尾步骤；
 - mx_carrier：两个标准 Mx 实验共用的 MFLI MF-MOD 载波会话（含 PM 扫频与逐频点换频）；
 - signal_fit：整周切线对齐、理论式 (2.2.2) 与零频 √Lorentzian 拟合；

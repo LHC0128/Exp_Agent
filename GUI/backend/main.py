@@ -149,6 +149,10 @@ from .mx_standard_rf_phase_sensitivity import (
     MxStandardRfPhaseSensitivitySessionService,
     create_router as mx_standard_rf_phase_sensitivity_router,
 )
+from .mx_sine_control_rf_phase_sensitivity import (
+    MxSineControlRfPhaseSensitivitySessionService,
+    create_router as mx_sine_control_rf_phase_sensitivity_router,
+)
 from .mx_sine_control_field_optimization import (
     MxSineControlFieldOptimizationSessionService,
     create_router as mx_sine_control_field_optimization_router,
@@ -230,6 +234,7 @@ def _workflow_session_services():
         pi_pulse_calibration_sessions,
         pi_width_scan_sessions,
         rf_phase_response_sessions, rf_phase_sensitivity_sessions, mx_standard_rf_phase_sensitivity_sessions,
+        mx_sine_control_rf_phase_sensitivity_sessions,
         mx_sine_control_field_optimization_sessions,
         rf_phase_sensitivity_main_field_scan_sessions,
         bperp_null_sessions,
@@ -366,6 +371,8 @@ rf_phase_sensitivity_sessions = RfPhaseSensitivitySessionService(lambda: ROOT, m
 app.include_router(rf_phase_sensitivity_router(rf_phase_sensitivity_sessions))
 mx_standard_rf_phase_sensitivity_sessions = MxStandardRfPhaseSensitivitySessionService(lambda: ROOT, manager)
 app.include_router(mx_standard_rf_phase_sensitivity_router(mx_standard_rf_phase_sensitivity_sessions))
+mx_sine_control_rf_phase_sensitivity_sessions = MxSineControlRfPhaseSensitivitySessionService(lambda: ROOT, manager)
+app.include_router(mx_sine_control_rf_phase_sensitivity_router(mx_sine_control_rf_phase_sensitivity_sessions))
 mx_sine_control_field_optimization_sessions = MxSineControlFieldOptimizationSessionService(lambda: ROOT, manager)
 app.include_router(mx_sine_control_field_optimization_router(mx_sine_control_field_optimization_sessions))
 rf_phase_sensitivity_main_field_scan_sessions = RfPhaseSensitivityMainFieldScanSessionService(lambda: ROOT, manager)
