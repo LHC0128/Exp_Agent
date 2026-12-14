@@ -204,14 +204,14 @@ devices:
   mfli_dev30661:
     instrument: lockin_amplifier
     model: MFLI
-    label: MFLI 锁相放大器（dev32501，PCIe）
+    label: MFLI 锁相放大器（dev32501，本机 1GbE）
     resource: null
     reference_clock: EXT
     connection:
       device_id: dev32501
-      host: 192.168.124.163
+      host: 127.0.0.1
       port: 8004
-      interface: PCIe
+      interface: 1GbE
     capabilities:
       channels:
       - 0
