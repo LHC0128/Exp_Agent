@@ -93,10 +93,12 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
         devices["gs200"] = session.connect(
             "gs200", str(main_field["resource"]), lambda: GS200Instrument(main_field["resource"])
         )
-        tec_cfg = mapping[TEC_KEY]
-        devices["tec"] = session.connect_optional(
-            "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC"
-        )
+        devices["tec"] = None
+        if ctx.params.set_tec_target:
+            tec_cfg = mapping[TEC_KEY]
+            devices["tec"] = session.connect_optional(
+                "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC"
+            )
         devices["optional_connection_errors"] = session.optional_connection_errors()
     except BaseException:
         session.cleanup_connection_failure()

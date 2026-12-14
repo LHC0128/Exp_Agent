@@ -262,7 +262,10 @@ def acquire_noise(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -> dict:
             and not any(row.get("accepted") for row in ctx.state.get("transfer") or ())):
         raise SafetyAbort("缺少本轮有效频响采集记录；A06 必须在 A05 之后按同一轮执行")
     hooks.set_phase(ctx, float(working["command_deg"]))
-    hooks.stop_pm(ctx)
+    if p.demod_idx == 0:
+        hooks.verify_carrier(ctx, output=True)
+    else:
+        hooks.stop_pm(ctx)
     lockin = hooks.readback(ctx, dynamic=True)
     segments = int(p.noise_segments)
     state: dict[str, Any] = dict(accepted=False, electrical_accepted=True, quality_passed=False,

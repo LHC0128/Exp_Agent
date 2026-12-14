@@ -225,16 +225,22 @@ def rig(monkeypatch, tmp_path):
     channels = dict(x=1, z=2, trigger=3, temp=4)
     proxy = RoutedSignalGenerator({i: SignalGeneratorRoute(dev, c, name) for i, (name, dev, c) in enumerate(
         (("x", xygen, 1), ("z", zgen, 1), ("trigger", zgen, 2), ("temp", temp, 2)), 1)})
-    devices = dict(hf2=lockin, gs200=gs, signals=proxy, channels=channels, tec=tec)
+    # 替换工厂而非连接编排：能力检查与 TEC 门控仍走真实逻辑。
+    shared = preparation.rf_phase_prep
+    mapping = load_mapping(ROOT)
+    mapping[preparation.LOCKIN_KEY]["capabilities"] = dict(lockin.capabilities)
+    monkeypatch.setattr(preparation, "load_mapping", lambda root: mapping)
 
-    def connect(ctx, **kwargs):
-        preparation._require_mfli_capabilities(lockin.capabilities, require_mod_option=True)
-        for name, device in (("xy", xygen), ("z", zgen), ("temp", temp), ("hf2", lockin),
-                             ("gs200", gs), ("tec", tec)):
-            ctx.device_session.connect(name, name, lambda device=device: device)
-        ctx.devices.update(devices)
+    def connect_routes(session, name, routes):
+        for role, device in (("xy", xygen), ("z", zgen), ("temp", temp)):
+            session.connect(role, role, lambda device=device: device)
+        return proxy, channels
 
-    monkeypatch.setattr(preparation, "_connect_devices", connect)
+    monkeypatch.setattr(shared, "connect_signal_generator_routes", connect_routes)
+    monkeypatch.setattr(shared, "create_lockin", lambda cfg: lockin)
+    monkeypatch.setattr(shared, "initialize_lockin_inputs", lambda mfli: None)
+    monkeypatch.setattr(shared, "GS200Instrument", lambda resource: gs)
+    monkeypatch.setattr(shared, "TECInstrument", tec)
     monkeypatch.setattr(preparation, "clocks", lambda ctx: {"fake": "EXT"})
     monkeypatch.setattr(acquisition, "sleep", lambda s: events.append(("wait", s)))
     monkeypatch.setattr(acquisition, "_STATIC_GRID_DEG", tuple(range(0, 360, 45)))
@@ -248,12 +254,12 @@ def rig(monkeypatch, tmp_path):
     dev = lockin.device_id
 
     def center():
-        # MF-MOD 保持统一 10 MHz 相干参考，载波中心由 MFLI 相位指令直接决定。
-        return float(lockin.values[f"/{dev}/mods/0/carrier/phaseshift"]) + 37.0
+        field = "demods/1/phaseshift" if lockin.capabilities["demodulators"] == 1 else "mods/0/carrier/phaseshift"
+        return float(lockin.values[f"/{dev}/{field}"]) + 37.0
 
     def collect(instr, config, index, rate, **kwargs):
-        assert index == READOUT_DEMOD_IDX
-        tc_now = lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/timeconstant"]
+        assert index == lockin.capabilities["demodulators"] - 1
+        tc_now = lockin.values[f"/{dev}/demods/{index}/timeconstant"]
         expected_req = (p.demod0_dynamic_rate_sa_s
                         if math.isclose(tc_now, p.demod0_dynamic_tc_s, rel_tol=1e-6) else p.demod0_rate_sa_s)
         assert kwargs["strict_cleanup"] and config.grid_mode == 4 and kwargs["requested_rate"] == expected_req
@@ -265,7 +271,7 @@ def rig(monkeypatch, tmp_path):
         if lockin.values[f"/{dev}/mods/0/enable"] and sb_on:
             f = lockin.values[f"/{dev}/oscs/{MOD_SIDEBAND_OSC_IDXS[0]}/freq"]
             theta += lockin.values[f"/{dev}/mods/0/index"] * np.sin(2 * np.pi * f * t) / np.sqrt(1 + (f / 85.)**2)
-        phase_shift = np.deg2rad(lockin.get_double(lockin.demod_path(READOUT_DEMOD_IDX) + "/phaseshift"))
+        phase_shift = np.deg2rad(lockin.get_double(lockin.demod_path(index) + "/phaseshift"))
         z = (.1j * np.sin(theta) + .02 * np.cos(theta)) * np.exp(-1j * phase_shift)
         snaps = dict(actual_rate=rate, time_source="module_timestamp", acquisition_module="daq", unit="V")
         return [SimpleNamespace(signal_name=f"sample.{key}", values=signal + rnd.normal(0, 6e-6, t.size),
@@ -280,7 +286,7 @@ def rig(monkeypatch, tmp_path):
         return original_write(path, label, kind, metadata, **arrays)
 
     monkeypatch.setattr(run_format, "write_frame", checked_write)
-    return SimpleNamespace(events=events, p=p, xy=xygen, z=zgen, temp=temp, gs=gs_state, lockin=lockin)
+    return SimpleNamespace(events=events, p=p, xy=xygen, z=zgen, temp=temp, gs=gs_state, lockin=lockin, tec=tec, mapping=mapping)
 
 
 def _ctx(rig):
@@ -298,7 +304,7 @@ def _assert_parked(rig):
     assert vals[f"/{dev}/mods/0/output"] == 0
     assert vals[f"/{dev}/mods/0/sidebands/0/enable"] == 0 and vals[f"/{dev}/mods/0/sidebands/1/enable"] == 0
     assert vals[f"/{dev}/mods/0/carrier/amplitude"] == 0.0
-    assert vals[f"/{dev}/demods/{READOUT_DEMOD_IDX}/enable"] == 0
+    assert vals[f"/{dev}/demods/{rig.p.demod0_idx}/enable"] == 0
     for ch in (rig.xy.channels[1], rig.z.channels[1]):
         assert ch["shape"] == "DC" and ch["output"] is False and ch["offset"] == ch["dc_level"] == 0.
     assert rig.z.channels[2]["output"] is True
@@ -308,7 +314,8 @@ def _assert_parked(rig):
 
 def test_preflight_and_defaults():
     p = RfPhaseSensitivityParams.from_yaml(ROOT / "params/experiments/rf-phase-sensitivity.yaml")
-    assert p == RfPhaseSensitivityParams() and p.demod0_idx == 3 and ADAPTER.preflight({}) == []
+    assert p == RfPhaseSensitivityParams(demod0_idx=0) and ADAPTER.preflight({}) == []
+    assert RfPhaseSensitivityParams().demod0_idx == 3
     assert p.demod0_tc_s == pytest.approx(0.001) and p.demod0_rate_sa_s == pytest.approx(5000.)
     assert p.demod0_dynamic_tc_s == pytest.approx(1e-6) and p.demod0_dynamic_rate_sa_s == pytest.approx(50000.)
     assert p.pm_frequencies_hz == ([float(f) for f in range(3, 204, 10)]
@@ -339,7 +346,10 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"Y_RF_VPP": 21.0})
     assert ADAPTER.preflight({"Y_RF_VPP": 2.0, "Y_BIAS_V": 9.5})
     assert ADAPTER.preflight({"Y_RF_FREQ_HZ": 6000.0})
-    assert ADAPTER.preflight({"DEMOD0_IDX": 0})
+    assert ADAPTER.preflight({"DEMOD0_IDX": 0}) == []
+    assert ADAPTER.preflight({"DEMOD0_IDX": 0, "SKIP_FREQUENCY_RESPONSE": False})
+    assert ADAPTER.preflight({"DEMOD0_IDX": 1})
+    assert ADAPTER.preflight({"DEMOD0_IDX": 3})
     assert ADAPTER.preflight({"Z_PULSE_VPP": 12.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0}) == []
     assert ADAPTER.preflight({"Z_PULSE_VPP": 14.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0})
     assert ADAPTER.preflight({"Z_PULSE_WIDTH_US": 300})
@@ -354,7 +364,7 @@ def test_preflight_and_defaults():
     # 跳过 A05 是正常选项；DEFAULT_RESPONSE_FC_HZ 只在跳过时参与校验。
     assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True}) == []
     assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True, "DEFAULT_RESPONSE_FC_HZ": 0.5})
-    assert ADAPTER.preflight({"DEFAULT_RESPONSE_FC_HZ": 0.5, "SKIP_FREQUENCY_RESPONSE": False}) == []
+    assert not RfPhaseSensitivityParams(default_response_fc_hz=0.5, skip_frequency_response=False).validate_model()
     assert RfPhaseSensitivityParams(skip_frequency_response=True).response_fc_hz_effective == pytest.approx(130.0)
 
 
@@ -426,6 +436,28 @@ def test_legacy_demod0_history_config_remains_readable():
     assert migrated_v4.skip_frequency_response is False
     assert migrated_v4.default_response_fc_hz == pytest.approx(130.0)
     assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2, 3, 4, 5})
+
+
+def test_basic_fixed_bandwidth_phase_and_shutdown(rig):
+    rig.p = replace(rig.p, demod0_idx=0, skip_frequency_response=True, set_tec_target=False)
+    dev = rig.lockin.device_id
+    rig.lockin.capabilities.update(options=[], demodulators=1, oscillators=1, max_frequency_hz=500000)
+    rig.mapping[preparation.LOCKIN_KEY]["capabilities"] = dict(rig.lockin.capabilities)
+    rig.lockin.values.update({f"/{dev}/sigouts/0/imp50": 0, f"/{dev}/sigouts/0/diff": 0})
+    run_dir = Workflow.run(rig.p, project_root=ROOT)
+    cfg = run_format.read_config(run_dir / "experiment_config.yaml")
+    assert cfg["completion_status"] == "completed" and cfg["transfer_skip"]["skipped"]
+    assert cfg["noise"]["accepted"] and cfg["calibration"]["accepted"]
+    for key in ("lockin", "dynamic_lockin"):
+        assert cfg[key]["demod_idx"] == cfg[key]["osc_select"] == 0
+    writes = [(evt[1], evt[2]) for evt in rig.events if evt[0] == "mfli"]
+    assert not any("/mods/" in path or "/oscs/3/" in path or "/demods/3/" in path for path, _ in writes)
+    assert len({v for path, v in writes if path.endswith("/demods/1/phaseshift")}) >= 8
+    assert any(v != 0 for path, v in writes if path.endswith("/demods/0/phaseshift"))
+    assert rig.lockin.values[f"/{dev}/sigouts/0/amplitudes/1"] == 0
+    assert rig.lockin.values[f"/{dev}/sigouts/0/enables/1"] == 0
+    rig.tec.assert_not_called()
+    _assert_parked(rig)
 
 
 def test_connect_rejects_missing_mod_option(rig):
@@ -920,7 +952,7 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
     mapping.get("mapping", {}).pop("coil_current_scope", None)
     mapping.get("mapping", {}).pop("coil_drive_amplifier", None)
     (config / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
-    params, loaded = preparation.preflight(RfPhaseSensitivityParams(), tmp_path)
+    params, loaded = preparation.preflight(RfPhaseSensitivityParams(demod0_idx=0), tmp_path)
     assert "coil_drive_amplifier" not in loaded
     assert params.z_drive_amplifier_enabled is False
 

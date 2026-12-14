@@ -1,11 +1,11 @@
-"""设备预检、公共 Z 链配置与基于 MFLI MF-MOD 的输出准备及安全恢复。"""
+"""设备预检、公共 Z 链配置与MFLI 普通正弦或 MF-MOD 输出准备及安全恢复。"""
 from __future__ import annotations
 
 import math
 from dataclasses import asdict
 from typing import Any
 
-from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod, lockin_capabilities
+from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 from signal_generator.types import normalize_output_load
 
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
@@ -21,7 +21,7 @@ from ...steps import (
     write_temperature_switch_verified,
 )
 from ...steps.coil_drive_chain import SafetyAbort
-from ..z_chain_common import prep
+from ..z_chain_common import basic_carrier, prep
 from ..z_chain_common import rf_phase_prep
 from ..z_chain_common.rf_phase_prep import clocks, dg_output, installed_lockin_options
 from ..z_chain_common.rf_phase_prep import dc_level as _dc_level
@@ -49,7 +49,7 @@ from ..z_chain_common.rf_phase import (
 )
 from . import run_format
 from .models import (MFLI_MAX_SIGOUT_V, MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS,
-                     READOUT_DEMOD_IDX, READOUT_OSC_IDX)
+                     READOUT_DEMOD_IDX)
 
 # 1200B 已物理旁路：本实验不要求 coil_drive_amplifier 映射。
 _EXPECTED = {
@@ -68,9 +68,16 @@ _SIGNAL_ROUTE_SPECS = (
     ("trigger", TRIGGER_KEY),
     ("temp", TEMP_SWITCH_KEY),
 )
-def _require_mfli_capabilities(capabilities: dict | None, *, require_mod_option: bool) -> None:
-    """确认 MFLI 具备四通道（MF-MD）及实机相干调制器（MF-MOD）选件。"""
+
+
+def _require_mfli_capabilities(capabilities: dict | None, *, require_mod_option: bool,
+                               demod_idx: int = READOUT_DEMOD_IDX) -> None:
+    """普通正弦使用基础通道；独立读出要求 MF-MD 和 MF-MOD。"""
     installed = installed_lockin_options(capabilities)
+    if demod_idx == 0:
+        if "MD" in installed:
+            raise ValueError("DEMOD0_IDX=0 仅适用于无 MF-MD 的基础版 MFLI")
+        return
     if "MD" not in installed:
         raise ValueError("MFLI 缺少 MF-MD 选件，无法同时分配 MOD 载波/调制振荡器与 Demod 4 独立读出")
     if require_mod_option and "MOD" not in installed:
@@ -81,8 +88,9 @@ def preflight(params, root):
     """在连接前解析当前映射；仅接受已定义的电平、功耗、MFLI 通道和 DAQ 边界。"""
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
-    if params.demod0_idx != READOUT_DEMOD_IDX:
-        raise ValueError("启用 MF-MOD 后 Demod 1–3 被调制器占用，原子读出须使用 Demod 4（索引 3）")
+    # 兼容旧的索引 0 实测频响数据，仅在新实验上机前限制组合。
+    if params.demod0_idx == 0 and not params.skip_frequency_response:
+        raise ValueError("DEMOD0_IDX=0 的普通正弦仅支持固定带宽，请启用 SKIP_FREQUENCY_RESPONSE")
     mapping = load_mapping(root)
     validate_mapping_usage(run_format.REQUIRED_MAPPING_KEYS, root)
     for key, (kind, models) in _EXPECTED.items():
@@ -100,10 +108,7 @@ def preflight(params, root):
 
     lockin_cfg = mapping[LOCKIN_KEY]
     declared_caps = lockin_cfg.get("capabilities") or {}
-    caps = lockin_capabilities("MFLI", declared_caps.get("options", []))
-    if caps["demodulators"] < 4 or caps["oscillators"] < 3:
-        raise ValueError("MFLI 必须具备至少 4 个解调器与 3 个振荡器（需要 MF-MD 选件）")
-    _require_mfli_capabilities(declared_caps, require_mod_option=False)
+    _require_mfli_capabilities(declared_caps, require_mod_option=True, demod_idx=params.demod0_idx)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     plans = acquisition_preflight(lockin_cfg, experiment_acquisition_requests(run_format.EXPERIMENT_ID, params.to_external()))
     if not plans or any(plan["acquisition_module"] != "daq" for plan in plans):
@@ -151,17 +156,18 @@ def preflight(params, root):
 
 
 def _connect_devices(ctx):
-    """连接本实验全部输出路由；要求 MFLI 具备 MF-MD 与 MF-MOD 选件。"""
+    """连接本实验全部输出路由；按所选载波路径复核 MFLI 实际选件。"""
     rf_phase_prep.connect_devices(
         ctx, experiment_id=run_format.EXPERIMENT_ID, route_specs=_SIGNAL_ROUTE_SPECS,
-        require_capabilities=lambda capabilities: _require_mfli_capabilities(capabilities, require_mod_option=True))
+        require_capabilities=lambda caps: _require_mfli_capabilities(
+            caps, require_mod_option=True, demod_idx=ctx.params.demod0_idx))
 
 
 def apply_oscillator_layout(ctx):
     """把 Demod n ↔ Osc n 布局写到会话，供共享 Carrier 与 lockin_readback 使用。"""
     ctx.mod_carrier_osc_idx = MOD_CARRIER_OSC_IDX
     ctx.mod_sideband_osc_idxs = MOD_SIDEBAND_OSC_IDXS
-    ctx.readout_osc_idx = READOUT_OSC_IDX
+    ctx.readout_osc_idx = ctx.params.demod0_idx
 
 
 def connect_and_synchronize(ctx):
@@ -203,17 +209,17 @@ def configure_readout_demodulator(
     ctx, *, rate_sa_s: float, time_constant_s: float, phase_deg: float,
     state_key: str, actual_rate_key: str, configure_input: bool, stage_tag: str,
 ):
-    """配置并严格回读 MFLI Signal Input 1 / Osc 4 与独立读出解调器 Demod 4。"""
+    """配置并严格回读 MFLI Signal Input 1 与所选 Demod n / Osc n。"""
     p = ctx.params
     mfli = _rf_devices(ctx)["hf2"]
     if configure_input:
         demod.configure_signal_input(mfli, SignalInputConfig(input_index=0, range=p.demod0_signal_range_v, diff=False))
-        demod.configure_oscillator(mfli, OscillatorConfig(osc_index=READOUT_OSC_IDX, frequency=p.y_rf_freq_hz))
+        demod.configure_oscillator(mfli, OscillatorConfig(osc_index=p.demod0_idx, frequency=p.y_rf_freq_hz))
     config = DemodulatorConfig(
         demod_index=p.demod0_idx,
         rate=rate_sa_s,
         input_channel=0,
-        osc_select=READOUT_OSC_IDX,
+        osc_select=p.demod0_idx,
         time_constant=time_constant_s,
         order=p.demod0_order,
         phase=phase_deg,
@@ -232,7 +238,7 @@ def configure_readout_demodulator(
         model=mfli.model,
         device_id=mfli.device_id,
         demod_idx=p.demod0_idx,
-        osc_select=READOUT_OSC_IDX,
+        osc_select=p.demod0_idx,
         requested_rate_Sa_s=rate_sa_s,
         actual_rate_Sa_s=actual_rate,
         time_constant_s=time_constant_s,
@@ -247,14 +253,14 @@ def configure_readout_demodulator(
     )
     ctx.state[state_key] = record
     ctx.outputs["MFLI"] = (
-        f"Demod{p.demod0_idx + 1}（{stage_tag}，Osc{READOUT_OSC_IDX + 1}）请求 {rate_sa_s:g} Sa/s、"
+        f"Demod{p.demod0_idx + 1}（{stage_tag}，Osc{p.demod0_idx + 1}）请求 {rate_sa_s:g} Sa/s、"
         f"TC {time_constant_s:g} s、参考 {p.y_rf_freq_hz:g} Hz、相位 {readback_phase:g}°（传输率回读 {actual_rate:g} Sa/s）"
     )
     return record
 
 
 def configure_static_lockin(ctx):
-    """初始化 A03/A04 静态相位读出所需的 MFLI 输入、振荡器与 Demod 4 窄带滤波。"""
+    """初始化 A03/A04 静态相位读出所需的 MFLI 输入、振荡器与读出解调器窄带滤波。"""
     p = ctx.params
     return configure_readout_demodulator(
         ctx, rate_sa_s=p.demod0_rate_sa_s, time_constant_s=p.demod0_tc_s, phase_deg=0.0,
@@ -267,7 +273,7 @@ _configure_lockin = configure_static_lockin
 
 
 def configure_dynamic_lockin(ctx, *, phase_deg: float):
-    """仅在 A05/A06 将 Demod 4 切换到高带宽低通滤波与高采样率，保持对齐后的解调相位。"""
+    """仅在 A05/A06 将读出解调器切换到高带宽低通滤波与高采样率，保持对齐后的解调相位。"""
     p = ctx.params
     return configure_readout_demodulator(
         ctx, rate_sa_s=p.demod0_dynamic_rate_sa_s, time_constant_s=p.demod0_dynamic_tc_s, phase_deg=float(phase_deg),
@@ -370,7 +376,7 @@ def _prepare_trigger(ctx):
 
 
 def prepare_measurement(ctx, *, main_field_current_ma=None):
-    """在启动输出前核对信号源（经功放时先关功放），再配置 Z/X/共同触发/MFLI 与 MF-MOD。
+    """在启动输出前核对信号源（经功放时先关功放），再配置 Z/X/共同触发/MFLI 载波。
 
     ``main_field_current_ma`` 覆盖写入的主场电流；省略时沿用 ``ctx.params.main_field_current_ma``。
     """
@@ -387,16 +393,22 @@ def prepare_measurement(ctx, *, main_field_current_ma=None):
     configure_static_lockin(ctx)
     _configure_x_bias(ctx)
     _prepare_trigger(ctx)
-    from .acquisition import Carrier
-    carrier = Carrier(ctx)
-    carrier.begin_carrier()
+    if ctx.params.demod0_idx == 0:
+        carrier = basic_carrier.BasicCarrier(ctx)
+        carrier.begin()
+    else:
+        from .acquisition import Carrier
+        carrier = Carrier(ctx)
+        carrier.begin_carrier()
     check_cancelled()
     _arm_z(ctx)
     return carrier
 
 
 def _stop_mfli_rf(ctx):
-    """安全关闭并清零 MFLI Signal Output 1 与 MF-MOD，全部节点逐项回读验证。"""
+    """按所选路径关闭并清零 MFLI Signal Output 1，逐项回读验证。"""
+    if ctx.params.demod0_idx == 0:
+        return basic_carrier.shutdown(ctx)
     lockin = _rf_devices(ctx)["hf2"]
     dev = lockin.device_id
     sigout_key = mfli_sigout_safety_key(ctx.mapping)

@@ -1,7 +1,7 @@
 """两个 Mx 实验共用的准备步骤：连接、温控、读出解调器、触发、主磁场与安全收尾。
 
 标准 Mx 与正弦控制场寻优共用同一条硬件准备链：DG4000/DG900 四通道路由（Z 激励、X 偏置、
-共同触发、温控开关）、MFLI Demod 4 / Osc 4 读出、GS200 常量主场与 MFLI MF-MOD 载波。
+共同触发、温控开关）、MFLI 同频读出、GS200 常量主场与普通正弦或 MF-MOD 载波。
 本模块集中这些重复步骤：
 
 - 映射与选件校验（MFLI MF-MD/MF-MOD 选件、限值规则与逐电平安全限值检查）；
@@ -38,7 +38,7 @@ from ...steps import (STANDARD_PRESERVED_OUTPUTS, DGChannelShutdown, ShutdownAct
                       initialize_lockin_inputs, restore_main_field_state, run_safety_shutdown,
                       set_temperature_switch, snapshot_main_field_state, synchronize_connected_clocks)
 from ...steps.coil_drive_chain import SafetyAbort
-from . import mx_carrier, prep, sine_control
+from . import basic_carrier, mx_carrier, prep, sine_control
 from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
 
 # 映射键必须落在这些设备类型上；型号取自设备库的实际配置。
@@ -71,8 +71,16 @@ def installed_lockin_options(capabilities: dict | None) -> set[str]:
     return {str(item).strip().upper().removeprefix("MF-") for item in options if str(item).strip()}
 
 
-def require_mfli_capabilities(capabilities: dict | None) -> None:
-    """Mx 载波链路需要四通道（MF-MD）与实机相干调制器（MF-MOD）：载波由 MF-MOD 产生、读出用 Demod 4。"""
+def require_mfli_capabilities(capabilities: dict | None, *, demod_idx: int = 3) -> None:
+    """按选定的读出链检查能力；基础版使用唯一的解调器和振荡器。"""
+    if demod_idx == 0:
+        if "MD" in installed_lockin_options(capabilities):
+            raise ValueError("基础版输出布局要求无 MF-MD 选件")
+        if any((capabilities or {}).get(key, 0) < 1 for key in ("demodulators", "oscillators")):
+            raise ValueError("基础版 MFLI 需要 Demod 1 / Osc 1")
+        return
+    if demod_idx != 3:
+        raise ValueError("DEMOD_IDX 只允许 0 或 3")
     installed = installed_lockin_options(capabilities)
     if "MD" not in installed:
         raise ValueError("MFLI 缺少 MF-MD 选件，无法同时分配 MF-MOD 载波振荡器与 Demod 4 独立读出")
@@ -102,7 +110,7 @@ def validate_levels(limits: dict, key: str, values) -> None:
             raise ValueError(f"{key} 预检未通过：{exc}") from exc
 
 
-def validate_mapping(root, required_keys) -> dict:
+def validate_mapping(root, required_keys, *, demod_idx: int = 3) -> dict:
     """按设备库校验映射键、设备类型/型号、独立端点、共同外部时钟与 GS200 电流模式。"""
     mapping = load_mapping(root)
     validate_mapping_usage(required_keys, root)
@@ -121,8 +129,7 @@ def validate_mapping(root, required_keys) -> dict:
     lockin_cfg = mapping[LOCKIN_KEY]
     caps = lockin_capabilities(str(lockin_cfg.get("model", "MFLI")),
                                (lockin_cfg.get("capabilities") or {}).get("options", []))
-    if caps["demodulators"] < 4 or caps["oscillators"] < 4:
-        raise ValueError("MFLI 必须具备至少 4 个解调器与 4 个振荡器（需要 MF-MD 选件）")
+    require_mfli_capabilities(caps, demod_idx=demod_idx)
     return mapping
 
 
@@ -145,7 +152,7 @@ def connect_devices(ctx, *, experiment_id: str) -> None:
         mfli = devices["hf2"]
         if str(mfli.model).upper() != str(lockin_cfg.get("model", "MFLI")).upper():
             raise ValueError("已连接锁相型号与设备库不一致，禁止启动输出")
-        require_mfli_capabilities(mfli.capabilities)
+        require_mfli_capabilities(mfli.capabilities, demod_idx=ctx.params.demod_idx)
         actual_mapping = mapping | {LOCKIN_KEY: lockin_cfg | {"model": mfli.model,
                                                               "capabilities": mfli.capabilities}}
         require_lockin_compatibility(experiment_id, ctx.params.to_external(), mapping=actual_mapping)
@@ -153,9 +160,11 @@ def connect_devices(ctx, *, experiment_id: str) -> None:
         main_field = mapping[MAIN_FIELD_KEY]
         devices["gs200"] = session.connect(
             "gs200", str(main_field["resource"]), lambda: GS200Instrument(main_field["resource"]))
-        tec_cfg = mapping[TEC_KEY]
-        devices["tec"] = session.connect_optional(
-            "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC")
+        devices["tec"] = None
+        if ctx.params.set_tec_target:
+            tec_cfg = mapping[TEC_KEY]
+            devices["tec"] = session.connect_optional(
+                "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC")
         devices["optional_connection_errors"] = session.optional_connection_errors()
     except BaseException:
         session.cleanup_connection_failure()
@@ -275,7 +284,7 @@ def configure_temperature(ctx) -> None:
 def configure_readout_demodulator(ctx, *, rate_sa_s: float, time_constant_s: float, phase_deg: float,
                                   state_key: str, actual_rate_key: str, configure_input: bool,
                                   stage_tag: str, readout_osc_idx: int, frequency_hz: float | None = None):
-    """配置并严格回读 MFLI Signal Input 1 / 读出振荡器与 Demod 4 解调器（窄带或宽带档）。"""
+    """配置并严格回读 MFLI Signal Input 1、参考振荡器与解调器（窄带或宽带档）。"""
     p = ctx.params
     mfli = ctx.devices["hf2"]
     frequency = float(p.y_rf_freq_hz) if frequency_hz is None else float(frequency_hz)
@@ -287,7 +296,7 @@ def configure_readout_demodulator(ctx, *, rate_sa_s: float, time_constant_s: flo
                                phase=phase_deg)
     actual_rate = float(demod.configure_demodulator(mfli, config, for_acquisition=True))
     if not math.isfinite(actual_rate) or actual_rate <= 0:
-        raise RuntimeError("MFLI Demod 4 实际采样率无效")
+        raise RuntimeError(f"MFLI Demod {p.demod_idx + 1} 实际采样率无效")
     ctx.state["actual_rates"][actual_rate_key] = actual_rate
     readback_phase = float(mfli.get_double(f"{mfli.demod_path(p.demod_idx)}/phaseshift"))
     drift = prep.phase_drift_deg(readback_phase, phase_deg)
@@ -429,6 +438,12 @@ def stop_mfli_readout(ctx) -> None:
     ctx.outputs["MFLI"] = "已回读停止解调传输"
 
 
+def shutdown_carrier(ctx) -> None:
+    """按本轮显式选定的射频链安全归零，包括载波启动未完成的情况。"""
+    shutdown = basic_carrier.shutdown if ctx.params.demod_idx == 0 else mx_carrier.shutdown
+    shutdown(ctx)
+
+
 def park(ctx, *, close_z_sine: bool = False) -> list[str]:
     """以共享安全编排逐项恢复：载波、Z/X 归零、温控与主场。单项失败不跳过其他项。
 
@@ -438,7 +453,7 @@ def park(ctx, *, close_z_sine: bool = False) -> list[str]:
     if not ctx.devices:
         return []
     signals, channels = ctx.devices.get("signals"), ctx.devices.get("channels") or {}
-    actions = [ShutdownAction("MFLI 载波关闭并归零", lambda: mx_carrier.shutdown(ctx))]
+    actions = [ShutdownAction("MFLI 载波关闭并归零", lambda: shutdown_carrier(ctx))]
     if ctx.devices.get("hf2"):
         actions.append(ShutdownAction("停 MFLI 解调传输", lambda: stop_mfli_readout(ctx)))
     actions.append(ShutdownAction("恢复温控并回读", lambda: restore_temperature(ctx)))

@@ -214,7 +214,7 @@ class FakeLockin:
 
 
 @pytest.fixture
-def rig(monkeypatch, tmp_path):
+def rig(monkeypatch, tmp_path, mod_mapping):
     monkeypatch.setenv("LAB_DATA_ROOT", str(tmp_path / "data"))
     events = []
     xygen, zgen, temp = (FakeGenerator(events, name) for name in ("xy", "z", "temp"))

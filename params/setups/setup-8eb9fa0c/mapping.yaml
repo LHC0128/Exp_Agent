@@ -159,14 +159,6 @@ mapping:
       index: 0
     label: 锁相解调器 0（Demod 1，R/X/Y/Theta）
     description: HF2/MFLI 解调器索引 0（面板 Demod 1）的 R/X/Y/Theta 输出
-  lockin_demod1:
-    instrument: lockin_amplifier
-    device_id: mfli_dev30661
-    endpoint:
-      kind: demod
-      index: 1
-    label: 锁相解调器 1（Demod 2，R/X/Y/Theta）
-    description: HF2/MFLI 解调器索引 1（面板 Demod 2）的 R/X/Y/Theta 输出
   scope_waveform:
     instrument: sds_acquisition
     device_id: sds_sdsev82x900704
@@ -200,6 +192,3 @@ constraints:
     temperature_control:
     - Heat_Control
     - Temp_Switch
-    hf2_demods:
-    - lockin_demod0
-    - lockin_demod1

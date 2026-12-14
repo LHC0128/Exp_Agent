@@ -30,27 +30,27 @@ MEASUREMENT_KEYS = tuple(SETUP_KEYS + LOCAL_KEYS + SWEEP_KEYS + NOISE_KEYS)
 assert set(MEASUREMENT_KEYS) == set(RfPhaseSensitivityParams.external_names()) - {"RUN_TAG"}
 ACQUISITION = (
     Stage("A01", "参数与映射预检", "准备", (), ("RUN_TAG",),
-          quality_gates=("Y 向 5 kHz 载波由 MFLI Out1（MF-MOD）输出且 Y_RF_VPP 可调；核对 mfli_dev30661_signal_output_0、Demod 4 与 Z 脉冲限值。",)),
+          quality_gates=("Y 向 5 kHz 载波由 MFLI Out1（普通正弦或 MF-MOD）输出且 Y_RF_VPP 可调；核对 输出安全限值、所选解调器 与 Z 脉冲限值。",)),
     Stage("A02", "连接设备并同步公共参考时钟", "准备", ("A01",), (),
-          quality_gates=("连接设备并验证 MFLI MF-MD/MF-MOD 选件；先写入再严格回读 10 MHz 外部时钟。",)),
+          quality_gates=("连接设备并复核 MFLI 选件：索引 0 为无 MF-MD 的基础版，仅固定带宽；索引 3 要求 MF-MD 和 MF-MOD；先写入再严格回读 10 MHz 外部时钟。",)),
     Stage("A03", "整周相位响应扫描与工作点选择", "测量", ("A02",), SETUP_KEYS,
           artifacts=("raw/coarse_*.npz",),
-          quality_gates=("开启 MF-MOD 连续无调制载波整周扫描；先以三分量粗定再用多阶谐波细化工作点与切线角，将独立 Demod 4 相位转到 sample.y（回读偏差不超过 0.5°）。",)),
+          quality_gates=("整周扫描无调制载波输出相位；先以三分量粗定再用多阶谐波细化工作点与切线角，将解调相位转到 sample.y（回读偏差不超过 0.5°）。",)),
     Stage("A04", "局部 K₀ 标定", "测量", ("A03",), LOCAL_KEYS,
           artifacts=("raw/local_*_xy.npz",),
-          quality_gates=("在工作点两侧以 MFLI 指令角加密细扫，按 Demod 4 Y 正交分量理论式 (2.2.2) 非线性拟合计算斜率 K₀ 与 X 正交泄漏（含首尾线性漂移扣除），并将 A05/A06 载波更新至局部拐点中心。",)),
+          quality_gates=("在工作点两侧以 MFLI 指令角加密细扫，按 读出解调器 Y 正交分量理论式 (2.2.2) 非线性拟合计算斜率 K₀ 与 X 正交泄漏（含首尾线性漂移扣除），并将 A05/A06 载波更新至局部拐点中心。",)),
     Stage("A05", "基带频率响应测量（可跳过）", "测量", ("A04",), SWEEP_KEYS,
           artifacts=("raw/pm_*.npz",),
-          quality_gates=("仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；"
+          quality_gates=("仅对 A05/A06 将 MFLI 读出解调器 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；"
                          "SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）；取消跳过时才开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；"
                          "为真时不开 PM 边带、不采 PM 帧，只登记 transfer_skip / transfer_lockin 并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。",)),
     Stage("A06", "无调制噪声测量", "测量", ("A05",), NOISE_KEYS,
           artifacts=("raw/noise_*.npz",),
-          quality_gates=("保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；"
+          quality_gates=("保持 A05 高带宽滤波设置不变，保持无调制 5 kHz 连续载波在工作点，仅在 MFLI 读出解调器 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；"
                          "A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (), (), quality_gates=(
-        "DG 直驱无 1200B：先关 MFLI Out1/MOD 并清零偏置与幅值，Z/X 关闭归零并回读，"
-        "停 Demod 4 传输并恢复温控与主场；共同触发保持。",)),
+        "DG 直驱无 1200B：关 MFLI Out1 并清零偏置与幅值，Z/X 关闭归零并回读，"
+        "停 读出解调器 传输并恢复温控与主场；共同触发保持。",)),
 )
 ANALYSIS = (
     Stage("B01", "相位频响与输入等效噪声分析", "独立分析", (), (),

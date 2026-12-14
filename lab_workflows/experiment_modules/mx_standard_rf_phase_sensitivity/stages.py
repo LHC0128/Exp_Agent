@@ -32,14 +32,14 @@ ACQUISITION = (
           ("RUN_TAG", *SETUP_KEYS),
           display_parameters=("RUN_TAG", *SETUP_KEYS),
           quality_gates=("不连接硬件；GS200 电流由 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算并按 "
-                         "main_magnetic_field 限值校验，载波包络按 A05 的 2° 峰值边带与偏置合计后按 "
+                         "main_magnetic_field 限值校验，载波包络含偏置，索引 3 另计 2° 峰值边带，按 "
                          "MFLI Signal Output 1 ±10 V 校验；Z 通道保持脉冲链输出 OFF，只按 Z_magnetic_field "
                          "校验 0 V。",)),
     Stage("A02", "连接设备、时钟、主场与载波准备", "准备", ("A01",), READOUT_KEYS,
           artifacts=("experiment_config.yaml",),
           quality_gates=("按设备库同步 10 MHz 并严格回读；温控开关 5 V DC + ON；X 偏置回读；共同触发方波与 "
                          "SYNC 回读；Z 通道保持脉冲链关闭（burst、调制、SYNC 与输出逐项回读为 OFF，"
-                         "Z_magnetic_field 校验 0 V）；Demod 4 / Osc 4 窄带静态读出；MF-MOD 只开连续载波"
+                         "Z_magnetic_field 校验 0 V）；Demod 1 或 4 窄带静态读出；只开连续载波"
                          "（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。",)),
     Stage("A03", "整周相位扫描与圆拟合", "采集", ("A02",), SCAN_KEYS,
           artifacts=("raw/mx_std_settle_*.npz", "raw/mx_std_warmup_*.npz", "raw/mx_std_coarse_*.npz",
@@ -52,22 +52,22 @@ ACQUISITION = (
                          "与 R|cos phi| 互校后定最终工作点。",)),
     Stage("A05", "基带频率响应测量（可跳过）", "采集", ("A04",), SWEEP_KEYS,
           artifacts=("raw/mx_std_pm_*.npz",),
-          quality_gates=("仅对 A05/A06 把 MFLI Demod 4 切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE"
-                         "（A03/A04 的窄带滤波不动）。MF-MOD 载波与 MF-MOD 选件始终必需；"
+          quality_gates=("仅对 A05/A06 把 MFLI 所选解调器切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE"
+                         "（A03/A04 的窄带滤波不动）。索引 0 只允许固定带宽，索引 3 需要 MF-MD 和 MF-MOD；"
                          "SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）：取消跳过时才额外开启 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换边带频率并逐点采集 XY 帧，"
                          "每点恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待后写盘；为真时不开边带、不扫频、"
-                         "不出 PM 帧，但仍把 Demod 4 切到宽带档供 A06 使用，并按 DEFAULT_RESPONSE_FC_HZ 与 "
+                         "不出 PM 帧，但仍把所选解调器 切到宽带档供 A06 使用，并按 DEFAULT_RESPONSE_FC_HZ 与 "
                          "H0 = K0 的默认 √Lorentzian 线型回补。",)),
     Stage("A06", "无调制噪声测量", "采集", ("A05",), NOISE_KEYS,
           artifacts=("raw/mx_std_noise_*.npz",),
           quality_gates=("A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。保持 A05 的高带宽滤波设置，"
-                         "先关闭上下边带保留 5 kHz 连续载波在工作点，按 "
+                         "确认无边带并保留 5 kHz 连续载波在工作点，按 "
                          "NOISE_SEGMENTS × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧；"
                          "每段恢复温控并等待后写盘；宽频帧体检忽略 5 kHz 载波泄漏的已知寄生频点；本轮收尾成功才封存。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
-          quality_gates=("先关输出再归零：关闭 MF-MOD 上下边带与调制并清零载波幅值，回读确认 Out1 为 OFF、"
+          quality_gates=("先关输出再归零：关闭已启用的边带与调制并清零载波幅值，回读确认 Out1 为 OFF、"
                          "偏置 0；Z/X 通道归零回读，温控恢复 5 V DC + ON，恢复 GS200 运行前状态，"
-                         "停 Demod 4 传输并断开设备；共同触发保持。",)),
+                         "停所选解调器传输并断开设备；共同触发保持。",)),
 )
 ANALYSIS = (
     Stage("B01", "圆拟合、基带频响与相位灵敏度分析", "独立分析", (), (),

@@ -5,8 +5,8 @@
 （宽带档忽略 5 kHz 载波泄漏的已知寄生频点）或标准差过大的帧直接抛错，不落盘。
 
 测量链与标准 Mx 完全一致，差别只在 Z 通道始终写连续正弦控制场（A02 已写入并回读）。
-A05 起把 Demod 4 切到高带宽档；未跳过时再开启 MF-MOD 2° 峰值相干边带 PM 按频率表逐点扫频，
-SKIP_FREQUENCY_RESPONSE 为真时不开边带、不扫频，但仍把 Demod 4 切到宽带档供 A06 用。
+A05 起把所选解调器 切到高带宽档；未跳过时再开启 MF-MOD 2° 峰值相干边带 PM 按频率表逐点扫频，
+SKIP_FREQUENCY_RESPONSE 为真时不开边带、不扫频，但仍把所选解调器 切到宽带档供 A06 用。
 A06 保持宽带档分段采集无调制噪声。A03–A06 的通用编排已迁到
 z_chain_common.mx_phase_sensitivity_acquisition；本模块保留硬件回调、帧标签前缀 mx_sine、
 激励模式常量、公开函数名与既有 monkeypatch 点（acquisition.daq、acquisition.run_format
@@ -20,7 +20,7 @@ from lockin_amplifier import daq  # noqa: F401  历史测试与脚本按 acquisi
 from ..z_chain_common import mx_acquisition, mx_phase_sensitivity_acquisition as shared
 from . import preparation, run_format
 from .analysis_steps import frame_quality
-from .models import FINE_SPAN_DEG, FINE_STEP_DEG, READOUT_OSC_IDX
+from .models import FINE_SPAN_DEG, FINE_STEP_DEG
 
 # 加载到帧元数据里的激励模式：A03/A04 连续无调制载波，A05 相干边带 PM，A06 无调制载波。
 SOURCE_UNPULSED = "mx_sine_control_unpulsed"
@@ -34,12 +34,12 @@ SPEC = shared.AcquisitionSpec(
 
 
 def lockin_readback(ctx, *, dynamic: bool = False) -> dict:
-    """回读参考、滤波与传输，确认原子读出锁定在 Demod 4 / Osc 4。
+    """回读参考、滤波与传输，确认原子读出锁定在所选解调器与振荡器。
 
     dynamic 为真时按 A05/A06 的宽带档核对时间常数，并要求传输率不低于最高调相频率的 10 倍；
     A02–A04 仍按窄带静态读出核对。
     """
-    return mx_acquisition.lockin_readback(ctx, dynamic=dynamic, readout_osc_idx=READOUT_OSC_IDX)
+    return mx_acquisition.lockin_readback(ctx, dynamic=dynamic, readout_osc_idx=ctx.params.readout_osc_idx)
 
 
 def _daq(ctx, duration_s: float, lockin: dict, *, requested_rate: float):

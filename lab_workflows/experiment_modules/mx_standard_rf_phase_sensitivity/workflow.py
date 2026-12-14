@@ -24,7 +24,7 @@ class Workflow(StagedWorkflow):
     inherited_state_keys = ("clock_sources", "optional_connection_errors")
     output_keys = ("主磁场", "Y 射频", "Z 通道", "X 偏置", "温控", "共同触发", "MFLI", "相位扫描",
                    "工作点", "基带频响", "噪声")
-    output_source = ("载波与 PM 边带节点、Z/X 通道、温控与 GS200 有仪器回读；相位角、斜率与频响由本轮实测原始帧给出")
+    output_source = ("载波与适用的 PM 边带节点、Z/X 通道、温控与 GS200 有仪器回读；相位角与斜率来自实测帧，频响按所选模式实测或用固定带宽模型计算")
     finished_message = "本轮已安全封存；载波与 PM 边带关闭、Z/X 关闭，温控与主场已恢复"
 
     def __init__(self, params, *, project_root=None, session_id=None):

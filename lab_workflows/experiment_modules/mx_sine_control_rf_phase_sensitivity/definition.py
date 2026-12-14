@@ -21,18 +21,18 @@ DEFINITION = ExperimentDefinition(
     category="measurement", family="z-chain", variant="mx-sine-control",
     data_type=run_format.DATA_TYPE,
     description=(
-        "Mx 正弦控制构型：GS200 常量主场 + MFLI Signal Output 1 的 MF-MOD 连续射频载波"
-        "+ Z 通道 DG4000/DG900 直驱的连续正弦控制场（频率恒等于载波）+ Demod 4 读出。"
+        "Mx 正弦控制构型：GS200 常量主场 + MFLI Signal Output 1 的连续射频载波"
+        "+ Z 通道 DG4000/DG900 直驱的连续正弦控制场（频率恒等于载波）+ 同频读出。索引 0 使用基础版普通正弦与 Demod 1，仅支持固定带宽；索引 3 使用 MF-MOD 与 Demod 4。"
         "本实验与标准 Mx（GS200 常量主场、Z 脉冲链关闭）和脉冲 Mx（Z 双脉冲）构成同一测量族："
         "三者的相位扫描、工作点细扫、基带频响与无调制噪声阶段、分析口径和产物完全一致，"
         "差别只在 Z 通道的激励方式，运行时可直接对比。"
         "A02 按主磁场标定式反算 GS200 电流并回读，随后同步时钟、开温控、写 X 偏置与共同触发、"
         "在 Z 通道写连续正弦控制场（频率等于载波、偏置 0、相位 0、幅度以 Z_CTRL_SINE_VPP 设定，"
-        "峰值 ±Vpp/2 按 Z_magnetic_field 校验）并逐项回读、配 Demod 4 窄带静态读出"
-        "并启动 MF-MOD 连续载波（PM 边带关闭）；"
+        "峰值 ±Vpp/2 按 Z_magnetic_field 校验）并逐项回读、配置 窄带静态读出"
+        "并启动连续载波（PM 边带关闭）；"
         "A03 先等原子响应稳定并采一段丢弃做预热，再按整周网格逐点采 XY、末尾回采首点量漂移并做圆拟合；"
         "A04 按圆模型取 |cos phi| 最大的相图点做 ±5° 细扫，用实测相位角回归 dY/dphi 并与 R|cos phi| 互校；"
-        "A05 只对本段与 A06 把 Demod 4 切到高带宽档（DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE），"
+        "A05 只对本段与 A06 把所选解调器 切到高带宽档（DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE），"
         "A05 默认固定带宽（SKIP_FREQUENCY_RESPONSE=true）：不开 MF-MOD 边带 PM、不扫频，只切宽带档并把默认线宽"
         "（DEFAULT_RESPONSE_FC_HZ=130 Hz，HWHM）记入本轮；取消跳过时开启 2° 峰值相干边带 PM 并按 PM_FREQUENCIES_HZ 逐点采 XY；"
         "A06 保持宽带档，按独立温控窗口分段采集无调制噪声，每帧体检。"
@@ -51,10 +51,10 @@ DEFINITION = ExperimentDefinition(
     acquisition_program="experiments/MxSineControlRfPhaseSensitivity.py",
     analysis_program="experiments/MxSineControlRfPhaseSensitivity_plot.py",
     wiring_notes=(
-        "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈，输出 MF-MOD 连续载波；上下边带只在 A05 "
+        "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈，输出普通正弦或 MF-MOD 载波；上下边带只在 A05 "
         "频响扫频期间按 2° 峰值开启，A06 前关闭并回读。"
-        "MFLI Signal Input 1 接探测器，读出固定 Demod 4 / Osc 4；载波由 Demod 1 / Osc 1（Osc 1 索引 0）产生，"
-        "整周相位扫描写 MF-MOD 载波相移。",
+        "MFLI Signal Input 1 接探测器，索引 0 用 Demod 1 与输出共用 Osc 1，索引 3 用 Demod 4 / Osc 4 读出。"
+        "整周扫描只改变输出相位，保持解调相位不变。",
         "Z_magnetic_field 通道由 DG4000/DG900 直驱（1200B 已拆除）：本实验始终写连续正弦控制场，"
         "频率恒等于 Y_RF_FREQ_HZ、偏置 0、相位 0，幅度以 Z_CTRL_SINE_VPP 设定，写入后回读形状、频率、幅度、"
         "偏置、输出与 Burst/调制；Time_sequence_2 提供 5 kHz 方波共同触发并全程保持输出与 SYNC。",
@@ -66,7 +66,7 @@ DEFINITION = ExperimentDefinition(
         "±Z_CTRL_SINE_VPP/2 峰值，写入后逐项回读；反算电流写入前再校验一次，写入后按 1% 回读核对。",
         "每帧先关温控并在内存采集，恢复 5 V DC + ON 并等待后才写盘；含 100 Hz 以上单音超过直流 20% 的帧直接作废"
         "（宽带档忽略 5 kHz 载波泄漏的已知寄生频点）。",
-        "结束阶段先关输出再归零：先停 Z 正弦控制场（sine_control.disable），再关闭 MF-MOD 上下边带并将"
+        "结束阶段先关输出再归零：先停 Z 正弦控制场（sine_control.disable），再关闭已启用的边带并将"
         "Out1 偏置与载波幅值归零；随后 Z/X 归零回读、恢复温控与 GS200 原状态、"
         "停解调传输并断开设备；收尾失败不记为安全完成，也不覆盖原始采集错误。"),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),

@@ -4,7 +4,7 @@
 DG 高阻档上限），线圈峰值电流按已知回路电阻估算、不是直接测量值；``Z_PEAK_CURRENT_MA``
 与 ``AMPLIFIER_*`` 只保留用于读取旧配置和历史快照。拖尾补偿默认关闭（只发原升余弦 ±脉冲）。
 
-``SKIP_FREQUENCY_RESPONSE`` 只跳过 A05 的 PM 扫频：A05 仍把 Demod 4 切到宽带档供 A06 用，
+``SKIP_FREQUENCY_RESPONSE`` 只跳过 A05 的 PM 扫频：A05 仍把读出解调器 切到宽带档供 A06 用，
 不开边带、不采 PM 帧；分析改按默认 √Lorentzian（fc 取 ``DEFAULT_RESPONSE_FC_HZ``、H0 = K0）回补。
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from ..z_chain_common import params as chain_params
 from ..z_chain_common.rf_phase import (MFLI_MAX_SIGOUT_V, MOD_IDX, PM_DEPTH_DEG, PM_TONE_DURATION_S,
                                        default_pm_frequencies_hz)
 
-# 统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，读出 Demod 4 / Osc 4。
+# 普通正弦共用 Osc 1；MF-MOD 路径统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，读出 Demod 4 / Osc 4。
 # MF-MOD 上下两个边带共用同一个振荡器：真机上写 (1, 2) 后回读恒为 (2, 2)，
 # 两个边带的频率也都等于该振荡器频率。这里按真机取值，调频只改 Osc 3（索引 2）一处。
 MOD_CARRIER_OSC_IDX = 0
@@ -46,8 +46,8 @@ class RfPhaseSensitivityParams(ExperimentParams):
                                    unit="Hz", read_only=True)
     y_rf_vpp: float = parameter(default=CARRIER_VPP, external_name="Y_RF_VPP", label="Y 射频幅度",
                                 unit="Vpp", minimum=0.001, maximum=20.0, group="basic",
-                                description="由 MFLI Signal Output 1（MF-MOD 载波）按峰值 Vpk = Vpp / 2 输出；"
-                                            "11-25 实机记录 0.5 Vpp 饱和、0.05 Vpp 线性，默认取 0.05 Vpp。")
+                                description="由 MFLI Signal Output 1（普通正弦或 MF-MOD）按峰值 Vpk = Vpp / 2 输出；"
+                                            "11-25 实机记录 0.5 Vpp 饱和、0.05 Vpp 线性。")
     x_bias_v: float = parameter(default=0.0, external_name="X_BIAS_V", label="X 静态偏置", unit="V", group="basic")
     y_bias_v: float = parameter(default=0.105, external_name="Y_BIAS_V", label="Y 正弦直流偏置", unit="V", group="basic",
                                 description="叠加在 MFLI Signal Output 1 的直流偏置（sigouts/0/offset）。")
@@ -92,8 +92,9 @@ class RfPhaseSensitivityParams(ExperimentParams):
     resistor_rated_w: float = parameter(default=2., external_name="RESISTOR_RATED_W", label="电阻额定功率", unit="W", minimum=0.01)
 
     demod0_idx: int = parameter(default=READOUT_DEMOD_IDX, external_name="DEMOD0_IDX", label="MFLI 读出解调器索引",
-                                read_only=True,
-                                description="Demod n ↔ Osc n：载波 Demod 1 / Osc 1，原子读出固定 Demod 4 / Osc 4（索引 3）。")
+                                options=((0, "0 · 基础版正弦（仅固定带宽）"), (3, "3 · MF-MD + MF-MOD")),
+                                description="0：基础版普通正弦，Demod 1 与输出共用 Osc 1，仅固定带宽；"
+                                            "3：MF-MD + MF-MOD，独立 Demod 4 / Osc 4，可实测频响。")
     demod0_signal_range_v: float = parameter(default=3., external_name="DEMOD0_SIGNAL_RANGE", label="MFLI 输入量程",
                                             unit="V", minimum=0.001, maximum=3.)
     demod0_order: int = parameter(default=4, external_name="DEMOD0_ORDER", label="MFLI 滤波阶数", minimum=1, maximum=8)
@@ -122,7 +123,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
                                          label="每档 MFLI 音调采集时长", unit="s", minimum=0.5, maximum=12.)
     skip_frequency_response: bool = parameter(
         default=True, external_name="SKIP_FREQUENCY_RESPONSE", label="跳过基带频响测量", group="basic",
-        description="默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），"
+        description="默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把读出解调器 切到宽带档给 A06 用），"
                     "相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补"
                     "（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。")
     default_response_fc_hz: float = parameter(
@@ -242,7 +243,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
         if not math.isfinite(self.y_rf_vpp) or self.y_rf_vpp <= 0:
             errors.append("Y_RF_VPP 必须为有限正值")
         if self.demod0_idx not in {0, READOUT_DEMOD_IDX}:
-            errors.append("MFLI 读出解调器仅支持现用 Demod 4（索引 3）或历史 Demod 1（索引 0）")
+            errors.append("MFLI 读出解调器仅支持普通正弦（索引 0）或 MF-MOD（索引 3）")
         if not self.run_tag.strip() or any(c in self.run_tag for c in '/\\:*?"<>|\x00'):
             errors.append("RUN_TAG 必须是非空且可作目录名的标签")
         if type(self.noise_n_avg) is not int or self.noise_n_avg < 1:

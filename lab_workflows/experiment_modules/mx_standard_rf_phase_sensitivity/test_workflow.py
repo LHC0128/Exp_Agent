@@ -345,6 +345,8 @@ class FakeLockin:
             f"/{dev}/sigins/0/imp50": 0,
             f"/{dev}/sigouts/0/on": 0,
             f"/{dev}/sigouts/0/add": 0,
+            f"/{dev}/sigouts/0/diff": 0,
+            f"/{dev}/sigouts/0/imp50": 0,
             f"/{dev}/sigouts/0/range": 1.0,
             f"/{dev}/sigouts/0/offset": 0.0,
             # 主输出的 4 路混频：幅度与使能按 MFLI 节点命名（跳过频响时用第 4 路）。
@@ -414,6 +416,8 @@ class FakeLockin:
 
     @property
     def command_deg(self):
+        if self.capabilities["demodulators"] == 1:
+            return float(self.values[f"/{self.device_id}/demods/1/phaseshift"])
         return float(self.values[f"/{self.device_id}/mods/0/carrier/phaseshift"])
 
 
@@ -443,13 +447,17 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
     events = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
     lockin = FakeLockin(events)
-    if lockin_options is not None:
-        options = [str(item) for item in lockin_options]
-        lockin.capabilities["options"] = options
-        path = root / "params" / "devices.yaml"
-        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-        payload["devices"][LOCKIN_DEVICE_ID]["capabilities"]["options"] = options
-        path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
+    if lockin_options is None:
+        lockin_options = DEFAULT_OPTIONS
+    if not lockin_options:
+        lockin.capabilities.update(demodulators=1, oscillators=1, max_frequency_hz=500000)
+    options = [str(item) for item in lockin_options]
+    lockin.capabilities["options"] = options
+    path = root / "params" / "devices.yaml"
+    payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    payload["devices"][LOCKIN_DEVICE_ID]["capabilities"].update(
+        options=options, channels=list(range(lockin.capabilities["demodulators"])))
+    path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
     gs200 = FakeGS200()
     tec = FakeTEC()
     channels = dict(z=1, trigger=2, x=3, temp=4)
@@ -460,7 +468,7 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
     devices = dict(signals=proxy, channels=channels, hf2=lockin, gs200=gs200, tec=tec)
 
     def connect(ctx):
-        preparation.require_mfli_capabilities(lockin.capabilities)
+        preparation.require_mfli_capabilities(lockin.capabilities, demod_idx=params.demod_idx)
         for name, device in (("z", zgen), ("x", xgen), ("temp", tempgen), ("hf2", lockin),
                              ("gs200", gs200), ("tec", tec)):
             ctx.device_session.connect(name, name, lambda device=device: device)
@@ -475,9 +483,9 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
                           arm_restore_failure=False)
 
     def collect(instr, config, index, rate, **kwargs):
-        assert index == READOUT_DEMOD_IDX
+        assert index == params.demod_idx
         assert kwargs["strict_cleanup"] and config.grid_mode == 4
-        tc_now = lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/timeconstant"]
+        tc_now = lockin.values[f"/{dev}/demods/{params.demod_idx}/timeconstant"]
         expected_rate = (params.demod_dynamic_rate_sa_s
                          if math.isclose(tc_now, params.demod_dynamic_tc_s, rel_tol=1e-6)
                          else params.demod_rate_sa_s)
@@ -495,7 +503,7 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
                                      mixer_enables=[int(lockin.values[f"/{dev}/sigouts/0/enables/{index}"])
                                                     for index in range(4)],
                                      demod_phase_deg=float(
-                                         lockin.values[f"/{dev}/demods/{READOUT_DEMOD_IDX}/phaseshift"])))
+                                         lockin.values[f"/{dev}/demods/{params.demod_idx}/phaseshift"])))
         rig.reads += 1
         if rig.cancel_after is not None and rig.cancel_file is not None and rig.reads >= rig.cancel_after:
             rig.cancel_file.touch()
@@ -549,7 +557,7 @@ def run_config(run_dir: Path) -> dict:
 
 def test_preflight_and_defaults():
     p = MxStandardRfPhaseSensitivityParams.from_yaml(ROOT / "params/experiments/mx-standard-rf-phase-sensitivity.yaml")
-    assert p == MxStandardRfPhaseSensitivityParams()
+    assert replace(p, demod_idx=READOUT_DEMOD_IDX) == MxStandardRfPhaseSensitivityParams()
     assert p.demod_tc_s == pytest.approx(0.001) and p.demod_rate_sa_s == pytest.approx(5000.0)
     # A05/A06 宽带档与调相扫频默认值：与 Mx 脉冲射频相位灵敏度实验完全一致。
     assert p.demod_dynamic_tc_s == pytest.approx(1e-6) and p.demod_dynamic_rate_sa_s == pytest.approx(50000.0)
@@ -558,7 +566,7 @@ def test_preflight_and_defaults():
                                    + [float(f) for f in range(250, 1001, 50)])
     assert p.pm_tone_duration_s == pytest.approx(4.0)
     assert p.y_pm_depth_rad == pytest.approx(math.radians(2.0))
-    assert p.demod_idx == READOUT_DEMOD_IDX and p.phase_grid_step_deg == pytest.approx(15.0)
+    assert p.demod_idx == 0 and p.phase_grid_step_deg == pytest.approx(15.0)
     assert p.noise_segments == 4 and p.noise_duration_s == pytest.approx(4.0)
     assert p.welch_segment_s == pytest.approx(4.0) and p.system_settle_s == pytest.approx(0.5)
     assert p.cal_k_hz_per_ma == pytest.approx(11089.0) and p.cal_b_hz == pytest.approx(279.7)
@@ -570,7 +578,11 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"PHASE_GRID_STEP_DEG": 7.0})
     assert ADAPTER.preflight({"PHASE_GRID_STEP_DEG": 60.0}) == []
     assert ADAPTER.preflight({"PHASE_GRID_STEP_DEG": 90.0})
-    assert ADAPTER.preflight({"DEMOD_IDX": 0})
+    assert ADAPTER.preflight({"DEMOD_IDX": 0}) == []
+    assert ADAPTER.preflight({"DEMOD_IDX": 1})
+    assert ADAPTER.preflight({"DEMOD_IDX": 2})
+    assert ADAPTER.preflight({"DEMOD_IDX": 0, "SKIP_FREQUENCY_RESPONSE": False})
+    assert ADAPTER.preflight({"DEMOD_IDX": 3})
     assert ADAPTER.preflight({"Y_RF_VPP": 2.0, "Y_BIAS_V": 9.5})
     assert ADAPTER.preflight({"Y_RF_VPP": 2.0, "Y_BIAS_V": 1.0}) == []
     assert ADAPTER.preflight({"CAL_K_HZ_PER_MA": 0.0})
@@ -588,7 +600,7 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 20000.0}) == []
     assert ADAPTER.preflight({"SYSTEM_SETTLE_S": 0.101, "DEMOD_TC": 0.01})
     # v1 历史快照缺新键时按默认值补齐，仍可离线读取。
-    legacy = p.to_external()
+    legacy = replace(p, demod_idx=READOUT_DEMOD_IDX).to_external()
     for key in ("DEMOD_DYNAMIC_TC", "DEMOD_DYNAMIC_RATE", "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S",
                 "DYNAMIC_TEMP_SWITCH_ON_LAG_S", "SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"):
         legacy.pop(key)
@@ -607,7 +619,7 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [3.0, 103.0, 203.0], "PM_TONE_DURATION_S": 2.0,
                               "SKIP_FREQUENCY_RESPONSE": True}) == []
     derived_measured = MxStandardRfPhaseSensitivityParams().derive_external(
-        p.to_external() | {"SKIP_FREQUENCY_RESPONSE": False})
+        p.to_external() | {"DEMOD_IDX": 3, "SKIP_FREQUENCY_RESPONSE": False})
     assert derived_measured["response_fc_hz_effective"] is None
     derived = MxStandardRfPhaseSensitivityParams().derive_external(p.to_external())
     assert derived["response_fc_hz_effective"] == pytest.approx(130.0)
@@ -643,7 +655,7 @@ def test_main_field_current_follows_calibration(tmp_path, monkeypatch, capsys):
             ctx.finish(None)
         assert rig.gs.state["output"] is True and rig.gs.state["current"] == pytest.approx(-0.001)
     with pytest.raises(ValueError, match="main_magnetic_field"):
-        Workflow(replace(MxStandardRfPhaseSensitivityParams(), cal_k_hz_per_ma=200.0, cal_b_hz=0.0),
+        Workflow(replace(MxStandardRfPhaseSensitivityParams(), demod_idx=0, cal_k_hz_per_ma=200.0, cal_b_hz=0.0),
                  project_root=ROOT)
 
 
@@ -1138,7 +1150,7 @@ def test_z_pulse_chain_off_requires_limit_rule(tmp_path):
     payload["safety_limits"].pop("Z_magnetic_field")
     path.write_text(yaml.safe_dump(payload, allow_unicode=True), encoding="utf-8")
     with pytest.raises(ValueError, match="Z_magnetic_field 缺少有限安全上下限"):
-        preparation.preflight(fast_params(), root)
+        preparation.preflight(fast_params(demod_idx=0, skip_frequency_response=True), root)
 
 
 def test_skip_frequency_response_switches_wideband_without_sweep(tmp_path, monkeypatch):
@@ -1209,18 +1221,31 @@ def test_skip_frequency_response_switches_wideband_without_sweep(tmp_path, monke
     assert chart["option"]["series"]
 
 
+def test_basic_fixed_single_demod(tmp_path, monkeypatch):
+    """基础版扫描独立输出相位，保持唯一读出相位；宽带噪声和安全归零均不访问调制器。"""
+    params = fast_params(demod_idx=0, skip_frequency_response=True)
+    rig = install_rig(tmp_path, monkeypatch, params, lockin_options=[])
+    run_dir = Workflow.run(params, project_root=rig.root)
+    assert run_dir.is_dir()
+    dev = rig.lockin.device_id
+    assert len({row["carrier_deg"] for row in rig.acquisitions}) >= 8
+    assert all(row["demod_phase_deg"] == 0.0 and row["output_on"] for row in rig.acquisitions)
+    assert all(row["mixer_enables"] == [0, 1, 0, 0] for row in rig.acquisitions)
+    assert rig.acquisitions[-1]["time_constant_s"] == pytest.approx(params.demod_dynamic_tc_s)
+    assert not any("/mods/" in node or "/demods/3/" in node or "/oscs/3/" in node
+                   for node, _ in rig.lockin.writes)
+    assert rig.lockin.values[f"/{dev}/demods/0/enable"] == 0
+    for node in ("on", "enables/1", "amplitudes/1", "offset"):
+        assert rig.lockin.values[f"/{dev}/sigouts/0/{node}"] == 0
+    assert not rig.lockin.connected
+
+
 def test_mf_mod_required_even_when_frequency_response_skipped(tmp_path, monkeypatch):
-    """标准 Mx 的载波与相位扫描始终走 MF-MOD：跳过 A05 不能省掉 MF-MOD 选件。"""
+    """索引 3 固定走 MF-MOD；跳过 A05 仍需要该选件。"""
     rig = install_rig(tmp_path / "no_mod", monkeypatch,
                       fast_params(skip_frequency_response=True), lockin_options=MD_ONLY_OPTIONS)
-    ctx, failure = Workflow(rig.params, project_root=rig.root), None
-    try:
-        ctx.execute(["A01", "A02"])
-    except ValueError as exc:
-        failure = exc
-    finally:
-        ctx.finish(failure)
-    assert failure is not None and "MF-MOD" in str(failure)
+    with pytest.raises(ValueError, match="MF-MOD"):
+        preparation.preflight(rig.params, rig.root)
     written = {path for path, _ in rig.lockin.writes}
     assert not any(path.endswith("/phaseshift") for path in written)
     assert not any(path.startswith(f"/{rig.lockin.device_id}/sigouts/0/amplitudes") for path in written)

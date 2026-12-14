@@ -608,7 +608,7 @@ def local_figure(local_data):
         y_mid = 0.5 * (float(y_mv.min()) + float(y_mv.max()))
         half = max(0.5 * float(np.ptp(x_mv)), 0.5 * float(np.ptp(y_mv)), 1e-3) * 1.15
         ax_locus.set(xlim=(x_mid - half, x_mid + half), ylim=(y_mid - half, y_mid + half),
-                     xlabel="Demod 4 X (mV)", ylabel="Demod 4 Y (mV)", title="Local (X, Y) portrait (1:1 scale)")
+                     xlabel="Demod X (mV)", ylabel="Demod Y (mV)", title="Local (X, Y) portrait (1:1 scale)")
         ax_locus.set_aspect("equal", adjustable="box")
         ax_locus.legend(fontsize=7.5, loc="upper right")
         if np.ptp(x_mv) < 0.25 * max(float(np.ptp(y_mv)), 1e-6):
@@ -642,7 +642,7 @@ def local_figure(local_data):
     else:
         _diagnostic(ax_locus, "No usable A04 local calibration frames")
         _diagnostic(ax_resp, "No usable A04 local calibration frames")
-        ax_locus.set(xlabel="Demod 4 X (mV)", ylabel="Demod 4 Y (mV)", title="Local (X, Y) portrait")
+        ax_locus.set(xlabel="Demod X (mV)", ylabel="Demod Y (mV)", title="Local (X, Y) portrait")
         ax_resp.set(xlabel="Phase offset Δφ (deg)", ylabel="Response (mV)", title="Local phase response")
         fig.suptitle("A04: Local phase response")
     return fig

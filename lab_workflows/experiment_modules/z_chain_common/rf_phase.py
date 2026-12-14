@@ -1,6 +1,6 @@
 """MFLI MF-MOD 射频相位扫描与局部 K₀ 标定的公共采集编排。
 
-整周调相扫描、把 Demod 4 解调相位转到切线、局部加密细扫与理论式 (2.2.2) 斜率标定
+整周调相扫描、把 读出解调相位转到切线、局部加密细扫与理论式 (2.2.2) 斜率标定
 只通过回调写盘与开关温控：调用方传入 ``save_frame(root, label, kind, metadata, **arrays)``、
 ``write_temperature(ctx, enabled)`` 与 ``wait(seconds)``，并用关键字参数指定 stage 标签、
 状态键与输出标签。本模块不导入任何具体实验包。
@@ -268,7 +268,7 @@ class Carrier:
 
 
 def lockin_readback(ctx, *, dynamic: bool = False):
-    """回读实际参考、滤波与传输，确认原子读出锁定在 Demod 4 + Osc 2，禁止采集中替换链路。"""
+    """回读实际参考、滤波与传输，确认原子读出锁定在 会话指定的解调器与振荡器，禁止采集中替换链路。"""
     d, p = ctx.devices["hf2"], ctx.params
     readout_osc_idx = oscillator_layout(ctx)[2]
     base = d.demod_path(p.demod0_idx)
@@ -372,7 +372,7 @@ def _unique_warnings(items):
 def phase_response(ctx, carrier, *, save_frame, write_temperature, wait=sleep,
                    grid_deg=DEFAULT_STATIC_GRID_DEG, stage_tag: str = "A03",
                    state_key: str = "phase_response", output_key: str = "相位灵敏度"):
-    """整周调相扫描找最大切线，并把 MFLI Demod 4 解调相位转到该切线。"""
+    """整周调相扫描找最大切线，并把 MFLI 读出解调相位转到该切线。"""
     p = ctx.params
     start = time.monotonic()
     coarse = []

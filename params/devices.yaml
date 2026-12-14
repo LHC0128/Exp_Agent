@@ -213,18 +213,9 @@ devices:
       port: 8004
       interface: PCIe
     capabilities:
-      channels:
-      - 0
-      - 1
-      - 2
-      - 3
-      options:
-      - MF-F5M
-      - MF-MD
-      - MF-MOD
-      - MF-DIG
-      - MF-PID
-      max_frequency_hz: 5000000
+      channels: [0]
+      options: []
+      max_frequency_hz: 500000
       voltage_inputs: 1
       aux_input_feedback_verified: false
     acquisition_mode: auto

@@ -129,7 +129,7 @@ def test_read_phase_spectrum_rejects_missing_column(tmp_path):
     assert frequency.tolist() == [1.0] and asd.tolist() == [7.0]
 
 
-def test_defaults_match_param_model_and_scan_axis():
+def test_defaults_match_param_model_and_scan_axis(mod_mapping):
     saved = yaml.safe_load((ROOT / "params/experiments/rf-phase-sensitivity-main-field-scan.yaml")
                            .read_text(encoding="utf-8"))
     params = RfPhaseSensitivityMainFieldScanParams()

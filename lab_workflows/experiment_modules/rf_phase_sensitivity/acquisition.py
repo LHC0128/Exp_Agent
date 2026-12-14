@@ -1,8 +1,8 @@
-"""同一轮四段采集：MFLI MF-MOD 整周调相、纯锁相局部 K₀ 标定、相干边带 PM 频响与无调制噪声。
+"""同一轮四段采集：MFLI 载波整周调相、纯锁相局部 K₀ 标定、相干边带 PM 频响与无调制噪声。
 
 整周扫描、局部标定与 XY 帧采集已抽到 ``z_chain_common.rf_phase``；本模块保留灵敏度
 实验的参数、帧标签与状态键绑定，并继续保存 A05/A06 的基带扫频与噪声分段流程。
-SKIP_FREQUENCY_RESPONSE 为真时 A05 不开边带、不扫频、不写 PM 帧，但仍把 Demod 4 切到
+SKIP_FREQUENCY_RESPONSE 为真时 A05 不开边带、不扫频、不写 PM 帧，但仍把 读出解调器 切到
 宽带档供 A06 使用；A06 在没有频响记录时照常采集。
 """
 from __future__ import annotations
@@ -85,7 +85,7 @@ def acquire_noise_segments(
 
 
 def phase_response(ctx, carrier):
-    """整周调相扫描找最大切线，并把 MFLI Demod 4 解调相位转到该切线。"""
+    """整周调相扫描找最大切线，并把 MFLI 读出解调器 解调相位转到该切线。"""
     return rf_phase.phase_response(
         ctx, carrier, save_frame=_save_frame, write_temperature=preparation.write_temperature,
         wait=sleep, grid_deg=_STATIC_GRID_DEG, stage_tag="A03",
@@ -128,8 +128,12 @@ def _sweep(ctx, carrier, cal, lockin):
 
 
 def _baseline(ctx, carrier, lockin):
-    report_runtime_progress("A06", "关闭调制边带保留 5 kHz 连续载波", 10, estimated_remaining_seconds=None)
-    carrier.stop_pm()
+    report_runtime_progress("A06", "确认工作点为无调制 5 kHz 连续载波", 10, estimated_remaining_seconds=None)
+    basic = ctx.params.demod0_idx == 0
+    if basic:
+        carrier.verify(output=True)
+    else:
+        carrier.stop_pm()
     count = int(ctx.params.noise_n_avg)
     state: dict[str, Any] = dict(
         accepted=False,
@@ -177,7 +181,7 @@ def _baseline(ctx, carrier, lockin):
         on_segment=_on_segment,
         source_mode="unmodulated_carrier",
     )
-    after = carrier.verify_unmodulated()
+    after = carrier.verify(output=True) if basic else carrier.verify_unmodulated()
     state.update(
         carrier_command_deg=after["command_deg"],
         accepted=True,

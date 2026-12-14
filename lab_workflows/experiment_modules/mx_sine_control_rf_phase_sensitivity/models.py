@@ -1,16 +1,16 @@
 """Mx 正弦控制射频相位灵敏度测量的强类型参数。
 
-Mx 正弦控制构型：MFLI Out1 的 MF-MOD 连续载波、Z 通道连续正弦控制场（频率恒等于
-Y_RF_FREQ_HZ、偏置 0、相位 0、幅度以 Vpp 写入）、GS200 常量主场、读出锁 Demod 4。
-A03/A04 保持窄带静态读出（DEMOD_TC / DEMOD_RATE）；A05 起把 Demod 4 切到高带宽档
+Mx 正弦控制构型：MFLI Out1 的连续载波、Z 通道连续正弦控制场（频率恒等于
+Y_RF_FREQ_HZ、偏置 0、相位 0、幅度以 Vpp 写入）、GS200 常量主场、读出锁 Demod 1 或 4。
+A03/A04 保持窄带静态读出（DEMOD_TC / DEMOD_RATE）；A05 起把所选解调器 切到高带宽档
 （DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE），并开启 MF-MOD 的 2° 峰值相干边带 PM 按
 PM_FREQUENCIES_HZ 单次顺序扫频；A06 关闭边带后仍用同一宽带档采集无调制噪声。
 
 本实验是 Mx 相位灵敏度三实验族之一：标准 Mx 只有 GS200 常量主场，脉冲 Mx 用 Z 双脉冲，
 本实验在 Z 通道始终写连续正弦控制场；三者的测量内容、阶段与产物完全一致，可逐项对比。
 
-SKIP_FREQUENCY_RESPONSE 只跳过 A05 的 PM 扫频：相位扫描仍写 MF-MOD 载波相移，
-A05 仍把 Demod 4 切到宽带档供 A06 使用，分析按默认 √Lorentzian（fc 取
+SKIP_FREQUENCY_RESPONSE 只跳过 A05 的 PM 扫频：相位扫描写输出相移，解调相位独立，
+A05 仍把所选解调器 切到宽带档供 A06 使用，分析按默认 √Lorentzian（fc 取
 DEFAULT_RESPONSE_FC_HZ、H0 = K0）回补。
 
 主磁场电流只由主磁场标定式反解，不提供手填电流：
@@ -31,7 +31,7 @@ from ..z_chain_common import sine_control
 from ..z_chain_common.rf_phase import (MFLI_MAX_SIGOUT_V, PM_DEPTH_DEG, PM_TONE_DURATION_S,
                                        default_pm_frequencies_hz)
 
-# 统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，上下边带用 Osc 2 / Osc 3（只在 A05 频响
+# MF-MOD 模式下统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，上下边带用 Osc 2 / Osc 3（只在 A05 频响
 # 扫频期间开启，A06 前关闭），原子读出固定 Demod 4 / Osc 4。索引均为 0 起。
 MOD_CARRIER_OSC_IDX = 0
 # MF-MOD 的上下两个边带共用同一个振荡器：真机上写 (1, 2) 后回读恒为 (2, 2)，
@@ -78,11 +78,11 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
     y_rf_freq_hz: float = parameter(
         default=CARRIER_HZ, external_name="Y_RF_FREQ_HZ", label="载波频率", unit="Hz",
         group="basic", minimum=1000.0, maximum=20000.0,
-        description="MFLI Out1（MF-MOD 载波）连续输出的射频频率，同时决定 GS200 主场电流与 Z 正弦控制场频率。")
+        description="MFLI Out1连续输出的射频频率，同时决定 GS200 主场电流与 Z 正弦控制场频率。")
     y_rf_vpp: float = parameter(
         default=CARRIER_VPP, external_name="Y_RF_VPP", label="载波幅度", unit="Vpp",
         group="basic", minimum=0.001, maximum=20.0,
-        description="按峰值 Vpk = Vpp / 2 写入 MF-MOD 载波幅度；叠加偏置后须落在 MFLI Signal Output 1 "
+        description="按峰值 Vpk = Vpp / 2 写入射频载波幅度；叠加偏置后须落在 MFLI Signal Output 1 "
                     "±10 V 安全包络内。")
     x_bias_v: float = parameter(default=0.0, external_name="X_BIAS_V", label="X 静态偏置", unit="V",
                                 group="basic", minimum=-10.0, maximum=10.0)
@@ -124,8 +124,8 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         group="basic", minimum=1.0, maximum=10.0)
     demod_idx: int = parameter(
         default=READOUT_DEMOD_IDX, external_name="DEMOD_IDX", label="MFLI 读出解调器索引",
-        read_only=True,
-        description="Mx 正弦控制载波占用 MF-MOD，原子读出固定 Demod 4（索引 3）与 Osc 4。")
+        options=((0, "0 · 基础版正弦（仅固定带宽）"), (3, "3 · MF-MD + MF-MOD")),
+        description="索引 0：普通正弦输出，Demod 1 与输出共用 Osc 1；索引 3：MF-MOD 载波，Demod 4 / Osc 4 读出。")
     demod_signal_range_v: float = parameter(
         default=3.0, external_name="DEMOD_SIGNAL_RANGE", label="MFLI 输入量程", unit="V",
         minimum=0.001, maximum=3.0)
@@ -138,7 +138,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
     demod_rate_sa_s: float = parameter(
         default=5000.0, external_name="DEMOD_RATE", label="读出传输率", unit="Sa/s",
         minimum=1000.0, maximum=20000.0,
-        description="Demod 4 连续流传输率；A02–A04 的窄带静态读出共用该采样率。")
+        description="所选解调器连续流传输率；A02–A04 的窄带静态读出共用该采样率。")
     demod_dynamic_tc_s: float = parameter(
         default=DYNAMIC_TC_S, external_name="DEMOD_DYNAMIC_TC", label="A05/A06 读出时间常数", unit="s",
         minimum=1.0e-6, maximum=0.1,
@@ -158,7 +158,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         description="A05 每个频点关闭温控窗口内的连续采集时长；须覆盖最低频点至少 10 个周期。")
     skip_frequency_response: bool = parameter(
         default=True, external_name="SKIP_FREQUENCY_RESPONSE", label="跳过基带频响测量", group="basic",
-        description="默认启用（固定带宽）：A05 不开启 PM 边带、不扫频（仍把 Demod 4 切到宽带档给 A06 用），"
+        description="默认启用（固定带宽）：A05 不开启 PM 边带、不扫频（仍把所选解调器 切到宽带档给 A06 用），"
                     "相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补"
                     "（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。")
     default_response_fc_hz: float = parameter(
@@ -184,7 +184,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
 
     @property
     def y_carrier_vpk(self) -> float:
-        """MF-MOD 载波幅度（Vpk）。"""
+        """射频载波幅度（Vpk）。"""
         return self.y_rf_vpp / 2.0
 
     @property
@@ -202,7 +202,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
 
     @property
     def readout_osc_idx(self) -> int:
-        return READOUT_OSC_IDX
+        return self.demod_idx
 
     @property
     def z_ctrl_peak_v(self) -> float | None:
@@ -218,7 +218,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         pm_enabled 为真时计入 A05 的 2° 峰值相干边带，包络按 (1 + depth) 放大；
         A02–A04 与 A06 的边带关闭，按未调制载波校验。
         """
-        depth = self.y_pm_depth_rad if pm_enabled else 0.0
+        depth = self.y_pm_depth_rad if pm_enabled and self.demod_idx == READOUT_DEMOD_IDX else 0.0
         half_span = (1.0 + depth) * self.y_carrier_vpk
         return float(self.y_bias_v - half_span), float(self.y_bias_v + half_span)
 
@@ -250,8 +250,10 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
 
     def validate_model(self) -> list[str]:
         errors = [] if self.run_tag.strip() else ["RUN_TAG 不能为空"]
-        if self.demod_idx != READOUT_DEMOD_IDX:
-            errors.append("Mx 正弦控制载波占用 MF-MOD，原子读出须使用 Demod 4（索引 3）")
+        if self.demod_idx not in (0, READOUT_DEMOD_IDX):
+            errors.append("DEMOD_IDX 只允许 0（基础版）或 3（MF-MD + MF-MOD）")
+        if self.demod_idx == 0 and not self.skip_frequency_response:
+            errors.append("基础版 DEMOD_IDX=0 仅支持固定带宽，请设置 SKIP_FREQUENCY_RESPONSE=true")
         try:
             sine_control.sine_levels(self.z_ctrl_sine_vpp)
         except ValueError as exc:
