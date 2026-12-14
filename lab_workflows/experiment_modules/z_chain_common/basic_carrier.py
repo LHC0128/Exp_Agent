@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import math
+from ctypes import c_float
 from contextlib import contextmanager
 
 from ...common import load_safety_limits, validate_safety_limit
@@ -128,11 +129,13 @@ class BasicCarrier:
             demod_phase_deg=d.get_double(self.reference),
         )
         got["readout_osc_hz"] = got["carrier_hz"]
+        # 量程是离散档位；允许仪器以单精度表示同一档位，不放宽输出电压限值。
+        expected_range = select_mfli_output_range(p)
         _check_levels(self.ctx, got["offset_v"], got["carrier_vpk"])
         if not (got["extclk"] and got["output"] is output
                 and not any(got[k] for k in ("add_enabled", "diff", "imp50", "autorange"))
                 and got["carrier_enable"] == 1 and got["carrier_osc"] == 0 and got["harmonic"] == 1
-                and math.isclose(got["range_v"], select_mfli_output_range(p))
+                and got["range_v"] in (expected_range, c_float(expected_range).value)
                 and math.isclose(got["offset_v"], p.y_bias_v, abs_tol=1e-4)
                 and math.isclose(got["carrier_vpk"], p.y_carrier_vpk, abs_tol=1e-5)
                 and math.isclose(got["carrier_hz"], session["frequency_hz"], rel_tol=1e-6)

@@ -56,6 +56,23 @@ def case(monkeypatch):
     return bc.BasicCarrier(ctx), device, limits
 
 
+@pytest.mark.parametrize("readback", [0.10000000149011612, 0.100001, 1.0])
+def test_small_range_readback(case, readback):
+    c, d, _ = case
+    p = c.ctx.params
+    p.y_bias_v, p.y_rf_vpp, p.y_carrier_vpk = 0.0, 0.05, 0.025
+    p.y_output_envelope = lambda **kw: (-0.025, 0.025)
+    d.ignore = OUT + "range"
+    d.values[d.ignore] = readback
+    if readback == 0.10000000149011612:
+        c.begin()
+        assert d.values[OUT + "on"] == 1
+    else:
+        with pytest.raises(bc.SafetyAbort):
+            c.begin()
+        assert (OUT + "on", 1) not in d.writes
+
+
 def test_frequency_change_preserves_both_phases(case):
     c, d, _ = case
     c.begin(phase_deg=45)
