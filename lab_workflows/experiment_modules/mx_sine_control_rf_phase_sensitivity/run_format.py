@@ -26,7 +26,7 @@ EXPERIMENT_ID = "mx-sine-control-rf-phase-sensitivity"
 DATA_TYPE = "mx_sine_control_rf_phase_sensitivity"
 RAW_FORMAT_VERSION = 1
 # 参数版本 1：首个版本即含 A03–A06 全链路、A05 跳过选项与 Z 正弦控制场幅度。
-_KNOWN_SCHEMA_VERSIONS = frozenset({1})
+_KNOWN_SCHEMA_VERSIONS = frozenset({1, 2})
 
 SUMMARY = "summary.json"
 DIAGRAM_PLOT = "phase_diagram.png"
@@ -115,7 +115,9 @@ def initial_metadata(params) -> dict:
                                 dynamic_on_lag_s=params.dynamic_temp_switch_on_lag_s),
         temperature=dict(target_temperature_c=params.target_temperature_c if params.set_tec_target else None,
                          actual_temperature_c=None, controlled_by_experiment=False),
-        calibration_formula=dict(k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
+        main_field_mode=params.main_field_mode, main_field_current_ma=params.main_field_current_ma,
+        calibration_formula=dict(applied=params.main_field_mode == "calibrated",
+                                 k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
                                  main_field_current_ma=params.main_field_current_ma),
         carrier=dict(frequency_hz=params.y_rf_freq_hz, vpp=params.y_rf_vpp, vpk=params.y_carrier_vpk,
                      pm_sidebands_enabled=False),

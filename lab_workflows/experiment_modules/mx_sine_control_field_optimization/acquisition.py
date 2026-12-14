@@ -21,18 +21,17 @@ from ..z_chain_common import mx_acquisition
 from . import preparation, run_format
 from .analysis_steps import (choose_working_point, circle_fit, diagram_metrics, fine_offsets,
                              fine_scan_slope, frame_quality)
-from .models import READOUT_OSC_IDX
 
 # 帧元数据里的激励模式：Z 通道连续正弦控制场 + 无调制载波。
 SOURCE_SINE = "mx_sine_control_continuous"
 
 
 def lockin_readback(ctx, *, dynamic: bool = False) -> dict:
-    """回读参考、滤波与传输，确认原子读出锁定在 Demod 4 / Osc 4 且参考等于当前频点。"""
+    """回读参考、滤波与传输，确认原子读出锁定在 所选解调器 且参考等于当前频点。"""
     current = ctx.state.get("current_frequency") or {}
     frequency = float(current.get("frequency_hz", ctx.params.frequencies_hz[0]))
     return mx_acquisition.lockin_readback(ctx, dynamic=dynamic, frequency_hz=frequency,
-                                          readout_osc_idx=READOUT_OSC_IDX)
+                                          readout_osc_idx=ctx.params.demod_idx)
 
 
 def _daq(ctx, duration_s: float, lockin: dict, *, requested_rate: float):
@@ -111,7 +110,7 @@ def acquire_phase_diagrams(ctx) -> list[dict]:
         metrics = diagram_metrics(phasors, fit)
         chosen = choose_working_point(np.asarray(grid, dtype=float), phasors, fit)
         record = dict(index=int(frequency_index), frequency_hz=float(frequency),
-                      main_field_current_ma=float(p.main_field_current_ma_for(frequency)),
+                      main_field_mode=p.main_field_mode, main_field_current_ma=float(p.main_field_current_ma_for(frequency)),
                       sine_vpp_target=float(p.predicted_vpp(frequency)),
                       labels=labels, grid_deg=grid,
                       warmup_label=f"mx_sine_warmup_{frequency_index:02d}",
@@ -210,7 +209,7 @@ def acquire_amplitude_scan(ctx) -> list[dict]:
         best = max(rows, key=lambda item: item["abs_slope_v_per_rad"])
         best_position = grid.index(best["vpp"])
         optimum = dict(index=int(frequency_index), frequency_hz=float(frequency),
-                       main_field_current_ma=float(p.main_field_current_ma_for(frequency)),
+                       main_field_mode=p.main_field_mode, main_field_current_ma=float(p.main_field_current_ma_for(frequency)),
                        predicted_vpp=float(p.predicted_vpp(frequency)),
                        vpp=float(best["vpp"]), abs_slope_v_per_rad=float(best["abs_slope_v_per_rad"]),
                        slope_v_per_rad=float(best["slope_v_per_rad"]),

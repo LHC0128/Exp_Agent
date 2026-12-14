@@ -13,7 +13,7 @@ SKIP_FREQUENCY_RESPONSE 只跳过 A05 的 PM 扫频：相位扫描写输出相�
 A05 仍把所选解调器 切到宽带档供 A06 使用，分析按默认 √Lorentzian（fc 取
 DEFAULT_RESPONSE_FC_HZ、H0 = K0）回补。
 
-主磁场电流只由主磁场标定式反解，不提供手填电流：
+主磁场默认使用固定电流，也可通过标定式反算：
 
     I_mA = (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA
 
@@ -64,7 +64,7 @@ FINE_STEP_DEG = 1.0
 
 @dataclass(slots=True)
 class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
-    schema_version: ClassVar[int] = 1
+    schema_version: ClassVar[int] = 2
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # 本实验从无旧温度键迁移；保留声明供共享采集契约核对。
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
@@ -78,7 +78,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
     y_rf_freq_hz: float = parameter(
         default=CARRIER_HZ, external_name="Y_RF_FREQ_HZ", label="载波频率", unit="Hz",
         group="basic", minimum=1000.0, maximum=20000.0,
-        description="MFLI Out1连续输出的射频频率，同时决定 GS200 主场电流与 Z 正弦控制场频率。")
+        description="MFLI Out1连续输出的射频频率，同步决定 Z 正弦控制场频率，仅在标定模式下决定 GS200 电流。")
     y_rf_vpp: float = parameter(
         default=CARRIER_VPP, external_name="Y_RF_VPP", label="载波幅度", unit="Vpp",
         group="basic", minimum=0.001, maximum=20.0,
@@ -95,14 +95,21 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         group="basic", minimum=0.001, maximum=20.0,
         description="Z 通道连续正弦控制场的幅度（Vpp）：频率恒等于 Y_RF_FREQ_HZ、偏置 0、相位 0，"
                     "峰值 ±Vpp/2 按 Z_magnetic_field 校验。")
+    main_field_mode: str = parameter(
+        default="fixed", external_name="MAIN_FIELD_MODE", label="主磁场模式", group="basic",
+        options=(("fixed", "固定电流"), ("calibrated", "按频率标定")),
+        description="固定模式直接设置电流；标定模式按 (f−b)/K 计算。")
+    fixed_main_field_current_ma: float = parameter(
+        default=-0.028, external_name="MAIN_FIELD_CURRENT_MA", label="固定主场电流", unit="mA",
+        group="basic", description="仅固定模式使用；按 main_magnetic_field 安全限值校验。")
     cal_k_hz_per_ma: float = parameter(
         default=CAL_K_HZ_PER_MA, external_name="CAL_K_HZ_PER_MA", label="主磁场标定斜率 K",
         unit="Hz/mA", group="basic", minimum=1.0, maximum=1.0e6,
-        description="主磁场标定式 f = K·I + b 的斜率；GS200 电流只由该式反算，不提供手填电流。")
+        description="仅用于标定模式的 f = K·I + b 斜率。")
     cal_b_hz: float = parameter(
         default=CAL_B_HZ, external_name="CAL_B_HZ", label="主磁场标定截距 b", unit="Hz",
         group="basic", minimum=-1.0e6, maximum=1.0e6,
-        description="主磁场标定式的截距；K、b 变化会改变反算电流，运行前按安全限值校验。")
+        description="仅标定模式使用的截距；K、b 变化会改变反算电流，运行前按安全限值校验。")
     phase_grid_step_deg: float = parameter(
         default=PHASE_GRID_STEP_DEG, external_name="PHASE_GRID_STEP_DEG", label="相位网格步长",
         unit="°", group="basic", minimum=5.0, maximum=60.0,
@@ -222,9 +229,24 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         half_span = (1.0 + depth) * self.y_carrier_vpk
         return float(self.y_bias_v - half_span), float(self.y_bias_v + half_span)
 
+    @classmethod
+    def migrate_external(cls, values: dict, schema_version: int) -> dict:
+        migrated = super(MxSineControlRfPhaseSensitivityParams, cls).migrate_external(values, schema_version)
+        if schema_version == 1:
+            migrated.setdefault("MAIN_FIELD_MODE", "calibrated")
+            migrated.setdefault("MAIN_FIELD_CURRENT_MA", cls().fixed_main_field_current_ma)
+        return migrated
+
     @property
     def main_field_current_ma(self) -> float:
-        """由主磁场标定式反算的 GS200 电流（mA）：唯一路径，不接受手填覆盖。"""
+        """本轮 GS200 目标电流（mA），预检、写入和快照使用同一个值。"""
+        if self.main_field_mode == "fixed":
+            current = self.fixed_main_field_current_ma
+            if type(current) not in (int, float) or not math.isfinite(current):
+                raise ValueError("固定主场电流必须是有限数值")
+            return float(current)
+        if self.main_field_mode != "calibrated":
+            raise ValueError("MAIN_FIELD_MODE 必须为 fixed 或 calibrated")
         for name, value in (("载波频率", self.y_rf_freq_hz), ("标定斜率 K", self.cal_k_hz_per_ma),
                             ("标定截距 b", self.cal_b_hz)):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -273,7 +295,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
             errors.append(str(exc))
         else:
             if not math.isfinite(current_ma):
-                errors.append("反算的 GS200 电流不是有限值")
+                errors.append(" GS200 电流不是有限值")
         # A05 的 2° 峰值边带把包络放大 (1 + depth) 倍，按最不利情形校验 Signal Output 1。
         y_min, y_max = self.y_output_envelope(pm_enabled=True)
         if max(abs(y_min), abs(y_max)) > MFLI_MAX_SIGOUT_V + 1e-9:
@@ -308,7 +330,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
 
     @classmethod
     def derive_external(cls, values):
-        """表单派生预览：由 K、b 反算的 GS200 电流、正弦控制场峰值、调相频点与噪声统计量；校验不通过时不给值。"""
+        """表单派生预览：当前模式的 GS200 电流、正弦控制场峰值、调相频点与噪声统计量；校验不通过时不给值。"""
         params = cls.from_external(values)
         if params.validate_model():
             return {}

@@ -26,7 +26,7 @@ DEFINITION = ExperimentDefinition(
         "本实验与标准 Mx（GS200 常量主场、Z 脉冲链关闭）和脉冲 Mx（Z 双脉冲）构成同一测量族："
         "三者的相位扫描、工作点细扫、基带频响与无调制噪声阶段、分析口径和产物完全一致，"
         "差别只在 Z 通道的激励方式，运行时可直接对比。"
-        "A02 按主磁场标定式反算 GS200 电流并回读，随后同步时钟、开温控、写 X 偏置与共同触发、"
+        "A02 按固定值或标定式设置 GS200 电流并回读，随后同步时钟、开温控、写 X 偏置与共同触发、"
         "在 Z 通道写连续正弦控制场（频率等于载波、偏置 0、相位 0、幅度以 Z_CTRL_SINE_VPP 设定，"
         "峰值 ±Vpp/2 按 Z_magnetic_field 校验）并逐项回读、配置 窄带静态读出"
         "并启动连续载波（PM 边带关闭）；"
@@ -58,12 +58,12 @@ DEFINITION = ExperimentDefinition(
         "Z_magnetic_field 通道由 DG4000/DG900 直驱（1200B 已拆除）：本实验始终写连续正弦控制场，"
         "频率恒等于 Y_RF_FREQ_HZ、偏置 0、相位 0，幅度以 Z_CTRL_SINE_VPP 设定，写入后回读形状、频率、幅度、"
         "偏置、输出与 Burst/调制；Time_sequence_2 提供 5 kHz 方波共同触发并全程保持输出与 SYNC。",
-        "GS200 走 main_magnetic_field 映射（电流模式），电流只由主磁场标定式反算；"
+        "GS200 走 main_magnetic_field 映射（电流模式），电流默认固定，可切换为标定反算；"
         "温度开关 Temp_Switch 关 0 V ON、开 5 V ON，TEC 只下发界面目标温度。"),
     safety_notes=(
         "预检按 main_magnetic_field ±20 mA、MFLI Signal Output 1 ±10 V 包络（含 A05 的 2° 峰值边带）、"
         "X/共同触发/温控电平逐项校验；Z 通道始终写连续正弦控制场，另按 Z_magnetic_field 校验 0 V 与"
-        "±Z_CTRL_SINE_VPP/2 峰值，写入后逐项回读；反算电流写入前再校验一次，写入后按 1% 回读核对。",
+        "±Z_CTRL_SINE_VPP/2 峰值，写入后逐项回读；主场电流写入前再校验一次，写入后按 1% 回读核对。",
         "每帧先关温控并在内存采集，恢复 5 V DC + ON 并等待后才写盘；含 100 Hz 以上单音超过直流 20% 的帧直接作废"
         "（宽带档忽略 5 kHz 载波泄漏的已知寄生频点）。",
         "结束阶段先关输出再归零：先停 Z 正弦控制场（sine_control.disable），再关闭已启用的边带并将"

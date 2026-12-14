@@ -145,6 +145,22 @@ class BasicCarrier:
         with self._guard():
             return self._verify(output, self._session()["command_deg"], self.device.get_double(self.reference))
 
+    def set_rf_frequency(self, frequency_hz: float) -> dict:
+        """幅扫时只切换共用振荡器；核对输出幅度、输出相位及解调参考。"""
+        with self._guard():
+            session = self._session()
+            freq = float(frequency_hz)
+            if not math.isfinite(freq) or not 0 < freq <= self.device.capabilities["max_frequency_hz"]:
+                raise SafetyAbort(f"载波频率无效：{freq}")
+            p = self.ctx.params
+            _check_levels(self.ctx, p.y_bias_v, p.y_carrier_vpk)
+            reference = self.device.get_double(self.reference)
+            self.device.set_double(self.osc, freq)
+            session["frequency_hz"] = freq
+            got = self._verify(True, session["command_deg"], reference)
+            self.ctx.state["carrier"].update(frequency_hz=freq, readback=got)
+            return got
+
     def set_phase(self, phase_deg: float) -> float:
         with self._guard():
             session = self._session()

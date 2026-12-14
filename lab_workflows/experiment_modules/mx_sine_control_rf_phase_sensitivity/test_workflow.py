@@ -580,8 +580,10 @@ def test_preflight_and_defaults():
     assert p.noise_segments == 4 and p.noise_duration_s == pytest.approx(4.0)
     assert p.welch_segment_s == pytest.approx(4.0) and p.system_settle_s == pytest.approx(0.5)
     assert p.cal_k_hz_per_ma == pytest.approx(11089.0) and p.cal_b_hz == pytest.approx(279.7)
-    # 默认 K/b 下 5 kHz 对应 0.4257 mA（−60 Hz 工作点），落在 main_magnetic_field 限值内。
-    assert p.main_field_current_ma == pytest.approx((5000.0 - 279.7) / 11089.0)
+    assert p.main_field_mode == "fixed" and p.main_field_current_ma == pytest.approx(-0.028)
+    assert replace(p, y_rf_freq_hz=4500.0).main_field_current_ma == pytest.approx(-0.028)
+    assert ADAPTER.preflight({"MAIN_FIELD_CURRENT_MA": -25.0})
+    assert ADAPTER.preflight({"MAIN_FIELD_MODE": "bad"})
     assert len(p.phase_grid_deg) == 24 and p.phase_grid_deg[-1] == pytest.approx(345.0)
     # Z 正弦控制场：默认 0.05 Vpp，峰值 ±0.025 V；只有 DG 直驱、无 1200B。
     assert p.z_ctrl_sine_vpp == pytest.approx(0.05) and p.z_ctrl_peak_v == pytest.approx(0.025)
@@ -601,7 +603,7 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"Y_RF_VPP": 2.0, "Y_BIAS_V": 9.5})
     assert ADAPTER.preflight({"Y_RF_VPP": 2.0, "Y_BIAS_V": 1.0}) == []
     assert ADAPTER.preflight({"CAL_K_HZ_PER_MA": 0.0})
-    assert ADAPTER.preflight({"CAL_K_HZ_PER_MA": 200.0, "CAL_B_HZ": 0.0})  # 25 mA 超出 ±20 mA
+    assert ADAPTER.preflight({"MAIN_FIELD_MODE": "calibrated", "CAL_K_HZ_PER_MA": 200.0, "CAL_B_HZ": 0.0})
     assert ADAPTER.preflight({"WELCH_SEGMENT_S": 4.0, "NOISE_DURATION_S": 1.0})
     assert ADAPTER.preflight({"DEMOD_RATE": 1000.0, "POINT_DURATION_S": 0.05})
     # 调相频率表、周期覆盖与 A05/A06 宽带档的参数语义。
@@ -614,10 +616,14 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 5000.0, "SKIP_FREQUENCY_RESPONSE": False})
     assert ADAPTER.preflight({"DEMOD_DYNAMIC_RATE": 20000.0}) == []
     assert ADAPTER.preflight({"SYSTEM_SETTLE_S": 0.101, "DEMOD_TC": 0.01})
-    # 首个参数版本即固定全链路字段：不用迁移旧快照，schema_version 只有 1。
-    assert p.schema_version == 1 and p.skip_frequency_response is True
+    assert p.schema_version == 2 and p.skip_frequency_response is True
     assert p.default_response_fc_hz == pytest.approx(130.0)
-    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1})
+    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2})
+    legacy = p.to_external()
+    del legacy["MAIN_FIELD_MODE"], legacy["MAIN_FIELD_CURRENT_MA"]
+    old = run_format.parameters({"schema_version": 1, "parameters": legacy})
+    assert old.main_field_mode == "calibrated"
+    assert old.main_field_current_ma == pytest.approx((5000.0 - 279.7) / 11089.0)
     assert p.to_external()["Z_CTRL_SINE_VPP"] == pytest.approx(0.05)
     assert "Z_CTRL_SINE_ENABLED" not in p.to_external() and "Z_CTRL_VPP" not in p.to_external()
     assert ADAPTER.preflight({"SKIP_FREQUENCY_RESPONSE": True}) == []
@@ -643,11 +649,26 @@ def test_preflight_and_defaults():
     assert owned == {field["name"] for field in fields}
 
 
+def test_fixed_main_field(rig):
+    ctx = Workflow(rig.params, project_root=rig.root)
+    ctx.execute(["A01", "A02"])
+    try:
+        assert rig.gs.writes == [pytest.approx(-0.028 / 1000.0)]
+        config = run_config(ctx.directory.root)
+        assert config["main_field_mode"] == "fixed"
+        assert config["main_field_current_ma"] == pytest.approx(-0.028)
+        assert config["calibration_formula"]["applied"] is False
+    finally:
+        ctx.finish(None)
+    assert rig.gs.state["current"] == pytest.approx(-0.001)
+
+
 def test_main_field_current_follows_calibration(tmp_path, monkeypatch, capsys):
     """K/b 改变时 GS200 电流按标定式变化，且越界值在预检阶段被拒绝。"""
     for k_hz_per_ma, b_hz in ((11089.0, 219.7), (9000.0, 100.0)):
         root = tmp_path / f"k{k_hz_per_ma:g}"
-        rig = install_rig(root, monkeypatch, fast_params(cal_k_hz_per_ma=k_hz_per_ma, cal_b_hz=b_hz))
+        params = fast_params(main_field_mode="calibrated", cal_k_hz_per_ma=k_hz_per_ma, cal_b_hz=b_hz)
+        rig = install_rig(root, monkeypatch, params)
         expected_ma = (rig.params.y_rf_freq_hz - b_hz) / k_hz_per_ma
         ctx = Workflow(rig.params, project_root=rig.root)
         ctx.execute(["A01", "A02"])
@@ -655,6 +676,7 @@ def test_main_field_current_follows_calibration(tmp_path, monkeypatch, capsys):
             assert rig.gs.writes == [pytest.approx(expected_ma / 1000.0)]
             assert rig.gs.state["output"] is True
             config = run_config(ctx.directory.root)
+            assert config["main_field_mode"] == "calibrated"
             assert config["main_field_current_ma"] == pytest.approx(expected_ma)
             assert config["calibration_formula"]["main_field_current_ma"] == pytest.approx(expected_ma)
             # Z 正弦控制场随 A02 写入：频率跟随载波、幅度取参数、输出已开。
@@ -674,7 +696,8 @@ def test_main_field_current_follows_calibration(tmp_path, monkeypatch, capsys):
             ctx.finish(None)
         assert rig.gs.state["output"] is True and rig.gs.state["current"] == pytest.approx(-0.001)
     with pytest.raises(ValueError, match="main_magnetic_field"):
-        Workflow(replace(MxSineControlRfPhaseSensitivityParams(), demod_idx=0, cal_k_hz_per_ma=200.0, cal_b_hz=0.0),
+        Workflow(replace(MxSineControlRfPhaseSensitivityParams(), demod_idx=0, main_field_mode="calibrated",
+                         cal_k_hz_per_ma=200.0, cal_b_hz=0.0),
                  project_root=ROOT)
 
 
@@ -1389,9 +1412,11 @@ def test_default_lorentzian_referral_matches_model():
 
 
 def test_snapshot_schema_v1_round_trip():
-    """参数快照只有 v1：Z_CTRL_SINE_VPP 原样读写；更高版本与未知参数版本都被拒绝。"""
+    """旧参数保持标定模式，v2 记录固定电流，未知版本被拒绝。"""
     values = MxSineControlRfPhaseSensitivityParams().to_external()
-    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1})
+    assert run_format._KNOWN_SCHEMA_VERSIONS == frozenset({1, 2})
+    assert run_format.parameters(dict(schema_version=2, parameters=values)).main_field_mode == "fixed"
+    del values["MAIN_FIELD_MODE"], values["MAIN_FIELD_CURRENT_MA"]
     config = dict(experiment_id=run_format.EXPERIMENT_ID, data_type=run_format.DATA_TYPE,
                   raw_format_version=run_format.RAW_FORMAT_VERSION, schema_version=1,
                   parameters=values, completion_status="completed")
@@ -1400,14 +1425,14 @@ def test_snapshot_schema_v1_round_trip():
     recorded = run_format.parameters(config)
     assert recorded.z_ctrl_sine_vpp == pytest.approx(0.05)
     assert recorded.to_external()["Z_CTRL_SINE_VPP"] == pytest.approx(0.05)
-    # 缺键按当前默认值补齐（首个版本没有迁移逻辑）。
+    assert recorded.main_field_mode == "calibrated"
     partial = dict(values)
     partial.pop("Z_CTRL_SINE_VPP")
     assert MxSineControlRfPhaseSensitivityParams.from_external(partial).z_ctrl_sine_vpp == pytest.approx(0.05)
     with pytest.raises(ValueError, match="高于程序支持版本"):
-        MxSineControlRfPhaseSensitivityParams.from_external(values, schema_version=2)
+        MxSineControlRfPhaseSensitivityParams.from_external(values, schema_version=3)
     with pytest.raises(ValueError, match="不支持该参数版本"):
-        run_format.parameters(dict(config, schema_version=2))
+        run_format.parameters(dict(config, schema_version=3))
 
 
 def fake_main():

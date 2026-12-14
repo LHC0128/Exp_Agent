@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 2
 parameters:
   RUN_TAG: mx_sine_phase_noise
   Y_RF_FREQ_HZ: 5000.0
@@ -6,6 +6,8 @@ parameters:
   X_BIAS_V: 0.0
   Y_BIAS_V: 0.0
   Z_CTRL_SINE_VPP: 0.05
+  MAIN_FIELD_MODE: fixed
+  MAIN_FIELD_CURRENT_MA: -0.028
   CAL_K_HZ_PER_MA: 11089.0
   CAL_B_HZ: 279.7
   PHASE_GRID_STEP_DEG: 15.0

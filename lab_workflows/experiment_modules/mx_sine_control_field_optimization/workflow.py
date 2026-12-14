@@ -23,7 +23,7 @@ class Workflow(StagedWorkflow):
     inherited_state_keys = ("clock_sources", "optional_connection_errors")
     output_keys = ("主磁场", "Y 射频", "Z 通道", "X 偏置", "温控", "共同触发", "MFLI",
                    "相位扫描", "工作点", "幅度扫描")
-    output_source = ("载波与 MF-MOD 节点、Z/X 通道、温控与 GS200 有仪器回读；"
+    output_source = ("连续载波节点、Z/X 通道、温控与 GS200 有仪器回读；"
                      "相位角、斜率与最优点由本轮实测原始帧给出")
     finished_message = "本轮已安全封存；正弦控制场与载波关闭、Z/X 关闭，温控与主场已恢复"
 

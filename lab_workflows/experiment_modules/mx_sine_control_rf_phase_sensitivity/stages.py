@@ -14,7 +14,7 @@ ANALYSIS_KEYS: tuple[str, ...] = ()
 # 建立本轮共同条件：射频、主场标定、读出、温控与 Z 正弦控制场。
 # 改任一项都要重做整条采集链（Z 正弦控制场在 A02 写入，所以从 A02 起失效）。
 SETUP_KEYS = ("Y_RF_FREQ_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V", "CAL_K_HZ_PER_MA", "CAL_B_HZ",
-              "Z_CTRL_SINE_VPP")
+              "MAIN_FIELD_MODE", "MAIN_FIELD_CURRENT_MA", "Z_CTRL_SINE_VPP")
 # A02–A04 的窄带静态读出；A05/A06 改用 SWEEP_KEYS 里的宽带档。
 READOUT_KEYS = ("DEMOD_IDX", "DEMOD_SIGNAL_RANGE", "DEMOD_ORDER", "DEMOD_TC", "DEMOD_RATE",
                 "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S", "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
@@ -31,7 +31,7 @@ ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (),
           ("RUN_TAG", *SETUP_KEYS),
           display_parameters=("RUN_TAG", *SETUP_KEYS),
-          quality_gates=("不连接硬件；GS200 电流由 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算并按 "
+          quality_gates=("不连接硬件；GS200 电流取固定值或按 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算，按 "
                          "main_magnetic_field 限值校验，载波包络含偏置，索引 3 另计 2° 峰值边带，按 "
                          "MFLI Signal Output 1 ±10 V 校验；Z 通道始终写连续正弦控制场，按 Z_magnetic_field "
                          "校验 0 V 与峰值 ±Z_CTRL_SINE_VPP/2。",)),

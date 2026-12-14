@@ -11,7 +11,8 @@ RUN_ID = MEASUREMENT_IDS[-1]
 ANALYSIS_KEYS: tuple[str, ...] = ()
 
 # 建立本轮共同条件：频率轴、射频、主场标定、读出与温控。改任一项都要重做整条采集链。
-SETUP_KEYS = ("FREQUENCIES_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V", "CAL_K_HZ_PER_MA", "CAL_B_HZ")
+SETUP_KEYS = ("FREQUENCIES_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V",
+              "MAIN_FIELD_MODE", "MAIN_FIELD_CURRENT_MA", "CAL_K_HZ_PER_MA", "CAL_B_HZ")
 READOUT_KEYS = ("DEMOD_IDX", "DEMOD_SIGNAL_RANGE", "DEMOD_ORDER", "DEMOD_TC", "DEMOD_RATE",
                 "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S", "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
 SCAN_KEYS = ("PHASE_GRID_STEP_DEG", "POINT_DURATION_S")
@@ -24,14 +25,14 @@ ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (),
           ("RUN_TAG", *SETUP_KEYS, *SWEEP_KEYS),
           display_parameters=("RUN_TAG", *SETUP_KEYS, *SWEEP_KEYS),
-          quality_gates=("不连接硬件；逐频率按 (f - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算 GS200 电流并按 "
+          quality_gates=("不连接硬件；逐频率确定固定或标定模式下的 GS200 电流并按 "
                          "main_magnetic_field 限值校验，整条幅度网格的峰值 ±Vpp/2 按 Z_magnetic_field "
                          "限值校验，载波包络按 MFLI Signal Output 1 ±10 V 校验。",)),
     Stage("A02", "连接设备、时钟、温控与首频点初始条件", "准备", ("A01",), READOUT_KEYS,
           artifacts=("experiment_config.yaml",),
           quality_gates=("按设备库同步 10 MHz 并严格回读；温控开关 5 V DC + ON；X 偏置回读；共同触发方波与 "
-                         "SYNC 回读；首频点的 GS200 主场电流、载波频率（Out1 + Osc 4）、Z 正弦控制场"
-                         "（幅度 = 首频点预测 Vpp）与 Demod 4 窄带读出逐项回读；PM 边带全程关闭。",)),
+                         "SYNC 回读；首频点的 GS200 主场电流、载波频率（Out1 与读出同频）、Z 正弦控制场"
+                         "（幅度 = 首频点预测 Vpp）与 所选解调器 窄带读出逐项回读；PM 边带全程关闭。",)),
     Stage("A03", "逐频率整周相图与工作点", "采集", ("A02",), SCAN_KEYS,
           artifacts=("raw/mx_sine_settle_*.npz", "raw/mx_sine_warmup_*.npz", "raw/mx_sine_diagram_*.npz",
                      "raw/mx_sine_repeat_*.npz"),
@@ -44,8 +45,8 @@ ACQUISITION = (
                          "sine_control.adjust_amplitude 只改幅度并回读，再在工作点相位附近 ±5°、步长 1° "
                          "细扫，用实测相位角回归 |dY/dphi|；记录最优点 Vpp、斜率、网格位置与边界命中。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
-          quality_gates=("先关闭 Z 正弦控制场（sine_control.disable），再关闭并清零 MFLI Out1 载波与 MF-MOD、"
-                         "Z/X 通道归零回读、温控恢复 5 V DC + ON、恢复 GS200 运行前状态、停 Demod 4 传输并"
+          quality_gates=("先关闭 Z 正弦控制场（sine_control.disable），再关闭并清零 MFLI Out1 载波、"
+                         "Z/X 通道归零回读、温控恢复 5 V DC + ON、恢复 GS200 运行前状态、停 解调器 传输并"
                          "断开设备；共同触发保持；收尾失败不记为安全完成。",)),
 )
 ANALYSIS = (

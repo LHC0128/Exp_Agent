@@ -409,6 +409,8 @@ class FakeLockin:
 
     @property
     def command_deg(self):
+        if not self.capabilities["options"]:
+            return float(self.values[f"/{self.device_id}/demods/1/phaseshift"])
         return float(self.values[f"/{self.device_id}/mods/0/carrier/phaseshift"])
 
     @property
@@ -417,12 +419,15 @@ class FakeLockin:
 
     @property
     def readout_hz(self):
+        if not self.capabilities["options"]:
+            return self.carrier_hz
         return float(self.values[f"/{self.device_id}/oscs/{READOUT_OSC_IDX}/freq"])
 
 
 def fast_params(**overrides):
     """缩短等待与采样时长：相图 8 点、幅度网格 5 点、细扫 11 点、2 个频点、2 个正弦控制场端点。"""
     base = MxSineControlFieldOptimizationParams(
+        main_field_mode="calibrated", demod_idx=READOUT_DEMOD_IDX,
         run_tag="mx_sine_test", frequencies_hz=list(TEST_FREQUENCIES_HZ), phase_grid_step_deg=45.0,
         point_duration_s=0.1, amp_step_vpp=0.01, amp_steps_each_side=2,
         system_settle_s=0.1, temp_switch_on_lag_s=0.1)
@@ -441,6 +446,20 @@ def install_rig(root: Path, monkeypatch, params=None):
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
     lockin, gs200, tec = FakeLockin(), FakeGS200(), FakeTEC()
     channels = dict(z=1, trigger=2, x=3, temp=4)
+    if params.demod_idx == 0:
+        lockin.capabilities.update(options=[], demodulators=1, oscillators=1, max_frequency_hz=500000)
+        lockin.values = {k: v for k, v in lockin.values.items() if "/mods/" not in k}
+        for node in ("diff", "imp50", "autorange", "enables/1", "amplitudes/1"):
+            lockin.values[f"/{lockin.device_id}/sigouts/0/{node}"] = 0
+    else:
+        load = preparation.mx_prep.load_mapping
+
+        def enhanced_mapping(path):
+            mapping = load(path)
+            cfg = mapping["lockin_demod0"]
+            return mapping | {"lockin_demod0": cfg | {"capabilities": lockin.capabilities}}
+
+        monkeypatch.setattr(preparation.mx_prep, "load_mapping", enhanced_mapping)
     proxy = RoutedSignalGenerator({index: SignalGeneratorRoute(device, channel, name)
                                    for index, (name, device, channel) in enumerate((
                                        ("z", zgen, 1), ("trigger", zgen, 2), ("x", xgen, 1), ("temp", tempgen, 2)),
@@ -454,14 +473,14 @@ def install_rig(root: Path, monkeypatch, params=None):
                           arm_restore_failure=False)
 
     def connect(ctx):
-        preparation.require_mfli_capabilities(lockin.capabilities)
+        preparation.require_mfli_capabilities(lockin.capabilities, demod_idx=params.demod_idx)
         for name, device in (("z", zgen), ("x", xgen), ("temp", tempgen), ("hf2", lockin),
                              ("gs200", gs200), ("tec", tec)):
             ctx.device_session.connect(name, name, lambda device=device: device)
         ctx.devices.update(devices)
 
     def collect(instr, config, index, rate, **kwargs):
-        assert index == READOUT_DEMOD_IDX
+        assert index == params.demod_idx
         assert kwargs["strict_cleanup"] and config.grid_mode == 4
         assert kwargs["requested_rate"] == pytest.approx(params.demod_rate_sa_s)
         assert tempgen.channels[2]["dc_level"] == 0.0, "采集窗口内温控必须处于关闭电平"
@@ -513,7 +532,7 @@ def test_defaults_and_preflight():
     path = ROOT / "params/experiments/mx-sine-control-field-optimization.yaml"
     params = MxSineControlFieldOptimizationParams.from_yaml(path)
     assert params == MxSineControlFieldOptimizationParams()
-    assert params.schema_version == 1 and params.demod_idx == READOUT_DEMOD_IDX
+    assert params.schema_version == 2 and params.demod_idx == 0
     assert params.frequencies_hz == [3000.0, 5000.0, 7000.0, 9000.0, 11000.0, 13000.0, 15000.0]
     assert params.est_slope_vpp_per_khz == pytest.approx(0.03) and params.est_intercept_vpp == 0.0
     assert params.amp_step_vpp == pytest.approx(0.01) and params.amp_steps_each_side == 5
@@ -521,13 +540,23 @@ def test_defaults_and_preflight():
     assert params.phase_grid_deg[0] == 0.0 and len(params.phase_grid_deg) == 24
     assert params.phase_grid_deg[-1] == pytest.approx(345.0)
     # 派生量：逐频率反算电流、预测幅度与幅度网格。
-    assert params.main_field_current_ma_for(3000.0) == pytest.approx((3000.0 - 279.7) / 11089.0)
+    assert params.main_field_mode == "fixed"
+    assert params.main_field_currents_ma == [-0.028] * 7
+    legacy = params.to_external()
+    legacy.pop("MAIN_FIELD_MODE")
+    legacy.pop("MAIN_FIELD_CURRENT_MA")
+    legacy["DEMOD_IDX"] = 3
+    old = run_format.parameters(dict(schema_version=1, parameters=legacy))
+    assert old.main_field_mode == "calibrated" and old.demod_idx == 3
+    assert old.main_field_current_ma_for(3000.0) == pytest.approx((3000.0 - 279.7) / 11089.0)
     assert params.predicted_vpp(15000.0) == pytest.approx(0.45)
     assert params.amplitude_grid(3000.0) == pytest.approx([0.04, 0.05, 0.06, 0.07, 0.08, 0.09,
                                                           0.10, 0.11, 0.12, 0.13, 0.14])
     assert ADAPTER.preflight({}) == []
     # 参数语义与安全边界
-    assert ADAPTER.preflight({"DEMOD_IDX": 0})
+    assert ADAPTER.preflight({"DEMOD_IDX": 1})
+    assert ADAPTER.preflight({"MAIN_FIELD_CURRENT_MA": 25.0})
+    assert ADAPTER.preflight({"MAIN_FIELD_MODE": "calibrated", "CAL_K_HZ_PER_MA": 10.0})
     assert ADAPTER.preflight({"FREQUENCIES_HZ": [3000.0, 3000.0]})
     assert ADAPTER.preflight({"FREQUENCIES_HZ": [500.0, 3000.0]})
     assert ADAPTER.preflight({"FREQUENCIES_HZ": [3000.0] * 21})
@@ -568,6 +597,22 @@ def test_validate_model_rejects_out_of_range_amplitude_grid():
     assert any("超出" in text for text in wide.validate_model())
     # 默认参数不报这条错，避免把判据做成恒真。
     assert not any("超出" in text for text in fast_params().validate_model())
+
+
+@pytest.mark.parametrize("value", [-0.028, 0.0])
+def test_basic_fixed_field_frequency_sweep(tmp_path, monkeypatch, value):
+    params = fast_params(demod_idx=0, main_field_mode="fixed", main_field_current_ma=value)
+    rig = install_rig(tmp_path, monkeypatch, params)
+    config = run_config(Workflow.run(params, project_root=rig.root))
+    assert config["completion_status"] == "completed"
+    assert config["main_field_mode"] == "fixed"
+    assert config["main_field"]["output_after"] is (value != 0.0)
+    assert [item["main_field_current_ma"] for item in config["frequencies"]] == [value] * 2
+    assert rig.gs.writes == pytest.approx(([value / 1000] if value else []) + [PRE_RUN_CURRENT_A])
+    assert {item["frequency_hz"] for item in rig.acquisitions} == set(params.frequencies_hz)
+    assert not any("/mods/" in key for key in rig.lockin.values)
+    assert rig.lockin.values[f"/{rig.lockin.device_id}/sigouts/0/on"] == 0
+    assert config["safety_shutdown"]["completed"] is True
 
 
 def test_full_round_switches_frequency_and_optimises(rig, capsys):

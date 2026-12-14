@@ -26,7 +26,7 @@ from ..z_chain_common.keys import (
 EXPERIMENT_ID = "mx-sine-control-field-optimization"
 DATA_TYPE = "mx_sine_control_field_optimization"
 RAW_FORMAT_VERSION = 1
-_KNOWN_SCHEMA_VERSIONS = frozenset({MxSineControlFieldOptimizationParams.schema_version})
+_KNOWN_SCHEMA_VERSIONS = frozenset({1, MxSineControlFieldOptimizationParams.schema_version})
 
 SUMMARY = "summary.json"
 # 分析产物：每频率斜率曲线族与最优幅度-频率标定线。
@@ -113,7 +113,8 @@ def initial_metadata(params) -> dict:
                                 on_lag_s=params.temp_switch_on_lag_s),
         temperature=dict(target_temperature_c=params.target_temperature_c if params.set_tec_target else None,
                          actual_temperature_c=None, controlled_by_experiment=False),
-        calibration_formula=dict(k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
+        main_field_mode=params.main_field_mode,
+        calibration_formula=dict(mode=params.main_field_mode, k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
                                  frequencies_hz=list(params.frequencies_hz),
                                  main_field_currents_ma=params.main_field_currents_ma),
         carrier=dict(frequency_hz=None, vpp=params.y_rf_vpp, vpk=params.y_carrier_vpk,

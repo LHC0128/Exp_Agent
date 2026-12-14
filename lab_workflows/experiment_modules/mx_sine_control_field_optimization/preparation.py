@@ -1,7 +1,7 @@
 """Mx 正弦控制场最优幅度扫描的设备预检、连接、初始条件、逐频率切换与安全收尾。
 
-链路：GS200 常量主场 + MFLI Signal Output 1 的 MF-MOD 连续载波（全程不开启 PM 边带）
-+ Z 通道 DG4000/DG900 直驱的连续正弦控制场 + Demod 4 / Osc 4 静态读出。
+链路：GS200 常量主场 + MFLI Signal Output 1 的 连续载波（全程不开启 PM 边带）
++ Z 通道 DG4000/DG900 直驱的连续正弦控制场 + 所选解调器 静态读出。
 逐频率切换只走共享主磁场、载波与正弦控制步骤，实验包不复制回读判据。
 
 DG 路由/开关回读/可取消等待、温控开关、读出解调器、X 偏置、共同触发、主磁场、载波会话与
@@ -10,16 +10,18 @@ park 安全收尾复用 z_chain_common.mx_prep / mx_carrier；本模块只保留
 """
 from __future__ import annotations
 
+import math
+
 from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled
 from ...steps.coil_drive_chain import SafetyAbort
-from ..z_chain_common import mx_carrier, mx_prep, sine_control
+from ..z_chain_common import basic_carrier, mx_carrier, mx_prep, sine_control
 from ..z_chain_common.keys import (
     MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 from ..z_chain_common.rf_phase import mfli_sigout_safety_key, select_mfli_output_range
 from . import run_format
-from .models import MOD_CARRIER_OSC_IDX, READOUT_DEMOD_IDX, READOUT_OSC_IDX
+from .models import MOD_CARRIER_OSC_IDX, READOUT_OSC_IDX
 
 # 保留原有模块常量名，取值统一来自共享准备步骤。
 PHASE_READBACK_TOLERANCE_DEG = mx_prep.PHASE_READBACK_TOLERANCE_DEG
@@ -33,18 +35,16 @@ def installed_lockin_options(capabilities: dict | None) -> set[str]:
     return mx_prep.installed_lockin_options(capabilities)
 
 
-def require_mfli_capabilities(capabilities: dict | None) -> None:
-    """本实验需要四通道（MF-MD）与实机相干调制器（MF-MOD）：载波由 MF-MOD 产生、读出用 Demod 4。"""
-    mx_prep.require_mfli_capabilities(capabilities)
+def require_mfli_capabilities(capabilities: dict | None, *, demod_idx: int) -> None:
+    """按使用的读出路径检查选件。"""
+    mx_prep.require_mfli_capabilities(capabilities, demod_idx=demod_idx)
 
 
 def preflight(params, root):
     """无硬件预检：参数、映射、设备类型、MFLI 选件与逐频率的输出电平。"""
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
-    if params.demod_idx != READOUT_DEMOD_IDX:
-        raise ValueError("载波占用 MF-MOD，原子读出须使用 Demod 4（索引 3）")
-    mapping = mx_prep.validate_mapping(root, run_format.REQUIRED_MAPPING_KEYS)
+    mapping = mx_prep.validate_mapping(root, run_format.REQUIRED_MAPPING_KEYS, demod_idx=params.demod_idx)
     limits = load_safety_limits(root)
     sigout_key = mfli_sigout_safety_key(mapping)
     checked = [*mx_prep.DG_ROLES, sigout_key, MAIN_FIELD_KEY,
@@ -65,7 +65,7 @@ def preflight(params, root):
         try:
             validate_safety_limit(MAIN_FIELD_KEY, current_ma, limits)
         except ValueError as exc:
-            raise ValueError(f"{frequency:g} Hz 反算的主场电流预检未通过：{exc}") from exc
+            raise ValueError(f"{frequency:g} Hz 的主场电流预检未通过：{exc}") from exc
         for vpp in params.amplitude_grid(frequency):
             try:
                 validate_safety_limit(SOURCE_KEY, 0.0, limits)
@@ -112,15 +112,15 @@ def configure_temperature(ctx) -> None:
 
 
 def configure_lockin(ctx, *, frequency_hz: float, phase_deg: float = 0.0):
-    """配置并严格回读 MFLI Signal Input 1 / Osc 4 与 Demod 4 窄带静态读出。
+    """配置并严格回读 MFLI 输入与所选解调器。
 
     frequency_hz 是当前频点的载波频率：逐频率切换时读出参考与载波一起改，读出不变。
     """
     p = ctx.params
     return mx_prep.configure_readout_demodulator(
         ctx, rate_sa_s=p.demod_rate_sa_s, time_constant_s=p.demod_tc_s, phase_deg=float(phase_deg),
-        state_key="lockin", actual_rate_key="demod4_Sa_s", configure_input=True,
-        stage_tag="窄带静态读出", readout_osc_idx=READOUT_OSC_IDX, frequency_hz=float(frequency_hz))
+        state_key="lockin", actual_rate_key=f"demod{p.demod_idx + 1}_Sa_s", configure_input=True,
+        stage_tag="窄带静态读出", readout_osc_idx=p.demod_idx, frequency_hz=float(frequency_hz))
 
 
 def configure_x_bias(ctx) -> None:
@@ -179,22 +179,24 @@ def set_z_control_amplitude(ctx, *, frequency_hz: float, vpp: float) -> dict:
 
 
 def set_main_field(ctx, current_ma: float) -> dict:
-    """GS200 电流只由标定式反算：限值校验、写入与回读都由共享步骤完成。
+    """按主场模式设置电流，使用共享限值和安全恢复。
 
     首次调用快照运行前状态供收尾恢复；之后同一轮只改写电流，不覆盖快照。
     """
     p = ctx.params
     value = float(current_ma)
     record = mx_prep.set_main_field(ctx, value, reuse_snapshot=True)
-    record.update(current_ma=value,
+    record.update(current_ma=value, mode=p.main_field_mode, current_after_ma=value,
                   formula=dict(k_hz_per_ma=p.cal_k_hz_per_ma, b_hz=p.cal_b_hz))
     ctx.state["main_field"] = record
-    ctx.outputs["主磁场"] = f"GS200 {value:+.4f} mA（由标定式反算，已回读）"
+    ctx.outputs["主磁场"] = f"GS200 {value:+.4f} mA（{p.main_field_mode}，已回读）"
     return record
 
 
-def _carrier(ctx) -> mx_carrier.MfModCarrier:
-    """按正弦控制场实验的振荡器布局构造载波会话（无 PM 边带，载波 Osc 1、读出 Osc 4）。"""
+def _carrier(ctx) -> basic_carrier.BasicCarrier | mx_carrier.MfModCarrier:
+    """按显式索引选择共享载波；不自动换路。"""
+    if ctx.params.demod_idx == 0:
+        return basic_carrier.BasicCarrier(ctx)
     return mx_carrier.MfModCarrier(
         ctx, carrier_osc_idx=MOD_CARRIER_OSC_IDX, sideband_osc_idxs=(),
         readout_osc_idx=READOUT_OSC_IDX, pm_supported=False, pm_depth_rad=0.0,
@@ -207,7 +209,7 @@ def carrier_verify(ctx, *, output: bool) -> dict:
 
 
 def carrier_begin(ctx, *, frequency_hz: float) -> dict:
-    """写 Out1 与 MF-MOD 载波节点（PM 边带与调相深度保持关闭），回读确认后返回载波会话状态。"""
+    """配置连续载波，回读确认后返回载波会话状态。"""
     p = ctx.params
     _carrier(ctx).begin(frequency_hz=float(frequency_hz))
     ctx.outputs["Y 射频"] = (f"MFLI Out1 连续载波（无 PM 边带），{p.y_carrier_vpk:g} Vpk，"
@@ -224,7 +226,7 @@ def carrier_set_frequency(ctx, frequency_hz: float) -> dict:
 
 
 def carrier_set_phase(ctx, phase_deg: float) -> float:
-    """输出开启状态下连续改写 MF-MOD 载波相移并回读确认。"""
+    """输出开启状态下连续改写 载波相移并回读确认。"""
     command = _carrier(ctx).set_phase(phase_deg)
     ctx.outputs["Y 射频"] = (f"MFLI Out1 载波（无 PM 边带），{ctx.carrier['frequency_hz']:g} Hz，"
                              f"指令相位 {command:g}°")
@@ -232,12 +234,12 @@ def carrier_set_phase(ctx, phase_deg: float) -> float:
 
 
 def stop_carrier(ctx) -> None:
-    """安全关闭并清零 MFLI Signal Output 1 与 MF-MOD，全部节点逐项回读验证。"""
-    mx_carrier.shutdown(ctx)
+    """安全关闭并清零 MFLI Signal Output 1 与所选载波，全部节点逐项回读验证。"""
+    mx_prep.shutdown_carrier(ctx)
 
 
 def prepare(ctx):
-    """A02：温控、X 偏置、共同触发、首频点正弦控制场、Demod 4 读出、载波与主场。"""
+    """A02：温控、X 偏置、共同触发、首频点正弦控制场、解调器 读出、载波与主场。"""
     check_cancelled()
     ctx.active = True
     p = ctx.params
@@ -264,12 +266,22 @@ def switch_frequency(ctx, index: int) -> dict:
         raise SafetyAbort(f"频点索引越界：{index}")
     frequency = float(frequencies[index])
     current_ma = p.main_field_current_ma_for(frequency)
-    set_main_field(ctx, current_ma)
+    if p.main_field_mode == "calibrated":
+        set_main_field(ctx, current_ma)
+    else:
+        gs200 = ctx.devices["gs200"]
+        if bool(gs200.get_output()) != (current_ma != 0.0):
+            raise SafetyAbort("固定主场输出状态回读不符")
+        if current_ma != 0.0:
+            actual_ma = float(gs200.get_current()) * 1000.0
+            if not math.isclose(actual_ma, current_ma, rel_tol=0.01, abs_tol=0.001):
+                raise SafetyAbort(f"固定主场回读不符：设定 {current_ma:g} mA，回读 {actual_ma:g} mA")
+    ctx.state["main_field_current_ma"] = current_ma
     carrier_set_frequency(ctx, frequency)
     configure_trigger_frequency(ctx, frequency)
     configure_z_control(ctx, frequency_hz=frequency, vpp=p.predicted_vpp(frequency))
     ctx.state["current_frequency"] = dict(index=int(index), frequency_hz=frequency,
-                                          main_field_current_ma=current_ma,
+                                          main_field_mode=p.main_field_mode, main_field_current_ma=current_ma,
                                           sine_vpp_target=p.predicted_vpp(frequency))
     ctx.save()
     return ctx.state["current_frequency"]

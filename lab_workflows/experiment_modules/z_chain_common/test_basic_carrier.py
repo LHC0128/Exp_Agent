@@ -56,6 +56,26 @@ def case(monkeypatch):
     return bc.BasicCarrier(ctx), device, limits
 
 
+def test_frequency_change_preserves_both_phases(case):
+    c, d, _ = case
+    c.begin(phase_deg=45)
+    d.writes.clear()
+    assert c.set_rf_frequency(7000)["carrier_hz"] == 7000
+    assert d.writes == [(c.osc, 7000)]
+    assert c.ctx.state["carrier"]["frequency_hz"] == 7000
+    assert d.values[REF] == 20.911 and d.values[PHASE] == 45
+
+
+@pytest.mark.parametrize("freq", [7000, 500001, 0, float("nan")])
+def test_frequency_failure_shuts_down(case, freq):
+    c, d, _ = case
+    c.begin()
+    d.ignore = c.osc
+    with pytest.raises(bc.SafetyAbort):
+        c.set_rf_frequency(freq)
+    assert d.values[OUT + "on"] == d.values[OUT + "amplitudes/1"] == 0
+
+
 @pytest.mark.parametrize("pulse", [False, True])
 def test_independent_phases(case, pulse):
     c, d, _ = case

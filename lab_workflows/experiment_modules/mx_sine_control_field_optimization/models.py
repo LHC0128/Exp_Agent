@@ -1,7 +1,7 @@
 """Mx 正弦控制场最优幅度扫描的强类型参数。
 
-链路：GS200 常量主场（电流只由主磁场标定式反算）+ MFLI Out1 的 MF-MOD 连续载波
-（不开启 PM 边带）+ Z 通道 DG4000/DG900 直驱的连续正弦控制场（频率恒等于载波）+ Demod 4 读出。
+链路：GS200 固定或标定主场 + MFLI Out1 连续载波
+（不开启 PM 边带）+ Z 通道 DG4000/DG900 直驱的连续正弦控制场（频率恒等于载波）+ 所选解调器 读出。
 
 本实验逐频率扫描正弦控制场幅度 Vpp，求使工作点斜率 |dY/dphi| 最大的幅度，并把最优幅度
 与射频频率拟合成本实验的交付结论：
@@ -10,7 +10,7 @@
 
 估计斜率与截距只用于给出每个频率幅度网格的中心，实测最优点与拟合结果由分析阶段给出。
 
-主磁场电流与预测幅度都按频率逐点计算：
+固定主场使用 MAIN_FIELD_CURRENT_MA；标定模式按频率计算：
 
     I_mA(f)   = (f - CAL_B_HZ) / CAL_K_HZ_PER_MA
     V_pred(f) = EST_SLOPE_VPP_PER_KHZ * f / 1000 + EST_INTERCEPT_VPP
@@ -27,7 +27,7 @@ from ...experiment_params import ExperimentParams, parameter
 from ..z_chain_common.phase import phase_grid
 from ..z_chain_common.rf_phase import MFLI_MAX_SIGOUT_V
 
-# 统一 Demod n ↔ Osc n：载波由 Demod 1 / Osc 1 产生，原子读出固定 Demod 4 / Osc 4。索引均为 0 起。
+# 增强模式的读出索引；基础模式收发共用 Osc 1。
 MOD_CARRIER_OSC_IDX = 0
 READOUT_OSC_IDX = 3
 READOUT_DEMOD_IDX = 3
@@ -63,7 +63,7 @@ def default_frequencies_hz() -> list[float]:
 
 @dataclass(slots=True)
 class MxSineControlFieldOptimizationParams(ExperimentParams):
-    schema_version: ClassVar[int] = 1
+    schema_version: ClassVar[int] = 2
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # 本实验从无旧温度键迁移；保留声明供共享采集契约核对。
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
@@ -99,7 +99,7 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
     y_rf_vpp: float = parameter(
         default=0.5, external_name="Y_RF_VPP", label="载波幅度", unit="Vpp", group="basic",
         minimum=0.001, maximum=20.0,
-        description="按峰值 Vpk = Vpp / 2 写入 MF-MOD 载波幅度；叠加偏置后须落在 MFLI Signal Output 1 "
+        description="按峰值 Vpk = Vpp / 2 写入 载波幅度；叠加偏置后须落在 MFLI Signal Output 1 "
                     "±10 V 安全包络内。")
     x_bias_v: float = parameter(default=0.0, external_name="X_BIAS_V", label="X 静态偏置", unit="V",
                                 group="basic", minimum=-10.0, maximum=10.0)
@@ -107,14 +107,20 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         default=0.0, external_name="Y_BIAS_V", label="载波直流偏置", unit="V", group="basic",
         minimum=-10.0, maximum=10.0,
         description="叠加在 MFLI Signal Output 1 的直流偏置（sigouts/0/offset）。")
+    main_field_mode: str = parameter(
+        default="fixed", external_name="MAIN_FIELD_MODE", label="主磁场模式", group="basic",
+        options=(("fixed", "固定电流"), ("calibrated", "按频率标定")))
+    main_field_current_ma: float = parameter(
+        default=-0.028, external_name="MAIN_FIELD_CURRENT_MA", label="固定主磁场电流",
+        unit="mA", group="basic", description="仅固定模式生效，所有频点共用。")
     cal_k_hz_per_ma: float = parameter(
         default=CAL_K_HZ_PER_MA, external_name="CAL_K_HZ_PER_MA", label="主磁场标定斜率 K",
         unit="Hz/mA", group="basic", minimum=1.0, maximum=1.0e6,
-        description="主磁场标定式 f = K·I + b 的斜率；每个频点的 GS200 电流只由该式反算。")
+        description="主磁场标定式 f = K·I + b 的斜率；仅标定模式生效。")
     cal_b_hz: float = parameter(
         default=CAL_B_HZ, external_name="CAL_B_HZ", label="主磁场标定截距 b", unit="Hz", group="basic",
         minimum=-1.0e6, maximum=1.0e6,
-        description="主磁场标定式的截距；K、b 变化会改变逐频率反算电流，运行前按安全限值校验。")
+        description="主磁场标定式的截距；仅标定模式生效，运行前按安全限值校验。")
     phase_grid_step_deg: float = parameter(
         default=PHASE_GRID_STEP_DEG, external_name="PHASE_GRID_STEP_DEG", label="相位网格步长",
         unit="°", group="basic", minimum=5.0, maximum=60.0,
@@ -124,8 +130,9 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         minimum=0.05, maximum=1.0,
         description="每个相图点、细扫点与稳定等待读数的 XY 采集时长。")
     demod_idx: int = parameter(
-        default=READOUT_DEMOD_IDX, external_name="DEMOD_IDX", label="MFLI 读出解调器索引", read_only=True,
-        description="载波占用 MF-MOD，原子读出固定 Demod 4（索引 3）与 Osc 4。")
+        default=0, external_name="DEMOD_IDX", label="MFLI 读出解调器索引",
+        options=((0, "0 · 基础版正弦"), (3, "3 · MF-MD + MF-MOD")),
+        description="基础版共用 Osc 1；增强版读出采用 Demod 4 / Osc 4。")
     demod_signal_range_v: float = parameter(
         default=3.0, external_name="DEMOD_SIGNAL_RANGE", label="MFLI 输入量程", unit="V",
         minimum=0.001, maximum=3.0)
@@ -152,9 +159,25 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         minimum=20.0, maximum=130.0, active_when="SET_TEC_TARGET",
         description="只下发目标温度；不启停 TEC、不判稳，串口不可用时跳过。")
 
+    @classmethod
+    def migrate_external(cls, values: dict[str, Any], schema_version: int) -> dict[str, Any]:
+        """旧配置只支持标定模式；保留显式传入的新键。"""
+        if schema_version not in (1, cls.schema_version):
+            raise ValueError(f"不支持的参数版本：{schema_version}")
+        result = dict(values)
+        if schema_version == 1:
+            result.setdefault("MAIN_FIELD_MODE", "calibrated")
+            result.setdefault("MAIN_FIELD_CURRENT_MA", -0.028)
+        return result
+
+    @property
+    def skip_frequency_response(self) -> bool:
+        """幅扫只用连续载波，不使用 PM 边带。"""
+        return True
+
     @property
     def y_carrier_vpk(self) -> float:
-        """MF-MOD 载波幅度（Vpk）。"""
+        """载波幅度（Vpk）。"""
         return self.y_rf_vpp / 2.0
 
     def y_output_envelope(self, *, pm_enabled: bool = False) -> tuple[float, float]:
@@ -177,8 +200,12 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         return 2 * int(self.amp_steps_each_side) + 1
 
     def main_field_current_ma_for(self, frequency_hz: float) -> float:
-        """由主磁场标定式反算该频率的 GS200 电流（mA）：唯一路径，不接受手填电流。"""
+        """返回该频点应下发的 GS200 电流（mA）。"""
         frequency = _require_finite("射频频率", frequency_hz)
+        if self.main_field_mode == "fixed":
+            return _require_finite("固定主场电流", self.main_field_current_ma)
+        if self.main_field_mode != "calibrated":
+            raise ValueError("MAIN_FIELD_MODE 只允许 fixed 或 calibrated")
         if self.cal_k_hz_per_ma <= 0:
             raise ValueError(f"标定斜率 K 必须为正：{self.cal_k_hz_per_ma}")
         return (frequency - self.cal_b_hz) / self.cal_k_hz_per_ma
@@ -208,8 +235,8 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
 
     def validate_model(self) -> list[str]:
         errors = [] if self.run_tag.strip() else ["RUN_TAG 不能为空"]
-        if self.demod_idx != READOUT_DEMOD_IDX:
-            errors.append("载波占用 MF-MOD，原子读出须使用 Demod 4（索引 3）")
+        if self.demod_idx not in (0, READOUT_DEMOD_IDX):
+            errors.append("DEMOD_IDX 只允许 0 或 3")
         errors.extend(self._validate_phase_grid())
         errors.extend(self._validate_frequency_axis())
         errors.extend(self._validate_amplitude_grid())
@@ -245,9 +272,12 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
             return [f"FREQUENCIES_HZ 每个频点须落在 {FREQUENCY_MIN_HZ:g}–{FREQUENCY_MAX_HZ:g} Hz"]
         if any(a >= b for a, b in zip(frequencies, frequencies[1:])):
             return ["FREQUENCIES_HZ 必须严格递增"]
-        noisy = [value for value in self.main_field_currents_ma if not math.isfinite(value)]
+        try:
+            noisy = [value for value in self.main_field_currents_ma if not math.isfinite(value)]
+        except ValueError as exc:
+            return [str(exc)]
         if noisy:
-            return ["逐频率反算的 GS200 电流不是有限值"]
+            return ["逐频率的 GS200 电流不是有限值"]
         return []
 
     def _validate_amplitude_grid(self) -> list[str]:

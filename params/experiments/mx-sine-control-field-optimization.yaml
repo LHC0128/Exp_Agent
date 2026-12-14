@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 2
 parameters:
   RUN_TAG: mx_sine_ctrl_opt
   FREQUENCIES_HZ:
@@ -16,11 +16,13 @@ parameters:
   Y_RF_VPP: 0.5
   X_BIAS_V: 0.0
   Y_BIAS_V: 0.0
+  MAIN_FIELD_MODE: fixed
+  MAIN_FIELD_CURRENT_MA: -0.028
   CAL_K_HZ_PER_MA: 11089.0
   CAL_B_HZ: 279.7
   PHASE_GRID_STEP_DEG: 15.0
   POINT_DURATION_S: 0.5
-  DEMOD_IDX: 3
+  DEMOD_IDX: 0
   DEMOD_SIGNAL_RANGE: 3.0
   DEMOD_ORDER: 4
   DEMOD_TC: 0.001

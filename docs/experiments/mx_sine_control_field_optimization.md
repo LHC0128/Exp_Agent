@@ -30,7 +30,8 @@ learned_notes:
   - 控制场频率恒等于该频点的载波频率（取自 FREQUENCIES_HZ）；不设相位参数，写 setup_sine(..., phase=0)，相位自由但每次运行固定，不引入无法验证的相位标定。
   - 预检公共校验、XY 帧采集与相图/细扫算法与标准 Mx 射频相位灵敏度实验共用 `z_chain_common.mx_prep` / `mx_acquisition` / `mx_phase`，实验模块只保留参数、编排与产物绑定。
   - 每个射频频率先做一次整周相图定工作点相位，该频率所有幅度点固定用这个相位；每个幅度点仍做 ±5°、步长 1° 的细扫回归。
-  - 实验回答的是「最优 Vpp 随射频频率的线性标度」，不是绝对灵敏度；因此每个频点都重建主场与载波，不做跨频点复用。
+  - 本实验比较各频点的最优 Vpp。主场默认固定为 −0.028 mA；选择 calibrated 时才按各频点反算电流。
+  - 无选件 MFLI 选 DEMOD_IDX=0，普通正弦与 Demod 1 共用 Osc 1；索引 3 保留 MF-MOD 载波与 Demod 4 读出。
   - 分析不信任运行时记录的斜率，逐点从细扫帧重算；运行时值只做交叉核对，两者不一致时以重算值为准并在 summary 里记录偏差。
   - 最优点落在幅度网格端点时无法判断真峰是否在网格外，summary 显式标记 at_grid_edge，拟合时保留该点但需在报告里单独说明。
   - 待查：线性标度的物理来源（原子响应与线圈频率响应各自的贡献）未在本实验内分离，需要另一轮把 Z 通道线圈频响单独标定后再对比。
@@ -49,7 +50,7 @@ learned_notes:
 取 |K| 最大的 Vpp 作为该频率的最优控制场幅度 V_opt(f)。最后把全部 (f, V_opt) 拟合成
 `V_opt = k·f[kHz] + b`，用斜率、截距、标准误与 R² 回答「是否线性、标度是多少」。
 
-测量量是 **MFLI Demod 4 的同步 X/Y 直流相量**：正弦控制场在每个频点固定一个幅度与相位，
+测量量是 **MFLI 所选解调器 的同步 X/Y 直流相量**：正弦控制场在每个频点固定一个幅度与相位，
 载波相位按细扫网格逐点改写，|K| 由细扫得到的相量轨迹对指令相位差的回归斜率给出。
 实验只给控制场幅度的最优值，不做器件本征噪声校准，也不输出 µrad/√Hz 灵敏度谱。
 
@@ -60,24 +61,22 @@ learned_notes:
   写后回读幅度、频率与输出状态，不符即停止。1200B 功放已从实验系统拆除，不建立功放会话。
   共享能力在 `lab_workflows/experiment_modules/z_chain_common/sine_control.py`（配置、只改幅度、回读判据、关闭），
   实验包不复制这套判据。
-- **MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈**：输出 MF-MOD 载波，
-  幅度按 `Y_RF_VPP` 的峰值写入、直流偏置按 `Y_BIAS_V`。
-  **PM 上下边带全程关闭**：本实验不用边带调相，A02 起逐阶段回读确认。
-- **MFLI Signal Input 1 ← 探测器**；读出固定 **Demod 4 / Osc 4**（Demod n ↔ Osc n：
-  载波由 Demod 1 / Osc 1 产生），全程使用窄带静态解调（`DEMOD_TC` / `DEMOD_RATE`），
-  写后回读量程、时间常数、传输率与相位。
-- **GS200（`main_magnetic_field`，电流模式）供常量主场**：每个频点按标定式反算电流后重设，
+- **MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈**：载波峰值为 `Y_RF_VPP / 2`，直流偏置为 `Y_BIAS_V`。
+  Signal Input 1 接探测器，使用窄带静态解调，回读量程、时间常数、传输率与相位。按 `DEMOD_IDX` 选择路径，设备能力不符时停止：
+  - `0`（基础版）：普通正弦输出和 Demod 1 共用 Osc 1；换频时同步改变载波和读出参考并回读。扫描输出混频器（索引 1）的相位，保持解调参考相位不变，不需要第二路采集或 PM 节点。
+  - `3`（增强版）：需要 `MF-MD` 和 `MF-MOD`，由 MF-MOD 产生载波，用 Demod 4 / Osc 4 读出；PM 上下边带全程关闭。
+- **GS200（`main_magnetic_field`，电流模式）提供主场**：各频点按所选模式设置并回读电流，
   运行前状态快照，结束阶段恢复。
 - **`Time_sequence_2` 提供与当前频点载波同频的方波共同触发**（5 Vpp、2.5 V 偏置、50% 占空比，打开 SYNC；
   A02 按首频点写入，A03/A04 切换频点时同步改频），属于共享输出，安全收尾时保持。
 - **`Temp_Switch` 是温控门控**：关 0 V DC + ON、开 5 V DC + ON，写入后回读；
-  TEC 只在勾选 `SET_TEC_TARGET` 时下发一次目标温度，不启停、不判稳。
+  `SET_TEC_TARGET=false` 时不连接 TEC，仍执行温控门控；启用设温时只下发一次目标温度，不启停、不判稳。
 - 全部时钟设备按设备库同步 10 MHz 外部参考并严格回读；任一设备不符即停止，不自动更换时钟源。
 
 ## 参数
 
 参数表按模型 schema 与[默认参数文件](../../params/experiments/mx-sine-control-field-optimization.yaml)对齐，
-下表列出契约 §3.1 的全部参数与默认值（22 行）；实际默认值以该 YAML 为准，单次运行以运行目录的
+实际默认值以该 YAML 为准，单次运行以运行目录的
 `experiment_config.yaml` 为准：
 
 | 键 | 含义 | 默认 | 单位 / 约束 |
@@ -88,18 +87,20 @@ learned_notes:
 | `EST_INTERCEPT_VPP` | 预估截距 b | `0.0` | Vpp，−5–5 |
 | `AMP_STEP_VPP` | 幅度网格步长 | `0.01` | Vpp，0.001–1.0 |
 | `AMP_STEPS_EACH_SIDE` | 幅度网格单侧步数 N（共 2N+1 点） | `5` | 0–20 |
-| `Y_RF_VPP` | MF-MOD 载波幅度（写入峰值为其一半） | `0.5` | Vpp，叠加偏置后须落在 Signal Output 1 ±10 V |
+| `Y_RF_VPP` | Y 射频载波幅度（写入峰值为其一半） | `0.5` | Vpp，叠加偏置后须落在 Signal Output 1 ±10 V |
 | `X_BIAS_V` | X 通道静态偏置 | `0.0` | V，写后回读 |
 | `Y_BIAS_V` | 载波直流偏置 | `0.0` | V，同上 |
+| `MAIN_FIELD_MODE` | 主场模式 | `fixed` | 固定电流或 `calibrated` 标定反算 |
+| `MAIN_FIELD_CURRENT_MA` | 固定模式的主场目标电流 | `-0.028` | mA，保留符号，固定为 0 mA 时关闭 GS200 输出，受 `main_magnetic_field` 限值约束 |
 | `CAL_K_HZ_PER_MA` | 主磁场标定式斜率 K | `11089.0` | Hz/mA，正有限值 |
 | `CAL_B_HZ` | 主磁场标定式截距 b | `279.7` | Hz，与 K、频率一起决定反算电流 |
 | `PHASE_GRID_STEP_DEG` | 整周相位网格步长（点数 = 360/步长） | `15.0` | °，5–60，且 360/步长取整、至少 6 点 |
 | `POINT_DURATION_S` | 单点 / 细扫点 / 稳定等待读数的采集时长 | `0.5` | s，0.05–1.0，且与 `DEMOD_RATE` 相乘不少于 256 样本 |
-| `DEMOD_IDX` | 读出解调器索引（固定 Demod 4） | `3` | 只读，本实验只接受 3 |
+| `DEMOD_IDX` | 载波路径与读出索引 | `0` | 0：基础正弦；3：MF-MOD |
 | `DEMOD_SIGNAL_RANGE` | MFLI 输入量程 | `3.0` | V，0.001–3 |
 | `DEMOD_ORDER` | 解调滤波阶数 | `4` | 1–8 |
 | `DEMOD_TC` | 窄带读出时间常数 | `0.001` | s，1e-6–0.1 |
-| `DEMOD_RATE` | Demod 4 连续流传输率 | `5000.0` | Sa/s，1000–20000 |
+| `DEMOD_RATE` | 所选解调器 连续流传输率 | `5000.0` | Sa/s，1000–20000 |
 | `SYSTEM_SETTLE_S` | 关温控后的系统稳定等待 | `0.5` | s，0.1–4，且不小于 10 × `DEMOD_ORDER` × `DEMOD_TC` |
 | `TEMP_SWITCH_ON_LAG_S` | 每次恢复温控后的固定等待 | `2.0` | s，0.1–30 |
 | `SET_TEC_TARGET` | 是否下发 TEC 目标温度 | `False` | — |
@@ -110,28 +111,27 @@ learned_notes:
 
 派生量（只读，不落参数字段）：
 
-- `main_field_current_ma_for(f)`：`(f - CAL_B_HZ) / CAL_K_HZ_PER_MA`；
+- `main_field_current_ma_for(f)`：返回所选模式下该频点的目标电流（mA）；
 - `predicted_vpp(f)`：`EST_SLOPE_VPP_PER_KHZ × f/1000 + EST_INTERCEPT_VPP`；
 - `amplitude_grid(f)`：`predicted_vpp(f) + k × AMP_STEP_VPP`，`k ∈ [−N, +N]`，按 Vpp 升序；
 - `amplitude_point_count`（`2N + 1`）与 `phase_grid_deg`（`360 / PHASE_GRID_STEP_DEG` 点）；
 - 细扫点为工作点相位 ±`FINE_SPAN_DEG`、步长 `FINE_STEP_DEG`（模块级常量 5.0° / 1.0°，共 11 点），与标准 Mx 同一算法。
 
-`validate_model` 至少拒绝：`RUN_TAG` 为空；频率表点数、单调性或范围越界；某频点反算的主场电流非有限；
+`validate_model` 至少拒绝：`RUN_TAG` 为空；频率表点数、单调性或范围越界；某频点的主场电流非有限；
 某频点的预测 Vpp 或整条幅度网格越出 0.001–20 Vpp；`Y_RF_VPP` 加偏置后越出 MFLI ±10 V；
-`DEMOD_IDX ≠ 3`；单点样本数少于 256；`SYSTEM_SETTLE_S < 10 × DEMOD_ORDER × DEMOD_TC`；
+`DEMOD_IDX` 不是 0 或 3；单点样本数少于 256；`SYSTEM_SETTLE_S < 10 × DEMOD_ORDER × DEMOD_TC`；
 除网格端点外各点步长或点数不一致。
 
-## 主磁场标定反算与幅度网格
+## 主场模式与幅度网格
 
-GS200 电流只有一条来路——主磁场标定式反解，界面不提供手填电流键：
+在基本参数中选择 `MAIN_FIELD_MODE`，对整张频率表生效：
 
-```text
-I_mA(f) = (f - CAL_B_HZ) / CAL_K_HZ_PER_MA
-```
+- `fixed`：各频点均用 `MAIN_FIELD_CURRENT_MA`，默认 −0.028 mA。载波、读出参考、共同触发和 Z 控制场仍随频率表换频。
+- `calibrated`：每个频点按 `(f - CAL_B_HZ) / CAL_K_HZ_PER_MA` 反算，不叠加固定电流。按表中 K、b，5 kHz 对应约 +0.425674 mA。
 
-每个频点独立反算、独立校验（预检一次、写入前再一次，按 `params/safety_limits.yaml` 的
+两种模式下各频点的目标电流都要校验（预检一次、写入前再一次，按 `params/safety_limits.yaml` 的
 `main_magnetic_field`），写入后按容差回读电流与输出状态；回读不符即停止，不保留半开的主场。
-换样品或换映射后重新标定只需改 K、b 两个键，不改代码。
+比较最优幅度曲线时先核对主场模式与各频点生效的电流；固定主场与随频率反算主场是不同的测量条件。
 
 幅度网格同样以预估线性关系为中心：预估斜率只决定每个频点在哪个幅度附近开始扫，
 不参与最终判据；真实最优点由细扫回归的 |K| 峰值给出。预估与实测的对照在 B01 里显式输出
@@ -140,15 +140,15 @@ I_mA(f) = (f - CAL_B_HZ) / CAL_K_HZ_PER_MA
 ## 采集流程（A01–A05）
 
 - **A01 参数、映射与安全预检**（`hardware_free`，不连硬件）：校验参数字段与映射设备类型；
-  逐频点校验反算主场电流、正弦控制场峰值（`Z_magnetic_field` 的 ±20 V 限值，即 ±Vpp/2）、
-  载波包络（MFLI ±10 V）、共同触发电平、温控电平与 Demod 4 索引。
+  逐频点校验主场目标电流、正弦控制场峰值（`Z_magnetic_field` 的 ±20 V 限值，即 ±Vpp/2）、
+  载波包络（MFLI ±10 V）、共同触发电平、温控电平与 载波及解调器配置。
 - **A02 连接、时钟、温控、X 偏置、共同触发与首频点初始条件**：连接信号源、MFLI、GS200、可选 TEC；
   同步 10 MHz 并回读；温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；
-  按首频点建立主场电流、载波频率（Out1 + Osc 4）、Z 正弦控制场
-  （`sine_control.configure(频率 = 首频点, vpp = 首频点预测 Vpp)`）、Demod 4 窄带读出；
+  按首频点建立主场电流、载波频率与读出参考、Z 正弦控制场
+  （`sine_control.configure(频率 = 首频点, vpp = 首频点预测 Vpp)`）、所选解调器 窄带读出；
   **不开启** PM 边带。
 - **A03 逐频率整周相图与工作点**：对 `FREQUENCIES_HZ` 每个频点依次
-  ① 切主场电流、载波频率与读出参考；② `sine_control.configure(...)` 写该频点预测 Vpp；
+  ① 核对该点主场电流，切换载波频率与读出参考；② `sine_control.configure(...)` 写该频点预测 Vpp；
   ③ 等原子响应稳定（与标准 Mx 同一判据：相邻两次直流相量差 ≤ 0.1 mV，超时带读数继续并记录）；
   ④ 按 `PHASE_GRID_STEP_DEG` 整周网格逐点改写载波相移并采 XY，圆拟合后取 |cos φ| 最大的点作该频点工作点相位；
   ⑤ 把该频点记录写入 `ctx.state["frequencies"]`（频率、主场电流、预测 Vpp、工作点相位、圆心半径残差）。
@@ -161,7 +161,7 @@ I_mA(f) = (f - CAL_B_HZ) / CAL_K_HZ_PER_MA
   ④ 该频点扫完写 `ctx.state["optimum"]` 一项（最优点 Vpp、斜率、相对网格位置、
   是否落在网格边界）。频点之间不共用相位与幅度，全部重设。
 - **A05 安全结束会话**（`FINISH_ID`）：先 `sine_control.disable` 停正弦控制场（停 burst/mod/sync 并关输出），
-  Z/X 通道归零回读、关载波与 PM、温控恢复 5 V DC + ON、GS200 恢复运行前状态、停解调传输并断开；
+  Z/X 通道归零回读、关闭并清零载波（仅增强版操作 PM）、温控恢复 5 V DC + ON、GS200 恢复运行前状态、停解调传输并断开；
   共同触发保持。取消、异常与正常结束走同一套收尾，收尾失败不记为安全完成，也不覆盖原始采集错误。
 
 所有帧沿用标准 Mx 的「关温控 → 稳定等待 → 采集 → 恢复温控 5 V DC + ON → 等待 → 写盘」顺序与断言，
@@ -228,14 +228,14 @@ data/mx_sine_control_field_optimization/<MMDD_HHMMSS_tag>/
 ```
 
 `data_type` 为 `mx_sine_control_field_optimization`；`experiment_config.yaml` 的
-`calibration_formula`（K、b、频率表与逐频点反算电流）、`carrier`（`pm_sidebands_enabled = false`）、
+`calibration_formula`（标定系数与逐频点生效电流）、`carrier`（无 PM 边带）、
 `predicted`（预估斜率/截距、逐频点预测 Vpp、网格步长与点数）、`z_control`、`frequencies`、
 `amplitude_scan_settle`（A04 逐频点稳定等待）、`amplitude_scan`、`optimum` 与 `safety_shutdown` 都是本轮快照，历史页按这些字段判资格；
 分析资格还要求 `completion_status` 为 `completed`、`failed` 或 `cancelled`，不读仍在写入的目录。
 
 原始帧沿用标准 Mx 的 `raw_format_version = 1`：数组 `time_s`/`x_v`/`y_v`，
 元数据含 `rate_sa_s`、`time_source = module_timestamp`、锁相回读与帧标签。
-参数版本（`schema_version`，当前为 1）与原始格式版本相互独立，参数升级不改写历史原始文件。
+参数版本（`schema_version`）与原始格式版本相互独立。新快照记录主场模式和各频点生效电流；没有模式字段的旧配置与历史快照按 `calibrated` 解释，不改写历史文件。
 本轮目录只写一次：重复运行新建目录，不与旧帧拼接；A03–A04 必须来自同一轮参数快照。
 
 ## 安全收尾与边界

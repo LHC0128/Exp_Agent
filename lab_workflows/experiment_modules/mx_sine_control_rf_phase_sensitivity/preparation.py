@@ -167,14 +167,17 @@ def configure_z_control(ctx) -> dict:
 
 
 def set_main_field(ctx) -> dict:
-    """GS200 电流只由标定式反算：限值校验、写入与回读都由共享步骤完成。"""
+    """两种主场模式共用限值校验、写入、回读与恢复。"""
     p = ctx.params
     current_ma = p.main_field_current_ma
     record = mx_prep.set_main_field(ctx, current_ma)
-    record["formula"] = dict(k_hz_per_ma=p.cal_k_hz_per_ma, b_hz=p.cal_b_hz,
-                             rf_frequency_hz=p.y_rf_freq_hz)
+    record["mode"] = p.main_field_mode
+    if p.main_field_mode == "calibrated":
+        record["formula"] = dict(k_hz_per_ma=p.cal_k_hz_per_ma, b_hz=p.cal_b_hz,
+                                 rf_frequency_hz=p.y_rf_freq_hz)
     ctx.state["main_field"] = record
-    ctx.outputs["主磁场"] = (f"GS200 {current_ma:+.4f} mA（由 f={p.y_rf_freq_hz:g} Hz 与标定式反算，已回读）")
+    source = "固定电流" if p.main_field_mode == "fixed" else f"按 {p.y_rf_freq_hz:g} Hz 反算"
+    ctx.outputs["主磁场"] = f"GS200 {current_ma:+.4f} mA（{source}，已回读）"
     return record
 
 
