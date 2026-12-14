@@ -113,7 +113,8 @@ learned_notes:
 
 - `main_field_current_ma_for(f)`：返回所选模式下该频点的目标电流（mA）；
 - `predicted_vpp(f)`：`EST_SLOPE_VPP_PER_KHZ × f/1000 + EST_INTERCEPT_VPP`；
-- `amplitude_grid(f)`：`predicted_vpp(f) + k × AMP_STEP_VPP`，`k ∈ [−N, +N]`，按 Vpp 升序；
+- `AMPLITUDES_VPP`：可选严格递增列表（最多 41 点，0.001–20 Vpp），如 `[1,3,5,7,9,11,13,15,17,19,20]`。指定后首点用于整周相图并作为预测参考，忽略估计公式、步长及单侧步数；每点仍须通过安全预检。
+- `amplitude_grid(f)`：列表为空时，`predicted_vpp(f) + k × AMP_STEP_VPP`，`k ∈ [−N, +N]`，按 Vpp 升序；
 - `amplitude_point_count`（`2N + 1`）与 `phase_grid_deg`（`360 / PHASE_GRID_STEP_DEG` 点）；
 - 细扫点为工作点相位 ±`FINE_SPAN_DEG`、步长 `FINE_STEP_DEG`（模块级常量 5.0° / 1.0°，共 11 点），与标准 Mx 同一算法。
 

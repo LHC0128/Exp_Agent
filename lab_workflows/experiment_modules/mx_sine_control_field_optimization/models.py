@@ -88,6 +88,9 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         default=0.0, external_name="EST_INTERCEPT_VPP", label="估计截距 b", unit="Vpp", group="basic",
         minimum=-5.0, maximum=5.0,
         description="预测最优幅度的截距；实测最优点与拟合结果由分析阶段给出。")
+    amplitudes_vpp: list[float] = parameter(
+        default_factory=list, external_name="AMPLITUDES_VPP", label="Z 幅度列表", unit="Vpp", group="basic",
+        description="留空沿用对称网格；指定时按严格递增列表扫描，首点用于整周相图。")
     amp_step_vpp: float = parameter(
         default=DEFAULT_AMP_STEP_VPP, external_name="AMP_STEP_VPP", label="幅度步长", unit="Vpp",
         group="basic", minimum=0.001, maximum=1.0,
@@ -196,8 +199,8 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
 
     @property
     def amplitude_point_count(self) -> int:
-        """每个频点的幅度网格点数：2 × 单侧步数 + 1。"""
-        return 2 * int(self.amp_steps_each_side) + 1
+        """每个频点的实际幅度点数。"""
+        return len(self.amplitudes_vpp) or (2 * int(self.amp_steps_each_side) + 1)
 
     def main_field_current_ma_for(self, frequency_hz: float) -> float:
         """返回该频点应下发的 GS200 电流（mA）。"""
@@ -211,12 +214,16 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         return (frequency - self.cal_b_hz) / self.cal_k_hz_per_ma
 
     def predicted_vpp(self, frequency_hz: float) -> float:
-        """估计模型给出的该频率最优幅度（Vpp），用作幅度网格中心。"""
+        """整周相图参考值：指定列表首点或预测中心。"""
         frequency = _require_finite("射频频率", frequency_hz)
+        if self.amplitudes_vpp:
+            return self.amplitudes_vpp[0]
         return self.est_slope_vpp_per_khz * frequency / 1000.0 + self.est_intercept_vpp
 
     def amplitude_grid(self, frequency_hz: float) -> list[float]:
-        """以预测 Vpp 为中心、步长固定的幅度网格，按 Vpp 升序返回。"""
+        """按显式列表或预测中心的对称网格扫描。"""
+        if self.amplitudes_vpp:
+            return list(self.amplitudes_vpp)
         center = self.predicted_vpp(frequency_hz)
         half = int(self.amp_steps_each_side)
         step = float(self.amp_step_vpp)
@@ -281,6 +288,14 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
         return []
 
     def _validate_amplitude_grid(self) -> list[str]:
+        if self.amplitudes_vpp:
+            grid = self.amplitudes_vpp
+            if len(grid) > 41 or any(isinstance(v, bool) or not isinstance(v, (int, float))
+                                     or not VPP_MIN <= v <= VPP_MAX for v in grid):
+                return ["AMPLITUDES_VPP 最多 41 点，每点须为 0.001–20 Vpp"]
+            if any(a >= b for a, b in zip(grid, grid[1:])):
+                return ["AMPLITUDES_VPP 须严格递增"]
+            return []
         errors: list[str] = []
         step = float(self.amp_step_vpp)
         out_of_range: list[str] = []

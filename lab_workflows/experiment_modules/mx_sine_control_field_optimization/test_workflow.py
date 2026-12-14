@@ -553,6 +553,13 @@ def test_defaults_and_preflight():
     assert params.amplitude_grid(3000.0) == pytest.approx([0.04, 0.05, 0.06, 0.07, 0.08, 0.09,
                                                           0.10, 0.11, 0.12, 0.13, 0.14])
     assert ADAPTER.preflight({}) == []
+    grid = [*range(1, 20, 2), 20]
+    wide_params = replace(params, frequencies_hz=[5000.0], amplitudes_vpp=grid)
+    assert wide_params.amplitude_grid(5000) == grid and wide_params.amplitude_point_count == 11
+    assert wide_params.predicted_vpp(5000) == 1
+    assert ADAPTER.preflight({"FREQUENCIES_HZ": [5000.0], "AMPLITUDES_VPP": grid}) == []
+    for invalid in ([0, 1], [1, 21], [2, 1], [1, 1], [i / 10 for i in range(1, 43)]):
+        assert ADAPTER.preflight({"AMPLITUDES_VPP": invalid})
     # 参数语义与安全边界
     assert ADAPTER.preflight({"DEMOD_IDX": 1})
     assert ADAPTER.preflight({"MAIN_FIELD_CURRENT_MA": 25.0})

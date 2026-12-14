@@ -225,7 +225,7 @@ def acquire_amplitude_scan(ctx) -> list[dict]:
               f"（网格第 {best_position + 1}/{len(grid)} 点，边界命中 {optimum['at_grid_edge']}）", flush=True)
     ctx.outputs["工作点"] = (f"{len(diagrams)} 个频点各在 |cos phi| 最大的相图相位上做"
                              f"±{abs(offsets[0]):g}° 细扫回归 |dY/dphi|")
-    ctx.outputs["幅度扫描"] = (f"{len(p.frequencies_hz)} 个频点 × {p.amplitude_point_count} 点幅度网格"
-                               f"（步长 {p.amp_step_vpp:g} Vpp）")
+    spacing = "指定列表" if p.amplitudes_vpp else f"步长 {p.amp_step_vpp:g} Vpp"
+    ctx.outputs["幅度扫描"] = f"{len(p.frequencies_hz)} 个频点 × {p.amplitude_point_count} 点幅度网格（{spacing}）"
     report_runtime_progress("A04", "逐频率幅度扫描完成", 95, estimated_remaining_seconds=None)
     return ctx.state["amplitude_scan"]
