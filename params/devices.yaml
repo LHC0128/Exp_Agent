@@ -204,12 +204,12 @@ devices:
   mfli_dev30661:
     instrument: lockin_amplifier
     model: MFLI
-    label: MFLI 锁相放大器（USB RNDIS / 1GbE）
+    label: MFLI 锁相放大器（dev32501，PCIe）
     resource: null
     reference_clock: EXT
     connection:
-      device_id: dev30661
-      host: 192.168.124.109
+      device_id: dev32501
+      host: 192.168.124.163
       port: 8004
       interface: PCIe
     capabilities:
@@ -221,6 +221,7 @@ devices:
       options:
       - MF-F5M
       - MF-MD
+      - MF-MOD
       - MF-DIG
       - MF-PID
       max_frequency_hz: 5000000
