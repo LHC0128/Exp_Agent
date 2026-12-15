@@ -75,7 +75,7 @@ def _calibrate(run_dir, config, p, plan_point):
     z = mx_phase.frame_phasors(coarse)
     center = coarse_candidate(z[:-1])["command_deg"]
     scan = config["fine_scan"]
-    if scan.get("method") in ("adaptive-v1", "adaptive-v2"):
+    if scan.get("method") in ("adaptive-v1", "adaptive-v2", "adaptive-v3"):
         offsets = scan["offsets_deg"]
         if not 61 <= len(offsets) <= 216 or plan_point.mode != "sine":
             raise ValueError("自适应帧数量或构型不符")
@@ -92,7 +92,7 @@ def _calibrate(run_dir, config, p, plan_point):
             return item[1]
 
         point, grid_final, detail = locate(center, replay, method=scan["method"])
-        if scan["method"] == "adaptive-v2":
+        if scan["method"] in ("adaptive-v2", "adaptive-v3"):
             _match(scan, half_width_deg=point["half_width_deg"])
             _match(config["working_point"], half_width_deg=point["half_width_deg"])
         if next(samples, None) is not None or grid_final.tolist() != scan["final_offsets_deg"]:

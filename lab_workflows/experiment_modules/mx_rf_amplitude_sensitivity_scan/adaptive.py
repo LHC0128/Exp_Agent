@@ -19,9 +19,9 @@ def _window(z, j, step, n):
     return k, rms, float(abs(inner-k)/abs(k)), float(rms/(abs(k)*np.deg2rad(n*step)))
 
 
-def locate(center, sample, *, method="adaptive-v2"):
+def locate(center, sample, *, method="adaptive-v3"):
     """sample 接受相对粗扫中心的有符号度数。返回最终等距网格和标定。"""
-    if method not in ("adaptive-v1", "adaptive-v2"):
+    if method not in ("adaptive-v1", "adaptive-v2", "adaptive-v3"):
         raise ValueError("未知自适应方法")
     step = .5
     grid = np.arange(-30, 31) * step
@@ -44,10 +44,13 @@ def locate(center, sample, *, method="adaptive-v2"):
             continue
         n = 4
         k, rms, change, residual = _window(z, j, step, n)
-        if method == "adaptive-v2" and step == .5 and residual > .03:
+        if method != "adaptive-v1" and step == .5 and residual > .03:
             # 固定九点峰中心。只有宽窗与九点差异可由散布解释时才采用，避免抹平窄峰。
             lever = np.linalg.norm(np.deg2rad(step*np.arange(-4, 5)))
-            for width in (6, 8, 10, 12, 16):
+            widths = (6, 8, 10, 12, 16)
+            if method == "adaptive-v3":
+                widths += (20,)  # 首轮每步 0.5°，最后复核 ±10°。
+            for width in widths:
                 if j < width or j + width >= len(z):
                     break
                 wide, error, delta, ratio = _window(z, j, step, width)
