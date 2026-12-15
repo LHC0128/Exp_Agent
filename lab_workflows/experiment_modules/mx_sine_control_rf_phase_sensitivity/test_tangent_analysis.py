@@ -7,6 +7,17 @@ import pytest
 from . import analysis_steps, run_format, tangent_analysis, tangent_selection
 from .models import MxSineControlRfPhaseSensitivityParams
 
+def test_signed_carrier_phase():
+    tangent_analysis._match({"carrier_command_deg": 208.00003051757812}, carrier_command_deg=208.0)
+    with pytest.raises(ValueError):
+        tangent_analysis._match({"carrier_command_deg": 208.001}, carrier_command_deg=208.0)
+    tangent_analysis._match({"carrier_command_deg": -163.5}, carrier_command_deg=196.5)
+    with pytest.raises(ValueError):
+        tangent_analysis._match({"carrier_command_deg": -163.0}, carrier_command_deg=196.5)
+    with pytest.raises(ValueError):
+        tangent_analysis._match({"offset_deg": -163.5}, offset_deg=196.5)
+
+
 
 def _data(root, *, phase=0, drift=0):
     p = MxSineControlRfPhaseSensitivityParams(tangent_mode=True, demod_idx=0, noise_segments=2)

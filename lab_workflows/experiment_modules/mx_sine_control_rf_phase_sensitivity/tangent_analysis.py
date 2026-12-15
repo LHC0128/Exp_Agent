@@ -17,6 +17,13 @@ from . import run_format
 def _match(meta, **expected):
     for key, value in expected.items():
         got = meta.get(key)
+        if key == "carrier_command_deg" and type(got) in (int, float) and math.isfinite(got):
+            # 仪器读回有量化误差；只允许远小于载波硬件容差的 0.0001°。
+            if abs(math.remainder(got - value, 360.0)) <= 1e-4:
+                continue
+        # 基础载波可能回读为有符号相位，只有绝对相位具有整周等价性。
+        if key in ("carrier_command_deg", "command_deg") and type(got) in (int, float) and math.isfinite(got):
+            got = value + math.remainder(got - value, 360.0)
         if (isinstance(got, bool) or not isinstance(got, (int, float))
                 or not math.isclose(got, value, rel_tol=1e-7, abs_tol=1e-9)):
             raise ValueError(f"切向标定 {key} 与原始帧不一致，预期 {value}，记录 {got}")
