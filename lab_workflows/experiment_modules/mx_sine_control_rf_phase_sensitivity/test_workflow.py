@@ -132,6 +132,7 @@ class FakeGenerator:
 
     def setup_sine(self, *, freq, amplitude, offset, phase, channel):
         """正弦写入：真机 setup_sine 一键配波形并打开输出，这里按同一约定回读。"""
+        self.events.append((self.name, channel, "setup_sine"))
         self.channels[channel].update(shape="SINusoid", frequency=float(freq), amplitude=float(amplitude),
                                       offset=float(offset), sine_phase=float(phase), output=True)
 
@@ -534,6 +535,8 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
             depth_rad = lockin.values[f"/{dev}/mods/0/index"]
             theta = theta + depth_rad * np.sin(2 * np.pi * fm_hz * t) / np.sqrt(1 + (fm_hz / FREQ_CORNER_HZ) ** 2)
         z = RADIUS_V * np.exp(1j * theta)
+        if params.tangent_mode:
+            z = 0.05j + (0.08 + 0.06j) * np.sin(theta)
         x = z.real + rnd.normal(0, NOISE_V, cols)
         y = z.imag + rnd.normal(0, NOISE_V, cols)
         if rig.tone_v:
@@ -699,6 +702,53 @@ def test_main_field_current_follows_calibration(tmp_path, monkeypatch, capsys):
         Workflow(replace(MxSineControlRfPhaseSensitivityParams(), demod_idx=0, main_field_mode="calibrated",
                          cal_k_hz_per_ma=200.0, cal_b_hz=0.0),
                  project_root=ROOT)
+
+
+def test_tangent_selection_and_preflight():
+    from .tangent_selection import select_tangent
+    assert ADAPTER.preflight({"TANGENT_MODE": True, "PHASE_GRID_STEP_DEG": 15}) == []
+    assert ADAPTER.preflight({"TANGENT_MODE": True, "PHASE_GRID_STEP_DEG": 30})
+    assert ADAPTER.preflight({"TANGENT_MODE": True, "DEMOD_IDX": 3})
+    assert ADAPTER.preflight({"TANGENT_MODE": True, "SKIP_FREQUENCY_RESPONSE": False})
+    phase = np.deg2rad(np.arange(-15, 15.25, 0.5))
+    with pytest.raises(ValueError, match="边界"):
+        select_tangent(np.exp(phase), 0)
+    with pytest.raises(ValueError, match="无有效响应"):
+        select_tangent(np.ones(61), 0)
+    peak = select_tangent((3 + 4j) * np.sin(phase + np.deg2rad(1)), 0)
+    assert peak["command_deg"] == 359 and peak["best_index"] == 28
+    assert peak["slope_v_per_rad"] == pytest.approx(5, rel=0.001)
+
+
+@pytest.mark.parametrize("fault", [False, True])
+def test_tangent_full_round(tmp_path, monkeypatch, fault):
+    params = fast_params(tangent_mode=True, phase_grid_step_deg=15, demod_idx=0, skip_frequency_response=True)
+    rig = install_rig(tmp_path, monkeypatch, params, lockin_options=[])
+    original = acquisition.acquire_noise
+    if fault:
+        def change_phase(ctx):
+            ctx.state["working_point"]["command_deg"] += 10
+            original(ctx)
+        monkeypatch.setattr(acquisition, "acquire_noise", change_phase)
+        with pytest.raises(SafetyAbort, match="切向工作点"):
+            Workflow.run(params, project_root=rig.root)
+    else:
+        root = Workflow.run(params, project_root=rig.root)
+        config = run_config(root)
+        wp = config["working_point"]
+        assert "circle_fit" not in config["phase_diagram"]
+        assert len(config["fine_scan"]["labels"]) == 61
+        assert wp["slope_v_per_rad"] == pytest.approx(.1, rel=.02)
+        assert config["noise"]["command_deg"] == wp["command_deg"]
+        for label in config["noise"]["labels"]:
+            meta, _ = run_format.read_frame(root, label, "xy")
+            assert meta["command_deg"] == wp["command_deg"]
+        assert config["safety_shutdown"]["completed"]
+    assert rig.events.count(("z", 1, "setup_sine")) == 1
+    assert rig.z.channels[1]["output"] is False
+    assert rig.lockin.values[f"/{rig.lockin.device_id}/sigouts/0/on"] == 0
+    assert rig.temp.channels[2]["dc_level"] == 5.0
+    assert rig.gs.state["current"] == pytest.approx(-.001)
 
 
 def test_full_round_recovers_circle_and_working_point(rig, capsys):

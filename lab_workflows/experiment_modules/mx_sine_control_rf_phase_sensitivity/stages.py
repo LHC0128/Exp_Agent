@@ -18,7 +18,7 @@ SETUP_KEYS = ("Y_RF_FREQ_HZ", "Y_RF_VPP", "X_BIAS_V", "Y_BIAS_V", "CAL_K_HZ_PER_
 # A02–A04 的窄带静态读出；A05/A06 改用 SWEEP_KEYS 里的宽带档。
 READOUT_KEYS = ("DEMOD_IDX", "DEMOD_SIGNAL_RANGE", "DEMOD_ORDER", "DEMOD_TC", "DEMOD_RATE",
                 "SYSTEM_SETTLE_S", "TEMP_SWITCH_ON_LAG_S", "SET_TEC_TARGET", "TARGET_TEMPERATURE_C")
-SCAN_KEYS = ("PHASE_GRID_STEP_DEG", "POINT_DURATION_S")
+SCAN_KEYS = ("TANGENT_MODE", "PHASE_GRID_STEP_DEG", "POINT_DURATION_S")
 # 宽带档、基带调相扫频与跳过选项只影响 A05/A06；改任一项都要重做这两段。
 SWEEP_KEYS = ("DEMOD_DYNAMIC_TC", "DEMOD_DYNAMIC_RATE", "DYNAMIC_TEMP_SWITCH_ON_LAG_S",
               "PM_FREQUENCIES_HZ", "PM_TONE_DURATION_S", "SKIP_FREQUENCY_RESPONSE",
@@ -41,15 +41,15 @@ ACQUISITION = (
                          "SYNC 回读；Z 通道始终写连续正弦控制场（频率等于载波、偏置 0、相位 0，"
                          "峰值按 Z_magnetic_field 校验）并逐项回读；Demod 1 或 4 窄带静态读出；只开连续载波"
                          "（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。",)),
-    Stage("A03", "整周相位扫描与圆拟合", "采集", ("A02",), SCAN_KEYS,
+    Stage("A03", "整周相位扫描与粗定位", "采集", ("A02",), SCAN_KEYS,
           artifacts=("raw/mx_sine_settle_*.npz", "raw/mx_sine_warmup_*.npz", "raw/mx_sine_coarse_*.npz",
                      "raw/mx_sine_repeat_*.npz"),
           quality_gates=("先等原子响应稳定（相邻两次直流相量差不超过 0.1 mV），采一段丢弃做预热，再按网格逐点采集，"
-                         "末尾回采首点量整圈漂移；每帧体检后写盘，圆拟合给出圆心、半径与残差。",)),
+                         "末尾回采首点量整圈漂移。切向模式按 15° 周期 XY 中心差分模最大选点；普通模式圆拟合。",)),
     Stage("A04", "工作点选择与细扫", "采集", ("A03",), (),
           artifacts=("raw/mx_sine_fine_*.npz",),
-          quality_gates=("按圆模型取 |cos phi| 最大的相图点为细扫中心，±5° 步长 1° 细扫；用实测相位角回归 dY/dphi，"
-                         "与 R|cos phi| 互校后定最终工作点。",)),
+          quality_gates=("切向模式连续 ±15°、0.5° 步进，完整 ±2° 窗 XY 斜率模最大处选点，边界拒绝。"
+                         "普通模式按圆模型取 |cos phi| 最大处，±5°、1° 步进，回归 dY/dphi 与圆模型互校。",)),
     Stage("A05", "基带频率响应测量（可跳过）", "采集", ("A04",), SWEEP_KEYS,
           artifacts=("raw/mx_sine_pm_*.npz",),
           quality_gates=("仅对 A05/A06 把 MFLI 所选解调器切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE"
@@ -61,7 +61,7 @@ ACQUISITION = (
     Stage("A06", "无调制噪声测量", "采集", ("A05",), NOISE_KEYS,
           artifacts=("raw/mx_sine_noise_*.npz",),
           quality_gates=("A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。保持 A05 的高带宽滤波设置，"
-                         "确认无边带并保留 5 kHz 连续载波在工作点，按 "
+                         "确认无边带并保留连续载波在工作点，切向模式逐段前后核验相同指令和 Z 正弦，按 "
                          "NOISE_SEGMENTS × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧；"
                          "每段恢复温控并等待后写盘；宽频帧体检忽略 5 kHz 载波泄漏的已知寄生频点；本轮收尾成功才封存。",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
@@ -71,7 +71,7 @@ ACQUISITION = (
                          "停所选解调器传输并断开设备；共同触发保持。",)),
 )
 ANALYSIS = (
-    Stage("B01", "圆拟合、基带频响与相位灵敏度分析", "独立分析", (), (),
+    Stage("B01", "相位标定、基带频响与相位灵敏度分析", "独立分析", (), (),
           artifacts=(run_format.SUMMARY, run_format.DIAGRAM_PLOT,
                      run_format.DIAGRAM_PLOT.replace(".png", ".pdf"), run_format.NOISE_PLOT,
                      run_format.NOISE_PLOT.replace(".png", ".pdf"),

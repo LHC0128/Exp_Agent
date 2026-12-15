@@ -15,10 +15,17 @@ z_chain_common.mx_phase_sensitivity_acquisition；本模块保留硬件回调、
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from ...steps.coil_drive_chain import SafetyAbort
+from ..z_chain_common import sine_control
+from ..z_chain_common.mx_carrier import CARRIER_PHASE_TOLERANCE_DEG
+from ..z_chain_common.prep import phase_drift_deg
+
 from lockin_amplifier import daq  # noqa: F401  历史测试与脚本按 acquisition.daq 替换 DAQ 读取
 
 from ..z_chain_common import mx_acquisition, mx_phase_sensitivity_acquisition as shared
-from . import preparation, run_format
+from . import preparation, run_format, tangent_selection
 from .analysis_steps import frame_quality
 from .models import FINE_SPAN_DEG, FINE_STEP_DEG
 
@@ -69,35 +76,52 @@ def _read_point(ctx, label: str, duration_s: float, lockin: dict, *, dynamic: bo
                                      source_mode=source_mode, **record)
 
 
-def _hooks() -> shared.AcquisitionHooks:
+TANGENT_SPEC = replace(SPEC, fine_span_deg=15.0, fine_step_deg=0.5,
+                       tangent_coarse=tangent_selection.coarse_candidate,
+                       tangent_fine=tangent_selection.select_tangent)
+
+
+def _verify_working(ctx) -> None:
+    """只读核验，不以重写工作点掩盖载波漂移，不重启 Z 正弦。"""
+    target = ctx.state["working_point"]["command_deg"]
+    actual = preparation.carrier_verify(ctx, output=True)["command_deg"]
+    if not phase_drift_deg(actual, target) <= CARRIER_PHASE_TOLERANCE_DEG:
+        raise SafetyAbort("切向工作点与载波相位回读不一致")
+    device, channel = preparation._route(ctx, "z")
+    sine_control.verify(device, channel, frequency_hz=ctx.params.y_rf_freq_hz,
+                        vpp=ctx.params.z_ctrl_sine_vpp, output=True)
+
+
+def _hooks(ctx) -> shared.AcquisitionHooks:
     """按当前模块属性构造共享编排的回调；替换 preparation/run_format 函数时立即生效。"""
     return shared.AcquisitionHooks(
         readback=lockin_readback, set_phase=preparation.carrier_set_phase, read_point=_read_point,
         wait=preparation.wait, configure_dynamic_lockin=preparation.configure_dynamic_lockin,
         begin_pm=preparation.carrier_begin_pm, set_pm_frequency=preparation.carrier_set_pm_frequency,
-        stop_pm=preparation.carrier_stop_pm, verify_carrier=preparation.carrier_verify)
+        stop_pm=preparation.carrier_stop_pm, verify_carrier=preparation.carrier_verify,
+        verify_working=_verify_working if ctx.params.tangent_mode else None)
 
 
 def wait_for_stable(ctx, phase_deg: float, lockin: dict) -> dict:
     """等原子响应建立：相邻两次直流相量差小于阈值才开扫；超时也继续，但记进状态。"""
-    return shared.wait_for_stable(ctx, SPEC, _hooks(), phase_deg, lockin)
+    return shared.wait_for_stable(ctx, SPEC, _hooks(ctx), phase_deg, lockin)
 
 
 def acquire_phase_diagram(ctx) -> dict:
     """A03：整周相位扫描（预热丢弃 + N 点 + 末尾回采首点）与圆拟合。"""
-    return shared.acquire_phase_diagram(ctx, SPEC, _hooks())
+    return shared.acquire_phase_diagram(ctx, TANGENT_SPEC if ctx.params.tangent_mode else SPEC, _hooks(ctx))
 
 
 def acquire_working_point(ctx) -> dict:
     """A04：在工作点附近细扫，用实测相位角回归 |dY/dphi| 并与圆模型互校，定最终工作点。"""
-    return shared.acquire_working_point(ctx, SPEC, _hooks())
+    return shared.acquire_working_point(ctx, TANGENT_SPEC if ctx.params.tangent_mode else SPEC, _hooks(ctx))
 
 
 def acquire_frequency_response(ctx) -> list[dict]:
     """A05：切宽带档、开启 2° 峰值相干边带 PM，按频率表逐点采集 XY 并登记频响行。"""
-    return shared.acquire_frequency_response(ctx, SPEC, _hooks())
+    return shared.acquire_frequency_response(ctx, TANGENT_SPEC if ctx.params.tangent_mode else SPEC, _hooks(ctx))
 
 
 def acquire_noise(ctx) -> dict:
     """A06：关闭调相边带、保持宽带档，按独立温控窗口分段采集无调制噪声。"""
-    return shared.acquire_noise(ctx, SPEC, _hooks())
+    return shared.acquire_noise(ctx, TANGENT_SPEC if ctx.params.tangent_mode else SPEC, _hooks(ctx))

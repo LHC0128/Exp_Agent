@@ -45,6 +45,8 @@ class AcquisitionSpec:
     source_unmodulated: str
     fine_span_deg: float = 5.0
     fine_step_deg: float = 1.0
+    tangent_coarse: Callable | None = None
+    tangent_fine: Callable | None = None
 
     @property
     def settle_prefix(self) -> str:
@@ -64,6 +66,7 @@ class AcquisitionHooks:
     set_pm_frequency: Callable[[Any, float], dict]
     stop_pm: Callable[[Any], dict]
     verify_carrier: Callable[..., dict]
+    verify_working: Callable | None = None
 
 
 def wait_for_stable(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks, phase_deg: float,
@@ -107,6 +110,19 @@ def acquire_phase_diagram(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -
     repeat = hooks.read_point(ctx, repeat_label, p.point_duration_s, lockin,
                               source_mode=spec.source_unpulsed)
     drift = float(abs(repeat - phasors[0]))
+    if spec.tangent_coarse:
+        try:
+            chosen = spec.tangent_coarse(phasors)
+        except ValueError as exc:
+            raise SafetyAbort(str(exc)) from exc
+        ctx.state["phase_diagram"] = dict(
+            labels=labels, grid_deg=grid, warmup_label=warmup_label, repeat_label=repeat_label,
+            first_point_drift_v=drift, warmup_delta_v=float(abs(warm - phasors[0])), settle=settle,
+            coarse_candidate=chosen)
+        ctx.save()
+        ctx.outputs["相位扫描"] = f"周期切向差分峰位 {chosen['command_deg']:g}°，首点漂移 {drift*1e6:.1f} μV"
+        report_runtime_progress("A03", ctx.outputs["相位扫描"], 95, estimated_remaining_seconds=None)
+        return ctx.state["phase_diagram"]
     fit = mx_phase.circle_fit(np.asarray([z.real for z in phasors]), np.asarray([z.imag for z in phasors]))
     metrics = mx_phase.diagram_metrics(phasors, fit)
     chosen = mx_phase.choose_working_point(np.asarray(grid, dtype=float), phasors, fit)
@@ -137,7 +153,7 @@ def acquire_working_point(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -
     diagram = ctx.state.get("phase_diagram") or {}
     chosen = diagram.get("coarse_candidate")
     fit = diagram.get("circle_fit")
-    if not chosen or not fit:
+    if not chosen or (not spec.tangent_fine and not fit):
         raise SafetyAbort("缺少本轮整周扫描结果；A04 必须在 A03 之后按同一轮执行")
     lockin = hooks.readback(ctx)
     offsets = mx_phase.fine_offsets(spec.fine_span_deg, spec.fine_step_deg)
@@ -150,7 +166,8 @@ def acquire_working_point(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -
         hooks.set_phase(ctx, phase)
         label = f"{spec.label_prefix}_fine_{index:02d}"
         phasors.append(hooks.read_point(ctx, label, p.point_duration_s, lockin,
-                                        source_mode=spec.source_unpulsed))
+                                        source_mode=spec.source_unpulsed,
+                                        **({"offset_deg": float(offsets[index])} if spec.tangent_fine else {})))
         labels.append(label)
         report_value("rf_phase_deg", float(phase), "°", label="RF 相位指令")
         report_value("lockin_r_mv", float(abs(phasors[-1])) * 1e3, "mV", label="锁相 R")
@@ -158,6 +175,21 @@ def acquire_working_point(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -
         report_runtime_progress("A04", f"工作点细扫 {done}/{len(commands)}，{phase:.2f}°", 10 + 80 * done / len(commands),
                                 estimated_remaining_seconds=(time.monotonic() - start) / done * (len(commands) - done),
                                 data={"eta_scope": "当前工作点细扫"})
+    if spec.tangent_fine:
+        try:
+            working = spec.tangent_fine(phasors, chosen["command_deg"])
+        except ValueError as exc:
+            raise SafetyAbort(str(exc)) from exc
+        hooks.set_phase(ctx, working["command_deg"])
+        ctx.state["fine_scan"] = dict(labels=labels, commands_deg=commands, offsets_deg=offsets.tolist(),
+                                      phasors=[[z.real, z.imag] for z in phasors], **working)
+        ctx.state["working_point"] = working
+        ctx.save()
+        slope = working["slope_v_per_rad"]
+        ctx.outputs["工作点"] = f"指令 {working['command_deg']:.2f}°，XY 切向斜率 {slope:.5g} V/rad"
+        report_value("k0_mv_per_rad", slope * 1e3, "mV/rad", label="K0 切向斜率")
+        report_runtime_progress("A04", ctx.outputs["工作点"], 95, estimated_remaining_seconds=None)
+        return working
     slope = mx_phase.fine_scan_slope(commands, phasors, fit)
     work_phase = float(slope["best_command_deg"])
     hooks.set_phase(ctx, work_phase)
@@ -187,7 +219,10 @@ def acquire_frequency_response(ctx, spec: AcquisitionSpec, hooks: AcquisitionHoo
     working = ctx.state.get("working_point") or {}
     if "command_deg" not in working:
         raise SafetyAbort("缺少本轮工作点；A05 必须在 A04 之后按同一轮执行")
-    hooks.set_phase(ctx, float(working["command_deg"]))
+    if hooks.verify_working:
+        hooks.verify_working(ctx)
+    else:
+        hooks.set_phase(ctx, float(working["command_deg"]))
     phase_deg = float(hooks.readback(ctx)["phase_deg"])
     hooks.configure_dynamic_lockin(ctx, phase_deg=phase_deg)
     lockin = hooks.readback(ctx, dynamic=True)
@@ -261,7 +296,10 @@ def acquire_noise(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -> dict:
     if (not p.skip_frequency_response
             and not any(row.get("accepted") for row in ctx.state.get("transfer") or ())):
         raise SafetyAbort("缺少本轮有效频响采集记录；A06 必须在 A05 之后按同一轮执行")
-    hooks.set_phase(ctx, float(working["command_deg"]))
+    if hooks.verify_working:
+        hooks.verify_working(ctx)
+    else:
+        hooks.set_phase(ctx, float(working["command_deg"]))
     if p.demod_idx == 0:
         hooks.verify_carrier(ctx, output=True)
     else:
@@ -275,14 +313,20 @@ def acquire_noise(ctx, spec: AcquisitionSpec, hooks: AcquisitionHooks) -> dict:
                                  demod_dynamic=True, time_constant_s=lockin["time_constant_s"],
                                  stream_rate_sa_s=lockin["stream_rate_sa_s"],
                                  carrier_command_deg=float(working["command_deg"]))
+    if hooks.verify_working:
+        state["command_deg"] = float(working["command_deg"])
     ctx.state["noise"] = state
     ctx.save()
     start = time.monotonic()
     for index in range(segments):
         check_cancelled()
         label = f"{spec.label_prefix}_noise_{index:02d}_xy"
+        if hooks.verify_working:
+            hooks.verify_working(ctx)
         mean = hooks.read_point(ctx, label, p.noise_duration_s, lockin, dynamic=True,
                                 source_mode=spec.source_unmodulated)
+        if hooks.verify_working:
+            hooks.verify_working(ctx)
         state["labels"].append(label)
         state.update(xy_label=state["labels"][0] if segments == 1 else None,
                      segments_completed=index + 1,

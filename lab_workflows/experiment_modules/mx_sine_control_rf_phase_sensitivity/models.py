@@ -110,6 +110,9 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         default=CAL_B_HZ, external_name="CAL_B_HZ", label="主磁场标定截距 b", unit="Hz",
         group="basic", minimum=-1.0e6, maximum=1.0e6,
         description="仅标定模式使用的截距；K、b 变化会改变反算电流，运行前按安全限值校验。")
+    tangent_mode: bool = parameter(
+        default=False, external_name="TANGENT_MODE", label="切向工作点与噪声投影", group="basic",
+        description="限索引 0、固定带宽、15° 整周；连续 ±15° 细扫，以 ±2° XY 切向斜率最大处采噪声。")
     phase_grid_step_deg: float = parameter(
         default=PHASE_GRID_STEP_DEG, external_name="PHASE_GRID_STEP_DEG", label="相位网格步长",
         unit="°", group="basic", minimum=5.0, maximum=60.0,
@@ -235,6 +238,7 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
         if schema_version == 1:
             migrated.setdefault("MAIN_FIELD_MODE", "calibrated")
             migrated.setdefault("MAIN_FIELD_CURRENT_MA", cls().fixed_main_field_current_ma)
+        migrated.setdefault("TANGENT_MODE", False)
         return migrated
 
     @property
@@ -276,6 +280,9 @@ class MxSineControlRfPhaseSensitivityParams(ExperimentParams):
             errors.append("DEMOD_IDX 只允许 0（基础版）或 3（MF-MD + MF-MOD）")
         if self.demod_idx == 0 and not self.skip_frequency_response:
             errors.append("基础版 DEMOD_IDX=0 仅支持固定带宽，请设置 SKIP_FREQUENCY_RESPONSE=true")
+        if self.tangent_mode and (self.demod_idx != 0 or not self.skip_frequency_response
+                                  or self.phase_grid_step_deg != 15.0):
+            errors.append("TANGENT_MODE 要求 DEMOD_IDX=0、SKIP_FREQUENCY_RESPONSE=true、PHASE_GRID_STEP_DEG=15")
         try:
             sine_control.sine_levels(self.z_ctrl_sine_vpp)
         except ValueError as exc:

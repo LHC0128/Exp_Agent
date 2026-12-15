@@ -94,6 +94,9 @@ def transfer_rows(run_dir: Path, attempts) -> list[dict]:
 
 def analyze_data(run_dir: Path, config: dict) -> dict:
     """读原始帧，输出 summary.json 与四张图；返回供会话摘要使用的精简结论。"""
+    if (config.get("parameters") or {}).get("TANGENT_MODE") is True:
+        from . import tangent_analysis
+        return tangent_analysis.analyze_data(run_dir, config)
     return shared.analyze_data(SPEC, run_dir, config)
 
 

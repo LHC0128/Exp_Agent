@@ -113,6 +113,7 @@ def initial_metadata(params) -> dict:
                                 system_settle_s=params.system_settle_s,
                                 on_lag_s=params.temp_switch_on_lag_s,
                                 dynamic_on_lag_s=params.dynamic_temp_switch_on_lag_s),
+        tangent_mode=params.tangent_mode,
         temperature=dict(target_temperature_c=params.target_temperature_c if params.set_tec_target else None,
                          actual_temperature_c=None, controlled_by_experiment=False),
         main_field_mode=params.main_field_mode, main_field_current_ma=params.main_field_current_ma,
