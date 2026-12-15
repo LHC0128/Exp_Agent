@@ -73,6 +73,38 @@ def test_small_range_readback(case, readback):
         assert (OUT + "on", 1) not in d.writes
 
 
+@pytest.mark.parametrize("readback,limit,accepted", [
+    (1.49993896484375, 10.0, True),
+    (1.500099, 10.0, True),
+    (1.500101, 10.0, False),
+    (1.500061, 1.5, False),
+])
+def test_large_range_amplitude_readback(case, readback, limit, accepted):
+    c, d, limits = case
+    p = c.ctx.params
+    p.y_bias_v, p.y_rf_vpp, p.y_carrier_vpk = 0.0, 3.0, 1.5
+    p.y_output_envelope = lambda **kw: (-1.5, 1.5)
+    limits[KEY] = {"min": -limit, "max": limit}
+    d.ignore = OUT + "amplitudes/1"
+    d.values[d.ignore] = readback
+    if accepted:
+        c.begin()
+        assert c.verify(output=True)["carrier_vpk"] == readback
+    else:
+        with pytest.raises(bc.SafetyAbort):
+            c.begin()
+        assert (OUT + "on", 1) not in d.writes
+
+
+def test_small_range_amplitude_stays_strict(case):
+    c, d, _ = case
+    d.ignore = OUT + "amplitudes/1"
+    d.values[d.ignore] = 0.250061
+    with pytest.raises(bc.SafetyAbort):
+        c.begin()
+    assert (OUT + "on", 1) not in d.writes
+
+
 def test_frequency_change_preserves_both_phases(case):
     c, d, _ = case
     c.begin(phase_deg=45)
