@@ -1,0 +1,24 @@
+import numpy as np
+import pytest
+
+from .adaptive import locate
+
+
+@pytest.mark.parametrize("peak", [-15.25, 15.25, 0.])
+def test_sharp(peak):
+    point, grid, z = locate(0, lambda x: (1+2j)*np.tanh((x-peak)/1.5))
+    assert point["command_deg"] == pytest.approx(peak % 360)
+    assert point["slope_v_per_rad"] == pytest.approx(np.sqrt(5)/np.deg2rad(1.5), rel=.03)
+    assert point["half_width_deg"] < 2
+    assert point["extensions"] == int(peak != 0)
+    assert np.all(np.diff(grid) > 0) and len(z) == len(grid)
+
+
+def test_unbracketed():
+    with pytest.raises(ValueError, match="未被包围"):
+        locate(0, lambda x: np.exp(x/12))
+
+
+def test_unresolved():
+    with pytest.raises(ValueError, match="未收敛"):
+        locate(0, lambda x: np.tanh(x/.05))

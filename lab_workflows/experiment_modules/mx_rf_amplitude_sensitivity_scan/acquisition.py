@@ -12,6 +12,7 @@ from ..z_chain_common import mx_phase_sensitivity_acquisition as shared
 from ..z_chain_common.mx_carrier import CARRIER_PHASE_TOLERANCE_DEG
 from ..z_chain_common.prep import phase_drift_deg
 from . import preparation, run_format
+from .adaptive import locate
 
 
 class _PointContext:
@@ -74,6 +75,29 @@ def _unsupported(*args, **kwargs):
     raise SafetyAbort("双构型仅支持固定带宽，无调制边带")
 
 
+def _adaptive(ctx, hooks, prefix):
+    center = ctx.state["phase_diagram"]["coarse_candidate"]["command_deg"]
+    lockin = hooks.readback(ctx)
+    labels, offsets = [], []
+
+    def sample(offset):
+        check_cancelled()
+        label = f"{prefix}_fine_{len(labels):02d}"
+        hooks.set_phase(ctx, (center + offset) % 360)
+        labels.append(label)
+        offsets.append(offset)
+        return hooks.read_point(ctx, label, ctx.params.point_duration_s, lockin,
+                                source_mode="sine", offset_deg=offset)
+
+    point, grid, _ = locate(center, sample)
+    check_cancelled()
+    hooks.set_phase(ctx, point["command_deg"])
+    ctx.state["working_point"] = point
+    ctx.state["fine_scan"] = dict(method="adaptive-v1", labels=labels, offsets_deg=offsets,
+                                  final_offsets_deg=grid.tolist(), **point)
+    ctx.save()
+
+
 def acquire_point(ctx, point) -> dict:
     """每个点的原始帧和标定信息独立；异常由工作流统一执行 park。"""
     local = _PointContext(ctx, point)
@@ -92,7 +116,10 @@ def acquire_point(ctx, point) -> dict:
         verify_carrier=lambda c, **kw: basic_carrier.BasicCarrier(c).verify(**kw), verify_working=_verify_working)
     shared.acquire_phase_diagram(local, spec, hooks)
     preparation.verify_z(local)
-    shared.acquire_working_point(local, spec, hooks)
+    if point.mode == "sine":
+        _adaptive(local, hooks, point.prefix)
+    else:
+        shared.acquire_working_point(local, spec, hooks)
     shared.acquire_frequency_response(local, spec, hooks)
     shared.acquire_noise(local, spec, hooks)
     preparation.isolate(local)

@@ -20,10 +20,11 @@ def phase(out, target, point, coarse, fine, circle):
         xy.set(xlabel="X (V)", ylabel="Y (V)", aspect="equal", title=f"{target.mode} | {target.vpp*1e3:g} mVpp")
         xy.legend(fontsize=8)
         unit = complex(point["tangent_x"], point["tangent_y"])
-        x = (np.arange(len(fine)) - j) * .5
+        x = (np.arange(len(fine)) - j) * point["step_deg"]
         y = ((fine - fine[j]) * unit.conjugate()).real
         local.plot(x, y, ".-", label="Measured")
-        local.plot([-2, 2], np.deg2rad([-2, 2])*point["slope_v_per_rad"]+y[j-4:j+5].mean(), "--", label="Fit")
+        span = np.array([-1., 1.]) * point["half_width_deg"]
+        local.plot(span, np.deg2rad(span)*point["slope_v_per_rad"]+y[j-4:j+5].mean(), "--", label="Fit")
         local.set(xlabel="RF phase offset (deg)", ylabel="Tangent projection (V)")
         local.legend()
         save_figure_chart(fig, out / (target.prefix + "_phase.png"), title="XY and tangent fit")

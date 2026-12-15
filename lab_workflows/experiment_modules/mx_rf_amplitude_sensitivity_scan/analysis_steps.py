@@ -15,6 +15,7 @@ from ..z_chain_common.mx_phase_sensitivity_analysis import (
     output_path, signature as signature, fingerprint as fingerprint,
 )
 from . import run_format
+from .adaptive import locate
 from .stages import ANALYSIS_KEYS
 
 
@@ -73,11 +74,33 @@ def _calibrate(run_dir, config, p, plan_point):
     coarse = _read(run_dir, plan_point, labels + [f"{prefix}_repeat_00"], [*grid, grid[0]])
     z = mx_phase.frame_phasors(coarse)
     center = coarse_candidate(z[:-1])["command_deg"]
-    offsets = np.arange(-15., 15.25, .5)
-    fine = _read(run_dir, plan_point, [f"{prefix}_fine_{i:02d}" for i in range(len(offsets))],
-                 center + offsets, offsets=offsets)
-    detail = mx_phase.frame_phasors(fine)
-    point = select_tangent(detail, center, fixed_center=plan_point.mode == "standard")
+    scan = config["fine_scan"]
+    if scan.get("method") == "adaptive-v1":
+        offsets = scan["offsets_deg"]
+        if not 61 <= len(offsets) <= 216 or plan_point.mode != "sine":
+            raise ValueError("自适应帧数量或构型不符")
+        labels = [f"{prefix}_fine_{i:02d}" for i in range(len(offsets))]
+        if scan["labels"] != labels:
+            raise ValueError("自适应帧清单不符")
+        fine = _read(run_dir, plan_point, labels, center + np.asarray(offsets), offsets=offsets)
+        samples = iter(zip(offsets, mx_phase.frame_phasors(fine), strict=True))
+
+        def replay(expected):
+            item = next(samples, None)
+            if item is None or item[0] != expected:
+                raise ValueError("补扫原始帧不符合自适应取点顺序")
+            return item[1]
+
+        point, grid_final, detail = locate(center, replay)
+        if next(samples, None) is not None or grid_final.tolist() != scan["final_offsets_deg"]:
+            raise ValueError("末轮细扫与原始数据不符")
+    else:
+        offsets = np.arange(-15., 15.25, .5)
+        fine = _read(run_dir, plan_point, [f"{prefix}_fine_{i:02d}" for i in range(len(offsets))],
+                     center + offsets, offsets=offsets)
+        detail = mx_phase.frame_phasors(fine)
+        point = select_tangent(detail, center, fixed_center=plan_point.mode == "standard")
+        point.update(half_width_deg=2., step_deg=.5, window_change=None, relative_rms=None, extensions=0)
     _match(config["working_point"], **{key: point[key] for key in (
         "best_index", "command_deg", "kx_v_per_rad", "ky_v_per_rad", "slope_v_per_rad")})
     tangent = complex(point["kx_v_per_rad"], point["ky_v_per_rad"])
@@ -101,7 +124,7 @@ def _calibrate(run_dir, config, p, plan_point):
         if not mx_phase.same_lockin(state, mx_phase._lockin_state(frame["metadata"])):
             raise ValueError("噪声段间锁相状态不一致")
     info = dict(point, first_point_drift_v=float(abs(z[0] - z[-1])),
-                center_drift_v=float(abs(detail[len(detail) // 2] - z[grid.index(center)])),
+                center_drift_v=float(abs(mx_phase.frame_phasors(fine)[30] - z[grid.index(center)])),
                 tangent_x=float(tangent.real / abs(tangent)), tangent_y=float(tangent.imag / abs(tangent)))
     return info, z, detail, frames
 
@@ -190,7 +213,7 @@ def analyze_point(run_dir, params, record):
     v, v_se = _median(voltage[band] * 1e6)
     low, low_se = floor(f, model * 1e6, params)
     offset = max(abs(row["equivalent_offset_deg"]) for row in rows)
-    quality = len(rows) >= welch_psd.MIN_WELCH_SEGMENTS and offset <= 2 and min(v, b, low) > 0
+    quality = len(rows) >= welch_psd.MIN_WELCH_SEGMENTS and offset <= point["half_width_deg"] and min(v, b, low) > 0
     prefix = target.prefix
     out = output_path(run_dir, "results")
     out.mkdir(exist_ok=True)
