@@ -51,3 +51,14 @@ def test_ten_degree_fallback_keeps_v2_replay():
     assert max(point["relative_rms"], point["window_change"]) <= .03
     with pytest.raises(ValueError, match="未收敛"):
         locate(0, sample, method="adaptive-v2")
+
+
+def test_window_change_alone_triggers_widening_only_in_v4():
+    def sample(x):
+        return x + .06*np.sin(1.5*x)
+
+    point, grid, _ = locate(0, sample)
+    assert len(grid) == 61 and point["half_width_deg"] == 4
+    assert max(point["relative_rms"], point["window_change"]) <= .03
+    prior, _, _ = locate(0, sample, method="adaptive-v3")
+    assert prior["step_deg"] == .25 and prior["half_width_deg"] == 1

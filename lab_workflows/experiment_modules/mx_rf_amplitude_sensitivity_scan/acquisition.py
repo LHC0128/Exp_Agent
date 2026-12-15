@@ -89,7 +89,7 @@ def _adaptive(ctx, hooks, prefix):
         return hooks.read_point(ctx, label, ctx.params.point_duration_s, lockin,
                                 source_mode="sine", offset_deg=offset)
 
-    method = "adaptive-v3"
+    method = "adaptive-v4"
     point, grid, _ = locate(center, sample, method=method)
     check_cancelled()
     hooks.set_phase(ctx, point["command_deg"])
