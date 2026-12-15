@@ -22,3 +22,21 @@ def test_unbracketed():
 def test_unresolved():
     with pytest.raises(ValueError, match="未收敛"):
         locate(0, lambda x: np.tanh(x/.05))
+
+
+def test_broad_response_reuses_first_grid():
+    calls = []
+
+    def sample(x):
+        calls.append(x)
+        return np.sin(np.deg2rad(x)) + .0013j * np.cos(2*np.pi*x)
+
+    point, _, _ = locate(0, sample)
+    assert len(calls) == 61
+    assert point["half_width_deg"] == 3
+    assert point["slope_v_per_rad"] == pytest.approx(1, rel=.01)
+    assert max(point["relative_rms"], point["window_change"]) <= .03
+    calls.clear()
+    with pytest.raises(ValueError, match="未收敛"):
+        locate(0, sample, method="adaptive-v1")
+    assert len(calls) == 136

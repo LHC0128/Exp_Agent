@@ -75,7 +75,7 @@ def _calibrate(run_dir, config, p, plan_point):
     z = mx_phase.frame_phasors(coarse)
     center = coarse_candidate(z[:-1])["command_deg"]
     scan = config["fine_scan"]
-    if scan.get("method") == "adaptive-v1":
+    if scan.get("method") in ("adaptive-v1", "adaptive-v2"):
         offsets = scan["offsets_deg"]
         if not 61 <= len(offsets) <= 216 or plan_point.mode != "sine":
             raise ValueError("自适应帧数量或构型不符")
@@ -91,7 +91,10 @@ def _calibrate(run_dir, config, p, plan_point):
                 raise ValueError("补扫原始帧不符合自适应取点顺序")
             return item[1]
 
-        point, grid_final, detail = locate(center, replay)
+        point, grid_final, detail = locate(center, replay, method=scan["method"])
+        if scan["method"] == "adaptive-v2":
+            _match(scan, half_width_deg=point["half_width_deg"])
+            _match(config["working_point"], half_width_deg=point["half_width_deg"])
         if next(samples, None) is not None or grid_final.tolist() != scan["final_offsets_deg"]:
             raise ValueError("末轮细扫与原始数据不符")
     else:
@@ -213,7 +216,7 @@ def analyze_point(run_dir, params, record):
     v, v_se = _median(voltage[band] * 1e6)
     low, low_se = floor(f, model * 1e6, params)
     offset = max(abs(row["equivalent_offset_deg"]) for row in rows)
-    quality = len(rows) >= welch_psd.MIN_WELCH_SEGMENTS and offset <= point["half_width_deg"] and min(v, b, low) > 0
+    quality = len(rows) >= welch_psd.MIN_WELCH_SEGMENTS and offset <= min(2., point["half_width_deg"]) and min(v, b, low) > 0
     prefix = target.prefix
     out = output_path(run_dir, "results")
     out.mkdir(exist_ok=True)

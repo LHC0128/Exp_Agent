@@ -11,8 +11,18 @@ def _fit(z, j, step, n):
     return k, float(rms)
 
 
-def locate(center, sample):
+def _window(z, j, step, n):
+    k, rms = _fit(z, j, step, n)
+    inner, _ = _fit(z, j, step, n//2)
+    if abs(k) <= 0 or not np.isfinite(abs(k)):
+        raise ValueError("斜率无效")
+    return k, rms, float(abs(inner-k)/abs(k)), float(rms/(abs(k)*np.deg2rad(n*step)))
+
+
+def locate(center, sample, *, method="adaptive-v2"):
     """sample 接受相对粗扫中心的有符号度数。返回最终等距网格和标定。"""
+    if method not in ("adaptive-v1", "adaptive-v2"):
+        raise ValueError("未知自适应方法")
     step = .5
     grid = np.arange(-30, 31) * step
     z = np.array([sample(float(x)) for x in grid], complex)
@@ -32,17 +42,24 @@ def locate(center, sample):
             z = np.r_[values[::-1], z] if left else np.r_[z, values]
             extensions += 1
             continue
-        k, rms = _fit(z, j, step, 4)
-        inner, _ = _fit(z, j, step, 2)
-        if abs(k) <= 0 or not np.isfinite(abs(k)):
-            raise ValueError("斜率无效")
-        change = float(abs(inner-k)/abs(k))
-        residual = float(rms/(abs(k)*np.deg2rad(4*step)))
+        n = 4
+        k, rms, change, residual = _window(z, j, step, n)
+        if method == "adaptive-v2" and step == .5 and residual > .03:
+            # 固定九点峰中心。只有宽窗与九点差异可由散布解释时才采用，避免抹平窄峰。
+            lever = np.linalg.norm(np.deg2rad(step*np.arange(-4, 5)))
+            for width in (6, 8, 10, 12, 16):
+                if j < width or j + width >= len(z):
+                    break
+                wide, error, delta, ratio = _window(z, j, step, width)
+                if delta <= .03 and ratio <= .03 and abs(wide-k)*lever <= 3*error:
+                    n = width
+                    k, rms, change, residual = wide, error, delta, ratio
+                    break
         if change <= .03 and residual <= .03:
             point = dict(best_index=j, command_deg=float((center+grid[j]) % 360),
                          coarse_command_deg=float(center), kx_v_per_rad=float(k.real),
                          ky_v_per_rad=float(k.imag), slope_v_per_rad=float(abs(k)), residual_v=rms,
-                         half_width_deg=4*step, step_deg=step, window_change=change,
+                         half_width_deg=n*step, step_deg=step, window_change=change,
                          relative_rms=residual, extensions=extensions)
             return point, grid, z
         if step <= .0625:
