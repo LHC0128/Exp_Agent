@@ -508,6 +508,8 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 
 ## 主要实验入口
 
+- [Mx 射频幅度与相位灵敏度扫描](docs/experiments/mx_rf_amplitude_sensitivity_scan.md)：单构型或逐幅配对，统一细扫、切向噪声与斜率对照。
+
 正式实验块由 [`tools/gen_experiment_readme.py`](tools/gen_experiment_readme.py) 从
 [实验注册表](lab_workflows/experiments/registry.py) 生成：新增、改名或下线正式实验后运行
 `agent_exp_env\Scripts\python.exe -m tools.gen_experiment_readme` 并提交 README 变更，

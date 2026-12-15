@@ -24,6 +24,7 @@ import { RfPhaseResponsePage } from "./RfPhaseResponsePage";
 import { RfPhaseSensitivityPage } from "./RfPhaseSensitivityPage";
 import { MxStandardRfPhaseSensitivityPage } from "./MxStandardRfPhaseSensitivityPage";
 import { MxSineControlRfPhaseSensitivityPage } from "./MxSineControlRfPhaseSensitivityPage";
+import { MxRfAmplitudeSensitivityScanPage } from "./MxRfAmplitudeSensitivityScanPage";
 import { RfPhaseSensitivityMainFieldScanPage } from "./RfPhaseSensitivityMainFieldScanPage";
 import { BperpNullPage } from "./BperpNullPage";
 import { ZFieldBandwidthPage } from "./ZFieldBandwidthPage";
@@ -86,6 +87,7 @@ export const experimentPageRoutes: Readonly<Record<string, ExperimentPageRoute>>
   "rf-phase-sensitivity": () => <RfPhaseSensitivityPage />,
   "mx-standard-rf-phase-sensitivity": () => <MxStandardRfPhaseSensitivityPage />,
   "mx-sine-control-rf-phase-sensitivity": () => <MxSineControlRfPhaseSensitivityPage />,
+  "mx-rf-amplitude-sensitivity-scan": () => <MxRfAmplitudeSensitivityScanPage />,
   "mx-sine-control-field-optimization": () => <MxSineControlFieldOptimizationPage />,
   "rf-phase-sensitivity-main-field-scan": () => <RfPhaseSensitivityMainFieldScanPage />,
   "bperp-null": () => <BperpNullPage />,

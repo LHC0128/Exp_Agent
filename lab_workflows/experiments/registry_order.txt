@@ -40,3 +40,4 @@ mx-standard-rf-phase-sensitivity
 mx-sine-control-rf-phase-sensitivity
 rf-phase-sensitivity-main-field-scan
 mx-sine-control-field-optimization
+mx-rf-amplitude-sensitivity-scan
