@@ -23,7 +23,7 @@ DEFINITION = ExperimentDefinition(
     description=(
         "标准 Mx、正弦控制可单独扫描，也可在每个 Y 射频幅度依次测两种构型后再换档。"
         "标准 Mx 由标定反算主场并关闭 Z，正弦控制使用指定主场及同频连续 Z 正弦。"
-        "整周定位后连续细扫，正弦峰触边补扫、窗口不收敛时加密，再以局部切向斜率折算噪声。标准圆半径只作对照。"
+        "整周定位后连续细扫，正弦峰触边补扫、首轮残差超限时同中心复核宽窗，未收敛再加密，以局部切向斜率折算噪声。标准圆半径只作对照。"
         "两路响应带宽为独立模型，非实测频响。输出灵敏度、斜率、未回补切向噪声及配对比较。"),
     documentation="docs/experiments/mx_rf_amplitude_sensitivity_scan.md",
     required_devices=("MFLI", "GS200", "DG4000/DG900"),
