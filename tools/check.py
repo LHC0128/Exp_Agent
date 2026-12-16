@@ -29,6 +29,7 @@ PYTHON_TESTS = (
     "lab_workflows/test_workflow_stages.py::test_dependency_selection_preserves_preflight_exception_and_rerun_invalidation",
     "tools/test_audit_data_tree.py",
     "tools/test_check.py",
+    "lab_workflows/test_write_access.py",
     "tools/test_agent_check.py",
     "tools/test_checkpoint.py",
     "tools/test_delivery_check.py",

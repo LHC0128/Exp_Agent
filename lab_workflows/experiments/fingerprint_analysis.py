@@ -21,6 +21,7 @@ from ..common import WorkflowCancelled
 from ..steps.run_directory import write_run_config
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
+from ..write_access import require_writable_run_directory
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -163,6 +164,7 @@ class FingerprintAnalysisWorkflow:
                 path.replace(backup / path.name)
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析修订已改变，请刷新后重试")
         selected = self._validate_selection(self.stages, self.states, selected)

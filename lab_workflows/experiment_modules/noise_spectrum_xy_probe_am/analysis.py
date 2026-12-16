@@ -15,6 +15,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress, runt
 from ...plotting import set_plot_style
 from ..noise_spectrum_xy.acquisition import save_config
 from lab_workflows.workflow_state import read_state, write_state
+from lab_workflows.write_access import require_writable_run_directory
 from ..noise_spectrum_xy_known_noise.analysis_core import _json_safe, write_json
 from . import analysis_steps, stages
 from .models import NoiseSpectrumXYProbeAMParams
@@ -142,6 +143,7 @@ class AnalysisWorkflow:
             self.summary["backup_directory"] = backup.name
 
     def execute(self, selected):
+        require_writable_run_directory(self.run_dir)
         selected = stages.validate_selection(stages.ANALYSIS, self.states, selected)
         self.results.mkdir(exist_ok=True)
         self.revision += 1

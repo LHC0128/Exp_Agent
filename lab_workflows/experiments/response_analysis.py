@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, ClassVar, Sequence
 from ..common import WorkflowCancelled
 from ..workflow_stages import initial_states
 from ..workflow_state import read_state, write_state
+from ..write_access import require_writable_run_directory
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -216,6 +217,7 @@ class ResponseAnalysisWorkflow:
                 path.replace(backup / path.name)
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         self._reload_config()
         fingerprint = self._input_fingerprint()
         if fingerprint != self.fingerprint:

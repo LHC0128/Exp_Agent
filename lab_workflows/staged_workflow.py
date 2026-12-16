@@ -22,6 +22,7 @@ from .steps import create_run_directory
 from .workflow_stages import DependencyRules, Stage, initial_states
 from .workflow_state import read_state, write_state
 from .steps.run_directory import require_run_directory
+from .write_access import require_writable_run_directory
 
 CANCELLED = (WorkflowCancelled, KeyboardInterrupt)
 
@@ -427,6 +428,7 @@ class StagedAnalysis:
             self.summary["backup_directory"] = backup.name
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         self._refresh()
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析修订已改变，请刷新后重试")

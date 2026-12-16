@@ -17,6 +17,7 @@ from scipy.signal import welch
 
 from ...experiment_runtime import check_cancelled, runtime_run_dir
 from ...common import WorkflowCancelled
+from lab_workflows.write_access import require_writable_run_directory
 from ...plotting import (
     COLOR_CYAN,
     COLOR_GRAY,
@@ -348,6 +349,7 @@ class AnalysisWorkflow:
             return dict(cached)
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         from .stages import ANALYSIS, invalidate, validate_selection
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析状态已改变，请刷新后重试")

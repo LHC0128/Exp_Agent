@@ -11,6 +11,7 @@ import yaml
 from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from lab_workflows.workflow_state import read_state, write_state
+from lab_workflows.write_access import require_writable_run_directory
 from . import analysis_steps
 from .stages import ANALYSIS, invalidate, invalidated_stages, validate_selection
 from lab_workflows.workflow_stages import initial_states
@@ -110,6 +111,7 @@ class AnalysisWorkflow:
                 path.replace(backup / path.name)
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析状态已改变，请刷新后重试")
         selected = validate_selection(ANALYSIS, self.states, selected)

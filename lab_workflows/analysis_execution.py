@@ -10,6 +10,7 @@ from typing import Any
 
 from .workflow_stages import DependencyRules, Stage, initial_states
 from .workflow_state import read_state, write_state
+from .write_access import require_writable_run_directory
 
 
 def file_signature(path: Path | str) -> list[int | str] | None:
@@ -85,6 +86,7 @@ class AnalysisRunState:
         expected_revision: int | None = None,
     ) -> list[str]:
         """刷新当前指纹及产物，再校验修订和依赖；成功后增加批次修订。"""
+        require_writable_run_directory(self.run_dir)
         if fingerprint != self.fingerprint:
             self.rules.invalidate(self.stages, self.states, self.stages[0].id)
             self.fingerprint = fingerprint

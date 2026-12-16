@@ -16,6 +16,7 @@ from ...common import find_project_root, WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from ...plotting import set_plot_style
 from lab_workflows.workflow_state import read_state, write_state
+from lab_workflows.write_access import require_writable_run_directory
 from ..noise_spectrum_xy.acquisition import save_config
 from .models import NoiseSpectrumXYKnownNoiseParams
 from .analysis_core import ANALYSIS_VERSION, write_json, _json_safe, psd_input_config
@@ -170,6 +171,7 @@ class AnalysisWorkflow:
             self.summary["backup_directory"] = backup.name
 
     def execute(self, selected):
+        require_writable_run_directory(self.run_dir)
         selected = stages.validate_selection(stages.ANALYSIS, self.states, selected)
         self.results.mkdir(exist_ok=True)
         self.revision += 1

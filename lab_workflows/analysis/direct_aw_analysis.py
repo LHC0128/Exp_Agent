@@ -25,6 +25,7 @@ from ..staged_workflow import CANCELLED, StagedAnalysis
 from ..steps.run_directory import write_run_config
 from ..workflow_stages import DependencyRules, initial_states
 from ..workflow_state import read_state
+from ..write_access import require_writable_run_directory
 
 ANALYSIS_OPTIONS = {"NOISE_NPERSEG": "noise_nperseg", "NOISE_OUTLIER_POLICY": "noise_outlier_policy",
     "SENSITIVITY_BAND_MIN_HZ": "band_min_hz", "SENSITIVITY_BAND_MAX_HZ": "band_max_hz"}
@@ -290,6 +291,7 @@ class DirectAWAnalysis(StagedAnalysis):
 
     def execute(self, selected, expected_revision=None):
         """按依赖顺序执行所选节点；每次状态变化都落盘并写回运行配置。"""
+        require_writable_run_directory(self.run_dir)
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析状态已改变，请刷新后重试")
         selected = self.rules.validate_selection(self.stages, self.states, selected)

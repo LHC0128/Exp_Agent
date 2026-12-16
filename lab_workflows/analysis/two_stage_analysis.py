@@ -19,6 +19,7 @@ from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from ..workflow_stages import DependencyRules, initial_states
 from ..workflow_state import read_state, write_state
+from ..write_access import require_writable_run_directory
 
 
 def _json_value(value):
@@ -105,6 +106,7 @@ class TwoStageAnalysis:
             self.summary["backup_directory"] = backup.name
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         self._refresh()
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析修订已改变，请刷新后重试")

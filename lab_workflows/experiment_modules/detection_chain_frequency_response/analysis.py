@@ -23,6 +23,7 @@ from .models import DetectionChainFrequencyResponseParams
 from .run_format import load_frequency_response, validate_run_identity
 from .stages import ANALYSIS, invalidate, validate_selection
 from lab_workflows.workflow_stages import initial_states
+from lab_workflows.write_access import require_writable_run_directory
 
 ANALYSIS_VERSION = "detection-chain-normalized-response-v2"
 
@@ -111,6 +112,7 @@ class AnalysisWorkflow:
 
     def execute(self, selected, expected_revision=None):
         # 长存活上下文也不能在目录身份改变后写入状态或归档产物。
+        require_writable_run_directory(self.run_dir)
         validate_run_identity(yaml.safe_load((self.run_dir / "experiment_config.yaml").read_text(encoding="utf-8")))
         if expected_revision is not None and expected_revision != self.revision:
             raise ValueError("分析状态已改变，请刷新后重试")

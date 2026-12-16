@@ -15,6 +15,7 @@ import numpy as np
 from ...common import WorkflowCancelled
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
 from lab_workflows.workflow_state import read_state, write_state
+from lab_workflows.write_access import require_writable_run_directory
 from .run_format import EXPERIMENT_ID, analysis_block_reason
 from .stages import ANALYSIS, invalidate, invalidated_stages, validate_selection
 from lab_workflows.workflow_stages import initial_states
@@ -117,6 +118,7 @@ class AnalysisWorkflow:
         self.summary["backup_directory"] = backup.name
 
     def execute(self, selected, expected_revision=None):
+        require_writable_run_directory(self.run_dir)
         fingerprint = self.input_fingerprint()
         if fingerprint != self.fingerprint:
             self.fingerprint = fingerprint
