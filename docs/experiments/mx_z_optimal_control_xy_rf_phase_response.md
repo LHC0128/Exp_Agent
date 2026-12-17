@@ -127,8 +127,8 @@ R(phi) = |scale (B_eff - B0) / ((B_eff - B0)^2 + width^2)|
 
 ## 模块与可执行步骤
 
-正式采集入口仍为 `experiments/Mx_Z_Optimal_Control_XY_RF_Phase_Response.py`，分析入口为同名 `_plot.py`。
-模块目录为 `lab_workflows/experiment_modules/mx_z_optimal_control_xy_rf_phase_response/`：
+正式采集入口仍为 `old/experiments/experiments/Mx_Z_Optimal_Control_XY_RF_Phase_Response.py`，分析入口为同名 `_plot.py`。
+模块目录为 `old/experiments/lab_workflows/experiment_modules/mx_z_optimal_control_xy_rf_phase_response/`：
 
 | 模块 | 职责 |
 | --- | --- |
@@ -214,12 +214,12 @@ amplitude、width、R²、RMSE 和拟合有效性二维地图，并列出全部�
 离线入口必须明确指定运行目录，不再自动选择 latest：
 
 ```powershell
-.\\agent_exp_env\\Scripts\\python.exe experiments\\Mx_Z_Optimal_Control_XY_RF_Phase_Response_plot.py "<明确的运行目录>"
+.\\agent_exp_env\\Scripts\\python.exe old\\experiments\\experiments\\Mx_Z_Optimal_Control_XY_RF_Phase_Response_plot.py "<明确的运行目录>"
 ```
 
 重分析会写入选定目录；做历史比对时先复制到临时目录再显式指定，不在原历史目录试跑。
 本项无硬件回归分别位于包内 `test_workflow.py`、`test_analysis.py`，后端
-`GUI/backend/test_mx_z_optimal_control_xy_rf_phase_response.py` 和前端同名页面测试。
+`old/experiments/GUI/backend/test_mx_z_optimal_control_xy_rf_phase_response.py` 和前端同名页面测试。
 
 ## 安全结束状态
 

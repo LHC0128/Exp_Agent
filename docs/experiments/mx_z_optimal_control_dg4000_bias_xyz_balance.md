@@ -156,7 +156,7 @@ Z 平面的拟合中心、复数 `R²`、RMSE、局部 R 诊断量和静态 Z �
 输入和产物采用内容指纹。分步与全量共用原算法；重算先核验当前输入，再归档受影响产物，坏输入不搬走旧结果，不归档仍在使用的前置。质量诊断按原科学字段保留，不把单次优化求解完成当成严格周期模型或额外质量门槛。
 
 ```powershell
-.\agent_exp_env\Scripts\python.exe experiments\Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_plot.py <明确的运行目录>
+.\agent_exp_env\Scripts\python.exe old\experiments\experiments\Mx_Z_Optimal_Control_DG4000_Bias_XYZ_Balance_plot.py <明确的运行目录>
 ```
 
 薄入口缺少 `run_dir` 时直接拒绝，不再隐式选择 latest。自动化验证只对显式临时运行目录写入，不在真实历史原件上重分析。

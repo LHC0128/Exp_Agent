@@ -92,13 +92,13 @@ CH3 初始垂直量程由基础参数 `SCOPE_INITIAL_SCALE` 指定，当前取�
 采集入口为：
 
 ```text
-experiments/Z_Coil_Inductance_Frequency_Response.py
+old/experiments/experiments/Z_Coil_Inductance_Frequency_Response.py
 ```
 
 离线分析入口为：
 
 ```text
-experiments/Z_Coil_Inductance_Frequency_Response_plot.py
+old/experiments/experiments/Z_Coil_Inductance_Frequency_Response_plot.py
 ```
 
 每次运行保存：

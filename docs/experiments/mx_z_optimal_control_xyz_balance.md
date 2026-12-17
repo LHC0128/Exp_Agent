@@ -164,10 +164,10 @@ GUI 保留「运行 / 历史」双 Tab，运行页为用户确认的可勾选、
 
 ```powershell
 # 写入分析必须明确指定目标目录；验证时使用临时副本，不能省略成 latest。
-agent_exp_env/Scripts/python.exe experiments/Mx_Z_Optimal_Control_XYZ_Balance_plot.py "<explicit-run-dir>"
+agent_exp_env/Scripts/python.exe old/experiments/experiments/Mx_Z_Optimal_Control_XYZ_Balance_plot.py "<explicit-run-dir>"
 ```
 
-实现位于 `lab_workflows/experiment_modules/mx_z_optimal_control_xyz_balance/`：`preparation.py` 预检／来源／工作点与收尾，`excitation.py` X/Y 置零与三轴控制器，`acquisition.py` 蛇形扫描与聚合，`workflow.py/session.py` 编排，`linear_fit.py` 逐层拟合诊断，`analysis_steps.py` 科学分析与英文科研图。`stages.py` 是 GUI 与执行共用清单，[可编辑流程图](../../lab_workflows/experiment_modules/mx_z_optimal_control_xyz_balance/workflow.excalidraw)可从运行页下载。
+实现位于 `old/experiments/lab_workflows/experiment_modules/mx_z_optimal_control_xyz_balance/`：`preparation.py` 预检／来源／工作点与收尾，`excitation.py` X/Y 置零与三轴控制器，`acquisition.py` 蛇形扫描与聚合，`workflow.py/session.py` 编排，`linear_fit.py` 逐层拟合诊断，`analysis_steps.py` 科学分析与英文科研图。`stages.py` 是 GUI 与执行共用清单，[可编辑流程图](../../old/experiments/lab_workflows/experiment_modules/mx_z_optimal_control_xyz_balance/workflow.excalidraw)可从运行页下载。
 
 ## 安全结束状态
 

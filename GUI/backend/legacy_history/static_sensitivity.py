@@ -4,14 +4,18 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from lab_workflows.common import data_root
 from lab_workflows.experiment_modules.static_sensitivity.models import StaticSensitivityParams
 
 from ..run_paths import STATIC_SENSITIVITY_ID, chart_export, run_dir
-from ..workflow_history import WorkflowChart, load_run_charts, migrate_history_parameters
+from ..workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, WorkflowChart, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts, migrate_history_parameters,
+)
 from ._shared import router, runtime
 
 
@@ -89,16 +93,31 @@ def _build_static_sensitivity_summary(run_id: str) -> StaticSensitivityRunSummar
 
 
 @router.get(f"/api/experiments/{STATIC_SENSITIVITY_ID}/runs")
-def static_sensitivity_runs(limit: int = 50, offset: int = 0):
-    return _static_sensitivity_runs(max(1, min(limit, 200)), max(0, offset))
+def static_sensitivity_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    limit, offset = max(1, min(limit, 200)), max(0, offset)
+    value = _static_sensitivity_runs(limit, offset)
+    compact = compact_run_list_response(STATIC_SENSITIVITY_ID, value, query, limit=limit, offset=offset)
+    return compact if compact is not None else value
 
 
 @router.get(
     f"/api/experiments/{STATIC_SENSITIVITY_ID}/runs/{{run_id}}/summary",
     response_model=StaticSensitivityRunSummary,
 )
-def static_sensitivity_run_summary(run_id: str):
-    return _build_static_sensitivity_summary(run_id)
+def static_sensitivity_run_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    value = _build_static_sensitivity_summary(run_id)
+    compact = compact_run_summary_response(
+        None, STATIC_SENSITIVITY_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{STATIC_SENSITIVITY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")

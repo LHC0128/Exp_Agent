@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from lab_workflows.common import data_root
@@ -42,7 +42,11 @@ from .schemas import (
     RFDirectAWRunsResponse,
     RFDirectAWRunSummary,
 )
-from .workflow_history import load_run_charts, migrate_history_parameters
+from .workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts, migrate_history_parameters,
+)
 
 _runtime: Runtime | None = None
 router = APIRouter()
@@ -78,8 +82,17 @@ def _rf_direct_aw_run_item(run_id: str, config: dict, directory: Path, *, identi
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs", response_model=RFDirectAWRunsResponse)
-def rf_direct_aw_runs(limit: int = 50, offset: int = 0, starred_only: bool = False):
-    return _rf_aw_runs(runtime(), RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
+def rf_direct_aw_runs(
+    limit: int = 50,
+    offset: int = 0,
+    starred_only: bool = False,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    value = _rf_aw_runs(runtime(), RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
+    compact = compact_run_list_response(
+        RF_DIRECT_AW_ID, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+    )
+    return compact if compact is not None else value
 
 
 def _rf_aw_runs(rt: Runtime, experiment_id, limit, offset, *, starred_only=False):
@@ -129,8 +142,16 @@ def star_rf_direct_aw_run(run_id: str, body: RFDirectAWRunStarBody):
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs/{{run_id}}/summary", response_model=RFDirectAWRunSummary)
-def rf_direct_aw_summary(run_id: str):
-    return _rf_aw_summary(runtime(), RF_DIRECT_AW_ID, run_id)
+def rf_direct_aw_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    value = _rf_aw_summary(runtime(), RF_DIRECT_AW_ID, run_id)
+    compact = compact_run_summary_response(
+        None, RF_DIRECT_AW_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
@@ -293,13 +314,31 @@ def _rf_aw_comparison_artifact(experiment_id, comparison_id, name):
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs", response_model=RFDirectAWRunsResponse)
-def rf_known_noise_runs(limit: int = 50, offset: int = 0):
-    return _rf_aw_runs(runtime(), rf_known_noise_format.EXPERIMENT_ID, limit, offset)
+def rf_known_noise_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    experiment_id = rf_known_noise_format.EXPERIMENT_ID
+    value = _rf_aw_runs(runtime(), experiment_id, limit, offset)
+    compact = compact_run_list_response(
+        experiment_id, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+    )
+    return compact if compact is not None else value
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/summary", response_model=RFDirectAWRunSummary)
-def rf_known_noise_summary(run_id: str):
-    return _rf_aw_summary(runtime(), rf_known_noise_format.EXPERIMENT_ID, run_id)
+def rf_known_noise_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    experiment_id = rf_known_noise_format.EXPERIMENT_ID
+    value = _rf_aw_summary(runtime(), experiment_id, run_id)
+    compact = compact_run_summary_response(
+        None, experiment_id, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/charts/{chart_id}/export")

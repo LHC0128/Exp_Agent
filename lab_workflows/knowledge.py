@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -33,23 +34,43 @@ def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def _date_text(value: Any) -> str | None:
-    if isinstance(value, dt.date):
+def _date_text(value: Any, where: str, *, required: bool) -> str | None:
+    """日期只接受 YAML 日期或 YYYY-MM-DD 字符串；可选字段允许 null。"""
+    if value is None and not required:
+        return None
+    if isinstance(value, dt.date) and not isinstance(value, dt.datetime):
         return value.isoformat()
-    return value if _text(value) else None
+    if isinstance(value, str):
+        try:
+            return dt.date.fromisoformat(value.strip()).isoformat()
+        except ValueError:
+            pass
+    raise ValueError(f"{where} 必须是 YYYY-MM-DD 日期")
 
 
 def _require(entry: Any, keys: tuple[str, ...], where: str) -> dict[str, Any]:
+    """必填文本字段须为非空字符串；value 等非文本字段另行校验。"""
     if not isinstance(entry, dict):
         raise ValueError(f"{where} 必须是映射")
-    missing = [key for key in keys if entry.get(key) in (None, "")]
-    if missing:
-        raise ValueError(f"{where} 缺少 {', '.join(missing)}")
+    bad = [key for key in keys if not _text(entry.get(key))]
+    if bad:
+        raise ValueError(f"{where} 的 {', '.join(bad)} 必须是非空文本")
     return entry
 
 
 def _number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _text_list(value: Any) -> bool:
+    return isinstance(value, list) and all(_text(item) for item in value)
+
+
+def _read_yaml(path: Path, where: str) -> Any:
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{where} 不是合法 YAML：{exc}") from exc
 
 
 def _load_card(root: Path, active: set[str]) -> dict[str, Any] | None:
@@ -57,34 +78,41 @@ def _load_card(root: Path, active: set[str]) -> dict[str, Any] | None:
     path = root / "research" / "current.yaml"
     if not path.is_file():
         return None
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    card = _require(data, ("updated",), "research/current.yaml")
+    if path.resolve() != path:
+        raise ValueError("research/current.yaml 不能是链接")
+    data = _read_yaml(path, "research/current.yaml")
+    if not isinstance(data, dict):
+        raise ValueError("research/current.yaml 必须是映射")
+    card = data
     focus, parameters, anchors = (card.get(key) or [] for key in ("focus", "parameters", "anchors"))
     if not all(isinstance(items, list) for items in (focus, parameters, anchors)):
         raise ValueError("research/current.yaml 的 focus、parameters、anchors 必须是列表")
+    updated = _date_text(card.get("updated"), "research/current.yaml 的 updated", required=True)
     for item in focus:
-        _require(item, ("id", "question", "experiments", "since"), "focus 条目")
-        if not isinstance(item["experiments"], list):
-            raise ValueError(f"focus {item['id']} 的 experiments 必须是列表")
-        item["since"] = _date_text(item["since"])
+        _require(item, ("id", "question"), "focus 条目")
+        if not _text_list(item.get("experiments")):
+            raise ValueError(f"focus {item['id']} 的 experiments 必须是文本列表（可为空）")
+        item["since"] = _date_text(item.get("since"), f"focus {item['id']} 的 since", required=True)
         item["archived_experiments"] = [e for e in item["experiments"] if e not in active]
     for item in parameters:
-        _require(item, ("id", "quantity", "value", "unit", "status"), "parameters 条目")
+        _require(item, ("id", "quantity", "unit", "status"), "parameters 条目")
         if item["status"] not in _STATUSES:
             raise ValueError(f"参数 {item['id']} 的 status 只能是 {'/'.join(_STATUSES)}")
-        if not _number(item["value"]):
-            raise ValueError(f"参数 {item['id']} 的 value 必须是数值")
-        item["date"] = _date_text(item.get("date"))
+        if not _number(item.get("value")):
+            raise ValueError(f"参数 {item['id']} 的 value 必须是有限数值")
+        if item.get("uncertainty") is not None and not _number(item["uncertainty"]):
+            raise ValueError(f"参数 {item['id']} 的 uncertainty 必须是有限数值")
+        item["date"] = _date_text(item.get("date"), f"参数 {item['id']} 的 date", required=False)
         if item["status"] == "recalled":
             if not _text(item.get("note")):
                 raise ValueError(f"参数 {item['id']} 为 recalled，必须写 note 说明来源")
         elif not (_text(item.get("source_run")) and item["date"]):
             raise ValueError(f"参数 {item['id']} 为 {item['status']}，必须写 source_run 与 date")
     for item in anchors:
-        _require(item, ("name", "value", "unit", "use"), "anchors 条目")
-        if not _number(item["value"]):
-            raise ValueError(f"锚点 {item['name']} 的 value 必须是数值")
-    return dict(updated=_date_text(card["updated"]), focus=focus, parameters=parameters, anchors=anchors,
+        _require(item, ("name", "unit", "use"), "anchors 条目")
+        if not _number(item.get("value")):
+            raise ValueError(f"锚点 {item['name']} 的 value 必须是有限数值")
+    return dict(updated=updated, focus=focus, parameters=parameters, anchors=anchors,
                 path="research/current.yaml")
 
 
@@ -124,19 +152,24 @@ def knowledge(
     for slug, note, text in _notes(root):
         if topic is not None and slug != topic:
             continue
-        _, header, body = text.split("---\n", 2)
-        meta = yaml.safe_load(header)
-        if not isinstance(meta, dict) or not all(
-            isinstance(meta.get(key), list) and all(isinstance(value, str) for value in meta[key])
-            for key in ("experiments", "quantities")
-        ):
+        parts = text.split("---\n", 2)
+        if len(parts) != 3:
+            raise ValueError(f"研究笔记 {slug} 的 frontmatter 未闭合")
+        _, header, body = parts
+        try:
+            meta = yaml.safe_load(header)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"研究笔记 {slug} 的 frontmatter 不是合法 YAML：{exc}") from exc
+        if not isinstance(meta, dict) or not all(_text_list(meta.get(key)) for key in ("experiments", "quantities")):
             raise ValueError(f"研究笔记 {slug} 的实验或物理量清单无效")
         experiments = meta["experiments"]
         if experiment_id and experiment_id not in experiments:
             continue
-        intro, *parts = body.strip().split("\n## ")
+        intro, *chunks = body.strip().split("\n## ")
+        if not intro.startswith("# ") or "\n" not in intro or any("\n" not in chunk for chunk in chunks):
+            raise ValueError(f"研究笔记 {slug} 须以「# 标题」与摘要开头，每个小节标题下须有正文")
         title, summary = intro.removeprefix("# ").split("\n", 1)
-        sections = dict(part.split("\n", 1) for part in parts)
+        sections = dict(chunk.split("\n", 1) for chunk in chunks)
         categories = [key for key, name in _SECTIONS.items() if name in sections]
         if category and category not in categories:
             continue
@@ -145,7 +178,8 @@ def knowledge(
             continue
         item = dict(id=slug, title=title, summary=summary.strip(), categories=categories,
                     experiments=experiments, archived_experiments=[e for e in experiments if e not in active],
-                    quantities=meta["quantities"], runs=meta.get("runs", {}), updated=_date_text(meta.get("updated")),
+                    quantities=meta["quantities"], runs=meta.get("runs", {}),
+                    updated=_date_text(meta.get("updated"), f"研究笔记 {slug} 的 updated", required=False),
                     path=note.relative_to(root).as_posix())
         if detail:
             item.update(text=selected, sources=_sources(root, note, selected))

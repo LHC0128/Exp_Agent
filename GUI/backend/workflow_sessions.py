@@ -7,7 +7,7 @@ from queue import Queue
 from threading import RLock
 from typing import Any, Literal
 from uuid import uuid4
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictInt, model_validator
 from lab_workflows.workflow_stages import initial_states
@@ -17,8 +17,10 @@ from .file_responses import artifact_response
 from .jobs import IdempotencyConflict
 from .schemas import StrictModel
 from .workflow_history import (
-    WorkflowRuns, WorkflowRunSummary, history_list_base, history_refresh_requested, list_history_runs, read_config,
-    run_summary,
+    CompactSummaryQuery, CompactViewQuery, WorkflowRuns, WorkflowRunSummary,
+    compact_run_list_response, compact_run_summary_response, compact_summary_query,
+    compact_view_query, history_list_base, history_refresh_requested, list_history_runs,
+    read_config, run_summary,
 )
 from lab_workflows.common import data_root
 
@@ -556,12 +558,28 @@ def create_router(service, *, include_history=False):
 
     if include_history:
         @router.get("/runs", response_model=WorkflowRuns)
-        def runs(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-            return list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
+        def runs(
+            request: Request,
+            limit: int = Query(50, ge=1, le=500),
+            offset: int = Query(0, ge=0),
+            query: CompactViewQuery = Depends(compact_view_query),
+        ):
+            value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
+            compact = compact_run_list_response(
+                service.adapter.id, value, query, limit=limit, offset=offset
+            )
+            return compact if compact is not None else value
 
         @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
-        def summary(run_id: str):
-            return run_summary(service, run_id)
+        def summary(
+            run_id: str,
+            query: CompactSummaryQuery = Depends(compact_summary_query),
+        ):
+            value = run_summary(service, run_id)
+            compact = compact_run_summary_response(
+                service, service.adapter.id, run_id, value, query
+            )
+            return compact if compact is not None else value
 
     @router.get("/runs/{run_id}/files/{name:path}")
     def run_file(run_id: str, name: str):

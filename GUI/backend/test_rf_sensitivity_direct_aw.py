@@ -122,6 +122,39 @@ def test_summary_migrates_legacy_route_waveform_and_waits_without_rewriting_file
     assert before == (directory / "experiment_config.yaml").read_bytes()
 
 
+def test_compact_summary_exposes_migrated_legacy_parameters(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-compact",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    response = client.get(
+        f"{BASE}/runs/{directory.name}/summary",
+        params=[
+            ("view", "compact"),
+            ("parameters", "CONTROL_WAVEFORM_FILES"),
+            ("parameters", "RF_INPUT_ROUTE"),
+            ("parameters", "SYSTEM_SETTLE_S"),
+            ("parameters", "SENSITIVITY_BAND_MIN_HZ"),
+        ],
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["experiment_id"] == EXPERIMENT_ID
+    assert data["run_id"] == directory.name
+    assert {item["name"]: item["value"] for item in data["parameters"]} == {
+        "CONTROL_WAVEFORM_FILES": ["v1/waveforms/optimal_control_waveform.csv"],
+        "RF_INPUT_ROUTE": "physical",
+        "SYSTEM_SETTLE_S": 0.6,
+        "SENSITIVITY_BAND_MIN_HZ": 3,
+    }
+    assert all(item["status"] == "ok" for item in data["parameters"])
+
+
 @pytest.mark.parametrize("changes", [{"schema_version": 1}, {"completion_status": "running"}, {"completion_status": "cancelled"}, {"phase_calibration_status": "failed", "xy_phase_calibration": {"converged": False}}])
 def test_ineligible_runs_do_not_start_analysis(client, tmp_path, monkeypatch, changes):
     directory = create_run(tmp_path, **changes)

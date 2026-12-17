@@ -5,20 +5,28 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 
 from lab_workflows.common import data_root
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.models import BellBloomZFieldCalibrationParams
 
 from ..run_paths import chart_export, run_dir
-from ..workflow_history import load_run_charts, migrate_history_parameters
+from ..workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts, migrate_history_parameters,
+)
 from ._shared import router, runtime
 
 BELL_BLOOM_Z_ID = "bell-bloom-z-field-calibration"
 
 
 @router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs")
-def bell_bloom_z_runs(limit: int = 50, offset: int = 0):
+def bell_bloom_z_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
     rt = runtime()
     base = data_root(rt.root()) / rt.experiment_or_404(BELL_BLOOM_Z_ID).data_type
     items = []
@@ -29,7 +37,9 @@ def bell_bloom_z_runs(limit: int = 50, offset: int = 0):
                           "run_tag": config["run_tag"], "completion_status": config["completion_status"]})
     items.sort(key=lambda item: item["timestamp"], reverse=True)
     limit, offset = max(1, min(limit, 200)), max(0, offset)
-    return {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+    value = {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+    compact = compact_run_list_response(BELL_BLOOM_Z_ID, value, query, limit=limit, offset=offset)
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
@@ -39,7 +49,10 @@ def bell_bloom_z_chart_export(run_id: str, chart_id: str, format: Literal["png",
 
 
 @router.get(f"/api/experiments/{BELL_BLOOM_Z_ID}/runs/{{run_id}}/summary")
-def bell_bloom_z_summary(run_id: str):
+def bell_bloom_z_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
     rt = runtime()
     directory = run_dir(rt, BELL_BLOOM_Z_ID, run_id)
     config = rt.read_yaml(directory / "experiment_config.yaml") or {}
@@ -56,7 +69,7 @@ def bell_bloom_z_summary(run_id: str):
     analysis = rt.read_yaml(analysis_path) if analysis_path.is_file() else None
     # 拟合失败产生的 NaN 在 API 边界转换为 null，保留磁盘诊断原值。
     analysis = json.loads(json.dumps(analysis), parse_constant=lambda _: None)
-    return {
+    value = {
         "run_id": run_id, "timestamp": config["started_at"], "run_tag": config["run_tag"],
         "completion_status": config["completion_status"], "parameters": parameters,
         "analysis_status": config.get("analysis_status", "not_started"),
@@ -67,3 +80,8 @@ def bell_bloom_z_summary(run_id: str):
                       for path in (directory / "results").glob("*") if path.is_file()},
         "charts": load_run_charts(directory),
     }
+    compact = compact_run_summary_response(
+        None, BELL_BLOOM_Z_ID, run_id, value, query,
+        runtime_services=rt.workflow_session_services(),
+    )
+    return compact if compact is not None else value

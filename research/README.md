@@ -26,7 +26,7 @@
 
 - 有可信结果时，在 `current.yaml` 的 `parameters` 加一条，写明来源运行、日期和装置，`status` 先写 `recorded`，用户确认后改为 `confirmed`。换过部件后，旧条目保留，并在 note 里写明它属于原部件。
 - 方法或模型的心得，写进对应笔记的 `## 实验记录` 小节，一句话即可。
-- 新课题直接新建一篇笔记，带 `experiments`、`quantities` 两个清单的 frontmatter 就会被检索到；不带 frontmatter 的文件视为草稿，不发布。
+- 新课题直接新建一篇笔记，带 `experiments`、`quantities` 两个清单的 frontmatter，正文以 `# 标题`、下一行摘要开头，就会被检索到；不带 frontmatter 的文件视为草稿，不发布。
 
 | 问题 | 可复用的方法 |
 | --- | --- |

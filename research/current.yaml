@@ -32,9 +32,9 @@ parameters:
     unit: Hz/mA
     source_run: Mx_Main_Field_Calibration/1127_114745_mx_main_field_cal
     date: 2026-11-27
-    setup: null
+    setup: default
     status: recorded
-    note: 同次拟合截距 f0 = 219.8 ± 84.3 Hz，R² = 0.999996。截距不确定度与 mx 相位实验默认的 +60 Hz 失谐同量级；工作电流若在标定区间外，按标定设定的失谐只准到几十 Hz。运行未记录 setup_id。
+    note: 同次拟合截距 f0 = 219.8 ± 84.3 Hz，R² = 0.999996，标定电流 7–10 mA。mx 相位实验工作电流约 0.43 mA，在标定区间外，该处频率预测 1σ 约 80 Hz，与默认的 +60 Hz 失谐同量级，按标定设定的失谐只准到几十 Hz。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
