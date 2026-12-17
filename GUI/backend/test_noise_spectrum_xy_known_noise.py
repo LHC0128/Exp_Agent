@@ -120,6 +120,7 @@ class KnownNoiseAPITest(unittest.TestCase):
             self.assertEqual(client.get(BASE+"/runs").json()["total"], 1)
             summary = client.get(BASE+"/runs/history/summary").json()
             self.assertEqual(summary["parameters"]["RUN_TAG"], "history-snapshot")
+            self.assertEqual(summary["parameters"]["Z_CALIBRATION_K_HZ_PER_V"], 0)
             self.assertEqual(summary["artifacts"], {})
             self.assertEqual(client.get(BASE+"/runs/missing/summary").status_code, 404)
             (run / "results").mkdir()

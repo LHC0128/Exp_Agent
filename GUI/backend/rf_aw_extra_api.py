@@ -22,6 +22,8 @@ from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.run_format import
 )
 from lab_workflows.experiment_modules.rf_sensitivity_direct_aw import run_format as rf_aw_format
 from lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise import run_format as rf_known_noise_format
+from lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise.models import RFSensitivityKnownNoiseParams
+from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.models import RFSensitivityDirectAWParams
 
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
 from .run_paths import (
@@ -40,7 +42,7 @@ from .schemas import (
     RFDirectAWRunsResponse,
     RFDirectAWRunSummary,
 )
-from .workflow_history import load_run_charts
+from .workflow_history import load_run_charts, migrate_history_parameters
 
 _runtime: Runtime | None = None
 router = APIRouter()
@@ -169,9 +171,22 @@ def _rf_aw_summary(rt: Runtime, experiment_id, run_id):
                 artifacts[f"controls/{version}/{name}"] = (
                     f"/api/experiments/{experiment_id}/runs/{quote(run_id, safe='')}/controls/"
                     f"{quote(version, safe='')}/artifacts/{name}?v={path.stat().st_mtime_ns}")
+    raw_parameters = config.get("parameters")
+    if not isinstance(raw_parameters, dict):
+        raise HTTPException(422, "运行参数快照必须为映射")
+    params_types = {
+        RF_DIRECT_AW_ID: RFSensitivityDirectAWParams,
+        rf_known_noise_format.EXPERIMENT_ID: RFSensitivityKnownNoiseParams,
+    }
+    try:
+        parameters = migrate_history_parameters(
+            params_types.get(experiment_id), raw_parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     return {
         **_rf_direct_aw_run_item(run_id, config, directory, identity=identity),
-        "parameters": config["parameters"], "signal_chain": config.get("signal_chain", identity.SIGNAL_CHAIN), "can_analyze": not reason,
+        "parameters": parameters, "parameter_migrations": sorted(set(parameters) - set(raw_parameters)),
+        "signal_chain": config.get("signal_chain", identity.SIGNAL_CHAIN), "can_analyze": not reason,
         "analysis_block_reason": reason,
         "failure_reason": config.get("failure_reason") or "",
         "analysis_error": config.get("analysis_error") or "",

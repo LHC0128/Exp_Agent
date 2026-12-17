@@ -8,9 +8,10 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from lab_workflows.common import data_root
+from lab_workflows.experiment_modules.static_sensitivity.models import StaticSensitivityParams
 
 from ..run_paths import STATIC_SENSITIVITY_ID, chart_export, run_dir
-from ..workflow_history import WorkflowChart, load_run_charts
+from ..workflow_history import WorkflowChart, load_run_charts, migrate_history_parameters
 from ._shared import router, runtime
 
 
@@ -69,12 +70,18 @@ def _build_static_sensitivity_summary(run_id: str) -> StaticSensitivityRunSummar
         if item.is_file()
     } if results_dir.is_dir() else {}
     parameters = config.get("parameters") or config.get("params")
+    parameters = parameters if isinstance(parameters, dict) else {}
+    try:
+        parameters = migrate_history_parameters(
+            StaticSensitivityParams, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     return StaticSensitivityRunSummary(
         run_id=run_id,
         timestamp=str(config.get("timestamp", "")),
         run_tag=str(config.get("run_tag", "")),
         completion_status=str(config.get("completion_status", "completed")),
-        parameters=parameters if isinstance(parameters, dict) else {},
+        parameters=parameters,
         analysis=analysis,
         artifacts=artifacts,
         charts={key: WorkflowChart.model_validate(chart) for key, chart in load_run_charts(directory).items()},

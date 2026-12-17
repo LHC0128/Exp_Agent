@@ -14,6 +14,7 @@ from lab_workflows.common import data_root
 
 from .workflow_history import (
     WorkflowRunSummary, WorkflowRuns, history_list_base, list_history_runs, read_config, run_summary,
+    service_history_parameters,
 )
 from .workflow_sessions import WorkflowSessionService, conflict, create_router as workflow_router
 
@@ -126,6 +127,9 @@ def history_router(service):
             migrated = service.summary_parameters(path)
             if migrated is not UNCHANGED:
                 value["parameters"] = migrated
+            config = config_reader(path / "experiment_config.yaml") or {}
+            value["parameters"] = service_history_parameters(
+                service, value["parameters"], config.get("schema_version", 1))
             service.finalize_summary(value, path)
         except (OSError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc

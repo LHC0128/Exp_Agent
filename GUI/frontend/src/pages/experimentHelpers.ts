@@ -3,23 +3,9 @@ import type { ParameterLayout, ParameterValues, SchemaField } from "../types/api
 export { defaultParameterLayout } from "../components/workflow/parameterLayout";
 export { loadLocalParameterLayout, parseArrayValue, validatedParameterLayout } from "../components/workflow/parameterLayout";
 
-/** 按模型声明补齐兼容值并迁移旧等待，再按当前可见字段填回；不改历史文件。 */
+/** 按当前可见字段选取历史参数；旧字段迁移由后端历史摘要完成。 */
 export function historyParameterValues(fields: SchemaField[], values: ParameterValues): ParameterValues {
-  const migrated = { ...values };
-  for (const field of fields) {
-    if (!(field.name in migrated) && "legacy_default" in field) migrated[field.name] = field.legacy_default ?? null;
-  }
-  const aliases = fields.find(field => field.name === "SYSTEM_SETTLE_S")?.legacy_defaults ?? {};
-  if (!("SYSTEM_SETTLE_S" in migrated) && Object.keys(aliases).some(name => name in migrated)) {
-    const durations = Object.entries(aliases).map(([name, fallback]) => name in migrated ? migrated[name] : fallback);
-    if (durations.every(value => typeof value === "number" && Number.isFinite(value) && value >= 0)) {
-      migrated.SYSTEM_SETTLE_S = Math.max(...durations as number[]);
-    } else {
-      // 非法历史值留空，由表单和预检拦截，避免偷偷使用当前默认等待。
-      migrated.SYSTEM_SETTLE_S = null;
-    }
-  }
-  return Object.fromEntries(fields.filter(field => field.name in migrated).map(field => [field.name, migrated[field.name]]));
+  return Object.fromEntries(fields.filter(field => field.name in values).map(field => [field.name, values[field.name]]));
 }
 
 /** 按分组和组内顺序比较两个参数布局是否一致。 */

@@ -8,9 +8,10 @@ from typing import Literal
 from fastapi import HTTPException
 
 from lab_workflows.common import data_root
+from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.models import BellBloomZFieldCalibrationParams
 
 from ..run_paths import chart_export, run_dir
-from ..workflow_history import load_run_charts
+from ..workflow_history import load_run_charts, migrate_history_parameters
 from ._shared import router, runtime
 
 BELL_BLOOM_Z_ID = "bell-bloom-z-field-calibration"
@@ -46,13 +47,18 @@ def bell_bloom_z_summary(run_id: str):
         raise HTTPException(404, "不是 Bell Bloom Z 标定运行")
     if not {"started_at", "run_tag", "completion_status", "parameters"} <= config.keys():
         raise HTTPException(409, "运行配置正在更新，请刷新后重试")
+    try:
+        parameters = migrate_history_parameters(
+            BellBloomZFieldCalibrationParams, config["parameters"], config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     analysis_path = directory / "results" / "analysis.yaml"
     analysis = rt.read_yaml(analysis_path) if analysis_path.is_file() else None
     # 拟合失败产生的 NaN 在 API 边界转换为 null，保留磁盘诊断原值。
     analysis = json.loads(json.dumps(analysis), parse_constant=lambda _: None)
     return {
         "run_id": run_id, "timestamp": config["started_at"], "run_tag": config["run_tag"],
-        "completion_status": config["completion_status"], "parameters": config["parameters"],
+        "completion_status": config["completion_status"], "parameters": parameters,
         "analysis_status": config.get("analysis_status", "not_started"),
         "failure_reason": config.get("failure_reason", ""),
         "analysis_error": config.get("analysis_error", ""),

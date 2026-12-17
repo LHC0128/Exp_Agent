@@ -93,6 +93,35 @@ def test_summary_uses_recorded_rf_route_and_index(client, tmp_path):
     assert before == (directory / "experiment_config.yaml").read_bytes()
 
 
+def test_summary_migrates_legacy_route_waveform_and_waits_without_rewriting_file(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-snapshot",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    before = (directory / "experiment_config.yaml").read_bytes()
+    response = client.get(f"{BASE}/runs/{directory.name}/summary")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    parameters = data["parameters"]
+    assert parameters["RUN_TAG"] == "legacy-snapshot"
+    assert parameters["CONTROL_WAVEFORM_FILES"] == ["v1/waveforms/optimal_control_waveform.csv"]
+    assert parameters["CONTROL_SCALE_FACTORS"] == {}
+    assert parameters["NOISE_OUTLIER_POLICY"] == "none"
+    assert parameters["SENSITIVITY_BAND_MIN_HZ"] == 3
+    assert parameters["SENSITIVITY_BAND_MAX_HZ"] == 150
+    assert parameters["RF_INPUT_ROUTE"] == "physical"
+    assert parameters["RF_AUX_OUTPUT_IDX"] == 1
+    assert parameters["RF_PHYSICAL_INPUT_SOURCE"] == "voltage1"
+    assert parameters["SYSTEM_SETTLE_S"] == 0.6
+    assert {"CONTROL_WAVEFORM_FILES", "RF_INPUT_ROUTE", "CONTROL_SCALE_FACTORS", "SYSTEM_SETTLE_S"} <= set(data["parameter_migrations"])
+    assert before == (directory / "experiment_config.yaml").read_bytes()
+
+
 @pytest.mark.parametrize("changes", [{"schema_version": 1}, {"completion_status": "running"}, {"completion_status": "cancelled"}, {"phase_calibration_status": "failed", "xy_phase_calibration": {"converged": False}}])
 def test_ineligible_runs_do_not_start_analysis(client, tmp_path, monkeypatch, changes):
     directory = create_run(tmp_path, **changes)

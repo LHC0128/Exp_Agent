@@ -29,17 +29,6 @@ const comparisonSelection = (runs: ComparisonRun[]) => runs.map(({ run_id, legen
   run_id, legend: legend?.trim() || (invalidLegend(run_id) ? `Run ${run_id.match(/^(\d{4}_\d{4}(?:\d{2})?)_/)?.[1] ?? index + 1}` : run_id),
 }));
 
-function historyParameters(values: ParameterValues, multiControl: boolean): ParameterValues {
-  const next = { ...values };
-  if (multiControl && !Array.isArray(next.CONTROL_WAVEFORM_FILES)) {
-    next.CONTROL_WAVEFORM_FILES = typeof next.ARB_WAVEFORM_FILE === "string" && next.ARB_WAVEFORM_FILE ? [next.ARB_WAVEFORM_FILE] : [];
-  }
-  if (!["RF_INPUT_ROUTE", "RF_AUX_OUTPUT_IDX", "RF_PHYSICAL_INPUT_SOURCE"].some(key => key in next)) {
-    Object.assign(next, { RF_INPUT_ROUTE: "physical", RF_AUX_OUTPUT_IDX: 1, RF_PHYSICAL_INPUT_SOURCE: "voltage1" });
-  }
-  return next;
-}
-
 type NoiseQuality = { n_records?: number; n_accepted?: number; n_rejected?: number; reason?: string; policy?: string };
 
 function Result({ value, experimentId }: { value: Summary; experimentId: string }) {
@@ -299,8 +288,8 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
           {!isKnownNoise && <button className={historyView === "comparison" ? "zaw-primary" : "zaw-secondary"} aria-pressed={historyView === "comparison"} onClick={() => setHistoryView("comparison")}>对比分析（{comparisonRuns.length}）</button>}
         </div>}
         fillBack={{ disabled: jobActive || starting || saving, onClick: selected => {
-          setValues(current => ({ ...current, ...historyParameterValues(fields, historyParameters(selected.parameters as ParameterValues, true)) } as ParameterValues));
-          if (!("RF_INPUT_ROUTE" in selected.parameters)) setNotice("旧参数按 HF2 物理接线 AuxOut2 → Signal Input2 填回；使用 MFLI 时请明确改选 Aux Input1 或 Aux Input2，否则预检会拒绝启动。");
+          setValues(current => ({ ...current, ...historyParameterValues(fields, selected.parameters as ParameterValues) } as ParameterValues));
+          if (selected.parameter_migrations?.includes("RF_INPUT_ROUTE")) setNotice("旧参数按 HF2 物理接线 AuxOut2 → Signal Input2 填回；使用 MFLI 时请明确改选 Aux Input1 或 Aux Input2，否则预检会拒绝启动。");
           setTab("run");
         } }}
         reanalyze={{ disabled: selected => jobActive || analysisActive || comparisonBusy || Boolean(managingRun) || !selected.can_analyze,

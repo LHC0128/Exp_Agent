@@ -72,6 +72,13 @@ class NoiseSpectrumXYKnownNoiseParams(NoiseSpectrumXYParams):
             migrated.pop(key, None)
         return migrated
 
+    @classmethod
+    def migrate_history_external(cls, values: dict[str, Any], schema_version: int = 1) -> dict[str, Any]:
+        migrated = super(NoiseSpectrumXYKnownNoiseParams, cls).migrate_history_external(values, schema_version)
+        # 早期已知噪声运行尚未保存手动 K_Z，按历史兼容值 0 填回，不继承当前默认标定。
+        migrated.setdefault("Z_CALIBRATION_K_HZ_PER_V", 0)
+        return migrated
+
     def noise_bands(self) -> list[tuple[float, float, float]]:
         """返回 (start, stop, psd) 段列表；长度一致性由 validate_model 保证。"""
         return list(zip(self.noise_band_starts_hz, self.noise_band_stops_hz,

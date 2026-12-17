@@ -287,6 +287,12 @@ class RFSensitivityDirectAWSingleParams(ExperimentParams):
                 migrated[new] = migrated.pop(old)
         return migrated
 
+    @classmethod
+    def migrate_history_external(cls, values: dict[str, Any], schema_version: int = 1) -> dict[str, Any]:
+        """历史摘要复用模型迁移（旧接线、波形版本与等待键），再补齐字段兼容值。"""
+        migrated = cls.migrate_external(dict(values), schema_version)
+        return super(RFSensitivityDirectAWSingleParams, cls).migrate_history_external(migrated, schema_version)
+
     def validate(self, project_root: Path | None = None) -> list[str]:
         root = project_root or find_project_root()
         errors = super(RFSensitivityDirectAWSingleParams, self).validate(root)

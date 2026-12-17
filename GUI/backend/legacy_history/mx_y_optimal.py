@@ -9,9 +9,10 @@ from pydantic import BaseModel, Field
 
 from lab_workflows.common import data_root
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response import run_format as mx_y_optimal_frequency_format
+from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.models import MxYOptimalControlRFFrequencyResponseParams
 
 from ..run_paths import chart_export, is_existing_file, run_dir, validate_run_identifier
-from ..workflow_history import WorkflowChart, load_run_charts
+from ..workflow_history import WorkflowChart, load_run_charts, migrate_history_parameters
 from ._shared import router, runtime
 
 MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID = "mx-y-optimal-control-rf-frequency-response"
@@ -73,6 +74,11 @@ def _build_mx_y_optimal_control_frequency_summary(
     parameters = config.get("parameters")
     if not isinstance(parameters, dict):
         parameters = {}
+    try:
+        parameters = migrate_history_parameters(
+            MxYOptimalControlRFFrequencyResponseParams, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     comparison = config.get("comparison")
     if not isinstance(comparison, dict):
         comparison = {}

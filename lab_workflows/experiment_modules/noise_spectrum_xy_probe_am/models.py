@@ -47,6 +47,13 @@ class NoiseSpectrumXYProbeAMParams(NoiseSpectrumXYParams):
         return list(zip(self.noise_band_starts_hz, self.noise_band_stops_hz,
                         self.noise_band_psds_v2_per_hz, strict=True))
 
+    @classmethod
+    def migrate_history_external(cls, values: dict[str, Any], schema_version: int = 1) -> dict[str, Any]:
+        migrated = super(NoiseSpectrumXYProbeAMParams, cls).migrate_history_external(values, schema_version)
+        # 早期 Probe AM 运行没有显式注入开关，按历史兼容值关闭 Z 可控噪声填回。
+        migrated.setdefault("INJECT_CONTROLLED_NOISE", False)
+        return migrated
+
     def z_noise_bands(self) -> list[tuple[float, float, float]]:
         return list(zip(self.z_noise_band_starts_hz, self.z_noise_band_stops_hz,
                         self.z_noise_band_psds_v2_per_hz, strict=True))
