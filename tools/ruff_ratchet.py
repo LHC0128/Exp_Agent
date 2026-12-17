@@ -24,7 +24,7 @@ Counts = dict[str, dict[str, int]]
 
 def ruff_version() -> str:
     result = subprocess.run([sys.executable, "-m", "ruff", "--version"],
-                            capture_output=True, text=True, check=True)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     return result.stdout.split()[-1]
 
 

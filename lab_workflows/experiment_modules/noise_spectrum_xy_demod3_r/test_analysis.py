@@ -235,7 +235,7 @@ def test_real_subprocess_full_plots_and_required_run_directory(tmp_path):
     env = dict(os.environ, MPLBACKEND="Agg", LAB_RUN_DIR=str(run), LAB_TYPED_PARAMETERS="{}")
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", analysis.__name__], cwd=root, env=env,
-        capture_output=True, text=True, timeout=90)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
     assert result.returncode == 0, result.stdout + result.stderr
     for name in analysis.PLOTS:
         assert (run / "results" / (name + ".png")).read_bytes().startswith(b"\x89PNG")
@@ -248,7 +248,7 @@ def test_real_subprocess_full_plots_and_required_run_directory(tmp_path):
     for name in ("demod3_r_matrix", "r_spectra"):
         assert not (run / "results" / (name + ".chart.json")).exists(), name
     result = subprocess.run([sys.executable, "-X", "utf8", str(root / "experiments/Noise_Spectrum_XY_Demod3_R_plot.py")],
-        cwd=tmp_path, capture_output=True, text=True, timeout=30)
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert result.returncode != 0 and "run_dir" in result.stderr
 
 

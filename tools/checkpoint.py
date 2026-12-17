@@ -114,7 +114,8 @@ def _save(directory: Path, data: dict) -> None:
 def _git_head(root: Path) -> str | None:
     try:
         result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root,
-                                capture_output=True, text=True, timeout=2, check=False)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                timeout=2, check=False)
         return result.stdout.strip() if result.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None

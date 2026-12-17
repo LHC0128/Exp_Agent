@@ -49,7 +49,15 @@ loaded = [name for name, module in sys.modules.items()
           if getattr(module, "__file__", None) and archive in Path(module.__file__).resolve().parents]
 assert not loaded, loaded
 """
-    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True, capture_output=True, text=True)
+    subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def test_active_registry_excludes_archive_and_old_python_imports_still_work():

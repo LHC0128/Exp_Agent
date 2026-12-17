@@ -30,6 +30,6 @@ else:
 '''
     result = subprocess.run([sys.executable, "-c", source], cwd=Path(__file__).resolve().parents[3],
         env=os.environ | {"LAB_TYPED_PARAMETERS": '{"session_id":"import-regression"}'},
-        capture_output=True, text=True, timeout=30)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "IMPORT_REACHED_PREFLIGHT_WITHOUT_HARDWARE" in result.stdout
