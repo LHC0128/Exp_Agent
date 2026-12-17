@@ -63,9 +63,24 @@ _CLEANUP_TIMEOUT_S = 10
 _WINDOWS = os.name == "nt"
 
 
+_SKIP_SYNTAX_DIRS = {"__pycache__", ".pytest_cache", ".ipynb_checkpoints", ".git"}
+
+
 def _syntax_files(root: Path) -> list[Path]:
-    return sorted({path for directory in SOURCE_DIRECTORIES
-                   for path in (root / directory).rglob("*.py") if path.is_file()})
+    found: set[Path] = set()
+    for directory in SOURCE_DIRECTORIES:
+        base = root / directory
+        if not base.is_dir():
+            continue
+        for current, dirs, files in os.walk(base):
+            dirs[:] = [name for name in dirs if name not in _SKIP_SYNTAX_DIRS]
+            current_path = Path(current)
+            for name in files:
+                if name.endswith(".py"):
+                    path = current_path / name
+                    if path.is_file():
+                        found.add(path)
+    return sorted(found)
 
 
 def _positive_seconds(value: str) -> float:

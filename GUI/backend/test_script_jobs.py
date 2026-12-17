@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import textwrap
@@ -37,9 +38,9 @@ def _write(root: Path, relative: str, source: str) -> Path:
     return path
 
 
-@pytest.fixture
-def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    root = tmp_path / "run"
+@pytest.fixture(scope="module")
+def _repo_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.mktemp("script_repo_template") / "run"
     root.mkdir()
     _git(root, "init", "-q")
     _write(root, "scripts/demo/echo.py", """
@@ -71,6 +72,13 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     _git(root, "commit", "-q", "-m", "init")
     _write(root, "scripts/demo/modified.py", "print('v2')\n")
     _write(root, "scripts/demo/untracked.py", "print('new')\n")
+    return root
+
+
+@pytest.fixture
+def repo(tmp_path: Path, _repo_template: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "run"
+    shutil.copytree(_repo_template, root)
     real_popen = subprocess.Popen
 
     def popen(command, *args, **kwargs):
