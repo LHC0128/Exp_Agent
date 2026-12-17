@@ -658,3 +658,47 @@ def test_cross_experiment_imports_only_shrink():
         "把要复用的能力移到 lab_workflows/steps/ 或 experiment_modules/z_chain_common/ 后再导入。")
     assert not removed, (
         "这些跨实验导入已经消失，请从 CROSS_EXPERIMENT_IMPORTS 删掉，锁住减少的耦合：" + "；".join(removed))
+
+
+# 新实验的离线分析统一用 staged_workflow.StagedAnalysis；其余骨架只减不增，迁走一个就从清单删一个。
+LEGACY_ANALYSIS_SKELETONS = {
+    "OutputsAnalysisWorkflow": {
+        "bb_power_scan_burst", "noise_spectrum_xy_demod3_r", "photon_shot_noise",
+        "rf_sensitivity_constxy_frequency", "t1_calibration", "z_field_bandwidth",
+    },
+    "FingerprintAnalysisWorkflow": {
+        "bell_bloom_z_field_calibration", "mx_main_field_calibration", "mx_y_rf_sensitivity",
+        "mx_z_field_calibration",
+    },
+    "ResponseAnalysisWorkflow": {
+        "mx_y_optimal_control_rf_frequency_response", "mx_y_rf_frequency_response",
+        "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
+    },
+    "ContainedAnalysisWorkflow": {
+        "mx_main_field_scope_noise_spectrum", "mx_y_rf_probe_detuning_optimization", "projection_noise",
+    },
+    "TwoStageAnalysis": {"rf_sensitivity_direct_aw_frequency", "t2_calibration", "xy_direct_aw_dc_calibration"},
+}
+
+
+def _legacy_skeleton_users() -> dict[str, set[str]]:
+    users: dict[str, set[str]] = {name: set() for name in LEGACY_ANALYSIS_SKELETONS}
+    for path in (ROOT / "lab_workflows" / "experiment_modules").rglob("*.py"):
+        if path.name.startswith("test_"):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if alias.name in users:
+                        module = path.relative_to(ROOT / "lab_workflows" / "experiment_modules").parts[0]
+                        users[alias.name].add(module)
+    return users
+
+
+def test_legacy_analysis_skeletons_only_shrink():
+    users = _legacy_skeleton_users()
+    for skeleton, allowed in LEGACY_ANALYSIS_SKELETONS.items():
+        extra = users[skeleton] - allowed
+        assert not extra, f"新实验的离线分析用 StagedAnalysis，不要再用 {skeleton}：{sorted(extra)}"
+        stale = allowed - users[skeleton]
+        assert not stale, f"{skeleton} 已迁走的模块请从白名单删除：{sorted(stale)}"
