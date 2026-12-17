@@ -58,7 +58,7 @@ T2 = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Z_magnetic_field", "Time_sequence_2",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
-    "Time_sequence", "Temp_Switch", "temperature", "lockin_demod1",
+    "Time_sequence", "Temp_Switch", "temperature", "lockin_demod0",
     "scope_waveform",
 )
 STATIC_SENSITIVITY = (
