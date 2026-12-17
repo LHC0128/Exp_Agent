@@ -335,7 +335,8 @@ class StagedWorkflow:
 class StagedAnalysis:
     """离线分析。子类必填：stages、analysis_keys、steps（含 output_path/load_config/resolve_options/
     signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs、
-    optional_outputs、glob_outputs、parameters_for、step_outcome、snapshot_summary、failure_summary。"""
+    optional_outputs、glob_outputs、parameters_for、step_outcome、snapshot_summary、snapshot_extra、
+    post_init、failure_summary。"""
 
     # stages / steps 可由子类按实例改写（如多控制运行换清单、步骤绑定本实例），不声明为 ClassVar。
     stages: tuple[Stage, ...]
@@ -370,6 +371,7 @@ class StagedAnalysis:
             if any(self.options.get(key) != before.get(key) for key in stage.parameters):
                 self.rules.invalidate(self.stages, self.states, stage.id)
         self._refresh()
+        self.post_init(previous)
 
     # ---- 子类实现 ----
     def run_step(self, item: str) -> dict[str, Any] | None:
@@ -402,6 +404,14 @@ class StagedAnalysis:
     def snapshot_summary(self, summary: dict[str, Any]) -> Any:
         """对外与落盘快照的分析摘要；默认深拷贝。"""
         return deepcopy(summary)
+
+    def snapshot_extra(self) -> dict[str, Any]:
+        """快照顶层附加字段；默认无。"""
+        return {}
+
+    def post_init(self, previous: dict[str, Any]) -> None:
+        """读取历史状态并刷新后补充实验特有属性；默认无。"""
+        return None
 
     def failure_summary(self, status: str) -> None:
         """异常收尾写入摘要状态后补充的标记。"""
@@ -444,7 +454,7 @@ class StagedAnalysis:
     def snapshot(self):
         return dict(run_id=self.run_dir.name, revision=self.revision, options=dict(self.options),
                     steps=deepcopy(self.states), fingerprint=deepcopy(self.fingerprint),
-                    summary=self.snapshot_summary(self.summary))
+                    summary=self.snapshot_summary(self.summary), **self.snapshot_extra())
 
     def persist(self):
         write_state(self.state_path, self.snapshot())
