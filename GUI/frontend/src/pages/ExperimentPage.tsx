@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { api } from "../api";
 import { experimentPageRoutes } from "./experimentPageRegistry";
+import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
 import { ExperimentParameterGroups } from "../components/ExperimentParameterGroups";
 import { useJobActivity } from "../components/JobActivity";
 import { JobView } from "../components/JobView";
@@ -30,16 +31,38 @@ export function ExperimentPage() {
 
 function ExperimentRoute() {
   const { experimentId } = useParams();
-  const route = experimentId ? experimentPageRoutes[experimentId] : undefined;
-  return route ? route() : <GenericExperimentPage />;
+  if (!experimentId) return <GenericExperimentPage />;
+  const route = experimentPageRoutes[experimentId];
+  return route ? route() : <AutomaticExperimentPage experimentId={experimentId} />;
 }
 
-export function GenericExperimentPage() {
+/** 未登记自定义页的实验走自动工作流页；归档旧实验保留通用归档卡片。 */
+function AutomaticExperimentPage({ experimentId }: { experimentId: string }) {
+  const [loaded, setLoaded] = useState<{ id: string; definition: ExperimentDefinition }>();
+  const [failure, setFailure] = useState<{ id: string; message: string }>();
+  useEffect(() => {
+    let disposed = false;
+    setLoaded(undefined); setFailure(undefined);
+    api<ExperimentDefinition>(`/api/experiments/${experimentId}`).then((definition) => {
+      if (!disposed) setLoaded({ id: experimentId, definition });
+    }).catch((reason) => {
+      if (!disposed) setFailure({ id: experimentId, message: String(reason) });
+    });
+    return () => { disposed = true; };
+  }, [experimentId]);
+  if (failure?.id === experimentId) return <div className="alert error" role="alert">{failure.message}</div>;
+  const definition = loaded?.id === experimentId ? loaded.definition : undefined;
+  if (!definition) return null;
+  if (definition.archived) return <GenericExperimentPage initialDefinition={definition} />;
+  return <WorkflowExperimentPage experimentId={experimentId} initialDefinition={definition} deriveAnalysisOptions />;
+}
+
+export function GenericExperimentPage({ initialDefinition }: { initialDefinition?: ExperimentDefinition } = {}) {
   const { experimentId = "static-sensitivity" } = useParams();
   const layoutKey = `exp-agent:${experimentId}:parameter-layout`;
   const collapsedKey = `exp-agent:${experimentId}:advanced-collapsed`;
   const [tab, setTab] = useState<ExperimentView>("run");
-  const [definition, setDefinition] = useState<ExperimentDefinition>();
+  const [definition, setDefinition] = useState<ExperimentDefinition | undefined>(initialDefinition);
   const [fields, setFields] = useState<SchemaField[]>([]);
   const [values, setValues] = useState<ParameterValues>({});
   const [layout, setLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
@@ -59,9 +82,13 @@ export function GenericExperimentPage() {
 
   useEffect(() => {
     let disposed = false;
-    setDefinition(undefined); setFields([]); setJob(undefined); setPreflight(undefined);
+    setDefinition(initialDefinition); setFields([]); setJob(undefined); setPreflight(undefined);
     setDefaultsStatus(undefined); setSchemaError(""); setActionError("");
-    api<ExperimentDefinition>(`/api/experiments/${experimentId}`).then(async (definitionValue) => {
+    if (initialDefinition?.archived) return () => { disposed = true; };
+    const definitionRequest = initialDefinition
+      ? Promise.resolve(initialDefinition)
+      : api<ExperimentDefinition>(`/api/experiments/${experimentId}`);
+    definitionRequest.then(async (definitionValue) => {
       if (disposed) return;
       setDefinition(definitionValue);
       if (definitionValue.archived) return;
@@ -102,7 +129,7 @@ export function GenericExperimentPage() {
       if (!disposed) setSchemaError(String(reason));
     });
     return () => { disposed = true; };
-  }, [experimentId]);
+  }, [experimentId, initialDefinition]);
 
   useEffect(() => {
     if (!definition || definition.archived) return;
