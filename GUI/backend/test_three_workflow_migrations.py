@@ -35,8 +35,8 @@ def client(request,tmp_path,monkeypatch):
     module,classname,main_name=request.param
     copy_configuration(tmp_path)
     install_fake(module,tmp_path,monkeypatch)
-    backend=importlib.import_module("GUI.backend."+module)
-    adapter=backend.ADAPTER
+    definition_module=importlib.import_module(f"lab_workflows.experiment_modules.{module}.definition")
+    adapter=definition_module.ADAPTER
     monkeypatch.setattr(adapter,"root",tmp_path)
     monkeypatch.setattr(adapter,"defaults_path",tmp_path/f"params/experiments/{adapter.id}.yaml")
     params=small_params(module);params.save_yaml(adapter.defaults_path)
@@ -44,7 +44,8 @@ def client(request,tmp_path,monkeypatch):
     (tmp_path/diagram).parent.mkdir(parents=True)
     (tmp_path/diagram).write_bytes((ROOT/diagram).read_bytes())
     manager=JobManager()
-    service=getattr(backend,classname)(lambda:tmp_path,manager)
+    from .session_factory import service_for
+    service,router=service_for(definition_module.DEFINITION,lambda:tmp_path,manager)
     # 子进程只替换仪器工厂，随后进入正式 session.main，不复制业务流程。
     service.session_module="lab_workflows.experiment_modules.test_direct_aw_migration"
     monkeypatch.setenv("MIGRATION_TEST_MODULE",module)
@@ -55,7 +56,7 @@ def client(request,tmp_path,monkeypatch):
         kwargs["cwd"]=ROOT
         return popen([sys.executable,*command[1:]],**kwargs)
     monkeypatch.setattr(typed.subprocess,"Popen",start)
-    app=FastAPI();app.include_router(backend.create_router(service))
+    app=FastAPI();app.include_router(router)
     with TestClient(app) as http:
         http.service,http.manager,http.root,http.module,http.experiment_params=service,manager,tmp_path,module,params
         http.base=f"/api/experiments/{adapter.id}"
@@ -189,7 +190,7 @@ def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypat
     assert client.get(base+"/runs/historical/analysis").json()["steps"]["B01"]["status"]=="completed"
     assert client.post(base+"/runs/historical/analysis",json=body).status_code==409
     from . import main
-    monkeypatch.setattr(main,client.main_name,client.service)
+    monkeypatch.setitem(main.workflow_services,adapter.id,client.service)
     assert client.service in main._workflow_session_services()
     assert adapter.id in main.WORKFLOW_RUN_FORMATS
     assert TestClient(main.app).get(base+"/workflow").status_code==200

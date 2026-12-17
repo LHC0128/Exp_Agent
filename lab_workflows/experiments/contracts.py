@@ -50,6 +50,41 @@ class RunHistory:
     historical_parameters: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
+# 历史摘要参数钩子返回该标记表示沿用 run_summary 的原始参数快照。
+KEEP_HISTORY_PARAMETERS = object()
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowApi:
+    """分步实验 GUI 会话与路由的声明式接线；钩子均为实验包内不依赖 GUI 的函数引用。
+
+    - summary_parameters(config, path)：config 由会话服务的 history_config_reader 读取。
+    - finalize_summary(value, path)：原地补充已装配的历史摘要。
+    - run_directory(service, run_id, allow_running=...)：可调用 service.base_run_directory
+      与 service.http_error / history_config_reader 复现实验目录资格。
+    - analysis_state(service, run_id)：可调用 service.base_analysis_state。
+    - preflight(values, root)：与 DeclaredSessionService.preflight 同契约。
+    - extra_router(service, router)：在已带实验前缀的会话路由上追加实验特有路由。
+    """
+
+    diagram: str = "workflow.excalidraw"
+    history: Literal["none", "include_history", "history_router", "add_history_routes"] = "none"
+    gate: Literal["none", "run_history", "run_format", "identity"] = "none"
+    format_always: bool = False
+    analysis_when_readonly: bool = False
+    analysis_error_code: str | None = None
+    parent_allow_running: bool = False
+    running_states: tuple[str, ...] | None = None
+    running_message: str | None = None
+    config_loader: type | None = None
+    summary_parameters: Callable[[dict[str, Any], Path], Any] | None = None
+    finalize_summary: Callable[[dict[str, Any], Path], None] | None = None
+    run_directory: Callable[..., Path] | None = None
+    analysis_state: Callable[..., dict[str, Any]] | None = None
+    preflight: Callable[..., Any] | None = None
+    extra_router: Callable[..., Any] | None = None
+
+
 @dataclass(slots=True)
 class ExperimentDefinition:
     id: str
@@ -80,6 +115,7 @@ class ExperimentDefinition:
     experiment_runner: ExperimentRunner | None = field(default=None, repr=False)
     analysis_runner: AnalysisRunner | None = field(default=None, repr=False)
     run_history: RunHistory | None = field(default=None, repr=False)
+    workflow_api: WorkflowApi | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         # 归档卡片不加载实现，映射键只能由归档表兜底；在册实验一律自带声明。

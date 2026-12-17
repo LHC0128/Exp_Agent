@@ -11,8 +11,8 @@ from lab_workflows.experiment_modules.mx_y_rf_frequency_response.analysis import
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.analysis_steps import AnalysisQualityError
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.test_analysis_stages import build_run
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.test_workflow import copy_config
+from .conftest import service as build_service
 from .jobs import JobManager
-from .mx_y_rf_frequency_response import MxYRFFrequencyResponseSessionService, create_router
 
 
 BASE = "/api/experiments/mx-y-rf-frequency-response"
@@ -32,10 +32,10 @@ def readonly_client(root, monkeypatch):
         raise AssertionError("只读 GET 不得创建任务")
 
     monkeypatch.setattr(manager, "create", reject_job)
-    service = MxYRFFrequencyResponseSessionService(lambda: root, manager)
+    service, router = build_service("mx-y-rf-frequency-response", lambda: root, manager)
     monkeypatch.setattr(service.adapter, "_execute", reject_job)
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     return TestClient(app), manager
 
 

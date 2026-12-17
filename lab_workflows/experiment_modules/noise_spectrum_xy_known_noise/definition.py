@@ -1,6 +1,6 @@
 """XY 控制已知噪声注入实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
@@ -69,6 +69,7 @@ DEFINITION = ExperimentDefinition(
         "每点在同一温控窗口内采集两态，相邻点交替先后顺序，每态等待稳定；"
         "正常结束、异常、取消和通信结束关闭 X/Y、Z 与共用触发，温控恢复 5 V DC + ON；保留主场、光功率和 Pump 门控。",
     ),
+    workflow_api=WorkflowApi(diagram="XY 已知可控噪声谱.excalidraw"),
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight,

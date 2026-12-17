@@ -7,24 +7,26 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
+from lab_workflows.experiments import get_experiment, list_experiments
 from lab_workflows.staged_workflow import serve_session
 from lab_workflows.steps import DeviceSession
 
-from .workflow_sessions import WorkflowSessionService, XYFlow, create_router
+from .session_factory import experiment_module_name, service_for
+from .workflow_sessions import XYFlow, create_router
 from pydantic import ValidationError
 
 MODULES = tuple(sorted(path.parent.name for path in
     (Path(__file__).parents[2] / "lab_workflows/experiment_modules").glob("*/stages.py")))
+DEFINITIONS = {experiment_module_name(definition): definition for definition in list_experiments()}
+
+
+def _build_service(name, tmp_path):
+    return service_for(DEFINITIONS[name], lambda: tmp_path, None)[0]
 
 
 @pytest.mark.parametrize("name", MODULES)
 def test_explicit_roles_survive_real_workflow_api(name, tmp_path):
-    module = import_module(f"GUI.backend.{name}")
-    service_type, = (value for value in vars(module).values()
-        if isinstance(value, type) and value.__module__ == module.__name__
-        and issubclass(value, WorkflowSessionService))
-    service = service_type(lambda: tmp_path, None)
-    from lab_workflows.experiments import get_experiment
+    service = _build_service(name, tmp_path)
     registered = get_experiment(service.adapter.id)
     assert registered.data_type == service.adapter.data_type
     assert registered.execution_mode == "typed_workflow"
@@ -51,11 +53,7 @@ def test_explicit_roles_survive_real_workflow_api(name, tmp_path):
 
 @pytest.mark.parametrize("name", MODULES)
 def test_model_editors_and_parameter_impacts_match_existing_invalidation(name, tmp_path):
-    module = import_module(f"GUI.backend.{name}")
-    service_type, = (value for value in vars(module).values()
-        if isinstance(value, type) and value.__module__ == module.__name__
-        and issubclass(value, WorkflowSessionService))
-    service = service_type(lambda: tmp_path, None)
+    service = _build_service(name, tmp_path)
     model = {item.metadata["external_name"]: item for item in fields(service.adapter.params_type)}
     definition = service.stages.definition()
     editors = {key for stages in (definition["acquisition"], definition["analysis"])
@@ -84,11 +82,7 @@ def test_model_editors_and_parameter_impacts_match_existing_invalidation(name, t
 @pytest.mark.parametrize("name", MODULES)
 def test_real_parameter_application_merges_impacts_without_execution(name, tmp_path, monkeypatch):
     """只隔离预检/通知等边界；真正调用各工作流的 update_parameters。"""
-    module = import_module(f"GUI.backend.{name}")
-    service_type, = (value for value in vars(module).values()
-        if isinstance(value, type) and value.__module__ == module.__name__
-        and issubclass(value, WorkflowSessionService))
-    service = service_type(lambda: tmp_path, None)
+    service = _build_service(name, tmp_path)
     workflow = import_module(f"lab_workflows.experiment_modules.{name}.workflow")
     ctx = workflow.Workflow.__new__(workflow.Workflow)
     ctx.params_type = service.adapter.params_type

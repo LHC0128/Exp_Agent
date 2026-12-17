@@ -1,10 +1,11 @@
 """RF DirectAW 频率响应实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import DIRECT_AW
 from ...experiments.preflight import workflow_preflight
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import RFDirectAWFrequencyParams
+from . import run_format
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -17,6 +18,10 @@ ADAPTER = TypedWorkflowAdapter(
 
 
 preflight = workflow_preflight(ADAPTER)
+
+def _summary_parameters(config, path):
+    return run_format.historical_parameters(config)
+
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/rf_field_measurement_2.md",
@@ -33,6 +38,8 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/RF_Field_Sensitivity_AW_FreqSweep_plot.py",
     wiring_notes=("确认 DirectAW 外触发、Z RF 连续正弦与 Demod0 Y 物理回环接线。",),
     safety_notes=("预检波形文件、触发电平和全部输出限值后才允许启动。",),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=preflight,

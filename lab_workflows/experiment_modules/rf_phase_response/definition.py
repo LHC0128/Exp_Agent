@@ -1,5 +1,5 @@
 """射频相位响应的正式强类型定义；schema 和预检均无硬件副作用。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -74,5 +74,6 @@ DEFINITION = ExperimentDefinition(
     wiring_notes=WIRING_NOTES,
     safety_notes=SAFETY_NOTES,
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

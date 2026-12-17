@@ -1,6 +1,6 @@
 """静磁场灵敏度实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import STATIC_SENSITIVITY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import StaticSensitivityParams
@@ -39,6 +39,7 @@ DEFINITION = ExperimentDefinition(
         "测量期间温控设为 0 V DC + ON，分组固定等待恢复；结束为 5 V DC + ON。",
         "正常、取消或异常时归零关闭 Z，保持时序 2 当前状态并恢复色散解调配置；保留主场、光功率、Pump 门控和固定 X/Y 补偿。"
     ),
+    workflow_api=WorkflowApi(diagram="静磁场灵敏度.excalidraw"),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

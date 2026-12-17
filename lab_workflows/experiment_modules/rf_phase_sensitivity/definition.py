@@ -1,5 +1,5 @@
 """独立 Mx 脉冲射频相位灵敏度的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -42,6 +42,7 @@ DEFINITION = ExperimentDefinition(
                   "线圈电流为按已知回路电阻估算，非直接测量；判据与报告都标注估算值。",
                   "温控窗口内暂存采集，恢复后才落盘。结束 Z/X 归零回读、关 MFLI Out1 并清零幅值与偏置；恢复温控与主场。"),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze,
 )

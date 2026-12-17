@@ -1,6 +1,6 @@
 """探测链路频率响应标定实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import DetectionChainFrequencyResponseParams
 
@@ -64,6 +64,7 @@ DEFINITION = ExperimentDefinition(
         "取消或异常也恢复 Temp_Switch 为 5 V DC，物理输出保持 ON。",
     ),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
+    workflow_api=WorkflowApi(diagram="探测链路频率响应标定.excalidraw"),
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=preflight,
     derive_runner=ADAPTER.derive,

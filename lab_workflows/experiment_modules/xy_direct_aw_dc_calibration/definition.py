@@ -1,10 +1,11 @@
 """XY DirectAW DC 标定实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import DIRECT_AW
 from ...experiments.preflight import workflow_preflight
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import XYDirectAWDCCalibrationParams
+from . import run_format
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -17,6 +18,10 @@ ADAPTER = TypedWorkflowAdapter(
 
 
 preflight = workflow_preflight(ADAPTER)
+
+def _summary_parameters(config, path):
+    return run_format.historical_parameters(config)
+
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/xy_direct_aw_dc_calibration.md",
@@ -33,6 +38,8 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/XY_DirectAW_DC_Calibration_plot.py",
     wiring_notes=("运行前按实验文档和 mapping.yaml 核对 DirectAW、Z RF 与物理回环接线。",),
     safety_notes=("预检通过后才允许启动输出；异常和取消时恢复温控并关闭磁场输出。",),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=preflight,

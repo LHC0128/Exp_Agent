@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import pytest
 
+from lab_workflows.experiments import get_experiment
+
 from . import main
+from .session_factory import service_for
+
+
+def service(experiment_id, root, manager):
+    """按注册定义装配实验会话服务与路由，供测试在临时根目录上独立挂载。"""
+    return service_for(get_experiment(experiment_id), root, manager)
 
 # `backend/__main__.main()` 会把硬件策略写入模块级 `manager` 单例；测试里调用启动入口后
 # 必须恢复，否则同一 worker 的后续用例被 `_dev_backend()` 判成开发后端，历史运行改名、

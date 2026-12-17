@@ -1,6 +1,6 @@
 """T2 光学 FID 标定实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.requirements import T2
 from ...experiments.preflight import workflow_preflight
 from ...experiments.typed import TypedWorkflowAdapter
@@ -41,4 +41,5 @@ DEFINITION = ExperimentDefinition(
     experiment_runner=ADAPTER.run,
     analysis_runner=ADAPTER.analyze,
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.historical_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
 )

@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from GUI.backend.coil_constant_calibration import CoilConstantSessionService, create_router
+from GUI.backend.session_factory import service_for
 from GUI.backend.jobs import JobManager
 from lab_workflows.experiment_modules.coil_constant_calibration import analysis
 from lab_workflows.experiment_modules.coil_constant_calibration.test_analysis import make_run
@@ -52,8 +52,8 @@ class _ReadOnly:
 
 def _fixture(root: Path) -> FastAPI:
     app = FastAPI()
-    service = CoilConstantSessionService(lambda: root, JobManager())
-    app.include_router(create_router(service))
+    service, router = service_for(get_experiment(SOURCE), lambda: root, JobManager())
+    app.include_router(router)
 
     @app.get(f"/api/experiments/{TARGET}/schema")
     def target_schema():

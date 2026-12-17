@@ -1,6 +1,6 @@
 """Mx 小线圈 Z 场（Z DC）频率标定实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxZFieldCalibrationParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -39,6 +39,7 @@ DEFINITION = ExperimentDefinition(
         "每个频点关闭温控采集并立即恢复 5 V ON；Z 偏置切换后不设置专用等待。",
         "正常、取消和异常均归零关闭 Z 偏置与 Y RF，保留主场、光功率、Pump 链路和 锁相放大器。",
     ),
+    workflow_api=WorkflowApi(history="include_history"),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

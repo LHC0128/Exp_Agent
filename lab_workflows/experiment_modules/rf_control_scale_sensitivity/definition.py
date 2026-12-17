@@ -1,5 +1,5 @@
 """多控制 Scale RF 响应与灵敏度的正式注册。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
@@ -37,6 +37,8 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/RF_Control_Scale_Sensitivity_plot.py",
     wiring_notes=("沿用 RF DirectAW 的 XY 控制、Z RF、共同外触发及所选锁相回采线路；不接入人为噪声。",),
     safety_notes=("检查所有控制及全部 Scale 的电压极值；结束关闭 XY/Z，恢复温控 5 V，保留 Pump、主场及共同触发。",),
+    workflow_api=WorkflowApi(diagram="RF Control Scale.excalidraw", history="include_history",
+                             gate="run_format", format_always=True),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight, derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run,
     analysis_runner=lambda directory, progress: analyze_runner(directory, progress, adapter=ADAPTER, block_reason=run_format.analysis_block_reason))

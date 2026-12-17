@@ -346,11 +346,11 @@ def test_real_comparison_job_downloads_without_changing_sources(client, tmp_path
 def workflow_client(rig, monkeypatch):
     from fastapi import FastAPI
     from .jobs import JobManager
-    from .rf_sensitivity_direct_aw import RFSessionService, create_router
+    from .conftest import service as build_service
     manager = JobManager()
-    service = RFSessionService(lambda: rig.tmp_path, manager)
+    service, router = build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     original = ADAPTER._execute
     monkeypatch.setattr(ADAPTER, "_execute", lambda module, **kwargs: original(
         "lab_workflows.experiment_modules.rf_sensitivity_direct_aw.test_stages"
@@ -437,8 +437,8 @@ def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(w
     client.post(path + "/finish", json={"revision": snapshot["revision"]})
     wait_for(lambda: service.get(session_id)["status"] == "closed" and probe.status == "completed")
     assert service.active() is None
-    from .rf_sensitivity_direct_aw import RFSessionService
-    assert RFSessionService(lambda: rig.tmp_path, manager).active() is None
+    from .conftest import service as build_service
+    assert build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)[0].active() is None
 
 
 def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):

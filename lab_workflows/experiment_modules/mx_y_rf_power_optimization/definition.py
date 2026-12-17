@@ -1,6 +1,6 @@
 """Mx Y RF 光功率灵敏度优化实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFPowerOptimizationParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -38,6 +38,8 @@ DEFINITION = ExperimentDefinition(
         "所有功率写入前按 safety_limits.yaml 的光功率限值校验（0–20 V，约 1 V 以上输出饱和）；质量坏点标记无效后继续，设备错误立即停止。",
         "正常、取消、异常与通信结束均归零关闭 Z 辅助场和 X/Y 场，恢复温控及已执行参数中的 Pump/Probe 基准输出；未重跑的参数草稿不改变收尾配置。",
     ),
+    workflow_api=WorkflowApi(history="include_history", gate="run_format", format_always=True,
+                             analysis_when_readonly=True, analysis_error_code="run_busy"),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,
