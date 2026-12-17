@@ -159,6 +159,18 @@ def test_schema_lists_oc_sens_versions_without_choosing_a_default(client, tmp_pa
     assert "请选择" in "；".join(response.json()["errors"])
 
 
+def test_preflight_accepts_xy_trigger_only_without_hidden_z(client, control_source, rig, monkeypatch):
+    monkeypatch.setattr(ADAPTER, "defaults", lambda: control_source)
+    monkeypatch.setattr(ADAPTER, "root", rig.tmp_path)
+    monkeypatch.setattr(main, "load_mapping", lambda: rig.mapping)
+    response = client.post(f"{BASE}/preflight", json={"parameters": {"XY_TRIGGER_FREQ": 200}})
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is True, response.json()
+    resolved = ADAPTER._resolved({"XY_TRIGGER_FREQ": 200})
+    assert resolved.xy_trigger_freq == resolved.z_trigger_freq == 200
+    assert resolved.to_external()["Z_TRIGGER_FREQ"] == 200
+
+
 def comparison_sources(root):
     from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.test_comparison import result_run
     return [result_run(root / "data" / DATA_TYPE / name) for name in ("first", "second")]

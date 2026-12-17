@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ArtifactLinks, ResultFigure } from "../components/workflow/RunResult";
 import { runStatusLabel } from "../components/workflow/RunHistory";
 import type { ParameterValues, SchemaField } from "../types/api";
+import { historyParameterValues } from "./experimentHelpers";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
 const ID = "rf-control-scale-sensitivity";
 const BASE = `/api/experiments/${ID}`;
@@ -15,9 +16,7 @@ const normalize = (values: ParameterValues): ParameterValues => {
     const name = String(relative).split("/")[0];
     mapping[name] ??= 1;
   }
-  const next: ParameterValues = { ...values, CONTROL_SCALE_FACTORS: mapping };
-  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) next[`Z_TRIGGER_${suffix}`] = values[`XY_TRIGGER_${suffix}`];
-  return next;
+  return { ...values, CONTROL_SCALE_FACTORS: mapping };
 };
 const number = (value?: number | null) => typeof value === "number" && Number.isFinite(value) ? value.toPrecision(5) : "—";
 
@@ -51,10 +50,19 @@ function Result({ value }: { value: WorkflowRunSummary }) {
 }
 
 export function RFControlScaleSensitivityPage() {
+  const fieldsRef = useRef<SchemaField[]>([]);
+  const normalizeParameters = useCallback((values: ParameterValues) => {
+    const normalized = normalize(values);
+    return fieldsRef.current.length ? historyParameterValues(fieldsRef.current, normalized) : normalized;
+  }, []);
+  const mapFieldsWithRef = useCallback((fields: SchemaField[], values: ParameterValues) => {
+    fieldsRef.current = fields;
+    return mapFields(fields, values);
+  }, []);
   return <WorkflowExperimentPage experimentId={ID}
     eyebrow="MEASUREMENT · RF SCALE"
     analysisParameterPrefix="" analysisParameterKeys={analysisKeys}
-    normalizeParameters={normalize} mapFields={mapFields}
+    normalizeParameters={normalizeParameters} mapFields={mapFieldsWithRef}
     analysisRunFilter={run => run.completion_status === "completed"}
     renderResult={value => <Result value={value} />}
     renderPreview={({ values }) => <div className="xy-workflow-preview">

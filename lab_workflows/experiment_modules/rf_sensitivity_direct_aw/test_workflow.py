@@ -133,7 +133,8 @@ def rig(tmp_path, monkeypatch, control_source):
     mapping_file = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(mapping_file.read_text(encoding="utf-8"))
     for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+        if key in config["mapping"]:
+            config["mapping"][key]["device_id"] = "hf2_dev18246"
     mapping_file.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     mapping = load_mapping(tmp_path)
     instance = SimpleNamespace(mapping=mapping, events=[], generators={}, xy_angle=0.0, xy_r=1.0, in_daq=False, in_shutdown=False, daq_error=None, shutdown_error=False, restore_error=False, cancel=False, z_phi0=37.0, z_scan_baseline=0.5, z_scan_amplitude=5.0, z_scan_phases=[], bw_gamma=300.0)
@@ -767,6 +768,16 @@ def test_parameter_waveform_and_mapping_preflight(control_source, rig, monkeypat
     params = control_source
     assert not params.validate()
     assert "必须一致" in "；".join(replace(params, z_trigger_freq=200).validate())
+    external = params.to_external() | {"XY_TRIGGER_FREQ": 200}
+    external.pop("Z_TRIGGER_FREQ")
+    derived = RFSensitivityDirectAWParams.from_external(external)
+    assert derived.xy_trigger_freq == derived.z_trigger_freq == 200
+    assert not derived.validate()
+    unsafe = params.to_external() | {"XY_TRIGGER_AMPLITUDE": 50}
+    unsafe.pop("Z_TRIGGER_AMPLITUDE")
+    unsafe_derived = RFSensitivityDirectAWParams.from_external(unsafe)
+    assert unsafe_derived.z_trigger_amplitude == 50
+    assert "安全拦截" in "；".join(unsafe_derived.validate())
     assert "正整数倍" in "；".join(replace(params, xy_trigger_freq=300, z_trigger_freq=300).validate())
     assert not replace(params, demod3_idx=2, demod3_adc_select=2).validate()
     assert replace(params, demod3_idx=0).validate()

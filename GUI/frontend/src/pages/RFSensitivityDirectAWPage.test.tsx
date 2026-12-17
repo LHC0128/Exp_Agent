@@ -206,7 +206,7 @@ it("从实验路由进入三 Tab，切换保留参数，历史填回不启动采
   expect(mockApi.mock.calls.some(([url, options]) => url === `${BASE}/runs` && options?.method === "POST")).toBe(false);
 });
 
-it("保存参数与分组布局，并把共同触发同步到两套旧键", async () => {
+it("保存参数与分组布局，只提交可见的共同触发参数", async () => {
   await renderPage();
   await screen.findByLabelText("运行标签");
   fireEvent.change(screen.getByLabelText("共同触发FREQ"), { target: { value: "200" } });
@@ -219,7 +219,7 @@ it("保存参数与分组布局，并把共同触发同步到两套旧键", asyn
   await screen.findByText("参数与布局已保存");
   const call = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;
   const body = JSON.parse(String(call[1]?.body));
-  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) expect(body.parameters[`XY_TRIGGER_${suffix}`]).toEqual(body.parameters[`Z_TRIGGER_${suffix}`]);
+  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) expect(body.parameters).not.toHaveProperty(`Z_TRIGGER_${suffix}`);
   expect(body.parameters.CONTROL_WAVEFORM_FILES).toEqual(["v1/waveforms/optimal_control_waveform.csv", "v8/waveforms/optimal_control_waveform.csv"]);
   expect(body.parameter_layout.advanced).toContain("RUN_TAG");
   expect(body.parameters.CONTROL_SCALE_FACTORS).toEqual({ v8: 1.25 });
@@ -270,7 +270,7 @@ it("恢复活动采集任务，显示 ETA 并使用真实 JobView 取消接口",
   await waitFor(() => expect(screen.queryByRole("button", { name: "安全停止" })).toBeNull());
 });
 
-it("成功预检后提交运行，并同步两套触发参数", async () => {
+it("成功预检后提交运行，只提交可见的共同触发参数", async () => {
   await renderPage();
   await screen.findByLabelText("运行标签");
   fireEvent.change(screen.getByLabelText("共同触发FREQ"), { target: { value: "200" } });
@@ -282,7 +282,7 @@ it("成功预检后提交运行，并同步两套触发参数", async () => {
   expect(startIndex).toBeGreaterThan(preflightIndex);
   const body = JSON.parse(String(mockApi.mock.calls[startIndex][1]?.body));
   expect(body.parameters.XY_TRIGGER_FREQ).toBe(200);
-  expect(body.parameters.Z_TRIGGER_FREQ).toBe(200);
+  expect(body.parameters).not.toHaveProperty("Z_TRIGGER_FREQ");
   expect(body.parameters.CONTROL_WAVEFORM_FILES).toEqual(["v8/waveforms/optimal_control_waveform.csv"]);
 });
 
@@ -733,7 +733,7 @@ it("恢复 RF 会话优先于旧任务，共享参数和分类同步，草稿应
   expect(screen.getAllByText("需重跑")).toHaveLength(10);
   const request = mockApi.mock.calls.filter(([url]) => url.endsWith("rf-session/parameters")).at(-1)!;
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({ revision: 7,
-    parameters: { XY_TRIGGER_FREQ: 150, Z_TRIGGER_FREQ: 150, TEMP_SWITCH_ON_LAG_S: 0.8 } });
+    parameters: { XY_TRIGGER_FREQ: 150, TEMP_SWITCH_ON_LAG_S: 0.8 } });
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("参数与布局已保存");
   const saved = JSON.parse(String(mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)![1]?.body));
