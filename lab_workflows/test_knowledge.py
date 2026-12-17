@@ -129,3 +129,28 @@ def test_new_note_is_discovered_without_code_change(tmp_path):
     assert [item["id"] for item in page["items"]] == ["new-topic"]
     assert page["items"][0]["updated"] == "2026-12-17"
     assert page["current"]["anchors"][0]["value"] == 7.0 and page["current"]["parameters"] == []
+
+
+@pytest.mark.parametrize("text, message", [
+    ("updated: 2026-12-17\nparameters:\n  - {id: a, quantity: q, value: .nan, unit: Hz, status: recalled, note: n}\n", "有限"),
+    ("updated: 2026-12-17\nparameters:\n  - {id: a, quantity: q, value: 1, unit: Hz, status: recorded, source_run: r, date: soon}\n", "日期"),
+    ("updated: yesterday\n", "日期"),
+    ("updated: 2026-12-17\nfocus:\n  - {id: f, question: '  ', experiments: [], since: 2026-12-17}\n", "question"),
+    ("updated: 2026-12-17\nanchors:\n  - {name: g, value: 7, unit: 3, use: u}\n", "unit"),
+    ("updated: [2026-12-17\n", "YAML"),
+])
+def test_card_rejects_malformed_values(tmp_path, text, message):
+    _card(tmp_path, text)
+    with pytest.raises(ValueError, match=message):
+        knowledge(tmp_path)
+
+
+@pytest.mark.parametrize("note, message", [
+    ("---\nexperiments: [\n---\n# t\n\ns\n", "YAML"),
+    ("---\nexperiments: []\nquantities: []\n---\n没有标题\n", "标题"),
+])
+def test_malformed_note_is_value_error(tmp_path, note, message):
+    (tmp_path / "research").mkdir()
+    (tmp_path / "research/bad-note.md").write_text(note, encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        knowledge(tmp_path)
