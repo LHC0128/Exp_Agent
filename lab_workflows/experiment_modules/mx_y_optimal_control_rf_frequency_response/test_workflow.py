@@ -11,6 +11,7 @@ import pytest
 import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
 from ...common import find_project_root, load_mapping, WorkflowCancelled
+from test_support import scaled_timeout
 from ...steps import routed_signal_generator
 from ..mx_z_field_calibration import preparation as connections
 from ..mx_y_rf_sensitivity import workflow as point_workflow, acquisition as r_acquisition, acquisition_steps as point_steps
@@ -377,7 +378,7 @@ if __name__ == "__main__":
         shutdown = preparation.safe_shutdown
         def gated(devices, channels, params, **kwargs):
             gate.with_suffix(".started").write_text("收尾开始", encoding="utf-8")
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + scaled_timeout(30)
             while not gate.exists():
                 if time.monotonic() > deadline:
                     raise TimeoutError("测试没有释放收尾")

@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
@@ -537,7 +538,7 @@ if __name__ == "__main__":
             shutdown = preparation.safe_shutdown
             def gated_shutdown(devices, channels, params, **kwargs):
                 gate.with_suffix(".started").write_text("收尾已开始", encoding="utf-8")
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + scaled_timeout(30)
                 while not gate.exists():
                     if time.monotonic() > deadline:
                         raise TimeoutError("测试未释放安全收尾")

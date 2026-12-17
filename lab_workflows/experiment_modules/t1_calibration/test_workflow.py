@@ -11,6 +11,8 @@ import sys
 import time
 import numpy as np
 import pytest
+
+from test_support import scaled_timeout
 from ...common import load_mapping, WorkflowCancelled
 from ...steps import routed_signal_generator
 from . import workflow, preparation, acquisition, stages, storage
@@ -394,7 +396,7 @@ def test_invalid_parameters_rejected_before_connection(tmp_path, monkeypatch, va
 def test_real_full_subprocess(tmp_path):
     copy_config(tmp_path)
     env = os.environ | {"T1_TEST_ROOT": str(tmp_path), "T1_TEST_FULL": "1", "PYTHONUTF8": "1", "MPLBACKEND": "Agg"}
-    result = subprocess.run([sys.executable, "-m", __name__], cwd=ROOT, env=env, text=True, encoding="utf-8", capture_output=True, timeout=60)
+    result = subprocess.run([sys.executable, "-m", __name__], cwd=ROOT, env=env, text=True, encoding="utf-8", capture_output=True, timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stdout+result.stderr
     runs = list((tmp_path/"data/T1_Calibration").iterdir())
     assert len(runs) == 1 and (runs[0]/"raw/point_p01.npz").is_file()

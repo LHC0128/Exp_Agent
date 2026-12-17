@@ -10,6 +10,8 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, workflow, run_format
 from .models import BellBloomZFieldCalibrationParams
 from .test_workflow import rig
@@ -329,7 +331,7 @@ def test_real_analysis_module_outside_repository_requires_explicit_directory(rig
         command = [sys.executable, "-X", "utf8", "-m", analysis.__name__]
         started = time.monotonic()
         result = subprocess.run(command, cwd=cwd, env=env, capture_output=True,
-            text=True, encoding="utf-8", timeout=120)
+            text=True, encoding="utf-8", timeout=scaled_timeout(120))
         print(json.dumps(dict(command=command, cwd=str(cwd), mode=mode,
             lab_environment={k: v for k, v in env.items() if k.startswith("LAB_")},
             elapsed_seconds=time.monotonic() - started, returncode=result.returncode), ensure_ascii=False))

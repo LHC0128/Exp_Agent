@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
+
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
@@ -259,7 +261,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
 
         def delayed_shutdown(*args, **kwargs):
             (root / "shutdown_started").touch()
-            deadline = time.monotonic() + 15
+            deadline = time.monotonic() + scaled_timeout(15)
             while not (root / "shutdown_release").exists():
                 if time.monotonic() > deadline:
                     raise TimeoutError("验收收尾屏障未释放")

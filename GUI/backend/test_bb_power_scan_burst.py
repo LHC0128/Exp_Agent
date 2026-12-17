@@ -5,6 +5,8 @@ import sys
 import time
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bb_power_scan_burst.definition import ADAPTER
@@ -19,7 +21,7 @@ ROOT=Path(__file__).resolve().parents[2]
 
 
 def wait(predicate):
-    deadline=time.monotonic()+90
+    deadline=time.monotonic()+scaled_timeout(90)
     while time.monotonic()<deadline:
         if predicate(): return
         time.sleep(.025)
@@ -127,14 +129,14 @@ def test_readonly_legacy_history_parameters_and_analysis_lock(client,monkeypatch
     execute,entered,release=ADAPTER._execute,Event(),Event()
     def blocked(module,**kwargs):
         if module==ADAPTER.analysis_module:
-            entered.set(); assert release.wait(30)
+            entered.set(); assert release.wait(scaled_timeout(30))
         return execute(module,**kwargs)
     monkeypatch.setattr(ADAPTER,"_execute",blocked)
     body=dict(revision=state["revision"],step_ids=["B01","B02","B03"],analysis_parameters={"POST_DARK_TIME_S":.018})
     try:
         response=client.post(f"{BASE}/runs/{run.name}/analysis",json=body)
         assert response.status_code==200,response.text
-        jid=response.json()["id"]; assert entered.wait(5)
+        jid=response.json()["id"]; assert entered.wait(scaled_timeout(5))
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json=body).status_code==409
     finally: release.set()
     wait(lambda:client.manager.get(jid).status in ("completed","failed"))
@@ -177,12 +179,12 @@ def test_main_registration_complete_auto_and_shared_analysis_lock(client,monkeyp
     before=frozen_inputs(run)
     execute,entered,release=ADAPTER._execute,Event(),Event()
     def blocked(module,**kwargs):
-        entered.set(); assert release.wait(30); return execute(module,**kwargs)
+        entered.set(); assert release.wait(scaled_timeout(30)); return execute(module,**kwargs)
     monkeypatch.setattr(ADAPTER,"_execute",blocked)
     try:
         response=http.post(f"/api/runs/{run.name}/analyze",json={"experiment_id":ID})
         assert response.status_code==200,response.text
-        jid=response.json()["id"]; assert entered.wait(5)
+        jid=response.json()["id"]; assert entered.wait(scaled_timeout(5))
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json={"revision":0,"step_ids":["B01"]}).status_code==409
     finally: release.set()
     wait(lambda:client.manager.get(jid).status in ("completed","failed"))

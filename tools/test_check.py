@@ -399,10 +399,12 @@ def test_cleanup_notes_reach_failure_report(sandbox, monkeypatch):
     assert "不能确认子孙进程已停止" in steps[0]["reason"]
 
 
-def test_timeout_reaps_real_parent_and_child_before_next_command(tmp_path):
+def test_timeout_reaps_real_parent_and_child_before_next_command(tmp_path, monkeypatch):
     """只启动本轮自有假进程；超时返回后，父子都不能继续响应下一轮文件门控。"""
+    from test_support import scaled_timeout
+
     helper = tmp_path / "owned_tree.py"
-    helper.write_text('''\
+    helper.write_text(f'''\
 import os
 from pathlib import Path
 import subprocess
@@ -411,26 +413,40 @@ import time
 
 role, directory = sys.argv[1:]
 root = Path(directory)
-deadline = time.monotonic() + 3.0
+deadline = time.monotonic() + {scaled_timeout(30)!r}
 if role == "parent":
-    subprocess.Popen([sys.executable, "-B", __file__, "child", directory])
-ready = root / f"{role}.ready"
+    subprocess.Popen([sys.executable, "-B", "-S", __file__, "child", directory])
+ready = root / f"{{role}}.ready"
 temporary = ready.with_suffix(".tmp")
 temporary.write_text(str(os.getpid()), encoding="utf-8")
 temporary.replace(ready)
 while time.monotonic() < deadline:
     if (root / "release").exists():
-        (root / f"{role}.survived").write_text("alive", encoding="utf-8")
+        (root / f"{{role}}.survived").write_text("alive", encoding="utf-8")
         break
     time.sleep(0.005)
 ''', encoding="utf-8")
-    command = [sys.executable, "-B", str(helper), "parent", str(tmp_path)]
+    command = [sys.executable, "-B", "-S", str(helper), "parent", str(tmp_path)]
     release = tmp_path / "release"
     survived = [tmp_path / f"{role}.survived" for role in ("parent", "child")]
+    real_popen = check.subprocess.Popen
+
+    def gated_popen(cmd, *args, **kwargs):
+        proc = real_popen(cmd, *args, **kwargs)
+        if cmd == command:
+            # 高负载下跳过 site 的冷启动仍可能慢于超时线，先等父子就绪再开始计时。
+            ready_deadline = time.monotonic() + scaled_timeout(20)
+            while time.monotonic() < ready_deadline and proc.poll() is None:
+                if all((tmp_path / f"{role}.ready").is_file() for role in ("parent", "child")):
+                    break
+                time.sleep(0.01)
+        return proc
+
+    monkeypatch.setattr(check.subprocess, "Popen", gated_popen)
     try:
         with pytest.raises(subprocess.TimeoutExpired) as caught:
-            check._run_command(command, cwd=tmp_path, timeout_s=1.0)
-        assert caught.value.cmd == command and caught.value.timeout == 1.0
+            check._run_command(command, cwd=tmp_path, timeout_s=0.3)
+        assert caught.value.cmd == command and caught.value.timeout == 0.3
         assert not getattr(caught.value, "__notes__", [])
         assert all((tmp_path / f"{role}.ready").is_file() for role in ("parent", "child")), (
             "真实父子尚未启动，不能将未启动误判为清理成功"
@@ -441,5 +457,5 @@ while time.monotonic() < deadline:
             time.sleep(0.005)
         assert not any(path.exists() for path in survived), "超时返回后本轮父子仍在执行"
     finally:
-        # 即使断言失败也释放本轮门控；所有假进程另有 3 秒自然退出上限。
+        # 即使断言失败也释放本轮门控；所有假进程另有缩放后的自然退出上限。
         release.touch()

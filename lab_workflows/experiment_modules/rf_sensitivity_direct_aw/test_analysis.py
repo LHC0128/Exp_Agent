@@ -16,6 +16,7 @@ from scipy.signal import welch
 
 from sensitivity_analysis.fitting import LARMOR_PER_NT
 
+from test_support import scaled_timeout
 from .analysis import analyze, dispersive, fit_response_curve
 from .definition import ADAPTER, DEFINITION
 from .models import RFSensitivityDirectAWParams
@@ -340,6 +341,15 @@ import experiments.RF_Field_Sensitivity_AW_plot
 '''
     environment = os.environ.copy()
     environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[3])
-    result = subprocess.run([sys.executable, "-B", "-c", code], cwd=tmp_path, env=environment, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=scaled_timeout(30),
+    )
     assert result.returncode == 0, result.stderr
     assert not list(tmp_path.iterdir())

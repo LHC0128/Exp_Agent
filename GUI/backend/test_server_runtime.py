@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, Mock, call, patch
 import uvicorn
 from uvicorn.server import HANDLED_SIGNALS
 
+from test_support import scaled_timeout
 from .server_runtime import Server
 
 
@@ -38,7 +39,7 @@ class FakeManager:
 
     def wait_for_shutdown(self) -> None:
         self.wait_entered.set()
-        if not self.release.wait(2):
+        if not self.release.wait(scaled_timeout(2)):
             raise AssertionError("测试没有释放假 worker 的收尾门闩")
         self.events.append("manager.finished")
         self.finished.set()

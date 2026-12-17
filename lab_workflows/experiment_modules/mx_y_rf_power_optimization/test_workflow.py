@@ -7,6 +7,8 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled
 from ..mx_y_rf_sensitivity.test_workflow import copy_config, install_rig, assert_safe
 from .models import MxYRFPowerOptimizationParams
@@ -308,7 +310,7 @@ if __name__ == "__main__":
             shutdown = preparation.shutdown
             def gated_shutdown(*args, **kwargs):
                 gate.with_suffix(".started").touch()
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + scaled_timeout(30)
                 while not gate.exists():
                     if time.monotonic() > deadline:
                         raise TimeoutError("测试未释放安全收尾")

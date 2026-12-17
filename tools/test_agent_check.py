@@ -453,7 +453,9 @@ def test_pytest_deselect_addopts_is_rejected_before_launch(tmp_path, monkeypatch
     assert "不能缩小固定测试集合" in report["reason"]
 
 
-def test_run_command_timeout_reaps_owned_tree(tmp_path):
+def test_run_command_timeout_reaps_owned_tree(tmp_path, monkeypatch):
+    from test_support import scaled_timeout
+
     helper = tmp_path / "owned_tree.py"
     helper.write_text(
         "import os\n"
@@ -464,10 +466,12 @@ def test_run_command_timeout_reaps_owned_tree(tmp_path):
         "role, directory = sys.argv[1:]\n"
         "root = Path(directory)\n"
         "if role == 'parent':\n"
-        "    subprocess.Popen([sys.executable, '-B', __file__, 'child', directory])\n"
+        "    subprocess.Popen([sys.executable, '-B', '-S', __file__, 'child', directory])\n"
         "ready = root / f'{role}.ready'\n"
-        "ready.write_text(str(os.getpid()), encoding='utf-8')\n"
-        "deadline = time.monotonic() + 3\n"
+        "temporary = ready.with_suffix('.tmp')\n"
+        "temporary.write_text(str(os.getpid()), encoding='utf-8')\n"
+        "temporary.replace(ready)\n"
+        f"deadline = time.monotonic() + {scaled_timeout(30)!r}\n"
         "while time.monotonic() < deadline:\n"
         "    if (root / 'release').exists():\n"
         "        (root / f'{role}.survived').write_text('alive', encoding='utf-8')\n"
@@ -475,12 +479,26 @@ def test_run_command_timeout_reaps_owned_tree(tmp_path):
         "    time.sleep(0.005)\n",
         encoding="utf-8",
     )
-    command = [sys.executable, "-B", str(helper), "parent", str(tmp_path)]
+    command = [sys.executable, "-B", "-S", str(helper), "parent", str(tmp_path)]
     release = tmp_path / "release"
     survived = [tmp_path / f"{role}.survived" for role in ("parent", "child")]
+    real_popen = agent_check.subprocess.Popen
+
+    def gated_popen(cmd, *args, **kwargs):
+        proc = real_popen(cmd, *args, **kwargs)
+        if cmd == command:
+            # 高负载下先等真实父子完成就绪标记，再让 _run_command 的 0.3 s 超时开始计时。
+            ready_deadline = time.monotonic() + scaled_timeout(20)
+            while time.monotonic() < ready_deadline and proc.poll() is None:
+                if all((tmp_path / f"{role}.ready").is_file() for role in ("parent", "child")):
+                    break
+                time.sleep(0.01)
+        return proc
+
+    monkeypatch.setattr(agent_check.subprocess, "Popen", gated_popen)
     try:
         with pytest.raises(subprocess.TimeoutExpired):
-            agent_check._run_command(command, cwd=tmp_path, timeout_s=1.0)
+            agent_check._run_command(command, cwd=tmp_path, timeout_s=0.3)
         assert all((tmp_path / f"{role}.ready").is_file() for role in ("parent", "child"))
         release.touch()
         deadline = time.monotonic() + 0.5
@@ -569,9 +587,11 @@ def test_referenced_node_with_null_dependencies_rebuilds(tmp_path):
 
 
 def test_git_scan_uses_blob_for_clean_and_sha_for_dirty(tmp_path):
+    from test_support import scaled_timeout
+
     def git(*arguments):
         return subprocess.run(
-            ["git", *arguments], cwd=tmp_path, capture_output=True, check=True
+            ["git", *arguments], cwd=tmp_path, capture_output=True, timeout=scaled_timeout(30), check=True
         ).stdout.decode("utf-8").strip()
 
     git("init")

@@ -14,6 +14,8 @@ from lab_workflows.experiment_modules.test_direct_aw_migration import copy_confi
 from lab_workflows.experiment_modules.test_direct_aw_migration_analysis import synthetic_run
 from .jobs import JobManager
 
+from test_support import scaled_timeout
+
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = (
     ("t2_calibration", "T2SessionService", "t2_sessions"),
@@ -23,7 +25,7 @@ SPECS = (
 
 
 def wait(predicate):
-    deadline=time.monotonic()+60
+    deadline=time.monotonic()+scaled_timeout(60)
     while time.monotonic()<deadline:
         if predicate(): return
         time.sleep(.025)
@@ -174,14 +176,14 @@ def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypat
     entered,release=Event(),Event()
     adapter=client.service.adapter;execute=adapter._execute
     def blocked(module,**kwargs):
-        entered.set();assert release.wait(30)
+        entered.set();assert release.wait(scaled_timeout(30))
         return execute(module,**kwargs)
     monkeypatch.setattr(adapter,"_execute",blocked)
     body=dict(revision=state["revision"],step_ids=["B01"],analysis_parameters={})
     try:
         response=client.post(base+"/runs/historical/analysis",json=body)
         assert response.status_code==200,response.text
-        jid=response.json()["id"];assert entered.wait(5)
+        jid=response.json()["id"];assert entered.wait(scaled_timeout(5))
         assert client.post(base+"/runs/historical/analysis",json=body).status_code==409
         assert not client.manager.hardware_lock.locked(),"离线分析不能占用硬件锁"
     finally: release.set()

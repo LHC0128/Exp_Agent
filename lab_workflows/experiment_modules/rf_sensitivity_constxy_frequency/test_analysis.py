@@ -9,6 +9,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps as steps, run_format, stages
 from .analysis_algorithms import extract_drive_response, extract_offline_lockin_response, compute_bandwidth, fit_doublelorentzian
 from .analysis_calculation import extract_responses
@@ -275,12 +277,13 @@ def test_analysis_cannot_start_while_acquisition_running(tmp_path):
     with pytest.raises(ValueError,match="写入"): analysis.AnalysisWorkflow(run)
 
 
+@pytest.mark.timeout(600)
 def test_real_thin_entry_requires_explicit_directory(tmp_path):
     entry=ROOT/"experiments/RF_Field_Sensitivity_ConstXY_FreqSweep_plot.py"
     run=synthetic_run(tmp_path/"run"); before=frozen_inputs(run)
-    result=subprocess.run([sys.executable,"-X","utf8",str(entry),str(run)],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",timeout=90)
+    result=subprocess.run([sys.executable,"-X","utf8",str(entry),str(run)],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",timeout=scaled_timeout(90))
     assert result.returncode == 0,result.stdout+result.stderr
     assert (run/"results/frequency_response_comparison.png").is_file()
     assert frozen_inputs(run) == before
-    result=subprocess.run([sys.executable,str(entry)],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",timeout=30)
+    result=subprocess.run([sys.executable,str(entry)],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",timeout=scaled_timeout(30))
     assert result.returncode != 0 and "run_dir" in result.stderr

@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from lab_workflows.common import ProgressEvent, WorkflowCancelled
 from lab_workflows.workflow_stages import Stage, bind_rules, initial_states, stages_definition
 
@@ -47,7 +48,7 @@ TERMINAL = ("completed", "failed", "cancelled")
 
 
 def wait_until(predicate, timeout=10.0):
-    deadline = monotonic() + timeout
+    deadline = monotonic() + scaled_timeout(timeout)
     while monotonic() < deadline:
         if predicate():
             return
@@ -126,7 +127,7 @@ class FakeAnalysisAdapter:
     def _execute(self, module, *, run_dir, parameters, progress, cancellation):
         self.calls += 1
         self.entered.set()
-        if not self.release.wait(15):
+        if not self.release.wait(scaled_timeout(15)):
             raise RuntimeError("分析执行等待超时")
         if cancellation.cancelled:
             raise WorkflowCancelled("已取消")
@@ -336,7 +337,7 @@ def test_tracked_job_writes_only_create_and_terminal_outside_hardware_lock(tmp_p
     def runner(job):
         assert manager.hardware_lock.locked()
         runner_entered.set()
-        assert release.wait(5)
+        assert release.wait(scaled_timeout(5))
         manager.event(job, ProgressEvent("running", "进行中", 50))
         return {"run_dir": "/tmp/run-order"}
 
@@ -348,7 +349,7 @@ def test_tracked_job_writes_only_create_and_terminal_outside_hardware_lock(tmp_p
         request_binding={"action": "analysis"},
         record=True,
     )
-    assert runner_entered.wait(5)
+    assert runner_entered.wait(scaled_timeout(5))
     assert manager.hardware_lock.locked()
     assert ledger.calls == [("insert", "queued", False)]
     release.set()
@@ -454,11 +455,11 @@ def test_idempotent_create_concurrent_conflicts_and_validation(tmp_path):
     def runner(job):
         with calls_lock:
             calls.append(job.id)
-        assert release.wait(10)
+        assert release.wait(scaled_timeout(10))
         return None
 
     def submit():
-        barrier.wait(5)
+        barrier.wait(scaled_timeout(5))
         return manager.create_tracked(
             "analysis:exp:run",
             runner,
@@ -469,7 +470,7 @@ def test_idempotent_create_concurrent_conflicts_and_validation(tmp_path):
         )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = [future.result(timeout=10) for future in [pool.submit(submit) for _ in range(2)]]
+        results = [future.result(timeout=scaled_timeout(10)) for future in [pool.submit(submit) for _ in range(2)]]
     ids = {job.id for job, _ in results}
     assert len(ids) == 1
     assert sorted(created for _, created in results) == [False, True]
@@ -643,7 +644,7 @@ def test_analysis_idempotency_active_replay_conflict_and_restart(analysis_harnes
     assert first.status_code == 200, first.text
     payload = first.json()
     job_id = payload["id"]
-    assert harness.adapter.entered.wait(5)
+    assert harness.adapter.entered.wait(scaled_timeout(5))
 
     record = harness.ledger.find_by_request_id("req-analysis-1")
     assert record["id"] == job_id
@@ -730,7 +731,7 @@ def test_analysis_tracked_without_request_id_preserves_old_behavior(analysis_har
     first = harness.client.post("/api/experiments/fake-analysis/runs/historical/analysis", json=body)
     assert first.status_code == 200, first.text
     job_id = first.json()["id"]
-    assert harness.adapter.entered.wait(5)
+    assert harness.adapter.entered.wait(scaled_timeout(5))
     assert harness.manager.get(job_id).status in ("queued", "running")
     assert harness.ledger.get(job_id)["status"] == "queued"
     assert harness.ledger.get(job_id)["request_id"] is None
@@ -758,11 +759,11 @@ def test_analysis_concurrent_same_request_id_creates_single_job(analysis_harness
     barrier = Barrier(4)
 
     def submit():
-        barrier.wait(5)
+        barrier.wait(scaled_timeout(5))
         return harness.service.analyze("historical", body)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = [future.result(timeout=15) for future in [pool.submit(submit) for _ in range(4)]]
+        results = [future.result(timeout=scaled_timeout(15)) for future in [pool.submit(submit) for _ in range(4)]]
     ids = {item["id"] for item in results}
     assert len(ids) == 1
     assert harness.adapter.calls == 1
@@ -801,7 +802,7 @@ def test_analysis_restart_recovery_blocks_rerun_and_returns_original_job(tmp_pat
     body_model = XYAnalysisBody(**body)
     original = service1.analyze("historical", body_model)
     original_id = original["id"]
-    assert adapter1.entered.wait(5)
+    assert adapter1.entered.wait(scaled_timeout(5))
 
     manager2 = JobManager(ledger=JobLedger(path), setup_resolver=lambda: "setup-a")
     manager2.recover_from_ledger()
@@ -992,7 +993,7 @@ def test_jobs_filters_compact_and_recovered_entries(tmp_path, monkeypatch):
     release = Event()
     third = manager1.create(
         "session:exp-one",
-        lambda job: release.wait(30),
+        lambda job: release.wait(scaled_timeout(30)),
         hardware_required=False,
         request_id="req-c",
         request_binding={},
@@ -1013,7 +1014,7 @@ def test_jobs_filters_compact_and_recovered_entries(tmp_path, monkeypatch):
     release_second = Event()
 
     def live_runner(job):
-        release_second.wait(30)
+        release_second.wait(scaled_timeout(30))
 
     live = manager2.create(
         "analysis:exp-one:run2",

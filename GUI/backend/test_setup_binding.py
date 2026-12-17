@@ -19,8 +19,10 @@ from . import jobs, main
 from .jobs import Job, JobManager
 from .workflow_sessions import WorkflowSessionService
 
+from test_support import scaled_timeout
 
-WAIT_S = 2
+
+WAIT_S = scaled_timeout(2)
 
 
 @pytest.fixture(autouse=True)

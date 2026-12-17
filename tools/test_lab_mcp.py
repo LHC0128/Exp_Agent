@@ -5,6 +5,7 @@
 .cache/mcp-env），缺少可用环境时失败而不是静默 skip。全部使用假客户端与临时目录，不连接 GUI、
 不启动真实服务、不连接仪器。
 """
+import functools
 import json
 import os
 import subprocess
@@ -1747,10 +1748,12 @@ def test_absolute_script_path_bootstrap_from_other_cwd_without_mcp(tmp_path):
         "assert callable(ns['create_server'])\n"
         "print('bootstrap_ok')\n"
     )
+    env = _child_env()
+    env.pop("PYTHONPATH", None)
     proc = subprocess.run(
         [sys.executable, "-B", "-c", probe],
         cwd=tmp_path,
-        env=_child_env(),
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -1764,17 +1767,34 @@ def test_absolute_script_path_bootstrap_from_other_cwd_without_mcp(tmp_path):
 # ---------------------------------------------------------------- 委托隔离环境的官方 SDK 协议/stdio 测试
 
 
-def _sdk_python() -> str:
+def _mcp_venv_candidates() -> list[str]:
     candidates = [sys.executable]
-    venv_python = (
-        ROOT
-        / ".cache"
-        / "mcp-env"
-        / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    )
-    if venv_python.is_file():
-        candidates.append(str(venv_python))
-    for candidate in candidates:
+    rel_python = Path(".cache") / "mcp-env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    roots = [ROOT]
+    git_entry = ROOT / ".git"
+    if git_entry.is_file():
+        for line in git_entry.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("gitdir:"):
+                gitdir = Path(line.split(":", 1)[1].strip())
+                if not gitdir.is_absolute():
+                    gitdir = (ROOT / gitdir).resolve()
+                if gitdir.parent.name == "worktrees":
+                    roots.append(gitdir.parent.parent.parent)
+                break
+    seen: set[str] = set()
+    for base in roots:
+        venv_python = base / rel_python
+        if venv_python.is_file():
+            resolved = str(venv_python)
+            if os.path.normcase(resolved) not in seen:
+                seen.add(os.path.normcase(resolved))
+                candidates.append(resolved)
+    return candidates
+
+
+@functools.lru_cache(maxsize=1)
+def _sdk_python() -> str:
+    for candidate in _mcp_venv_candidates():
         probe = subprocess.run(
             [candidate, "-B", "-c", "import mcp, httpx, tools.lab_client"],
             cwd=ROOT,

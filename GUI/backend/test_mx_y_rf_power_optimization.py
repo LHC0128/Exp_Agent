@@ -11,13 +11,14 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_y_rf_power_optimization.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_y_rf_power_optimization.test_workflow import copy_config, parameters
 from .jobs import JobManager
+from test_support import scaled_timeout
 from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-y-rf-power-optimization"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 90
+    deadline = time.monotonic() + scaled_timeout(90)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -100,7 +101,7 @@ def test_dependency_revision_global_lock_refresh_and_finish(client):
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     assert build_service("mx-y-rf-power-optimization", lambda: client.root, client.manager)[0].active() is None
     release, entered = Event(), Event()
-    probe = client.manager.create("hardware-probe", lambda job: (entered.set(), release.wait(20)))
+    probe = client.manager.create("hardware-probe", lambda job: (entered.set(), release.wait(scaled_timeout(20))))
     assert probe.status == "queued" and not entered.is_set()
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})
     assert response.status_code == 200
@@ -154,7 +155,7 @@ def test_real_history_analysis_read_only_options_and_mutual_exclusion(client, mo
     def block(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", block)
     body = {"revision": state["revision"], "step_ids": ["B01", "B02", "B03"], "analysis_parameters": {"LOW_FREQ_SKIP_HZ": 7}}
@@ -162,7 +163,7 @@ def test_real_history_analysis_read_only_options_and_mutual_exclusion(client, mo
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 200, response.text
         job_id = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked(), "独立分析不占用或释放采集会话的硬件锁"
         assert client.post(f"{BASE}/runs/{run_id}/analysis", json=body).status_code == 409
     finally:

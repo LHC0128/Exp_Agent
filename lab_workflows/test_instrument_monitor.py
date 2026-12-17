@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from test_support import scaled_timeout
 from hardware_gate import journal
 from hardware_gate.journal import journaled
 from lab_workflows import instrument_monitor
@@ -234,7 +235,7 @@ def test_subprocess_emits_protocol_lines_and_final_flush(tmp_path):
     """), encoding="utf-8")
     env = {**os.environ, MONITOR_ENV: "1", PROGRESS_PROTOCOL_ENV: "jsonl", "PYTHONIOENCODING": "utf-8"}
     out = subprocess.run([sys.executable, str(script)], cwd=ROOT, env=env, capture_output=True,
-                         text=True, encoding="utf-8", check=True).stdout.splitlines()
+                         text=True, encoding="utf-8", timeout=scaled_timeout(30), check=True).stdout.splitlines()
     events = [json.loads(line[len(PROGRESS_PREFIX):]) for line in out if line.startswith(PROGRESS_PREFIX)]
     assert "普通日志" in out
     assert all(event["stage"] == STAGE for event in events)

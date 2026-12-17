@@ -9,6 +9,7 @@ import numpy as np
 
 from lockin_amplifier import daq, DAQResult
 from ...common import find_project_root, load_mapping
+from test_support import scaled_timeout
 from ...steps import routed_signal_generator
 from ...steps.dispersion import acquire_dispersion_point
 from ...steps.test_dispersion import FakeHF2 as PointHF2
@@ -72,7 +73,7 @@ def fake_rig(root, params=None):
         try:
             if getattr(rig, "block_shutdown", False):
                 (rig.root / "shutdown_waiting").touch()
-                deadline = time.monotonic() + 15
+                deadline = time.monotonic() + scaled_timeout(15)
                 while not (rig.root / "release_shutdown").exists():
                     if time.monotonic() > deadline:
                         raise TimeoutError("假仪器安全收尾等待释放超时")

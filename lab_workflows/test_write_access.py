@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from test_support import scaled_timeout
 from . import write_access
 from .write_access import RunDirectoryNotWritable, require_writable_run_directory
 
@@ -92,7 +93,7 @@ def test_real_low_integrity_reproduces_original_denial_and_explains_fix(tmp_path
     environment = os.environ | {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     completed = subprocess.run(
         [sys.executable, "-c", _LOW_INTEGRITY_CHILD, str(run_dir)],
-        cwd=ROOT, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+        cwd=ROOT, env=environment, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(30),
     )
     assert completed.returncode == 0, completed.stderr
     report = json.loads(completed.stdout.strip().splitlines()[-1])

@@ -12,13 +12,14 @@ from lab_workflows.experiment_modules.mx_z_field_calibration.definition import A
 from lab_workflows.experiment_modules.mx_z_field_calibration.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.mx_z_field_calibration import stages
 from .jobs import JobManager
+from test_support import scaled_timeout
 from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-z-field-calibration"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -144,7 +145,7 @@ def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
         finally:
             (client.root / "release-shutdown").touch()
         if pending:
-            pending.result(timeout=40)
+            pending.result(timeout=scaled_timeout(40))
     wait(lambda: client.service.get(session_id)["status"] == "closed")
     wait(lambda: not client.manager.hardware_lock.locked())
     final = client.service.get(session_id)
@@ -180,7 +181,7 @@ def test_concurrent_api_commands_accept_only_one_revision(client):
     session_id = create(client)
     barrier = Barrier(2)
     def submit():
-        barrier.wait(timeout=5)
+        barrier.wait(timeout=scaled_timeout(5))
         return client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": 0, "step_ids": ["A01"]}).status_code
     with ThreadPoolExecutor(max_workers=2) as executor:
         responses = list(executor.map(lambda _: submit(), range(2)))
@@ -234,7 +235,7 @@ def test_legacy_reanalysis_and_stage_api_share_the_same_directory_lock(client, m
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            if not release.wait(timeout=30):
+            if not release.wait(timeout=scaled_timeout(30)):
                 raise TimeoutError("假分析等待释放超时")
         return original(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
@@ -242,7 +243,7 @@ def test_legacy_reanalysis_and_stage_api_share_the_same_directory_lock(client, m
     try:
         job = client.post(f"{BASE}/runs/{run_id}/analysis", json=staged)
         assert job.status_code == 200, job.text
-        assert entered.wait(timeout=5)
+        assert entered.wait(timeout=scaled_timeout(5))
         blocked_response = client.post(f"/api/runs/{run_id}/analyze", json={"experiment_id": ADAPTER.id})
         assert blocked_response.status_code == 409 and blocked_response.headers["X-Error-Code"] == "analysis_running"
     finally:
@@ -254,7 +255,7 @@ def test_legacy_reanalysis_and_stage_api_share_the_same_directory_lock(client, m
     try:
         job = client.post(f"/api/runs/{run_id}/analyze", json={"experiment_id": ADAPTER.id})
         assert job.status_code == 200, job.text
-        assert entered.wait(timeout=5)
+        assert entered.wait(timeout=scaled_timeout(5))
         staged["revision"] = client.get(f"{BASE}/runs/{run_id}/analysis").json()["revision"]
         blocked_response = client.post(f"{BASE}/runs/{run_id}/analysis", json=staged)
         assert blocked_response.status_code == 409 and blocked_response.headers["X-Error-Code"] == "analysis_running"

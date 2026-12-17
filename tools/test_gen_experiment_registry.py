@@ -17,6 +17,7 @@ import sys
 
 import pytest
 
+from test_support import scaled_timeout
 from tools import gen_experiment_registry as gen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,7 +74,7 @@ def run_cli(root: Path, *arguments: str) -> subprocess.CompletedProcess:
     environment.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run(
         [sys.executable, "-m", "tools.gen_experiment_registry", *arguments],
-        cwd=root, capture_output=True, env=environment, check=False,
+        cwd=root, capture_output=True, env=environment, timeout=scaled_timeout(60), check=False,
     )
 
 

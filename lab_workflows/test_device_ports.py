@@ -14,6 +14,7 @@ import yaml
 
 from pydantic import ValidationError
 
+from test_support import scaled_timeout
 from lab_workflows.device_ports import (
     DevicePortProfile, DevicePortsBody, DevicePortsResponse, DevicePortsStorageError, PhysicalPort,
     RevisionConflict, device_port_presets, effective_port_direction,
@@ -287,7 +288,7 @@ class DevicePortStorageTests(unittest.TestCase):
             def save_competing(name):
                 candidate = profile_data()
                 candidate["name"] = name
-                gate.wait(timeout=5)
+                gate.wait(timeout=scaled_timeout(5))
                 try:
                     return save_device_ports(root, DevicePortsBody(base_revision=saved.revision, devices=[candidate]))
                 except RevisionConflict as exc:

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root
 from . import analysis, analysis_steps as steps, run_format
 from .test_workflow import small_params
@@ -203,7 +204,11 @@ def test_format_and_analysis_block_reasons_split_running_status(tmp_path):
 def test_results_directory_junction_cannot_archive_raw(tmp_path):
     run = synthetic_run(tmp_path / "run")
     if os.name == "nt":
-        result = subprocess.run(["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")], capture_output=True)
+        result = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")],
+            capture_output=True,
+            timeout=scaled_timeout(15),
+        )
         assert result.returncode == 0, result.stderr
     else:
         (run / "results").symlink_to(run / "raw", target_is_directory=True)
@@ -276,5 +281,9 @@ def test_real_subprocess_outputs_and_explicit_thin_entry(tmp_path, monkeypatch):
     assert (run / "results/psd_matrix.npz").is_file()
     assert (run / "results/analysis.json").is_file()
     assert json.loads((run / "analysis_state.json").read_text(encoding="utf8"))["steps"]["B02"]["status"] in ("completed", "quality_failed")
-    result = subprocess.run([sys.executable, str(find_project_root() / "experiments/Mx_Main_Field_Scope_Noise_Spectrum_plot.py")], capture_output=True)
+    result = subprocess.run(
+        [sys.executable, str(find_project_root() / "experiments/Mx_Main_Field_Scope_Noise_Spectrum_plot.py")],
+        capture_output=True,
+        timeout=scaled_timeout(60),
+    )
     assert result.returncode == 2 and b"run_dir" in result.stderr

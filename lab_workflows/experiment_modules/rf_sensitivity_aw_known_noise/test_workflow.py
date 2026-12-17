@@ -15,6 +15,7 @@ from lab_workflows import control_sources
 from lab_workflows.common import WorkflowCancelled
 from ..rf_sensitivity_direct_aw.test_workflow import rig, control_source, assert_shutdown
 from ..rf_sensitivity_direct_aw import acquisition as rf_acquisition
+from test_support import scaled_timeout
 from . import workflow, excitation, acquisition, analysis_steps
 from .models import RFSensitivityKnownNoiseParams
 from .waveform import generate_noise, synthesize_z
@@ -428,7 +429,7 @@ print("SESSION_TEST_OK")
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-c", program, str(tmp_path)],
         input=json.dumps(command) + "\n", capture_output=True, text=True, encoding="utf-8",
-        cwd=Path(__file__).resolve().parents[3], env=env, timeout=120)
+        cwd=Path(__file__).resolve().parents[3], env=env, timeout=scaled_timeout(120))
     assert result.returncode == 0, result.stderr + result.stdout[-4000:]
     assert "SESSION_TEST_OK" in result.stdout
 

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 
 from test_support import scaled_timeout
@@ -52,7 +53,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def wait(self, predicate):
-        deadline = time.monotonic() + scaled_timeout(25)
+        deadline = time.monotonic() + scaled_timeout(30)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -63,7 +64,12 @@ class XYSessionAPITest(unittest.TestCase):
         response = self.client.post(f"{BASE}/sessions", json={"parameters": scan_params().to_external()})
         self.assertEqual(response.status_code, 200, response.text)
         value = response.json()
-        self.wait(lambda: self.service.get(value["session_id"])["status"] == "waiting")
+        self.wait(lambda: self.service.get(value["session_id"])["status"] in ("waiting", "closed"))
+        self.assertEqual(
+            self.service.get(value["session_id"])["status"],
+            "waiting",
+            self.manager.get(value["job_id"]).error,
+        )
         return value["session_id"]
 
     def test_workflow_exposes_display_bindings_and_parameter_impacts_without_jobs(self):
@@ -308,6 +314,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.assertFalse(self.manager.hardware_lock.locked())
         self.assertIsNone(self.service.active())
 
+    @pytest.mark.timeout(600)
     def test_communication_eof_and_cancel_finish_before_unlock(self):
         for cancel in (False, True):
             session_id = self.create()

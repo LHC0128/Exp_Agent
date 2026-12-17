@@ -12,13 +12,14 @@ from lab_workflows.experiment_modules.mx_y_rf_sensitivity.definition import ADAP
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.models import MxYRFParams
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.test_workflow import copy_config
 from .jobs import JobManager
+from test_support import scaled_timeout
 from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-y-rf-sensitivity"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -150,7 +151,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     def blocked_analysis(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30), "测试未释放真实分析子进程"
+            assert release.wait(scaled_timeout(30)), "测试未释放真实分析子进程"
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked_analysis)
     body = {"revision": revision, "step_ids": ["B01", "B02", "B03"], "analysis_parameters": {"LOW_FREQ_SKIP_HZ": 7}}
@@ -162,7 +163,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
         job = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert job.status_code == 200, job.text
         job_id = job.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked(), "独立分析可以在硬件会话等待时运行"
         duplicate = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert duplicate.status_code == 409 and duplicate.headers["X-Error-Code"] == "analysis_running"
@@ -180,7 +181,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     stale = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
     assert stale.status_code == 409 and stale.headers["X-Error-Code"] == "revision_conflict"
     comparison_release = Event()
-    comparison = client.manager.create("comparison:mx-y-rf-sensitivity", lambda job: comparison_release.wait(30), hardware_required=False)
+    comparison = client.manager.create("comparison:mx-y-rf-sensitivity", lambda job: comparison_release.wait(scaled_timeout(30)), hardware_required=False)
     try:
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 409 and response.headers["X-Error-Code"] == "comparison_running"

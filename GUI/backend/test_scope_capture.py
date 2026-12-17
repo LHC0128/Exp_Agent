@@ -19,6 +19,7 @@ from lab_workflows.experiment_modules.scope_capture.test_workflow import (
 )
 from .conftest import service as build_service
 from .jobs import JobManager
+from test_support import scaled_timeout
 
 BASE = "/api/experiments/scope-capture"
 FAKE_MODULE = "lab_workflows.experiment_modules.scope_capture.test_workflow"
@@ -48,7 +49,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.addCleanup(self.stop_sessions)
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + scaled_timeout(60)
         while time.monotonic() < deadline:
             if predicate():
                 return

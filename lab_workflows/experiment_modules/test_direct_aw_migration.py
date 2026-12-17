@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout, terminate_process_tree
 from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled
 from .test_mapping_fixtures import ensure_lockin_demod1, set_existing_lockin_demod_device_id
@@ -324,7 +325,7 @@ def test_real_session_cancel_eof_and_finish(tmp_path, module, action):
     Thread(target=read, daemon=True).start()
     transcript=[]
     def until(predicate):
-        deadline=time.monotonic()+45
+        deadline=time.monotonic()+scaled_timeout(45)
         while time.monotonic()<deadline:
             try: line=lines.get(timeout=.1)
             except Empty:
@@ -346,14 +347,23 @@ def test_real_session_cancel_eof_and_finish(tmp_path, module, action):
             process.stdin.flush()
         elif action=="cancel": (tmp_path/"cancel.flag").touch()
         else: process.stdin.close()
-        process.wait(timeout=45)
+        process.wait(timeout=scaled_timeout(45))
         saved=json.loads((tmp_path/"data/.gui_jobs/fake_session/session.json").read_text(encoding="utf-8"))
         assert saved["status"] == "closed" and saved["safety_shutdown"]["completed"]
         assert saved["outputs"]["温控"] == "5 V DC + ON"
     finally:
         if process.poll() is None:
-            process.stdin.close(); process.wait(timeout=45)
-        process.stdout.close()
+            if process.stdin is not None:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+            try:
+                process.wait(timeout=scaled_timeout(15))
+            except subprocess.TimeoutExpired:
+                terminate_process_tree(process)
+        if process.stdout is not None:
+            process.stdout.close()
 
 
 if __name__ == "__main__":

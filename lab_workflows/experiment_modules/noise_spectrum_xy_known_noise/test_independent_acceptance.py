@@ -13,6 +13,7 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from ...plotting import new_figure, save_figure
 from .analysis import AnalysisWorkflow
 from .stages import EXPERIMENT_ID
@@ -203,7 +204,7 @@ def test_legacy_and_stepwise_analysis_share_directory_lock(tmp_path, first):
 
     def execute(*args, **kwargs):
         entered.set()
-        assert release.wait(15), "分析屏障未释放"
+        assert release.wait(scaled_timeout(15)), "分析屏障未释放"
 
     base = f"/api/experiments/{EXPERIMENT_ID}"
     with TestClient(app) as specific, TestClient(main.app) as legacy, \
@@ -217,13 +218,13 @@ def test_legacy_and_stepwise_analysis_share_directory_lock(tmp_path, first):
         assert response.status_code == 200, response.text
         job = manager.get(response.json()["id"])
         try:
-            assert entered.wait(10)
+            assert entered.wait(scaled_timeout(10))
             assert other().status_code == 409
             assert len(manager.jobs) == 1
             assert not manager.hardware_lock.locked()
         finally:
             release.set()
-            deadline = monotonic() + 10
+            deadline = monotonic() + scaled_timeout(10)
             while job.status in ("queued", "running") and monotonic() < deadline:
                 sleep(.01)
         assert job.status == "completed", job.error

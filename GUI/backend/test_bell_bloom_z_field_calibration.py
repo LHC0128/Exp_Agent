@@ -7,6 +7,8 @@ from fastapi import FastAPI
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.definition import ADAPTER
+
+from test_support import scaled_timeout
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.preparation import preflight
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.test_workflow import (
     copy_config, small_params, use_dg4000_pump)
@@ -17,7 +19,7 @@ BASE = "/api/experiments/bell-bloom-z-field-calibration"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -273,7 +275,7 @@ def test_real_child_keeps_hardware_lock_until_safety_shutdown_returns(client, mo
     finally:
         (client.root / "shutdown_release").touch()
         if thread:
-            thread.join(timeout=20)
+            thread.join(timeout=scaled_timeout(20))
             assert not thread.is_alive()
     wait(lambda: client.service.get(session_id)["status"] == "closed")
     wait(lambda: not client.manager.hardware_lock.locked())

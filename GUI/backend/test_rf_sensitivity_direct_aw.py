@@ -348,7 +348,7 @@ def workflow_client(rig, monkeypatch):
     from .jobs import JobManager
     from .conftest import service as build_service
     manager = JobManager()
-    service, router = build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)
+    service, router = build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)
     app = FastAPI()
     app.include_router(router)
     original = ADAPTER._execute
@@ -367,7 +367,7 @@ def workflow_client(rig, monkeypatch):
 
 def wait_for(predicate):
     import time
-    deadline = time.monotonic() + scaled_timeout(20)
+    deadline = time.monotonic() + scaled_timeout(30)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -438,12 +438,14 @@ def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(w
     wait_for(lambda: service.get(session_id)["status"] == "closed" and probe.status == "completed")
     assert service.active() is None
     from .conftest import service as build_service
-    assert build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)[0].active() is None
+    assert build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)[0].active() is None
 
 
+@pytest.mark.timeout(600)
 def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):
     client, service, manager = workflow_client
     session_id = create_session(client, service, rig)
+    first_job_id = service.get(session_id)["job_id"]
     client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": 0, "step_ids": [f"A{i:02d}" for i in range(1, 11)]})
     wait_for(lambda: service.get(session_id)["steps"]["A10"]["status"] == "completed" or service.get(session_id)["status"] == "closed")
     assert service.get(session_id)["status"] == "waiting"
@@ -453,7 +455,7 @@ def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):
     assert client.get(f"{BASE}/runs/{run_id}/analysis").status_code == 409
     assert client.get(f"{BASE}/runs/{run_id}/files/..%5Coutside").status_code == 404
     service.close_communication()
-    wait_for(lambda: service.get(session_id)["status"] == "closed")
+    wait_for(lambda: service.get(session_id)["status"] == "closed" and manager.get(first_job_id).status not in ("queued", "running"))
     assert service.get(session_id)["safety_shutdown"]["completed"] is True
     second = create_session(client, service, rig)
     manager.get(service.get(second)["job_id"]).cancellation.cancel()

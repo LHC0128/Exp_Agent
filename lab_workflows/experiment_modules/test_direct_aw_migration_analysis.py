@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from .test_direct_aw_migration import MODULES
 
 REGRESSION_CASES = {
@@ -128,7 +129,7 @@ def test_explicit_native_cli_and_identity(tmp_path, module):
     env=os.environ | {"LAB_RUN_DIR":str(directory),"MPLBACKEND":"Agg"}
     env.pop("LAB_CANCEL_FILE",None);env.pop("LAB_TYPED_PARAMETERS",None)
     command=[sys.executable,"-X","utf8","-m",f"lab_workflows.experiment_modules.{module}.analysis"]
-    completed=subprocess.run(command,cwd=outside,env=env,capture_output=True,text=True,encoding="utf-8",timeout=90)
+    completed=subprocess.run(command,cwd=outside,env=env,capture_output=True,text=True,encoding="utf-8",timeout=scaled_timeout(90))
     assert completed.returncode==0,completed.stdout+completed.stderr
     assert (directory/"results/analysis.yaml").is_file() and frozen(directory)==before
     ctx=api.AnalysisWorkflow(directory)

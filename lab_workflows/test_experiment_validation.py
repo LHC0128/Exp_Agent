@@ -14,6 +14,7 @@ from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
+from test_support import scaled_timeout
 from .experiment_validation import (
     COMMON_SCENARIOS, EXPCODEGEN_RESOURCES, affected_experiments, canonical_test_targets, changed_files,
     deduplicate_test_targets, discover_acquisition_cases, discover_test_cases, missing_scenarios,
@@ -580,7 +581,7 @@ class ScienceTest:
 
     def test_git_changes_include_staged_unstaged_and_untracked(self):
         def git(*arguments):
-            subprocess.run(["git", *arguments], cwd=self.root, check=True, capture_output=True)
+            subprocess.run(["git", *arguments], cwd=self.root, check=True, capture_output=True, timeout=scaled_timeout(30))
         git("init", "-q")
         for name in ("staged.py", "unstaged.py"):
             self.write(name, "pass\n")

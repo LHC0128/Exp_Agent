@@ -17,6 +17,7 @@ from lab_workflows.experiment_modules.detection_chain_frequency_response.test_wo
     copy_config, scan_params,
 )
 from .jobs import JobManager
+from test_support import scaled_timeout
 from .conftest import service as build_service
 
 BASE = "/api/experiments/detection-chain-frequency-response"
@@ -53,7 +54,7 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + scaled_timeout(60)
         while time.monotonic() < deadline:
             if predicate():
                 return
