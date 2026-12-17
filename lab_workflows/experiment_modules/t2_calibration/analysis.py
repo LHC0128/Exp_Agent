@@ -1,5 +1,6 @@
 """完整/分步共用离线分析；显式目录、内容指纹、重算归档和独立诊断状态。"""
-from ...analysis.two_stage_analysis import TwoStageAnalysis
+from ...experiments.analysis_steps_helpers import RunFormatAnalysisMixin, RunFormatSteps
+from ...staged_workflow import StagedAnalysis
 from . import run_format, analysis_steps
 from .stages import ANALYSIS
 from .analysis_steps import T2FitDiagnostics, damped_oscillation, fit_t2, fit_t2_diagnostics
@@ -11,10 +12,11 @@ def _evaluate(run_dir):
     return analysis_steps._analyze_power_scan(raw, results) if (raw / "power_scan_waveforms.npz").is_file() else analysis_steps._analyze_single(raw, results)
 
 
-class AnalysisWorkflow(TwoStageAnalysis):
+class AnalysisWorkflow(RunFormatAnalysisMixin, StagedAnalysis):
     stages = ANALYSIS
-    run_format = run_format
-    analysis_steps = analysis_steps
+    steps = RunFormatSteps(run_format)
+    final_id = "B02"
+    label = "分析阶段"
 
     def evaluate(self, run_dir):
         return _evaluate(run_dir)

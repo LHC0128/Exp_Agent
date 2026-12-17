@@ -677,7 +677,6 @@ LEGACY_ANALYSIS_SKELETONS = {
     "ContainedAnalysisWorkflow": {
         "mx_main_field_scope_noise_spectrum", "mx_y_rf_probe_detuning_optimization", "projection_noise",
     },
-    "TwoStageAnalysis": {"t2_calibration"},
 }
 
 
