@@ -8,6 +8,7 @@ from types import ModuleType
 from typing import Any, Callable, Literal
 
 from ..common import CancellationToken, ProgressCallback
+from ..hardware_availability import hardware_availability
 from .requirements import (
     ARCHIVED_MAPPING_REQUIREMENTS,
     ARBITRARY_MAPPING_KEYS,
@@ -262,6 +263,7 @@ class ExperimentDefinition:
             "supports_cancel": self.supports_cancel,
             "auto_analyze": self.auto_analyze and self.analysis_runner is not None,
             "can_analyze": self.analysis_runner is not None,
+            "hardware_availability": hardware_availability(self.id),
         }
 
     def schema(self) -> dict[str, Any]:

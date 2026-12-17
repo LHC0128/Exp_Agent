@@ -23,6 +23,7 @@
 
 - `run` 阻塞到终态（默认 `--timeout 3600`、`--cleanup-timeout 600`）；`submit` 与 `analyze` 立即返回 `job_id`，用 `wait` 跟踪，后台提交不自动分析。`--dry-run` 只预检不启动；`script-run PATH --allow-script PATH -- <参数>` 经 GUI 代跑脚本。
 - 任务查询成功（退出码 0）不代表实验成功：读 `status`、`error`、`completion_status`、`analysis_status`、`criteria_pass`；`completed` 不代表科学验收通过，`criteria_pass=null` 不等于通过。其他只读命令 `status`、`job`、`jobs`、`compare`、`compose`、`device-read` 及字段细节见 [agent_lab.md](agent_lab.md)。
+- 实验列表每条的 `hw` 是当前设备映射与已保存默认参数的离线硬件预检短字段：`ok` 可运行，`blocked: 原因` 当前硬件不能运行（如缺锁相选件），`unknown: 原因` 表示预检异常，`n/a` 表示归档/legacy 未评估；完整结果见实验详情的 `hardware_availability`（`available` 与 `reasons`），无需等到 `run` 预检才发现。
 
 ## 退出码
 

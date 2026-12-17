@@ -714,6 +714,10 @@ def project_show(
             "fields": fields,
         }
     )
+    if "hardware_availability" in experiment:
+        result["hardware_availability"] = validate_hardware_availability(
+            experiment["hardware_availability"]
+        )
     if flow:
         acquisition = flow.get("acquisition") or []
         if not isinstance(acquisition, list):
@@ -785,6 +789,8 @@ def validate_show_projection(
             not isinstance(item, Mapping) for item in payload["metrics"]
         ):
             raise ValueError("metrics 必须是对象数组")
+    if "hardware_availability" in payload:
+        validate_hardware_availability(payload["hardware_availability"])
     return deepcopy(dict(payload))
 
 
@@ -805,6 +811,42 @@ def validate_agent_health(payload: Any) -> None:
             f"{OLD_GUI_MESSAGE}：/api/health 需要 agent_api_version>={AGENT_API_VERSION} "
             f"且 agent_capabilities 含 {', '.join(AGENT_CAPABILITIES)}"
         )
+
+
+# ---------------------------------------------------------------- 权限与投影校验
+
+HW_REASON_LIMIT = 40
+
+
+def validate_hardware_availability(value: Any) -> dict[str, Any] | None:
+    """校验硬件可用性结构（null 或 {available, reasons}）并返回干净副本。"""
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise ValueError("hardware_availability 必须是对象或 null")
+    available = value.get("available")
+    if available is not None and type(available) is not bool:
+        raise ValueError("hardware_availability.available 必须是布尔值或 null")
+    reasons = value.get("reasons")
+    if not isinstance(reasons, list) or any(not isinstance(item, str) for item in reasons):
+        raise ValueError("hardware_availability.reasons 必须是字符串数组")
+    return {"available": available, "reasons": list(reasons)}
+
+
+def short_hardware_availability(value: Any) -> str:
+    """compact 列表短字段 hw：ok / blocked: 原因 / unknown: 原因 / n/a。"""
+    checked = validate_hardware_availability(value)
+    if checked is None:
+        return "n/a"
+    if checked["available"] is True:
+        return "ok"
+    prefix = "blocked" if checked["available"] is False else "unknown"
+    if not checked["reasons"]:
+        return prefix
+    reason = " ".join(checked["reasons"][0].split())
+    if len(reason) > HW_REASON_LIMIT:
+        reason = reason[: HW_REASON_LIMIT - 1].rstrip() + "…"
+    return f"{prefix}: {reason}"
 
 
 def project_experiment_catalog(
@@ -840,17 +882,22 @@ def project_experiment_catalog(
             needle in value.casefold() for value in (item["id"], item["title"], description)
         ):
             continue
-        experiments.append(
-            {
-                "id": item["id"],
-                "title": item["title"],
-                "category": item["category"],
-                "category_label": item["category_label"],
-                "data_type": item["data_type"],
-                "archived": item["archived"],
-                "can_analyze": item["can_analyze"],
-            }
-        )
+        projected = {
+            "id": item["id"],
+            "title": item["title"],
+            "category": item["category"],
+            "category_label": item["category_label"],
+            "data_type": item["data_type"],
+            "archived": item["archived"],
+            "can_analyze": item["can_analyze"],
+        }
+        if "hw" in item:
+            if not isinstance(item["hw"], str) or not item["hw"]:
+                raise ValueError(f"第 {index} 项 hw 必须是非空字符串")
+            projected["hw"] = item["hw"]
+        elif "hardware_availability" in item:
+            projected["hw"] = short_hardware_availability(item["hardware_availability"])
+        experiments.append(projected)
     return experiments
 
 
