@@ -24,3 +24,13 @@ def ensure_lockin_demod1(config: dict[str, Any]) -> None:
             label="模拟解调器 1",
             description="双解调迁移测试",
         )
+
+
+def declare_lockin(
+    devices: dict[str, Any], device_id: str, model: str, options: list[str],
+) -> None:
+    """显式声明测试用锁相设备型号与选件，不依赖真实设备库能力配置。"""
+    device = devices["devices"][device_id]
+    capabilities = dict(device.get("capabilities") or {})
+    capabilities["options"] = list(options)
+    device.update(model=model, capabilities=capabilities)

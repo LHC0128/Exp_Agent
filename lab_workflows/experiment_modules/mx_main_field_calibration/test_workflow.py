@@ -11,7 +11,7 @@ from lockin_amplifier import HF2Instrument, DAQResult, lockin_capabilities
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
-from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
+from ..test_mapping_fixtures import declare_lockin, set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, acquisition, _helpers
 from .models import MxMainFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
@@ -43,6 +43,12 @@ def copy_config(root, *, lockin="HF2"):
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     if lockin == "HF2":
         set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    if lockin == "MFLI":
+        set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+        devices_path = root / "params/devices.yaml"
+        devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
+        declare_lockin(devices, "mfli_dev30661", "MFLI", ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"])
+        devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True), encoding="utf-8")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
