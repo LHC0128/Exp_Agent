@@ -6,6 +6,13 @@ from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from typing import Any
 
+if __package__:
+    from . import lab_metrics as _lab_metrics
+else:
+    import lab_metrics as _lab_metrics
+
+_agent_views = _lab_metrics._agent_views
+
 __all__ = ["parse_mapping_items", "validate_mapping_inputs", "build_plan", "validate_candidates", "scalar_equal"]
 
 _TYPE_ALIASES = {
@@ -23,39 +30,6 @@ _TYPE_ALIASES = {
     "object": "object",
     "dict": "object",
 }
-
-_EXPLICIT_FAILURE_STATUSES = frozenset(
-    {
-        "failed",
-        "error",
-        "quality_failed",
-        "cancelled",
-        "canceled",
-        "stale",
-        "partial",
-        "blocked",
-        "invalid",
-        "unavailable",
-        "aborted",
-        "timeout",
-        "incomplete",
-    }
-)
-_FAILURE_NATIVE_QUALITY = frozenset(
-    {
-        "failed",
-        "fail",
-        "failure",
-        "quality_failed",
-        "rejected",
-        "invalid",
-        "bad",
-        "false",
-        "error",
-        "unusable",
-    }
-)
-
 
 def parse_mapping_items(items: Sequence[str] | None, option: str) -> dict[str, str] | None:
     """解析可重复的 --metric/--parameter TARGET=SOURCE；未给出返回 None，重复目标拒绝。"""
@@ -282,52 +256,25 @@ def _source_items(summary, field, key, label):
 def _build_quality(
     source_summary: Mapping[str, Any], *, metrics_requested: bool
 ) -> dict[str, Any]:
+    verdict = _agent_views.evaluate_run_quality(
+        source_summary,
+        require_analysis_completed=False,
+        require_metrics=metrics_requested,
+        check_criteria=True,
+        check_native_quality=True,
+        native_counts_as_positive=False,
+        unknown_policy="allow",
+    )
+    if verdict["status"] == "failed":
+        raise ValueError("；".join(verdict["reasons"]))
     completion_status = source_summary.get("completion_status")
-    if not isinstance(completion_status, str) or completion_status.strip().lower() != "completed":
-        raise ValueError(
-            f"拒绝不完整或未成功的源运行采集：completion_status={completion_status!r}"
-        )
-    if metrics_requested and source_summary.get("metrics_status") != "ok":
-        reason = source_summary.get("metrics_reason")
-        suffix = f"：{reason}" if reason else ""
-        raise ValueError(
-            "指标不可用（metrics_status="
-            f"{source_summary.get('metrics_status')!r}{suffix}）；拒绝生成计划"
-        )
     analysis_status = source_summary.get("analysis_status")
     if analysis_status is None:
         analysis_status = "unknown"
-    elif not isinstance(analysis_status, str):
-        raise ValueError("源运行结果 analysis_status 必须为字符串")
     criteria_pass = source_summary.get("criteria_pass")
-    if criteria_pass is not None and not isinstance(criteria_pass, bool):
-        raise ValueError("源运行结果 criteria_pass 必须为布尔值或 null")
     native_quality = source_summary.get("native_quality")
-    if native_quality is not None and not isinstance(native_quality, Mapping):
-        raise ValueError("源运行结果 native_quality 必须为对象")
-    if criteria_pass is False:
-        raise ValueError("源运行质量明确失败：criteria_pass=false")
-    if analysis_status.strip().lower() in _EXPLICIT_FAILURE_STATUSES:
-        raise ValueError(f"源运行质量明确失败：analysis_status={analysis_status!r}")
-    if native_quality:
-        for key, value in native_quality.items():
-            if value is False:
-                raise ValueError(f"源运行质量明确失败：native_quality.{key}=false")
-            if (
-                key == "phase_referral.quality"
-                and isinstance(value, str)
-                and value.strip().lower() in _FAILURE_NATIVE_QUALITY
-            ):
-                raise ValueError(
-                    f"源运行质量明确失败：native_quality.{key}={value!r}"
-                )
     quality: dict[str, Any] = {
-        "status": (
-            "passed"
-            if criteria_pass is True
-            and analysis_status.strip().lower() == "completed"
-            else "unknown"
-        ),
+        "status": "passed" if verdict["status"] == "ok" else "unknown",
         "completion_status": completion_status,
         "analysis_status": analysis_status,
         "criteria_pass": criteria_pass,

@@ -37,32 +37,7 @@ else:
 __all__ = ["suggest"]
 
 _CLIENT_ERRORS = (LabClientError, CleanupUnconfirmed, OSError, httpx.TransportError, WaitTimeout)
-_NEGATIVE_QUALITY = frozenset(
-    {
-        "failed",
-        "fail",
-        "failure",
-        "quality_failed",
-        "rejected",
-        "invalid",
-        "bad",
-        "false",
-        "error",
-        "unusable",
-        "stale",
-        "cancelled",
-        "canceled",
-        "timeout",
-        "incomplete",
-        "partial",
-        "blocked",
-        "unavailable",
-        "unknown",
-        "not_available",
-        "n/a",
-        "no",
-    }
-)
+_agent_views = lab_metrics._agent_views
 
 
 def _finite(value: Any, label: str) -> int | float:
@@ -147,75 +122,18 @@ def _raise_with_context(exc: BaseException, context: str) -> NoReturn:
     raise LabClientError(f"迭代异常（{exc}）；{context}") from exc
 
 
-def _quality_stop(summary: Mapping[str, Any]) -> str | None:
-    criteria = summary.get("criteria_pass")
-    if criteria is False:
-        return "质量显式失败：criteria_pass=False"
-    if criteria is not None and not isinstance(criteria, bool):
-        if isinstance(criteria, str) and criteria.strip().lower() in _NEGATIVE_QUALITY:
-            return f"质量显式失败：criteria_pass={criteria!r}"
-        return f"质量标志未知/无效：criteria_pass={criteria!r}"
-    native = summary.get("native_quality")
-    if native is None:
-        native = {}
-    if not isinstance(native, Mapping):
-        return f"质量标志无效：native_quality={native!r}"
-    positive = criteria is True
-    negative: list[str] = []
-    for key in ("success", "quality_passed"):
-        if key not in native:
-            continue
-        value = native.get(key)
-        if value is True:
-            positive = True
-        elif value is False:
-            negative.append(f"{key}=False")
-        elif value is not None:
-            if isinstance(value, str) and value.strip().lower() in _NEGATIVE_QUALITY:
-                negative.append(f"{key}={value!r}")
-            else:
-                return f"质量标志无效：{key}={value!r}"
-    phase = native.get("phase_referral.quality")
-    if phase is not None:
-        if not isinstance(phase, str):
-            return f"质量标志无效：phase_referral.quality={phase!r}"
-        if phase.strip().lower() != "ok":
-            negative.append(f"phase_referral.quality={phase!r}")
-    if negative:
-        return "质量存在显式负面：" + "、".join(negative)
-    if not positive:
-        return "质量未知：criteria_pass 非 True 且 native_quality.success/quality_passed 非 True"
-    return None
-
-
 def _evaluate_results(
     summary: Any, *, metric: str, unit: str
 ) -> tuple[int | float | None, str | None]:
-    if not isinstance(summary, Mapping):
-        return None, "结果响应不是对象"
-    if summary.get("stale") is True:
-        return None, "结果已过期/stale"
-    for key in ("error", "analysis_error"):
-        value = summary.get(key)
-        if isinstance(value, str) and value.strip():
-            return None, f"结果存在显式错误（{key}={value!r}）"
-    if summary.get("failed") is True:
-        return None, "结果显式标记失败"
-    for key, label in (
-        ("completion_status", "采集"),
-        ("analysis_status", "分析"),
-    ):
-        value = summary.get(key)
-        if not isinstance(value, str) or value.strip().lower() != "completed":
-            return None, f"{label}状态未完成或已过期/stale：{key}={value!r}"
-    if summary.get("metrics_status") != "ok":
-        return None, (
-            f"指标不可用或已过期/stale（metrics_status={summary.get('metrics_status')!r}）："
-            f"{summary.get('metrics_reason')}"
-        )
-    reason = summary.get("metrics_reason")
-    if isinstance(reason, str) and reason.strip():
-        return None, f"指标不可用或已过期：{reason}"
+    verdict = _agent_views.evaluate_run_quality(
+        summary,
+        require_metrics=True,
+        check_markers=True,
+        check_criteria=False,
+        check_native_quality=False,
+    )
+    if verdict["status"] != "ok":
+        return None, "；".join(verdict["reasons"])
     items = summary.get("metrics")
     if not isinstance(items, list):
         return None, "结果缺少 metrics 数组"
@@ -245,9 +163,16 @@ def _evaluate_results(
         finite = False
     if not finite:
         return None, f"指标值非有限：{value!r}"
-    quality = _quality_stop(summary)
-    if quality is not None:
-        return value, quality
+    quality = _agent_views.evaluate_run_quality(
+        summary,
+        require_metrics=True,
+        check_criteria=True,
+        check_native_quality=True,
+        native_counts_as_positive=True,
+        unknown_policy="reject",
+    )
+    if quality["status"] != "ok":
+        return value, "；".join(quality["reasons"])
     return value, None
 
 

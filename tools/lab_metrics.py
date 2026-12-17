@@ -10,12 +10,34 @@
 """
 from __future__ import annotations
 
+import importlib.util
 import math
 import re
+import sys
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+
+def _load_agent_views():
+    """按文件路径加载共享纯函数，避免触发 lab_workflows 包的硬件依赖导入。"""
+    name = "_exp_agent_agent_views"
+    module = sys.modules.get(name)
+    if module is not None:
+        return module
+    path = Path(__file__).resolve().parents[1] / "lab_workflows" / "agent_views.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"无法加载共享视图模块：{path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+_agent_views = _load_agent_views()
 
 __all__ = [
     "MetricSpec",
@@ -450,73 +472,6 @@ def project_parameters(
     return items
 
 
-def _is_completed(value: Any) -> bool:
-    return isinstance(value, str) and value.lower() == "completed"
-
-
-def _metrics_block_reason(
-    compact_summary: Mapping[str, Any],
-    analysis: Mapping[str, Any] | None,
-    analysis_error: Mapping[str, Any] | None,
-    raw_summary: Mapping[str, Any],
-) -> str | None:
-    reasons: list[str] = []
-    completion_status = compact_summary.get("completion_status")
-    if not _is_completed(completion_status):
-        reasons.append(f"采集未完成或未成功：completion_status={completion_status!r}")
-    summary_analysis_status = compact_summary.get("analysis_status")
-    if not _is_completed(summary_analysis_status):
-        reasons.append(
-            f"摘要分析状态未完成或已过期：analysis_status={summary_analysis_status!r}"
-        )
-    else:
-        # 旧摘要可同时保留多个状态来源，优先级较低的过期标记同样有效。
-        for key in ("analysis_status", "analysis_quality.status", "analysis.status"):
-            status = _lookup(raw_summary, key)
-            if isinstance(status, str) and status.strip() and not _is_completed(status.strip()):
-                reasons.append(f"历史摘要分析状态冲突：{key}={status!r}")
-    summary_error = raw_summary.get("analysis_error")
-    if isinstance(summary_error, str) and summary_error.strip():
-        reasons.append(f"摘要含分析错误：analysis_error={summary_error!r}")
-    if analysis_error is not None:
-        status = analysis_error.get("status")
-        detail = analysis_error.get("detail")
-        suffix = f"：{detail}" if detail else ""
-        reasons.append(f"当前分析状态不可用：HTTP {status}{suffix}")
-        return "；".join(reasons)
-    if not isinstance(analysis, Mapping):
-        reasons.append("当前分析状态不可用")
-        return "；".join(reasons)
-    state = analysis.get("state")
-    if not isinstance(state, Mapping):
-        reasons.append("当前分析状态不可用")
-        return "；".join(reasons)
-    if state.get("error"):
-        reasons.append(f"当前分析含错误：{state['error']}")
-    current_status = state.get("status")
-    if not _is_completed(current_status):
-        reasons.append(f"当前分析状态未完成或已过期：status={current_status!r}")
-    if (
-        isinstance(summary_analysis_status, str)
-        and isinstance(current_status, str)
-        and summary_analysis_status.lower() != current_status.lower()
-    ):
-        reasons.append(
-            f"摘要分析状态 analysis_status={summary_analysis_status!r} 与当前分析 "
-            f"status={current_status!r} 冲突"
-        )
-    steps = state.get("steps")
-    if isinstance(steps, list):
-        incomplete = [
-            f"{step.get('id')}={step.get('status')}"
-            for step in steps
-            if isinstance(step, Mapping) and step.get("status") != "completed"
-        ]
-        if incomplete:
-            reasons.append("当前分析步骤未全部完成：" + "、".join(incomplete))
-    return "；".join(reasons) if reasons else None
-
-
 def project_extensions(
     experiment_id: str,
     raw_summary: Mapping[str, Any],
@@ -535,7 +490,15 @@ def project_extensions(
     if parameter_names is not None:
         extras["parameters"] = project_parameters(parameter_names, raw_summary)
     if metric_paths is not None:
-        block_reason = _metrics_block_reason(compact_summary, analysis, analysis_error, raw_summary)
+        verdict = _agent_views.evaluate_run_quality(
+            compact_summary,
+            raw_summary=raw_summary,
+            analysis=analysis,
+            analysis_error=analysis_error,
+            check_criteria=False,
+            check_native_quality=False,
+        )
+        block_reason = "；".join(verdict["reasons"]) if verdict["status"] != "ok" else None
         if block_reason is not None:
             extras["metrics"] = _blocked_metrics(
                 experiment_id, metric_paths, block_reason, catalog=catalog
