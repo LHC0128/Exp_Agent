@@ -13,10 +13,8 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.definition impo
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.test_workflow import copy_config, scan_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.test_analysis import synthetic_run
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .noise_spectrum_xy_probe_am import ProbeAMSessionService
-from .workflow_sessions import create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/noise-spectrum-xy-uncontrolled-probe-am"
 
@@ -28,9 +26,10 @@ class ProbeAMAPITest(unittest.TestCase):
         self.root = Path(temp.name)
         copy_config(self.root)
         self.manager = JobManager()
-        self.service = ProbeAMSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service(
+            "noise-spectrum-xy-uncontrolled-probe-am", lambda: self.root, self.manager)
         app = FastAPI()
-        app.include_router(create_router(self.service))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         execute = ADAPTER._execute
@@ -86,7 +85,8 @@ class ProbeAMAPITest(unittest.TestCase):
         self.assertEqual(state["steps"]["A16"]["status"], "completed", state)
         self.assertEqual(state["outputs"]["Probe AM"], "OFF")
         self.assertFalse(self.manager.hardware_lock.locked())
-        self.assertIsNone(ProbeAMSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service(
+            "noise-spectrum-xy-uncontrolled-probe-am", lambda: self.root, self.manager)[0].active())
 
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
         for action in ("cancel", "finish"):
@@ -147,7 +147,7 @@ class ProbeAMAPITest(unittest.TestCase):
         run.mkdir(parents=True)
         config_path = run / "experiment_config.yaml"
         config_path.write_text(yaml.safe_dump(dict(experiment_id=ADAPTER.id, completion_status="completed", parameters={"RUN_TAG": "history-snapshot"})), encoding="utf-8")
-        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.object(main, "probe_am_sessions", self.service):
+        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy-uncontrolled-probe-am": self.service}):
             self.assertEqual(client.get(BASE + "/runs").json()["total"], 1)
             summary = client.get(BASE + "/runs/history/summary").json()
             self.assertEqual(summary["parameters"]["RUN_TAG"], "history-snapshot")
@@ -188,7 +188,7 @@ class ProbeAMAPITest(unittest.TestCase):
         state = self.client.get(BASE + "/runs/scientific/analysis").json()
         self.assertEqual(state["steps"]["B01"]["status"], "pending")
         with patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), \
-             patch.object(main, "probe_am_sessions", self.service), TestClient(main.app) as client:
+             patch.dict(main.workflow_services, {"noise-spectrum-xy-uncontrolled-probe-am": self.service}), TestClient(main.app) as client:
             response = self.client.post(BASE + "/runs/scientific/analysis", json={"revision": state["revision"],
                 "step_ids": ["B01", "B02", "B03", "B04"], "analysis_parameters": {}})
             self.assertEqual(response.status_code, 200, response.text)

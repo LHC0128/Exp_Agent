@@ -11,9 +11,8 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_y_rf_power_optimization.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_y_rf_power_optimization.test_workflow import copy_config, parameters
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .mx_y_rf_power_optimization import MxYRFPowerOptimizationSessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-y-rf-power-optimization"
 
@@ -46,7 +45,7 @@ def client(tmp_path, monkeypatch):
         return popen([sys.executable, *command[1:]], **(kwargs | {"cwd": Path(__file__).resolve().parents[2]}))
     monkeypatch.setattr(typed.subprocess, "Popen", launch)
     manager = JobManager()
-    service = MxYRFPowerOptimizationSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-y-rf-power-optimization", lambda: tmp_path, manager)
     original = ADAPTER._execute
     def execute(module, **kwargs):
         if module in (ADAPTER.acquisition_module, service.session_module):
@@ -55,7 +54,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_Y_RF_POWER_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -100,7 +99,7 @@ def test_dependency_revision_global_lock_refresh_and_finish(client):
     state = steps(client, session_id, [f"A{i:02d}" for i in range(1, 8)])
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
-    assert MxYRFPowerOptimizationSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-y-rf-power-optimization", lambda: client.root, client.manager)[0].active() is None
     release, entered = Event(), Event()
     probe = client.manager.create("hardware-probe", lambda job: (entered.set(), release.wait(scaled_timeout(20))))
     assert probe.status == "queued" and not entered.is_set()
@@ -226,7 +225,7 @@ def test_main_routes_complete_run_auto_analysis_and_reanalysis_use_same_temp_dir
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)
     monkeypatch.setattr(main, "manager", client.manager)
-    monkeypatch.setattr(main, "mx_y_rf_power_sessions", client.service)
+    monkeypatch.setitem(main.workflow_services, ADAPTER.id, client.service)
     http = TestClient(main.app)
     response = http.post(BASE + "/runs", json={"parameters": parameters().to_external()})
     assert response.status_code == 200, response.text

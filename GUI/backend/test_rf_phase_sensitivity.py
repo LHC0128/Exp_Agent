@@ -39,7 +39,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
 
     manager = JobManager()
-    service = main.rf_phase_sensitivity_sessions
+    service = main.workflow_services[ID]
     monkeypatch.setattr(main, "manager", manager)
     monkeypatch.setattr(service, "manager", manager)
     monkeypatch.setattr(service, "sessions", {})
@@ -59,8 +59,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_discovery_schema_workflow_and_real_preflight(client):
-    assert main.rf_phase_sensitivity_sessions in main._workflow_session_services()
-    assert main.rf_phase_sensitivity_sessions.run_history is DEFINITION.run_history
+    assert main.workflow_services[ID] in main._workflow_session_services()
+    assert main.workflow_services[ID].run_history is DEFINITION.run_history
     assert main.WORKFLOW_RUN_FORMATS[ID] is run_format
 
     catalog = client.get("/api/experiments")

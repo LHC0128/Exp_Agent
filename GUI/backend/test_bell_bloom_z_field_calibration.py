@@ -12,8 +12,8 @@ from test_support import scaled_timeout
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.preparation import preflight
 from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.test_workflow import (
     copy_config, small_params, use_dg4000_pump)
+from .conftest import service as build_service
 from .jobs import JobManager
-from .bell_bloom_z_field_calibration import BellBloomZFieldCalibrationSessionService, create_router
 
 BASE = "/api/experiments/bell-bloom-z-field-calibration"
 
@@ -35,7 +35,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/bell_bloom_z_field_calibration/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = BellBloomZFieldCalibrationSessionService(lambda: tmp_path, manager)
+    service, router = build_service("bell-bloom-z-field-calibration", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -46,7 +46,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("BB_Z_FIELD_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     from . import main
     monkeypatch.setattr(main, "ROOT", tmp_path)
     monkeypatch.setattr(main, "manager", manager)
@@ -113,7 +113,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert BellBloomZFieldCalibrationSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("bell-bloom-z-field-calibration", lambda: client.root, client.manager)[0].active() is None
     body = {"revision": state["revision"], "step_ids": ["A08", "A09"]}
     response = client.post(f"{BASE}/sessions/{session_id}/steps", json=body)
     assert response.status_code == 200

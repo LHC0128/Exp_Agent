@@ -18,8 +18,8 @@ from lab_workflows.experiments import get_experiment
 from lab_workflows.steps import create_run_directory
 from lab_workflows.steps import direct_aw_control as engine
 from lab_workflows.steps import routed_signal_generator
-
 from test_support import scaled_timeout
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, phase, acquisition, _helpers
 from .models import RFSensitivityDirectAWParams
 from .stages import ACQUISITION
@@ -134,9 +134,7 @@ def rig(tmp_path, monkeypatch, control_source):
     # 假仪器固定为 HF2，临时快照不依赖用户当前选择的锁相型号。
     mapping_file = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(mapping_file.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        if key in config["mapping"]:
-            config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     mapping_file.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     mapping = load_mapping(tmp_path)
     instance = SimpleNamespace(mapping=mapping, events=[], generators={}, xy_angle=0.0, xy_r=1.0, in_daq=False, in_shutdown=False, daq_error=None, shutdown_error=False, restore_error=False, cancel=False, z_phi0=37.0, z_scan_baseline=0.5, z_scan_amplitude=5.0, z_scan_phases=[], bw_gamma=300.0)

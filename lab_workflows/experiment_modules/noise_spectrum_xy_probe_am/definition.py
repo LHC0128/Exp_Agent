@@ -1,6 +1,6 @@
 """XY Probe AOM 外部 AM 不可控噪声谱实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import PROBE_AM_NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import NoiseSpectrumXYProbeAMParams
@@ -48,6 +48,7 @@ DEFINITION = ExperimentDefinition(
         "载波幅度由 Probe_AOM_Carrier 限值约束；AM 任意波两个峰值均按 Probe_AOM_AM 限值校验。",
         "ON/OFF 配对只切换 AM 噪声输出；Z 可控噪声在校准后按选项开启并在整段主扫描中保持状态。采集结束关闭 Probe AOM 信号源 CH1、CH2 与 Z 通道，并执行共享安全收尾。",
     ),
+    workflow_api=WorkflowApi(diagram="XY 已知不可控 Probe AM 噪声谱.excalidraw"),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight,

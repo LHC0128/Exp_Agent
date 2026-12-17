@@ -1274,7 +1274,7 @@ def build_parser() -> argparse.ArgumentParser:
         catalog.add_argument("--query")
         catalog.add_argument("--limit", type=int, default=10)
         catalog.add_argument("--offset", type=int, default=0)
-    listing = sub.add_parser("list", help="列出实验目录（默认不含归档）")
+    listing = sub.add_parser("list", help="列出实验目录（默认不含归档；hw 为离线硬件预检短字段）")
     listing.add_argument("--all", dest="include_archived", action="store_true", help="包含已归档实验")
     listing.add_argument("--query", metavar="TEXT", help="按 id/title/description 不区分大小写子串筛选")
     job = sub.add_parser("job", help="查询单个任务状态与结果（省略事件）")

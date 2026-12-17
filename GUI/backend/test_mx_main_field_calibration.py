@@ -10,9 +10,8 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_main_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_main_field_calibration.test_workflow import copy_config, small_params
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .mx_main_field_calibration import MxMainFieldCalibrationSessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-main-field-calibration"
 
@@ -34,7 +33,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = MxMainFieldCalibrationSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-main-field-calibration", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -45,7 +44,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_MAIN_FIELD_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -95,7 +94,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert MxMainFieldCalibrationSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-main-field-calibration", lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A08", "A09"])
     assert state["demod_mode"] == "response"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})

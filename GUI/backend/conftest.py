@@ -6,6 +6,15 @@ import sys
 
 import pytest
 
+
+def service(experiment_id, root, manager):
+    """按注册定义装配实验会话服务与路由，供测试在临时根目录上独立挂载。"""
+    from lab_workflows.experiments import get_experiment
+
+    from .session_factory import service_for
+
+    return service_for(get_experiment(experiment_id), root, manager)
+
 # `backend/__main__.main()` 会把硬件策略写入模块级 `manager` 单例；测试里调用启动入口后
 # 必须恢复，否则同一 worker 的后续用例被 `_dev_backend()` 判成开发后端，历史运行改名、
 # 删除被 403 `dev_data_protected` 拒绝。单独跑某一文件时不会遇到，`-n auto` 多文件混跑才复现。

@@ -470,7 +470,7 @@ def _development_entries() -> list[dict[str, Any]]:
         (
             "analysis", "离线分析与绘图",
             "离线分析骨架、分析步骤共享辅助与绘图库；不连接仪器。",
-            ["lab_workflows/analysis/", "lab_workflows/experiments/analysis_workflow.py",
+            ["lab_workflows/analysis/", "lab_workflows/staged_workflow.py",
              "lab_workflows/experiments/analysis_steps_helpers.py", "lab_workflows/plotting/"],
             [],
             ["lab_workflows/analysis/test_noise_quality.py",

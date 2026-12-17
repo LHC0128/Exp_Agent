@@ -1,6 +1,6 @@
 """XY DirectAW Demod3 R 噪声谱实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import NoiseSpectrumXYDemod3RParams
 from .preparation import preflight
@@ -21,6 +21,11 @@ def preflight_runner(values):
         return []
     except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
         return [str(exc)]
+
+
+def _summary_parameters(config, path):
+    return NoiseSpectrumXYDemod3RParams.from_external(
+        config["parameters"], schema_version=config.get("schema_version", 1)).to_external()
 
 
 DEFINITION = ExperimentDefinition(
@@ -45,6 +50,8 @@ DEFINITION = ExperimentDefinition(
         "控制频率必须能由当前 K/B 标定和固定 AW 输出安全表达。",
         "每批 Demod3 频点结束后恢复温控，取消和异常时执行统一安全收尾。",
     ),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=preflight_runner,

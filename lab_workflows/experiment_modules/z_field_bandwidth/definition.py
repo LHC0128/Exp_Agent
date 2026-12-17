@@ -1,5 +1,5 @@
 """Z 场带宽的正式定义、强类型适配及无副作用预检。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from ...acquisition_policy import migrate_system_settle
@@ -36,6 +36,10 @@ class ZBandwidthAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 
 ADAPTER = ZBandwidthAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, ZFieldBandwidthParams,
     "lab_workflows.experiment_modules.z_field_bandwidth.workflow", "lab_workflows.experiment_modules.z_field_bandwidth.analysis")
+def _summary_parameters(config, path):
+    return run_format.parameters(config).to_external()
+
+
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/z_field_bandwidth.md", id=run_format.EXPERIMENT_ID, title="Z 场带宽", category="measurement",
     family="field-response", variant="standard", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "信号发生器", "HF2", "TEC103"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
@@ -45,5 +49,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/z_field_bandwi
         "Pump 100 MHz 连续载波经 RF 开关，由 Time_sequence 脉冲门控；Z 连续正弦，不启用 Burst。Time_sequence_2 输出原 10 Hz 零偏置方波。"),
     safety_notes=("0 Hz 是 Z OFF 背景，不是真实直流响应；X/Y 预设后始终关闭。",
         "每点恢复温控后保存；统一关闭 XYZ，只断开 TEC，保持主场、光功率、Pump、时序及锁相配置。等待下一模块仍占硬件锁。"),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

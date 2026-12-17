@@ -14,7 +14,7 @@ from lab_workflows.experiments import list_experiments
 from test_support import scaled_timeout
 from . import main
 from .jobs import JobManager, ShutdownInProgressError
-from .workflow_sessions import WorkflowSessionService, XYSession, XYStageState
+from .workflow_sessions import XYSession, XYStageState
 
 
 def test_analysis_artifact_signatures_accept_legacy_integers_and_content_hashes():
@@ -55,9 +55,7 @@ def test_active_registry_is_fully_wired_to_sessions_routes_and_shutdown():
     assert len(service_ids) == len(set(service_ids)), "会话服务存在重复稳定 ID"
     assert set(service_ids) == active_ids, "活动注册表与会话服务接线不一致"
 
-    instantiated = tuple(
-        value for value in vars(main).values() if isinstance(value, WorkflowSessionService)
-    )
+    instantiated = tuple(main.workflow_services.values())
     assert set(services) == set(instantiated), "退出收尾清单遗漏已实例化会话服务"
 
     client = TestClient(main.app)
@@ -69,11 +67,9 @@ def test_active_registry_is_fully_wired_to_sessions_routes_and_shutdown():
 @pytest.mark.parametrize("body_fails", [False, True])
 def test_all_registered_workflow_sessions_close_before_shutdown(body_fails):
     services = main._workflow_session_services()
-    registered = tuple(
-        value for value in vars(main).values() if isinstance(value, WorkflowSessionService)
-    )
+    registered = tuple(main.workflow_services.values())
     assert set(services) == set(registered)
-    assert main.probe_am_sessions in services
+    assert main.workflow_services["noise-spectrum-xy-uncontrolled-probe-am"] in services
     events = []
     runtime = SimpleNamespace(
         begin_shutdown=lambda: events.append(("begin", -1)),

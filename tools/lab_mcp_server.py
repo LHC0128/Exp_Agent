@@ -376,7 +376,7 @@ def create_server(client: Any | None = None) -> Any:
     def lab_list_experiments(
         include_archived: bool = False, query: str | None = None
     ) -> CallToolResult:
-        """列出实验目录（只读）。include_archived=True 才包含不可运行的归档静态卡片；query 按 id/title/description 不区分大小写子串筛选；默认只返回在册实验。"""
+        """列出实验目录（只读）。include_archived=True 才包含不可运行的归档静态卡片；query 按 id/title/description 不区分大小写子串筛选；默认只返回在册实验。每条含 hw 短字段：ok 表示按当前设备映射与默认参数离线预检通过，blocked: 原因 表示当前硬件无法运行，unknown: 原因 表示无法判定，n/a 表示归档或 legacy 未评估。"""
         return result(
             call_list_experiments(
                 active, include_archived=include_archived, query=query
@@ -388,6 +388,7 @@ def create_server(client: Any | None = None) -> Any:
         description=(
             f"查看单个实验参数与步骤（只读，一次紧凑 GET）。{_agent_views.SHOW_HELP}；"
             f"full=True：{_agent_views.SHOW_FULL_HELP}。"
+            "返回含 hardware_availability（available 与 reasons），与列表 hw 字段同源；"
             "analysis_steps 按需包含非空 parameters/display_parameters；"
             "metrics 为空数组：没有固定指标表，按实际 summary 点路径显式请求指标（unit 为 null）。"
         ),

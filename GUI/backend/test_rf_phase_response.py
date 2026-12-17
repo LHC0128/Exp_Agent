@@ -12,7 +12,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "frontend/src/pages/RfPhaseRespo
 
 
 def test_registered_in_main_app():
-    assert main.rf_phase_response_sessions in main._workflow_session_services()
+    assert main.workflow_services[ID] in main._workflow_session_services()
 
 
 def test_gui_fixture_matches_schema_and_workflow():

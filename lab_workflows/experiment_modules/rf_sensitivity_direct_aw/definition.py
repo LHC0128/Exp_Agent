@@ -6,7 +6,7 @@ import json
 import yaml
 
 from ...common import CancellationToken, ProgressCallback
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import RFSensitivityDirectAWParams
@@ -63,6 +63,7 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/RF_Field_Sensitivity_AW_plot.py",
     wiring_notes=("Time_sequence_2 主输出分路连接 X/Y DirectAW 与 Z RF 的 Ext Trig，通道 SYNC 同步开启并在收尾后保持；物理线路将所选 AuxOut 经 BNC 接所选 Aux Input（HF2 可选 Signal Input2）；MFLI 内部线路不需要 BNC 回环线。",),
     safety_notes=("共同触发在 XY 校相前启动，重装波形或重新 arm Z 时保持连续输出。", "XY 校相未收敛或信号过低时停止测量，保存诊断。", "所选 AuxOut 按设备库安全规则检查偏置及预计总电压，缺少范围或越界时拒绝启动/写入。", "结束时仅关闭 XY 与 Z RF；时序信号2（共同触发及其 SYNC）与 Pump 门控脉冲按实验要求保持运行；恢复温控为 5 V DC + ON，保留其余标准输出和锁相配置。"),
+    workflow_api=WorkflowApi(diagram="RF 灵敏度（DirectAW）.excalidraw"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults,
     preflight_runner=preflight_runner, derive_runner=ADAPTER.derive,
     experiment_runner=ADAPTER.run, analysis_runner=analyze_runner,

@@ -1,5 +1,5 @@
 """π 脉冲宽度原子域定标的正式强类型定义；schema 和预检均无硬件副作用。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -76,5 +76,6 @@ DEFINITION = ExperimentDefinition(
         "结束时先关 1200B 再把 Z 通道归零并关 burst/sync；时序信号2 按共同触发保持运行，Z burst 已关闭故无脉冲。",
     ),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

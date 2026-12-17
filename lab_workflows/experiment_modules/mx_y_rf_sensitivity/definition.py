@@ -1,6 +1,6 @@
 """Mx Y 向 RF 场灵敏度实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -43,6 +43,7 @@ DEFINITION = ExperimentDefinition(
         "正常结束只断开 TEC；主场、Pump/Probe 光功率和 锁相放大器 配置保留。",
         "幅度点和模式1频率点按 R_BAD_POINT_STD_THRESHOLD_V 与 R_POINT_MAX_ATTEMPTS 重采门槛执行，连续失败即停止后继。",
     ),
+    workflow_api=WorkflowApi(history="include_history"),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

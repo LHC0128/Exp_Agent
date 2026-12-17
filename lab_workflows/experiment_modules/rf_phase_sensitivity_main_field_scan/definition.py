@@ -1,5 +1,5 @@
 """Mx 脉冲射频相位灵敏度主场扫描的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -36,6 +36,7 @@ DEFINITION = ExperimentDefinition(
                   "有最优点时保持 GS200 在该电流（输出 ON 并回读）；没有合格点则恢复运行前的主场状态。"
                   "Z/X/MFLI 输出照常归零，温控恢复 5 V ON。"),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze,
 )

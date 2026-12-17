@@ -1,5 +1,5 @@
 """已知噪声下的 DirectAW RF 灵敏度正式定义。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
@@ -25,6 +25,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/rf_field_measu
     analysis_program="experiments/RF_Field_Sensitivity_AW_Known_Noise_plot.py",
     wiring_notes=("Z 噪声与 RF 共用 Z_magnetic_field 的单一物理输出，不增加重复端点映射。Time_sequence_2 主输出触发 XY 与 Z；RF 回采线路同 DirectAW。",),
     safety_notes=("输出前检查叠加极值与仪器能力；结束关闭 XY 与 Z，恢复温控 5 V，保持 Pump 与共同触发；取消和 EOF 同样安全收尾。",),
+    workflow_api=WorkflowApi(diagram="RF 已知噪声灵敏度.excalidraw"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight, derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run,
     analysis_runner=lambda run_dir, progress: analyze_runner(run_dir, progress, adapter=ADAPTER, block_reason=run_format.analysis_block_reason))

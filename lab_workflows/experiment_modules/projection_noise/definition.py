@@ -1,6 +1,6 @@
 """原子自旋投影噪声 SDS 实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, KEEP_HISTORY_PARAMETERS, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import ProjectionNoiseParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -21,6 +21,13 @@ def preflight(values):
     except (OSError, KeyError, TypeError, ValueError) as exc:
         return [str(exc)]
     return []
+
+
+def _summary_parameters(config, path):
+    from . import analysis_steps
+    if analysis_steps.is_legacy(path):
+        return KEEP_HISTORY_PARAMETERS
+    return analysis_steps.parameters_from_config(config).to_external()
 
 
 DEFINITION = ExperimentDefinition(
@@ -51,6 +58,8 @@ DEFINITION = ExperimentDefinition(
         "XY、Z 辅助场在初始化和结束时归零关闭；Pump 载波与门控全程保持当前状态，"
         "不连接其专用设备、不写其通道或参考时钟；运行前由用户确认状态。",
     ),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format", format_always=True,
+        summary_parameters=_summary_parameters),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

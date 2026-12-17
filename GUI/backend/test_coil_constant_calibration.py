@@ -11,9 +11,8 @@ from lab_workflows.experiment_modules.coil_constant_calibration.definition impor
 from lab_workflows.experiment_modules.coil_constant_calibration.test_workflow import copy_config, small_params
 
 from . import main
-
 from test_support import scaled_timeout
-from .coil_constant_calibration import CoilConstantSessionService, create_router
+from .conftest import service as build_service
 from .jobs import JobManager
 
 ID = "coil-constant-calibration"
@@ -37,7 +36,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / relative).read_bytes())
     manager = JobManager()
-    service = CoilConstantSessionService(lambda: tmp_path, manager)
+    service, router = build_service(ID, lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -57,7 +56,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "defaults_path", tmp_path / f"params/experiments/{ID}.yaml")
     monkeypatch.setenv("COIL_CONSTANT_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -86,7 +85,7 @@ def steps(client, sid, ids):
 
 def test_registered_in_main_app():
     assert ID in main.WORKFLOW_RUN_FORMATS
-    assert main.coil_constant_sessions in main._workflow_session_services()
+    assert main.workflow_services[ID] in main._workflow_session_services()
 
 
 def test_session_steps_analysis_history_and_finish(client):

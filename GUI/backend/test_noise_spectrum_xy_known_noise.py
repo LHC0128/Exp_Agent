@@ -17,8 +17,7 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.definition i
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.test_workflow import copy_known_config, scan_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.test_analysis import static_source
 from .jobs import JobManager
-from .noise_spectrum_xy_known_noise import KnownNoiseSessionService
-from .workflow_sessions import create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/noise-spectrum-xy-known-noise"
 
@@ -30,9 +29,10 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.root = Path(temp.name)
         copy_known_config(self.root)
         self.manager = JobManager()
-        self.service = KnownNoiseSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service(
+            "noise-spectrum-xy-known-noise", lambda: self.root, self.manager)
         app = FastAPI()
-        app.include_router(create_router(self.service))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         execute = ADAPTER._execute
@@ -94,7 +94,8 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.assertEqual(state["steps"]["A15"]["status"], "completed", state)
         self.assertEqual(state["outputs"]["共用触发"], "OFF")
         self.assertFalse(self.manager.hardware_lock.locked())
-        self.assertIsNone(KnownNoiseSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service(
+            "noise-spectrum-xy-known-noise", lambda: self.root, self.manager)[0].active())
 
     @pytest.mark.timeout(600)
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
@@ -130,7 +131,7 @@ class KnownNoiseAPITest(unittest.TestCase):
             hf2_daq=dict(actual_rate_Sa_s=1000., DAQ_duration_s=1.),
             scan_params=dict(xy_envelope_voltage_V=[0., 1.]),
             parameters={"RUN_TAG": "history-snapshot"})), encoding="utf-8")
-        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.object(main, "known_noise_sessions", self.service):
+        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy-known-noise": self.service}):
             self.assertEqual(client.get(BASE+"/runs").json()["total"], 1)
             summary = client.get(BASE+"/runs/history/summary").json()
             self.assertEqual(summary["parameters"]["RUN_TAG"], "history-snapshot")

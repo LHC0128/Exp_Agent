@@ -1,5 +1,5 @@
 """双构型逐幅配对测量的无硬件注册入口。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -37,6 +37,7 @@ DEFINITION = ExperimentDefinition(
         "执行前校验整个计划的主场和输出包络；同一时刻只施加一种构型，切换前核对关断。",
         "温控恢复后写盘；取消或异常时关控制场及射频，恢复温控与主场并检查断开结果。"),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze,
 )

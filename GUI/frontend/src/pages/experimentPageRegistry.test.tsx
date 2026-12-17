@@ -27,7 +27,7 @@ vi.mock("./RFSensitivityDirectAWPage", async () => {
 
 vi.mock("../api", () => ({ api: vi.fn() }));
 
-// 注册顺序文件是活动实验 ID 的唯一来源；前端路由必须完整覆盖它。
+// 注册顺序文件是活动实验 ID 的唯一来源；前端路由表只登记自定义页面。
 const frontendRoot = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
 const registryOrder = readFileSync(
   frontendRoot + "/../../lab_workflows/experiments/registry_order.txt", "utf8",
@@ -36,6 +36,22 @@ const STABLE_EXPERIMENT_IDS: readonly string[] = registryOrder
   .split(/\r?\n/)
   .map((id) => id.trim())
   .filter(Boolean);
+const CUSTOM_PAGE_IDS = [
+  "mx-z-optimal-control-rf-sensitivity",
+  "mx-y-rf-frequency-response",
+  "mx-z-field-calibration",
+  "scope-capture",
+  "mx-y-optimal-control-rf-frequency-response",
+  "static-sensitivity",
+  "bell-bloom-z-field-calibration",
+  "noise-spectrum-xy",
+  "noise-spectrum-xy-known-noise",
+  "noise-spectrum-xy-uncontrolled-probe-am",
+  "detection-chain-frequency-response",
+  "rf-control-scale-sensitivity",
+  "rf-sensitivity-aw",
+  "rf-sensitivity-aw-known-noise",
+];
 
 function RouteSwitcher() {
   const navigate = useNavigate();
@@ -57,9 +73,10 @@ const show = (id: string) => render(
 beforeEach(() => { rfPageMounts.length = 0; });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it("配置表恰好覆盖稳定实验 ID，不漏不多", () => {
-  expect(Object.keys(experimentPageRoutes)).toHaveLength(STABLE_EXPERIMENT_IDS.length);
-  expect([...Object.keys(experimentPageRoutes)].sort()).toEqual([...STABLE_EXPERIMENT_IDS].sort());
+it("配置表只登记自定义页面，其余稳定实验走自动页", () => {
+  expect(Object.keys(experimentPageRoutes).sort()).toEqual([...CUSTOM_PAGE_IDS].sort());
+  expect(CUSTOM_PAGE_IDS.every(id => STABLE_EXPERIMENT_IDS.includes(id))).toBe(true);
+  expect(STABLE_EXPERIMENT_IDS.length - CUSTOM_PAGE_IDS.length).toBe(29);
   for (const route of Object.values(experimentPageRoutes)) expect(route).toBeTypeOf("function");
 });
 
@@ -81,7 +98,7 @@ it("双 ID 页面按 ID 传入 experimentId，并在切换变体时以 key 重�
   expect(rfPageMounts).toEqual(["rf-sensitivity-aw", "rf-sensitivity-aw-known-noise", "rf-sensitivity-aw"]);
 });
 
-it("未登记的 ID 回落 GenericExperimentPage", async () => {
+it("未登记的归档 ID 回落 GenericExperimentPage", async () => {
   const id = "legacy-archived-experiment";
   expect(experimentPageRoutes[id]).toBeUndefined();
   vi.mocked(api).mockImplementation(async path => {

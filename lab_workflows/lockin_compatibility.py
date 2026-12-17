@@ -135,8 +135,8 @@ def lockin_preflight(experiment_id: str, values: dict[str, Any], root: Path | No
             bounds = np.asarray(centers) + np.array([[-half_width], [half_width]])
             if not np.isfinite(bounds).all() or (bounds <= 0).any() or (bounds > caps["max_frequency_hz"]).any():
                 errors.append(f"完整扫频窗口超出 {model} 的 0–{caps['max_frequency_hz']:g} Hz 范围")
-    except (KeyError, TypeError, ValueError):
-        errors.append("无法计算锁相完整扫频窗口，请检查标定参数")
+    except (KeyError, TypeError, ValueError) as exc:
+        errors.append(f"无法计算锁相完整扫频窗口，请检查标定参数：{exc}")
     return errors
 
 

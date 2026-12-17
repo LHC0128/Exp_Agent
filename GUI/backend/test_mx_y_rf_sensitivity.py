@@ -12,9 +12,8 @@ from lab_workflows.experiment_modules.mx_y_rf_sensitivity.definition import ADAP
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.models import MxYRFParams
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.test_workflow import copy_config
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .mx_y_rf_sensitivity import MxYRFSessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-y-rf-sensitivity"
 
@@ -36,7 +35,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/mx_y_rf_sensitivity/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = MxYRFSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-y-rf-sensitivity", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -47,7 +46,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_Y_RF_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -101,7 +100,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert MxYRFSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-y-rf-sensitivity", lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A08", "A09", "A10", "A11"])
     assert state["demod_mode"] == "response"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})

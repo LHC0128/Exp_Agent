@@ -1,6 +1,6 @@
 """Z 小线圈线圈常数（Aigtek）标定的正式强类型定义；schema 和预检均无硬件副作用。"""
 from ...common import WorkflowCancelled, emit
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -28,6 +28,10 @@ class CoilConstantAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
         self._execute_analysis(run_dir=run_dir, progress=progress, cancellation=cancellation)
         return {"run_dir": str(run_dir),
                 "artifacts": [str(path) for path in (run_dir / "results").iterdir() if path.is_file()]}
+
+
+def _summary_parameters(config, path):
+    return run_format.recorded_parameters(config)
 
 
 MODULE = "lab_workflows.experiment_modules.coil_constant_calibration"
@@ -68,5 +72,7 @@ DEFINITION = ExperimentDefinition(
     derive_runner=ADAPTER.derive,
     experiment_runner=ADAPTER.run,
     analysis_runner=ADAPTER.analyze,
+    workflow_api=WorkflowApi(history="history_router", gate="identity",
+        summary_parameters=_summary_parameters),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
 )

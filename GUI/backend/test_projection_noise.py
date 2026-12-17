@@ -8,10 +8,9 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.projection_noise.definition import ADAPTER
 from lab_workflows.experiment_modules.projection_noise.test_workflow import small_params, copy_config
 from lab_workflows.experiment_modules.projection_noise.test_analysis import synthetic_run, legacy_run
+from .conftest import service as build_service
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .projection_noise import ProjectionNoiseSessionService, create_router
 
 ID = "projection-noise"
 BASE = "/api/experiments/" + ID
@@ -33,7 +32,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / relative).read_bytes())
     manager = JobManager()
-    service = ProjectionNoiseSessionService(lambda: tmp_path, manager)
+    service, router = build_service(ID, lambda: tmp_path, manager)
     original = ADAPTER._execute
     def execute(module, **kwargs):
         if module.endswith(".session"):
@@ -42,7 +41,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("PROJECTION_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -82,7 +81,7 @@ def test_real_child_dependency_revision_refresh_and_hardware_lock(client):
     value = steps(client, sid, [f"A{i:02d}" for i in range(1, 7)])
     assert client.post(f"{BASE}/sessions/{sid}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{sid}").json()["revision"] == value["revision"]
-    assert ProjectionNoiseSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service(ID, lambda: client.root, client.manager)[0].active() is None
     assert client.get(f"{BASE}/runs/{value['run_id']}/analysis").status_code == 409
     value = steps(client, sid, ["A07", "A08"])
     assert value["safety_shutdown"]["completed"]
@@ -168,7 +167,7 @@ def test_main_registration_generic_reanalysis_and_shared_directory_lock(client, 
     from . import main
     paths = main.app.openapi()["paths"]
     assert BASE + "/workflow" in paths and BASE + "/runs/{run_id}/analysis" in paths
-    assert main.projection_noise_sessions in main._workflow_session_services()
+    assert main.workflow_services[ID] in main._workflow_session_services()
     from lab_workflows.experiment_modules.projection_noise.definition import DEFINITION
     assert main._experiment_public(DEFINITION)["id"] == ID
     run = synthetic_run(client.root / "data" / ADAPTER.data_type / "generic")

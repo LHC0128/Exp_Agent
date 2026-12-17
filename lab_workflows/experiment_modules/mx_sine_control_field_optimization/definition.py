@@ -1,5 +1,5 @@
 """Mx 正弦控制场最优幅度扫描的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory
+from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -61,6 +61,7 @@ DEFINITION = ExperimentDefinition(
         "结束阶段先关闭 Z 正弦控制场（sine_control.disable），再关闭并清零 Out1 、Z/X 归零回读、"
         "恢复温控与 GS200 原状态、停解调传输并断开设备；收尾失败不记为安全完成，也不覆盖原始采集错误。"),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
+    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze,
 )

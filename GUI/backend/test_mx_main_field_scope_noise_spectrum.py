@@ -10,10 +10,9 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_main_field_scope_noise_spectrum.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_main_field_scope_noise_spectrum.test_workflow import small_params, copy_config
 from lab_workflows.experiment_modules.mx_main_field_scope_noise_spectrum.test_analysis import synthetic_run
+from .conftest import service as build_service
 from .jobs import JobManager
-
 from test_support import scaled_timeout
-from .mx_main_field_scope_noise_spectrum import MxMainFieldScopeNoiseSessionService, create_router
 
 ID = "mx-main-field-scope-noise-spectrum"
 BASE = "/api/experiments/" + ID
@@ -36,7 +35,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / relative).read_bytes())
     manager = JobManager()
-    service = MxMainFieldScopeNoiseSessionService(lambda: tmp_path, manager)
+    service, router = build_service(ID, lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -47,7 +46,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_SCOPE_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -87,7 +86,7 @@ def test_real_child_dependency_revision_refresh_and_global_lock(client):
     state = steps(client, session_id, [f"A{i:02d}" for i in range(1, 8)])
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
-    assert MxMainFieldScopeNoiseSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service(ID, lambda: client.root, client.manager)[0].active() is None
     assert client.get(f"{BASE}/runs/{state['run_id']}/analysis").status_code == 409
     state = steps(client, session_id, ["A08", "A09"])
     assert state["safety_shutdown"]["completed"]
@@ -191,7 +190,7 @@ def test_main_routes_discovery_and_lifespan_registration():
     from . import main
     paths = main.app.openapi()["paths"]
     assert BASE + "/workflow" in paths and BASE + "/runs/{run_id}/analysis" in paths
-    assert main.mx_main_field_scope_sessions in main._workflow_session_services()
+    assert main.workflow_services[ID] in main._workflow_session_services()
     from lab_workflows.experiment_modules.mx_main_field_scope_noise_spectrum.definition import DEFINITION
     assert main._experiment_public(DEFINITION)["id"] == ID
 
