@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from test_support import scaled_timeout
 from lab_workflows import script_subprocess
 from lab_workflows.common import CancellationToken
 from lab_workflows.script_subprocess import run_script_runner
@@ -120,11 +121,12 @@ def test_library_check_cancelled_sees_cancel_file(root: Path) -> None:
                 check_cancelled()
                 time.sleep(0.05)
     """)
+    # 取消延迟断言与脚本自然等待同比伸缩，保持「取消在等待结束前被看到」的语义。
     script = _script(root, "scripts/lib/main.py", f"""
         from slow_library import wait
         print("start", flush=True)
         try:
-            wait(30)
+            wait({scaled_timeout(30)})
         finally:
             open({str(marker)!r}, "w", encoding="utf-8").write("done")
     """)
@@ -133,7 +135,7 @@ def test_library_check_cancelled_sees_cancel_file(root: Path) -> None:
     code = run_script_runner(root, script, token="t6", argv=[], cancellation=token,
                              on_line=lambda message: token.cancel())
     assert code != 0
-    assert time.monotonic() - started < 15
+    assert time.monotonic() - started < scaled_timeout(15)
     assert marker.read_text(encoding="utf-8") == "done"
 
 

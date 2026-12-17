@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from GUI.backend import main
 from lab_workflows import control_sources
 from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.models import RFSensitivityDirectAWParams
@@ -327,7 +328,7 @@ def test_real_comparison_job_downloads_without_changing_sources(client, tmp_path
     response = client.post(f"{BASE}/compare", json={"runs": [{"run_id": "first"}, {"run_id": "second"}]})
     assert response.status_code == 200
     identifier = response.json()["id"]
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + scaled_timeout(15)
     while time.monotonic() < deadline:
         job = client.get(f"/api/jobs/{identifier}").json()
         if job["status"] in {"completed", "failed", "cancelled"}:
@@ -366,7 +367,7 @@ def workflow_client(rig, monkeypatch):
 
 def wait_for(predicate):
     import time
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + scaled_timeout(20)
     while time.monotonic() < deadline:
         if predicate():
             return
