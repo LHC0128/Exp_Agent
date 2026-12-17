@@ -13,6 +13,7 @@ import yaml
 from lockin_amplifier import DAQResult
 from ...common import WorkflowCancelled
 from ..mx_y_optimal_control_rf_frequency_response.test_workflow import copy_config, install_rig as install_base, assert_safe
+from test_support import scaled_timeout
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
 from ..mx_y_rf_sensitivity import acquisition_steps as r_steps
 from ..mx_z_field_calibration import preparation as connections
@@ -375,7 +376,7 @@ def main():
         shutdown = ctx._shutdown
         def blocked_shutdown(**kwargs):
             gate.with_suffix(".started").touch()
-            deadline = time.monotonic() + 25
+            deadline = time.monotonic() + scaled_timeout(25)
             while not gate.exists():
                 if time.monotonic() > deadline:
                     raise TimeoutError("测试未释放收尾")

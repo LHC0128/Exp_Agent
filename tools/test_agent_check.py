@@ -587,9 +587,11 @@ def test_referenced_node_with_null_dependencies_rebuilds(tmp_path):
 
 
 def test_git_scan_uses_blob_for_clean_and_sha_for_dirty(tmp_path):
+    from test_support import scaled_timeout
+
     def git(*arguments):
         return subprocess.run(
-            ["git", *arguments], cwd=tmp_path, capture_output=True, check=True
+            ["git", *arguments], cwd=tmp_path, capture_output=True, timeout=scaled_timeout(30), check=True
         ).stdout.decode("utf-8").strip()
 
     git("init")

@@ -12,13 +12,15 @@ from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity import
 from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.test_workflow import copy_config
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .mx_z_optimal_control_rf_sensitivity import MxZOptimalControlRFSessionService, create_router
 
 BASE = "/api/experiments/" + ADAPTER.id
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + scaled_timeout(45)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -139,7 +141,7 @@ def test_history_snapshot_analysis_isolation_and_readonly_result(client, monkeyp
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     body = dict(revision=snapshot["revision"], step_ids=["B01", "B02", "B03"], analysis_parameters={})
@@ -147,7 +149,7 @@ def test_history_snapshot_analysis_isolation_and_readonly_result(client, monkeyp
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 200, response.text
         job_id = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked()
         assert client.post(f"{BASE}/runs/{run_id}/analysis", json=body).status_code == 409
     finally:

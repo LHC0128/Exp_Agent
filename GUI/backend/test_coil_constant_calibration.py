@@ -11,6 +11,8 @@ from lab_workflows.experiment_modules.coil_constant_calibration.definition impor
 from lab_workflows.experiment_modules.coil_constant_calibration.test_workflow import copy_config, small_params
 
 from . import main
+
+from test_support import scaled_timeout
 from .coil_constant_calibration import CoilConstantSessionService, create_router
 from .jobs import JobManager
 
@@ -19,7 +21,7 @@ BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + scaled_timeout(120)
     while time.monotonic() < deadline:
         if predicate():
             return

@@ -10,13 +10,15 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_main_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_main_field_calibration.test_workflow import copy_config, small_params
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .mx_main_field_calibration import MxMainFieldCalibrationSessionService, create_router
 
 BASE = "/api/experiments/mx-main-field-calibration"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -161,7 +163,7 @@ def test_concurrent_commands_and_global_hardware_queue(client):
     barrier = Barrier(2)
 
     def submit():
-        barrier.wait(timeout=5)
+        barrier.wait(timeout=scaled_timeout(5))
         return client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": revision, "step_ids": ["A01"]})
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -201,7 +203,7 @@ def test_stepwise_and_legacy_analysis_share_directory_lock(client, monkeypatch, 
     def held(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(timeout=20)
+            assert release.wait(timeout=scaled_timeout(20))
         return execute(module, **kwargs)
 
     monkeypatch.setattr(ADAPTER, "_execute", held)
@@ -210,7 +212,7 @@ def test_stepwise_and_legacy_analysis_share_directory_lock(client, monkeypatch, 
     try:
         response = client.post(start_url, json=start_body)
         assert response.status_code == 200, response.text
-        assert entered.wait(timeout=5)
+        assert entered.wait(timeout=scaled_timeout(5))
         blocked = client.post(other_url, json=other_body)
         assert blocked.status_code == 409 and blocked.headers["X-Error-Code"] == "analysis_running"
     finally:

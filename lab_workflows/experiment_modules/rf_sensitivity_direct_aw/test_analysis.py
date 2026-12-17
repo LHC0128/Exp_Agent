@@ -16,6 +16,7 @@ from scipy.signal import welch
 
 from sensitivity_analysis.fitting import LARMOR_PER_NT
 
+from test_support import scaled_timeout
 from .analysis import analyze, dispersive, fit_response_curve
 from .definition import ADAPTER, DEFINITION
 from .models import RFSensitivityDirectAWParams
@@ -348,7 +349,7 @@ import experiments.RF_Field_Sensitivity_AW_plot
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=30,
+        timeout=scaled_timeout(30),
     )
     assert result.returncode == 0, result.stderr
     assert not list(tmp_path.iterdir())

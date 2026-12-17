@@ -14,6 +14,8 @@ import pytest
 import yaml
 from lockin_amplifier import lockin_capabilities
 from lockin_amplifier.acquisition import acquisition_module, nearest_scope_rate, restore_demod_streams
+
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, load_mapping
 from ...steps import routed_signal_generator
 from . import workflow, preparation, acquisition, storage, stages
@@ -530,7 +532,7 @@ def test_real_full_subprocess(tmp_path):
         LAB_TYPED_PARAMETERS=json.dumps(small_params().to_external()))
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", __name__], cwd=ROOT,
-        env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stdout+result.stderr
     files = list((tmp_path / "data/Photon_shot_noise").glob("*/raw/scan_meta.npz"))
     assert len(files) == 1

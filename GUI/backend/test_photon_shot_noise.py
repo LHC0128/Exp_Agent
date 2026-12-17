@@ -11,6 +11,8 @@ from lab_workflows.experiment_modules.photon_shot_noise.definition import ADAPTE
 from lab_workflows.experiment_modules.photon_shot_noise.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.photon_shot_noise.test_analysis import synthetic_run, frozen_inputs
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .photon_shot_noise import PhotonShotNoiseSessionService, create_router
 
 ID = "photon-shot-noise"
@@ -18,7 +20,7 @@ BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic()+90
+    deadline = time.monotonic()+scaled_timeout(90)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -140,7 +142,7 @@ def test_history_parameters_readonly_real_analysis_and_directory_lock(client, mo
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     body = dict(revision=state["revision"],step_ids=["B01","B02","B03"],analysis_parameters={"FIT_START_IDX":1})
@@ -148,7 +150,7 @@ def test_history_parameters_readonly_real_analysis_and_directory_lock(client, mo
         response = client.post(f"{BASE}/runs/{run.name}/analysis",json=body)
         assert response.status_code == 200, response.text
         jid = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json=body).status_code == 409
     finally:
         release.set()
@@ -188,14 +190,14 @@ def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, mon
     execute, entered, release = ADAPTER._execute, Event(), Event()
     def blocked(module, **kwargs):
         entered.set()
-        assert release.wait(30)
+        assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER,"_execute",blocked)
     try:
         response = http.post(f"/api/runs/{run.name}/analyze",json={"experiment_id":ID})
         assert response.status_code == 200,response.text
         jid = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         state = client.get(f"{BASE}/runs/{run.name}/analysis").json()
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json={"revision":state["revision"],"step_ids":["B01"]}).status_code == 409
     finally:

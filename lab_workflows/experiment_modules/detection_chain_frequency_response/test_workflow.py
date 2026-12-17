@@ -17,6 +17,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 import yaml
 
+from test_support import scaled_timeout, terminate_process_tree
 from . import preparation, acquisition, workflow
 from .models import DetectionChainFrequencyResponseParams
 from .session import serve
@@ -224,7 +225,12 @@ class DetectionChainWorkflowTests(unittest.TestCase):
             dict(request_id="scan-again", revision=1, action="steps", step_ids=["A07"]),
             dict(request_id="old", revision=1, action="steps", step_ids=["A07"]),
         ]
-        output, error = process.communicate("".join(json.dumps(command) + "\n" for command in commands), timeout=60)
+        try:
+            output, error = process.communicate("".join(json.dumps(command) + "\n" for command in commands), timeout=scaled_timeout(60))
+        finally:
+            if process.poll() is None:
+                terminate_process_tree(process)
+                process.communicate()
         self.assertEqual(process.returncode, 0, output + error)
         snapshot = json.loads((self.root / "data/.gui_jobs/fake-session/session.json").read_text(encoding="utf-8"))
         self.assertEqual(snapshot["status"], "closed")

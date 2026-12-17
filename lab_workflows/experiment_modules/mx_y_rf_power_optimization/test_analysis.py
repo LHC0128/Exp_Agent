@@ -9,6 +9,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from ..mx_y_rf_grid_analysis import analyze_mx_y_rf_grid
 from ..mx_y_rf_sensitivity.analysis_plotting import _plot_full_analysis
 from ..mx_y_rf_sensitivity.point_analysis import evaluate_mx_y_rf_point
@@ -223,6 +225,7 @@ def test_cancel_is_not_swallowed_as_an_invalid_grid_point(run_dir, monkeypatch):
     assert not (run_dir / "results/optimization.npz").exists()
 
 
+@pytest.mark.timeout(600)
 def test_thin_entry_requires_explicit_directory_and_runs_real_child(run_dir):
     entry = Path(__file__).resolve().parents[3] / "experiments/Mx_Y_RF_Power_Optimization_plot.py"
     rejected = subprocess.run(
@@ -231,6 +234,7 @@ def test_thin_entry_requires_explicit_directory_and_runs_real_child(run_dir):
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=scaled_timeout(30),
     )
     assert rejected.returncode != 0 and "run_dir" in rejected.stderr
     assert not (run_dir / "results/optimization.npz").exists()
@@ -240,7 +244,7 @@ def test_thin_entry_requires_explicit_directory_and_runs_real_child(run_dir):
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=90,
+        timeout=scaled_timeout(90),
     )
     assert child.returncode == 0, child.stdout + child.stderr
     assert (run_dir / "results/optimization.npz").is_file()

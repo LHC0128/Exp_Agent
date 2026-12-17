@@ -15,6 +15,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from lab_workflows.common import ProgressEvent, WorkflowCancelled
 from lab_workflows.workflow_stages import Stage, bind_rules, initial_states, stages_definition
 
@@ -38,7 +39,7 @@ TERMINAL = ("completed", "failed", "cancelled")
 
 
 def wait_until(predicate, timeout=10.0):
-    deadline = monotonic() + timeout
+    deadline = monotonic() + scaled_timeout(timeout)
     while monotonic() < deadline:
         if predicate():
             return
@@ -269,7 +270,7 @@ def test_background_session_rejects_external_commands(harness):
     )
     assert response.status_code == 200, response.text
     session_id, job_id = response.json()["session_id"], response.json()["job_id"]
-    assert harness.adapter.steps_started.wait(5)
+    assert harness.adapter.steps_started.wait(scaled_timeout(5))
 
     rejected = [
         ("post", f"{BASE}/sessions/{session_id}/steps", {"revision": 0, "step_ids": ["A01"]}),
@@ -344,7 +345,7 @@ def test_background_session_cancel_stops_auto_and_keeps_safe_cleanup(harness):
     )
     assert response.status_code == 200, response.text
     session_id, job_id = response.json()["session_id"], response.json()["job_id"]
-    assert harness.adapter.steps_started.wait(5)
+    assert harness.adapter.steps_started.wait(scaled_timeout(5))
 
     harness.manager.cancel(job_id)
     wait_until(lambda: harness.manager.get(job_id).status == "cancelled")
@@ -363,7 +364,7 @@ def test_background_session_close_communication_prevents_auto_commands(harness):
     )
     assert response.status_code == 200, response.text
     session_id, job_id = response.json()["session_id"], response.json()["job_id"]
-    assert harness.adapter.initial_publish_entered.wait(5)
+    assert harness.adapter.initial_publish_entered.wait(scaled_timeout(5))
 
     harness.service.close_communication()
     harness.adapter.initial_publish_gate.set()
@@ -494,7 +495,7 @@ def test_background_session_request_id_replays_and_conflicts(harness):
     assert response.status_code == 200, response.text
     payload = response.json()
     session_id, job_id = payload["session_id"], payload["job_id"]
-    assert harness.adapter.steps_started.wait(5)
+    assert harness.adapter.steps_started.wait(scaled_timeout(5))
 
     record = harness.manager.ledger.find_by_request_id("req-session-1")
     assert record["id"] == job_id
@@ -555,7 +556,7 @@ def test_background_session_replay_after_restart_returns_conflict_with_original_
     response = harness.client.post(BASE + "/sessions", json=body)
     assert response.status_code == 200, response.text
     session_id, job_id = response.json()["session_id"], response.json()["job_id"]
-    assert harness.adapter.steps_started.wait(5)
+    assert harness.adapter.steps_started.wait(scaled_timeout(5))
     ledger_path = harness.manager.ledger.path
 
     manager2 = JobManager(ledger=JobLedger(ledger_path))
@@ -632,7 +633,7 @@ def test_background_session_concurrent_same_request_id_single_session(harness):
     barrier = Barrier(4)
 
     def submit():
-        barrier.wait(5)
+        barrier.wait(scaled_timeout(5))
         return harness.service.create(
             {},
             step_ids=["A01"],
@@ -640,12 +641,12 @@ def test_background_session_concurrent_same_request_id_single_session(harness):
         )
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = [future.result(timeout=15) for future in [pool.submit(submit) for _ in range(4)]]
+        results = [future.result(timeout=scaled_timeout(15)) for future in [pool.submit(submit) for _ in range(4)]]
     identities = {(item["session_id"], item["job_id"]) for item in results}
     assert len(identities) == 1
     assert len(harness.manager.jobs) == 1
     assert len(harness.service.sessions) == 1
-    assert harness.adapter.steps_started.wait(5)
+    assert harness.adapter.steps_started.wait(scaled_timeout(5))
     harness.adapter.steps_gate.set()
     session_id, job_id = next(iter(identities))
     wait_until(lambda: harness.manager.get(job_id).status in TERMINAL)

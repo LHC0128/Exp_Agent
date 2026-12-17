@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from . import main
 from lab_workflows.experiments import catalog, get_experiment, list_experiments
 from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
@@ -57,6 +58,7 @@ assert not loaded, loaded
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=scaled_timeout(120),
     )
 
 

@@ -11,6 +11,8 @@ import yaml
 
 from GUI.backend.jobs import JobManager
 from GUI.backend.rf_sensitivity_aw_known_noise import RFKnownNoiseSessionService
+
+from test_support import scaled_timeout
 from GUI.backend.workflow_sessions import create_router
 from .definition import ADAPTER
 from .models import RFSensitivityKnownNoiseParams
@@ -22,7 +24,7 @@ BASE = "/api/experiments/rf-sensitivity-aw-known-noise"
 
 
 def wait_for(predicate):
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + scaled_timeout(120)
     while time.monotonic() < deadline:
         if predicate():
             return

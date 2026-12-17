@@ -164,7 +164,7 @@ def test_library_cancel_is_not_redelivered_to_cleanup_loops(root: Path) -> None:
         steps = []
         print("start", flush=True)
         try:
-            wait(30)
+            wait({scaled_timeout(30)})
         finally:
             restore_pump(steps)
             for item in ("park", "disconnect"):

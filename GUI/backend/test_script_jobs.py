@@ -14,19 +14,20 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from lab_workflows import script_subprocess
 
 from . import main
 from .jobs import JobManager, require_hardware_mode
 from .script_jobs import ScriptRejected, create_router, resolve_script, validate_argv
 
-WAIT_S = 20
+WAIT_S = scaled_timeout(20)
 TERMINAL = {"completed", "failed", "cancelled"}
 
 
 def _git(root: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(root), "-c", "user.name=test", "-c", "user.email=test@example.invalid",
-                    *args], check=True, capture_output=True)
+                    *args], check=True, capture_output=True, timeout=scaled_timeout(30))
 
 
 def _write(root: Path, relative: str, source: str) -> Path:

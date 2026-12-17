@@ -18,6 +18,8 @@ from lab_workflows.experiments import get_experiment
 from lab_workflows.steps import create_run_directory
 from lab_workflows.steps import direct_aw_control as engine
 from lab_workflows.steps import routed_signal_generator
+
+from test_support import scaled_timeout
 from . import workflow, preparation, excitation, phase, acquisition, _helpers
 from .models import RFSensitivityDirectAWParams
 from .stages import ACQUISITION
@@ -759,7 +761,7 @@ def test_wait_observes_cancel_file(tmp_path, monkeypatch):
     path.touch()
     monkeypatch.setenv("LAB_CANCEL_FILE", str(path))
     with pytest.raises(WorkflowCancelled):
-        workflow.wait(10)
+        workflow.wait(scaled_timeout(10))
 
 
 def test_parameter_waveform_and_mapping_preflight(control_source, rig, monkeypatch):

@@ -13,6 +13,7 @@ from urllib.parse import unquote
 
 import pytest
 
+from test_support import scaled_timeout
 ROOT = Path(__file__).resolve().parent.parent
 
 DOC_PATHS = ("README.md", "AGENTS.md", "docs/experiments/*.md")
@@ -34,7 +35,7 @@ _IGNORED: dict[str, bool] = {}
 def _tracked_documents() -> list[Path]:
     result = subprocess.run(
         ["git", "ls-files", "-z", "--", *DOC_PATHS],
-        cwd=ROOT, capture_output=True, check=True,
+        cwd=ROOT, capture_output=True, timeout=scaled_timeout(30), check=True,
     )
     return [ROOT / name for name in result.stdout.decode("utf-8").split("\0") if name]
 
@@ -43,7 +44,7 @@ def _ignored(rel: str) -> bool:
     if rel not in _IGNORED:
         result = subprocess.run(
             ["git", "check-ignore", "--", rel, rel + "/"],
-            cwd=ROOT, stdout=subprocess.DEVNULL,
+            cwd=ROOT, stdout=subprocess.DEVNULL, timeout=scaled_timeout(30),
         )
         _IGNORED[rel] = result.returncode == 0
     return _IGNORED[rel]

@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 from ...common import WorkflowCancelled, find_project_root
+from test_support import scaled_timeout
 from ..mx_y_rf_grid_analysis import analyze_mx_y_rf_grid
 from ..mx_y_rf_sensitivity.analysis_core import absolute_dispersive_response
 from ..mx_y_rf_sensitivity.analysis_plotting import _plot_full_analysis
@@ -265,7 +266,7 @@ def test_results_alias_to_raw_cannot_move_acquisition_files(run_dir):
     link = results / "points"
     if os.name == "nt":
         subprocess.run(["cmd", "/d", "/c", "mklink", "/J", str(link), str(run_dir / "raw/points")],
-            check=True, capture_output=True)
+            check=True, capture_output=True, timeout=scaled_timeout(15))
     else:
         link.symlink_to(run_dir / "raw/points", target_is_directory=True)
     before = raw_bytes(run_dir)
@@ -274,14 +275,15 @@ def test_results_alias_to_raw_cannot_move_acquisition_files(run_dir):
     assert raw_bytes(run_dir) == before
 
 
+@pytest.mark.timeout(600)
 def test_real_subprocess_and_thin_entrypoint_require_explicit_directory(run_dir):
     env = os.environ.copy() | {"LAB_RUN_DIR": str(run_dir), "LAB_TYPED_PARAMETERS": "{}", "PYTHONUTF8": "1", "MPLBACKEND": "Agg"}
     completed = subprocess.run([sys.executable, "-m", "lab_workflows.experiment_modules.mx_y_rf_probe_detuning_optimization.analysis"],
-        env=env, capture_output=True, text=True, encoding="utf-8", timeout=90)
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(90))
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert (run_dir / "results/optimization.json").is_file()
     script = find_project_root() / "experiments/Mx_Y_RF_Probe_Detuning_Optimization_plot.py"
-    missing = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    missing = subprocess.run([sys.executable, str(script)], env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(30))
     assert missing.returncode != 0 and "必须显式指定目录" in missing.stderr
 
 

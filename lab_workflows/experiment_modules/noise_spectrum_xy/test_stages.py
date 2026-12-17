@@ -13,6 +13,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from test_support import scaled_timeout, terminate_process_tree
 from . import workflow
 from .models import NoiseSpectrumXYParams
 from .session import serve
@@ -163,7 +164,12 @@ class StageTest(unittest.TestCase):
             dict(request_id="scan", revision=1, action="steps", step_ids=["A12"]),
             dict(request_id="old", revision=1, action="steps", step_ids=["A12"]),
         ]
-        output, error = process.communicate("".join(json.dumps(command) + "\n" for command in commands), timeout=30)
+        try:
+            output, error = process.communicate("".join(json.dumps(command) + "\n" for command in commands), timeout=scaled_timeout(30))
+        finally:
+            if process.poll() is None:
+                terminate_process_tree(process)
+                process.communicate()
         self.assertEqual(process.returncode, 0, output + error)
         snapshot = json.loads((self.root / "data/.gui_jobs/fake-session/session.json").read_text(encoding="utf-8"))
         self.assertEqual(snapshot["status"], "closed")

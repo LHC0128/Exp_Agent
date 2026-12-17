@@ -12,6 +12,8 @@ from lab_workflows.experiment_modules.mx_y_rf_probe_detuning_optimization.test_w
 from lab_workflows.experiment_modules.mx_y_rf_probe_detuning_optimization.test_analysis import synthetic_run
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.test_workflow import copy_config
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .mx_y_rf_probe_detuning_optimization import MxYRFProbeDetuningSessionService
 from .workflow_sessions import create_router
 
@@ -20,7 +22,7 @@ BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + scaled_timeout(60)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -136,7 +138,7 @@ def test_history_readonly_snapshots_and_real_analysis_directory_isolation(client
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
 
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
@@ -144,7 +146,7 @@ def test_history_readonly_snapshots_and_real_analysis_directory_isolation(client
         response = client.post(BASE + f"/runs/{run.name}/analysis", json=body)
         assert response.status_code == 200, response.text
         job_id = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.post(BASE + f"/runs/{run.name}/analysis", json=body).status_code == 409
     finally:
         release.set()

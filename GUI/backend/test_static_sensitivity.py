@@ -148,7 +148,7 @@ def workflow_client(tmp_path,monkeypatch):
 
 
 def wait_for(predicate):
-    deadline=time.monotonic()+20
+    deadline=time.monotonic()+scaled_timeout(20)
     while time.monotonic()<deadline:
         if predicate():
             return
@@ -329,7 +329,7 @@ def test_true_child_keeps_hardware_lock_during_safety_shutdown(workflow_client,m
     finally:
         (rig.root / "release_shutdown").touch()
         if closer:
-            closer.join(timeout=20)
+            closer.join(timeout=scaled_timeout(20))
             assert not closer.is_alive()
     wait_for(lambda:service.get(identifier)["status"]=="closed" and probe.status=="completed")
     assert service.get(identifier)["safety_shutdown"]["completed"] is True

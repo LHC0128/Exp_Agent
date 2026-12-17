@@ -9,6 +9,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from lab_workflows import common
 from lab_workflows.experiment_modules.scope_capture import run_format as scope_capture_format
 from lab_workflows.experiment_modules.static_sensitivity import run_format as static_sensitivity_format
@@ -460,7 +461,7 @@ def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
         request_id = f"coil-{i}"
         steps = ["B01", "B02", "B03", "B04"]
         receipt = lab.analyze(exp, run, revision=state["revision"], steps=steps, request_id=request_id)
-        job = lab.wait_job_summary(receipt["job_id"], timeout=120, compact=True)
+        job = lab.wait_job_summary(receipt["job_id"], timeout=scaled_timeout(120), compact=True)
         assert job["status"] == "completed", job["error"]
         assert "result" not in job
         assert [row["id"] for row in lab.find_jobs(request_id=request_id)] == [receipt["job_id"]]

@@ -10,6 +10,7 @@ from threading import Thread
 from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 from test_support import scaled_timeout
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.definition import ADAPTER
@@ -63,7 +64,12 @@ class KnownNoiseAPITest(unittest.TestCase):
         response = self.client.post(BASE+"/sessions", json={"parameters": scan_params().to_external()})
         self.assertEqual(response.status_code, 200, response.text)
         session_id = response.json()["session_id"]
-        self.wait(lambda: self.service.get(session_id)["status"] == "waiting")
+        self.wait(lambda: self.service.get(session_id)["status"] in ("waiting", "closed"))
+        self.assertEqual(
+            self.service.get(session_id)["status"],
+            "waiting",
+            self.manager.get(response.json()["job_id"]).error,
+        )
         return session_id
 
     def test_waiting_refresh_dependency_revision_and_eof_shutdown(self):
@@ -90,6 +96,7 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.assertFalse(self.manager.hardware_lock.locked())
         self.assertIsNone(KnownNoiseSessionService(lambda: self.root, self.manager).active())
 
+    @pytest.mark.timeout(600)
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
         for action in ("cancel", "finish"):
             with self.subTest(action=action):

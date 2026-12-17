@@ -19,6 +19,9 @@ from lockin_amplifier import daq, lockin_capabilities
 from ...common import WorkflowCancelled
 from ...steps.run_directory import RunDirectory
 from ...steps.dispersion import acquire_dispersion_point
+import pytest
+
+from test_support import scaled_timeout
 from ...steps import dispersion
 from ...steps.test_dispersion import FakeHF2
 from . import acquisition, analysis, analysis_steps, workflow, preparation, excitation, phase
@@ -472,6 +475,7 @@ class DCScanTests(unittest.TestCase):
         module.progress.return_value = [1]
         self.assertEqual(len(daq.acquire_data(instr, actual_rate=100)), 1)
 
+    @pytest.mark.timeout(600)
     def test_offline_fit_units_actual_rate_and_subprocess(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -487,11 +491,11 @@ class DCScanTests(unittest.TestCase):
             self.assertTrue((root / "results" / "run_summary.csv").is_file())
             self.assertFalse((root / "run_summary.csv").exists())
             env = dict(os.environ, LAB_RUN_DIR=str(root), MPLBACKEND="Agg", PYTHONUTF8="1")
-            process = subprocess.run([sys.executable, "-m", analysis.__name__], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
+            process = subprocess.run([sys.executable, "-m", analysis.__name__], env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(60))
             self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
             self.assertTrue(json.loads((root / "results" / "analysis.json").read_text(encoding="utf-8"))["success"])
             self.assertTrue((root / "results" / "full_analysiswithoutpump.pdf").is_file())
-            process = subprocess.run([sys.executable, "experiments/Static_Magnetic_Field_Sensitivity_plot.py", str(root)], capture_output=True, encoding="utf-8", env=dict(os.environ, PYTHONUTF8="1", MPLBACKEND="Agg"), timeout=60)
+            process = subprocess.run([sys.executable, "experiments/Static_Magnetic_Field_Sensitivity_plot.py", str(root)], capture_output=True, encoding="utf-8", env=dict(os.environ, PYTHONUTF8="1", MPLBACKEND="Agg"), timeout=scaled_timeout(60))
             self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
 
     def test_shared_reference_fit_does_not_freeze_center(self):
@@ -582,7 +586,7 @@ class DCScanTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "桥接已移除"):
                 workflow.run(StaticSensitivityParams())
             connect.assert_not_called()
-        process = subprocess.run([sys.executable, "experiments/Static_Magnetic_Field_Sensitivity.py", "--ramp-freq", "1"], capture_output=True, timeout=30)
+        process = subprocess.run([sys.executable, "experiments/Static_Magnetic_Field_Sensitivity.py", "--ramp-freq", "1"], capture_output=True, timeout=scaled_timeout(30))
         self.assertEqual(process.returncode, 2)
 
     def test_partial_scan_and_unusable_noise_are_diagnostic_failures(self):
@@ -649,7 +653,7 @@ class DCScanTests(unittest.TestCase):
                 self.assertIn("X_magnetic_field", config["safety_shutdown"]["preserved_outputs"])
                 self.assertTrue((directory / "raw/noise_raw/gs200_range_10mA/noise_0000.npy").is_file())
                 rig.tec.disconnect.assert_called()
-        process = subprocess.run([sys.executable, "-c", "from unittest.mock import patch; from lockin_amplifier import HF2Instrument;\nwith patch.object(HF2Instrument, 'connect', side_effect=AssertionError('不得连接')):\n import lab_workflows.experiment_modules.static_sensitivity.workflow\n import experiments.Static_Magnetic_Field_Sensitivity"], capture_output=True, timeout=30)
+        process = subprocess.run([sys.executable, "-c", "from unittest.mock import patch; from lockin_amplifier import HF2Instrument;\nwith patch.object(HF2Instrument, 'connect', side_effect=AssertionError('不得连接')):\n import lab_workflows.experiment_modules.static_sensitivity.workflow\n import experiments.Static_Magnetic_Field_Sensitivity"], capture_output=True, timeout=scaled_timeout(30))
         self.assertEqual(process.returncode, 0, process.stderr)
 
 

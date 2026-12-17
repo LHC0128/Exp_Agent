@@ -12,13 +12,15 @@ from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.test_workflow import copy_config
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .mx_y_optimal_control_rf_frequency_response import MxYOptimalControlFrequencySessionService, create_router
 
 BASE = "/api/experiments/" + ADAPTER.id
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 45
+    deadline = time.monotonic() + scaled_timeout(45)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -135,7 +137,7 @@ def test_independent_analysis_real_child_mutual_exclusion_and_history_snapshot(c
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     body = {"revision": revision, "step_ids": ["B01", "B02", "B03"], "analysis_parameters": {}}
@@ -143,7 +145,7 @@ def test_independent_analysis_real_child_mutual_exclusion_and_history_snapshot(c
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 200, response.text
         job = client.manager.get(response.json()["id"])
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked()
         duplicate = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert duplicate.status_code == 409 and duplicate.headers["X-Error-Code"] == "analysis_running"

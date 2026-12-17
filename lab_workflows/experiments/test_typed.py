@@ -16,6 +16,7 @@ from unittest.mock import Mock, patch
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from ..common import CancellationToken, WorkflowCancelled
 from ..experiment_params import ExperimentParams
 from ..experiment_runtime import report_runtime_progress, check_cancelled
@@ -48,7 +49,7 @@ def make_run(root, name="current", data_type="Example", experiment_id="example")
 
 
 def wait_for(predicate):
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + scaled_timeout(20)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -249,7 +250,7 @@ def test_real_child_cancellation_waits_for_safety_cleanup(adapter):
         assert not (adapter.root / "cleanup_finished").exists()
     finally:
         (adapter.root / "allow_cleanup").touch()
-        thread.join(20)
+        thread.join(scaled_timeout(20))
     assert not thread.is_alive()
     assert len(errors) == 1 and isinstance(errors[0], WorkflowCancelled)
     assert (adapter.root / "cleanup_finished").exists()

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from ...experiments.typed import TypedWorkflowAdapter
 from . import analysis, analysis_steps as steps, run_format, stages
 from .models import RfPhaseSensitivityParams
@@ -251,7 +252,7 @@ def test_real_analysis_subprocess_publishes_all_products(tmp_path):
                             LAB_PROGRESS_PROTOCOL="jsonl", PYTHONIOENCODING="utf-8")
     env.pop("LAB_CANCEL_FILE", None)
     child = subprocess.run([sys.executable, "-B", "-m", analysis.__name__], cwd=ROOT, env=env,
-                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+                           capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(60))
     assert child.returncode == 0, child.stderr + child.stdout
     assert "__LAB_PROGRESS__" in child.stdout
     assert analysis.AnalysisWorkflow(run).snapshot()["steps"]["B01"]["status"] == "completed"

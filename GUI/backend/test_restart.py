@@ -13,6 +13,8 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from test_support import scaled_timeout
+
 from . import __main__ as backend_entry
 from . import main
 from .jobs import Job, JobManager, RestartInProgressError
@@ -150,7 +152,7 @@ class ExitWatchTests(unittest.TestCase):
 
             thread.start()
             stop_file.touch()
-            thread.join(3)
+            thread.join(scaled_timeout(3))
 
         self.assertFalse(thread.is_alive())
         self.assertTrue(stop_requested.is_set())
@@ -166,7 +168,7 @@ class ExitWatchTests(unittest.TestCase):
         )
 
         thread.start()
-        thread.join(3)
+        thread.join(scaled_timeout(3))
 
         self.assertFalse(thread.is_alive())
         self.assertTrue(stop_requested.is_set())

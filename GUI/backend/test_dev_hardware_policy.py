@@ -6,13 +6,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from . import main
 from .jobs import DevHardwareDisabled, JobManager, require_hardware_mode
 from .workflow_sessions import WorkflowSessionService
 
 
 def finished(manager, job):
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + scaled_timeout(5)
     while manager.get(job.id).status not in {"completed", "failed", "cancelled"}:
         assert time.monotonic() < deadline, "假任务未结束"
         time.sleep(0.01)

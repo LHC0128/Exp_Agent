@@ -13,6 +13,8 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.definition impo
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.test_workflow import copy_config, scan_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.test_analysis import synthetic_run
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .noise_spectrum_xy_probe_am import ProbeAMSessionService
 from .workflow_sessions import create_router
 
@@ -42,7 +44,7 @@ class ProbeAMAPITest(unittest.TestCase):
         self.addCleanup(self.stop)
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + scaled_timeout(30)
         while time.monotonic() < deadline:
             if predicate():
                 return

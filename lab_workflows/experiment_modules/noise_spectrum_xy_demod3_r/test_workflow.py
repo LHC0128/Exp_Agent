@@ -10,6 +10,8 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from lockin_amplifier import daq
 from ...common import WorkflowCancelled, load_mapping
 from ...steps import routed_signal_generator
@@ -510,7 +512,7 @@ def test_real_full_entry_subprocess_writes_raw_and_shutdown(tmp_path):
         LAB_TYPED_PARAMETERS=json.dumps(small_params().to_external()))
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", __name__], cwd=ROOT,
-        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stdout + result.stderr
     files = list((tmp_path / "data" / preparation.run_format.DATA_TYPE).glob("*/raw/demod3_r_mean_matrix.npz"))
     assert len(files) == 1

@@ -10,6 +10,8 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.definition impo
 from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.test_analysis import synthetic_run
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .noise_spectrum_xy_demod3_r import NoiseSpectrumXYDemod3RSessionService, create_router
 
 ID = "noise-spectrum-xy-demod3-r"
@@ -17,7 +19,7 @@ BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 90
+    deadline = time.monotonic() + scaled_timeout(90)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -129,14 +131,14 @@ def test_history_readonly_analysis_child_directory_isolation_and_lock(client, mo
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     try:
         response = client.post(f"{BASE}/runs/{run.name}/analysis", json=body)
         assert response.status_code == 200, response.text
         job_id = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.post(f"{BASE}/runs/{run.name}/analysis", json=body).status_code == 409
     finally:
         release.set()
@@ -185,14 +187,14 @@ def test_main_discovery_lifespan_preflight_and_legacy_analysis_lock(client, monk
     entered, release, execute = Event(), Event(), ADAPTER._execute
     def blocked(module, **kwargs):
         entered.set()
-        assert release.wait(30)
+        assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     try:
         response = http.post(f"/api/runs/{run.name}/analyze", json={"experiment_id": ID})
         assert response.status_code == 200, response.text
         job_id = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         state = client.get(f"{BASE}/runs/{run.name}/analysis").json()
         assert client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision":state["revision"],"step_ids":["B01"]}).status_code == 409
     finally:

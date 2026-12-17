@@ -9,6 +9,8 @@ from lab_workflows.experiment_modules.projection_noise.definition import ADAPTER
 from lab_workflows.experiment_modules.projection_noise.test_workflow import small_params, copy_config
 from lab_workflows.experiment_modules.projection_noise.test_analysis import synthetic_run, legacy_run
 from .jobs import JobManager
+
+from test_support import scaled_timeout
 from .projection_noise import ProjectionNoiseSessionService, create_router
 
 ID = "projection-noise"
@@ -16,7 +18,7 @@ BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + scaled_timeout(60)
     while time.monotonic() < deadline:
         if predicate(): return
         time.sleep(0.025)
@@ -124,14 +126,14 @@ def test_history_snapshots_readonly_and_actual_analysis_isolated_per_directory(c
     execute, entered, release = ADAPTER._execute, Event(), Event()
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
-            entered.set(); assert release.wait(30)
+            entered.set(); assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     try:
         response = client.post(BASE + f"/runs/{run.name}/analysis", json=body)
         assert response.status_code == 200, response.text
         jid = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.post(BASE + f"/runs/{run.name}/analysis", json=body).status_code == 409
     finally:
         release.set()
@@ -177,13 +179,13 @@ def test_main_registration_generic_reanalysis_and_shared_directory_lock(client, 
     execute, entered, release = ADAPTER._execute, Event(), Event()
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
-            entered.set(); assert release.wait(30)
+            entered.set(); assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     state = client.get(BASE + f"/runs/{run.name}/analysis").json()
     try:
         job = main._create_analysis_job(run.name, main.AnalysisBody(experiment_id=ID))
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         response = client.post(BASE + f"/runs/{run.name}/analysis", json=dict(
             revision=state["revision"], step_ids=["B01", "B02"], analysis_parameters={}))
         assert response.status_code == 409

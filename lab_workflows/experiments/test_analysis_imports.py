@@ -12,6 +12,7 @@ import time
 import pytest
 import yaml
 
+from test_support import scaled_timeout, terminate_process_tree
 from .registry import list_experiments
 
 
@@ -28,7 +29,7 @@ def test_analysis_import_needs_no_run_context_or_project_cwd(tmp_path, experimen
         "import importlib,sys; importlib.import_module(sys.argv[1])", module]
     started = time.monotonic()
     result = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True,
-        text=True, encoding="utf-8", timeout=120)
+        text=True, encoding="utf-8", timeout=scaled_timeout(120))
     print(json.dumps(dict(experiment_id=experiment_id, command=command, cwd=str(tmp_path),
         returncode=result.returncode, elapsed_seconds=time.monotonic() - started), ensure_ascii=False))
     print(result.stdout, result.stderr)
@@ -67,12 +68,13 @@ def check_real_analysis_module(run, module, artifact, mode):
                 assert kwargs["env"]["LAB_RUN_DIR"] == str(run)
                 assert kwargs["env"].get("LAB_TYPED_PARAMETERS") != "invalid old context"
                 process = popen([sys.executable, *argv[1:]], **kwargs)
+                timeout_s = scaled_timeout(120)
                 def expire():
                     if process.poll() is None:
-                        print(json.dumps(dict(child_timeout=120, pid=process.pid)), flush=True)
-                        process.kill()
+                        print(json.dumps(dict(child_timeout=timeout_s, pid=process.pid)), flush=True)
+                        terminate_process_tree(process)
 
-                timer = threading.Timer(120, expire)
+                timer = threading.Timer(timeout_s, expire)
                 timer.daemon = True
                 launches.append(([sys.executable, *argv[1:]], process, timer))
                 timer.start()
@@ -95,7 +97,7 @@ def check_real_analysis_module(run, module, artifact, mode):
             assert not list((cwd / "data/.gui_jobs").glob("*.cancel"))
         else:
             result = subprocess.run(command, cwd=cwd, env=env, capture_output=True,
-                text=True, encoding="utf-8", timeout=120)
+                text=True, encoding="utf-8", timeout=scaled_timeout(120))
             returncode, stdout, stderr = result.returncode, result.stdout, result.stderr
         print(json.dumps(dict(command=command, cwd=str(cwd), mode=mode,
             run_dir=env.get("LAB_RUN_DIR"), elapsed_seconds=time.monotonic()-started,

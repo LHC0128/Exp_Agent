@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
@@ -84,7 +85,7 @@ class FakeSignal:
                 self.dc[channel] = float(value)
                 if getattr(self.rig, "shutting_down", False) and (self.rig.root / "pause-shutdown").is_file():
                     (self.rig.root / "shutdown-entered").touch()
-                    deadline = time.monotonic() + 40
+                    deadline = time.monotonic() + scaled_timeout(40)
                     while not (self.rig.root / "release-shutdown").is_file():
                         if time.monotonic() > deadline:
                             raise TimeoutError("假仪器等待收尾释放超时")

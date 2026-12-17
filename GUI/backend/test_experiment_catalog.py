@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 import yaml
 
 from GUI.backend import main
+
+from test_support import scaled_timeout
 from lab_workflows.experiments import catalog
 from lab_workflows.experiments.contracts import ExperimentDefinition
 
@@ -126,8 +128,8 @@ class ExperimentCatalogTests(unittest.TestCase):
         with patch.object(catalog, "save_catalog", side_effect=slow_save), ThreadPoolExecutor(max_workers=2) as pool:
             archive = pool.submit(catalog.set_experiment_archived, "fake-a", True, self.categories)
             rename = pool.submit(catalog.set_experiment_metadata, "fake-a", "新名称", "新介绍", self.categories)
-            archive.result(timeout=5)
-            rename.result(timeout=5)
+            archive.result(timeout=scaled_timeout(5))
+            rename.result(timeout=scaled_timeout(5))
         saved = catalog.load_catalog(self.categories)
         self.assertEqual(saved["archived_experiments"], ["fake-a"])
         self.assertEqual(saved["experiment_titles"]["fake-a"], "新名称")

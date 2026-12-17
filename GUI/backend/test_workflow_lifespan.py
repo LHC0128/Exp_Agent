@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from lab_workflows.experiments import list_experiments
 
+from test_support import scaled_timeout
 from . import main
 from .jobs import JobManager, ShutdownInProgressError
 from .workflow_sessions import WorkflowSessionService, XYSession, XYStageState
@@ -115,17 +116,17 @@ def test_lifespan_cancellation_does_not_skip_global_cleanup_or_start_queued_work
 
     def run(job):
         running.set()
-        assert job.cancellation.wait(2)
+        assert job.cancellation.wait(scaled_timeout(2))
         cleaning.set()
-        assert release.wait(2), "测试必须释放收尾屏障"
+        assert release.wait(scaled_timeout(2)), "测试必须释放收尾屏障"
         job.cancellation.raise_if_cancelled()
 
     first = manager.create("experiment:demo", run)
-    assert running.wait(2)
+    assert running.wait(scaled_timeout(2))
     second = manager.create("clock-sync", other_runner)
     with manager._hardware_condition:
         assert manager._hardware_condition.wait_for(
-            lambda: manager.queued_hardware_count() == 1, timeout=2,
+            lambda: manager.queued_hardware_count() == 1, timeout=scaled_timeout(2),
         )
 
     def close():
