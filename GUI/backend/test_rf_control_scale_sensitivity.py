@@ -64,7 +64,7 @@ def test_flow_schema_and_all_fields_have_editors(client):
     assert "手动相位" in description and "其余校相不跨点继承" in description
     assert client.get(BASE + "/workflow/diagram").json()["type"] == "excalidraw"
     assert client.get(BASE + "/sessions/active").json() is None
-    assert main.rf_control_scale_sessions in main._workflow_session_services()
+    assert main.workflow_services[run_format.EXPERIMENT_ID] in main._workflow_session_services()
     fixture = Path(__file__).resolve().parents[1] / "frontend/src/pages/rfControlScaleWorkflow.fixture.json"
     assert json.loads(fixture.read_text(encoding="utf-8")) == flow
 
@@ -138,7 +138,7 @@ def test_analysis_options_use_external_keys_and_accept_both_cases(client, tmp_pa
 
 
 def test_session_revision_dependencies_finish_and_hardware_queue(client, monkeypatch):
-    service = main.rf_control_scale_sessions
+    service = main.workflow_services[run_format.EXPERIMENT_ID]
     job = Mock(status="running")
     job.cancellation.cancelled = False
     monkeypatch.setattr(main.manager, "get", lambda _: job)

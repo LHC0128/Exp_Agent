@@ -1,6 +1,6 @@
 """Mx 主磁场（GS200）频率标定实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxMainFieldCalibrationParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -44,6 +44,7 @@ DEFINITION = ExperimentDefinition(
         "A04 先关闭并清零 Signal Output 1 与 MF-MOD，A09 逐项回读输出关闭、载波幅值与偏置归零。",
     ),
     schema_version=ADAPTER.params_type.schema_version,
+    workflow_api=WorkflowApi(history="include_history"),
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight,

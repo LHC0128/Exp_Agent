@@ -12,7 +12,7 @@ from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.test_workflow import copy_config
 from .jobs import JobManager
-from .mx_y_optimal_control_rf_frequency_response import MxYOptimalControlFrequencySessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/" + ADAPTER.id
 
@@ -33,7 +33,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / diagram.relative_to(tmp_path)).read_bytes())
     manager = JobManager()
-    service = MxYOptimalControlFrequencySessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-y-optimal-control-rf-frequency-response", lambda: tmp_path, manager)
     execute = ADAPTER._execute
     def child(module, **kwargs):
         if module.endswith(".session"):
@@ -43,7 +43,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(models, "find_project_root", lambda: tmp_path)
     monkeypatch.setenv("MX_Y_OPTIMAL_FREQUENCY_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -95,7 +95,8 @@ def test_child_lock_dependency_revision_refresh_and_finish(client):
     state = steps(client, session_id, ["A01", "A02", "A03"])
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
-    assert MxYOptimalControlFrequencySessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-y-optimal-control-rf-frequency-response",
+                         lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A04", "A05", "A06"])
     assert state["steps"]["A03"]["status"] == "stale"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})
