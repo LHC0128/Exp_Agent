@@ -16,6 +16,7 @@ from lockin_amplifier import lockin_capabilities
 from lockin_amplifier.acquisition import acquisition_module, nearest_scope_rate, restore_demod_streams
 from ...common import WorkflowCancelled, load_mapping
 from ...steps import routed_signal_generator
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition, storage, stages
 from .models import PhotonShotNoiseParams
 
@@ -450,8 +451,7 @@ def test_hf2_mfli_auto_modules_save_final_rate_and_time(tmp_path, monkeypatch, m
     copy_config(tmp_path)
     path = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0","lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246" if model == "HF2" else "mfli_dev30661"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246" if model == "HF2" else "mfli_dev30661")
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     params = replace(small_params(), hf2_demod_rate=rate, acq_duration=0.01, acq_repeats=1)
     rig = install_rig(tmp_path,monkeypatch,params)

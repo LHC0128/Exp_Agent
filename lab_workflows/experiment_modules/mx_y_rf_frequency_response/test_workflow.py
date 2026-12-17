@@ -13,6 +13,7 @@ from lockin_amplifier import HF2Instrument, DAQResult
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import preparation as sensitivity_preparation, acquisition
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition_steps
 from .analysis_core import bloch_response
 from .models import MxYRFFrequencyResponseParams
@@ -46,8 +47,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 

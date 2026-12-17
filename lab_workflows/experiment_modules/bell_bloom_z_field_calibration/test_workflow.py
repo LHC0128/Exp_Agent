@@ -10,6 +10,7 @@ import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, acquisition, _helpers
 from .models import BellBloomZFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
@@ -43,8 +44,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
