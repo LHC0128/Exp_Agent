@@ -15,7 +15,6 @@
     python -m tools.lab_client results <实验ID> [运行ID] [--limit N] [--offset N] [--full]
     python -m tools.lab_client compare <实验ID> <运行ID> [<运行ID> ...] [--budget N]
     python -m tools.lab_client compose <源实验ID> <运行ID> <目标实验ID> [--metric 目标字段=源指标路径]... [--parameter 目标字段=源历史参数名]...
-    python -m tools.lab_client suggest --help
     python -m tools.lab_client analysis <实验ID> <运行ID>
     python -m tools.lab_client analyze <实验ID> <运行ID> --revision N --steps B01,B02 [--param 名=值] [--request-id ID]
     python -m tools.lab_client run <实验ID> --allow <实验ID> \\
@@ -672,7 +671,7 @@ class LabClient:
         metrics: dict[str, str] | None = None,
         parameters: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """只读生成跨实验复用计划；不授权、不预检、不提交，授权与预检仍由 run/submit 执行。"""
+        """只读聚合跨实验源值与 schema 事实；不做策略判断，不授权、不预检、不提交。"""
         source_experiment_id = _require_path_segment(source_experiment_id, "源实验 ID")
         run_id = _require_path_segment(run_id, "运行 ID")
         target_experiment_id = _require_path_segment(target_experiment_id, "目标实验 ID")
@@ -1304,7 +1303,8 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"{_agent_views.PARAMETERS_HELP}；可重复（每 RUN 不额外发 GET）",
     )
     compose = sub.add_parser(
-        "compose", help="只读生成跨实验复用计划（不授权、不预检、不提交；overrides 仍由 run/submit 授权预检）"
+        "compose",
+        help="只读聚合跨实验源值与 schema 事实（不做单位/质量/约束策略判断，不授权、不预检、不提交）",
     )
     compose.add_argument("source_experiment_id")
     compose.add_argument("run_id")
@@ -1353,19 +1353,6 @@ def build_parser() -> argparse.ArgumentParser:
     submit.add_argument("--steps", help="必填：显式提交步骤，逗号分隔（非空、唯一、不含结束节点，不会隐式全选）")
     submit.add_argument("--dry-run", action="store_true", help="只做检查与 GUI 预检，不提交后台会话")
     submit.add_argument("--request-id", help="可选幂等键：1-128 个可见 ASCII 字符（不含空白）")
-    suggest = sub.add_parser("suggest", help="从有序运行记录推导一轮候选，只读")
-    suggest.add_argument("experiment_id")
-    suggest.add_argument("--run-id", action="append", help="按轮次提供已完成的运行 ID，可重复")
-    suggest.add_argument("--request-id", required=True, help="本次搜索唯一编号")
-    suggest.add_argument("--parameter", required=True, help="待调数值参数名")
-    suggest.add_argument("--candidate", required=True, type=parse_value, action="append",
-                         help="按严格升序逐个提供候选值，使用参数自身单位")
-    suggest.add_argument("--metric", required=True, help="已登记单位的指标路径")
-    suggest.add_argument("--unit", required=True, help="指标单位")
-    suggest.add_argument("--target-min", type=float, required=True)
-    suggest.add_argument("--target-max", type=float, required=True)
-    suggest.add_argument("--direction", choices=("increasing", "decreasing"), required=True)
-    suggest.add_argument("--max-rounds", type=int, required=True)
     script = sub.add_parser("script-run", help="在授权范围内经 GUI 代跑 scripts/ 下的连仪器脚本")
     script.add_argument("path", help="相对运行目录根、以 / 分隔，如 scripts/<类型>/<脚本>.py")
     script.add_argument("--allow-script", action="append", default=[], required=True,
@@ -1481,15 +1468,6 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
             metrics=metrics,
             parameters=parameters,
         )
-    if args.command == "suggest":
-        if __package__:
-            from . import lab_iteration
-        else:
-            import lab_iteration
-        search = dict(request_id=args.request_id, parameter=args.parameter, candidates=args.candidate,
-                      metric=args.metric, unit=args.unit, target_min=args.target_min,
-                      target_max=args.target_max, direction=args.direction, max_rounds=args.max_rounds)
-        return EXIT_OK, lab_iteration.suggest(client, args.experiment_id, run_ids=args.run_id, **search)
     if args.command == "submit":
         kwargs = _authorization_request(args)
         if args.request_id is not None:

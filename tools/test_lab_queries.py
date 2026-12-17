@@ -1522,21 +1522,18 @@ def test_results_metrics_and_parameters_cli_mcp_client_share_shape_and_two_gets(
                 "path": "pressure_pa",
                 "value": 1.25,
                 "unit": None,
-                "unit_source": None,
                 "status": "ok",
             },
             {
                 "path": "nested.value",
                 "value": 2.5,
                 "unit": None,
-                "unit_source": None,
                 "status": "ok",
             },
             {
                 "path": "flag",
                 "value": None,
                 "unit": None,
-                "unit_source": None,
                 "status": "unavailable",
                 "reason": "布尔值按约定排除",
             },
@@ -1544,7 +1541,6 @@ def test_results_metrics_and_parameters_cli_mcp_client_share_shape_and_two_gets(
                 "path": "missing",
                 "value": None,
                 "unit": None,
-                "unit_source": None,
                 "status": "unavailable",
                 "reason": "summary 缺少该路径",
             },
@@ -1681,7 +1677,6 @@ def test_results_metrics_blocked_states_no_values_with_status_and_reason(
             "path": "pressure_pa",
             "value": None,
             "unit": None,
-            "unit_source": None,
             "status": "blocked",
             "reason": payload["metrics_reason"],
         }
@@ -1881,7 +1876,7 @@ def test_compare_metrics_blocked_and_malformed_analysis_behaviour(cli, backend):
     ]
 
 
-def test_show_full_metrics_descriptions_for_mapped_experiment(cli, client, backend):
+def test_show_full_has_empty_metrics_without_fixed_catalog(cli, client, backend):
     from tools import lab_mcp_server
 
     mapped = "mx-standard-rf-phase-sensitivity"
@@ -1895,17 +1890,15 @@ def test_show_full_metrics_descriptions_for_mapped_experiment(cli, client, backe
     expected_requests = [("GET", f"/api/experiments/{mapped}")]
     code, payload, err = cli("show", mapped, "--full")
     assert code == EXIT_OK, err
-    metrics = {item["path"]: item for item in payload["metrics"]}
-    assert metrics["circle_fit.radius_v"]["unit"] == "V"
-    assert metrics["circle_fit.radius_v"]["unit_source"]
-    assert metrics["band_3_50_hz.projected_rad_per_sqrt_hz"]["unit"] == "rad/√Hz"
+    assert payload["metrics"] == []
+    assert "unit_source" not in json.dumps(payload, ensure_ascii=False)
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
 
     backend.requests.clear()
-    assert client.show(mapped, full=True)["metrics"] == payload["metrics"]
+    assert client.show(mapped, full=True)["metrics"] == []
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
     backend.requests.clear()
-    assert lab_mcp_server.call_show(client, mapped, full=True)["report"]["metrics"] == payload["metrics"]
+    assert lab_mcp_server.call_show(client, mapped, full=True)["report"]["metrics"] == []
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
 
     backend.requests.clear()
@@ -1923,14 +1916,7 @@ def test_show_full_metrics_descriptions_for_mapped_experiment(cli, client, backe
     }
     backend.show_experiments[sine] = (sine_experiment, {"fields": []}, None)
     backend.requests.clear()
-    sine_report = client.show(sine, full=True)
-    sine_metrics = {item["path"]: item for item in sine_report["metrics"]}
-    assert sine_metrics["working_point.slope_v_per_rad"]["tangent_mode"] is True
-    assert sine_metrics["circle_fit.radius_v"]["tangent_mode"] is False
-    assert all(isinstance(item["tangent_mode"], bool) for item in sine_report["metrics"])
-    assert len(backend.requests) == 1
-    backend.requests.clear()
-    assert all("tangent_mode" not in item for item in client.show(mapped, full=True)["metrics"])
+    assert client.show(sine, full=True)["metrics"] == []
     assert len(backend.requests) == 1
 
 

@@ -9,7 +9,6 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
-from dataclasses import dataclass
 from typing import Any
 
 EXIT_OK, EXIT_RUN_FAILED, EXIT_REFUSED, EXIT_CLEANUP_UNCONFIRMED = 0, 1, 2, 3
@@ -19,17 +18,17 @@ AGENT_CAPABILITIES = ("compact_views",)
 
 EXIT_CODE_HELP = "0 成功/预检通过；1 实验失败/取消/中断；2 拒绝/接口错误；3 安全收尾未确认"
 CLEANUP_UNCONFIRMED_HELP = "安全收尾未确认：立即停止后续上机，请用户到 GUI 核查，不要重试。"
-SHOW_HELP = "查看实验参数与步骤（默认旧紧凑字段；--full 查上下限/枚举/分析步骤/指标描述）"
+SHOW_HELP = "查看实验参数与步骤（默认旧紧凑字段；--full 查上下限/枚举/分析步骤）"
 SHOW_FULL_HELP = (
     "完整投影：含 description、字段上下限(0保留)、枚举 options、type/read_only、"
-    "紧凑 analysis_steps 与指标描述 metrics"
+    "紧凑 analysis_steps；metrics 为空数组（无固定指标表，按实际 summary 显式点路径提取）"
 )
 JOB_COMPACT_HELP = "仅返回摘要投影，不含 events/result"
 WAIT_READ_ONLY_HELP = "只读等待任务进入终态并返回摘要（不取消任务）"
 WAIT_TIMEOUT_HELP = "等待上限（秒，正有限数），超时不取消任务"
 METRICS_HELP = (
-    "按需提取 /analysis.summary 点路径标量；状态未完成/过期/冲突时不返回值并给 "
-    "metrics_status/metrics_reason"
+    "按需提取 /analysis.summary 中实际存在的显式点路径标量（无固定指标表/单位映射，"
+    "unit 为 null）；状态未完成/过期/冲突时不返回值并给 metrics_status/metrics_reason"
 )
 PARAMETERS_HELP = "按需读取 /summary.parameters 历史参数快照键；缺键不填当前默认值"
 BUDGET_HELP = "每唯一 RUN 一次 GET 的次数上限，超出在发请求前直接拒绝"
@@ -83,236 +82,10 @@ def wait_error_message(job_id: str, *, interrupted: bool = False) -> str:
 # ---------------------------------------------------------------- 指标与参数投影
 
 _MISSING = object()
-_MK_X = "mx-standard-rf-phase-sensitivity"
-_MK_SINE = "mx-sine-control-rf-phase-sensitivity"
-_COIL = "coil-constant-calibration"
+_NATIVE_QUALITY_PATHS = ("quality_passed", "success", "phase_referral.quality")
 
 _METRIC_PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$")
 _PARAMETER_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
-
-
-@dataclass(frozen=True, slots=True)
-class MetricSpec:
-    """一个已核实单位的指标字段描述。"""
-
-    path: str
-    unit: str
-    unit_source: str
-    uncertainty_path: str | None = None
-    uncertainty_unit_source: str | None = None
-
-
-_MX_CORE = "lab_workflows/experiment_modules/z_chain_common/mx_phase.py"
-_MX_ANALYSIS = "lab_workflows/experiment_modules/z_chain_common/mx_phase_sensitivity_analysis.py"
-_MX_TRANSFER = "lab_workflows/experiment_modules/z_chain_common/transfer.py"
-_MX_TANGENT_SELECTION = "lab_workflows/experiment_modules/z_chain_common/mx_tangent_selection.py"
-_SINE_TANGENT = "lab_workflows/experiment_modules/mx_sine_control_rf_phase_sensitivity/tangent_analysis.py"
-_COIL_STEPS = "lab_workflows/experiment_modules/coil_constant_calibration/analysis_steps.py"
-
-_MX_SHARED_SPECS = (
-    MetricSpec("circle_fit.center_x_v", "V", f"{_MX_CORE}:131-133 (circle_fit)"),
-    MetricSpec("circle_fit.center_y_v", "V", f"{_MX_CORE}:131-133 (circle_fit)"),
-    MetricSpec("circle_fit.radius_v", "V", f"{_MX_CORE}:131-133 (circle_fit)"),
-    MetricSpec("circle_fit.rms_residual_v", "V", f"{_MX_CORE}:131-133 (circle_fit)"),
-    MetricSpec("circle_fit.max_abs_residual_v", "V", f"{_MX_CORE}:131-133 (circle_fit)"),
-    MetricSpec("diagram.tangent_median_v_per_rad", "V/rad", f"{_MX_CORE}:179 (diagram_metrics)"),
-    MetricSpec("diagram.tangent_relative_spread", "1", f"{_MX_CORE}:180-181 (无量纲比值)"),
-    MetricSpec(
-        "diagram.tangent_over_radius",
-        "1",
-        f"{_MX_ANALYSIS}:292 (tangent_median_v_per_rad / radius_v，无量纲)",
-    ),
-    MetricSpec("diagram.step_deg_median", "deg", f"{_MX_CORE}:160,178 (step_deg=degrees)"),
-    MetricSpec("working_point.command_deg", "deg", f"{_MX_ANALYSIS}:655 (command_deg)"),
-    MetricSpec(
-        "working_point.coarse_phasor_angle_deg",
-        "deg",
-        f"{_MX_ANALYSIS}:657 (coarse phasor angle_deg)",
-    ),
-    MetricSpec(
-        "working_point.noise_phasor_angle_deg",
-        "deg",
-        f"{_MX_ANALYSIS}:656 (noise phasor angle_deg)",
-    ),
-    MetricSpec(
-        "working_point.noise_slope_v_per_rad",
-        "V/rad",
-        f"{_MX_ANALYSIS}:658 (noise_slope_v_per_rad)",
-    ),
-    MetricSpec(
-        "working_point.first_point_drift_v",
-        "V",
-        f"{_MX_ANALYSIS}:661 (first_point_drift_v)",
-    ),
-    MetricSpec(
-        "working_point.warmup_delta_v",
-        "V",
-        f"{_MX_ANALYSIS}:662 (warmup_delta_v)",
-    ),
-    MetricSpec(
-        "band_3_50_hz.theta_rad_per_sqrt_hz",
-        "rad/√Hz",
-        f"{_MX_ANALYSIS}:712-718 (band_3_50_hz.*_rad_per_sqrt_hz)",
-    ),
-    MetricSpec(
-        "band_3_50_hz.y_over_slope_rad_per_sqrt_hz",
-        "rad/√Hz",
-        f"{_MX_ANALYSIS}:712-718 (band_3_50_hz.*_rad_per_sqrt_hz)",
-    ),
-    MetricSpec(
-        "band_3_50_hz.projected_rad_per_sqrt_hz",
-        "rad/√Hz",
-        f"{_MX_ANALYSIS}:712-718 (band_3_50_hz.*_rad_per_sqrt_hz)",
-    ),
-    MetricSpec(
-        "band_3_50_hz.mains_theta_rad_per_sqrt_hz",
-        "rad/√Hz",
-        f"{_MX_ANALYSIS}:712-718 (band_3_50_hz.*_rad_per_sqrt_hz)",
-    ),
-    MetricSpec(
-        "band_3_50_hz.theta_over_y_route_ratio",
-        "1",
-        f"{_MX_ANALYSIS}:712-718 (同量纲相位 ASD 比值，无量纲)",
-    ),
-    MetricSpec(
-        "theta_diagnostic.wrap_spread_rad",
-        "rad",
-        f"{_MX_ANALYSIS}:695 (wrap_spread_rad)",
-    ),
-    MetricSpec(
-        "theta_diagnostic.ratio_band",
-        "1",
-        f"{_MX_ANALYSIS}:696 (ratio_band，无量纲)",
-    ),
-    MetricSpec(
-        "theta_diagnostic.lowpass_hz",
-        "Hz",
-        f"{_MX_ANALYSIS}:51,697 (NOISE_LOWPASS_HZ / lowpass_hz)",
-    ),
-    MetricSpec("rate_sa_s", "Sa/s", f"{_MX_ANALYSIS}:688 (rate_sa_s)"),
-    MetricSpec(
-        "response_fc_hz",
-        "Hz",
-        f"{_MX_ANALYSIS}:618,860 (response_fc_hz)",
-    ),
-    MetricSpec(
-        "transfer.h0_v_per_rad",
-        "V/rad",
-        f"{_MX_ANALYSIS}:865-875; {_MX_TRANSFER}:62-74 (h0_v_per_rad)",
-    ),
-    MetricSpec(
-        "transfer.fc_hz",
-        "Hz",
-        f"{_MX_ANALYSIS}:865-875; {_MX_TRANSFER}:62-74 (fc_hz)",
-    ),
-    MetricSpec(
-        "transfer.h0_to_k0_ratio",
-        "1",
-        f"{_MX_ANALYSIS}:872; {_MX_TRANSFER}:73-74 (h0/|k0|，无量纲)",
-    ),
-    MetricSpec(
-        "transfer.k0_closure.frequency_hz",
-        "Hz",
-        f"{_MX_ANALYSIS}:268-280 (_closure)",
-    ),
-    MetricSpec(
-        "transfer.k0_closure.normalized_gain",
-        "1",
-        f"{_MX_ANALYSIS}:268-280 (_closure)",
-    ),
-)
-
-
-def _band_specs(prefix: str) -> tuple[MetricSpec, ...]:
-    source = f"{_SINE_TANGENT}:85-93,191-199 (band fields in tangent summary)"
-    return (
-        MetricSpec(f"{prefix}.min_hz", "Hz", source),
-        MetricSpec(f"{prefix}.max_hz", "Hz", source),
-        MetricSpec(f"{prefix}.output_v_sqrt_hz", "V/√Hz", source),
-        MetricSpec(f"{prefix}.static_urad_sqrt_hz", "µrad/√Hz", source),
-        MetricSpec(f"{prefix}.model_urad_sqrt_hz", "µrad/√Hz", source),
-    )
-
-
-_SINE_TANGENT_SPECS = (
-    MetricSpec(
-        "working_point.coarse_command_deg",
-        "deg",
-        f"{_MX_TANGENT_SELECTION}:35 (coarse_command_deg)",
-    ),
-    MetricSpec(
-        "working_point.kx_v_per_rad",
-        "V/rad",
-        f"{_MX_TANGENT_SELECTION}:33-37 (kx_v_per_rad)",
-    ),
-    MetricSpec(
-        "working_point.ky_v_per_rad",
-        "V/rad",
-        f"{_MX_TANGENT_SELECTION}:33-37 (ky_v_per_rad)",
-    ),
-    MetricSpec(
-        "working_point.slope_v_per_rad",
-        "V/rad",
-        f"{_MX_TANGENT_SELECTION}:33-37 (slope_v_per_rad)",
-    ),
-    MetricSpec(
-        "working_point.residual_v",
-        "V",
-        f"{_MX_TANGENT_SELECTION}:34-37 (residual_v)",
-    ),
-    MetricSpec(
-        "working_point.center_drift_v",
-        "V",
-        f"{_SINE_TANGENT}:80 (center_drift_v)",
-    ),
-    MetricSpec(
-        "working_point.tangent_x",
-        "1",
-        f"{_SINE_TANGENT}:79-81 (单位切向分量，无量纲)",
-    ),
-    MetricSpec(
-        "working_point.tangent_y",
-        "1",
-        f"{_SINE_TANGENT}:79-81 (单位切向分量，无量纲)",
-    ),
-    MetricSpec(
-        "resolution_hz",
-        "Hz",
-        f"{_SINE_TANGENT}:191-199 (resolution_hz)",
-    ),
-    MetricSpec(
-        "segment_duration_s",
-        "s",
-        f"{_SINE_TANGENT}:191-199 (segment_duration_s)",
-    ),
-    *_band_specs("band_3_50_hz"),
-    *_band_specs("band_3_49_hz_open"),
-    *_band_specs("mains_50_hz"),
-)
-
-
-def _merge_specs(*groups: tuple[MetricSpec, ...]) -> tuple[MetricSpec, ...]:
-    merged: list[MetricSpec] = []
-    seen: set[str] = set()
-    for group in groups:
-        for spec in group:
-            if spec.path not in seen:
-                seen.add(spec.path)
-                merged.append(spec)
-    return tuple(merged)
-
-
-METRIC_SPECS: dict[str, tuple[MetricSpec, ...]] = {
-    _MK_X: _MX_SHARED_SPECS,
-    _MK_SINE: _merge_specs(_MX_SHARED_SPECS, _SINE_TANGENT_SPECS),
-    _COIL: (
-        MetricSpec("K_Hz_per_mA", "Hz/mA", _COIL_STEPS, "K_uncertainty_Hz_per_mA"),
-        MetricSpec("K_B_nT_per_mA", "nT/mA", _COIL_STEPS, "K_B_uncertainty_nT_per_mA"),
-        MetricSpec("I0_ma", "mA", _COIL_STEPS, "I0_uncertainty_ma"),
-    ),
-}
-
-_NATIVE_QUALITY_PATHS = ("quality_passed", "success", "phase_referral.quality")
 
 
 def _validate_selection(
@@ -348,28 +121,6 @@ def validate_parameter_names(parameters: Any) -> list[str] | None:
     )
 
 
-def metric_specs(experiment_id: str) -> tuple[MetricSpec, ...]:
-    return METRIC_SPECS.get(experiment_id, ())
-
-
-def describe_metrics(experiment_id: str) -> list[dict[str, Any]]:
-    """返回 show --full 使用的指标描述（不修改原目录）。"""
-    described: list[dict[str, Any]] = []
-    for spec in metric_specs(experiment_id):
-        item: dict[str, Any] = {
-            "path": spec.path,
-            "unit": spec.unit,
-            "unit_source": spec.unit_source,
-        }
-        if experiment_id == _MK_SINE:
-            item["tangent_mode"] = spec in _SINE_TANGENT_SPECS
-        if spec.uncertainty_path is not None:
-            item["uncertainty_path"] = spec.uncertainty_path
-            item["uncertainty_unit_source"] = spec.uncertainty_unit_source or spec.unit_source
-        described.append(item)
-    return described
-
-
 def _lookup(summary: Any, path: str) -> Any:
     current = summary
     for part in path.split("."):
@@ -395,62 +146,26 @@ def _scalar(value: Any) -> tuple[int | float | None, str | None]:
     return value, None
 
 
-def extract_metrics(
-    experiment_id: str,
-    summary: Mapping[str, Any],
-    paths: Sequence[str],
-    *,
-    catalog: Mapping[str, Sequence[MetricSpec]] | None = None,
-) -> list[dict[str, Any]]:
-    """从已校验的 /analysis.summary 提取指定点路径；仅输出有限非布尔标量。"""
-    specs = {spec.path: spec for spec in (catalog or METRIC_SPECS).get(experiment_id, ())}
+def extract_metrics(summary: Mapping[str, Any], paths: Sequence[str]) -> list[dict[str, Any]]:
+    """按显式点路径从已校验的分析 summary 提取有限非布尔标量；无固定指标表与单位映射。"""
     items: list[dict[str, Any]] = []
     for path in paths:
-        spec = specs.get(path)
         value, reason = _scalar(_lookup(summary, path))
         item: dict[str, Any] = {
             "path": path,
             "value": value,
-            "unit": spec.unit if spec is not None else None,
-            "unit_source": spec.unit_source if spec is not None else None,
+            "unit": None,
             "status": "ok" if reason is None else "unavailable",
         }
         if reason is not None:
             item["reason"] = reason
-        elif spec is not None and spec.uncertainty_path is not None:
-            uncertainty_value, uncertainty_reason = _scalar(_lookup(summary, spec.uncertainty_path))
-            if (
-                uncertainty_reason is None
-                and uncertainty_value is not None
-                and uncertainty_value >= 0
-            ):
-                item["uncertainty"] = {
-                    "path": spec.uncertainty_path,
-                    "value": uncertainty_value,
-                    "unit": spec.unit,
-                    "unit_source": spec.uncertainty_unit_source or spec.unit_source,
-                }
         items.append(item)
     return items
 
 
-def _blocked_metrics(
-    experiment_id: str,
-    paths: Sequence[str],
-    reason: str,
-    *,
-    catalog: Mapping[str, Sequence[MetricSpec]] | None = None,
-) -> list[dict[str, Any]]:
-    specs = {spec.path: spec for spec in (catalog or METRIC_SPECS).get(experiment_id, ())}
+def _blocked_metrics(paths: Sequence[str], reason: str) -> list[dict[str, Any]]:
     return [
-        {
-            "path": path,
-            "value": None,
-            "unit": specs[path].unit if path in specs else None,
-            "unit_source": specs[path].unit_source if path in specs else None,
-            "status": "blocked",
-            "reason": reason,
-        }
+        {"path": path, "value": None, "unit": None, "status": "blocked", "reason": reason}
         for path in paths
     ]
 
@@ -841,7 +556,6 @@ def project_extensions(
     parameters: Any = None,
     analysis: Mapping[str, Any] | None = None,
     analysis_error: Mapping[str, Any] | None = None,
-    catalog: Mapping[str, Sequence[MetricSpec]] | None = None,
 ) -> dict[str, Any]:
     """results/compare 共用的可选字段投影；未请求任何字段时返回空字典。"""
     metric_paths = validate_metric_paths(metrics)
@@ -860,16 +574,12 @@ def project_extensions(
         )
         block_reason = "；".join(verdict["reasons"]) if verdict["status"] != "ok" else None
         if block_reason is not None:
-            extras["metrics"] = _blocked_metrics(
-                experiment_id, metric_paths, block_reason, catalog=catalog
-            )
+            extras["metrics"] = _blocked_metrics(metric_paths, block_reason)
             extras["metrics_status"] = "blocked"
             extras["metrics_reason"] = block_reason
         else:
             summary = analysis.get("summary") if isinstance(analysis, Mapping) else {}
-            extras["metrics"] = extract_metrics(
-                experiment_id, summary, metric_paths, catalog=catalog
-            )
+            extras["metrics"] = extract_metrics(summary, metric_paths)
             extras["metrics_status"] = "ok"
             extras["metrics_reason"] = None
             extras["native_quality"] = native_quality(summary)
@@ -885,7 +595,6 @@ def project_run_summary(
     parameters: Any = None,
     analysis: Mapping[str, Any] | None = None,
     analysis_error: Mapping[str, Any] | None = None,
-    catalog: Mapping[str, Sequence[MetricSpec]] | None = None,
 ) -> dict[str, Any]:
     """把单次运行原始摘要投影为紧凑结果（身份校验 + 可选 metrics/parameters）。"""
     summary = summarize_run(experiment_id, run_id, payload)
@@ -897,7 +606,6 @@ def project_run_summary(
         parameters=parameters,
         analysis=analysis,
         analysis_error=analysis_error,
-        catalog=catalog,
     )
     return {**summary, **extras} if extras else summary
 
@@ -1042,7 +750,7 @@ def project_show(
                 analysis_steps.append(analysis)
             result["analysis_steps"] = analysis_steps
     if full:
-        result["metrics"] = describe_metrics(experiment_id)
+        result["metrics"] = []
     return result
 
 
@@ -1270,11 +978,10 @@ def _validate_metric_item(index: int, item: Any) -> dict[str, Any]:
     status = item.get("status")
     if not isinstance(status, str) or status not in ("ok", "unavailable", "blocked"):
         raise ValueError(f"metrics 第 {index} 项的 status 无效")
-    for key in ("unit", "unit_source"):
-        if key not in item:
-            raise ValueError(f"metrics 第 {index} 项缺少 {key}")
-        if item[key] is not None and not isinstance(item[key], str):
-            raise ValueError(f"metrics 第 {index} 项的 {key} 必须是字符串或 null")
+    if "unit" not in item:
+        raise ValueError(f"metrics 第 {index} 项缺少 unit")
+    if item["unit"] is not None and not isinstance(item["unit"], str):
+        raise ValueError(f"metrics 第 {index} 项的 unit 必须是字符串或 null")
     value = item.get("value")
     if value is not None:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -1289,18 +996,12 @@ def _validate_metric_item(index: int, item: Any) -> dict[str, Any]:
         "path": path,
         "value": value,
         "unit": item["unit"],
-        "unit_source": item["unit_source"],
         "status": status,
     }
     if "reason" in item:
         if not isinstance(item["reason"], str):
             raise ValueError(f"metrics 第 {index} 项的 reason 必须是字符串")
         projected["reason"] = item["reason"]
-    if "uncertainty" in item:
-        uncertainty = item["uncertainty"]
-        if not isinstance(uncertainty, Mapping):
-            raise ValueError(f"metrics 第 {index} 项的 uncertainty 必须是对象")
-        projected["uncertainty"] = deepcopy(dict(uncertainty))
     return projected
 
 

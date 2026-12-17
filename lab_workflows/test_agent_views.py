@@ -611,10 +611,8 @@ def test_validate_run_summary_projection_core_and_extensions():
     with_metrics = {
         **core,
         "metrics": [
-            {"path": "a.b", "value": 1.5, "unit": "V", "unit_source": "src", "status": "ok",
-             "uncertainty": {"path": "a.err", "value": 0.1, "unit": "V", "unit_source": "src"}},
-            {"path": "bad", "value": None, "unit": None, "unit_source": None,
-             "status": "unavailable", "reason": "非有限"},
+            {"path": "a.b", "value": 1.5, "unit": None, "status": "ok", "ignored": "drop"},
+            {"path": "bad", "value": None, "unit": None, "status": "unavailable", "reason": "非有限"},
         ],
         "metrics_status": "ok",
         "metrics_reason": None,
@@ -629,10 +627,13 @@ def test_validate_run_summary_projection_core_and_extensions():
         "criteria_pass", "artifact_count", "metrics", "metrics_status",
         "metrics_reason", "native_quality",
     }
-    assert validated["metrics"] == with_metrics["metrics"]
+    assert validated["metrics"] == [
+        {"path": "a.b", "value": 1.5, "unit": None, "status": "ok"},
+        {"path": "bad", "value": None, "unit": None, "status": "unavailable", "reason": "非有限"},
+    ]
     blocked = {
         **core,
-        "metrics": [{"path": "a", "value": None, "unit": None, "unit_source": None,
+        "metrics": [{"path": "a", "value": None, "unit": None,
                      "status": "blocked", "reason": "过期"}],
         "metrics_status": "blocked",
         "metrics_reason": "过期",
@@ -667,8 +668,8 @@ def test_validate_run_summary_projection_core_and_extensions():
         {**with_metrics, "native_quality": None},
         {k: v for k, v in with_metrics.items() if k != "native_quality"},
         {**with_metrics, "metrics": [{"path": "a"}]},
-        {**with_metrics, "metrics": [{"path": "a", "value": True, "unit": None, "unit_source": None, "status": "ok"}]},
-        {**with_metrics, "metrics": [{"path": "a", "value": float("inf"), "unit": None, "unit_source": None, "status": "ok"}]},
+        {**with_metrics, "metrics": [{"path": "a", "value": True, "unit": None, "status": "ok"}]},
+        {**with_metrics, "metrics": [{"path": "a", "value": float("inf"), "unit": None, "status": "ok"}]},
         {**with_metrics, "metrics_reason": 1},
     ):
         with pytest.raises(ValueError):

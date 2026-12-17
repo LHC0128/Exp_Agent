@@ -1,4 +1,4 @@
-"""按需物理量描述与提取的兼容入口；实现位于 lab_workflows/agent_views.py。"""
+"""按需物理量与历史参数投影的兼容入口；实现位于 lab_workflows/agent_views.py。"""
 from __future__ import annotations
 
 import importlib.util
@@ -24,11 +24,7 @@ def _load_agent_views():
 
 _agent_views = _load_agent_views()
 
-MetricSpec = _agent_views.MetricSpec
-METRIC_SPECS = _agent_views.METRIC_SPECS
-describe_metrics = _agent_views.describe_metrics
 extract_metrics = _agent_views.extract_metrics
-metric_specs = _agent_views.metric_specs
 native_quality = _agent_views.native_quality
 project_extensions = _agent_views.project_extensions
 project_parameters = _agent_views.project_parameters
@@ -36,11 +32,7 @@ validate_metric_paths = _agent_views.validate_metric_paths
 validate_parameter_names = _agent_views.validate_parameter_names
 
 __all__ = [
-    "MetricSpec",
-    "METRIC_SPECS",
-    "describe_metrics",
     "extract_metrics",
-    "metric_specs",
     "native_quality",
     "project_extensions",
     "project_parameters",

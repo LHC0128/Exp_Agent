@@ -42,7 +42,6 @@ EXPECTED_TOOLS = {
     "lab_results",
     "lab_compare",
     "lab_compose",
-    "lab_iterate_suggest",
     "lab_analysis",
     "lab_analyze",
     "lab_run",
@@ -225,7 +224,6 @@ class FakeLabClient:
             "run_id": "run1",
             "target_experiment_id": "noise-demo-target",
             "quality": {
-                "status": "passed",
                 "completion_status": "completed",
                 "analysis_status": "completed",
                 "criteria_pass": True,
@@ -235,8 +233,12 @@ class FakeLabClient:
                     "target": "COIL_CONSTANT_HZ_PER_MA",
                     "source": "K_Hz_per_mA",
                     "value": 650.5,
-                    "unit": "Hz/mA",
-                    "unit_source": "steps",
+                    "unit": None,
+                    "status": "ok",
+                    "target_field": {
+                        "name": "COIL_CONSTANT_HZ_PER_MA",
+                        "unit": "Hz/mA",
+                    },
                 }
             ],
             "parameters": [],
@@ -832,7 +834,7 @@ def test_read_errors_map_to_exit_2():
     assert result == {"exit_code": EXIT_REFUSED, "error": f"拒绝：{fake.jobs_error}"}
     assert "X-Lab-Job-Query" in result["error"]
 
-    fake.compose_error = LabClientError("指标单位不一致（不猜测、不换算）")
+    fake.compose_error = LabClientError("源运行结果缺少有效 metrics 数组")
     result = lab_mcp_server.call_compose(
         fake,
         "coil-constant-calibration",
@@ -1911,7 +1913,6 @@ def _sdk_in_memory_checks() -> None:
                 "lab_results",
                 "lab_compare",
                 "lab_compose",
-                "lab_iterate_suggest",
                 "lab_analysis",
             ):
                 assert by_name[name].annotations.read_only_hint is True
@@ -2081,19 +2082,6 @@ def _sdk_in_memory_checks() -> None:
                 ("noise-demo", ["run2", "run1", "run2"]),
                 {"budget": 2},
             )
-
-            fake.get = lambda path: {"fields": [
-                {"name": "TEST_PARAM", "type": "number", "read_only": False, "unit": "Hz"}
-            ]}
-            result = await client.call_tool(
-                "lab_iterate_suggest",
-                dict(experiment_id="coil-constant-calibration", parameter="TEST_PARAM", candidates=[10, 12, 14],
-                     metric="K_Hz_per_mA", unit="Hz/mA", target_min=11, target_max=13,
-                     direction="increasing", max_rounds=2, request_id="probe"),
-            )
-            assert not result.is_error
-            assert result.structured_content["report"]["overrides"] == {"TEST_PARAM": 12}
-            del fake.get
 
             result = await client.call_tool(
                 "lab_compose",

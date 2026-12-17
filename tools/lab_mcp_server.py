@@ -25,7 +25,7 @@ if globals().get("__package__") in (None, ""):
 
 import httpx
 
-from tools import lab_iteration, lab_metrics
+from tools import lab_metrics
 from tools.lab_client import (
     BASE_URL,
     EXIT_CLEANUP_UNCONFIRMED,
@@ -345,8 +345,8 @@ def create_server(client: Any | None = None) -> Any:
             "lab_jobs 按条件只读查询任务摘要；"
             "lab_results/lab_compare 可用 metrics/parameters 按需附加物理量与历史参数"
             f"（{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
-            "lab_iterate_suggest 只读建议下一候选，由宿主逐轮提交。"
-            "lab_compose 只读生成参数计划，不授权/不预检/不提交。历史运行涉及多套系统，复用标定前核对装置和线圈。"
+            "lab_compose 只读聚合源值与 schema 事实（不判断单位/质量/约束策略），"
+            "不授权/不预检/不提交。历史运行涉及多套系统，复用标定前核对装置和线圈。"
         ),
     )
     read_only = ToolAnnotations(read_only_hint=True)
@@ -389,7 +389,7 @@ def create_server(client: Any | None = None) -> Any:
             f"查看单个实验参数与步骤（只读，一次紧凑 GET）。{_agent_views.SHOW_HELP}；"
             f"full=True：{_agent_views.SHOW_FULL_HELP}。"
             "analysis_steps 按需包含非空 parameters/display_parameters；"
-            "metrics 仅列首批已核实单位映射，空列表表示需按显式点路径提取且单位 null。"
+            "metrics 为空数组：没有固定指标表，按实际 summary 点路径显式请求指标（unit 为 null）。"
         ),
     )
     def lab_show(experiment_id: str, full: bool = False) -> CallToolResult:
@@ -515,7 +515,7 @@ def create_server(client: Any | None = None) -> Any:
         metrics: dict[str, str] | None = None,
         parameters: dict[str, str] | None = None,
     ) -> CallToolResult:
-        """只读生成跨实验复用计划（不授权、不预检、不提交；不连接仪器、不写盘）：复用 results 一次取源运行所选指标/历史参数并读取源/目标 schema，返回含来源、值、单位、质量信息与可复用 overrides 的紧凑计划。metrics 为 目标字段->源指标路径，parameters 为 目标字段->源历史参数名；映射须非空、目标唯一。严格按真实 schema 校验类型/read_only/minimum/maximum/枚举；指标单位须明确且严格一致、不猜测/不换算；历史参数只用快照、缺键不回退默认值；拒绝不完整采集、指标 blocked/未知/非有限与明确失败质量，未知质量标为 unknown。错误 exit_code=2 且无部分 overrides；run/submit 仍需显式授权与预检。"""
+        """只读聚合跨实验源值与 schema 事实（不授权、不预检、不提交；不连接仪器、不写盘）：复用 results 一次取源运行所选指标/历史参数并读取源/目标 schema，输出每项映射的值/单位/状态/原因、源与目标字段事实、质量原始事实及 overrides（仅 status=ok 的映射值）。metrics 为目标字段->源指标路径，parameters 为目标字段->源历史参数名；结构须非空且目标唯一。不按单位相等、类型/范围/枚举/只读、质量或缺失做策略拒绝，判断留给调用方；run/submit 仍需显式授权与预检。"""
         return result(
             call_compose(
                 active,
@@ -526,19 +526,6 @@ def create_server(client: Any | None = None) -> Any:
                 parameters=parameters,
             )
         )
-
-    @server.tool(annotations=read_only)
-    def lab_iterate_suggest(
-        experiment_id: str, parameter: str, candidates: list[int | float],
-        metric: str, unit: str, target_min: float, target_max: float, direction: str,
-        max_rounds: int, request_id: str, run_ids: list[str] | None = None,
-    ) -> CallToolResult:
-        """只读二分建议。给定升序候选、单调方向 increasing/decreasing 和按轮排序的运行 ID，核对实测值与质量。仅 suggested 可按原授权逐轮提交，先用 lab_jobs 查重。"""
-        return result(_invoke(lambda: lab_iteration.suggest(
-            active, experiment_id, parameter=parameter, candidates=candidates, metric=metric,
-            unit=unit, target_min=target_min, target_max=target_max, direction=direction,
-            max_rounds=max_rounds, request_id=request_id, run_ids=run_ids,
-        )))
 
     @server.tool(annotations=read_only)
     def lab_analysis(experiment_id: str, run_id: str) -> CallToolResult:

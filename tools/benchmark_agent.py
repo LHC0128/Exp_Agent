@@ -95,19 +95,22 @@ def benchmark() -> tuple[dict, dict]:
                                 and summary["run_id"] == row["run_id"] == RUNS[i]
                                 and row["metrics_status"] == "ok" and row["criteria_pass"] is None
                                 and slope["value"] == summary["metrics"][0]["value"]
-                                and slope["uncertainty"]["value"] == summary["metrics"][0]["uncertainty"]["value"]
+                                and slope["status"] == summary["metrics"][0]["status"] == "ok"
                                 and crossing["value"] == summary["metrics"][1]["value"]
-                                and crossing["uncertainty"]["value"] == summary["metrics"][1]["uncertainty"]["value"]
+                                and crossing["status"] == summary["metrics"][1]["status"] == "ok"
                                 and row["parameters"][0]["value"] == summary["parameters"][0]["value"]):
                             raise ValueError("比较结果与历史数据不一致")
                 else:
                     output = lab.compose(SOURCE, RUNS[0], TARGET, metrics={FIELD: "K_Hz_per_mA"})
                     state, schema = recorder.payloads
                     field = next(item for item in schema["fields"] if item["name"] == FIELD)
-                    if not (output["overrides"] == {FIELD: state["metrics"][0]["value"]}
-                            and output["metrics"][0]["unit"] == field["unit"] == "Hz/mA"
+                    entry = output["metrics"][0]
+                    if not (output["overrides"] == {FIELD: entry["value"]} == {FIELD: state["metrics"][0]["value"]}
+                            and entry["unit"] is None
+                            and entry["target_field"]["name"] == FIELD
+                            and entry["target_field"]["unit"] == field["unit"] == "Hz/mA"
                             and output["quality"]["criteria_pass"] is None):
-                        raise ValueError("组合计划未保持标定值、单位与判据")
+                        raise ValueError("组合事实未保持标定值、来源或目标字段事实")
                 raw = list(recorder.payloads)
                 before = sum(len(compact(item)) for item in raw)
                 after = len(compact(output))

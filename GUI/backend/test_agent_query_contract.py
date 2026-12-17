@@ -482,21 +482,25 @@ def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
         assert row["metrics_status"] == "ok", row
         slope, crossing = row["metrics"]
         assert slope["value"] == pytest.approx(k, rel=0.01)
-        assert slope["unit"] == slope["uncertainty"]["unit"] == "Hz/mA"
-        assert slope["uncertainty"]["value"] >= 0
+        assert slope["unit"] is None
+        assert "unit_source" not in slope and "uncertainty" not in slope
         assert crossing["value"] == pytest.approx(-50, abs=1)
         assert row["parameters"][0]["value"] == 25
         assert row["criteria_pass"] is None
 
-    # 对接另一实验的真实 schema，映射拟合值后仍只得到待授权的参数计划。
+    # 对接另一实验的真实 schema：只聚合源值/目标字段事实，不做单位/质量策略判断。
     requests = []
     client.event_hooks["request"].append(lambda request: requests.append((request.method, request.url.path)))
     plan = lab.compose(
         exp, runs[0], "pi-width-scan", metrics={"COIL_CONSTANT_HZ_PER_MA": "K_Hz_per_mA"}
     )
     assert plan["overrides"] == {"COIL_CONSTANT_HZ_PER_MA": result["runs"][0]["metrics"][0]["value"]}
-    assert plan["metrics"][0]["unit"] == "Hz/mA"
-    assert plan["quality"]["status"] == "unknown"
+    assert plan["metrics"][0]["unit"] is None
+    assert plan["metrics"][0]["target_field"]["name"] == "COIL_CONSTANT_HZ_PER_MA"
+    assert plan["metrics"][0]["target_field"]["unit"] == "Hz/mA"
+    assert "status" not in plan["quality"]
+    assert plan["quality"]["completion_status"] == "completed"
+    assert plan["quality"]["criteria_pass"] is None
     assert plan["quality"]["native_quality"]["success"] is True
     assert requests == [
         ("GET", f"/api/experiments/{exp}/runs/{runs[0]}/summary"),
