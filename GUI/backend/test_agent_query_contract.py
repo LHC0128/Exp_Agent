@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ from lab_workflows.experiments import catalog, get_experiment, list_experiments
 from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
 
 from tools.lab_client import LabClient
-from tools.lab_mcp_server import call_job_summary, call_list_experiments, call_results
+from tools.lab_mcp_server import call_job_summary, call_list_experiments, call_results, call_show
 
 from . import main
 from .job_ledger import JobLedger
@@ -91,6 +92,12 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
         assert isinstance(item["description"], str)
         assert isinstance(item["archived"], bool)
         assert isinstance(item["can_analyze"], bool)
+        availability = item["hardware_availability"]
+        assert availability is None or (
+            set(availability) == {"available", "reasons"}
+            and availability["available"] in (True, False, None)
+            and all(isinstance(reason, str) for reason in availability["reasons"])
+        )
 
     by_id = {item["id"]: item for item in items}
     assert by_id[sample.id]["title"] == "隔离标题"
@@ -108,6 +115,10 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
     catalog_result = call_list_experiments(LabClient(client), query="隔离描述")
     assert catalog_result["exit_code"] == 0
     assert [row["id"] for row in catalog_result["report"]["experiments"]] == [sample.id]
+    assert isinstance(catalog_result["report"]["experiments"][0]["hw"], str)
+    shown_result = call_show(LabClient(client), sample.id)
+    assert shown_result["exit_code"] == 0
+    assert shown_result["report"]["hardware_availability"] == by_id[sample.id]["hardware_availability"]
 
     for experiment_id in (sample.id, archived_id):
         detail = client.get(f"/api/experiments/{experiment_id}")
@@ -122,8 +133,9 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
         item["id"] for item in items if not item["archived"]
     }
     for entry in compact_body["experiments"]:
-        assert set(entry) == {"id", "title", "category", "category_label", "data_type", "archived", "can_analyze"}
+        assert set(entry) == {"id", "title", "category", "category_label", "data_type", "archived", "can_analyze", "hw"}
         assert entry["archived"] is False
+        assert isinstance(entry["hw"], str) and entry["hw"]
     filtered = client.get(
         "/api/experiments", params={"view": "compact", "query": "隔离描述"}
     ).json()
@@ -140,6 +152,7 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
     assert compact_show_body["experiment_id"] == sample.id
     assert compact_show_body["mode"] in {"session", "job"}
     assert "description" not in compact_show_body
+    assert compact_show_body["hardware_availability"] == by_id[sample.id]["hardware_availability"]
     full_show = client.get(
         f"/api/experiments/{sample.id}", params={"view": "compact", "full": "true"}
     ).json()
@@ -148,6 +161,101 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
     assert client.get(
         f"/api/experiments/{archived_id}", params={"view": "compact"}
     ).status_code == 410
+
+
+def _write_hw_params(root: Path, options: list[str]) -> Path:
+    params = root / "params"
+    params.mkdir(parents=True, exist_ok=True)
+    devices_path = params / "devices.yaml"
+    devices_path.write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 1,
+                "network_resources": [],
+                "devices": {
+                    "mfli_test": {
+                        "instrument": "lockin_amplifier",
+                        "model": "MFLI",
+                        "label": "测试 MFLI",
+                        "resource": None,
+                        "reference_clock": "EXT",
+                        "connection": {
+                            "device_id": "dev99999",
+                            "host": "127.0.0.1",
+                            "port": 8004,
+                            "interface": "PCIe",
+                        },
+                        "capabilities": {
+                            "channels": [0],
+                            "options": options,
+                            "max_frequency_hz": 500000,
+                            "voltage_inputs": 1,
+                            "aux_input_feedback_verified": False,
+                        },
+                        "acquisition_mode": "auto",
+                    }
+                },
+            },
+            allow_unicode=True,
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    (params / "mapping.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "schema_version": 2,
+                "mapping": {
+                    "lockin_demod0": {
+                        "instrument": "lockin_amplifier",
+                        "device_id": "mfli_test",
+                        "endpoint": {"kind": "demod", "index": 0},
+                        "label": "锁相解调器 0",
+                    }
+                },
+                "constraints": {},
+            },
+            allow_unicode=True,
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+    return devices_path
+
+
+def test_compact_and_detail_hardware_availability_with_fake_mfli(client, tmp_path, monkeypatch):
+    from lab_workflows import hardware_availability as hw
+
+    monkeypatch.setattr(hw, "find_project_root", lambda *args, **kwargs: tmp_path)
+    devices_path = _write_hw_params(tmp_path, [])
+
+    body = client.get("/api/experiments", params={"view": "compact"}).json()
+    entries = body["experiments"]
+    row = next(item for item in entries if item["id"] == "bperp-null")
+    assert row["hw"].startswith("blocked: ")
+    assert "解调器索引 1" in row["hw"]
+    detail = client.get("/api/experiments/bperp-null", params={"view": "compact"}).json()
+    assert detail["hardware_availability"]["available"] is False
+    assert any("解调器" in reason for reason in detail["hardware_availability"]["reasons"])
+    default_row = next(
+        item for item in client.get("/api/experiments").json() if item["id"] == "bperp-null"
+    )
+    assert default_row["hardware_availability"]["available"] is False
+
+    with_hw = json.dumps(entries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    without = [{key: value for key, value in item.items() if key != "hw"} for item in entries]
+    without_hw = json.dumps(without, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    delta = len(with_hw) - len(without_hw)
+    assert 0 < delta < 2500, f"compact hw 体积增量为 {delta} 字节"
+
+    _write_hw_params(tmp_path, ["MF-MD", "MF-DIG"])
+    stamp = devices_path.stat().st_mtime_ns + 1_000_000_000
+    os.utime(devices_path, ns=(stamp, stamp))
+    body_after = client.get("/api/experiments", params={"view": "compact"}).json()
+    row_after = next(item for item in body_after["experiments"] if item["id"] == "bperp-null")
+    assert row_after["hw"] == "ok"
+    detail_after = client.get("/api/experiments/bperp-null", params={"view": "compact"}).json()
+    assert detail_after["hardware_availability"] == {"available": True, "reasons": []}
 
 
 def test_archived_experiments_are_blocked_for_agent_query_routes(client):
