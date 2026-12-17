@@ -1,6 +1,6 @@
 """线圈驱动链路电学特性的正式强类型定义；schema 和预检均无硬件副作用。"""
 from ...common import WorkflowCancelled, emit
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -31,6 +31,10 @@ class CoilDriveAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
         return {"run_dir": str(run_dir), "artifacts": [str(p) for p in (run_dir / "results").iterdir() if p.is_file()]}
 
 
+def _summary_parameters(config, path):
+    return run_format.recorded_parameters(config)
+
+
 MODULE = "lab_workflows.experiment_modules.coil_drive_characterization"
 ADAPTER = CoilDriveAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, CoilDriveCharacterizationParams,
                            f"{MODULE}.workflow", f"{MODULE}.analysis")
@@ -55,5 +59,7 @@ DEFINITION = ExperimentDefinition(
         "开启功放前按 1200B safety_check 重新预检；每帧实测越限、增益上偏超过 GAIN_TOLERANCE 或下偏低于 "
         "GAIN_LOWER_RATIO、最大量程仍削顶即中止并安全收尾。",
     ),
+    workflow_api=WorkflowApi(history="history_router", gate="identity",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

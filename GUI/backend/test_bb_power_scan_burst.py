@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.bb_power_scan_burst.definition import ADAPTER
 from lab_workflows.experiment_modules.bb_power_scan_burst.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.bb_power_scan_burst.test_analysis import synthetic_run, frozen_inputs
+from .conftest import service as build_service
 from .jobs import JobManager
-from .bb_power_scan_burst import BBPowerScanBurstSessionService, create_router
 
 ID="bb-power-scan-burst"
 BASE="/api/experiments/"+ID
@@ -31,7 +31,7 @@ def client(tmp_path,monkeypatch):
     copy_config(tmp_path)
     diagram="lab_workflows/experiment_modules/bb_power_scan_burst/workflow.excalidraw"
     path=tmp_path/diagram; path.parent.mkdir(parents=True); path.write_bytes((ROOT/diagram).read_bytes())
-    manager=JobManager(); service=BBPowerScanBurstSessionService(lambda:tmp_path,manager)
+    manager=JobManager(); service,router=build_service(ID,lambda:tmp_path,manager)
     execute=ADAPTER._execute
     def simulated(module,**kwargs):
         if module in (ADAPTER.acquisition_module,service.session_module):
@@ -49,7 +49,7 @@ def client(tmp_path,monkeypatch):
     monkeypatch.setattr(ADAPTER,"defaults_path",tmp_path/"params/experiments/bb-power-scan-burst.yaml")
     small_params().save_yaml(ADAPTER.defaults_path)
     monkeypatch.setenv("BB_POWER_TEST_ROOT",str(tmp_path))
-    app=FastAPI(); app.include_router(create_router(service))
+    app=FastAPI(); app.include_router(router)
     with TestClient(app) as http:
         http.service,http.manager,http.root=service,manager,tmp_path
         yield http
@@ -83,7 +83,7 @@ def test_dependencies_revision_global_lock_rerun_and_finish(client):
     assert client.post(f"{BASE}/sessions/{sid}/steps",json={"revision":0,"step_ids":["A01","A01"]}).status_code==422
     state=steps(client,sid,[f"A{i:02d}" for i in range(1,7)])
     assert client.get(BASE+"/sessions/active").json()["session_id"]==sid
-    assert BBPowerScanBurstSessionService(lambda:client.root,client.manager).active() is None
+    assert build_service(ID,lambda:client.root,client.manager)[0].active() is None
     assert client.post(f"{BASE}/sessions/{sid}/finish",json={"revision":0}).status_code==409
     assert client.get(f"{BASE}/runs/{state['run_id']}/analysis").status_code==409
     state=steps(client,sid,["A07"])
@@ -161,7 +161,7 @@ def test_main_registration_complete_auto_and_shared_analysis_lock(client,monkeyp
     from . import main
     from lab_workflows import common
     monkeypatch.setattr(main,"ROOT",client.root); monkeypatch.setattr(main,"manager",client.manager)
-    monkeypatch.setattr(main,"bb_power_sessions",client.service)
+    monkeypatch.setitem(main.workflow_services,ID,client.service)
     monkeypatch.setattr(common,"find_project_root",lambda:client.root)
     http=TestClient(main.app)
     assert ID in main.WORKFLOW_RUN_FORMATS and client.service in main._workflow_session_services()

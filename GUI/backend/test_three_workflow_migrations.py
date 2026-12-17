@@ -44,13 +44,8 @@ def client(request,tmp_path,monkeypatch):
     (tmp_path/diagram).parent.mkdir(parents=True)
     (tmp_path/diagram).write_bytes((ROOT/diagram).read_bytes())
     manager=JobManager()
-    if definition_module.DEFINITION.workflow_api is not None:
-        from .session_factory import service_for
-        service,router=service_for(definition_module.DEFINITION,lambda:tmp_path,manager)
-    else:
-        backend=importlib.import_module("GUI.backend."+module)
-        service=getattr(backend,classname)(lambda:tmp_path,manager)
-        router=backend.create_router(service)
+    from .session_factory import service_for
+    service,router=service_for(definition_module.DEFINITION,lambda:tmp_path,manager)
     # 子进程只替换仪器工厂，随后进入正式 session.main，不复制业务流程。
     service.session_module="lab_workflows.experiment_modules.test_direct_aw_migration"
     monkeypatch.setenv("MIGRATION_TEST_MODULE",module)

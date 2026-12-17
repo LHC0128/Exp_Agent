@@ -440,7 +440,7 @@ def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
     import shutil
     from lab_workflows.experiment_modules.coil_constant_calibration.test_analysis import make_run
 
-    service = main.coil_constant_sessions
+    service = main.workflow_services["coil-constant-calibration"]
     ledger_path = tmp_path / "jobs.sqlite3"
     manager = JobManager(ledger=JobLedger(ledger_path))
     monkeypatch.setattr(main, "manager", manager)

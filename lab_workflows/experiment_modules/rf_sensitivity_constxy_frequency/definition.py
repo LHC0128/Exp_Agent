@@ -1,5 +1,5 @@
 """ConstXY 正式强类型定义与无副作用适配器。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from ...acquisition_policy import migrate_system_settle
@@ -40,6 +40,10 @@ class ConstXYAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 ADAPTER = ConstXYAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, RFConstXYFrequencyParams,
     "lab_workflows.experiment_modules.rf_sensitivity_constxy_frequency.workflow",
     "lab_workflows.experiment_modules.rf_sensitivity_constxy_frequency.analysis")
+def _summary_parameters(config, path):
+    return run_format.parameters(config).to_external()
+
+
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/rf_sensitivity_constxy_frequency.md", id=run_format.EXPERIMENT_ID, title="RF 灵敏度频率扫描（ConstXY）", category="measurement",
     family="rf-sensitivity", variant="const-xy", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "信号发生器", "HF2", "TEC103"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
@@ -50,5 +54,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/rf_sensitivity
         "XY 载波接线与 AM DC 包络按映射；Z 无限 Burst 使用外触发；Pump 门控 SYNC 与时序2方波保留原接线协议，运行前人工核对。"),
     safety_notes=("0 Hz 背景只关 Z，XY 保持开启；每频点恢复温控后保存。",
         "统一安全收尾关闭 XY／Z，保留主场、光功率、Pump／时序和锁相设置，只断开 TEC；分步等待仍占硬件锁。"),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

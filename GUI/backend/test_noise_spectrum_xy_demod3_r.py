@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.definition import ADAPTER
 from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_demod3_r.test_analysis import synthetic_run
+from .conftest import service as build_service
 from .jobs import JobManager
-from .noise_spectrum_xy_demod3_r import NoiseSpectrumXYDemod3RSessionService, create_router
 
 ID = "noise-spectrum-xy-demod3-r"
 BASE = "/api/experiments/" + ID
@@ -33,7 +33,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / relative).read_bytes())
     manager = JobManager()
-    service = NoiseSpectrumXYDemod3RSessionService(lambda: tmp_path, manager)
+    service, router = build_service(ID, lambda: tmp_path, manager)
     original = ADAPTER._execute
     def execute(module, **kwargs):
         if module.endswith(".session"):
@@ -42,7 +42,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("DEMOD3_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -81,7 +81,7 @@ def test_child_revision_dependencies_lock_rerun_and_finish(client):
     state = steps(client, sid, [f"A{i:02d}" for i in range(1, 11)])
     assert client.post(f"{BASE}/sessions/{sid}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{sid}").json()["revision"] == state["revision"]
-    assert NoiseSpectrumXYDemod3RSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service(ID, lambda: client.root, client.manager)[0].active() is None
     assert client.get(f"{BASE}/runs/{state['run_id']}/analysis").status_code == 409
     state = steps(client, sid, ["A11"])
     first = client.root / "data" / ADAPTER.data_type / state["run_id"]
@@ -173,7 +173,7 @@ def test_main_discovery_lifespan_preflight_and_legacy_analysis_lock(client, monk
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)
     monkeypatch.setattr(main, "manager", client.manager)
-    monkeypatch.setattr(main, "demod3_r_sessions", client.service)
+    monkeypatch.setitem(main.workflow_services, ID, client.service)
     http = TestClient(main.app)
     definition = http.get(BASE).json()
     assert definition["id"] == ID and "节点" in definition["description"]

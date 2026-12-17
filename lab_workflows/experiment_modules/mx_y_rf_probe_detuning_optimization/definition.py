@@ -1,8 +1,9 @@
 """Mx Y RF Probe 光功率与 PZT 失谐优化实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFProbeDetuningOptimizationParams
+from . import run_format
 from .run_format import REQUIRED_MAPPING_KEYS
 
 
@@ -19,6 +20,16 @@ ADAPTER = TypedWorkflowAdapter(
         "mx_y_rf_probe_detuning_optimization.analysis"
     ),
 )
+
+def _run_directory(service, run_id, *, allow_running=False):
+    path = service.base_run_directory(run_id, allow_running=allow_running)
+    config = service.history_config_reader(path / "experiment_config.yaml")
+    if allow_running:
+        config = config | {"completion_status": "completed"}
+    if reason := run_format.analysis_block_reason(config):
+        raise service.http_error(422, reason)
+    return path
+
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_y_rf_probe_detuning_optimization.md",
@@ -65,6 +76,7 @@ DEFINITION = ExperimentDefinition(
         "正常、取消、异常和通信结束均恢复进入实验前的 PZT/扫描状态，关闭归零 "
         "Z 辅助场和 X/Y 场；恢复已执行配置的 Pump/Probe 基准，保持主场与 Pump。",
     ),
+    workflow_api=WorkflowApi(history="include_history", run_directory=_run_directory),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

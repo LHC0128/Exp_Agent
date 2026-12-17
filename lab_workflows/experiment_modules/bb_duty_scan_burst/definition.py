@@ -1,5 +1,5 @@
 """BB Pump 占空比扫描的正式强类型定义；schema 和预检均无硬件副作用。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from ...acquisition_policy import migrate_system_settle
@@ -35,6 +35,16 @@ class BBDutyAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
         return {"run_dir": str(run_dir), "artifacts": [str(p) for p in (run_dir / "results").iterdir() if p.is_file()]}
 
 
+def _summary_parameters(config, path):
+    return run_format.recorded_parameters(config)
+
+
+def _finalize_summary(value, path):
+    if value["analysis_status"] == "not_started" and any(
+            name.endswith("analysis_pub.json") for name in value["artifacts"]):
+        value["analysis_status"] = "已有历史分析产物（尚无分步记录）"
+
+
 ADAPTER = BBDutyAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, BBDutyScanBurstParams,
     "lab_workflows.experiment_modules.bb_duty_scan_burst.workflow", "lab_workflows.experiment_modules.bb_duty_scan_burst.analysis")
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/bb_duty_scan_burst.md", id=run_format.EXPERIMENT_ID, title="BB Pump 占空比扫描", category="measurement",
@@ -46,5 +56,9 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/bb_duty_scan_b
         "Time_sequence 的正极性 SYNC → SDS 触发通道，PD → 独立 SDS 检测通道；上升沿定义 t=0，暗段由配置 Burst 时长确定，不读取触发通道波形。"),
     safety_notes=("占空比使用 0～1 比例，逐值换算百分比校验 PUMP_MOD_DUTY；不以 TTL 幅度代替 Pump 光功率。",
         "每帧恢复温控后写盘，异常保留已读数据；结束保留 Time_sequence 输出、Burst 与 SYNC，停止 SDS，仅断开 TEC。"),
+    workflow_api=WorkflowApi(history="history_router", gate="identity",
+        running_states=("running", "acquired"), running_message="本轮采集仍在写入数据",
+        config_loader=run_format.ConfigLoader,
+        summary_parameters=_summary_parameters, finalize_summary=_finalize_summary),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

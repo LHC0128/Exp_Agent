@@ -1,6 +1,8 @@
 """Mx Z 最优控制 RF 灵敏度实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+import json
+
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import OPTIMAL_CONTROL
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxZOptimalControlRFParams
@@ -13,6 +15,26 @@ ADAPTER = TypedWorkflowAdapter(
     "lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.workflow",
     "lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.analysis",
 )
+
+def _extra_router(service, router):
+    @router.get("/runs/{run_id}/result")
+    def result(run_id: str):
+        from .analysis_steps import plain
+        directory = service.run_directory(run_id, allow_running=True)
+        state_path = directory / "analysis_state.json"
+        if state_path.is_file():
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+                if state.get("summary", {}).get("status") not in (None, "completed"):
+                    return plain(state["summary"])
+            except (ValueError, TypeError, AttributeError) as exc:
+                raise service.http_error(422, "分析阶段记录无法读取") from exc
+        path = directory / "results/analysis.yaml"
+        if not path.is_file():
+            return {"status": "not_started"}
+        return plain(service.history_config_reader(path))
+    return router
+
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_z_optimal_control_rf_sensitivity.md",
@@ -58,6 +80,9 @@ DEFINITION = ExperimentDefinition(
         "Pump/Probe、Pump 载波/门控和 锁相放大器 设置保留；正常结束只断开 TEC。",
         "闭环冻结波形的完整 Z 电压范围、X DC 和 Y RF 的 offset±Vpp/2 包络均在输出前执行安全校验。",
     ),
+    workflow_api=WorkflowApi(history="include_history", gate="run_format", format_always=True,
+        analysis_when_readonly=True, analysis_error_code="run_unavailable",
+        parent_allow_running=True, extra_router=_extra_router),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

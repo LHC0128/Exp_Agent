@@ -98,7 +98,7 @@ from .jobs import (
 )
 from .job_ledger import validate_request_id
 from .server_runtime import await_shutdown
-from .workflow_sessions import WorkflowSessionService, create_router as workflow_router
+from .workflow_sessions import WorkflowSessionService
 from .session_factory import service_for
 from .run_paths import (
     Runtime,
@@ -117,24 +117,6 @@ from .rf_aw_extra_api import _rf_direct_aw_comparison_dir, create_router as rf_a
 from .updates import UpdatesService, create_router as updates_router
 from .script_jobs import create_router as script_jobs_router
 from .instrument_monitor import create_router as instrument_monitor_router
-from .mx_y_rf_probe_detuning_optimization import MxYRFProbeDetuningSessionService
-from .scope_capture import ScopeCaptureSessionService
-from .mx_y_rf_frequency_response import MxYRFFrequencyResponseSessionService
-from .mx_z_optimal_control_rf_sensitivity import MxZOptimalControlRFSessionService, create_router as mx_z_optimal_rf_router
-from .mx_main_field_scope_noise_spectrum import MxMainFieldScopeNoiseSessionService, create_router as mx_main_field_scope_router
-from .noise_spectrum_xy_demod3_r import NoiseSpectrumXYDemod3RSessionService, create_router as demod3_r_router
-from .projection_noise import ProjectionNoiseSessionService, create_router as projection_noise_router
-from .photon_shot_noise import PhotonShotNoiseSessionService, create_router as photon_router
-from .rf_sensitivity_constxy_frequency import ConstXYSessionService, create_router as constxy_router
-from .t1_calibration import T1SessionService, create_router as t1_router
-from .rf_sensitivity_direct_aw_frequency import RFDirectAWFrequencySessionService, create_router as rf_direct_frequency_router
-from .xy_direct_aw_dc_calibration import XYDirectAWDCSessionService, create_router as xy_dc_router
-from .bb_power_scan_burst import BBPowerScanBurstSessionService, create_router as bb_power_router
-from .bb_duty_scan_burst import BBDutySessionService, create_router as bb_duty_router
-from .coil_drive_characterization import CoilDriveSessionService, create_router as coil_drive_router
-from .coil_constant_calibration import CoilConstantSessionService, create_router as coil_constant_router
-from .z_field_bandwidth import ZFieldBandwidthSessionService, create_router as z_bandwidth_router
-from .bell_bloom_z_field_calibration import BellBloomZFieldCalibrationSessionService
 from .schemas import (
     ControlCurrentSourceBody,
     ControlEmissionBody,
@@ -192,25 +174,13 @@ async def lifespan(application):
             ))
 
 
-# 稳定实验 ID → 已装配会话服务；自动挂载与迁移期的旧注册共用同一清单。
+# 稳定实验 ID → 已装配会话服务。
 workflow_services: dict[str, WorkflowSessionService] = {}
 
 
 def _workflow_session_services():
     """返回所有已注册会话，供退出时统一关闭通信。"""
-    services = {service.adapter.id: service for service in workflow_services.values()}
-    for value in globals().values():
-        if isinstance(value, WorkflowSessionService):
-            services[value.adapter.id] = value
-    return tuple(services.values())
-
-
-def _register_session(service_type, router, **options):
-    """注册路由并返回公开实例，供调用方和退出流程共用。"""
-    service = service_type(lambda: ROOT, manager)
-    app.include_router(router(service, **options))
-    workflow_services[service.adapter.id] = service
-    return service
+    return tuple(workflow_services.values())
 
 
 def _mount_declared_workflows():
@@ -287,24 +257,6 @@ z_arbitrary_service = ZArbitraryControlService(ROOT)
 app.include_router(script_jobs_router(manager, lambda: ROOT))
 app.include_router(instrument_monitor_router(manager, lambda: ROOT))
 _mount_declared_workflows()
-mx_y_rf_probe_detuning_sessions = _register_session(MxYRFProbeDetuningSessionService, workflow_router, include_history=True)
-mx_main_field_scope_sessions = _register_session(MxMainFieldScopeNoiseSessionService, mx_main_field_scope_router)
-demod3_r_sessions = _register_session(NoiseSpectrumXYDemod3RSessionService, demod3_r_router)
-projection_noise_sessions = _register_session(ProjectionNoiseSessionService, projection_noise_router)
-photon_sessions = _register_session(PhotonShotNoiseSessionService, photon_router)
-constxy_sessions = _register_session(ConstXYSessionService, constxy_router)
-t1_sessions = _register_session(T1SessionService, t1_router)
-rf_direct_frequency_sessions = _register_session(RFDirectAWFrequencySessionService, rf_direct_frequency_router)
-xy_dc_sessions = _register_session(XYDirectAWDCSessionService, xy_dc_router)
-bb_power_sessions = _register_session(BBPowerScanBurstSessionService, bb_power_router)
-bb_duty_sessions = _register_session(BBDutySessionService, bb_duty_router)
-coil_drive_sessions = _register_session(CoilDriveSessionService, coil_drive_router)
-coil_constant_sessions = _register_session(CoilConstantSessionService, coil_constant_router)
-z_bandwidth_sessions = _register_session(ZFieldBandwidthSessionService, z_bandwidth_router)
-bell_bloom_z_sessions = _register_session(BellBloomZFieldCalibrationSessionService, workflow_router)
-scope_capture_sessions = _register_session(ScopeCaptureSessionService, workflow_router, include_history=True)
-mx_y_rf_frequency_response_sessions = _register_session(MxYRFFrequencyResponseSessionService, workflow_router, include_history=True)
-mx_z_optimal_rf_sessions = _register_session(MxZOptimalControlRFSessionService, mx_z_optimal_rf_router)
 updates_service = UpdatesService(lambda: ROOT, manager)
 app.include_router(updates_router(updates_service))
 

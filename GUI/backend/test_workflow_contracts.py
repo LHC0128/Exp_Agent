@@ -12,7 +12,7 @@ from lab_workflows.staged_workflow import serve_session
 from lab_workflows.steps import DeviceSession
 
 from .session_factory import experiment_module_name, service_for
-from .workflow_sessions import WorkflowSessionService, XYFlow, create_router
+from .workflow_sessions import XYFlow, create_router
 from pydantic import ValidationError
 
 MODULES = tuple(sorted(path.parent.name for path in
@@ -21,14 +21,7 @@ DEFINITIONS = {experiment_module_name(definition): definition for definition in 
 
 
 def _build_service(name, tmp_path):
-    definition = DEFINITIONS.get(name)
-    if definition is not None and definition.workflow_api is not None:
-        return service_for(definition, lambda: tmp_path, None)[0]
-    module = import_module(f"GUI.backend.{name}")
-    service_type, = (value for value in vars(module).values()
-        if isinstance(value, type) and value.__module__ == module.__name__
-        and issubclass(value, WorkflowSessionService))
-    return service_type(lambda: tmp_path, None)
+    return service_for(DEFINITIONS[name], lambda: tmp_path, None)[0]
 
 
 @pytest.mark.parametrize("name", MODULES)
