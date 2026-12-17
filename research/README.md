@@ -1,8 +1,32 @@
 # 从物理问题出发
 
-先看什么量能区分当前的物理解释。近似足以决定下一步测什么时，就先用它。差异会改变结论或实验选择时，再展开修正。
+[current.yaml](current.yaml) 是当前装置的事实卡：最近的研究问题、带来源的参数、量级锚点。本目录的笔记放通用模型和分析方法。
 
-这里先放通用模型和分析方法。历史运行来自多套系统，线圈曾多次更换，记录不足以还原每次装配。**当前线圈的标定值待确认。** 同名实验、最近一次运行、分析通过或配置默认值都不能单独证明某个值适用于当前装置。
+## 先估量级
+
+回答物理问题或判读实验结果时，按这三步走：
+
+1. 用一行写出主导关系，代入 `current.yaml` 的参数或锚点，得到量级。
+2. 判断这个量级能不能区分候选解释，或者能不能决定下一步测什么。能，就停在这里，直接给结论或实验建议。
+3. 不能，就指出哪一项修正会改变结论，估出它的大小，只展开这一项。
+
+没有量级之前不推导高阶项，也不为完整而罗列所有修正。
+
+例：代码里旋磁比有 7.0 和 7.0048 两个值，相差 0.07%。主场标定的相对不确定度是 0.09%，所以换算时用哪个都不影响结论，不必追究。
+
+## 数值从哪里来
+
+历史运行来自多套系统，线圈多次更换，记录不足以还原每次装配。同名实验、最近一次运行、分析通过或配置默认值，都不能单独证明某个值适用于当前装置。
+
+- 定量复用只认 `current.yaml` 里 `parameters` 的条目，并看它的 `status`：`confirmed` 可以直接用；`recorded` 和 `recalled` 使用时要写明状态。
+- `anchors` 只用于估量级。
+- 卡片里没有的数值，用符号讨论，或者建议一次能直接给出该数值的测量。
+
+## 怎么补充
+
+- 有可信结果时，在 `current.yaml` 的 `parameters` 加一条，写明来源运行、日期和装置，`status` 先写 `recorded`，用户确认后改为 `confirmed`。换过部件后，旧条目保留，并在 note 里写明它属于原部件。
+- 方法或模型的心得，写进对应笔记的 `## 实验记录` 小节，一句话即可。
+- 新课题直接新建一篇笔记，带 `experiments`、`quantities` 两个清单的 frontmatter 就会被检索到；不带 frontmatter 的文件视为草稿，不发布。
 
 | 问题 | 可复用的方法 |
 | --- | --- |
@@ -11,16 +35,12 @@
 | [单路 Mx 响应能说明什么？](mx-phase.md) | 区分局部斜率、模型带宽和实测频响 |
 | [怎样判断噪声是否随探测光增长？](shot-noise.md) | 识别电压代理量的适用条件 |
 
-## 以后怎么补
-
-有可信结果时，在对应笔记的 `## 实验记录` 小节写一句就够了。首次补充时加上这个标题，`evidence` 就能检索到。例如「这次用的是〔系统和线圈标识〕，由〔日期或运行编号〕得到〔量、数值和单位〕，适用于〔条件〕。」不清楚的地方可以留空。换过线圈后，原结论仍属于原线圈。
-
 ## 按需检索
 
-用 `python -m tools.lab_client knowledge` 看摘要。HTTP 对应 `GET /api/knowledge`，MCP 对应 `lab_knowledge`。
+`python -m tools.lab_client knowledge` 返回事实卡和笔记摘要。对应的 HTTP 接口是 `GET /api/knowledge`，MCP 工具是 `lab_knowledge`。
 
-- `knowledge --query K_Hz_per_mA` 查物理量和相关实验。
-- `knowledge --topic pulse-area --category theory --detail` 查物理图像。
-- `knowledge --experiment-id mx-standard-rf-phase-sensitivity --category analysis --detail` 查分析口径。
+- `knowledge --query K_Hz_per_mA`：查物理量和相关实验。
+- `knowledge --topic pulse-area --category theory --detail`：查物理图像。
+- `knowledge --experiment-id mx-standard-rf-phase-sensitivity --category analysis --detail`：查分析口径。
 
-`questions` 列出下一步可核对的问题。当前没有选入实测记录，`evidence` 返回空列表，`runs` 为空。这只说明笔记未收录。原始运行仍可用 `results EXP RUN` 单独查看。
+原始运行用 `results EXP RUN` 单独查看。

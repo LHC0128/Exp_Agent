@@ -1,0 +1,71 @@
+# 当前装置事实卡：做定量判断前先读这里，再按 README「先估量级」决定是否展开。
+#
+# - focus：最近在做的研究问题。question 与 experiments 依据提交记录整理；why 由用户补充，空着表示未补。
+# - parameters：只收有来源的数值。status 取值：
+#     confirmed  用户确认过，可定量复用；
+#     recorded   有来源运行和日期，用户尚未确认；
+#     recalled   用户口述，来源运行待补。
+#   recorded 和 confirmed 必须写 source_run 与 date；recalled 必须写 note。
+# - anchors：只给量级（1–2 位有效数字），用于一行估算，不做定量复用。
+# 不确定归属的历史数值不进 parameters。新结果由用户确认后再写入。
+updated: 2026-12-17
+
+focus:
+  - id: mx-rf-phase-two-configurations
+    question: 同一射频幅度下，标准构型（只加常数控制）与正弦控制构型的射频相位灵敏度谁更好，差在局部斜率还是噪声
+    experiments: [mx-standard-rf-phase-sensitivity, mx-sine-control-rf-phase-sensitivity, mx-rf-amplitude-sensitivity-scan]
+    notes: [mx-phase]
+    since: 2026-12-14
+    why: null
+  - id: pi-pulse-z-tail
+    question: Z 脉冲的实测 π 宽为什么偏离面积预测，Z 场慢拖尾占多少
+    experiments: [pi-width-scan, pi-pulse-calibration, z-chain-stability]
+    notes: [pulse-area]
+    since: 2026-11-18
+    why: null
+
+parameters:
+  - id: main_field_K_f
+    quantity: 主磁场线圈频率常数（GS200 直驱），f = K·I + f0
+    value: 11089.0
+    uncertainty: 9.8
+    unit: Hz/mA
+    source_run: Mx_Main_Field_Calibration/1127_114745_mx_main_field_cal
+    date: 2026-11-27
+    setup: null
+    status: recorded
+    note: 同次拟合截距 f0 = 219.8 ± 84.3 Hz，R² = 0.999996。截距不确定度与 mx 相位实验默认的 +60 Hz 失谐同量级；工作电流若在标定区间外，按标定设定的失谐只准到几十 Hz。运行未记录 setup_id。
+  - id: mx_response_fc
+    quantity: Mx 相位响应带宽 fc
+    value: 130
+    unit: Hz
+    source_run: null
+    date: null
+    setup: null
+    status: recalled
+    note: 用户 2026-12-17 回忆实测都在约 130 Hz，来源运行待补。−60 Hz 失谐下单极点拟合曾得约 55 Hz（docs/experiments/mx_standard_rf_phase_sensitivity.md），fc 随失谐和功率展宽变化。
+
+anchors:
+  - name: gyromagnetic_ratio
+    value: 7.0
+    unit: Hz/nT
+    use: 频率与磁场互换。代码里 7.0 与 7.0048 并存，相差 0.07%，小于主场标定的 0.09% 相对不确定度，量级估算不必区分。
+  - name: main_field_coil
+    value: 11000
+    unit: Hz/mA
+    use: 约 1.6e3 nT/mA；5 kHz Larmor 对应约 0.4 mA。
+  - name: z_coil
+    value: 650
+    unit: Hz/mA
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，I = 190 mA 时约 4 µs，加上沿宽才是实测脉宽。
+    caveat: 历史上有多个 Z 线圈，具体哪一个未记录。
+  - name: transverse_relaxation_T2
+    value: 2
+    unit: ms
+    use: 线宽 1/(2π·T2) 约 80 Hz，与 fc 同量级。
+    caveat: 历史参考，来源运行未记录装置。
+  - name: longitudinal_relaxation_T1
+    value: 25
+    unit: ms
+    use: 泵浦关断后极化衰减的时间尺度。
+    caveat: 历史参考，来源运行未记录装置。

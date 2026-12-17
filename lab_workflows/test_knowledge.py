@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from .experiments import catalog, list_experiments
 from .knowledge import knowledge
 
@@ -82,3 +84,48 @@ def test_curated_notes_only_and_archived_label(tmp_path, monkeypatch):
     monkeypatch.setattr(catalog, "catalog_path", lambda: archive)
     card, = knowledge(ROOT, experiment_id="coil-constant-calibration")["items"]
     assert card["archived_experiments"] == ["coil-constant-calibration"]
+
+
+def test_current_card_is_returned_with_sources():
+    card = knowledge(ROOT)["current"]
+    ids = {item.id for item in list_experiments()}
+    assert card["path"] == "research/current.yaml" and card["updated"]
+    assert card["focus"] and card["anchors"]
+    for item in card["focus"]:
+        assert set(item["experiments"]) <= ids
+    for item in card["parameters"]:
+        assert item["status"] in {"confirmed", "recorded", "recalled"}
+        if item["status"] == "recalled":
+            assert item["note"]
+        else:
+            assert item["source_run"] and item["date"]
+    assert knowledge(ROOT, topic="pulse-area")["current"] == card
+
+
+def _card(tmp_path, text):
+    (tmp_path / "research").mkdir(exist_ok=True)
+    (tmp_path / "research/current.yaml").write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize("parameter, message", [
+    ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recorded}", "source_run"),
+    ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recalled}", "note"),
+    ("{id: a, quantity: q, value: 1.0, unit: Hz, status: guessed}", "status"),
+    ("{id: a, quantity: q, value: about 1, unit: Hz, status: recalled, note: n}", "数值"),
+])
+def test_card_rejects_entries_without_provenance(tmp_path, parameter, message):
+    _card(tmp_path, f"updated: 2026-12-17\nparameters:\n  - {parameter}\n")
+    with pytest.raises(ValueError, match=message):
+        knowledge(tmp_path)
+
+
+def test_new_note_is_discovered_without_code_change(tmp_path):
+    _card(tmp_path, "updated: 2026-12-17\nanchors:\n  - {name: g, value: 7.0, unit: Hz/nT, use: 换算}\n")
+    (tmp_path / "research/new-topic.md").write_text(
+        "---\nexperiments: []\nquantities: [x]\nupdated: 2026-12-17\n---\n# 新课题\n\n摘要。\n\n## 物理图像\n\n一句话。\n",
+        encoding="utf-8",
+    )
+    page = knowledge(tmp_path)
+    assert [item["id"] for item in page["items"]] == ["new-topic"]
+    assert page["items"][0]["updated"] == "2026-12-17"
+    assert page["current"]["anchors"][0]["value"] == 7.0 and page["current"]["parameters"] == []
