@@ -1,5 +1,7 @@
 # Agent 实验平台工作指南（CLI / HTTP）
 
+先读 [agent_quickstart.md](agent_quickstart.md)：三种接入方式、标准流程、退出码与授权安全速查。本文是 CLI / HTTP 参考手册，只补充命令、HTTP 字段与边界细节。
+
 面向需要以最少上下文查询和驱动实验的外部 AI Agent。CLI 在开发目录通过
 `python -m tools.lab_client` 运行（使用仓库解释器 `agent_exp_env`），经运行目录 GUI
 （`http://127.0.0.1:8000`）复用硬件队列/锁、安全限值、温控时序、取消检查点与安全收尾；
@@ -233,25 +235,15 @@
   状态，终态/已恢复记录默认列表不混入，可用筛选或 `job JOB_ID` 查询）。旧版/未启用台账时任务仍只在内存，
   重启后旧 `job_id` 会 404；已写入的分析产物仍可通过只读 `analysis`/`results` 查询。
 
-## 4. 退出码与输出约定
+## 4. 输出格式
 
-| 退出码 | 含义 |
-| --- | --- |
-| 0 | 命令成功。`run`/`script-run` 要求 `status` 为 `completed` 或 `dry_run`、无 `interrupted`、无 `session_error` 且无 `step_states` 为 `failed`/`quality_failed`/`cancelled`；`submit` 表示会话/任务已创建，`analyze` 表示分析任务已创建（均可能仍为 queued，需后续查询，不代表实验/分析成功）；`job`/`jobs`/`wait` 查询成功、`compare`/`compose`/`analysis` 查询成功即为 0（`wait` 的 failed/cancelled 也返回 0，`jobs` 可能包含恢复的中断/终态记录，`compose` 仅输出事实聚合，均不代表实验或收尾成功） |
-| 1 | 任务已开始但以失败、取消、步骤失败或中断结束；仍向 stdout 输出报告 JSON |
-| 2 | 开始前被拒绝（参数/授权/预检/忙碌/非运行模式/归档/提交步骤非法/旧服务不支持/运行目录 GUI 版本过旧或缺少紧凑协议字段）、`submit` 或 `analyze` 输入非法/`request_id` 非法/响应丢失/缺少有效任务 ID、旧服务 422 或 409 幂等冲突（保留详情、`X-Error-Code` 与查回提示）、`jobs` 缺 `X-Lab-Job-Query: 1` 头或坏载荷/筛选非法、HTTP 409/404/422 等接口错误、`results`/`compare` 字段列表非法或与 `--full` 互斥、`compare` 所需每唯一 RUN 一次 GET 超预算、`compose` 映射为空/重复目标/源或目标 schema 结构非法、任一紧凑摘要投影/分析载荷坏或接口失败、`wait` 超时或中断（明确未请求取消）、只读查询失败/坏载荷、无法连接 8000；错误文本在 stderr，不输出 JSON |
-| 3 | 已请求取消但未在时限内确认安全收尾（含取消后等待超时、等待中版本不符或清理阶段再次中断）；错误文本在 stderr，不输出 JSON |
-
-- 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `python -X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本。
-- 退出码 2 不绕过；退出码 3 表示安全收尾未确认，立即停止后续全部上机并请用户到 GUI 核查，不要重试。
+- 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `-X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本，不输出 JSON。
 - 参数解析/缺少必填参数由 argparse 以退出码 2 结束。
+- 退出码 0/1/2/3 的含义与安全处置统一见 [agent_quickstart.md](agent_quickstart.md)「退出码」，此处不再复述；本手册各命令只补充自身特有的拒绝条件与返回字段。
 
 ## 5. 结果解读与历史查询
 
-推荐查询链：`list` 找实验 ID → `results EXP` 浏览历史运行 → `results EXP RUN` 读单次精简摘要 →
-需要具体物理量/历史参数时加 `--metric`/`--parameter`；需要比较多次运行时用 `compare`（可带同名字段列表）；
-需要把一次运行的指标/历史参数事实与目标 schema 事实聚合到另一实验时用 `compose`，再由调用方判断、显式授权并交给 `run`/`submit`；
-需要原始摘要/图时再按需取 `--full` 或 GUI 产物接口，避免把大摘要整份带入上下文。
+查询链与三种接入方式对照见 [agent_quickstart.md](agent_quickstart.md)「标准流程」；本节只列各查询命令的字段、成本与边界。
 
 ### `results EXP [--limit N] [--offset N]`
 
@@ -391,8 +383,7 @@
 
 ## 6. 边界与安全规则
 
-- 真实上机权限、上机前说明、结束报告与“失败即停”按仓库 `AGENTS.md` 执行；CLI 的 `--allow`/`--allow-param`
-  不扩大权限，也不能绕过预检或退出码 2。退出码 3 时立即停止并请用户到 GUI 核查。
+- 真实上机权限、上机前说明、结束报告与“失败即停”按仓库 `AGENTS.md` 执行；授权与退出码处置速查见 [agent_quickstart.md](agent_quickstart.md)「授权与安全」。CLI 的 `--allow`/`--allow-param` 不扩大权限，也不能绕过预检或退出码 2。
 - 不得修改或试图绕过 `params/safety_limits.yaml`、接线、映射、设备库、实验默认参数或运行目录服务状态；
   CLI 不提供这些接口。
 - 不要取消用户在 GUI 自行启动的任务；发现异常立即报告并请用户取消。`cancel` 用于自己启动且仍需终止的任务。
