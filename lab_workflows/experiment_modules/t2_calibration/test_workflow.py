@@ -379,3 +379,26 @@ def test_hidden_scope_parameter_also_invalidates_preparation(rig):
     ctx.update_parameters({"SCOPE_TRIG_SLOPE": "RISing"})
     assert ctx.states["A04"]["status"] == ctx.states["A05"]["status"] == ctx.states["A06"]["status"] == "stale"
     ctx.finish()
+
+
+def test_basic_mfli_preflight_checks_demod_index_and_frequency(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    (tmp_path / "params").mkdir()
+    for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
+        shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    # 显式构造无选件的基础版 MFLI，不依赖实验室当前选择的锁相型号。
+    devices_path, mapping_path = tmp_path / "params/devices.yaml", tmp_path / "params/mapping.yaml"
+    devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
+    mapping_doc = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
+    device_id = mapping_doc["mapping"]["lockin_demod0"]["device_id"]
+    devices["devices"][device_id].update(model="MFLI", capabilities={"channels": [0], "options": []})
+    devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True), encoding="utf-8")
+    assert "lockin_demod0" in workflow.REQUIRED_MAPPING_KEYS
+    assert "lockin_demod1" not in workflow.REQUIRED_MAPPING_KEYS
+    params, mapping = workflow.preflight(T2CalibrationParams.from_external({"HF2_DEMOD_IDX": 0}), tmp_path)
+    assert params.hf2_demod_idx == 0 and mapping["lockin_demod0"]["model"] == "MFLI"
+    with pytest.raises(ValueError, match="解调器范围"):
+        workflow.preflight(T2CalibrationParams.from_external({"HF2_DEMOD_IDX": 1}), tmp_path)
+    with pytest.raises(ValueError, match="HF2_OSC_FREQ"):
+        workflow.preflight(T2CalibrationParams.from_external(
+            {"HF2_DEMOD_IDX": 0, "RF_GATE_FREQ": 600000.0, "SCOPE_SAMPLE_RATE": 2.0e6}), tmp_path)
