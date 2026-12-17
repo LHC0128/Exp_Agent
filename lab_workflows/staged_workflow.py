@@ -335,8 +335,8 @@ class StagedWorkflow:
 class StagedAnalysis:
     """离线分析。子类必填：stages、analysis_keys、steps（含 output_path/load_config/resolve_options/
     signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs、
-    optional_outputs、glob_outputs、parameters_for、step_outcome、snapshot_summary、snapshot_extra、
-    post_init、failure_summary。"""
+    optional_outputs、glob_outputs、output_order、validate_outputs、parameters_for、step_outcome、
+    snapshot_summary、snapshot_extra、post_init、failure_summary。"""
 
     # stages / steps 可由子类按实例改写（如多控制运行换清单、步骤绑定本实例），不声明为 ClassVar。
     stages: tuple[Stage, ...]
@@ -348,6 +348,8 @@ class StagedAnalysis:
     refresh_statuses: ClassVar[tuple[str, ...]] = ("completed",)
     record_parameter_fingerprint: ClassVar[bool] = True
     failure_save_note: ClassVar[str] = "分析诊断保存亦失败："
+    read_changed_message: ClassVar[str | None] = None
+    compute_changed_message: ClassVar[str | None] = None
 
     def __init__(self, run_dir, analysis_parameters=None):
         self.rules = DependencyRules(finish_id=None)
@@ -392,6 +394,13 @@ class StagedAnalysis:
     def glob_outputs(self, item: str) -> set[str]:
         """按相对 results 路径模式发现的附加产物名（支持子目录）。"""
         return set()
+
+    def output_order(self, item: str, names: set[str]) -> list[str]:
+        """该节点产物名的输出顺序；默认按名称排序。"""
+        return sorted(names)
+
+    def validate_outputs(self, selected: list[str]) -> None:
+        """prepare 与指纹复验后、执行节点前校验产物路径；默认不预检。"""
 
     def parameters_for(self, item: str) -> dict[str, Any]:
         """该节点写入状态的参数快照；默认只记录阶段声明的参数。"""
@@ -463,7 +472,7 @@ class StagedAnalysis:
     def _outputs(self, item):
         names = (set(self._stage(item).artifacts) | set(self.states[item].get("files", {}))
                  | self.extra_outputs(item) | self.optional_outputs(item) | self.glob_outputs(item))
-        return [path for name in sorted(names) if (path := self._path(name)).is_file()]
+        return [path for name in self.output_order(item, names) if (path := self._path(name)).is_file()]
 
     def _archive(self, item):
         paths = sorted({p for stage in self.rules.invalidated_stages(self.stages, item) for p in self._outputs(stage.id)})
@@ -487,8 +496,10 @@ class StagedAnalysis:
         try:
             self.prepare(selected)
             if self.steps.fingerprint(self.run_dir) != self.fingerprint:
-                raise ValueError(f"分析输入读取期间发生变化，请重新执行 {self.first_id}")
+                raise ValueError(self.read_changed_message or (
+                    f"分析输入读取期间发生变化，请重新执行 {self.first_id}"))
             self.results.mkdir(exist_ok=True)
+            self.validate_outputs(selected)
             for item in selected:
                 check_cancelled()
                 self._archive(item)
@@ -499,7 +510,8 @@ class StagedAnalysis:
                 self.persist()
                 result = self.run_step(item)
                 if self.steps.fingerprint(self.run_dir) != self.fingerprint:
-                    raise ValueError(f"分析输入计算期间发生变化，请重新执行 {self.first_id}")
+                    raise ValueError(self.compute_changed_message or (
+                        f"分析输入计算期间发生变化，请重新执行 {self.first_id}"))
                 stage = self._stage(item)
                 required = set(stage.artifacts) | self.extra_outputs(item)
                 artifacts = [p.relative_to(self.results).as_posix() for p in self._outputs(item)]
