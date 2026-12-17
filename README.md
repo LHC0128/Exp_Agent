@@ -6,7 +6,7 @@
 
 ## 外部 Agent 接入
 
-运行目录 GUI 提供 HTTP API。终端和脚本可用 [CLI 与 HTTP 指南](docs/agent_lab.md)，支持工具调用的宿主可按 [MCP 接入指南](docs/agent_mcp.md) 启动 stdio 适配器。两者共用 `LabClient` 和 GUI 的预检、队列及安全收尾。
+运行目录 GUI 提供 HTTP API（核心）；终端和脚本用 CLI，支持工具调用的宿主用 MCP，三者语义相同、共用 `LabClient` 和 GUI 的预检、队列及安全收尾。外部 Agent 先读 [Agent 速查](docs/agent_quickstart.md)：三种接入方式、标准流程、退出码与授权安全；需要细节再查 [CLI 与 HTTP 参考手册](docs/agent_lab.md) 和 [MCP 接入指南](docs/agent_mcp.md)。
 
 先用 `capabilities`（HTTP `GET /api/capabilities`，MCP `lab_capabilities`）查看能力概览。用 `--category development` 找新建脚本、实验、分析与验证示例，用 `--category components` 找共享步骤的签名与测试。仪器目录反映驱动支持范围，实际设备状态另查。
 
