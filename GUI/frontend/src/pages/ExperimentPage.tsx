@@ -5,7 +5,6 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { experimentPageRoutes } from "./experimentPageRegistry";
 import { WorkflowExperimentPage } from "./WorkflowExperimentPage";
-import { automaticAnalysisOptionsProps } from "../components/workflow/analysisOptions";
 import { ExperimentParameterGroups } from "../components/ExperimentParameterGroups";
 import { useJobActivity } from "../components/JobActivity";
 import { JobView } from "../components/JobView";
@@ -55,8 +54,7 @@ function AutomaticExperimentPage({ experimentId }: { experimentId: string }) {
   const definition = loaded?.id === experimentId ? loaded.definition : undefined;
   if (!definition) return null;
   if (definition.archived) return <GenericExperimentPage initialDefinition={definition} />;
-  return <WorkflowExperimentPage experimentId={experimentId} initialDefinition={definition}
-    {...automaticAnalysisOptionsProps(experimentId)} />;
+  return <WorkflowExperimentPage experimentId={experimentId} initialDefinition={definition} deriveAnalysisOptions />;
 }
 
 export function GenericExperimentPage({ initialDefinition }: { initialDefinition?: ExperimentDefinition } = {}) {

@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   analysisOptionsFromFlow,
-  automaticAnalysisOptionsProps,
   externalAnalysisOptionKey,
-  workflowAnalysisOptionOverrides,
   type AnalysisOptionMapping,
   type WorkflowAnalysisFlow,
 } from "../components/workflow/analysisOptions";
@@ -90,11 +88,9 @@ const manifestParameters = (id: string) =>
 const probeKeys = (id: string) =>
   [...new Set([...manifestParameters(id), ...Object.keys(LEGACY_THIN_PAGE_MAPPINGS[id].keys ?? {})])];
 
-function effectiveMapping(id: string): AnalysisOptionMapping {
-  const props = automaticAnalysisOptionsProps(id);
-  if ("deriveAnalysisOptions" in props) return analysisOptionsFromFlow(manifests[id]);
-  return { prefix: props.analysisParameterPrefix, keys: props.analysisParameterKeys };
-}
+// 旧薄页沿用默认前缀 ANALYSIS_，提交的分析覆盖键带前缀，后端 resolve_options 只认清单参数名，
+// 重新分析恒返回 422；自动页改用清单参数名修正这两项。
+const LEGACY_BROKEN = ["mx-rf-amplitude-sensitivity-scan", "pi-width-scan"];
 
 describe("工作流薄页分析选项映射快照", () => {
   it("清单夹具覆盖全部 29 个薄页", () => {
@@ -102,32 +98,31 @@ describe("工作流薄页分析选项映射快照", () => {
     expect(Object.keys(manifests).sort()).toEqual(Object.keys(LEGACY_THIN_PAGE_MAPPINGS).sort());
   });
 
-  it.each(Object.keys(LEGACY_THIN_PAGE_MAPPINGS))("%s 自动映射与旧页一致", id => {
-    const legacy = LEGACY_THIN_PAGE_MAPPINGS[id];
-    const effective = effectiveMapping(id);
-    const probes = probeKeys(id);
-    for (const name of probes) {
-      expect(externalAnalysisOptionKey(name, effective), name).toBe(externalAnalysisOptionKey(name, legacy));
+  it.each(Object.keys(LEGACY_THIN_PAGE_MAPPINGS))("%s 自动映射的外部键等于清单参数名", id => {
+    const derived = analysisOptionsFromFlow(manifests[id]);
+    expect(derived.prefix).toBe("");
+    for (const name of manifestParameters(id)) {
+      expect(externalAnalysisOptionKey(name, derived), name).toBe(name);
     }
-    if (!(id in workflowAnalysisOptionOverrides)) {
-      const derived = analysisOptionsFromFlow(manifests[id]);
-      expect(derived.prefix).toBe("");
-      expect(Object.keys(derived.keys ?? {}).sort()).toEqual(manifestParameters(id).sort());
+    if (!LEGACY_BROKEN.includes(id)) {
+      const legacy = LEGACY_THIN_PAGE_MAPPINGS[id];
+      for (const name of probeKeys(id)) {
+        expect(externalAnalysisOptionKey(name, derived), name).toBe(externalAnalysisOptionKey(name, legacy));
+      }
     }
   });
 
-  it("只有两项旧映射无法从清单推导，集中表原样保留", () => {
+  it("只有两项旧映射与清单不符，均为旧页带前缀提交导致的缺陷", () => {
     const mismatches = Object.keys(LEGACY_THIN_PAGE_MAPPINGS).filter(id => {
       const legacy = LEGACY_THIN_PAGE_MAPPINGS[id];
       const derived = analysisOptionsFromFlow(manifests[id]);
       return probeKeys(id).some(name => externalAnalysisOptionKey(name, legacy) !== externalAnalysisOptionKey(name, derived));
     });
-    expect(mismatches.sort()).toEqual(["mx-rf-amplitude-sensitivity-scan", "pi-width-scan"]);
-    expect(Object.keys(workflowAnalysisOptionOverrides).sort()).toEqual(mismatches);
-    for (const id of mismatches) {
-      expect(automaticAnalysisOptionsProps(id)).toEqual({
-        analysisParameterPrefix: "ANALYSIS_", analysisParameterKeys: undefined,
-      });
+    expect(mismatches.sort()).toEqual(LEGACY_BROKEN);
+    for (const id of LEGACY_BROKEN) {
+      for (const name of manifestParameters(id)) {
+        expect(externalAnalysisOptionKey(name, LEGACY_THIN_PAGE_MAPPINGS[id])).toBe(`ANALYSIS_${name}`);
+      }
     }
   });
 });
