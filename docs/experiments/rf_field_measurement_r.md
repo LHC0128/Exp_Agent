@@ -105,7 +105,7 @@ A11 跳过。分步执行按上表依赖和顺序排列，不按编号排序；A
 历史支持同实验多次运行对比、自定义单行英文图例及 PNG/PDF 导出；X 标定实验的数据不能混入 R 对比。
 界面和图表明确标注“R 标定 / X 噪声”，拟合失败结果明确标记“估算”。
 可编辑流程图源文件位于
-[RF 灵敏度（DirectAW R）.excalidraw](../../lab_workflows/experiment_modules/rf_sensitivity_direct_aw_r/RF%20灵敏度（DirectAW%20R）.excalidraw)，
+[RF 灵敏度（DirectAW R）.excalidraw](../../old/experiments/lab_workflows/experiment_modules/rf_sensitivity_direct_aw_r/RF%20灵敏度（DirectAW%20R）.excalidraw)，
 运行页提供下载，接口为 `/api/experiments/rf-sensitivity-aw-r/workflow/diagram`。
 
 ## 离线分析

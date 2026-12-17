@@ -102,7 +102,7 @@ HF2、SDS、取消或磁盘失败时，已完成的前一个 Z 组和当前组�
 
 稳定实验 ID 为 `mx-z-current-coupling-calibration`。每个 Z DC 工作点稳定后，SDS CH3 记录采样电阻电压，再执行 Y RF 共振频扫。离线分析拟合共振中心与实际电流和采样电阻电压的关系，保存 `K_Z_Hz_per_A`、`K_Z_Hz_per_Vsense`、零电流中心、线性度、重复性和正反向磁滞。
 
-该实验不会覆盖历史 `mx-z-field-calibration` 的 `K_Z_Hz_per_V`。入口为 `experiments/Mx_Z_Current_Coupling_Calibration.py` 和 `experiments/Mx_Z_Current_Coupling_Calibration_plot.py`。
+该实验不会覆盖历史 `mx-z-field-calibration` 的 `K_Z_Hz_per_V`。入口为 `old/experiments/experiments/Mx_Z_Current_Coupling_Calibration.py` 和 `old/experiments/experiments/Mx_Z_Current_Coupling_Calibration_plot.py`。
 
 锁相输入初始化复用 `lab_workflows.steps.initialize_lockin_inputs()`：连接后统一关闭全部主电压输入的 50 Ω 终端和 AC 耦合，使用高阻、DC 耦合；量程与差分设置按实验参数配置。后续校相、回环和采集配置保持这两项关闭。旧耦合/阻抗参数键仍可读取，但统一归一到关闭值，GUI 不再提供开启选项。
 
@@ -115,7 +115,7 @@ HF2、SDS、取消或磁盘失败时，已完成的前一个 Z 组和当前组�
 重新分析指定运行目录：
 
 ```powershell
-agent_exp_env\Scripts\python.exe experiments\Mx_Z_Current_Coupling_Calibration_plot.py "data\Mx_Z_Current_Coupling_Calibration\0914_184134_mx_z_current_coupling_calibration"
+agent_exp_env\Scripts\python.exe old\experiments\experiments\Mx_Z_Current_Coupling_Calibration_plot.py "data\Mx_Z_Current_Coupling_Calibration\0914_184134_mx_z_current_coupling_calibration"
 ```
 
 GUI 的自动分析和重新分析会通过 `python -m` 执行共享分析模块；模块必须保留

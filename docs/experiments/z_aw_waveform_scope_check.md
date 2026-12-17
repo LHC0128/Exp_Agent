@@ -68,7 +68,7 @@ SDS CH3/CH4 使用 1 MΩ、DC、1×，CH4 触发电平为 2.5 V。运行前必�
 
 ## 可执行步骤与参数编辑
 
-步骤、依赖、参数展示归属和失效范围由 [stages.py](../../lab_workflows/experiment_modules/z_aw_waveform_scope_check/stages.py) 提供，GUI 不维护第二套执行顺序。
+步骤、依赖、参数展示归属和失效范围由 [stages.py](../../old/experiments/lab_workflows/experiment_modules/z_aw_waveform_scope_check/stages.py) 提供，GUI 不维护第二套执行顺序。
 
 | 步骤 | 职责和前置 | 参数编辑与结果 |
 | --- | --- | --- |
@@ -107,8 +107,8 @@ SDS CH3/CH4 使用 1 MΩ、DC、1×，CH4 触发电平为 2.5 V。运行前必�
 采集和分析入口分别为：
 
 ```text
-experiments/Z_AW_Waveform_Scope_Check.py
-experiments/Z_AW_Waveform_Scope_Check_plot.py
+old/experiments/experiments/Z_AW_Waveform_Scope_Check.py
+old/experiments/experiments/Z_AW_Waveform_Scope_Check_plot.py
 ```
 
 每次运行保存：
@@ -137,9 +137,9 @@ data/Z_AW_Waveform_Scope_Check/<run>/
   analysis_state.json
 ```
 
-职责模块位于 [实验包](../../lab_workflows/experiment_modules/z_aw_waveform_scope_check/)：`preparation.py` 负责预检、源准备、连接与结束；`excitation.py` 负责波形与触发配置；`acquisition.py` 负责 Scope 协议、量程、采集和原始保存；`workflow.py` 只编排步骤；`analysis_steps.py` 保存原有科学算法与绘图，`analysis.py` 管理分析阶段、指纹与归档。旧 `run_scope_check` 和 Scope/对齐函数导入路径继续供实际电流和闭环实验复用，不复制采集算法。
+职责模块位于 [实验包](../../old/experiments/lab_workflows/experiment_modules/z_aw_waveform_scope_check/)：`preparation.py` 负责预检、源准备、连接与结束；`excitation.py` 负责波形与触发配置；`acquisition.py` 负责 Scope 协议、量程、采集和原始保存；`workflow.py` 只编排步骤；`analysis_steps.py` 保存原有科学算法与绘图，`analysis.py` 管理分析阶段、指纹与归档。旧 `run_scope_check` 和 Scope/对齐函数导入路径继续供实际电流和闭环实验复用，不复制采集算法。
 
-可编辑操作原图：[Z 任意波线圈波形核验.excalidraw](../../lab_workflows/experiment_modules/z_aw_waveform_scope_check/Z任意波线圈波形核验.excalidraw)，运行页提供下载入口。
+可编辑操作原图：[Z 任意波线圈波形核验.excalidraw](../../old/experiments/lab_workflows/experiment_modules/z_aw_waveform_scope_check/Z任意波线圈波形核验.excalidraw)，运行页提供下载入口。
 
 ## 安全结束
 

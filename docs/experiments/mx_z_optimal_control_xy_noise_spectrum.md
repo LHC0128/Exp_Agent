@@ -152,4 +152,4 @@ schema v1/v2 `xy_bias_noise_spectrum` 网格；缺记录的已完成点、越界
 其身份与格式按该实验已验证规则核对；跨实验兼容不会混入本实验历史列表。
 无硬件验收和写入性分析均显式使用临时 `run_dir`，不使用默认 latest 数据。
 
-离线命令需显式指定目录：`agent_exp_env/Scripts/python.exe experiments/Mx_Z_Optimal_Control_XY_Noise_Spectrum_plot.py <run_dir>`；缺目录时报错，不隐式选取 latest。分析不重新加载外部控制来源，只读取该目录的原始噪声与采集快照。
+离线命令需显式指定目录：`agent_exp_env/Scripts/python.exe old/experiments/experiments/Mx_Z_Optimal_Control_XY_Noise_Spectrum_plot.py <run_dir>`；缺目录时报错，不隐式选取 latest。分析不重新加载外部控制来源，只读取该目录的原始噪声与采集快照。

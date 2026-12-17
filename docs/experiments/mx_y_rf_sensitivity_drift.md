@@ -52,7 +52,7 @@ defaults_file: params/experiments/mx-y-rf-sensitivity-drift.yaml
 
 本实验清单显式声明 `run_step_id=A09`、`finish_step_id=A11`，不按编号或位置猜测角色。旧服务缺字段时阻止新分步执行，仍可恢复任务、取消和安全结束；“执行完成”不代表科学质量合格，诊断提示不新增硬件阻断。产物只按执行记录展示，不补造链接或回写历史元数据。共享参数失效、多参数合并及历史草稿隔离规则见 [GUI 分步契约](../../GUI/README.md#分步流程契约与兼容)。
 
-实验中心的 `mx-y-rf-sensitivity-drift` 页面提供「运行 / 历史」两个 Tab。运行页使用本实验的交互流程图：顶部集中保存参数与布局、派生预览、预检、完整运行、任务日志和安全停止；采集与父分析分列，节点、分组、依赖和质量门槛均读取实际阶段清单。可从流程顶部下载[可编辑 Excalidraw 原图](../../lab_workflows/experiment_modules/mx_y_rf_sensitivity_drift/workflow.excalidraw)。默认值仍保存到[本实验参数文件](../../params/experiments/mx-y-rf-sensitivity-drift.yaml)。
+实验中心的 `mx-y-rf-sensitivity-drift` 页面提供「运行 / 历史」两个 Tab。运行页使用本实验的交互流程图：顶部集中保存参数与布局、派生预览、预检、完整运行、任务日志和安全停止；采集与父分析分列，节点、分组、依赖和质量门槛均读取实际阶段清单。可从流程顶部下载[可编辑 Excalidraw 原图](../../old/experiments/lab_workflows/experiment_modules/mx_y_rf_sensitivity_drift/workflow.excalidraw)。默认值仍保存到[本实验参数文件](../../params/experiments/mx-y-rf-sensitivity-drift.yaml)。
 
 参数只在实际设置或使用它的节点编辑，基础参数名称常显，高级参数在节点内折叠；主场、光功率、TEC 和 Pump 等初始化条件不在后继节点重复展示。基础/高级分类按参数键保存，切换 Tab 和分析对象不会丢失下一次实验的值。当前清单没有跨节点重复编辑键；A09 的拟合、线圈标定和噪声分析设置只控制下一次采集及即时子分析，父 B 列没有覆盖参数，始终使用 `options={}`。
 

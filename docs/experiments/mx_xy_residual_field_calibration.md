@@ -120,10 +120,10 @@ data/Mx_XY_Residual_Field_Calibration/<run>/
 
 ## 离线分析
 
-采集入口保持 `experiments/Mx_XY_Residual_Field_Calibration.py`；离线入口必须显式指定运行目录，禁止隐式选择最新历史：
+采集入口保持 `old/experiments/experiments/Mx_XY_Residual_Field_Calibration.py`；离线入口必须显式指定运行目录，禁止隐式选择最新历史：
 
 ```powershell
-agent_exp_env/Scripts/python.exe experiments/Mx_XY_Residual_Field_Calibration_plot.py data/Mx_XY_Residual_Field_Calibration/<run>
+agent_exp_env/Scripts/python.exe old/experiments/experiments/Mx_XY_Residual_Field_Calibration_plot.py data/Mx_XY_Residual_Field_Calibration/<run>
 ```
 
 准备、网格采集、科学拟合、绘图分别位于实验包的 `preparation.py`、`acquisition.py`、`fitting.py`、`analysis_plotting.py`；`workflow.py` 和 `analysis.py` 只负责编排与阶段记录。B02 保存 `calibration_results.npz`、两份 CSV 和 `xy_residual_fit.json`；B03 导出原科学图及 `analysis.json/yaml`。

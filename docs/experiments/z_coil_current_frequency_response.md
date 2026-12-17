@@ -185,5 +185,5 @@ schema 3 及更早的默认 YAML 中的旧键在参数入口被丢弃。
 `analysis_steps.py` 负责完整周期选取、电流相量、参考和可靠性计算以及绘图；`analysis.py` 仅编排资格、计算、导出和指纹归档。
 `session.py` 使用共用串行子进程协议，`run_format.py` 统一采集/分析/历史资格，两个 `experiments/` 文件保持薄入口。
 
-入口为 `experiments/Z_Coil_Current_Frequency_Response.py` 和
-`experiments/Z_Coil_Current_Frequency_Response_plot.py`。
+入口为 `old/experiments/experiments/Z_Coil_Current_Frequency_Response.py` 和
+`old/experiments/experiments/Z_Coil_Current_Frequency_Response_plot.py`。
