@@ -348,7 +348,7 @@ def workflow_client(rig, monkeypatch):
     from .jobs import JobManager
     from .conftest import service as build_service
     manager = JobManager()
-    service, router = build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)
+    service, router = build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)
     app = FastAPI()
     app.include_router(router)
     original = ADAPTER._execute
@@ -438,7 +438,7 @@ def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(w
     wait_for(lambda: service.get(session_id)["status"] == "closed" and probe.status == "completed")
     assert service.active() is None
     from .conftest import service as build_service
-    assert build_service("rf-sensitivity-direct-aw", lambda: rig.tmp_path, manager)[0].active() is None
+    assert build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)[0].active() is None
 
 
 @pytest.mark.timeout(600)
