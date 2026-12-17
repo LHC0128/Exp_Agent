@@ -388,7 +388,9 @@ def test_summarize_run_does_not_touch_files(monkeypatch):
 
 
 def test_module_only_imports_stdlib_for_pure_projection():
-    source = Path(__file__).with_name("lab_result_summary.py").read_text(encoding="utf-8")
+    source = (
+        Path(__file__).resolve().parents[1] / "lab_workflows" / "agent_views.py"
+    ).read_text(encoding="utf-8")
     tree = ast.parse(source)
     imports: set[str] = set()
     calls: set[str] = set()
@@ -399,5 +401,5 @@ def test_module_only_imports_stdlib_for_pure_projection():
             imports.add(node.module.split(".")[0])
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             calls.add(node.func.id)
-    assert imports <= {"__future__", "collections", "typing"}
+    assert imports <= {"__future__", "collections", "copy", "dataclasses", "math", "re", "typing"}
     assert calls.isdisjoint({"open", "read_text", "read_bytes", "urlopen", "connect"})

@@ -58,16 +58,14 @@ FAILED_STEP_STATUSES = frozenset({"failed", "quality_failed", "cancelled"})
 ACTIVE_STATUSES = frozenset({"queued", "running"})
 JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
 
-EXIT_OK, EXIT_RUN_FAILED, EXIT_REFUSED, EXIT_CLEANUP_UNCONFIRMED = 0, 1, 2, 3
-
-
-class LabClientError(Exception):
-    """请求被拒绝或响应无法确认。提交失联时应先按请求编号查回。"""
-
-    status: int
-    detail: Any
-    error_code: str | None
-    hint: str | None
+_agent_views = lab_metrics._agent_views
+EXIT_OK = _agent_views.EXIT_OK
+EXIT_RUN_FAILED = _agent_views.EXIT_RUN_FAILED
+EXIT_REFUSED = _agent_views.EXIT_REFUSED
+EXIT_CLEANUP_UNCONFIRMED = _agent_views.EXIT_CLEANUP_UNCONFIRMED
+LabClientError = _agent_views.LabClientError
+CleanupUnconfirmed = _agent_views.CleanupUnconfirmed
+WaitTimeout = _agent_views.WaitTimeout
 
 
 class LabApiError(LabClientError):
@@ -90,14 +88,6 @@ class LabApiError(LabClientError):
         self.detail = detail
         self.error_code = error_code
         self.hint = hint
-
-
-class CleanupUnconfirmed(Exception):
-    """已请求取消，但未在时限内看到任务结束（安全收尾未确认）。"""
-
-
-class WaitTimeout(Exception):
-    """等待超过运行时限。"""
 
 
 # ---------------------------------------------------------------- 授权与参数
@@ -202,14 +192,7 @@ def _stderr(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
-def _result_run_dir(result: Any) -> str | None:
-    """从任务结果中提取运行目录字段；没有可用的字符串字段时返回 None。"""
-    if isinstance(result, dict):
-        for key in ("run_dir", "run_directory", "output_dir"):
-            value = result.get(key)
-            if isinstance(value, str):
-                return value
-    return None
+_result_run_dir = _agent_views._result_run_dir
 
 
 def run_exit_code(report: dict[str, Any]) -> int:
@@ -446,49 +429,12 @@ class LabClient:
         experiment = self.get(f"/api/experiments/{experiment_id}")
         schema = self.get(f"/api/experiments/{experiment_id}/schema")
         flow = self.workflow(experiment_id)
-        fields: list[dict[str, Any]] = []
-        keys = ("name", "default", "label", "unit", "min", "max")
-        if full:
-            keys += ("type", "read_only")
-        for field in schema.get("fields", []):
-            item = {key: field[key] for key in keys if key in field}
-            if full:
-                for key in ("minimum", "maximum"):
-                    if field.get(key) is not None:
-                        item[key] = field[key]
-                if "options" in field:
-                    item["options"] = field["options"]
-            fields.append(item)
-        result: dict[str, Any] = {"experiment_id": experiment_id, "title": experiment.get("title")}
-        if full:
-            result["description"] = experiment.get("description")
-        result.update({
-            "data_type": experiment.get("data_type"),
-            "mode": "session" if flow else "job",
-            "fields": fields,
-        })
-        if flow:
-            result["steps"] = [
-                {"id": stage["id"], "title": stage.get("title"), "dependencies": stage.get("dependencies", [])}
-                for stage in flow.get("acquisition") or []
-            ]
-            result["finish_step_id"] = flow.get("finish_step_id")
-            if full:
-                analysis_steps = []
-                for stage in flow.get("analysis") or []:
-                    analysis = {
-                        "id": stage["id"],
-                        "title": stage.get("title"),
-                        "dependencies": stage.get("dependencies", []),
-                    }
-                    for key in ("artifacts", "quality_gates", "parameters", "display_parameters"):
-                        if stage.get(key):
-                            analysis[key] = stage[key]
-                    analysis_steps.append(analysis)
-                result["analysis_steps"] = analysis_steps
-        if full:
-            result["metrics"] = lab_metrics.describe_metrics(experiment_id)
-        return result
+        try:
+            return _agent_views.project_show(
+                experiment, schema, flow, experiment_id=experiment_id, full=full
+            )
+        except ValueError as exc:
+            raise LabClientError(f"show 结果投影失败：{exc}") from exc
 
     def _catalog(self, endpoint: str, limit: int, offset: int, **filters: str | None) -> dict[str, Any]:
         if type(limit) is not int or not 1 <= limit <= 50 or type(offset) is not int or offset < 0:
@@ -639,31 +585,13 @@ class LabClient:
         if compact:
             path += "?compact=true"
         payload = self.get(path)
-        if not isinstance(payload, dict):
-            raise LabClientError(f"GET {path} 返回格式不符合预期：需要对象")
-        if payload.get("id") != job_id:
-            raise LabClientError(f"GET {path} 返回的任务 ID 与请求不一致")
-        if not isinstance(payload.get("status"), str):
-            raise LabClientError(f"GET {path} 返回格式不符合预期：缺少任务状态")
-        result = payload.get("result")
-        report = {
-            "job_id": payload["id"],
-            "kind": payload.get("kind"),
-            "setup_id": payload.get("setup_id"),
-            "status": payload["status"],
-            "stage": payload.get("stage"),
-            "percent": payload.get("percent"),
-            "estimated_remaining_seconds": payload.get("estimated_remaining_seconds"),
-            "message": payload.get("message"),
-            "created_at": payload.get("created_at"),
-            "started_at": payload.get("started_at"),
-            "finished_at": payload.get("finished_at"),
-            "error": payload.get("error"),
-        }
-        if not compact:
-            report["result"] = result
-            report["run_dir"] = _result_run_dir(result)
-        return report
+        try:
+            return _agent_views.project_job_summary(payload, job_id=job_id, compact=compact)
+        except ValueError as exc:
+            text = str(exc)
+            if "不一致" in text:
+                raise LabClientError(f"GET {path} 返回的{text}") from exc
+            raise LabClientError(f"GET {path} 返回格式不符合预期：{text}") from exc
 
     def results(
         self,
@@ -787,17 +715,7 @@ class LabClient:
             summary = self.results(
                 experiment_id, run_id, metrics=metric_paths, parameters=parameter_names
             )
-            item = {
-                "run_id": summary["run_id"],
-                "completion_status": summary["completion_status"],
-                "analysis_status": summary["analysis_status"],
-                "criteria_pass": summary["criteria_pass"],
-                "artifact_count": summary["artifact_count"],
-            }
-            for key in ("parameters", "metrics", "metrics_status", "metrics_reason", "native_quality"):
-                if key in summary:
-                    item[key] = summary[key]
-            runs.append(item)
+            runs.append(_agent_views.project_compare_item(summary))
         return {
             "experiment_id": experiment_id,
             "budget": budget,
@@ -993,37 +911,8 @@ class LabClient:
             self.sleep(self.poll_s)
 
     def job(self, job_id: str, *, compact: bool = False) -> dict[str, Any]:
-        job_id = _require_path_segment(job_id, "任务 ID")
-        if not isinstance(compact, bool):
-            raise LabClientError(f"compact 必须是布尔值：{compact!r}")
-        if not compact:
-            return self.get(f"/api/jobs/{job_id}")
-        path = f"/api/jobs/{quote(job_id, safe='')}?compact=true"
-        payload = self.get(path)
-        if not isinstance(payload, dict):
-            raise LabClientError(f"GET {path} 返回格式不符合预期：需要对象")
-        if payload.get("id") != job_id:
-            raise LabClientError(f"GET {path} 返回的任务 ID 与请求不一致")
-        if not isinstance(payload.get("status"), str):
-            raise LabClientError(f"GET {path} 返回格式不符合预期：缺少任务状态")
-        report = {
-            key: payload.get(key)
-            for key in (
-                "id",
-                "kind",
-                "setup_id",
-                "status",
-                "stage",
-                "percent",
-                "estimated_remaining_seconds",
-                "message",
-                "created_at",
-                "started_at",
-                "finished_at",
-                "error",
-            )
-        }
-        return report
+        """兼容入口：与 job_summary 共用同一任务摘要投影。"""
+        return self.job_summary(job_id, compact=compact)
 
     def wait_job_summary(
         self, job_id: str, timeout: float = 3600.0, *, compact: bool = False
@@ -1414,12 +1303,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m tools.lab_client", description="经运行目录 GUI 接口做实验")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="查看 GUI 健康状态与任务列表")
-    show = sub.add_parser("show", help="查看实验参数与步骤（默认旧紧凑字段；--full 查上下限/枚举/分析步骤/指标描述）")
+    show = sub.add_parser("show", help=_agent_views.SHOW_HELP)
     show.add_argument("experiment_id")
     show.add_argument(
         "--full",
         action="store_true",
-        help="完整投影：含 description、字段上下限(0保留)、枚举 options、type/read_only、紧凑 analysis_steps 与指标描述 metrics",
+        help=_agent_views.SHOW_FULL_HELP,
     )
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
@@ -1437,7 +1326,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--query", metavar="TEXT", help="按 id/title/description 不区分大小写子串筛选")
     job = sub.add_parser("job", help="查询单个任务状态与结果（省略事件）")
     job.add_argument("job_id")
-    job.add_argument("--compact", action="store_true", help="仅返回摘要投影，不含 events/result")
+    job.add_argument("--compact", action="store_true", help=_agent_views.JOB_COMPACT_HELP)
     jobs = sub.add_parser("jobs", help="按条件查询任务摘要（只读，需服务支持任务筛选）")
     jobs.add_argument("--request-id", help="按幂等键筛选（1-128 可见 ASCII，不含空白）")
     jobs.add_argument("--experiment-id", help="按实验 ID 筛选")
@@ -1446,10 +1335,10 @@ def build_parser() -> argparse.ArgumentParser:
     jobs.add_argument("--setup-id", help="按 setup_id 筛选")
     jobs.add_argument("--limit", type=int, default=20, help="返回条数上限（1-500），默认 20")
     jobs.add_argument("--offset", type=int, default=0, help="偏移条数，默认 0")
-    wait = sub.add_parser("wait", help="只读等待任务进入终态并返回摘要（不取消任务）")
+    wait = sub.add_parser("wait", help=_agent_views.WAIT_READ_ONLY_HELP)
     wait.add_argument("job_id")
-    wait.add_argument("--timeout", type=float, default=3600.0, help="等待上限（秒，正有限数），超时不取消任务")
-    wait.add_argument("--compact", action="store_true", help="仅返回摘要投影，不含 events/result")
+    wait.add_argument("--timeout", type=float, default=3600.0, help=_agent_views.WAIT_TIMEOUT_HELP)
+    wait.add_argument("--compact", action="store_true", help=_agent_views.JOB_COMPACT_HELP)
     results = sub.add_parser("results", help="查询实验历史运行列表或结果摘要")
     results.add_argument("experiment_id")
     results.add_argument("run_id", nargs="?")
@@ -1462,7 +1351,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="PATH",
-        help="按需提取 GET /analysis 的 summary 点路径标量，可重复；仅与 RUN 一起使用且与 --full 互斥",
+        help=f"{_agent_views.METRICS_HELP}；可重复，仅与 RUN 一起使用且与 --full 互斥",
     )
     results.add_argument(
         "--parameter",
@@ -1470,19 +1359,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="NAME",
-        help="按需读取 GET /summary 的历史参数快照键，可重复；仅与 RUN 一起使用且与 --full 互斥",
+        help=f"{_agent_views.PARAMETERS_HELP}；可重复，仅与 RUN 一起使用且与 --full 互斥",
     )
     compare = sub.add_parser("compare", help="只读比较同一实验多次运行的精简状态（默认每唯一 RUN 一次 GET；含 --metric 时两次）")
     compare.add_argument("experiment_id")
     compare.add_argument("run_ids", nargs="+", metavar="RUN")
-    compare.add_argument("--budget", type=int, default=10, help="实际 GET 总数上限，默认 10；超出在请求前直接拒绝")
+    compare.add_argument("--budget", type=int, default=10, help=f"{_agent_views.BUDGET_HELP}，默认 10")
     compare.add_argument(
         "--metric",
         dest="metrics",
         action="append",
         default=None,
         metavar="PATH",
-        help="按需提取每次运行 GET /analysis 的 summary 点路径标量，可重复（每 RUN 额外 1 次 GET）",
+        help=f"{_agent_views.METRICS_HELP}；可重复（每 RUN 额外 1 次 GET）",
     )
     compare.add_argument(
         "--parameter",
@@ -1490,7 +1379,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="NAME",
-        help="按需读取每次运行 GET /summary 的历史参数快照键，可重复（不额外发 GET）",
+        help=f"{_agent_views.PARAMETERS_HELP}；可重复（不额外发 GET）",
     )
     compose = sub.add_parser(
         "compose", help="只读生成跨实验复用计划（不授权、不预检、不提交；overrides 仍由 run/submit 授权预检）"
@@ -1563,7 +1452,7 @@ def build_parser() -> argparse.ArgumentParser:
     script.add_argument("--cleanup-timeout", type=float, default=600.0, help="取消后等待安全收尾的时限（秒）")
     script.add_argument("--dry-run", action="store_true", help="只做 GUI 预检，不开始脚本")
     script.epilog = "脚本参数写在 -- 之后，原样传给脚本。"
-    cancel = sub.add_parser("cancel", help="取消任务并等待安全收尾")
+    cancel = sub.add_parser("cancel", help=_agent_views.CANCEL_HELP)
     cancel.add_argument("job_id")
     cancel.add_argument("--cleanup-timeout", type=float, default=600.0)
     device = sub.add_parser("device-read", help="经 GUI 只读刷新设备状态")
@@ -1622,9 +1511,11 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
                 )
             return EXIT_OK, client.wait_job_summary(args.job_id, timeout=args.timeout)
         except WaitTimeout as exc:
-            raise LabClientError(f"等待超时：任务 {args.job_id} 未请求取消，可再次 wait 或 cancel") from exc
+            raise LabClientError(_agent_views.wait_error_message(args.job_id)) from exc
         except KeyboardInterrupt as exc:
-            raise LabClientError(f"等待已中断：任务 {args.job_id} 未请求取消，可再次 wait 或 cancel") from exc
+            raise LabClientError(
+                _agent_views.wait_error_message(args.job_id, interrupted=True)
+            ) from exc
     if args.command == "results":
         return EXIT_OK, client.results(
             args.experiment_id,
@@ -1691,7 +1582,7 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
         return EXIT_OK, client.read_device(args.device_id)
     if args.command == "cancel":
         job = client.cancel_and_wait(args.job_id, args.cleanup_timeout)
-        return EXIT_OK, {"job_id": args.job_id, "status": job.get("status"), "message": job.get("message")}
+        return EXIT_OK, _agent_views.project_cancel_result(args.job_id, job)
     if args.command == "script-run":
         report = client.script_run(
             args.path,
@@ -1720,17 +1611,25 @@ def main(argv: list[str] | None = None, client: LabClient | None = None) -> int:
     try:
         code, payload = execute(sys.argv[1:] if argv is None else argv, client)
     except CleanupUnconfirmed as exc:
-        _stderr(f"错误：{exc}")
-        return EXIT_CLEANUP_UNCONFIRMED
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL)
+        assert outcome is not None
+        _stderr(outcome[1])
+        return outcome[0]
     except LabClientError as exc:
-        _stderr(f"拒绝：{exc}")
-        return EXIT_REFUSED
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL)
+        assert outcome is not None
+        _stderr(outcome[1])
+        return outcome[0]
     except (OSError, httpx.TransportError) as exc:
-        _stderr(f"无法连接运行目录 GUI（{BASE_URL}）：{exc}")
-        return EXIT_REFUSED
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL, transport=True)
+        assert outcome is not None
+        _stderr(outcome[1])
+        return outcome[0]
     except KeyboardInterrupt:
-        _stderr("错误：等待安全收尾时再次中断，安全收尾未确认，请到 GUI 核查")
-        return EXIT_CLEANUP_UNCONFIRMED
+        outcome = _agent_views.exception_outcome(KeyboardInterrupt(), base_url=BASE_URL)
+        assert outcome is not None
+        _stderr(outcome[1])
+        return outcome[0]
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return code
 
