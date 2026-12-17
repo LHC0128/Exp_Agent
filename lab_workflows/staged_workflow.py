@@ -334,7 +334,8 @@ class StagedWorkflow:
 
 class StagedAnalysis:
     """离线分析。子类必填：stages、analysis_keys、steps（含 output_path/load_config/resolve_options/
-    signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs。"""
+    signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs、
+    optional_outputs、result_value。"""
 
     # stages / steps 可由子类按实例改写（如多控制运行换清单、步骤绑定本实例），不声明为 ClassVar。
     stages: tuple[Stage, ...]
@@ -377,6 +378,14 @@ class StagedAnalysis:
         """清单外、由该节点产生且重算时需要归档的结果文件名。"""
         return set()
 
+    def optional_outputs(self, item: str) -> set[str]:
+        """清单外、存在时才记录与归档的附加产物文件名（不要求全部存在）。"""
+        return set()
+
+    def result_value(self, summary: dict[str, Any]) -> Any:
+        """execute 的返回值；默认返回摘要副本，需要返回节点原始结果时覆写。"""
+        return deepcopy(summary)
+
     # ---- 共用实现 ----
     def _stage(self, item):
         return next(s for s in self.stages if s.id == item)
@@ -415,7 +424,8 @@ class StagedAnalysis:
         report_runtime_progress("analysis", f"{self.label}状态已保存", data={"analysis_workflow": self.snapshot()})
 
     def _outputs(self, item):
-        names = set(self._stage(item).artifacts) | set(self.states[item].get("files", {})) | self.extra_outputs(item)
+        names = (set(self._stage(item).artifacts) | set(self.states[item].get("files", {}))
+                 | self.extra_outputs(item) | self.optional_outputs(item))
         return [path for name in sorted(names) if (path := self._path(name)).is_file()]
 
     def _archive(self, item):
@@ -476,7 +486,7 @@ class StagedAnalysis:
             except Exception as save_error:
                 add_exception_note(exc, f"分析诊断保存亦失败：{save_error}")
             raise
-        return deepcopy(self.summary)
+        return self.result_value(self.summary)
 
     @classmethod
     def analyze(cls, run_dir: Path, *, step_ids=None, analysis_parameters=None, expected_revision=None):
