@@ -11,6 +11,7 @@ import warnings
 import numpy as np
 import pytest
 import yaml
+from test_support import scaled_timeout
 from ..mx_y_rf_sensitivity.analysis_core import lorentzian_response
 from .models import RFControlScaleParams
 from . import run_format, stages
@@ -472,7 +473,7 @@ def test_real_offline_subprocess_entrypoint(tmp_path):
     env = {**os.environ, "LAB_TYPED_RUN_DIR": str(path), "LAB_TYPED_PARAMETERS": "{}"}
     # 使用真实薄入口，验证不依赖外部理论文件或在线仪器。
     script = Path(__file__).resolve().parents[3] / "experiments/RF_Control_Scale_Sensitivity_plot.py"
-    process = subprocess.run([sys.executable, str(script), str(path)], env=env, text=True, capture_output=True, timeout=60)
+    process = subprocess.run([sys.executable, str(script), str(path)], env=env, text=True, capture_output=True, timeout=scaled_timeout(60))
     assert process.returncode == 0, process.stdout + process.stderr
     assert (path / "results/analysis.json").is_file()
 

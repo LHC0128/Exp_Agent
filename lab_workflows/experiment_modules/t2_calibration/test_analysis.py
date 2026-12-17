@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from . import analysis, analysis_steps
 
 
@@ -60,7 +61,7 @@ def test_single_science_and_real_explicit_cli(tmp_path):
     outside.mkdir()
     command = [sys.executable, "-X", "utf8", "-m", "lab_workflows.experiment_modules.t2_calibration.analysis"]
     completed = subprocess.run(command, cwd=outside, env=environment, capture_output=True, text=True,
-                               encoding="utf-8", timeout=60)
+                               encoding="utf-8", timeout=scaled_timeout(60))
     assert completed.returncode == 0, completed.stdout + completed.stderr
     saved = yaml.safe_load((directory / "results/T2_results.yaml").read_text(encoding="utf-8"))
     assert saved["fit_success"] and saved["T2_ms"] == pytest.approx(2.0, rel=1e-3)
@@ -68,7 +69,7 @@ def test_single_science_and_real_explicit_cli(tmp_path):
     assert fingerprint(directory) == before
     environment.pop("LAB_RUN_DIR")
     rejected = subprocess.run(command, cwd=outside, env=environment, capture_output=True, text=True,
-                              encoding="utf-8", timeout=60)
+                              encoding="utf-8", timeout=scaled_timeout(60))
     assert rejected.returncode != 0 and "LAB_RUN_DIR" in rejected.stderr
     assert not list(outside.rglob("results"))
 

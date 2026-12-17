@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import yaml
 
+from test_support import scaled_timeout
 from lab_workflows.experiment_modules.noise_spectrum_xy.definition import ADAPTER
 from lab_workflows.experiment_modules.noise_spectrum_xy.test_sine_mode import copy_config, scan_params
 from .jobs import JobManager
@@ -51,7 +52,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 25
+        deadline = time.monotonic() + scaled_timeout(25)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -341,7 +342,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.assertEqual(self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"], "extra": 1}).status_code, 422)
         from threading import Event
         release = Event()
-        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(20)):
+        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(scaled_timeout(20))):
             response = self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"]})
             self.assertEqual(response.status_code, 200, response.text)
             duplicate = self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"]})
@@ -356,7 +357,7 @@ class XYSessionAPITest(unittest.TestCase):
             self.wait(lambda: self.manager.get(response.json()["id"]).status == "completed")
 
         release.clear()
-        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(20)), \
+        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(scaled_timeout(20))), \
                 patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), \
                 patch.object(main, "xy_sessions", self.service):
             try:

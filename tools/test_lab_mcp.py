@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 import pytest
 
+from test_support import scaled_timeout
 from tools import lab_mcp_server
 from tools.lab_client import (
     EXIT_CLEANUP_UNCONFIRMED,
@@ -1754,7 +1755,7 @@ def test_absolute_script_path_bootstrap_from_other_cwd_without_mcp(tmp_path):
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=60,
+        timeout=scaled_timeout(60),
     )
     assert proc.returncode == 0, proc.stderr
     assert "bootstrap_ok" in proc.stdout
@@ -1782,7 +1783,7 @@ def _sdk_python() -> str:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=60,
+            timeout=scaled_timeout(60),
         )
         if probe.returncode == 0:
             return candidate
@@ -1803,7 +1804,7 @@ def _run_sdk_check(entry: str) -> None:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=180,
+        timeout=scaled_timeout(180),
     )
     assert proc.returncode == 0, (
         f"SDK 子进程失败（{entry}）：\nstdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
@@ -1828,7 +1829,7 @@ def _sdk_in_memory_checks() -> None:
         def run(self, experiment_id: str, **kwargs: Any) -> dict[str, Any]:
             self._record("run", experiment_id, **kwargs)
             self.started.set()
-            assert self.release.wait(10), "阻塞的假运行未被取消释放"
+            assert self.release.wait(scaled_timeout(10)), "阻塞的假运行未被取消释放"
             return self.run_report
 
         def cancel_and_wait(
@@ -2394,7 +2395,7 @@ def _sdk_in_memory_checks() -> None:
 
             async with anyio.create_task_group() as tg:
                 tg.start_soon(do_run)
-                started = await anyio.to_thread.run_sync(blocking.started.wait, 5)
+                started = await anyio.to_thread.run_sync(blocking.started.wait, scaled_timeout(5))
                 assert started
                 blocked_status = await client.call_tool("lab_status", {})
                 blocked_cancel = await client.call_tool(
