@@ -1,5 +1,5 @@
 import { historyParameterValues } from "./experimentHelpers";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExperimentViewTabs, type ExperimentView } from "../components/ExperimentViewTabs";
 import { api } from "../api";
 import { PageHead } from "../components/PageHead";
@@ -14,13 +14,11 @@ import { RunHistoryView, runStatusLabel, useRunHistory } from "../components/wor
 import { HistoryCharts, isReplacedChartImage, replacedChartImages, type HistoryChartMap } from "../components/HistoryCharts";
 import { ArtifactLinks, ResultFigures } from "../components/workflow/RunResult";
 import { jobTerminal, sameParameterLayout } from "./experimentHelpers";
-import type { Job, ParameterValues } from "../types/api";
+import type { Job, ParameterValues, SchemaField } from "../types/api";
 import type { components } from "../types/openapi";
 import "./zawClosedLoop.css";
 import "./rfDirectAW.css";
 
-const analysisParameterKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_policy: "NOISE_OUTLIER_POLICY",
-  band_min_hz: "SENSITIVITY_BAND_MIN_HZ", band_max_hz: "SENSITIVITY_BAND_MAX_HZ" };
 type RunList = components["schemas"]["RFDirectAWRunsResponse"];
 type RunItem = components["schemas"]["RFDirectAWRunItem"];
 type Summary = components["schemas"]["RFDirectAWRunSummary"] & { charts?: HistoryChartMap };
@@ -30,25 +28,6 @@ const invalidLegend = (legend = "") => /[\u3400-\u9fff\uf900-\ufaff\x00-\x1f\x7f
 const comparisonSelection = (runs: ComparisonRun[]) => runs.map(({ run_id, legend }, index) => ({
   run_id, legend: legend?.trim() || (invalidLegend(run_id) ? `Run ${run_id.match(/^(\d{4}_\d{4}(?:\d{2})?)_/)?.[1] ?? index + 1}` : run_id),
 }));
-
-function commonTriggerParameters(values: ParameterValues): ParameterValues {
-  const next = { ...values };
-  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) {
-    next[`Z_TRIGGER_${suffix}`] = values[`XY_TRIGGER_${suffix}`];
-  }
-  return next;
-}
-
-function historyParameters(values: ParameterValues, multiControl: boolean): ParameterValues {
-  const next = { ...values };
-  if (multiControl && !Array.isArray(next.CONTROL_WAVEFORM_FILES)) {
-    next.CONTROL_WAVEFORM_FILES = typeof next.ARB_WAVEFORM_FILE === "string" && next.ARB_WAVEFORM_FILE ? [next.ARB_WAVEFORM_FILE] : [];
-  }
-  if (!["RF_INPUT_ROUTE", "RF_AUX_OUTPUT_IDX", "RF_PHYSICAL_INPUT_SOURCE"].some(key => key in next)) {
-    Object.assign(next, { RF_INPUT_ROUTE: "physical", RF_AUX_OUTPUT_IDX: 1, RF_PHYSICAL_INPUT_SOURCE: "voltage1" });
-  }
-  return next;
-}
 
 type NoiseQuality = { n_records?: number; n_accepted?: number; n_rejected?: number; reason?: string; policy?: string };
 
@@ -128,19 +107,24 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
   const [historyNotice, setHistoryNotice] = useState("");
   const [runDirectoryChange, setRunDirectoryChange] = useState<{ from: string; to: string | null }>();
   const [comparisonInvalidated, setComparisonInvalidated] = useState(false);
+  // 隐藏参数键只出现在后端快照中，表单状态只保留当前 schema 可见字段。
+  const fieldsRef = useRef<SchemaField[]>([]);
+  const visibleParameters = useCallback((values: ParameterValues) =>
+    historyParameterValues(fieldsRef.current, values), []);
   // 定义、字段、默认参数与布局由共享 hook 读取；刷新页面后按对比/分析/运行顺序恢复进行中的任务。
   const { definition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout } =
-    useExperimentSetup({ experimentId: ID, normalizeParameters: commonTriggerParameters, alwaysUseParameterLayout: true, setError, recover: [
+    useExperimentSetup({ experimentId: ID, alwaysUseParameterLayout: true, setError, recover: [
       { kind: "comparison", apply: job => { setComparisonJob(job); setHistoryView("comparison"); } },
       { kind: "analysis", apply: setAnalysisJob },
       { apply: setJob },
     ] });
+  fieldsRef.current = fields;
   const { hardwareBusy } = useJobActivity();
   const jobActive = Boolean(job && !jobTerminal(job));
   const analysisActive = Boolean(analysisJob && !jobTerminal(analysisJob));
   const comparisonActive = Boolean(comparisonJob && !jobTerminal(comparisonJob));
   const sessionBusy = Boolean(session && session.status !== "closed" && (session.status !== "waiting" || session.pending_request));
-  const controls = useRunControls({ experimentId: ID, values, layout, normalize: commonTriggerParameters, setError, setJob,
+  const controls = useRunControls({ experimentId: ID, values, layout, normalize: visibleParameters, setError, setJob,
     onSaved: (schema, confirmed) => { setSavedLayout(confirmed); setFields(schema.fields); } });
   const { starting, saving, setNotice } = controls;
   const parametersBusy = jobActive && (!session || session.status === "closed") || sessionBusy;
@@ -253,8 +237,8 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
     {error && <div className="alert error" role="alert">{error}</div>}
     <ExperimentViewTabs experimentId={ID} title={definition?.title ?? title} value={tab} onChange={setTab} idPrefix="rf-aw" label={`${title}视图`} />
     <div id="rf-aw-panel-run" role="tabpanel" aria-labelledby="rf-aw-tab-run" hidden={tab !== "run"}>
-      <WorkflowPanel experimentId={ID} analysisParameterPrefix="" analysisParameterKeys={analysisParameterKeys}
-        normalizeParameters={commonTriggerParameters} enabled={fields.length > 0}
+      <WorkflowPanel experimentId={ID} analysisParameterPrefix=""
+        normalizeParameters={visibleParameters} enabled={fields.length > 0}
         fields={routeFields} layout={layout} setLayout={setLayout} setNotice={setNotice}
         parametersDisabled={parametersBusy || starting || saving || comparisonBusy}
         values={values} setValues={setValues} session={session} setSession={setSession}
@@ -304,8 +288,8 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
           {!isKnownNoise && <button className={historyView === "comparison" ? "zaw-primary" : "zaw-secondary"} aria-pressed={historyView === "comparison"} onClick={() => setHistoryView("comparison")}>对比分析（{comparisonRuns.length}）</button>}
         </div>}
         fillBack={{ disabled: jobActive || starting || saving, onClick: selected => {
-          setValues(current => commonTriggerParameters({ ...current, ...historyParameterValues(fields, historyParameters(selected.parameters as ParameterValues, true)) } as ParameterValues));
-          if (!("RF_INPUT_ROUTE" in selected.parameters)) setNotice("旧参数按 HF2 物理接线 AuxOut2 → Signal Input2 填回；使用 MFLI 时请明确改选 Aux Input1 或 Aux Input2，否则预检会拒绝启动。");
+          setValues(current => ({ ...current, ...historyParameterValues(fields, selected.parameters as ParameterValues) } as ParameterValues));
+          if (selected.parameter_migrations?.includes("RF_INPUT_ROUTE")) setNotice("旧参数按 HF2 物理接线 AuxOut2 → Signal Input2 填回；使用 MFLI 时请明确改选 Aux Input1 或 Aux Input2，否则预检会拒绝启动。");
           setTab("run");
         } }}
         reanalyze={{ disabled: selected => jobActive || analysisActive || comparisonBusy || Boolean(managingRun) || !selected.can_analyze,

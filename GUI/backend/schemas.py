@@ -112,6 +112,7 @@ class RFDirectAWRunsResponse(StrictModel):
 
 class RFDirectAWRunSummary(RFDirectAWRunItem):
     parameters: dict[str, JsonValue]
+    parameter_migrations: list[str] = Field(default_factory=list)
     signal_chain: str | None = None
     can_analyze: bool
     analysis_block_reason: str

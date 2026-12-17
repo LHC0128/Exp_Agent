@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { ArtifactLinks, ResultFigure } from "../components/workflow/RunResult";
 import { runStatusLabel } from "../components/workflow/RunHistory";
 import type { ParameterValues, SchemaField } from "../types/api";
+import { historyParameterValues } from "./experimentHelpers";
 import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExperimentPage";
 const ID = "rf-control-scale-sensitivity";
 const BASE = `/api/experiments/${ID}`;
 type Metric = { control: string; scale: number; valid: boolean; control_scale_factor?: number; effective_control_scale?: number; slope_V_per_nT?: number; center_Hz?: number; dispersive_hwhm_Hz?: number; sensitivity_fT_per_sqrtHz?: number; band_exceeds_lorentzian_hwhm?: boolean; noise_records_total?: number; noise_records_rejected?: number; rejection_reason?: string };
-const analysisKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_policy: "NOISE_OUTLIER_POLICY", band_min_hz: "SENSITIVITY_BAND_MIN_HZ", band_max_hz: "SENSITIVITY_BAND_MAX_HZ" };
 const normalize = (values: ParameterValues): ParameterValues => {
   const factors = values.CONTROL_SCALE_FACTORS;
   const mapping = factors && typeof factors === "object" && !Array.isArray(factors) ? { ...factors } : {};
@@ -15,9 +15,7 @@ const normalize = (values: ParameterValues): ParameterValues => {
     const name = String(relative).split("/")[0];
     mapping[name] ??= 1;
   }
-  const next: ParameterValues = { ...values, CONTROL_SCALE_FACTORS: mapping };
-  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) next[`Z_TRIGGER_${suffix}`] = values[`XY_TRIGGER_${suffix}`];
-  return next;
+  return { ...values, CONTROL_SCALE_FACTORS: mapping };
 };
 const number = (value?: number | null) => typeof value === "number" && Number.isFinite(value) ? value.toPrecision(5) : "—";
 
@@ -51,10 +49,19 @@ function Result({ value }: { value: WorkflowRunSummary }) {
 }
 
 export function RFControlScaleSensitivityPage() {
+  const fieldsRef = useRef<SchemaField[]>([]);
+  const normalizeParameters = useCallback((values: ParameterValues) => {
+    const normalized = normalize(values);
+    return fieldsRef.current.length ? historyParameterValues(fieldsRef.current, normalized) : normalized;
+  }, []);
+  const mapFieldsWithRef = useCallback((fields: SchemaField[], values: ParameterValues) => {
+    fieldsRef.current = fields;
+    return mapFields(fields, values);
+  }, []);
   return <WorkflowExperimentPage experimentId={ID}
     eyebrow="MEASUREMENT · RF SCALE"
-    analysisParameterPrefix="" analysisParameterKeys={analysisKeys}
-    normalizeParameters={normalize} mapFields={mapFields}
+    analysisParameterPrefix=""
+    normalizeParameters={normalizeParameters} mapFields={mapFieldsWithRef}
     analysisRunFilter={run => run.completion_status === "completed"}
     renderResult={value => <Result value={value} />}
     renderPreview={({ values }) => <div className="xy-workflow-preview">

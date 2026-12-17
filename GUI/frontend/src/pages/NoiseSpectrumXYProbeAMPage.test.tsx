@@ -472,7 +472,7 @@ it("当前全部 62 个可见参数在真实节点内可编辑，多个节点可
 it("校相质量失败显示原因并拒绝依赖步骤，旧历史填回缺省关闭 Z 注入", async () => {
   activeSession = makeSession();
   activeSession.steps.A11 = { status: "quality_failed", error: "XY 校相未收敛，禁止扫描；可以调整参数后重试" };
-  summary.parameters = { RUN_TAG: "old-probe-history", NOISE_AMPLITUDE_VPP: .2 };
+  summary.parameters = { RUN_TAG: "old-probe-history", NOISE_AMPLITUDE_VPP: .2, INJECT_CONTROLLED_NOISE: false };
   renderPage();
   expect(await screen.findByText("XY 校相未收敛，禁止扫描；可以调整参数后重试")).toBeVisible();
   fireEvent.click(screen.getByLabelText(`A12 ${flow.acquisition.find(stage => stage.id === "A12")!.title}`));

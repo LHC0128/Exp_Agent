@@ -296,8 +296,8 @@ it("刷新恢复真实会话，结束后保留完成记录，新草稿不会污�
   expect(activeSession.parameters.RUN_TAG).toBe("recovered");
 });
 
-it("历史旧等待键填回由模型元数据归一，只影响下一次表单且不保存或启动", async () => {
-  summary.parameters = { RUN_TAG: "legacy", AM_SETTLE_TIME_S: 0.2, TEMP_SWITCH_OFF_LEAD_S: 2.5 };
+it("历史摘要的系统稳定时间填回只影响下一次表单且不保存或启动", async () => {
+  summary.parameters = { RUN_TAG: "legacy", AM_SETTLE_TIME_S: 0.2, TEMP_SWITCH_OFF_LEAD_S: 2.5, SYSTEM_SETTLE_S: 2.5 };
   renderPage();
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
   fireEvent.click(await screen.findByRole("button", { name: "填回参数" }));

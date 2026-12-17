@@ -33873,6 +33873,13 @@
             "type": "object",
             "title": "Parameters"
           },
+          "parameter_migrations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parameter Migrations"
+          },
           "signal_chain": {
             "anyOf": [
               {

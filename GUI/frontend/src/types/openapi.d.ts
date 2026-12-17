@@ -11946,6 +11946,8 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["JsonValue"];
             };
+            /** Parameter Migrations */
+            parameter_migrations?: string[];
             /** Signal Chain */
             signal_chain?: string | null;
             /** Can Analyze */

@@ -581,12 +581,29 @@ def chart_export_file(run_path, chart_id: str, format: Literal["png", "pdf"]) ->
     return artifact
 
 
+def migrate_history_parameters(params_type, parameters, schema_version=1):
+    """按参数模型的兼容规则迁移历史快照；不读取当前默认值。"""
+    if params_type is None or not hasattr(params_type, "migrate_history_external"):
+        return parameters
+    return params_type.migrate_history_external(parameters, schema_version)
+
+
+def service_history_parameters(service, parameters, schema_version=1):
+    """按会话服务当前实验模型迁移历史参数。"""
+    adapter = getattr(service, "adapter", None)
+    return migrate_history_parameters(getattr(adapter, "params_type", None), parameters, schema_version)
+
+
 def run_summary(service, run_id: str, *, config_reader=read_config):
     path = service.run_directory(run_id, allow_running=True)
     config = config_reader(path / "experiment_config.yaml")
     parameters = config.get("parameters", {})
     if not isinstance(parameters, dict):
         raise HTTPException(422, "运行参数快照必须为映射")
+    try:
+        parameters = service_history_parameters(service, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     try:
         state = read_state(path / "analysis_state.json")
     except (OSError, ValueError) as exc:
@@ -675,7 +692,9 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
         if history is not None and history.historical_parameters is not None:
             path = service.run_directory(run_id, allow_running=True)
             try:
-                value["parameters"] = history.historical_parameters(read_config(path / "experiment_config.yaml"))
+                config = read_config(path / "experiment_config.yaml")
+                value["parameters"] = service_history_parameters(
+                    service, history.historical_parameters(config), config.get("schema_version", 1))
             except (OSError, KeyError, TypeError, ValueError) as exc:
                 raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
         compact = compact_run_summary_response(

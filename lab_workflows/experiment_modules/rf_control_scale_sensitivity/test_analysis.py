@@ -490,9 +490,10 @@ def test_shared_engine_reparent_keeps_state_and_option_keys(tmp_path):
     ctx = AnalysisWorkflow(path)
     assert list(ctx.options) == ["noise_nperseg", "noise_outlier_policy", "band_min_hz", "band_max_hz"]
     assert list(ctx.snapshot()) == ["run_id", "revision", "options", "steps", "fingerprint", "summary"]
+    assert list(ctx.snapshot()["options"]) == ["NOISE_NPERSEG", "NOISE_OUTLIER_POLICY", "SENSITIVITY_BAND_MIN_HZ", "SENSITIVITY_BAND_MAX_HZ"]
     ctx.execute(["B01"])
     saved = json.loads((path / "analysis_state.json").read_text(encoding="utf-8"))
     assert list(saved) == list(ctx.snapshot())
-    assert list(saved["options"]) == list(ctx.options)
+    assert list(saved["options"]) == list(ctx.snapshot()["options"])
     assert list(saved["steps"]) == list(stage.id for stage in stages.ANALYSIS)
     assert (path / "results").is_dir()

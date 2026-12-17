@@ -1,10 +1,8 @@
-import { historyParameterValues } from "./experimentHelpers";
 import { ScopePlot } from "../components/ScopePlot";
 import { NoiseSpectrumInjectionResult, formatNoise } from "../components/NoiseSpectrumXY/ResultPanels";
 import {
   WorkflowExperimentPage, type RenderPreviewContext,
 } from "./WorkflowExperimentPage";
-import type { ParameterValues } from "../types/api";
 
 const KNOWN_NOISE_ID = "noise-spectrum-xy-known-noise";
 const PROBE_AM_ID = "noise-spectrum-xy-uncontrolled-probe-am";
@@ -136,16 +134,6 @@ function NoiseSpectrumXYInjectionPage({ experimentId, probeAm }: { experimentId:
     analysisParameterKeys={probeAm ? undefined : ANALYSIS_KEYS}
     eyebrow={probeAm ? "MEASUREMENT · PROBE AM NOISE" : "VERIFICATION · KNOWN INJECTION"}
     startLabel={probeAm ? undefined : "完整运行"}
-    fillBack={({ summary, fields }) => {
-      const compatible: ParameterValues = historyParameterValues(fields, summary.parameters);
-      if (probeAm && !Object.hasOwn(summary.parameters, "INJECT_CONTROLLED_NOISE")) {
-        compatible.INJECT_CONTROLLED_NOISE = false;
-      }
-      if (!probeAm && !Object.hasOwn(summary.parameters, "Z_CALIBRATION_K_HZ_PER_V")) {
-        compatible.Z_CALIBRATION_K_HZ_PER_V = 0;
-      }
-      return { values: compatible };
-    }}
     renderResult={value => <NoiseSpectrumInjectionResult value={value} probeAm={probeAm} />}
     renderPreview={ctx => (
       <details className="xy-workflow-preview">

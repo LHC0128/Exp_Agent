@@ -93,6 +93,68 @@ def test_summary_uses_recorded_rf_route_and_index(client, tmp_path):
     assert before == (directory / "experiment_config.yaml").read_bytes()
 
 
+def test_summary_migrates_legacy_route_waveform_and_waits_without_rewriting_file(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-snapshot",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    before = (directory / "experiment_config.yaml").read_bytes()
+    response = client.get(f"{BASE}/runs/{directory.name}/summary")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    parameters = data["parameters"]
+    assert parameters["RUN_TAG"] == "legacy-snapshot"
+    assert parameters["CONTROL_WAVEFORM_FILES"] == ["v1/waveforms/optimal_control_waveform.csv"]
+    assert parameters["CONTROL_SCALE_FACTORS"] == {}
+    assert parameters["NOISE_OUTLIER_POLICY"] == "none"
+    assert parameters["SENSITIVITY_BAND_MIN_HZ"] == 3
+    assert parameters["SENSITIVITY_BAND_MAX_HZ"] == 150
+    assert parameters["RF_INPUT_ROUTE"] == "physical"
+    assert parameters["RF_AUX_OUTPUT_IDX"] == 1
+    assert parameters["RF_PHYSICAL_INPUT_SOURCE"] == "voltage1"
+    assert parameters["SYSTEM_SETTLE_S"] == 0.6
+    assert {"CONTROL_WAVEFORM_FILES", "RF_INPUT_ROUTE", "CONTROL_SCALE_FACTORS", "SYSTEM_SETTLE_S"} <= set(data["parameter_migrations"])
+    assert before == (directory / "experiment_config.yaml").read_bytes()
+
+
+def test_compact_summary_exposes_migrated_legacy_parameters(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-compact",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    response = client.get(
+        f"{BASE}/runs/{directory.name}/summary",
+        params=[
+            ("view", "compact"),
+            ("parameters", "CONTROL_WAVEFORM_FILES"),
+            ("parameters", "RF_INPUT_ROUTE"),
+            ("parameters", "SYSTEM_SETTLE_S"),
+            ("parameters", "SENSITIVITY_BAND_MIN_HZ"),
+        ],
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["experiment_id"] == EXPERIMENT_ID
+    assert data["run_id"] == directory.name
+    assert {item["name"]: item["value"] for item in data["parameters"]} == {
+        "CONTROL_WAVEFORM_FILES": ["v1/waveforms/optimal_control_waveform.csv"],
+        "RF_INPUT_ROUTE": "physical",
+        "SYSTEM_SETTLE_S": 0.6,
+        "SENSITIVITY_BAND_MIN_HZ": 3,
+    }
+    assert all(item["status"] == "ok" for item in data["parameters"])
+
+
 @pytest.mark.parametrize("changes", [{"schema_version": 1}, {"completion_status": "running"}, {"completion_status": "cancelled"}, {"phase_calibration_status": "failed", "xy_phase_calibration": {"converged": False}}])
 def test_ineligible_runs_do_not_start_analysis(client, tmp_path, monkeypatch, changes):
     directory = create_run(tmp_path, **changes)
@@ -157,6 +219,18 @@ def test_schema_lists_oc_sens_versions_without_choosing_a_default(client, tmp_pa
     assert response.status_code == 200
     assert response.json()["ok"] is False
     assert "请选择" in "；".join(response.json()["errors"])
+
+
+def test_preflight_accepts_xy_trigger_only_without_hidden_z(client, control_source, rig, monkeypatch):
+    monkeypatch.setattr(ADAPTER, "defaults", lambda: control_source)
+    monkeypatch.setattr(ADAPTER, "root", rig.tmp_path)
+    monkeypatch.setattr(main, "load_mapping", lambda: rig.mapping)
+    response = client.post(f"{BASE}/preflight", json={"parameters": {"XY_TRIGGER_FREQ": 200}})
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is True, response.json()
+    resolved = ADAPTER._resolved({"XY_TRIGGER_FREQ": 200})
+    assert resolved.xy_trigger_freq == resolved.z_trigger_freq == 200
+    assert resolved.to_external()["Z_TRIGGER_FREQ"] == 200
 
 
 def comparison_sources(root):

@@ -8,12 +8,15 @@ from typing import Literal
 from fastapi import Depends, HTTPException
 
 from lab_workflows.common import data_root
+from lab_workflows.experiment_modules.noise_spectrum_xy.models import NoiseSpectrumXYParams
+from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.models import NoiseSpectrumXYKnownNoiseParams
+from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.models import NoiseSpectrumXYProbeAMParams
 
 from ..run_paths import NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, chart_export, run_dir
 from ..workflow_history import (
     CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
     compact_run_summary_response, compact_summary_query, compact_view_query,
-    load_run_charts,
+    load_run_charts, migrate_history_parameters,
 )
 from ._shared import router, runtime
 
@@ -67,6 +70,11 @@ def noise_spectrum_xy_summary(
     parameters = config.get("parameters")
     if not isinstance(parameters, dict):
         raise HTTPException(409, "运行配置缺少参数快照")
+    try:
+        parameters = migrate_history_parameters(
+            NoiseSpectrumXYParams, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     results = directory / "results"
     artifacts = {
         path.name: f"/api/runs/{NOISE_SPECTRUM_XY_ID}/{run_id}/artifacts/{path.name}?v={path.stat().st_mtime_ns}"
@@ -199,6 +207,13 @@ def _noise_spectrum_injection_summary(experiment_id: str, run_id: str):
     parameters = config.get("parameters")
     if not isinstance(parameters, dict):
         raise HTTPException(409, "运行配置缺少参数快照")
+    params_type = (NoiseSpectrumXYKnownNoiseParams
+                   if experiment_id == NOISE_SPECTRUM_XY_KNOWN_NOISE_ID else NoiseSpectrumXYProbeAMParams)
+    try:
+        parameters = migrate_history_parameters(
+            params_type, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     results = directory / "results"
     artifacts = {
         path.name: f"/api/runs/{experiment_id}/{run_id}/artifacts/{path.name}?v={path.stat().st_mtime_ns}"

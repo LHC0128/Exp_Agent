@@ -52,7 +52,7 @@ beforeEach(() => {
     if (url.startsWith(`${BASE}/runs?`)) return { runs: [historical("first"), historical("second")], total: 2, offset: 0, limit: 50 };
     if (url.endsWith("/summary")) return historical(url.includes("/second/") ? "second" : "first");
     if (url.endsWith("/analysis")) return { run_id: url.includes("/second/") ? "second" : "first", revision: 4,
-      options: { noise_nperseg: url.includes("/second/") ? 600 : 800 },
+      options: { NOISE_NPERSEG: url.includes("/second/") ? 600 : 800 },
       steps: Object.fromEntries(flow.analysis.map(stage => [stage.id, { status: "completed", error: "" }])) };
     if (url === `${BASE}/defaults`) {
       layout = JSON.parse(String(options?.body)).parameter_layout;
