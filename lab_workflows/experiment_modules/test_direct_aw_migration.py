@@ -17,6 +17,7 @@ import yaml
 
 from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled
+from .test_mapping_fixtures import ensure_lockin_demod1, set_existing_lockin_demod_device_id
 
 MODULES = ("rf_sensitivity_direct_aw_frequency", "xy_direct_aw_dc_calibration")
 ROOT = Path(__file__).resolve().parents[2]
@@ -55,13 +56,8 @@ def copy_configuration(root):
     mapping_path = root / "params/mapping.yaml"
     mapping = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
     # 迁移测试模拟双解调 HF2，临时配置独立于实验室当前使用的通道数。
-    if "lockin_demod1" not in mapping["mapping"]:
-        mapping["mapping"]["lockin_demod1"] = dict(
-            mapping["mapping"]["lockin_demod0"], endpoint={"kind": "demod", "index": 1},
-            label="模拟解调器 1", description="双解调迁移测试",
-        )
-    for key in ("lockin_demod0", "lockin_demod1"):
-        mapping["mapping"][key]["device_id"] = "hf2_dev18246"
+    ensure_lockin_demod1(mapping)
+    set_existing_lockin_demod_device_id(mapping, "hf2_dev18246")
     mapping_path.write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     (root / "experiments").mkdir(exist_ok=True)
     t = np.arange(2000) / 1e6
