@@ -111,6 +111,7 @@ class FakeLab:
         self.jobs: dict[str, dict] = {}
         self.extra_jobs: list[dict] = []
         self.calls: list[tuple] = []
+        self.http_requests: list[tuple[str, str, list[tuple[str, str]]]] = []
         self.run_ticks: int | None = 2  # None：永不自行完成
         self.cleanup_ticks: int | None = 1  # None：取消后永不收尾
         self.session: dict | None = None
@@ -190,6 +191,13 @@ class FakeLab:
 def build_app(lab: FakeLab) -> FastAPI:
     app = FastAPI()
     experiments = {"one-shot": None, "session-exp": WORKFLOW, "legacy-flow": LEGACY_WORKFLOW}
+
+    @app.middleware("http")
+    async def record_http(request: Request, call_next):
+        lab.http_requests.append(
+            (request.method, request.url.path, list(request.query_params.multi_items()))
+        )
+        return await call_next(request)
 
     def experiment_or_404(experiment_id):
         if experiment_id not in experiments:
@@ -678,6 +686,118 @@ def test_cancel_command_waits_until_terminal(lab, cli):
     lab.new_job("experiment:one-shot")
     code, report, _ = cli("cancel", "job1")
     assert code == EXIT_OK and report["status"] == "cancelled"
+
+
+def _old_gui_no_agent_api(lab):
+    lab.health.pop("agent_api_version", None)
+    lab.health.pop("agent_capabilities", None)
+
+
+def _test_client_for(lab):
+    clock = {"now": 0.0}
+
+    def sleep(seconds):
+        clock["now"] += seconds
+        lab.tick()
+
+    return LabClient(
+        TestClient(build_app(lab)),
+        poll_s=1.0,
+        clock=lambda: clock["now"],
+        sleep=sleep,
+        log=lambda _: None,
+        run_root=Path(r"D:\Code\exp_agent_run"),
+    )
+
+
+def test_cancel_cli_old_gui_without_agent_api_version_posts_cancel_and_uses_raw_job(lab, cli):
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+    code, report, err = cli("cancel", "job1")
+    assert code == EXIT_OK and err == ""
+    assert report == {"job_id": "job1", "status": "cancelled", "message": "已安全停止"}
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+    raw_gets = [
+        item for item in lab.http_requests
+        if item[0] == "GET" and item[1] == "/api/jobs/job1"
+    ]
+    assert raw_gets and all(query == [] for _, _, query in raw_gets)
+
+
+def test_cancel_mcp_old_gui_without_agent_api_version_posts_cancel_and_uses_raw_job(lab):
+    from tools import lab_mcp_server
+
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+    outcome = lab_mcp_server.call_cancel(_test_client_for(lab), "job1", cleanup_timeout=5.0)
+    assert outcome["exit_code"] == EXIT_OK
+    assert outcome["report"] == {
+        "job_id": "job1", "status": "cancelled", "message": "已安全停止",
+    }
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+    raw_gets = [
+        item for item in lab.http_requests
+        if item[0] == "GET" and item[1] == "/api/jobs/job1"
+    ]
+    assert raw_gets and all(query == [] for _, _, query in raw_gets)
+
+
+def test_cancel_old_gui_wait_timeout_exits_cleanup_unconfirmed(lab, cli):
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks, lab.cleanup_ticks = None, None
+    lab.new_job("experiment:one-shot")
+    code, report, err = cli("cancel", "job1", "--cleanup-timeout", "3")
+    assert code == EXIT_CLEANUP_UNCONFIRMED
+    assert report is None and "安全收尾未确认" in err
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+
+
+def test_mcp_cancel_old_gui_wait_timeout_returns_exit_3(lab):
+    from tools import lab_mcp_server
+
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks, lab.cleanup_ticks = None, None
+    lab.new_job("experiment:one-shot")
+    outcome = lab_mcp_server.call_cancel(_test_client_for(lab), "job1", cleanup_timeout=3.0)
+    assert outcome["exit_code"] == EXIT_CLEANUP_UNCONFIRMED
+    assert "安全收尾未确认" in outcome["error"]
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+
+
+def test_cancel_wait_version_mismatch_is_cleanup_unconfirmed(lab, cli, monkeypatch):
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+
+    def mismatch(self, job_id):
+        raise lab_client.LabClientError("运行目录 GUI 版本过旧，需要发布：模拟等待中版本不符")
+
+    monkeypatch.setattr(LabClient, "_raw_job", mismatch)
+    code, report, err = cli("cancel", "job1")
+    assert code == EXIT_CLEANUP_UNCONFIRMED
+    assert report is None and "安全收尾未确认" in err and "版本不符" in err
+    assert ("cancel", "job1") in lab.calls
+
+
+def test_old_gui_still_refuses_run_submit_script_run_and_read_only_queries(lab, cli):
+    _old_gui_no_agent_api(lab)
+    for argv in (
+        ["list"],
+        ["show", "session-exp"],
+        ["run", "one-shot", "--allow", "one-shot"],
+        ["submit", "session-exp", "--allow", "session-exp", "--steps", "prepare"],
+        ["script-run", SCRIPT, "--allow-script", SCRIPT],
+    ):
+        code, report, err = cli(*argv)
+        assert code == EXIT_REFUSED and report is None
+        assert "运行目录 GUI 版本过旧，需要发布" in err
+    assert not lab.calls
+    assert not [item for item in lab.http_requests if item[0] == "POST"]
 
 
 # ---------------------------------------------------------------- 代跑脚本

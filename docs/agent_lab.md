@@ -33,9 +33,12 @@
 | `device-read DEV` | 只读刷新设备状态（短时硬件锁） | `POST /api/devices/{device_id}/refresh` | 只读数据 |
 
 - 紧凑查询协议：`GET /api/health` 返回 `agent_api_version`（当前 `1`）与 `agent_capabilities`（当前 `["compact_views"]`）。
-  `LabClient` 每个实例首次执行紧凑只读查询（或写操作准备、取消）前先请求一次 `/api/health` 并缓存结果；旧 GUI 缺
-  `agent_api_version`/`agent_capabilities`、版本低于 1 或不含 `compact_views` 时，明确报「运行目录 GUI 版本过旧，需要发布」
-  并以退出码 2 结束，不静默回退到语义不同的原始查询路径。`status`/`run`/`submit` 原有的实时健康与空闲检查语义不变。
+  `LabClient` 每个实例首次执行紧凑只读查询或写操作准备（`run`/`submit`/`script-run`）前先请求一次 `/api/health`
+  并缓存结果；旧 GUI 缺 `agent_api_version`/`agent_capabilities`、版本低于 1 或不含 `compact_views` 时，明确报
+  「运行目录 GUI 版本过旧，需要发布」并以退出码 2 结束，不静默回退到语义不同的原始查询路径。
+  `cancel` 属于安全路径：无条件先发 `POST /api/jobs/{job_id}/cancel`，不经过版本协商；随后用旧后端也支持的原始
+  `GET /api/jobs/{job_id}` 等待终态，等待超时或等待中遇到版本不符按 `CleanupUnconfirmed` 退出码 3 处理。
+  `status`/`run`/`submit` 原有的实时健康与空闲检查语义不变。
 - 查询命令（含 `jobs`、`wait`、`compare`、`compose`、`analysis`）只使用 GET；CLI 不调用任何配置写入端点，也没有 PUT/DELETE。
 - `analyze` 是写操作：单次 POST 执行离线分析并写/覆盖运行目录分析产物，与只读 `analysis` 查询不同。
 - `list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`analysis`、`show`、`status` 不申请硬件锁、不调用空闲检查，硬件忙时仍可查询。
@@ -237,7 +240,7 @@
 | 0 | 命令成功。`run`/`script-run` 要求 `status` 为 `completed` 或 `dry_run`、无 `interrupted`、无 `session_error` 且无 `step_states` 为 `failed`/`quality_failed`/`cancelled`；`submit` 表示会话/任务已创建，`analyze` 表示分析任务已创建（均可能仍为 queued，需后续查询，不代表实验/分析成功）；`job`/`jobs`/`wait` 查询成功、`compare`/`compose`/`analysis` 查询成功即为 0（`wait` 的 failed/cancelled 也返回 0，`jobs` 可能包含恢复的中断/终态记录，`compose` 仅输出事实聚合，均不代表实验或收尾成功） |
 | 1 | 任务已开始但以失败、取消、步骤失败或中断结束；仍向 stdout 输出报告 JSON |
 | 2 | 开始前被拒绝（参数/授权/预检/忙碌/非运行模式/归档/提交步骤非法/旧服务不支持/运行目录 GUI 版本过旧或缺少紧凑协议字段）、`submit` 或 `analyze` 输入非法/`request_id` 非法/响应丢失/缺少有效任务 ID、旧服务 422 或 409 幂等冲突（保留详情、`X-Error-Code` 与查回提示）、`jobs` 缺 `X-Lab-Job-Query: 1` 头或坏载荷/筛选非法、HTTP 409/404/422 等接口错误、`results`/`compare` 字段列表非法或与 `--full` 互斥、`compare` 所需每唯一 RUN 一次 GET 超预算、`compose` 映射为空/重复目标/源或目标 schema 结构非法、任一紧凑摘要投影/分析载荷坏或接口失败、`wait` 超时或中断（明确未请求取消）、只读查询失败/坏载荷、无法连接 8000；错误文本在 stderr，不输出 JSON |
-| 3 | 已请求取消但未在时限内确认安全收尾（或清理阶段再次中断）；错误文本在 stderr，不输出 JSON |
+| 3 | 已请求取消但未在时限内确认安全收尾（含取消后等待超时、等待中版本不符或清理阶段再次中断）；错误文本在 stderr，不输出 JSON |
 
 - 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `python -X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本。
 - 退出码 2 不绕过；退出码 3 表示安全收尾未确认，立即停止后续全部上机并请用户到 GUI 核查，不要重试。

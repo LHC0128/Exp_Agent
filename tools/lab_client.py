@@ -879,22 +879,54 @@ class LabClient:
 
         return self._wait(fetch, lambda job: job.get("status") in TERMINAL_STATUSES, deadline)
 
+    def _raw_job(self, job_id: str) -> dict[str, Any]:
+        """读取旧后端也支持的原始任务详情；不触发接入层版本协商。"""
+        path = f"/api/jobs/{quote(job_id, safe='')}"
+        payload = self.get(path)
+        try:
+            return _agent_views.project_job_summary(payload, job_id=job_id, compact=False)
+        except ValueError as exc:
+            raise LabClientError(f"GET {path} 返回格式不符合预期：{exc}") from exc
+
     def cancel_and_wait(self, job_id: str, cleanup_timeout: float) -> dict[str, Any]:
         """请求取消，并等待任务结束（GUI 只在安全收尾完成后才标记结束）。"""
         job_id = _require_path_segment(job_id, "任务 ID")
-        self._negotiate_agent_api()
         self.log(f"[{job_id}] 请求取消，等待安全收尾")
         try:
             self.post(f"/api/jobs/{job_id}/cancel")
         except LabApiError as exc:
             if exc.status != 400:  # 400：任务已结束
                 raise
+        last: tuple[Any, Any, Any] | None = None
+
+        def fetch() -> dict[str, Any]:
+            nonlocal last
+            job = self._raw_job(job_id)
+            marker = (job.get("status"), job.get("stage"), job.get("percent"))
+            if marker != last:
+                last = marker
+                self.log(
+                    f"[{job_id}] {job.get('status')} {job.get('stage')} "
+                    f"{job.get('percent')}% {job.get('message', '')}"
+                )
+            return job
+
         try:
-            return self.wait_job(job_id, self.clock() + cleanup_timeout)
+            return self._wait(
+                fetch,
+                lambda job: job.get("status") in TERMINAL_STATUSES,
+                self.clock() + cleanup_timeout,
+            )
         except WaitTimeout as exc:
             raise CleanupUnconfirmed(
                 f"任务 {job_id} 在 {cleanup_timeout:g} s 内未结束，安全收尾未确认，请到 GUI 核查"
             ) from exc
+        except LabClientError as exc:
+            if _agent_views.OLD_GUI_MESSAGE in str(exc):
+                raise CleanupUnconfirmed(
+                    f"任务 {job_id} 等待安全收尾时遇到版本不符：{exc}；安全收尾未确认，请到 GUI 核查"
+                ) from exc
+            raise
 
     # -- 运行
 

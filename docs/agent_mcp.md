@@ -65,6 +65,8 @@ python -m venv .cache\mcp-env
   `lab_compose` 与对应 CLI 共用服务端 `view=compact` 投影。每个客户端实例首次紧凑请求前
   读取 `/api/health` 校验 `agent_api_version`（当前 `1`）且 `agent_capabilities` 含 `compact_views`；旧 GUI 缺字段
   或能力时返回 `exit_code=2` 并报「运行目录 GUI 版本过旧，需要发布」，不回退原始查询路径。`lab_status` 仍读取实时健康。
+  `lab_cancel` 属于安全路径：不走版本协商，无条件先发 `POST /api/jobs/{job_id}/cancel`，随后用原始
+  `GET /api/jobs/{job_id}` 等待终态；等待超时或等待中版本不符返回 `exit_code=3`（安全收尾未确认）。
 - `lab_list_experiments` 默认排除归档；`include_archived=True` 才返回不可运行的归档静态卡片；
   `query` 按 id/title/description 不区分大小写子串筛选。服务端按 `view=compact` 过滤并投影（仅 7 个规范字段，
   `total` 为过滤后条数），客户端按共享契约校验响应。
