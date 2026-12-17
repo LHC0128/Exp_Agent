@@ -29,6 +29,32 @@ from ..write_access import require_writable_run_directory
 
 ANALYSIS_OPTIONS = {"NOISE_NPERSEG": "noise_nperseg", "NOISE_OUTLIER_POLICY": "noise_outlier_policy",
     "SENSITIVITY_BAND_MIN_HZ": "band_min_hz", "SENSITIVITY_BAND_MAX_HZ": "band_max_hz"}
+# 历史状态文件与旧调用方使用内部小写键；分析对外统一使用外部大写键。
+OPTION_ALIASES = {internal: external for external, internal in ANALYSIS_OPTIONS.items()}
+
+
+def normalize_analysis_options(values, *, ignored=(), strict=True):
+    """把外部大写键与历史内部小写键统一成外部大写键；同一参数以外部写法为准。"""
+    ignored_names = {str(key).upper() for key in ignored}
+    normalized = {}
+    for key, value in (values or {}).items():
+        if isinstance(key, str) and key.upper() in ignored_names:
+            continue
+        external = key if key in ANALYSIS_OPTIONS else OPTION_ALIASES.get(key)
+        if external is None and isinstance(key, str):
+            if key.upper() in ANALYSIS_OPTIONS:
+                external = key.upper()
+            elif key.lower() in OPTION_ALIASES:
+                external = OPTION_ALIASES[key.lower()]
+        if external is None:
+            if not strict:
+                continue
+            raise ValueError("包含不支持的分析参数")
+        if external not in normalized or key == external:
+            normalized[external] = value
+    return normalized
+
+
 # 只有两个 AW 实验重算异常谱筛选；Scale 实验保持只重算 Welch 段长的历史语义。
 NOISE_FILTER_EXPERIMENTS = ("rf-sensitivity-aw", "rf-sensitivity-aw-known-noise")
 OPTION_DEFAULTS = {"NOISE_OUTLIER_POLICY": "none", "SENSITIVITY_BAND_MIN_HZ": 3.0, "SENSITIVITY_BAND_MAX_HZ": 150.0}
@@ -113,11 +139,12 @@ class DirectAWAnalysis(StagedAnalysis):
     steps_module: ClassVar[Any] = None
     final_id: ClassVar[str] = "B04"
     label: ClassVar[str] = "分析"
-    # StagedAnalysis 协议的分析参数键；本家族配置与历史状态都用内部名。
+    # 内部算法与运行配置用内部键；对外快照、状态文件和摘要见 snapshot()。
     analysis_keys: ClassVar[tuple[str, ...]] = ("noise_nperseg", "noise_outlier_policy",
         "band_min_hz", "band_max_hz")
     option_defaults: ClassVar[dict[str, Any]] = OPTION_DEFAULTS
     option_map: ClassVar[dict[str, str]] = ANALYSIS_OPTIONS
+    ignored_options: ClassVar[frozenset[str]] = frozenset()
     # 整轮多控制运行换用的阶段清单；None 表示本实验不做切换。
     multi_stages: ClassVar[tuple[Any, ...] | None] = None
     # 子控制运行按阶段归档的产物名；空表示本实验没有子控制运行。
@@ -148,15 +175,20 @@ class DirectAWAnalysis(StagedAnalysis):
         self.states = deepcopy(previous.get("steps") or initial_states(self.stages))
         self.revision = previous.get("revision", 0)
         self.summary = deepcopy(previous.get("summary", {}))
+        if isinstance(self.summary.get("options"), dict):
+            self.summary["options"] = {OPTION_ALIASES.get(key, key): value
+                                       for key, value in self.summary["options"].items()}
         self.fingerprint = self.steps.fingerprint(self.run_dir)
         if previous and previous.get("fingerprint") != self.fingerprint:
             self.rules.invalidate(self.stages, self.states, self.first_id)
             self.revision += 1
         self.refresh_products()
-        restored = previous.get("options", {})
-        requested = dict(analysis_parameters or {})
+        restored_external = normalize_analysis_options(previous.get("options") or {}, strict=False)
+        requested = normalize_analysis_options(analysis_parameters or {}, ignored=self.ignored_options)
         if requested.keys() - self.option_names.keys():
             raise ValueError("包含不支持的分析参数")
+        restored = {self.option_names[external]: value for external, value in restored_external.items()
+                    if external in self.option_names}
         configured = {name: self.base_params.to_external().get(external, self.option_defaults.get(external))
                       for external, name in self.option_names.items()}
         configured.update(restored)
@@ -207,6 +239,19 @@ class DirectAWAnalysis(StagedAnalysis):
                     or not 0 < low < high:
                 raise ValueError("异常谱评分频带必须满足 0 < 下限 < 上限")
         return _Parameters(options)
+
+    def _option_view(self):
+        """对外快照、状态文件与摘要统一暴露外部大写键；内部算法仍用内部键。"""
+        return {OPTION_ALIASES[name]: self.options[name] for name in self.analysis_keys if name in self.options}
+
+    def snapshot(self):
+        snapshot = super().snapshot()
+        snapshot["options"] = self._option_view()
+        summary = snapshot.get("summary")
+        if isinstance(summary, dict) and isinstance(summary.get("options"), dict):
+            summary["options"] = {OPTION_ALIASES.get(key, key): value
+                                  for key, value in summary["options"].items()}
+        return snapshot
 
     # ---- 输入与产物 ----
     def _file_signature(self, path):
@@ -304,7 +349,7 @@ class DirectAWAnalysis(StagedAnalysis):
             for stage in self.rules.invalidated_stages(self.stages, item):
                 for key in self.stage_summary_keys.get(stage.id, ()):
                     self.summary.pop(key, None)
-            self.summary.update(status="running", options=dict(self.options))
+            self.summary.update(status="running", options=self._option_view())
             self.summary.pop("error", None)
             self.persist()
             try:

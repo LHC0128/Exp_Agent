@@ -37,7 +37,7 @@ beforeEach(() => {
     if (url === `${BASE}/sessions/test/steps`) return active;
     if (url.startsWith(`${BASE}/runs?`)) return { runs: [summary], total: 1, offset: 0, limit: 50 };
     if (url.endsWith("/summary")) return summary;
-    if (url.endsWith("/analysis")) return { run_id: "history", revision: 0, options: { noise_nperseg: 128 }, steps: Object.fromEntries(flow.analysis.map(stage => [stage.id, { status: "pending", error: "" }])) };
+    if (url.endsWith("/analysis")) return { run_id: "history", revision: 0, options: { NOISE_NPERSEG: 128 }, steps: Object.fromEntries(flow.analysis.map(stage => [stage.id, { status: "pending", error: "" }])) };
     if (url === `${BASE}/preflight`) return { ok: false, errors: ["设计 RF 频率不一致"] };
     if (url === `${BASE}/defaults`) return { schema: { fields, parameter_layout_saved: true, parameter_layout: JSON.parse(String(options?.body)).parameter_layout } };
     if (url.startsWith("/api/jobs/")) return { id: "job", kind: `session:${ID}`, status: "running", events: [] };

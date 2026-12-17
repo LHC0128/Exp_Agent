@@ -63,7 +63,7 @@ function makeSession() {
 }
 
 function analysisState(runId: string) {
-  return { run_id: runId, revision: 4, options: { noise_nperseg: runId === "1009_latest" ? 800 : 600, ...noiseAnalysisOptions },
+  return { run_id: runId, revision: 4, options: { NOISE_NPERSEG: runId === "1009_latest" ? 800 : 600, ...noiseAnalysisOptions },
     steps: Object.fromEntries(flow.analysis.map(stage => [stage.id, { status: "completed", error: "" }])) };
 }
 
@@ -778,7 +778,7 @@ it("历史分析草稿按目录隔离，保存默认值只保存下一次设置�
 });
 
 it("PSD 策略和频带按目录覆盖，使用稳定外部键提交", async () => {
-  noiseAnalysisOptions = { noise_outlier_policy: "mad_high", band_min_hz: 3, band_max_hz: 150 };
+  noiseAnalysisOptions = { NOISE_OUTLIER_POLICY: "mad_high", SENSITIVITY_BAND_MIN_HZ: 3, SENSITIVITY_BAND_MAX_HZ: 150 };
   await renderPage();
   fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "1009_latest" } });
   await waitFor(() => expect(screen.getByLabelText("Welch 段长")).toHaveValue(800));

@@ -19,8 +19,6 @@ import type { components } from "../types/openapi";
 import "./zawClosedLoop.css";
 import "./rfDirectAW.css";
 
-const analysisParameterKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_policy: "NOISE_OUTLIER_POLICY",
-  band_min_hz: "SENSITIVITY_BAND_MIN_HZ", band_max_hz: "SENSITIVITY_BAND_MAX_HZ" };
 type RunList = components["schemas"]["RFDirectAWRunsResponse"];
 type RunItem = components["schemas"]["RFDirectAWRunItem"];
 type Summary = components["schemas"]["RFDirectAWRunSummary"] & { charts?: HistoryChartMap };
@@ -250,7 +248,7 @@ export function RFSensitivityDirectAWPage({ experimentId = "rf-sensitivity-aw" }
     {error && <div className="alert error" role="alert">{error}</div>}
     <ExperimentViewTabs experimentId={ID} title={definition?.title ?? title} value={tab} onChange={setTab} idPrefix="rf-aw" label={`${title}视图`} />
     <div id="rf-aw-panel-run" role="tabpanel" aria-labelledby="rf-aw-tab-run" hidden={tab !== "run"}>
-      <WorkflowPanel experimentId={ID} analysisParameterPrefix="" analysisParameterKeys={analysisParameterKeys}
+      <WorkflowPanel experimentId={ID} analysisParameterPrefix=""
         normalizeParameters={visibleParameters} enabled={fields.length > 0}
         fields={routeFields} layout={layout} setLayout={setLayout} setNotice={setNotice}
         parametersDisabled={parametersBusy || starting || saving || comparisonBusy}

@@ -8,7 +8,6 @@ import { WorkflowExperimentPage, type WorkflowRunSummary } from "./WorkflowExper
 const ID = "rf-control-scale-sensitivity";
 const BASE = `/api/experiments/${ID}`;
 type Metric = { control: string; scale: number; valid: boolean; control_scale_factor?: number; effective_control_scale?: number; slope_V_per_nT?: number; center_Hz?: number; dispersive_hwhm_Hz?: number; sensitivity_fT_per_sqrtHz?: number; band_exceeds_lorentzian_hwhm?: boolean; noise_records_total?: number; noise_records_rejected?: number; rejection_reason?: string };
-const analysisKeys = { noise_nperseg: "NOISE_NPERSEG", noise_outlier_policy: "NOISE_OUTLIER_POLICY", band_min_hz: "SENSITIVITY_BAND_MIN_HZ", band_max_hz: "SENSITIVITY_BAND_MAX_HZ" };
 const normalize = (values: ParameterValues): ParameterValues => {
   const factors = values.CONTROL_SCALE_FACTORS;
   const mapping = factors && typeof factors === "object" && !Array.isArray(factors) ? { ...factors } : {};
@@ -61,7 +60,7 @@ export function RFControlScaleSensitivityPage() {
   }, []);
   return <WorkflowExperimentPage experimentId={ID}
     eyebrow="MEASUREMENT · RF SCALE"
-    analysisParameterPrefix="" analysisParameterKeys={analysisKeys}
+    analysisParameterPrefix=""
     normalizeParameters={normalizeParameters} mapFields={mapFieldsWithRef}
     analysisRunFilter={run => run.completion_status === "completed"}
     renderResult={value => <Result value={value} />}
