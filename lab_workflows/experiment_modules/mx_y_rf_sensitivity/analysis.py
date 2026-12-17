@@ -8,80 +8,69 @@ from pathlib import Path
 import json
 import os
 from ...experiment_runtime import check_cancelled, report_runtime_progress, runtime_run_dir
-from ...experiments.fingerprint_analysis import FingerprintAnalysisWorkflow
+from ...experiments.analysis_steps_helpers import FingerprintAnalysisMixin, FingerprintSteps
+from ...staged_workflow import StagedAnalysis
 from . import analysis_steps, run_format
 from .models import MxYRFParams
-from .stages import ANALYSIS, ANALYSIS_KEYS, invalidate, invalidated_stages, validate_selection
+from .stages import ANALYSIS, ANALYSIS_KEYS
 from .analysis_plotting import (_builtin, _load_params, _plot_full_analysis,
     _plot_measured_amplitude_response, analyze_core, analyze as _legacy_analyze)
 
 ANALYSIS_VERSION = "mx-y-r-v2-sqrt-amplitude"
 
 
-class AnalysisWorkflow(FingerprintAnalysisWorkflow):
+def _file_signature(path):
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return [path.stat().st_size, digest.hexdigest()]
+
+
+def _validate_options(params):
+    # 离线分析仅复用模型的分析字段范围，不对历史采集重新执行当前硬件预检。
+    for item in fields(params):
+        key = item.metadata.get("external_name", item.name)
+        if key not in ANALYSIS_KEYS:
+            continue
+        value = getattr(params, item.name)
+        minimum, maximum = item.metadata.get("minimum"), item.metadata.get("maximum")
+        if minimum is not None and value < minimum:
+            raise ValueError(f"{key} 低于模型下限 {minimum}")
+        if maximum is not None and value > maximum:
+            raise ValueError(f"{key} 高于模型上限 {maximum}")
+
+
+class AnalysisWorkflow(FingerprintAnalysisMixin, StagedAnalysis):
     stages = ANALYSIS
     analysis_keys = ANALYSIS_KEYS
     analysis_version = ANALYSIS_VERSION
     final_id = "B03"
-    override_invalidate_id = "B02"
     ensure_results_dir = False
-    steps = analysis_steps
-    _invalidate = staticmethod(invalidate)
-    _invalidated = staticmethod(invalidated_stages)
-    _validate_selection = staticmethod(validate_selection)
+    quality_errors = (analysis_steps.AnalysisQualityError,)
+    steps = FingerprintSteps(
+        analysis_steps,
+        load_params=_load_params,
+        params_type=MxYRFParams,
+        analysis_keys=ANALYSIS_KEYS,
+        analysis_version=ANALYSIS_VERSION,
+        block_reason=run_format.analysis_block_reason,
+        validate_options=_validate_options,
+        file_signature=_file_signature,
+        flat_raw_files=True,
+    )
+    label = "Mx Y RF 灵敏度分析"
 
-    def _load_params(self):
-        return _load_params(self.run_dir)
-
-    def _block_reason(self):
-        return run_format.analysis_block_reason(self.config)
-
-    def _make_params(self):
-        return MxYRFParams.from_external(self.base_params.to_external() | self.options)
-
-    def _file_signature(self, path):
-        if not path.is_file():
-            return None
-        digest = hashlib.sha256()
-        with path.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(block)
-        return [path.stat().st_size, digest.hexdigest()]
-
-    def _input_fingerprint(self):
-        config = {key: value for key, value in self.config.items()
-                  if key not in ("analysis_status", "analysis_error")}
-        return dict(config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True,
-            ensure_ascii=False).encode()).hexdigest(), analysis_version=self.analysis_version,
-            raw_files={path.name: self._file_signature(path)
-                for path in sorted((self.run_dir / "raw").glob("*")) if path.is_file()})
-
-    def _validate_options(self):
-        # 离线分析仅复用模型的分析字段范围，不对历史采集重新执行当前硬件预检。
-        for item in fields(self.params):
-            key = item.metadata.get("external_name", item.name)
-            if key not in ANALYSIS_KEYS:
-                continue
-            value = getattr(self.params, item.name)
-            minimum, maximum = item.metadata.get("minimum"), item.metadata.get("maximum")
-            if minimum is not None and value < minimum:
-                raise ValueError(f"{key} 低于模型下限 {minimum}")
-            if maximum is not None and value > maximum:
-                raise ValueError(f"{key} 高于模型上限 {maximum}")
-
-    def _classify(self, exc):
-        from ...common import WorkflowCancelled
-        cancelled = isinstance(exc, (WorkflowCancelled, KeyboardInterrupt))
-        return "cancelled" if cancelled else (
-            "quality_failed" if isinstance(exc, analysis_steps.AnalysisQualityError) else "failed")
-
-    def _run_stage(self, item):
+    def run_step(self, item):
         if item == "B01":
             analysis_steps.load_inputs(self.run_dir, self.config, self.params)
         elif item == "B02":
-            self.summary.update(analysis_steps.evaluate(self.run_dir, self.params))
+            return analysis_steps.evaluate(self.run_dir, self.params)
         elif item == "B03":
-            self.summary.update(analysis_steps.plain(analysis_steps.report(self.run_dir, self.params, self.config)))
+            return analysis_steps.plain(analysis_steps.report(self.run_dir, self.params, self.config))
+        return None
 
 
 def analyze(run_dir: Path, *, params_type=MxYRFParams,
