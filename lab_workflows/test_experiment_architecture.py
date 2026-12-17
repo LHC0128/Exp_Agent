@@ -662,10 +662,8 @@ def test_cross_experiment_imports_only_shrink():
 
 # 新实验的离线分析统一用 staged_workflow.StagedAnalysis；其余骨架只减不增，迁走一个就从清单删一个。
 LEGACY_ANALYSIS_SKELETONS = {
-    "OutputsAnalysisWorkflow": {
-        "bb_power_scan_burst", "noise_spectrum_xy_demod3_r", "photon_shot_noise",
-        "rf_sensitivity_constxy_frequency", "t1_calibration", "z_field_bandwidth",
-    },
+    # ResponseAnalysisWorkflow 冻结：execute 每阶段先 load_inputs 再归档，初始 persist 在 try 外
+    # 且 finally 持久化异常语义不同，改写会改变历史控制流与持久化行为（#72）。
     "ResponseAnalysisWorkflow": {
         "mx_y_optimal_control_rf_frequency_response", "mx_y_rf_frequency_response",
         "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
