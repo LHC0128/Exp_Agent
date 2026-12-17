@@ -66,6 +66,13 @@ def test_terminate_process_tree_reaps_running_child_and_ignores_exited():
 
 
 def test_root_conftest_blas_threads_and_isolated_basetemp():
+    import hardware_gate
+    import lab_workflows
+
+    repo_root = Path(root_conftest.__file__).resolve().parent
+    assert Path(hardware_gate.__file__).resolve().is_relative_to(repo_root / "src")
+    assert Path(lab_workflows.__file__).resolve().is_relative_to(repo_root)
+
     assert root_conftest.AUTO_WORKER_LIMIT == 6
     for key in (
         "OPENBLAS_NUM_THREADS",
