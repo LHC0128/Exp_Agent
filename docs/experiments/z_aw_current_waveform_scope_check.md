@@ -31,7 +31,7 @@ defaults_file: params/experiments/z-aw-current-waveform-scope-check.yaml
 
 分析保留原周期延迟搜索、固定单周期重采样、形状相关系数、NRMSE、仿射增益和偏置、峰峰值比例、频谱 NRMSE、重复标准差以及 CH3 饱和诊断。量程和偏置与测量值一起换算为安培，避免用电流数值直接比较伏特量程。报告中的历史 `*_v` 指标键保留；在本实验中对应的偏置、RMSE 和峰峰值单位为 A，增益及比例无量纲。饱和与相似度只作诊断，没有新增自动通过阈值。
 
-该实验用于闭环前基线、每轮快速验证和最终冻结波形确认。入口为 `experiments/Z_AW_Current_Waveform_Scope_Check.py` 和 `experiments/Z_AW_Current_Waveform_Scope_Check_plot.py`。
+该实验用于闭环前基线、每轮快速验证和最终冻结波形确认。入口为 `old/experiments/experiments/Z_AW_Current_Waveform_Scope_Check.py` 和 `old/experiments/experiments/Z_AW_Current_Waveform_Scope_Check_plot.py`。
 
 ## 离线模块与运行目录
 
@@ -68,7 +68,7 @@ defaults_file: params/experiments/z-aw-current-waveform-scope-check.yaml
 
 分析列默认操作下一次实验；本实验没有额外分析覆盖参数。选择具体已结束目录后，B01–B03 只使用该目录采集快照和 raw，不加载当前默认值或外部标定来源。运行/历史切换保留草稿；保存默认值只保存下一次实验设置与统一布局，历史填回只更新草稿，不自动保存、运行或分析。
 
-历史 Tab 显示本实验的运行、原参数快照、结果状态、双面板科学图和下载；结果缺失仍可查看原始参数。分步分析与重新分析共用目录互斥，正在写入的运行拒绝分析。输入/产物内容指纹变化使缓存失效；重算只归档受影响阶段和后继产物，身份、格式、字段、时间轴或触发无效时，不先移走既有科学结果。后续科学评估失败保留失败阶段记录及已归档结果，禁止执行依赖的绘图阶段。可编辑原图为 [workflow.excalidraw](../../lab_workflows/experiment_modules/z_aw_current_waveform_scope_check/workflow.excalidraw)，GUI 同时提供下载。
+历史 Tab 显示本实验的运行、原参数快照、结果状态、双面板科学图和下载；结果缺失仍可查看原始参数。分步分析与重新分析共用目录互斥，正在写入的运行拒绝分析。输入/产物内容指纹变化使缓存失效；重算只归档受影响阶段和后继产物，身份、格式、字段、时间轴或触发无效时，不先移走既有科学结果。后续科学评估失败保留失败阶段记录及已归档结果，禁止执行依赖的绘图阶段。可编辑原图为 [workflow.excalidraw](../../old/experiments/lab_workflows/experiment_modules/z_aw_current_waveform_scope_check/workflow.excalidraw)，GUI 同时提供下载。
 
 ## 原始格式与离线入口
 
@@ -91,7 +91,7 @@ results/current_similarity_report.json
 离线脚本必须显式传入运行目录，缺参报错，不自动选择 latest。测试和科学对照须指向临时运行副本，例如：
 
 ```powershell
-.\agent_exp_env\Scripts\python.exe experiments\Z_AW_Current_Waveform_Scope_Check_plot.py "C:\Temp\<临时运行副本>"
+.\agent_exp_env\Scripts\python.exe old\experiments\experiments\Z_AW_Current_Waveform_Scope_Check_plot.py "C:\Temp\<临时运行副本>"
 ```
 
 通过 GUI 运行采集时会自动调用离线分析器。分析成功后，运行配置写入

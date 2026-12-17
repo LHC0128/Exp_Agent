@@ -49,7 +49,7 @@ defaults_file: params/experiments/z-aw-closed-loop-waveform-correction.yaml
 CH3/CH4 接线保持：CH3 接低端采样电阻，CH4 接 DG4000 CH2 的共同触发。频响实验暂时没有 CH1 驱动参考时，不把 CH4 电压当作 I/V 分母；谐波辨识直接测量“命令→实际电流”的复响应，适用于 Burst 和高通均保持不变的条件。
 
 稳定 ID 为 `z-aw-closed-loop-waveform-correction`，采用 `typed_workflow`。
-入口为 `experiments/Z_AW_Closed_Loop_Waveform_Correction.py`，离线入口为同名 `_plot.py`。
+入口为 `old/experiments/experiments/Z_AW_Closed_Loop_Waveform_Correction.py`，离线入口为同名 `_plot.py`。
 
 ## 分步运行与历史
 
@@ -163,7 +163,7 @@ increment = alpha * correction
 写入性分析必须显式传入运行目录：
 
 ```powershell
-agent_exp_env/Scripts/python.exe experiments/Z_AW_Closed_Loop_Waveform_Correction_plot.py <run_dir>
+agent_exp_env/Scripts/python.exe old/experiments/experiments/Z_AW_Closed_Loop_Waveform_Correction_plot.py <run_dir>
 ```
 
 薄入口不再隐式选择 latest。新增运行记录独立的 `raw_format_version=1`，与参数 schema v13 分开；`raw/iteration_summary.yaml` 保存采集汇总，`results/iteration_summary.yaml` 仅保留原接口兼容。
