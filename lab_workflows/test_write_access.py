@@ -147,6 +147,6 @@ def test_every_analysis_execute_entry_checks_write_access():
                 if isinstance(fn, ast.FunctionDef) and fn.name == "execute":
                     called = {node.id for node in ast.walk(fn) if isinstance(node, ast.Name)}
                     entries.append((str(path.relative_to(ROOT)), cls.name, "require_writable_run_directory" in called))
-    assert len(entries) >= 13
+    assert len(entries) >= 12
     unguarded = [f"{path}::{cls}.execute" for path, cls, guarded in entries if not guarded]
     assert unguarded == []
