@@ -65,13 +65,33 @@ def test_terminate_process_tree_reaps_running_child_and_ignores_exited():
             proc.wait(timeout=5)
 
 
-def test_root_conftest_blas_threads_and_isolated_basetemp():
+def test_root_conftest_blas_threads_and_isolated_basetemp(tmp_path):
     import hardware_gate
     import lab_workflows
 
     repo_root = Path(root_conftest.__file__).resolve().parent
     assert Path(hardware_gate.__file__).resolve().is_relative_to(repo_root / "src")
     assert Path(lab_workflows.__file__).resolve().is_relative_to(repo_root)
+
+    # 在临时工作目录下启动的默认子进程也应通过 PYTHONPATH 优先解析当前工作树，不回落到主仓 editable 路径。
+    probe = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            "import hardware_gate, lab_workflows; print(hardware_gate.__file__); print(lab_workflows.__file__)",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=test_support.scaled_timeout(30),
+        check=True,
+    )
+    hw_file, lw_file = [Path(line).resolve() for line in probe.stdout.strip().splitlines()[-2:]]
+    assert hw_file.is_relative_to(repo_root / "src")
+    assert lw_file.is_relative_to(repo_root)
 
     assert root_conftest.AUTO_WORKER_LIMIT == 6
     for key in (

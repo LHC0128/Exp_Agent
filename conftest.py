@@ -7,11 +7,19 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-# 联接虚拟环境里的 editable 查找器固定指向主仓库；测试进程优先把当前工作树与 src/ 放到 sys.path 最前。
+# 联接虚拟环境里的 editable 查找器固定指向主仓库；测试进程与子进程优先把当前工作树与 src/ 放到路径最前。
 _REPO_ROOT = Path(__file__).resolve().parent
-for _entry in (str(_REPO_ROOT / "src"), str(_REPO_ROOT)):
+_PRIORITY_PATHS = (str(_REPO_ROOT), str(_REPO_ROOT / "src"))
+for _entry in reversed(_PRIORITY_PATHS):
     if _entry not in sys.path:
         sys.path.insert(0, _entry)
+
+_PRIORITY_KEYS = {os.path.normcase(item) for item in _PRIORITY_PATHS}
+_EXISTING_PYTHONPATH = [item for item in os.environ.get("PYTHONPATH", "").split(os.pathsep) if item]
+os.environ["PYTHONPATH"] = os.pathsep.join([
+    *_PRIORITY_PATHS,
+    *[item for item in _EXISTING_PYTHONPATH if os.path.normcase(item) not in _PRIORITY_KEYS],
+])
 
 # 每个 xdist worker 与子进程导入 numpy/scipy 时若各自拉起全核 BLAS 线程池，会严重放大切换开销；
 # 测试进程在导入数值库前默认收束为单线程（允许外部环境变量显式覆盖）。
