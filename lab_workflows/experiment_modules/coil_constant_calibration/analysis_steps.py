@@ -664,4 +664,9 @@ def report(run_dir, params, config) -> dict[str, Any]:
           f"I0={payload['I0_ma']:.6g} mA, R²={payload['linearity_current']['r_squared']:.6g}")
     if payload["rejection_reasons"]:
         print("标定质量警告: " + "；".join(payload["rejection_reasons"]))
-    return {key: payload[key] for key in ("success", "K_Hz_per_mA", "K_B_nT_per_mA", "I0_ma")}
+    # 旧版评估文件可能只含拟合值，按实际保存的字段提供不确定度。
+    summary = {key: payload[key] for key in ("success", "K_Hz_per_mA", "K_B_nT_per_mA", "I0_ma")}
+    for key in ("K_uncertainty_Hz_per_mA", "K_B_uncertainty_nT_per_mA", "I0_uncertainty_ma"):
+        if key in payload:
+            summary[key] = payload[key]
+    return summary

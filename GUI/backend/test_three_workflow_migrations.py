@@ -126,6 +126,34 @@ def test_empty_session_finish_keeps_unconnected_outputs_unknown(client):
     wait(lambda:not client.manager.hardware_lock.locked())
 
 
+def test_background_selected_steps_auto_finish_without_manual_commands(client):
+    base = client.base
+    flow = client.get(base + "/workflow").json()
+    finish_id = flow["finish_step_id"]
+    selected = [stage["id"] for stage in flow["acquisition"] if stage["id"] != finish_id]
+    response = client.post(base + "/sessions", json={
+        "parameters": client.experiment_params.to_external(), "step_ids": selected,
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    sid, jid = payload["session_id"], payload["job_id"]
+
+    wait(lambda: client.manager.get(jid).status in ("completed", "failed", "cancelled"))
+    job = client.manager.get(jid)
+    assert job.status == "completed", job.error
+    state = client.service.get(sid)
+    assert state["status"] == "closed" and state["error"] is None
+    assert state["safety_shutdown"]["completed"]
+    assert state["steps"][finish_id]["status"] == "completed"
+    for step_id in selected:
+        assert state["steps"][step_id]["status"] == "completed", (step_id, state["steps"][step_id])
+    assert state["run_id"]
+    assert client.get(base + "/sessions/active").json() is None
+    rejected = client.post(f"{base}/sessions/{sid}/finish", json={"revision": state["revision"]})
+    assert rejected.status_code == 409 and rejected.headers["X-Error-Code"] == "session_auto"
+    wait(lambda: not client.manager.hardware_lock.locked())
+
+
 def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypatch):
     base=client.base
     run=client.root/"data"/client.service.adapter.data_type/"historical"

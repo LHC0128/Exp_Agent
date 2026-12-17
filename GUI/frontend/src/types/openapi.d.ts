@@ -10547,6 +10547,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Capabilities
+         * @description 查看实验、驱动、共享步骤、开发入口与研究脚本。
+         */
+        get: operations["capabilities_api_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Research Notes
+         * @description 检索核心物理图像、研究记录、分析口径与后续问题。
+         */
+        get: operations["research_notes_api_knowledge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/{path}": {
         parameters: {
             query?: never;
@@ -12586,6 +12626,11 @@ export interface components {
             analysis_parameters?: {
                 [key: string]: unknown;
             };
+            /**
+             * Request Id
+             * @description 可选幂等键：1-128 个可见 ASCII 字符，禁止空白
+             */
+            request_id?: string | null;
         };
         /** XYAnalysisState */
         XYAnalysisState: {
@@ -12620,6 +12665,13 @@ export interface components {
             parameters?: {
                 [key: string]: unknown;
             };
+            /** Step Ids */
+            step_ids?: string[] | null;
+            /**
+             * Request Id
+             * @description 可选幂等键：1-128 个可见 ASCII 字符，禁止空白；仅用于后台自动会话
+             */
+            request_id?: string | null;
         };
         /** XYFlow */
         XYFlow: {
@@ -31699,7 +31751,15 @@ export interface operations {
     };
     jobs_api_jobs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                request_id?: string | null;
+                experiment_id?: string | null;
+                status?: string | null;
+                kind?: string | null;
+                setup_id?: string | null;
+                limit?: number | null;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -31715,11 +31775,22 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     job_api_jobs__job_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                compact?: boolean;
+            };
             header?: never;
             path: {
                 job_id: string;
@@ -32959,6 +33030,77 @@ export interface operations {
                 run_id: string;
                 chart_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capabilities_api_capabilities_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                query?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_notes_api_knowledge_get: {
+        parameters: {
+            query?: {
+                query?: string | null;
+                experiment_id?: string | null;
+                topic?: string | null;
+                category?: string | null;
+                detail?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ..z_chain_common.pulse_area import predicted_width_us
 
 # 任意波点数：与 pi_pulse_calibration / pi_width_scan 一致，DG4000 上限 16384 点。
 ARB_POINTS = 16384
@@ -219,8 +220,10 @@ class BperpNullParams(ExperimentParams):
         return {axis: value / 1000.0 for axis, value in (("x", self.xy_tail_x_mv), ("y", self.xy_tail_y_mv)) if value}
 
     def predicted_width_us(self, angle_pi: float = 1.0) -> float:
-        area_us = angle_pi / (2.0 * self.coil_constant_hz_per_ma * self.z_peak_current_ma) * 1e6
-        return area_us + self.z_pulse_edge_us
+        return predicted_width_us(
+            angle_pi, coil_constant_hz_per_ma=self.coil_constant_hz_per_ma,
+            peak_current_ma=self.z_peak_current_ma, edge_us=self.z_pulse_edge_us,
+        )
 
     def validate_model(self) -> list[str]:
         errors = []

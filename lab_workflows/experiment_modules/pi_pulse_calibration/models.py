@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ..z_chain_common.pulse_area import predicted_width_us
 
 
 @dataclass
@@ -105,8 +106,10 @@ class PiPulseCalibrationParams(ExperimentParams):
         θ/π = 2·K[Hz/mA]·1000·I[A]·τ[s]，I 以 mA 计时简化为 2·K·I[mA]·τ。
         """
         angle = self.target_angle_pi if angle_pi is None else angle_pi
-        area_us = angle / (2.0 * self.coil_constant_hz_per_ma * self.pulse_peak_current_ma) * 1e6
-        return area_us + self.pulse_edge_us
+        return predicted_width_us(
+            angle, coil_constant_hz_per_ma=self.coil_constant_hz_per_ma,
+            peak_current_ma=self.pulse_peak_current_ma, edge_us=self.pulse_edge_us,
+        )
 
     def validate_model(self) -> list[str]:
         errors = []

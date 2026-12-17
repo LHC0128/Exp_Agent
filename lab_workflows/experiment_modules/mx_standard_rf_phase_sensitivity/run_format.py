@@ -10,7 +10,6 @@ import math
 import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from zipfile import BadZipFile
 
 import numpy as np
 import yaml
@@ -20,6 +19,7 @@ from .models import MxStandardRfPhaseSensitivityParams
 from ..z_chain_common.keys import (
     LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
+from ..z_chain_common.mx_phase_frames import read_v1_frame
 
 EXPERIMENT_ID = "mx-standard-rf-phase-sensitivity"
 DATA_TYPE = "mx_standard_rf_phase_sensitivity"
@@ -199,13 +199,6 @@ def write_frame(run_dir, label, kind, metadata, **arrays):
 def read_frame(run_dir, label, kind):
     """读取并按 v1 校验一帧原始数据。"""
     path = frame_path(run_dir, label)
-    try:
-        with np.load(path, allow_pickle=False) as archive:
-            if kind not in _ARRAYS or set(archive.files) != {"metadata", *_ARRAYS[kind]}:
-                raise ValueError(f"{label} 原始帧字段不符合 v1")
-            meta = json.loads(archive["metadata"].item())
-            arrays = {key: archive[key] for key in _ARRAYS[kind]}
-    except (OSError, BadZipFile, EOFError, TypeError, ValueError) as exc:
-        raise ValueError(f"{label} 原始帧无法读取：{exc}") from exc
+    meta, arrays = read_v1_frame(path, label, kind, _ARRAYS)
     _validate_frame(label, kind, meta, arrays)
     return meta, arrays

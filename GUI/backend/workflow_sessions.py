@@ -1,6 +1,7 @@
 """实验会话共用的队列、修订、恢复、取消和独立分析接口。"""
 from contextlib import nullcontext
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
 from queue import Queue
 from threading import RLock
@@ -13,12 +14,40 @@ from lab_workflows.workflow_stages import initial_states
 from lab_workflows.workflow_state import read_state
 from lab_workflows.setups import bound_setup
 from .file_responses import artifact_response
+from .jobs import IdempotencyConflict
 from .schemas import StrictModel
 from .workflow_history import (
     WorkflowRuns, WorkflowRunSummary, history_list_base, history_refresh_requested, list_history_runs, read_config,
     run_summary,
 )
 from lab_workflows.common import data_root
+
+
+@dataclass
+class _BackgroundPlan:
+    """只接受相应命令的回执。进度快照和子进程退出都不能代替结束回执。"""
+
+    steps: list[str]
+    finish_id: str
+    action: str | None = None
+    error: str | None = None
+    finished: bool = False
+
+    def acknowledge(self, state, error):
+        ids = self.steps if self.action == "steps" else [self.finish_id]
+        self.error = self.error or error
+        for step_id in ids:
+            step = state["steps"].get(step_id) or {}
+            status = step.get("status")
+            if status != "completed":
+                self.error = self.error or f"自动步骤 {step_id} 未成功（{status}）：{step.get('error') or '无错误信息'}"
+                break
+        if self.action == "finish":
+            self.finished = state["status"] == "closed" and not self.error
+            shutdown = state.get("safety_shutdown")
+            if shutdown and shutdown.get("completed") is False:
+                self.error = self.error or "会话报告安全收尾未完成"
+
 
 def conflict(message, code="session_busy"):
     return HTTPException(409, message, headers={"X-Error-Code": code})
@@ -105,6 +134,12 @@ class XYSession(StrictModel):
 
 class XYCreateBody(StrictModel):
     parameters: dict[str, Any] = Field(default_factory=dict)
+    step_ids: list[str] | None = None
+    request_id: str | None = Field(
+        default=None,
+        pattern=r"^[\x21-\x7e]{1,128}$",
+        description="可选幂等键：1-128 个可见 ASCII 字符，禁止空白；仅用于后台自动会话",
+    )
 
 
 class XYRevisionBody(StrictModel):
@@ -121,6 +156,11 @@ class XYStepsBody(XYRevisionBody):
 
 class XYAnalysisBody(XYStepsBody):
     analysis_parameters: dict[str, Any] = Field(default_factory=dict)
+    request_id: str | None = Field(
+        default=None,
+        pattern=r"^[\x21-\x7e]{1,128}$",
+        description="可选幂等键：1-128 个可见 ASCII 字符，禁止空白",
+    )
 
 
 class XYAnalysisState(StrictModel):
@@ -166,7 +206,19 @@ class WorkflowSessionService:
                 value["error"] = job.error or value.get("error")
             return value
 
-    def create(self, parameters):
+    @staticmethod
+    def _idempotency_http_error(exc: IdempotencyConflict) -> HTTPException:
+        return conflict(str(exc), getattr(exc, "code", "idempotency_conflict"))
+
+    def _live_session_for_job_locked(self, job_id: str) -> str | None:
+        for session_id, item in self.sessions.items():
+            if item["state"].get("job_id") == job_id:
+                return session_id
+        return None
+
+    def create(self, parameters, *, step_ids=None, request_id=None):
+        if request_id is not None and step_ids is None:
+            raise HTTPException(422, "request_id 仅支持后台自动会话，必须同时提供 step_ids")
         unknown = parameters.keys() - self.adapter.defaults().to_external().keys()
         if unknown:
             raise HTTPException(422, "未知参数：" + "、".join(sorted(unknown)))
@@ -174,7 +226,43 @@ class WorkflowSessionService:
             params = self.preflight(self.adapter._resolved(parameters), self.root())[0]
         except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
             raise HTTPException(422, str(exc)) from exc
+        selected = None
+        finish_id = None
+        if step_ids is not None:
+            try:
+                selected = self.stages.validate_selection(
+                    self.stages.ACQUISITION, initial_states(self.stages.ACQUISITION), step_ids)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            finish_id = self.stages.definition()["finish_step_id"]
+            if finish_id in selected:
+                raise HTTPException(422, "结束节点由后台自动执行，不能包含在 step_ids 中")
         with self.lock:
+            kind = f"session:{self.adapter.id}"
+            binding = None
+            if selected is not None:
+                binding = {
+                    "action": "background_session",
+                    "experiment_id": self.adapter.id,
+                    "step_ids": list(selected),
+                    "parameters": params.to_external(),
+                }
+            if request_id is not None:
+                try:
+                    existing = self.manager.lookup_idempotent(kind, request_id, binding)
+                except IdempotencyConflict as exc:
+                    raise self._idempotency_http_error(exc) from exc
+                if existing is not None:
+                    live_session_id = self._live_session_for_job_locked(existing["id"])
+                    if live_session_id is not None:
+                        return self.get(live_session_id)
+                    session_detail = existing.get("session_id") or "未知"
+                    raise conflict(
+                        f"request_id 对应的原任务 job_id={existing['id']}"
+                        f"（status={existing.get('status')}，session_id={session_detail}）"
+                        "已不在当前会话进程中且不可恢复；未创建新任务，请查询原任务记录",
+                        "idempotency_replay_unavailable",
+                    )
             if self.active():
                 raise conflict("已有存活的实验会话，请继续或结束该会话")
             session_id = uuid4().hex
@@ -183,14 +271,25 @@ class WorkflowSessionService:
                 parameters=params.to_external(), steps=initial_states(self.stages.ACQUISITION),
                 pending_request=None, error=None)
             item = self.sessions[session_id] = {"state": state, "queue": queue}
+            auto = None
+            if selected is not None:
+                auto = _BackgroundPlan(selected, finish_id)
+                item["auto"] = auto
 
             def progress(job, event):
                 with self.lock:
-                    if snapshot := event.data.get("workflow_session"):
-                        item["state"].update(snapshot)
-                    if result := event.data.get("command_result"):
-                        if result["request_id"] == item["state"].get("pending_request"):
-                            item["state"].update(pending_request=None, error=result.get("error"))
+                    snapshot = event.data.get("workflow_session")
+                    result = event.data.get("command_result")
+                    if snapshot:
+                        state.update(snapshot)
+                    if result and result["request_id"] == state.get("pending_request"):
+                        state.update(pending_request=None, error=result.get("error"))
+                        if auto is not None:
+                            auto.acknowledge(state, state["error"])
+                    if auto is not None and (snapshot or result):
+                        self._advance_background_locked(job, item, snapshot, result)
+                        if auto.error:
+                            state["error"] = auto.error
                     self.manager.event(job, event)
 
             def run(job):
@@ -201,24 +300,80 @@ class WorkflowSessionService:
                         parameters=params.to_external() | {"session_id": session_id},
                         commands=queue, cancellation=job.cancellation,
                         progress=lambda event: progress(job, event))
+                    if auto is not None and (auto.error or not auto.finished):
+                        raise RuntimeError(auto.error or "后台会话未收到有效的结束回执")
                     return self.get(session_id)
                 finally:
                     with self.lock:
                         item["state"].update(status="closed", pending_request=None)
 
-            try:
-                job = self.manager.create(f"session:{self.adapter.id}", run)
-            except BaseException:
-                # 入队被拒（如开发目录禁用硬件）时撤销登记，避免留下永远“存活”的会话。
-                self.sessions.pop(session_id, None)
-                raise
+            if selected is None:
+                try:
+                    job = self.manager.create(kind, run)
+                except BaseException:
+                    # 入队被拒（如开发目录禁用硬件）时撤销登记，避免留下永远“存活”的会话。
+                    self.sessions.pop(session_id, None)
+                    raise
+            else:
+                try:
+                    job, created = self.manager.create_tracked(
+                        kind,
+                        run,
+                        request_id=request_id,
+                        request_binding=binding,
+                        record=True,
+                        session_id=session_id,
+                    )
+                except IdempotencyConflict as exc:
+                    self.sessions.pop(session_id, None)
+                    raise self._idempotency_http_error(exc) from exc
+                except BaseException:
+                    self.sessions.pop(session_id, None)
+                    raise
+                if not created:
+                    self.sessions.pop(session_id, None)
+                    live_session_id = self._live_session_for_job_locked(job.id)
+                    if live_session_id is not None:
+                        return self.get(live_session_id)
+                    raise conflict(
+                        f"request_id 对应的原任务 job_id={job.id}（status={job.status}）"
+                        "已丢失会话上下文且不可恢复；未创建新任务",
+                        "idempotency_replay_unavailable",
+                    )
             state["job_id"] = job.id
             return self.get(session_id)
+
+    def _advance_background_locked(self, job, item, snapshot, result):
+        """在会话锁内按当前修订发出选步和结束指令，异常协议走原有断流收尾。"""
+        if job.cancellation.cancelled or item.get("communication_closed"):
+            return
+        auto, state = item["auto"], item["state"]
+        status = (snapshot or {}).get("status")
+        if (status not in ("waiting", "running", "closed")
+                or result and (state["pending_request"] or status == "running"
+                               or auto.action == "finish" and status != "closed")):
+            auto.error = auto.error or "后台会话收到异常命令回执或快照"
+            item["communication_closed"] = True
+            item["queue"].put(None)
+            return
+        if status != "waiting" or state.get("pending_request") or auto.action == "finish":
+            return
+        auto.action = "steps" if auto.action is None else "finish"
+        payload = {"step_ids": auto.steps} if auto.action == "steps" else {}
+        self._enqueue_command(item, state["revision"], auto.action, payload)
+
+    @staticmethod
+    def _enqueue_command(item, revision, action, payload):
+        request_id = uuid4().hex
+        item["state"]["pending_request"] = request_id
+        item["queue"].put(dict(request_id=request_id, revision=revision, action=action, **payload))
 
     def command(self, session_id, revision, action, **payload):
         with self.lock:
             state = self.get(session_id)  # 会话不存在时 404
             item = self.sessions[session_id]
+            if item.get("auto") is not None:
+                raise conflict("该会话由后台自动执行，不接受外部命令，请查询任务状态或取消任务", "session_auto")
             if revision != state["revision"]:
                 raise conflict("会话修订已改变，请刷新后重试", "revision_conflict")
             if item.get("communication_closed") or state["status"] != "waiting" or state.get("pending_request"):
@@ -240,9 +395,8 @@ class WorkflowSessionService:
                         self.preflight(self.adapter.params_type.from_external(state["parameters"] | payload["parameters"]), self.root())
                 except (OSError, KeyError, TypeError, ValueError, PermissionError) as exc:
                     raise HTTPException(422, str(exc)) from exc
-            request_id = uuid4().hex
-            item["state"].update(pending_request=request_id, error=None)
-            item["queue"].put(dict(request_id=request_id, revision=revision, action=action, **payload))
+            item["state"]["error"] = None
+            self._enqueue_command(item, revision, action, payload)
             return self.get(session_id)
 
     def close_communication(self):
@@ -293,8 +447,31 @@ class WorkflowSessionService:
     def analyze(self, run_id, body):
         if self.analysis_workflow is None:
             raise conflict("该实验没有独立离线分析器", "no_analyzer")
+        kind = f"analysis:{self.adapter.id}:{run_id}"
+        binding = {
+            "action": "analysis",
+            "experiment_id": self.adapter.id,
+            "run_id": run_id,
+            "revision": body.revision,
+            "step_ids": list(body.step_ids),
+            "analysis_parameters": body.analysis_parameters,
+        }
         with self.manager.jobs_lock:
-            kind = f"analysis:{self.adapter.id}:{run_id}"
+            if body.request_id is not None:
+                try:
+                    existing = self.manager.lookup_idempotent(kind, body.request_id, binding)
+                except IdempotencyConflict as exc:
+                    raise self._idempotency_http_error(exc) from exc
+                if existing is not None:
+                    live = self.manager.jobs.get(existing["id"])
+                    if live is None and existing.get("status") in {"queued", "running"}:
+                        raise conflict(
+                            f"request_id 对应的原任务 job_id={existing['id']}"
+                            f"（记录状态 {existing.get('status')}）不在本进程且未确认结束；"
+                            "禁止重跑，请核查原任务记录",
+                            "idempotency_replay_unavailable",
+                        )
+                    return self.manager.get(existing["id"]).public()
             if self.manager.has_active_kind(f"comparison:{self.adapter.id}"):
                 raise conflict("对比任务正在执行", "comparison_running")
             if self.manager.has_active_kind(kind):
@@ -315,7 +492,18 @@ class WorkflowSessionService:
                     progress=lambda event: self.manager.event(job, event), cancellation=job.cancellation)
                 return {"run_dir": str(path), "analysis_state": self.analysis_state(run_id)}
 
-            return self.manager.create(kind, run, hardware_required=False).public()
+            try:
+                job, _ = self.manager.create_tracked(
+                    kind,
+                    run,
+                    hardware_required=False,
+                    request_id=body.request_id,
+                    request_binding=binding,
+                    record=True,
+                )
+            except IdempotencyConflict as exc:
+                raise self._idempotency_http_error(exc) from exc
+            return job.public()
 
 def create_router(service, *, include_history=False):
     router = APIRouter(prefix=f"/api/experiments/{service.adapter.id}")
@@ -335,7 +523,11 @@ def create_router(service, *, include_history=False):
 
     @router.post("/sessions", response_model=XYSession)
     def create(body: XYCreateBody):
-        return service.create(body.parameters)
+        return service.create(
+            body.parameters,
+            step_ids=body.step_ids,
+            request_id=body.request_id,
+        )
 
     @router.get("/sessions/{session_id}", response_model=XYSession)
     def get(session_id: str):

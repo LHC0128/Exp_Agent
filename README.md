@@ -2,6 +2,37 @@
 
 面向原子磁力仪实验的自动化仓库，覆盖仪器控制、参数扫描、原始数据采集、离线分析与绘图。仓库同时保留交互式 Notebook 和可重复运行的 Python 脚本，适合实验调试、批量采集和后处理复现。
 
+[实验室研究笔记](research/README.md)只收录通用物理图像与分析方法。历史系统与线圈对应关系不完整，当前标定值待核实。用 `knowledge --query 线圈` 查询摘要，用 `--detail` 取正文与出处。
+
+## 外部 Agent 接入
+
+运行目录 GUI 提供 HTTP API。终端和脚本可用 [CLI 与 HTTP 指南](docs/agent_lab.md)，支持工具调用的宿主可按 [MCP 接入指南](docs/agent_mcp.md) 启动 stdio 适配器。两者共用 `LabClient` 和 GUI 的预检、队列及安全收尾。
+
+先用 `capabilities`（HTTP `GET /api/capabilities`，MCP `lab_capabilities`）查看能力概览。用 `--category development` 找新建脚本、实验、分析与验证示例，用 `--category components` 找共享步骤的签名与测试。仪器目录反映驱动支持范围，实际设备状态另查。
+
+在开发目录查询能力、实验目录和最近一次历史记录，以下命令只读。
+
+```powershell
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client capabilities --query 线圈 --limit 3
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client list --query scope
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client results scope-capture --limit 1
+```
+
+### 新建研究脚本或实验
+
+先用 `capabilities --category scripts --query 线圈` 查现有研究。一次观察用 `.cache/` 即可。以下命令在开发目录本地运行，默认预览文件清单，不通过 HTTP 或 MCP 写入源码。
+
+```powershell
+.\agent_exp_env\Scripts\python.exe -m tools.lab_scaffold script Coil_Constant_Calibration coil_drift --question "同一线圈的标定斜率是否随时间漂移？"
+.\agent_exp_env\Scripts\python.exe -m tools.lab_scaffold experiment example-scan ExampleScan --acquisition-mode single
+```
+
+选定方案后在相应命令末尾加 `--write`。工具会先检查重名、路径与接线位置。单文件原子写入，多文件中途遇到系统错误时需核对已写入的文件。
+
+- **重跑分析**用现有 `data_type`。脚本接受运行编号，按数据根定位目录，生成时同步[脚本索引](scripts/README.md)。补入离线计算后运行 `python -m tools.gen_script_index`。
+- **正式实验**复用本地 expcodegen，支持 single、grouped、paired。工具新增分步骨架、默认参数文件、会话服务和页面，更新服务注册及页面映射。随后运行 `python -m tools.gen_experiment_registry` 生成注册表与顺序文件。缺本地模板时，可参照 `pi-width-scan` 的 definition、会话服务和页面手工开发。
+- 骨架只提供接线和示例。设备准备、业务步骤、收尾、科学分析、流程图、实验说明和专项验收仍需按实际实验完成。涉及默认参数文件的真实写入遵循仓库授权约定。接口变动后更新 OpenAPI 及前端类型。
+
 ## 初次安装
 
 适用于第一次从 GitHub 获取本仓库并部署到实验电脑的场景。建议用 `git clone`

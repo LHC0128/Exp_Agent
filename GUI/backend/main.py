@@ -7,7 +7,7 @@ import json
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 
 from hardware_gate import hardware_allowed
 
+from lab_workflows.capabilities import discover
+from lab_workflows.knowledge import knowledge
 from lab_workflows.clock_sync import initialize_output_loads, synchronize_clocks
 from lab_workflows.common import find_project_root, load_mapping
 from lab_workflows.setups import (
@@ -93,7 +95,9 @@ from lab_workflows.z_arbitrary_control import (
 from .jobs import (
     DevHardwareDisabled, Job, RestartInProgressError, ShutdownInProgressError, manager,
 )
+from .job_ledger import validate_request_id
 from .server_runtime import await_shutdown
+from .workflow_sessions import WorkflowSessionService
 from .run_paths import (
     Runtime,
     WORKFLOW_RUN_FORMATS,
@@ -227,28 +231,15 @@ async def lifespan(application):
 
 
 def _workflow_session_services():
-    """集中列出已接线的会话，由回归检查后台收尾是否遗漏。"""
-    return (
-        xy_sessions, known_noise_sessions, probe_am_sessions, rf_sessions, bb_power_sessions, t1_sessions,
-        t2_sessions, rf_direct_frequency_sessions, xy_dc_sessions,
-        rf_known_noise_sessions, rf_control_scale_sessions, static_sessions, detection_chain_sessions,
-        mx_y_rf_sessions, mx_y_rf_probe_detuning_sessions, mx_y_rf_power_sessions,
-        mx_main_field_sessions, mx_main_field_scope_sessions, demod3_r_sessions, photon_sessions, projection_noise_sessions, constxy_sessions, z_bandwidth_sessions,
-        bb_duty_sessions, coil_drive_sessions, coil_constant_sessions, z_chain_stability_sessions,
-        pi_pulse_calibration_sessions,
-        pi_width_scan_sessions,
-        rf_phase_response_sessions, rf_phase_sensitivity_sessions, mx_standard_rf_phase_sensitivity_sessions,
-        mx_sine_control_rf_phase_sensitivity_sessions,
-        mx_rf_amplitude_sensitivity_scan_sessions,
-        mx_sine_control_field_optimization_sessions,
-        rf_phase_sensitivity_main_field_scan_sessions,
-        bperp_null_sessions,
-        mx_z_field_sessions,
-        bell_bloom_z_sessions,
-        scope_capture_sessions, mx_y_rf_frequency_response_sessions,
-        mx_y_optimal_control_frequency_sessions,
-        mx_z_optimal_rf_sessions,
-    )
+    """返回所有已注册会话，供退出时统一关闭通信。"""
+    return tuple(service for service in globals().values() if isinstance(service, WorkflowSessionService))
+
+
+def _register_session(service_type, router, **options):
+    """注册路由并返回公开实例，供调用方和退出流程共用。"""
+    service = service_type(lambda: ROOT, manager)
+    app.include_router(router(service, **options))
+    return service
 
 
 # 接线图线缆字段仅在序列化时省略 null，校验结构不变；合并输入/输出 schema 以保留既有公开类型名。
@@ -314,92 +305,49 @@ INSTANCE_ID = uuid4().hex
 z_arbitrary_service = ZArbitraryControlService(ROOT)
 app.include_router(script_jobs_router(manager, lambda: ROOT))
 app.include_router(instrument_monitor_router(manager, lambda: ROOT))
-xy_sessions = XYSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(xy_sessions))
-known_noise_sessions = KnownNoiseSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(known_noise_sessions))
-probe_am_sessions = ProbeAMSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(probe_am_sessions))
-rf_sessions = RFSessionService(lambda: ROOT, manager)
-app.include_router(rf_workflow_router(rf_sessions))
-rf_known_noise_sessions = RFKnownNoiseSessionService(lambda: ROOT, manager)
-app.include_router(rf_workflow_router(rf_known_noise_sessions))
-rf_control_scale_sessions = RFControlScaleSessionService(lambda: ROOT, manager)
-app.include_router(rf_workflow_router(rf_control_scale_sessions, include_history=True))
-static_sessions = StaticSessionService(lambda: ROOT, manager)
-app.include_router(rf_workflow_router(static_sessions))
-detection_chain_sessions = DetectionChainFrequencyResponseSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(detection_chain_sessions))
-mx_y_rf_sessions = MxYRFSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_y_rf_sessions, include_history=True))
-mx_y_rf_probe_detuning_sessions = MxYRFProbeDetuningSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_y_rf_probe_detuning_sessions, include_history=True))
-mx_y_rf_power_sessions = MxYRFPowerOptimizationSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_y_rf_power_sessions, include_history=True))
-mx_main_field_sessions = MxMainFieldCalibrationSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_main_field_sessions, include_history=True))
-mx_main_field_scope_sessions = MxMainFieldScopeNoiseSessionService(lambda: ROOT, manager)
-app.include_router(mx_main_field_scope_router(mx_main_field_scope_sessions))
-demod3_r_sessions = NoiseSpectrumXYDemod3RSessionService(lambda: ROOT, manager)
-app.include_router(demod3_r_router(demod3_r_sessions))
-projection_noise_sessions = ProjectionNoiseSessionService(lambda: ROOT, manager)
-app.include_router(projection_noise_router(projection_noise_sessions))
-photon_sessions = PhotonShotNoiseSessionService(lambda: ROOT, manager)
-app.include_router(photon_router(photon_sessions))
-constxy_sessions = ConstXYSessionService(lambda: ROOT, manager)
-app.include_router(constxy_router(constxy_sessions))
-t1_sessions = T1SessionService(lambda: ROOT, manager)
-app.include_router(t1_router(t1_sessions))
-t2_sessions = T2SessionService(lambda: ROOT, manager)
-app.include_router(t2_router(t2_sessions))
-rf_direct_frequency_sessions = RFDirectAWFrequencySessionService(lambda: ROOT, manager)
-app.include_router(rf_direct_frequency_router(rf_direct_frequency_sessions))
-xy_dc_sessions = XYDirectAWDCSessionService(lambda: ROOT, manager)
-app.include_router(xy_dc_router(xy_dc_sessions))
-bb_power_sessions = BBPowerScanBurstSessionService(lambda: ROOT, manager)
-app.include_router(bb_power_router(bb_power_sessions))
-bb_duty_sessions = BBDutySessionService(lambda: ROOT, manager)
-app.include_router(bb_duty_router(bb_duty_sessions))
-coil_drive_sessions = CoilDriveSessionService(lambda: ROOT, manager)
-app.include_router(coil_drive_router(coil_drive_sessions))
-coil_constant_sessions = CoilConstantSessionService(lambda: ROOT, manager)
-app.include_router(coil_constant_router(coil_constant_sessions))
-z_chain_stability_sessions = ZChainStabilitySessionService(lambda: ROOT, manager)
-app.include_router(z_chain_stability_router(z_chain_stability_sessions))
-pi_pulse_calibration_sessions = PiPulseCalibrationSessionService(lambda: ROOT, manager)
-app.include_router(pi_pulse_calibration_router(pi_pulse_calibration_sessions))
-pi_width_scan_sessions = PiWidthScanSessionService(lambda: ROOT, manager)
-app.include_router(pi_width_scan_router(pi_width_scan_sessions))
-rf_phase_response_sessions = RfPhaseResponseSessionService(lambda: ROOT, manager)
-app.include_router(rf_phase_response_router(rf_phase_response_sessions))
-rf_phase_sensitivity_sessions = RfPhaseSensitivitySessionService(lambda: ROOT, manager)
-app.include_router(rf_phase_sensitivity_router(rf_phase_sensitivity_sessions))
-mx_standard_rf_phase_sensitivity_sessions = MxStandardRfPhaseSensitivitySessionService(lambda: ROOT, manager)
-app.include_router(mx_standard_rf_phase_sensitivity_router(mx_standard_rf_phase_sensitivity_sessions))
-mx_sine_control_rf_phase_sensitivity_sessions = MxSineControlRfPhaseSensitivitySessionService(lambda: ROOT, manager)
-app.include_router(mx_sine_control_rf_phase_sensitivity_router(mx_sine_control_rf_phase_sensitivity_sessions))
-mx_rf_amplitude_sensitivity_scan_sessions = MxRfAmplitudeSensitivityScanSessionService(lambda: ROOT, manager)
-app.include_router(mx_rf_amplitude_sensitivity_scan_router(mx_rf_amplitude_sensitivity_scan_sessions))
-mx_sine_control_field_optimization_sessions = MxSineControlFieldOptimizationSessionService(lambda: ROOT, manager)
-app.include_router(mx_sine_control_field_optimization_router(mx_sine_control_field_optimization_sessions))
-rf_phase_sensitivity_main_field_scan_sessions = RfPhaseSensitivityMainFieldScanSessionService(lambda: ROOT, manager)
-app.include_router(rf_phase_sensitivity_main_field_scan_router(rf_phase_sensitivity_main_field_scan_sessions))
-bperp_null_sessions = BperpNullSessionService(lambda: ROOT, manager)
-app.include_router(bperp_null_router(bperp_null_sessions))
-z_bandwidth_sessions = ZFieldBandwidthSessionService(lambda: ROOT, manager)
-app.include_router(z_bandwidth_router(z_bandwidth_sessions))
-mx_z_field_sessions = MxZFieldCalibrationSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_z_field_sessions, include_history=True))
-bell_bloom_z_sessions = BellBloomZFieldCalibrationSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(bell_bloom_z_sessions))
-scope_capture_sessions = ScopeCaptureSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(scope_capture_sessions, include_history=True))
-mx_y_rf_frequency_response_sessions = MxYRFFrequencyResponseSessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_y_rf_frequency_response_sessions, include_history=True))
-mx_y_optimal_control_frequency_sessions = MxYOptimalControlFrequencySessionService(lambda: ROOT, manager)
-app.include_router(xy_router(mx_y_optimal_control_frequency_sessions))
-mx_z_optimal_rf_sessions = MxZOptimalControlRFSessionService(lambda: ROOT, manager)
-app.include_router(mx_z_optimal_rf_router(mx_z_optimal_rf_sessions))
+xy_sessions = _register_session(XYSessionService, xy_router)
+known_noise_sessions = _register_session(KnownNoiseSessionService, xy_router)
+probe_am_sessions = _register_session(ProbeAMSessionService, xy_router)
+rf_sessions = _register_session(RFSessionService, rf_workflow_router)
+rf_known_noise_sessions = _register_session(RFKnownNoiseSessionService, rf_workflow_router)
+rf_control_scale_sessions = _register_session(RFControlScaleSessionService, rf_workflow_router, include_history=True)
+static_sessions = _register_session(StaticSessionService, rf_workflow_router)
+detection_chain_sessions = _register_session(DetectionChainFrequencyResponseSessionService, xy_router)
+mx_y_rf_sessions = _register_session(MxYRFSessionService, xy_router, include_history=True)
+mx_y_rf_probe_detuning_sessions = _register_session(MxYRFProbeDetuningSessionService, xy_router, include_history=True)
+mx_y_rf_power_sessions = _register_session(MxYRFPowerOptimizationSessionService, xy_router, include_history=True)
+mx_main_field_sessions = _register_session(MxMainFieldCalibrationSessionService, xy_router, include_history=True)
+mx_main_field_scope_sessions = _register_session(MxMainFieldScopeNoiseSessionService, mx_main_field_scope_router)
+demod3_r_sessions = _register_session(NoiseSpectrumXYDemod3RSessionService, demod3_r_router)
+projection_noise_sessions = _register_session(ProjectionNoiseSessionService, projection_noise_router)
+photon_sessions = _register_session(PhotonShotNoiseSessionService, photon_router)
+constxy_sessions = _register_session(ConstXYSessionService, constxy_router)
+t1_sessions = _register_session(T1SessionService, t1_router)
+t2_sessions = _register_session(T2SessionService, t2_router)
+rf_direct_frequency_sessions = _register_session(RFDirectAWFrequencySessionService, rf_direct_frequency_router)
+xy_dc_sessions = _register_session(XYDirectAWDCSessionService, xy_dc_router)
+bb_power_sessions = _register_session(BBPowerScanBurstSessionService, bb_power_router)
+bb_duty_sessions = _register_session(BBDutySessionService, bb_duty_router)
+coil_drive_sessions = _register_session(CoilDriveSessionService, coil_drive_router)
+coil_constant_sessions = _register_session(CoilConstantSessionService, coil_constant_router)
+z_chain_stability_sessions = _register_session(ZChainStabilitySessionService, z_chain_stability_router)
+pi_pulse_calibration_sessions = _register_session(PiPulseCalibrationSessionService, pi_pulse_calibration_router)
+pi_width_scan_sessions = _register_session(PiWidthScanSessionService, pi_width_scan_router)
+rf_phase_response_sessions = _register_session(RfPhaseResponseSessionService, rf_phase_response_router)
+rf_phase_sensitivity_sessions = _register_session(RfPhaseSensitivitySessionService, rf_phase_sensitivity_router)
+mx_standard_rf_phase_sensitivity_sessions = _register_session(MxStandardRfPhaseSensitivitySessionService, mx_standard_rf_phase_sensitivity_router)
+mx_sine_control_rf_phase_sensitivity_sessions = _register_session(MxSineControlRfPhaseSensitivitySessionService, mx_sine_control_rf_phase_sensitivity_router)
+mx_rf_amplitude_sensitivity_scan_sessions = _register_session(MxRfAmplitudeSensitivityScanSessionService, mx_rf_amplitude_sensitivity_scan_router)
+mx_sine_control_field_optimization_sessions = _register_session(MxSineControlFieldOptimizationSessionService, mx_sine_control_field_optimization_router)
+rf_phase_sensitivity_main_field_scan_sessions = _register_session(RfPhaseSensitivityMainFieldScanSessionService, rf_phase_sensitivity_main_field_scan_router)
+bperp_null_sessions = _register_session(BperpNullSessionService, bperp_null_router)
+z_bandwidth_sessions = _register_session(ZFieldBandwidthSessionService, z_bandwidth_router)
+mx_z_field_sessions = _register_session(MxZFieldCalibrationSessionService, xy_router, include_history=True)
+bell_bloom_z_sessions = _register_session(BellBloomZFieldCalibrationSessionService, xy_router)
+scope_capture_sessions = _register_session(ScopeCaptureSessionService, xy_router, include_history=True)
+mx_y_rf_frequency_response_sessions = _register_session(MxYRFFrequencyResponseSessionService, xy_router, include_history=True)
+mx_y_optimal_control_frequency_sessions = _register_session(MxYOptimalControlFrequencySessionService, xy_router)
+mx_z_optimal_rf_sessions = _register_session(MxZOptimalControlRFSessionService, mx_z_optimal_rf_router)
 updates_service = UpdatesService(lambda: ROOT, manager)
 app.include_router(updates_router(updates_service))
 
@@ -1298,14 +1246,55 @@ def experiment_run(experiment_id: str, body: ExperimentBody):
     return job.public()
 
 
+_JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
+
+
+def _parse_job_statuses(status: str | None) -> list[str] | None:
+    if status is None:
+        return None
+    values = [item.strip() for item in status.split(",")]
+    if not values or any(not item or item not in _JOB_STATUSES for item in values):
+        raise HTTPException(
+            422,
+            "status 必须为 queued、running、completed、failed、cancelled 的逗号分隔值",
+        )
+    return values
+
+
 @app.get("/api/jobs")
-def jobs():
-    return manager.list_summaries()
+def jobs(
+    response: Response,
+    request_id: str | None = None,
+    experiment_id: str | None = None,
+    status: str | None = None,
+    kind: str | None = None,
+    setup_id: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    # 旧版服务会忽略查询参数，客户端凭此标记识别支持筛选的服务。
+    response.headers["X-Lab-Job-Query"] = "1"
+    statuses = _parse_job_statuses(status)
+    if request_id is not None:
+        try:
+            validate_request_id(request_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return manager.list_summaries(
+        request_id=request_id,
+        experiment_id=experiment_id,
+        statuses=statuses,
+        kind=kind,
+        setup_id=setup_id,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @app.get("/api/jobs/{job_id}")
-def job(job_id: str):
-    return _job_or_404(job_id).public()
+def job(job_id: str, compact: bool = False):
+    current = _job_or_404(job_id)
+    return current.compact() if compact else current.public()
 
 
 @app.post("/api/jobs/{job_id}/cancel")
@@ -1369,6 +1358,32 @@ _api_runtime = _build_api_runtime()
 app.include_router(runs_router(_api_runtime))
 app.include_router(legacy_history_router(_api_runtime))
 app.include_router(rf_aw_router(_api_runtime))
+
+
+@app.get("/api/capabilities")
+def capabilities(
+    category: str | None = None, query: str | None = None,
+    limit: int = Query(10, ge=1, le=50), offset: int = Query(0, ge=0),
+):
+    """查看实验、驱动、共享步骤、开发入口与研究脚本。"""
+    try:
+        return discover(category=category, query=query, limit=limit, offset=offset)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/knowledge")
+def research_notes(
+    query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
+    category: str | None = None, detail: bool = False,
+    limit: int = Query(10, ge=1, le=50), offset: int = Query(0, ge=0),
+):
+    """检索核心物理图像、研究记录、分析口径与后续问题。"""
+    try:
+        return knowledge(ROOT, query=query, experiment_id=experiment_id, topic=topic, category=category,
+                         detail=detail, limit=limit, offset=offset)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 FRONTEND = ROOT / "GUI" / "frontend" / "dist"

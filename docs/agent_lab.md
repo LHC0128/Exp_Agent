@@ -1,0 +1,447 @@
+# Agent 实验平台工作指南（CLI / HTTP）
+
+面向需要以最少上下文查询和驱动实验的外部 AI Agent。CLI 在开发目录通过
+`python -m tools.lab_client` 运行（使用仓库解释器 `agent_exp_env`），经运行目录 GUI
+（`http://127.0.0.1:8000`）复用硬件队列/锁、安全限值、温控时序、取消检查点与安全收尾；
+不直接连接仪器，不提供修改安全配置的能力。
+
+`list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`suggest`、`analysis` 为只读查询入口；`status`、`show`、`run`、
+`submit`、`iterate`、`analyze`、`script-run`、`cancel`、`device-read` 为既有命令。本指南只描述已约定接口；未列出的跨实验聚合、
+日期/标签筛选、排序参数或独立离线重算命令当前不提供。
+
+## 1. 命令与 HTTP 对应
+
+| CLI 命令 | 用途 | 对应 HTTP（运行目录 GUI） | 性质 |
+| --- | --- | --- | --- |
+| `status` | GUI 健康状态与任务列表 | `GET /api/health` + `GET /api/jobs` | 只读 |
+| `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail]` | [研究笔记](../research/README.md)中的模型与分析方法，暂无已核实的实测记录 | `GET /api/knowledge` | 只读 |
+| `capabilities [--category TYPE] [--query TEXT] [--limit N] [--offset N]` | 概览或搜索 experiments、instruments、components、development、scripts | `GET /api/capabilities` | 只读 |
+| `list [--all] [--query TEXT]` | 实验目录与筛选 | `GET /api/experiments` | 只读 |
+| `show EXP [--full]` | 默认旧紧凑字段；`--full` 加约束/枚举/分析步骤/可用指标描述 | `GET /api/experiments/{id}`、`/schema`、`/workflow` | 只读 |
+| `job JOB_ID [--compact]` | 单任务摘要（不含 events）；`--compact` 仅摘要投影不含 result | `GET /api/jobs/{job_id}`（`--compact` 带 `compact=true`） | 只读 |
+| `jobs [--request-id ID] [--experiment-id ID] [--status ...] [--kind ...] [--setup-id ...] [--limit N] [--offset N]` | 按条件查询任务摘要（返回数组，默认 limit=20） | `GET /api/jobs?...`（须 `X-Lab-Job-Query: 1` 响应头） | 只读 |
+| `wait JOB_ID [--timeout N] [--compact]` | 只读等待终态并返回摘要（不取消）；`--compact` 同 job | `GET /api/jobs/{job_id}`（`--compact` 带 `compact=true`，复用轮询） | 只读 |
+| `results EXP [RUN] [--limit N] [--offset N] [--full] [--metric PATH]... [--parameter NAME]...` | 运行列表或单次结果摘要；可附加物理量/历史参数 | `GET /api/experiments/{id}/runs` 或 `.../runs/{run_id}/summary`；请求指标时另加 `.../analysis` | 只读 |
+| `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...` | 比较同一实验多次运行的精简状态；可附加物理量/历史参数 | 每唯一 RUN `.../summary`，请求指标时再 `.../analysis`；预算按实际 GET 总数 | 只读 |
+| `compose SRC RUN DST --metric TARGET=PATH ... --parameter TARGET=NAME ...` | 只读生成跨实验复用计划（来源/值/单位/质量/可复用 overrides，不授权、不预检、不提交） | 源 RUN `.../summary`（含指标时另 `.../analysis`）；含参数时源 `/schema`；始终目标 `/schema`；不 POST | 只读 |
+| `analysis EXP RUN` | 离线分析状态精简投影 | `GET /api/experiments/{id}/runs/{run_id}/analysis` | 只读 |
+| `suggest EXP ... [--run-id RUN]...` | 根据历史运行给出一个候选或停止原因 | schema、summary、analysis | 只读 |
+| `iterate EXP ...` | 在已授权的离散候选中搜索目标区间 | 每轮复用 jobs、submit、wait、analysis、analyze、results | 写操作 |
+| `analyze EXP RUN --revision N --steps B01,B02 [--param KEY=VALUE] [--request-id ID]` | 提交离线分析任务并立即返回 job_id（写分析产物，不等待） | 单次 `POST /api/experiments/{id}/runs/{run_id}/analysis` | 写操作 |
+| `run EXP ...` | 预检并运行实验 | `GET` 定义/schema/workflow、`POST /api/experiments/{id}/preflight`；实际运行 `POST .../runs` 或会话 `/sessions` 等 | 写操作 |
+| `submit EXP --allow EXP --steps a,b [--allow-param ...] [--param ...] [--dry-run] [--request-id ID]` | 按 run 同等预检后一次提交后台显式步骤并立即返回 | `GET` 定义/schema/workflow、`GET /api/health`+`/api/jobs`、`POST .../preflight`、单次 `POST .../sessions`（带 `parameters`+`step_ids`，可选 `request_id`） | 写操作 |
+| `script-run PATH --allow-script PATH [--dry-run] -- <参数>` | 经 GUI 代跑连仪器脚本 | `POST /api/scripts/preflight`、`POST /api/scripts/runs` | 写操作 |
+| `cancel JOB_ID` | 请求取消并等待安全收尾 | `POST /api/jobs/{job_id}/cancel` + `GET /api/jobs/{job_id}` | 写操作 |
+| `device-read DEV` | 只读刷新设备状态（短时硬件锁） | `POST /api/devices/{device_id}/refresh` | 只读数据 |
+
+- 查询命令（含 `jobs`、`wait`、`compare`、`compose`、`analysis`）只使用 GET；CLI 不调用任何配置写入端点，也没有 PUT/DELETE。
+- `analyze` 是写操作：单次 POST 执行离线分析并写/覆盖运行目录分析产物，与只读 `analysis` 查询不同。
+- `list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`analysis`、`show`、`status` 不申请硬件锁、不调用空闲检查，硬件忙时仍可查询。
+- `run`、`submit`、`script-run`、`device-read` 会先检查运行模式与空闲状态：要求 `runtime_mode=lab`、
+  `hardware_busy=false`、无排队硬件任务、无 queued/running 任务；任一不满足即退出码 2，不开始新动作。
+- `analyze` 复用既有离线分析 POST：不调用空闲检查、不申请或占用硬件锁、不连接仪器，仅提交分析任务；
+  分析会写运行目录分析产物，但不占用采集硬件队列。
+- 同一功能也可直接调用 `LabClient` 方法：`list_experiments(include_archived=False, query=None)`、
+  `job_summary(job_id, *, compact=False)`、`find_jobs(*, request_id=None, experiment_id=None, status=None, kind=None, setup_id=None, limit=20, offset=0)`、
+  `wait_job_summary(job_id, timeout=3600.0, *, compact=False)`、
+  `results(experiment_id, run_id=None, *, limit=None, offset=None, full=False, metrics=None, parameters=None)`、
+  `compare(experiment_id, run_ids, *, budget=10, metrics=None, parameters=None)`、
+  `compose(source_experiment_id, run_id, target_experiment_id, *, metrics=None, parameters=None)`、
+  `analysis_state(experiment_id, run_id)`、
+  `analyze(experiment_id, run_id, *, revision, steps, analysis_parameters=None, request_id=None)`、
+  `run(...)`、`submit(experiment_id, *, allowed_experiments, bounds, overrides, steps, dry_run=False, request_id=None)`。
+
+## 2. 目录、任务与实验信息（只读）
+
+### `list [--all] [--query TEXT]`
+
+- 默认排除 `archived=true` 的实验；`--all` 才返回归档静态卡片。
+- `--query TEXT` 按 `id`、`title`、`description` 做不区分大小写子串筛选（匹配 GUI 生效的标题/描述）。
+- `total` 是筛选后的条数。`experiments` 中每条仅含 `id`、`title`、`category`、`category_label`、`data_type`、`archived`、`can_analyze`。
+  `id` 是后续 `show`、`results`、`run` 的稳定实验 ID；`can_analyze` 只表示支持分析，不代表分析已通过。
+- 归档项仅用于识别，不能运行；归档实验的 schema、历史与运行接口按 GUI 规则拒绝（404/410 → 退出码 2）。
+
+### `job JOB_ID [--compact]`
+
+- 调用 `job_summary` 读取单任务摘要，省略 `events`；返回 `job_id`、`status`、`error`、`result`、`run_dir`
+  等摘要字段（常见还有 `kind`、`setup_id`、`stage`、`percent`、`estimated_remaining_seconds`、`message`
+  与创建/开始/结束时间；以实际输出为准）。`run_dir` 在 `result` 含 `run_dir`/`run_directory`/`output_dir` 时提取。
+- `--compact`（SDK `compact=True`）请求 `GET /api/jobs/{job_id}?compact=true` 并在客户端只投影摘要：
+  保留 `job_id`、`kind`、`setup_id`、`status`、`stage`、`percent`、`estimated_remaining_seconds`、`message`、
+  各时间戳与 `error`，不返回 `result`、`events` 及由 `result` 派生的 `run_dir`；即使旧服务忽略 `compact`
+  返回完整载荷，客户端也不透传 `events`/`result`。默认 `--compact` 缺省行为与输出保持不变。
+- `status` 为 `queued`/`running` 表示未结束，`completed`/`failed`/`cancelled` 为终态。
+  **查询成功即退出码 0，即使任务失败或已取消**；必须读 `status`、`error`，不能只看退出码。
+- 未知任务 ID、接口错误或载荷异常 → 退出码 2。
+
+### `jobs [--request-id ID] [--experiment-id ID] [--status ...] [--kind ...] [--setup-id ...] [--limit N] [--offset N]`
+
+- 调用 `find_jobs(...)` 查询 `GET /api/jobs?request_id=...&experiment_id=...&status=...&kind=...&setup_id=...&limit=...&offset=...`，
+  只发 1 个 GET，不申请硬件锁、不调用空闲检查、不触发任务；返回服务端摘要数组（不含 `events`/`result`/`error`）。
+  CLI/MCP 输出保持数组；`limit` 默认 20（1..500），`offset` 默认 0（非负），非法值/类型在发请求前退出码 2。
+- `request_id` 遵循 1-128 个可见 ASCII 且不含空白的校验；`status` 为逗号分隔的
+  `queued`/`running`/`completed`/`failed`/`cancelled`（可传列表/重复项等价形式，空值或未知值退出码 2）；
+  所有筛选值均做 URL 编码。`request_id` 筛选时最多返回 1 条，超过视为服务违约并退出码 2。
+- 响应必须带 `X-Lab-Job-Query: 1` 响应头；缺失（旧服务会忽略筛选并返回不相关全量任务）时客户端拒绝采用并退出码 2，
+  不回退旧 `status` 结果、不把列表误认作筛选结果。旧 `status` 命令保持原样。
+
+### `wait JOB_ID [--timeout N] [--compact]`
+
+- 只读轮询 `GET /api/jobs/{job_id}`（每轮调用 `job_summary`，复用既有轮询间隔），直到
+  `completed`/`failed`/`cancelled`，返回与 `job` 同形的摘要（不含 `events`）。终态查询成功即退出码 0
+  （含 failed/cancelled，必须读 `status`、`error`）。
+- `--compact`（SDK `compact=True`）每轮 GET 带 `compact=true`，返回同 `job --compact` 的精简摘要投影
+  （不含 `result`/`events`/`run_dir`）；默认输出保持原样（仍含 `result`/`run_dir`，不含 `events`）。
+- `--timeout` 默认 3600 秒，必须为正的有限数；超时或 Ctrl+C 退出码 2，错误文本明确“未请求取消”，
+  不发起 `cancel`、不改变任务状态，可再次 `wait` 或显式 `cancel`。`wait` 从不返回退出码 1/3。
+- 未知任务、接口错误、畸形载荷或非法路径段 → 退出码 2；`wait` 不申请硬件锁、不调用空闲检查。
+
+### `show EXP [--full]`、`status`、`device-read DEV`
+
+- `show EXP` 默认（`full=False`）严格保持旧紧凑字段集合：`experiment_id`、`title`、`data_type`、`mode`、
+  `fields`，会话实验另含 `steps`（`id`、`title`、`dependencies`）与 `finish_step_id`；不含 `description`、
+  `analysis_steps`、`type`、`minimum`/`maximum`、`options`、`read_only`。字段每项只保留原响应存在的
+  `name`、`default`、`label`、`unit`、`min`、`max`（原响应无 `min`/`max` 时不会由 `minimum`/`maximum` 生成）。
+- `show EXP --full` 才返回增强投影：顶层增加 `description`，字段额外保留原响应存在的 `type`、`read_only`，
+  并输出非空 `minimum`/`maximum`（保留 `0`，`null` 省略）、键存在时的 `options`（含 `[]`，与未定义区分）；
+  会话实验另返回紧凑 `analysis_steps`（`id`、`title`、`dependencies`，以及非空的 `artifacts`/`quality_gates`；
+  按需附加非空 `parameters`、`display_parameters`，空列表/缺失字段省略）。
+  同时输出 `metrics` 指标描述列表（`path`、`unit`、`unit_source`）：只列首批已核实单位映射——标准 MX
+  `mx-standard-rf-phase-sensitivity`、正弦控制 MX `mx-sine-control-rf-phase-sensitivity`（含非 TANGENT_MODE
+  共享形状与 TANGENT_MODE 切向形状；每项另带布尔 `tangent_mode`：`true` 仅 TANGENT_MODE 切向形状适用，
+  `false` 为共享/非切向形状，请求 `--metric`/`compare --metric` 时按当前 TANGENT_MODE 选对应路径，勿混用）
+  与线圈常数 `coil-constant-calibration`。其它实验 `metrics=[]`，
+  仍可用下方 `--metric` 显式点路径提取标量（单位/来源为 `null`）。`unit_source` 记录核实单位的代码位置；
+  不读取产物文件、不猜单位。首批 3 个实验之外没有内置单位映射；`--full` 不增加 GET（仍为 3 个）。
+  `description`、`group`、`roles`、`settings` 等不进入 `fields`；完整字段定义仍可由
+  `GET /api/experiments/{id}/schema` 获取。
+- 两种模式都固定使用既有 3 个 GET（`GET /api/experiments/{id}`、`/schema`、`/workflow`），不增加请求。
+  兼容旧后端：workflow 响应缺少 `analysis` 时 `--full` 的 `analysis_steps` 为 `[]`；`mode=job`（无 workflow）
+  不输出 `steps`、`finish_step_id`、`analysis_steps`。`show` 只读，不申请硬件锁、不触发预检或运行。
+- `status` 返回 `{"health": ..., "jobs": ...}`；`health` 含 `status`、`instance_id`、
+  `hardware_busy`、`queued_hardware_jobs`、`runtime_mode`、`active_data_types`。`jobs` 是新到旧的摘要数组。
+- `device-read DEV` 不需要 `--allow`，但会检查空闲并占用 GUI 短时硬件锁；忙时退出码 2。
+
+## 3. 运行、预检与授权
+
+- `run EXP` 必须带 `--allow EXP`（可重复）；`script-run PATH` 必须带与 `PATH` 完全一致的
+  `--allow-script PATH`（可重复）。缺失或不匹配 → 退出码 2，不启动任务。
+- 参数由 schema 默认值与本次覆盖合并，`report.parameters` 是最终生效的完整参数字典：
+  - `--param 名称=值` 覆盖参数，值按 JSON 解析（数字、布尔、列表，失败按字符串）。
+  - 每个覆盖参数必须同时由 `--allow-param 名称=下限:上限`（数值区间，可省略一端）或
+    `--allow-param 名称=a|b`（候选值）授权；未授权、越界、类型不符、非 schema 字段或重复授权同一参数
+    → 退出码 2。未覆盖的参数保持 GUI 当前默认值。
+  - `--allow`/`--allow-param` 是本次实际操作参数的记录，不是安全边界；安全限值、预检、队列与收尾仍由 GUI 与
+    `lab_workflows` 强制执行。
+- `--dry-run` 只做检查：读取实验、解析参数、检查空闲并调用 GUI 预检，返回
+  `status="dry_run"` 与 `preflight`，不创建任务、不写运行数据；预检通过退出码 0，预检失败退出码 2。
+  仅 dry-run 的格式示例（占位符，不触发仪器）：
+
+  ```
+  python -m tools.lab_client run <实验ID> --allow <实验ID> \
+      --allow-param <参数名>=<下限>:<上限> --param <参数名>=<值> --dry-run
+  ```
+
+  实际运行不使用 `--dry-run`，会经运行目录 GUI 排队启动硬件任务；仅按仓库授权规则与用户实验目标执行，
+  本指南不提供真机运行命令示范。
+- `--steps` 仅用于 `mode=session` 的分步实验：逗号分隔的采集节点 ID（不含结束节点），缺省执行全部可执行采集节点；
+  一次性运行实验传 `--steps`、未知或不可选节点 → 退出码 2。
+- `run` 报告含 `experiment_id`、`mode`、`authorized_params`、`overrides`、`parameters`、`steps`、`run_root`、
+  `data_type`、`preflight`，开始任务后还有 `job_id`、`status`、`message`、`error`、`result`、`run_dir`；
+  分步会话另有 `session_id`、`run_id`、`session_error`、`step_states`、`safety_shutdown`，中断时含 `interrupted`。
+- 任务开始后遇到超时、Ctrl+C 或接口异常，CLI 先请求取消并等待安全收尾；未在 `--cleanup-timeout`
+  内确认结束 → 退出码 3。`script-run` 的 `PATH` 为相对运行目录根、以 `/` 分隔的运行目录已发布脚本路径，
+  `--` 后参数原样传给脚本。
+
+### `submit EXP --allow EXP --steps a,b [--allow-param ...] [--param ...] [--dry-run] [--request-id ID]`
+
+- 与 `run` 共用同一准备阶段：授权（`--allow`、schema 参数检查、`--allow-param` 区间/候选校验）、
+  `runtime_mode=lab` 与空闲检查、`POST /api/experiments/{id}/preflight`；`--dry-run` 只做到预检并返回
+  `status="dry_run"`，不创建会话或任务。
+- 仅支持分步会话实验（`mode=session`）；一次性运行实验、非安全结束节点、未知步骤、重复步骤或缺少
+  `--steps` 都直接退出码 2。`--steps` 必须由调用方显式给出非空、唯一、已排除结束节点的步骤列表，
+  不会隐式全选；步骤顺序按原样提交，由服务端校验依赖/条件。`--steps` 应避开条件节点（例如仅在某个
+  模式才可执行的节点、需额外准备或仅续会话分支的节点）；先看 `show --full` 的流程/分析步骤与当前参数
+  模式，只选本次确实要执行且满足前置的节点，无法确认时先用 `--dry-run` 或改用同步 `run`。
+- 通过检查后只发一次 `POST /api/experiments/{id}/sessions`，请求体为
+  `{"parameters": ..., "step_ids": [...]}`，并校验响应含非空字符串 `session_id` 与 `job_id` 后立即返回
+  （报告在 `run` 的公共字段上增加 `session_id`、`job_id`、`status`，通常为 `queued`）。不等待任务、
+  不轮询、不自动重试、不发送 `/steps` 或 `/finish`，也不回退到交互式会话。
+- 可选 `--request-id ID`：仅在传入时校验为 1-128 个可见 ASCII 字符、不含任何空白（非法退出码 2 且不发请求），
+  并作为 JSON 字段 `request_id` 随提交体发送、在报告回显；未传入时不加字段、旧请求体和输出完全兼容。
+  服务端把请求绑定到参数/步骤/setup 指纹：同进程同键同请求返回原会话/任务，不同参数或跨 setup/端点同键返回
+  409 `idempotency_conflict`，重启/原任务终态后无法重放返回 409 `idempotency_replay_unavailable`（均含原 job_id）。
+  客户端不会自动重试/回退；错误保留 `X-Error-Code`、原冲突详情与查回提示（`jobs --request-id ID` 或 GUI）。
+  提交仍完整执行授权、参数、空闲与预检：繁忙时先只读 `jobs` 查回，不能绕过空闲/预检；不可仅凭键命中就
+  把其他参数/步骤的任务当作本次结果返回。响应丢失/非 JSON/缺 ID 时先查 `jobs --request-id ID` 或 GUI 确认，
+  确认前勿直接重跑。
+- 旧版 GUI 的 `POST /sessions` 不接受 `step_ids`，会返回 422（或 404/405）；客户端直接拒绝并退出码 2，
+  不省略 `step_ids` 重试、不创建手工会话、不降级为交互式流程。见到此类错误应升级/切换支持后台提交的
+  GUI，而不是绕过。
+- 若连接中断、响应非 JSON 或响应缺少有效 `session_id`/`job_id`，退出码 2 并明确提示：**先查
+  `status`/`job` 或 GUI 是否已创建会话/任务，确认前勿直接重跑**，避免重复启动或重复占锁。
+- 后台会话只执行所选采集步骤，随后由服务端自动执行一次结束节点；**不自动触发离线分析**。分析结论
+  需另行在 GUI/分析流程执行后用 `analysis`/`results` 查询。提交成功仅表示已创建会话/任务（退出码 0），
+  **不代表实验成功**；后续用 `wait`/`job` 观察终态，并读取 `status`、`error`、`result` 中的步骤/安全收尾
+  状态；`wait` 查询返回成功也不代表实验成功。
+- 启用任务台账的 GUI 进程会把自动会话（带 `step_ids`）记录到 `<ROOT>/tmp/gui_jobs/jobs.sqlite3`，可用带筛选/
+  limit 的 `jobs` 或 `job JOB_ID` 找回；平台只在同一 GUI 根与保留窗口内可查（台账不自动清理，删除 tmp/换根会
+  丢失找回与幂等窗口，dev/lab 各自独立、不跨服务去重）。GUI 重启后非终态记录标记为
+  failed/中断待核查，不自动续跑/重跑、不会复活交互会话；同键会话重放返回含原 `job_id` 的 409，已落盘运行数据
+  仍可用 `results`/`analysis` 查询。旧版/未启用台账或非自动任务仍可能只在内存、重启后 404。`submit` 本身没有等待超时；
+  `wait --timeout` 只限制查询等待，超时/中断不请求取消（退出码 2）；同步 `run` 开始后的 `--timeout`
+  仍按原语义取消并等待安全收尾。
+
+### `analyze EXP RUN --revision N --steps B01,B02 [--param KEY=VALUE] [--request-id ID]`
+
+- 复用既有 `POST /api/experiments/{id}/runs/{run_id}/analysis` 执行离线分析；与只读 `analysis`（仅 GET）
+  不同，`analyze` 是写操作：分析任务会在运行目录 `data/<data_type>/<run_id>/` 下写/覆盖分析状态、摘要与
+  图表等分析产物。不连接仪器、不调用空闲检查、不占硬件锁。
+- `--revision N` 必须显式给出非负整数（`0` 合法，布尔/负数/非整数/缺失 → 退出码 2）；`--steps` 必须显式
+  给出逗号分隔的非空、唯一分析步骤 ID（如 `B01,B02`，不会隐式全选；空/重复/非字符串 → 退出码 2）。
+  步骤与修订可从 `show --full` 的 `analysis_steps` 和只读 `analysis EXP RUN` 获取；服务端仍校验步骤依赖与
+  revision 冲突。
+- `--param KEY=VALUE` 按现有参数解析（JSON 解析数字/布尔/列表，失败按字符串，可重复；格式错误退出码 2），
+  以 `analysis_parameters` 对象随请求提交；未传时为 `{}`。可选参数名/取值/类型以实验分析器为准，非法时
+  GUI 返回 422，客户端保留错误信息。
+- 校验通过后只发一次 `POST`，请求体为
+  `{"revision": N, "step_ids": [...], "analysis_parameters": {...}}`；立即返回含 `job_id` 与
+  `status`（若有）的报告（报告还回显 `experiment_id`、`run_id`、`revision`、`steps`、
+  `analysis_parameters`），不等待完成。用现有 `wait JOB_ID`/`job JOB_ID` 跟踪任务，再用只读
+  `analysis EXP RUN`/`results EXP RUN` 查看状态与质量；提交退出码 0 仅表示任务已创建，**不代表分析成功**。
+- 可选 `--request-id ID`：同 `submit` 的 1-128 可见 ASCII 无空白校验；仅传入时作为 JSON 字段 `request_id`
+  提交并在报告回显，未传时旧请求/输出不变。同键同请求返回原任务当前真实状态（同一 job_id，绝不新建线程/重跑）；
+  同键异参数/revision/步骤/run/实验/setup 或跨端点返回 409 `idempotency_conflict`；重启后无存活原任务返回
+  409 `idempotency_replay_unavailable`（保留原 job_id）。客户端不自动重试/回退，错误保留 `X-Error-Code` 与
+  `jobs --request-id ID` 查回提示；响应丢失/缺 `job_id`/中断时先查 `jobs --request-id ID`、`analysis` 或 GUI，
+  确认前勿直接重跑。
+- 不自动重试、不自动回退旧分析接口。HTTP 409（如 `revision_conflict`、`analysis_running`、
+  `comparison_running`、`no_analyzer`）保留状态码、错误详情与 `X-Error-Code` 冲突代码，退出码 2；
+  404/422 等错误同样保留原响应详情，不重试。遇到 409 应先只读刷新修订/状态，确认冲突原因后再决定是否
+  手动重提，本命令不会自动重提。
+- 连接中断、响应非 JSON、响应缺少有效 `job_id` 或执行被中断时，退出码 2 并明确提示：**先查
+  `job`/`analysis` 或 GUI 确认是否已创建分析任务，确认前勿直接重跑**，避免重复写入分析产物或重复占任务。
+- 注意：分析会写盘并可能覆盖同一运行目录已有的分析产物；仅在明确需要重算/补算分析时执行，不要用
+  `analyze` 代替只读查询。启用台账的 GUI 会把离线分析任务记入 `<ROOT>/tmp/gui_jobs/jobs.sqlite3`（同根保留
+  窗口内可用 `jobs --request-id`/带筛选查询找回，不跨根；重启不续跑，重启后同键同请求返回原任务的 failed
+  状态，终态/已恢复记录默认列表不混入，可用筛选或 `job JOB_ID` 查询）。旧版/未启用台账时任务仍只在内存，
+  重启后旧 `job_id` 会 404；已写入的分析产物仍可通过只读 `analysis`/`results` 查询。
+
+## 4. 退出码与输出约定
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 命令成功。`run`/`script-run` 要求 `status` 为 `completed` 或 `dry_run`、无 `interrupted`、无 `session_error` 且无 `step_states` 为 `failed`/`quality_failed`/`cancelled`；`submit` 表示会话/任务已创建，`analyze` 表示分析任务已创建（均可能仍为 queued，需后续查询，不代表实验/分析成功）；`job`/`jobs`/`wait` 查询成功、`compare`/`compose`/`analysis` 查询成功即为 0（`wait` 的 failed/cancelled 也返回 0，`jobs` 可能包含恢复的中断/终态记录，`compose` 仅生成计划，均不代表实验或收尾成功） |
+| 1 | 任务已开始但以失败、取消、步骤失败或中断结束；仍向 stdout 输出报告 JSON |
+| 2 | 开始前被拒绝（参数/授权/预检/忙碌/非运行模式/归档/提交步骤非法/旧服务不支持）、`submit` 或 `analyze` 输入非法/`request_id` 非法/响应丢失/缺少有效任务 ID、旧服务 422 或 409 幂等冲突（保留详情、`X-Error-Code` 与查回提示）、`jobs` 缺 `X-Lab-Job-Query: 1` 头或坏载荷/筛选非法、HTTP 409/404/422 等接口错误、`results`/`compare` 字段列表非法或与 `--full` 互斥、`compare` 按实际 GET 总数超预算、`compose` 映射为空/重复/目标不存在/只读/类型或单位不符/越界/枚举不符/源指标 blocked 或非有限/历史参数缺失/质量失败/源或目标 schema 坏、任一运行摘要/分析载荷坏或接口失败、`wait` 超时或中断（明确未请求取消）、只读查询失败/坏载荷、无法连接 8000；错误文本在 stderr，不输出 JSON |
+| 3 | 已请求取消但未在时限内确认安全收尾（或清理阶段再次中断）；错误文本在 stderr，不输出 JSON |
+
+- 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `python -X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本。
+- 退出码 2 不绕过；退出码 3 表示安全收尾未确认，立即停止后续全部上机并请用户到 GUI 核查，不要重试。
+- 参数解析/缺少必填参数由 argparse 以退出码 2 结束。
+
+## 5. 结果解读与历史查询
+
+推荐查询链：`list` 找实验 ID → `results EXP` 浏览历史运行 → `results EXP RUN` 读单次精简摘要 →
+需要具体物理量/历史参数时加 `--metric`/`--parameter`；需要比较多次运行时用 `compare`（可带同名字段列表）；
+需要把一次运行的已核验指标/历史参数迁移到另一实验时用 `compose` 生成计划，再由调用方显式授权并交给 `run`/`submit`；
+需要原始摘要/图时再按需取 `--full` 或 GUI 产物接口，避免把大摘要整份带入上下文。
+
+### `results EXP [--limit N] [--offset N]`
+
+- 无 `RUN` 时查询 `GET /api/experiments/{id}/runs?limit=&offset=`；默认 `limit=20`、`offset=0`，
+  `limit` 允许 1..500，非法值 → 退出码 2。
+- 输出：`{"experiment_id": ..., "total": ..., "limit": ..., "offset": ..., "runs": [...]}`。
+  `runs` 条目由对应实验的历史接口返回，常见字段为 `run_id`、`timestamp`、`run_tag`、`completion_status`、
+  `artifacts`（旧路由族可能附带其他字段）。列表按运行 ID/时间倒序由 GUI 决定，CLI 不重排。
+
+### `results EXP RUN [--full] [--metric PATH]... [--parameter NAME]...`
+
+- 指定 `RUN` 时禁用分页，查询 `GET /api/experiments/{id}/runs/{run_id}/summary`，并调用
+  `tools.lab_result_summary.summarize_run(experiment_id, run_id, summary)` 输出精简字典：
+  `experiment_id`、`run_id`、`completion_status`、`analysis_status`、`criteria_pass`（`true`/`false`/`null`）、
+  `artifact_count`。
+- `--full` 仅在指定 `RUN` 时生效，返回 HTTP 原始摘要而不调用精简器；原始摘要形状随实验族不同（通用路由与旧路由族字段不同），
+  可能很大，只在精简摘要不足时使用。指定 `RUN` 时禁用分页（分页参数不适用）；非法 `limit`/`offset`、非法路径段按错误输入拒绝。
+- `--metric PATH` 与 `--parameter NAME` 均可重复（SDK/MCP 对应 `metrics`/`parameters` 字符串列表），只与 `RUN` 一起使用，
+  且与 `--full` 互斥；空列表、重复项、非法名字/点路径、列表查询带这些参数均在发任何 HTTP 前以退出码 2 拒绝。
+  请求 `--metric` 时每个 RUN 在 `/summary` 之后额外发 1 次 `GET .../analysis`；只请求 `--parameter` 或什么都不请求时
+  仍只发 1 次 `/summary` GET，默认六字段输出不变。
+- `--metric` 只从已校验的 `GET .../analysis` 的 `summary` 提取，不读取 `results/summary.json`、`analysis.yaml` 等文件。
+  输出 `metrics` 列表按请求顺序给出每项：`path`（保留原键名，含嵌套点路径）、`value`（有限数值标量或 `null`）、
+  `unit`/`unit_source`（已核实映射或 `null`）、`status`（`ok`/`unavailable`/`blocked`），非 `ok` 时附 `reason`；
+  若同一份 `summary` 存在目录声明的同源明确不确定度且取到有限数值，才附 `uncertainty`（`path`/`value`/`unit`/`unit_source`）。
+  首批明确单位映射仅覆盖：标准 MX（如 `circle_fit.radius_v` V、`band_3_50_hz.projected_rad_per_sqrt_hz` rad/√Hz、
+  `transfer.h0_v_per_rad` V/rad、`transfer.fc_hz` Hz）、正弦控制 MX（共享字段 + TANGENT_MODE 的
+  `working_point.slope_v_per_rad` V/rad、`band_3_50_hz.static_urad_sqrt_hz` µrad/√Hz 等）与线圈常数
+  （`K_Hz_per_mA` Hz/mA、`K_B_nT_per_mA` nT/mA、`I0_ma` mA）；完整路径/单位/来源以 `show --full` 的 `metrics` 为准。
+  正弦控制 MX 的 `show --full` `metrics` 每项附 `tangent_mode`：`true` 仅 TANGENT_MODE 形状适用，`false`
+  为共享/非切向形状；按当前 TANGENT_MODE 选择对应点路径，不混用。
+  其它实验或未映射路径按显式点路径提取有限非布尔标量，`unit`/`unit_source` 为 `null`；布尔、缺失、非标量、非有限数值
+  不输出数值，`value=null`、`status="unavailable"` 并给出原因。线圈常数标定的 B04 报告步骤会将已有的拟合不确定度传到摘要。
+  旧运行和其他实验缺少同源不确定度时省略 `uncertainty`。
+- 指标请求的完整性检查：输出 `metrics_status`（`ok`/`blocked`）与 `metrics_reason`（`ok` 时为 `null`）。只有
+  `/summary` 的 `completion_status="completed"`、`analysis_status="completed"`，`GET .../analysis` 为 200 且
+   `summary.status="completed"`，摘要与当前分析状态一致、分析步骤全部 `completed` 时才输出数值；若采集未完成/失败/取消、
+  摘要或当前分析未完成/过期（如 `stale`、`quality_failed`、`not_started`）、摘要 `analysis_error` 非空、状态冲突、
+  步骤未全部完成，或 `/analysis` 返回 HTTP 409/422，则 `metrics_status="blocked"`、`metrics_reason` 说明原因，
+  所有指标 `value=null`、`status="blocked"`，
+  不输出 `native_quality`；此时只读查询仍退出码 0（报告本身可用，不代表实验成功）。`/analysis` 载荷身份或结构非法
+  （复用 `analysis_state` 校验）以及 404/5xx/传输错误仍退出码 2。
+- 允许输出指标时另附 `native_quality` 对象，只复制 `/analysis.summary` 中实际存在的原生质量字段
+  （`quality_passed`、`success`、`phase_referral.quality`，键名为原始路径）；它与 `/summary` 精简器得到的
+  `criteria_pass` 严格分开，不把 `quality_passed`/`success` 折算为 `criteria_pass`，也不引入阈值或综合结论。
+- `--parameter` 从同一 `/summary` 响应的历史 `parameters` 快照读取（不发 schema/预检/额外 GET，禁用当前默认值填空）。
+  输出 `parameters` 列表按请求顺序给出每项：`name`、`value`（原值，存在且为 `null` 时为 `null`）、`status`
+  （`ok`/`missing`/`unavailable`）与必要的 `reason`；快照缺该键时 `status="missing"`、`value=null`，绝不回退到 schema
+  当前默认值；`parameters` 缺失或不是对象时 `status="unavailable"`。参数列表与指标状态相互独立，指标被阻塞时仍返回参数。
+- 归档实验、未知运行、摘要身份（`experiment_id`/`run_id`）与请求不一致、非对象载荷 → 退出码 2；
+  不读取 NPZ/YAML 文件，也不写运行目录。
+
+### `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...`
+
+- 同一实验的多个运行必须由调用方显式列出（至少一个）；按输入顺序保留并去重（首次出现位置生效），
+  不接受自动枚举全历史或跨实验列表。`--budget` 为正整数，默认 10，表示本次最多允许的 GET 次数；
+  **按实际 GET 总数**预算：默认每个唯一 RUN 1 次 `GET .../runs/{run_id}/summary`；请求 `metrics` 时每个唯一 RUN
+  再加 1 次 `GET .../analysis`（共 2 次）；只请求 `parameters` 仍为 1 次。实际所需次数超过 `budget` 时在发任何
+  GET 前直接退出码 2（错误文本给出所需次数与 `budget`）。
+- 输出：`{"experiment_id": ..., "budget": N, "total": M, "runs": [...]}`；`runs` 中每条仅保留
+  `run_id`、`completion_status`、`analysis_status`、`criteria_pass`、`artifact_count` 五个字段（默认不变）；
+  请求 `metrics`/`parameters` 时每条复用 `results(exp, run, ...)` 的同一投影函数，追加对应的 `metrics`、
+  `metrics_status`、`metrics_reason`、`native_quality`、`parameters` 字段，不重复实现提取或放宽状态检查。
+  `criteria_pass` 严格保留 `true`/`false`/`null`，不推断质量、不输出综合结论或排名，不改变摘要。
+- 指标状态被阻塞（采集未完成、摘要/分析过期未完成、冲突、`/analysis` 409/422 等）不算查询失败：该运行保留
+  `metrics_status="blocked"`、`metrics_reason` 与 `value=null` 的指标项，不输出数值，其余运行继续按请求顺序返回。
+  任一运行查询失败（404/5xx、`/summary` 或 `/analysis` 坏载荷/身份不一致、字段列表非法等）立即停止并退出码 2，不返回部分结果；
+  非法路径段、空列表、非法 `budget` 在发请求前拒绝。`compare` 只比较状态，不读取 NPZ/YAML/产物内容，
+  不做过滤/排序 DSL 或离线重算。
+
+### `compose SRC RUN DST --metric TARGET=PATH... --parameter TARGET=NAME...`
+
+- 调用 `LabClient.compose(source_experiment_id, run_id, target_experiment_id, *, metrics=None, parameters=None)`：
+  只读生成跨实验复用计划，**不授权、不预检、不提交**；`overrides` 仍需由调用方显式用 `--allow`/`--allow-param`
+  交给 `run`/`submit`，授权、空闲与预检语义不变。`--metric TARGET=PATH`（可重复）把源运行指标点路径
+  `PATH` 映射到目标 schema 字段 `TARGET`；`--parameter TARGET=NAME`（可重复）把源运行历史参数快照键
+  `NAME` 映射到目标字段 `TARGET`。映射必须显式非空（两个映射至少给一项，给空映射也拒绝），目标字段在
+  指标与参数之间也必须唯一；目标或源为空、重复目标、非法路径段在发 HTTP 前退出码 2。
+- 固定复用现有只读接口，不调用 `show` 全包、不 POST/不写盘/不申请硬件锁/不做空闲检查：
+  调用 `results(SRC, RUN, metrics=..., parameters=...)` 一次：仅指标时 `GET .../summary` + `GET .../analysis`
+  （2 次），仅历史参数时只 `GET .../summary`（1 次），两者同给为 2 次；有历史参数映射时再
+  `GET /api/experiments/SRC/schema`，并始终 `GET /api/experiments/DST/schema`。总计仅指标 3 GET、
+  仅参数 3 GET、两者 4 GET。任一 GET 失败、载荷坏或 schema 非法均退出码 2，不返回部分计划。
+- 输出紧凑计划（CLI stdout / SDK / MCP `report` 同形）：
+  `source_experiment_id`、`run_id`、`target_experiment_id`、`quality`、`metrics`、`parameters`、`overrides`。
+  - `metrics` 每项含 `target`、`source`（源指标路径）、`value`、`unit`、`unit_source`；`parameters` 每项含
+    `target`、`source`（源历史参数名）、`value`、`unit`；`overrides` 为所有已映射目标字段到值的字典，
+    **不包含 schema 默认值或未映射字段**，可直接作为 `run`/`submit` 的 `--param` 来源，但仍需授权。
+  - 严格按真实目标 schema 校验：目标字段必须存在且 `read_only` 必须为 `false`；类型（`string`/`integer`/
+    `number`/`boolean`/`array`/`object`，不把布尔当数值）、`minimum`/`maximum`（含 `0`，闭区间）与枚举
+    `options`（每项 `{value,label}`；空列表视为无枚举限制）全部满足；schema 字段/类型/上下限/枚举结构异常拒绝。
+  - 指标：`metrics_status` 必须为 `ok`，每个源指标项 `status` 必须为 `ok` 且值为有限数值（拒绝 blocked/
+    unavailable/缺失/非有限/布尔）；源指标 `unit` 必须非空，目标字段 `unit` 也必须非空且**严格逐字符一致**，
+    不猜测、不换算（例如 `Hz/mA` 与 `Hz/A` 不兼容）；`native_quality` 随结果原样保留在 `quality`。
+  - 历史参数：只使用同一 `/summary.parameters` 快照，`status` 必须为 `ok`；缺失/`unavailable` 拒绝，绝不回退
+    schema 默认值。源与目标 schema 字段都必须存在；按源/目标 schema 校验类型（整型与数值类型兼容且快照值须
+    同时满足两端类型；其它类型须同名）与单位（严格逐字符相等，无量纲空串可与空串匹配），并按目标 schema
+    校验 `read_only`、上下限与枚举；不检查或修改源实验文件。
+  - 质量：拒绝不完整/未成功采集（`completion_status` 非 `completed`）、明确失败质量（`criteria_pass=false`、
+    `analysis_status` 为 `failed`/`quality_failed`/`stale`/`partial`/`cancelled` 等明确失败状态，或
+    `native_quality` 中布尔质量字段为 `false`）；`criteria_pass=null` 等未知质量允许生成计划，但
+    `quality.status` 必须为 `unknown`、`criteria_pass` 保持 `null`，不能冒充通过；`criteria_pass=true` 且无明确
+    失败时 `quality.status="passed"`。`quality` 同时保留采集/分析状态、`native_quality`（若有）与
+    `metrics_status`（仅指标请求）。
+  - 任一映射校验失败即整批退出码 2，stdout 无 JSON，不返回部分 `overrides`；错误文本在 stderr。
+- 示例：`compose coil-constant-calibration <RUN> pi-width-scan --metric COIL_CONSTANT_HZ_PER_MA=K_Hz_per_mA`
+  仅在源指标可用、单位 `Hz/mA` 与目标字段单位严格一致且目标 schema 约束满足时生成
+  `overrides={"COIL_CONSTANT_HZ_PER_MA": <K_Hz_per_mA>}`；该计划不会自动启动任何实验或分析。
+
+### `analysis EXP RUN`
+
+- 调用 `LabClient.analysis_state(experiment_id, run_id)`，只读查询
+  `GET /api/experiments/{id}/runs/{run_id}/analysis`：固定 1 个 GET，不 POST、不触发分析执行、不写盘、不占硬件锁。
+- 白名单投影为 `experiment_id`、`run_id`、`revision`（非负整数）、`status`（取 `summary.status`，缺失为 `null`）、
+  `error`（取 `summary.error`，缺失为 `null`）、`options`（分析选项对象）与 `steps`（每项 `id`、`status`、`error`、
+  `artifact_count`）；丢弃 `fingerprint`、`files`、`input_fingerprint`、`source_signature`、`summary` 其余字段。
+- 严格校验真实响应：`run_id` 与请求一致；`revision` 为非布尔非负整数；`options` 为标量对象；`summary` 为对象且
+  `status`/`error` 存在时为字符串；`steps` 为对象且每项 `status`/`error` 为字符串、`artifacts` 为字符串数组。
+  非法路径段、坏载荷或接口错误（404/409/422 等）→ 退出码 2，不重试、不 POST。
+- 运行仍在写入或分析资格不满足时 GUI 返回 409/422；`analysis` 只展示当前保存/可计算的阶段状态，不代替分析执行，
+  也不代替 `results EXP RUN` 的质量判据。需要写分析产物/提交分析任务时用写操作 `analyze EXP RUN ...`，
+  提交后用 `wait`/`job` 跟踪，再回到只读 `analysis`/`results` 查看结果。
+
+### 解读规则
+
+- `completion_status` 描述采集或运行的完成情况，缺失时为 `unknown`。`analysis_status` 描述分析进度或结论，
+  可能是 `waiting_calibration`、`quality_failed`、`stale` 等，缺失时为 `null`。
+- `criteria_pass` 只在分析完成、状态一致且摘要含明确布尔判据时才有值。任务成功后，按报告的 `run_id` 或
+  `run_dir` 末级目录名查询本次运行。并发运行时，历史列表第一项可能属于其他任务。
+- `results`/`compare` 请求 `metrics` 时，只有状态检查通过（`metrics_status="ok"`）才输出数值；`blocked` 时
+  `metrics_reason` 说明原因、指标 `value=null`，仍为查询成功（退出码 0），不能把 `null` 当测量值。
+  `native_quality` 是 `/analysis.summary` 的原生质量字段，与 `criteria_pass` 分开，不得互相推断；
+  `parameters` 中 `status="missing"` 表示历史快照没有该键，`value=null` 不等于存在且为 `null`（后者 `status="ok"`）。
+- `completed` 不代表科学验收通过；`criteria_pass=null` 不等于通过；`quality_failed`/`failed`/`cancelled`
+  必须按失败或未完成报告，不能静默重试或伪造通过；`stale`/`partial` 表示需要按实验流程重算或补步骤。
+- `artifact_count` 是摘要中记录的产物数量，不是完整文件清单；需要产物明细时再取 `--full` 或对应 HTTP 路由。
+- `wait`/`job` 查询成功（退出码 0）只表示查询成功，不代表实验成功；必须读取 `status`、`error` 与
+  `result`/步骤状态，结合 `results EXP RUN` 的 `completion_status`、`analysis_status`、`criteria_pass`
+  判断。后台提交只执行采集步骤并自动收尾，不自动分析；`compare` 只并列展示状态，不替调用方下质量结论。
+- `run`/`script-run` 报告退出码 1 时仍可从 stdout JSON 读取 `error`、`result`、`run_dir`、`step_states`、
+  `safety_shutdown` 定位失败阶段；数据目录位于运行目录 `data/<data_type>/<run_id>/`，报告中的 `run_dir` 为绝对路径。
+- `job` 摘要中 `result` 为任务类型对应的载荷（一次性实验常见 `run_dir`/`artifacts`，会话为会话快照），
+  按需读取，不要把整份 `result` 当作精简结果；分析结论以 `results EXP RUN` 为准。
+
+## 6. 边界与安全规则
+
+- 真实上机权限、上机前说明、结束报告与“失败即停”按仓库 `AGENTS.md` 执行；CLI 的 `--allow`/`--allow-param`
+  不扩大权限，也不能绕过预检或退出码 2。退出码 3 时立即停止并请用户到 GUI 核查。
+- 不得修改或试图绕过 `params/safety_limits.yaml`、接线、映射、设备库、实验默认参数或运行目录服务状态；
+  CLI 不提供这些接口。
+- 不要取消用户在 GUI 自行启动的任务；发现异常立即报告并请用户取消。`cancel` 用于自己启动且仍需终止的任务。
+- `list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`analysis`、`show`、`status` 只读且无硬件锁；不要在只读查询里传 `--allow`
+  或触发 POST 接口。
+- 台账仅跟踪启用台账 GUI 的后台选步会话与按实验离线分析（`<ROOT>/tmp/gui_jobs/jobs.sqlite3`，不跨根、不自动
+  清理、重启不续跑，非终态任务标记中断待核查；交互会话、旧 `/runs`、脚本、对比等不接台账）；查询成功/找回
+  不代表实验或安全收尾成功，必须读状态与错误。旧版 GUI 不支持 `step_ids`/`request_id`（422/409）时直接
+  拒绝，不自动降级或回退。`jobs` 必须校验 `X-Lab-Job-Query: 1`，不因键命中就冒充同参数任务。
+- `request_id` 只用于新后台选步会话与离线分析，绑定规范请求指纹；撤销/换根/清库会失去找回与幂等窗口。
+  `--compact` 仅影响 job/wait 的本地摘要投影与 GET 查询，默认输出不变。
+- `analyze` 会写/覆盖运行目录分析产物，执行前确认 `revision`、步骤与参数来自当前运行；不要自动重试或
+  回退旧分析接口，`analysis` 只读查询不能替代分析执行。分析本身不连接仪器、不占用采集硬件队列，但会
+  产生磁盘写入，仍不得在未确认目标时触发。
+- 本指南描述约定接口；实际字段与本机可用命令以 CLI 帮助及 HTTP 返回为准。不猜测字段，不编造未提供的筛选、
+  分页或分析能力。
+
+## 有界迭代
+
+先用 `python -m tools.lab_client suggest --help` 查看只读建议参数。SDK 提供
+`tools.lab_iteration.suggest(client, experiment_id, ...)` 和 `iterate(client, experiment_id, ...)`。
+两者都要求调用方指定以下信息。
+
+- `--parameter` 指定数值参数，按严格升序重复写 `--candidate`。候选使用参数自己的单位。
+- `--metric` 是已登记的指标路径，`--unit` 必须与该指标的单位一致。`--target-min` 和
+  `--target-max` 是目标闭区间。`--direction increasing` 或 `decreasing` 由调用方根据实验依据声明。
+- `--max-rounds` 限制轮数，`--request-id` 标识一次搜索。派生键形如 `ID:1:session` 和
+  `ID:1:analysis`，每个键最多 128 个可见 ASCII 字符。
+
+`suggest` 读取一次 schema，按顺序为每个 `--run-id` 读取摘要和分析状态。仅当
+`status=suggested` 时给出下一候选。历史参数必须与二分路径一致。它不会提交任务或核验授权。
+历史记录由调用方选择，需另行确认实验条件、任务归属和收尾状态。
+
+**iterate 会实际执行采集和分析。** 使用前明确 `--allow`、`--allow-param`、
+`--steps` 和 `--analysis-steps`，可用 `--param` 固定其它已授权参数。每轮先查两个派生键，
+已有记录就停止。采集经原有授权和预检，确认会话关闭、收尾完成后才按当前修订号提交分析。
+`--timeout` 分别限制每个任务的等待时间。等待中断时请求取消，按 `--cleanup-timeout` 等候收尾。
+提交响应丢失时，用 `jobs --request-id` 查回对应任务，勿换键重跑。不同执行方应使用不同的搜索编号。
+
+只有采集、分析和指标状态完整、参数快照匹配、数值有限且单位相符，且至少一个
+`criteria_pass`、`native_quality.success` 或 `native_quality.quality_passed` 明确为真且无冲突时才推进。
+实测值违反单调方向、数据过期或质量未知时停止。单调性是调用方假设，搜索不保证全局最优。
+`iterate` 命中目标退出 0，未命中或停止退出 1，输入或接口错误退出 2，收尾未确认退出 3。
+`suggest` 的退出 0 只表示查询成功，决策见 `status`。
+
+## 可复现的接口成本基准
+
+在开发环境执行 `python -m tools.benchmark_agent`。它在系统临时目录生成两组合成线圈数据并执行真实离线分析，
+通过进程内 TestClient 读取结果和目标参数定义。不会访问运行服务或仪器。输出比较同一次调用所需的原始响应总和
+与 SDK 结果，双方均采用无缩进 UTF-8 JSON。每条结果单独列 HTTP GET 次数。该口径不计模型提示词、工具定义、
+宿主截断、分析时间或预先编写过滤代码的成本，不能直接换算为 token 或完整任务耗时。

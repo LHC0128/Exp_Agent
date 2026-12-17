@@ -1,0 +1,84 @@
+"""只读知识索引与实验、记录的关联契约。"""
+
+import json
+from pathlib import Path
+
+from .experiments import catalog, list_experiments
+from .knowledge import knowledge
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_notes_and_sources():
+    index = knowledge(ROOT)
+    assert {"coil-calibration", "pulse-area", "mx-phase", "shot-noise"} <= {card["id"] for card in index["items"]}
+    ids = {item.id for item in list_experiments()}
+    for card in index["items"]:
+        assert "text" not in card and "sources" not in card
+        assert set(card["experiments"]) <= ids
+        detail, = knowledge(ROOT, topic=card["id"], detail=True)["items"]
+        assert detail["text"] and detail["sources"]
+        for reference in detail["sources"]:
+            assert reference.startswith(("research/", "lab_workflows/", "scripts/", "docs/experiments/"))
+            assert (ROOT / reference).is_file()
+
+
+def test_unverified_values_and_runs_are_not_knowledge():
+    retired = (
+        "1116_181213_coil_const_fine", "1116_185249_coil_const_300",
+        "1130_131718_pm_rep1", "1130_132824_pm_rep2", "1130_133916_pm_rep3",
+        "1214_143356_mx_sine_phase_noise", "1214_170208_mx_sine_phase_noise",
+        "1214_170634_mx_sine_phase_noise", "1214_171134_mx_sine_phase_noise",
+    )
+    page = knowledge(ROOT, detail=True)
+    serialized = json.dumps(page, ensure_ascii=False)
+    assert not any(run in serialized for run in retired)
+    for card in page["items"]:
+        if "evidence" not in card["categories"]:
+            assert not card["runs"]
+            assert not any(link.startswith("scripts/") for link in card["sources"])
+    # 后续允许手工补充带装置归属的实测记录，通用模型和默认摘要不携带旧标定。
+    general = [knowledge(ROOT), knowledge(ROOT, category="theory", detail=True)]
+    body = json.dumps(general, ensure_ascii=False)
+    for old in ("653.73", "93.39", "−2.03", "200 mA", "1.240", "0.110", "0.962"):
+        assert old not in body
+    for run in retired[:2]:
+        assert knowledge(ROOT, query=run)["total"] == 0
+
+
+def test_manual_record_is_local_to_its_note_and_section(tmp_path):
+    directory = tmp_path / "research"
+    directory.mkdir()
+    (directory / "coil-calibration.md").write_text(
+        "---\nexperiments: [coil-constant-calibration]\nquantities: [K_Hz_per_mA]\n"
+        "runs:\n  coil-constant-calibration: [synthetic_run]\n---\n"
+        "# 标定\n\n仅用于测试。\n\n## 物理图像\n\n参考线性模型。\n\n"
+        "## 实验记录\n\n测试台甲，测试线圈乙，[合成记录](synthetic.md)。\n",
+        encoding="utf-8",
+    )
+    (directory / "synthetic.md").write_text("仅测试", encoding="utf-8")
+    record, = knowledge(tmp_path, query="synthetic_run", category="evidence", detail=True)["items"]
+    assert record["runs"] == {"coil-constant-calibration": ["synthetic_run"]}
+    assert "测试线圈乙" in record["text"]
+    assert record["sources"] == ["research/synthetic.md"]
+    theory, = knowledge(tmp_path, category="theory", detail=True)["items"]
+    assert theory["sources"] == [] and "测试线圈乙" not in theory["text"]
+
+
+def test_match_filters_and_page():
+    assert knowledge(ROOT, offset=1, limit=1)["items"] == knowledge(ROOT)["items"][1:2]
+    assert knowledge(ROOT, experiment_id="photon-shot-noise", query="K_Hz_per_mA")["total"] == 0
+    assert knowledge(ROOT, query="K_Hz_per_mA")["items"][0]["id"] == "coil-calibration"
+    mx, = knowledge(ROOT, category="theory", detail=True, query="DEFAULT_RESPONSE_FC_HZ")["items"]
+    assert "实测带宽" in mx["text"] and "1.240" not in mx["text"]
+
+
+def test_curated_notes_only_and_archived_label(tmp_path, monkeypatch):
+    (tmp_path / "research").mkdir()
+    (tmp_path / "research/private.md").write_text("内部草稿", encoding="utf-8")
+    assert knowledge(tmp_path)["items"] == []
+    archive = tmp_path / "catalog.yaml"
+    archive.write_text("archived_experiments: [coil-constant-calibration]", encoding="utf-8")
+    monkeypatch.setattr(catalog, "catalog_path", lambda: archive)
+    card, = knowledge(ROOT, experiment_id="coil-constant-calibration")["items"]
+    assert card["archived_experiments"] == ["coil-constant-calibration"]

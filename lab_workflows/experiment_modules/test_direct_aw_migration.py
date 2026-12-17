@@ -54,6 +54,12 @@ def copy_configuration(root):
         shutil.copyfile(ROOT / "params" / name, root / "params" / name)
     mapping_path = root / "params/mapping.yaml"
     mapping = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
+    # 迁移测试模拟双解调 HF2，临时配置独立于实验室当前使用的通道数。
+    if "lockin_demod1" not in mapping["mapping"]:
+        mapping["mapping"]["lockin_demod1"] = dict(
+            mapping["mapping"]["lockin_demod0"], endpoint={"kind": "demod", "index": 1},
+            label="模拟解调器 1", description="双解调迁移测试",
+        )
     for key in ("lockin_demod0", "lockin_demod1"):
         mapping["mapping"][key]["device_id"] = "hf2_dev18246"
     mapping_path.write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")

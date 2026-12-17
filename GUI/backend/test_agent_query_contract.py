@@ -1,0 +1,450 @@
+"""Agent 的目录、历史摘要、归档语义与离线分析契约（无硬件）。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+
+from lab_workflows import common
+from lab_workflows.experiment_modules.scope_capture import run_format as scope_capture_format
+from lab_workflows.experiment_modules.static_sensitivity import run_format as static_sensitivity_format
+from lab_workflows.experiments import catalog, get_experiment, list_experiments
+from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
+
+from tools.lab_client import LabClient
+from tools.lab_mcp_server import call_job_summary, call_list_experiments, call_results
+
+from . import main
+from .job_ledger import JobLedger
+from .jobs import Job, JobManager
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    """隔离数据根、目录配置与映射，不启动服务也不读取用户配置。"""
+    monkeypatch.setattr(catalog, "catalog_path", lambda: tmp_path / "experiment_catalog.yaml")
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    monkeypatch.setattr(main, "load_mapping", lambda: {})
+    monkeypatch.setattr(common, "load_mapping", lambda: {})
+    test_client = TestClient(main.app)
+    try:
+        yield test_client
+    finally:
+        test_client.close()
+
+
+def write_run(
+    base: Path,
+    run_id: str,
+    config: dict,
+    files: dict[str, bytes | str] | None = None,
+) -> Path:
+    path = base / run_id
+    path.mkdir(parents=True)
+    (path / "experiment_config.yaml").write_text(
+        yaml.safe_dump(config, allow_unicode=True), encoding="utf-8"
+    )
+    if files:
+        results = path / "results"
+        results.mkdir()
+        for name, content in files.items():
+            target = results / name
+            if isinstance(content, bytes):
+                target.write_bytes(content)
+            else:
+                target.write_bytes(content.encode("utf-8"))
+    return path
+
+
+def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client):
+    sample = next(definition for definition in list_experiments() if definition.id not in ARCHIVED_EXPERIMENTS)
+    catalog_path = catalog.catalog_path()
+    catalog_path.write_text(
+        yaml.safe_dump(
+            {
+                "experiment_titles": {sample.id: "隔离标题"},
+                "experiment_descriptions": {sample.id: "隔离描述"},
+                "assignments": {sample.id: "calibration"},
+            },
+            allow_unicode=True,
+        ),
+        encoding="utf-8",
+    )
+
+    response = client.get("/api/experiments")
+    assert response.status_code == 200
+    items = response.json()
+    assert isinstance(items, list)
+    assert {item["id"] for item in items} == {
+        definition.id for definition in list_experiments(include_archived=True)
+    }
+    required = {"id", "title", "description", "category", "category_label", "data_type", "archived", "can_analyze"}
+    for item in items:
+        assert required <= item.keys()
+        assert all(isinstance(item[key], str) and item[key] for key in (
+            "id", "title", "category", "category_label", "data_type",
+        ))
+        assert isinstance(item["description"], str)
+        assert isinstance(item["archived"], bool)
+        assert isinstance(item["can_analyze"], bool)
+
+    by_id = {item["id"]: item for item in items}
+    assert by_id[sample.id]["title"] == "隔离标题"
+    assert by_id[sample.id]["description"] == "隔离描述"
+    assert by_id[sample.id]["category"] == "calibration"
+    assert by_id[sample.id]["category_label"] == "标定"
+    assert by_id[sample.id]["archived"] is False
+    assert by_id[sample.id]["archive_path"] is None
+
+    archived_id = next(item_id for item_id in by_id if item_id in ARCHIVED_EXPERIMENTS)
+    assert by_id[archived_id]["archived"] is True
+    assert by_id[archived_id]["archive_path"] == ARCHIVE_PATH
+    assert by_id[archived_id]["can_analyze"] is False
+
+    catalog_result = call_list_experiments(LabClient(client), query="隔离描述")
+    assert catalog_result["exit_code"] == 0
+    assert [row["id"] for row in catalog_result["report"]["experiments"]] == [sample.id]
+
+    for experiment_id in (sample.id, archived_id):
+        detail = client.get(f"/api/experiments/{experiment_id}")
+        assert detail.status_code == 200
+        assert detail.json() == by_id[experiment_id]
+
+
+def test_archived_experiments_are_blocked_for_agent_query_routes(client):
+    archived_id = next(iter(ARCHIVED_EXPERIMENTS))
+    detail = client.get(f"/api/experiments/{archived_id}")
+    assert detail.status_code == 200
+    assert detail.json()["archived"] is True
+
+    requests = (
+        ("GET", f"/api/experiments/{archived_id}/schema", None),
+        ("POST", f"/api/experiments/{archived_id}/preflight", {"parameters": {}}),
+        ("GET", f"/api/experiments/{archived_id}/runs", None),
+        ("GET", f"/api/experiments/{archived_id}/runs/fake/summary", None),
+        ("GET", f"/api/experiments/{archived_id}/workflow", None),
+    )
+    for method, path, payload in requests:
+        response = client.request(method, path, json=payload)
+        assert response.status_code == 410, (method, path, response.text)
+        assert ARCHIVE_PATH in response.json()["detail"]
+
+
+def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, tmp_path):
+    experiment_id = scope_capture_format.EXPERIMENT_ID
+    base = tmp_path / "data" / get_experiment(experiment_id).data_type
+    old_id, new_id = "1013_090000_old", "1014_120000_new"
+    write_run(
+        base,
+        old_id,
+        {
+            "experiment_id": experiment_id,
+            "experiment_type": scope_capture_format.DATA_TYPE,
+            "raw_format_version": scope_capture_format.RAW_FORMAT_VERSION,
+            "completion_status": "completed",
+            "timestamp": "1013_090000",
+            "run_tag": "旧",
+            "parameters": {"mode": "time"},
+        },
+    )
+    chart = {
+        "schema_version": 1,
+        "chart_id": "waveform",
+        "title": "波形",
+        "option": {"series": [{"type": "line", "data": [1, 2]}]},
+        "static_name": "waveform.png",
+    }
+    write_run(
+        base,
+        new_id,
+        {
+            "experiment_id": experiment_id,
+            "experiment_type": scope_capture_format.DATA_TYPE,
+            "raw_format_version": scope_capture_format.RAW_FORMAT_VERSION,
+            "completion_status": "completed",
+            "timestamp": "1014_120000",
+            "run_tag": "新",
+            "parameters": {"mode": "time"},
+            "analysis_status": "completed",
+        },
+        files={
+            "result.csv": "frequency,value\n1,2\n",
+            "waveform.chart.json": json.dumps(chart, ensure_ascii=False),
+            "waveform.png": b"png-result",
+        },
+    )
+
+    page = client.get(f"/api/experiments/{experiment_id}/runs?limit=1&offset=0")
+    assert page.status_code == 200
+    page_body = page.json()
+    assert {"runs", "total"} <= page_body.keys()
+    assert page_body["total"] == 2
+    assert len(page_body["runs"]) == 1
+    item = page_body["runs"][0]
+    assert {"run_id", "timestamp", "run_tag", "completion_status", "artifacts"} <= item.keys()
+    assert item["run_id"] == new_id
+    assert set(item["artifacts"]) == {"result.csv", "waveform.chart.json", "waveform.png"}
+
+    summary_response = client.get(f"/api/experiments/{experiment_id}/runs/{new_id}/summary")
+    assert summary_response.status_code == 200
+    summary = summary_response.json()
+    assert {
+        "run_id", "timestamp", "run_tag", "completion_status",
+        "analysis_status", "analysis_error", "parameters", "artifacts", "charts",
+    } <= summary.keys()
+    assert summary["run_id"] == new_id
+    assert summary["completion_status"] == "completed"
+    assert summary["analysis_status"] == "completed"
+    assert summary["parameters"] == {"mode": "time"}
+    assert "results/result.csv" in summary["artifacts"]
+    artifact_url = summary["artifacts"]["results/result.csv"]
+    assert artifact_url.startswith(f"/api/experiments/{experiment_id}/runs/{new_id}/files/")
+    assert client.get(artifact_url).content == b"frequency,value\n1,2\n"
+    assert summary["charts"]["waveform"]["has_png"] is True
+    assert summary["charts"]["waveform"]["has_pdf"] is False
+    assert summary["charts"]["waveform"]["static_name"] == "waveform.png"
+
+    lab = LabClient(client)
+    listing = call_results(lab, experiment_id, limit=1)
+    assert listing["exit_code"] == 0
+    assert listing["report"]["runs"] == [item]
+    assert call_results(lab, experiment_id, new_id) == {
+        "exit_code": 0,
+        "report": {
+            "experiment_id": experiment_id,
+            "run_id": new_id,
+            "completion_status": "completed",
+            "analysis_status": "completed",
+            "criteria_pass": None,
+            "artifact_count": len(summary["artifacts"]),
+        },
+    }
+
+
+def test_legacy_static_history_list_and_summary_shape_with_isolated_fake_runs(client, tmp_path):
+    experiment_id = static_sensitivity_format.EXPERIMENT_ID
+    base = tmp_path / "data" / get_experiment(experiment_id).data_type
+    old_id, new_id = "1013_090000_old", "1014_120000_new"
+    write_run(
+        base,
+        old_id,
+        {
+            "experiment_id": experiment_id,
+            "completion_status": "completed",
+            "timestamp": "1013_090000",
+            "run_tag": "旧",
+            "parameters": {"ramp_low": -0.1},
+        },
+    )
+    analysis_payload = {
+        "fit_is_valid": True,
+        "sens_flat_fT_per_sqrt_Hz": 42.5,
+        "rejection_reasons": [],
+    }
+    write_run(
+        base,
+        new_id,
+        {
+            "experiment_id": experiment_id,
+            "completion_status": "completed",
+            "timestamp": "1014_120000",
+            "run_tag": "新",
+            "parameters": {"ramp_low": -0.1},
+        },
+        files={"analysis.json": json.dumps(analysis_payload, ensure_ascii=False)},
+    )
+
+    runs_response = client.get(f"/api/experiments/{experiment_id}/runs")
+    assert runs_response.status_code == 200
+    runs_body = runs_response.json()
+    assert {"total", "limit", "offset", "runs"} <= runs_body.keys()
+    assert runs_body["total"] == 2
+    item = runs_body["runs"][0]
+    assert {"run_id", "timestamp", "run_tag", "completion_status"} <= item.keys()
+    assert item["run_id"] == new_id
+
+    summary_response = client.get(f"/api/experiments/{experiment_id}/runs/{new_id}/summary")
+    assert summary_response.status_code == 200
+    summary = summary_response.json()
+    assert {
+        "run_id", "timestamp", "run_tag", "completion_status",
+        "parameters", "analysis", "artifacts", "charts",
+    } <= summary.keys()
+    assert summary["run_id"] == new_id
+    assert summary["parameters"] == {"ramp_low": -0.1}
+    assert summary["analysis"]["fit_valid"] is True
+    assert summary["analysis"]["fit_is_valid"] is True
+    assert summary["analysis"]["sensitivity_flat_fT_per_sqrt_Hz"] == 42.5
+    assert summary["analysis"]["fit_rejection_reasons"] == []
+    artifact_url = summary["artifacts"]["analysis.json"]
+    assert artifact_url == f"/api/runs/{experiment_id}/{new_id}/artifacts/analysis.json"
+    assert client.get(artifact_url).json() == analysis_payload
+
+
+def test_job_detail_shape_for_agent_job_summary(client, monkeypatch):
+    manager = JobManager()
+    job = Job(
+        id="contract-job",
+        kind="experiment:demo",
+        status="completed",
+        stage="complete",
+        percent=100,
+        message="任务完成",
+        result={"run_dir": "/tmp/fake-run", "artifacts": ["result.csv"]},
+    )
+    manager.jobs[job.id] = job
+    monkeypatch.setattr(main, "manager", manager)
+
+    detail = client.get(f"/api/jobs/{job.id}")
+    assert detail.status_code == 200
+    body = detail.json()
+    assert {
+        "id", "kind", "setup_id", "status", "stage", "percent",
+        "estimated_remaining_seconds", "message", "created_at", "started_at",
+        "finished_at", "result", "error", "events",
+    } <= body.keys()
+    assert body["id"] == job.id
+    assert body["status"] == "completed"
+    assert body["error"] is None
+    assert body["result"]["run_dir"] == "/tmp/fake-run"
+    assert isinstance(body["events"], list)
+
+    result = call_job_summary(LabClient(client), job.id)
+    assert result["exit_code"] == 0
+    assert result["report"]["run_dir"] == "/tmp/fake-run"
+    assert "events" not in result["report"]
+
+    listing = client.get("/api/jobs")
+    assert listing.status_code == 200
+    summaries = listing.json()
+    assert [item["id"] for item in summaries] == [job.id]
+    assert "result" not in summaries[0] and "events" not in summaries[0]
+    assert client.get("/api/jobs/missing").status_code == 404
+
+
+def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
+    """合成两组扫描，经过真实子进程分析和历史路由核对拟合结果。"""
+    import shutil
+    from lab_workflows.experiment_modules.coil_constant_calibration.test_analysis import make_run
+
+    service = main.coil_constant_sessions
+    ledger_path = tmp_path / "jobs.sqlite3"
+    manager = JobManager(ledger=JobLedger(ledger_path))
+    monkeypatch.setattr(main, "manager", manager)
+    monkeypatch.setattr(service, "manager", manager)
+    monkeypatch.setattr(service, "root", lambda: tmp_path)
+    manager.hardware_policy = lambda: pytest.fail("离线分析不能申请硬件")
+    lab = LabClient(client, poll_s=0.1)
+    exp = service.adapter.id
+    runs = []
+    expected = [600.0, 650.0]
+    for i, k in enumerate(expected):
+        source = make_run(tmp_path / str(i), k_hz_per_ma=k)
+        run = f"0116_080{i}_synthetic"
+        runs.append(run)
+        shutil.copytree(source, tmp_path / "data" / service.adapter.data_type / run)
+        state = lab.analysis_state(exp, run)
+        request_id = f"coil-{i}"
+        steps = ["B01", "B02", "B03", "B04"]
+        receipt = lab.analyze(exp, run, revision=state["revision"], steps=steps, request_id=request_id)
+        job = lab.wait_job_summary(receipt["job_id"], timeout=120, compact=True)
+        assert job["status"] == "completed", job["error"]
+        assert "result" not in job
+        assert [row["id"] for row in lab.find_jobs(request_id=request_id)] == [receipt["job_id"]]
+
+    # 使用新的任务管理器打开原台账，按原始修订号重放最后一次请求。
+    restarted = JobManager(ledger=JobLedger(ledger_path))
+    assert restarted.recover_from_ledger() == []
+    monkeypatch.setattr(main, "manager", restarted)
+    monkeypatch.setattr(service, "manager", restarted)
+    recovered, = lab.find_jobs(request_id=request_id)
+    assert recovered["id"] == receipt["job_id"]
+    assert recovered["status"] == "completed"
+    replay = lab.analyze(exp, run, revision=state["revision"], steps=steps, request_id=request_id)
+    assert replay["job_id"] == recovered["id"]
+    assert not restarted.jobs
+    result = lab.compare(exp, runs, metrics=["K_Hz_per_mA", "I0_ma"], parameters=["CURRENT_STEP_MA"])
+    assert result["total"] == 2
+    for row, k in zip(result["runs"], expected, strict=True):
+        assert row["metrics_status"] == "ok", row
+        slope, crossing = row["metrics"]
+        assert slope["value"] == pytest.approx(k, rel=0.01)
+        assert slope["unit"] == slope["uncertainty"]["unit"] == "Hz/mA"
+        assert slope["uncertainty"]["value"] >= 0
+        assert crossing["value"] == pytest.approx(-50, abs=1)
+        assert row["parameters"][0]["value"] == 25
+        assert row["criteria_pass"] is None
+
+    # 对接另一实验的真实 schema，映射拟合值后仍只得到待授权的参数计划。
+    requests = []
+    client.event_hooks["request"].append(lambda request: requests.append((request.method, request.url.path)))
+    plan = lab.compose(
+        exp, runs[0], "pi-width-scan", metrics={"COIL_CONSTANT_HZ_PER_MA": "K_Hz_per_mA"}
+    )
+    assert plan["overrides"] == {"COIL_CONSTANT_HZ_PER_MA": result["runs"][0]["metrics"][0]["value"]}
+    assert plan["metrics"][0]["unit"] == "Hz/mA"
+    assert plan["quality"]["status"] == "unknown"
+    assert plan["quality"]["native_quality"]["success"] is True
+    assert requests == [
+        ("GET", f"/api/experiments/{exp}/runs/{runs[0]}/summary"),
+        ("GET", f"/api/experiments/{exp}/runs/{runs[0]}/analysis"),
+        ("GET", "/api/experiments/pi-width-scan/schema"),
+    ]
+    assert not restarted.jobs
+
+
+def test_capabilities_discovery_read_only(client):
+    from tools.lab_client import execute
+    from tools.lab_mcp_server import call_capabilities
+
+    lab = LabClient(client)
+    requests = []
+    client.event_hooks["request"].append(lambda req: requests.append((req.method, req.url.path)))
+    assert len(lab.capabilities()["categories"]) == 5
+    flags = ["capabilities", "--category", "experiments", "--query", "线圈", "--limit", "1"]
+    code, page = execute(flags, lab)
+    assert code == 0 and len(page["items"]) == 1
+    assert call_capabilities(lab, category="experiments", query="线圈", limit=1)["report"] == page
+    assert requests == [("GET", "/api/capabilities")] * 3
+    hidden = page["items"][0]["id"]
+    path = catalog.catalog_path()
+    path.write_text(yaml.safe_dump({"archived_experiments": [hidden]}), encoding="utf-8")
+    before = path.read_bytes()
+    active = lab.capabilities(category="experiments", limit=50)["items"]
+    assert hidden not in {item["id"] for item in active}
+    assert not {item["id"] for item in active}.intersection(ARCHIVED_EXPERIMENTS)
+    assert path.read_bytes() == before
+    assert client.get("/api/capabilities?category=unknown").status_code == 422
+
+
+def test_knowledge_discovery_read_only(client, monkeypatch):
+    from tools.lab_client import execute
+    from tools.lab_mcp_server import call_knowledge
+
+    assert client.get("/api/knowledge").json()["total"] == 0
+    monkeypatch.setattr(main, "ROOT", Path(__file__).resolve().parents[2])
+    lab = LabClient(client)
+    requests = []
+    client.event_hooks["request"].append(lambda req: requests.append((req.method, req.url.path)))
+    for category in ("theory", "evidence"):
+        options = dict(topic="coil-calibration", category=category, detail=True)
+        args = ["knowledge", "--topic", "coil-calibration", "--category", category, "--detail"]
+        if category == "evidence":
+            options["query"] = "1116_181213_coil_const_fine"
+            args.extend(["--query", options["query"]])
+        code, page = execute(args, lab)
+        assert code == 0 and page == lab.knowledge(**options) == call_knowledge(lab, **options)["report"]
+        if category == "theory":
+            card, = page["items"]
+            assert "Hz/mA" in card["text"] and "653.73" not in card["text"]
+            assert "1116_181213_coil_const_fine" not in card["runs"].get("coil-constant-calibration", [])
+        else:
+            assert page["total"] == 0 and page["items"] == []
+    assert requests == [("GET", "/api/knowledge")] * 6
+    assert client.get("/api/knowledge?category=bad").status_code == 422
+    assert client.get("/api/knowledge?limit=51").status_code == 422
+    assert client.get("/api/knowledge?topic=../AGENTS").json()["total"] == 0
