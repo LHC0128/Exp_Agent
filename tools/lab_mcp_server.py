@@ -25,7 +25,7 @@ if globals().get("__package__") in (None, ""):
 
 import httpx
 
-from tools import lab_iteration
+from tools import lab_metrics
 from tools.lab_client import (
     BASE_URL,
     EXIT_CLEANUP_UNCONFIRMED,
@@ -39,29 +39,28 @@ from tools.lab_client import (
     WaitTimeout,
 )
 
+_agent_views = lab_metrics._agent_views
+
 
 def _invoke(action: Callable[[], Any], *, run: bool = False) -> dict[str, Any]:
     try:
         report = action()
     except CleanupUnconfirmed as exc:
-        return {
-            "exit_code": EXIT_CLEANUP_UNCONFIRMED,
-            "error": (
-                f"安全收尾未确认：{exc}。立即停止后续上机，请用户到 GUI 核查，不要重试。"
-            ),
-        }
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL)
+        assert outcome is not None
+        return {"exit_code": outcome[0], "error": outcome[1]}
     except KeyboardInterrupt:
-        return {
-            "exit_code": EXIT_CLEANUP_UNCONFIRMED,
-            "error": "安全收尾未确认：等待安全收尾时再次中断，请用户到 GUI 核查，不要重试。",
-        }
+        outcome = _agent_views.exception_outcome(KeyboardInterrupt(), base_url=BASE_URL)
+        assert outcome is not None
+        return {"exit_code": outcome[0], "error": outcome[1]}
     except LabClientError as exc:
-        return {"exit_code": EXIT_REFUSED, "error": f"拒绝：{exc}"}
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL)
+        assert outcome is not None
+        return {"exit_code": outcome[0], "error": outcome[1]}
     except (OSError, httpx.TransportError) as exc:
-        return {
-            "exit_code": EXIT_REFUSED,
-            "error": f"无法连接运行目录 GUI（{BASE_URL}）：{exc}",
-        }
+        outcome = _agent_views.exception_outcome(exc, base_url=BASE_URL, transport=True)
+        assert outcome is not None
+        return {"exit_code": outcome[0], "error": outcome[1]}
     return {"exit_code": run_exit_code(report) if run else EXIT_OK, "report": report}
 
 
@@ -95,9 +94,7 @@ def call_show(client: Any, experiment_id: str, full: bool = False) -> dict[str, 
 def call_job_summary(
     client: Any, job_id: str, compact: bool = False
 ) -> dict[str, Any]:
-    if compact:
-        return _invoke(lambda: client.job_summary(job_id, compact=True))
-    return _invoke(lambda: client.job_summary(job_id))
+    return _invoke(lambda: client.job_summary(job_id, compact=compact))
 
 
 def call_wait(
@@ -105,16 +102,12 @@ def call_wait(
 ) -> dict[str, Any]:
     def action() -> dict[str, Any]:
         try:
-            if compact:
-                return client.wait_job_summary(job_id, timeout=timeout, compact=True)
-            return client.wait_job_summary(job_id, timeout=timeout)
+            return client.wait_job_summary(job_id, timeout=timeout, compact=compact)
         except WaitTimeout as exc:
-            raise LabClientError(
-                f"等待超时：任务 {job_id} 未请求取消，可再次 wait 或 cancel"
-            ) from exc
+            raise LabClientError(_agent_views.wait_error_message(job_id)) from exc
         except KeyboardInterrupt as exc:
             raise LabClientError(
-                f"等待已中断：任务 {job_id} 未请求取消，可再次 wait 或 cancel"
+                _agent_views.wait_error_message(job_id, interrupted=True)
             ) from exc
 
     return _invoke(action)
@@ -292,11 +285,7 @@ def call_cancel(
 ) -> dict[str, Any]:
     def action() -> dict[str, Any]:
         job = client.cancel_and_wait(job_id, cleanup_timeout)
-        return {
-            "job_id": job_id,
-            "status": job.get("status"),
-            "message": job.get("message"),
-        }
+        return _agent_views.project_cancel_result(job_id, job)
 
     return _invoke(action)
 
@@ -342,17 +331,22 @@ def create_server(client: Any | None = None) -> Any:
             "经运行目录 GUI（127.0.0.1:8000）只读查询或受控运行实验。只提供 LabClient 薄包装："
             "不提供配置修改、任意脚本执行或直接连接仪器；安全限值、预检、空闲门控、硬件队列/锁、"
             "取消检查点与安全收尾仍由 GUI 强制执行。先查询并用 dry_run 预检；实际运行必须显式传 "
-            "allow，覆盖参数时传 allow_param。结果 JSON 顶层 exit_code：0 成功/预检通过，1 实验失败/取消/中断"
-            "（带 report），2 拒绝/接口错误，3 安全收尾未确认（立即停止上机并请用户到 GUI 核查，"
-            "不要重试）。lab_show 默认旧紧凑字段，查上下限/枚举/分析步骤时传 full=True；"
-            "lab_wait 只读等待且不请求取消，超时/中断返回 exit_code=2；lab_analysis 只读分析状态；"
+            "allow，覆盖参数时传 allow_param。结果 JSON 顶层 exit_code："
+            f"{_agent_views.EXIT_CODE_HELP}。{_agent_views.CLEANUP_UNCONFIRMED_HELP}"
+            "lab_show 默认旧紧凑字段，查上下限/枚举/分析步骤时传 full=True；"
+            "lab_wait 只读等待且不请求取消，超时/中断返回 exit_code=2；"
+            f"job/wait 可传 compact：{_agent_views.JOB_COMPACT_HELP}；"
+            "只读查询默认走 view=compact（首次请求先核对 /api/health 的 agent_api_version 与能力列表；"
+            f"{_agent_views.OLD_GUI_MESSAGE}时返回 exit_code=2，不回退旧路径）；"
+            "lab_analysis 只读分析状态；"
             "lab_analyze 提交离线分析写分析产物且不等待/不重试；"
             "lab_submit 仅后台提交显式步骤且不等待/不重试；lab_compare 只读比较多次运行状态；"
             "submit/analyze 可传 request_id（1-128 可见 ASCII）并用 lab_jobs 查回；"
-            "lab_jobs 按条件只读查询任务摘要；job/wait 可传 compact 省略 events/result；"
-            "lab_results/lab_compare 可用 metrics/parameters 按需附加物理量与历史参数；"
-            "lab_iterate_suggest 只读建议下一候选，由宿主逐轮提交。"
-            "lab_compose 只读生成参数计划，不授权/不预检/不提交。历史运行涉及多套系统，复用标定前核对装置和线圈。"
+            "lab_jobs 按条件只读查询任务摘要；"
+            "lab_results/lab_compare 可用 metrics/parameters 按需附加物理量与历史参数"
+            f"（{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
+            "lab_compose 只读聚合源值与 schema 事实（不判断单位/质量/约束策略），"
+            "不授权/不预检/不提交。历史运行涉及多套系统，复用标定前核对装置和线圈。"
         ),
     )
     read_only = ToolAnnotations(read_only_hint=True)
@@ -389,19 +383,41 @@ def create_server(client: Any | None = None) -> Any:
             )
         )
 
-    @server.tool(annotations=read_only)
+    @server.tool(
+        annotations=read_only,
+        description=(
+            f"查看单个实验参数与步骤（只读，一次紧凑 GET）。{_agent_views.SHOW_HELP}；"
+            f"full=True：{_agent_views.SHOW_FULL_HELP}。"
+            "analysis_steps 按需包含非空 parameters/display_parameters；"
+            "metrics 为空数组：没有固定指标表，按实际 summary 点路径显式请求指标（unit 为 null）。"
+        ),
+    )
     def lab_show(experiment_id: str, full: bool = False) -> CallToolResult:
-        """查看单个实验参数与步骤（只读，固定 3 个 GET）。默认 full=False 严格保持旧紧凑投影（name/default/label/unit 及原响应已有的 min/max，无 description/analysis_steps/metrics）；需查看上下限 minimum/maximum、枚举 options、type/read_only、description、分析步骤 analysis_steps 或可用指标描述 metrics 时传 full=True（analysis_steps 按需包含非空 parameters/display_parameters；metrics 仅列首批已核实单位映射，空列表表示需按显式点路径提取且单位 null）。"""
         return result(call_show(active, experiment_id, full=full))
 
-    @server.tool(annotations=read_only)
+    @server.tool(
+        annotations=read_only,
+        description=(
+            "查询单个任务摘要（只读，不含 events）：job_id、status、error、result、run_dir 等。"
+            "查询成功 exit_code=0，即使任务 failed/cancelled。"
+            f"GET 带 view=compact；compact=True 时另带 compact=true，{_agent_views.JOB_COMPACT_HELP}，"
+            "不返回 events/result 及由 result 派生的 run_dir。"
+        ),
+    )
     def lab_job_summary(job_id: str, compact: bool = False) -> CallToolResult:
-        """查询单个任务摘要（只读，不含 events）：job_id、status、error、result、run_dir 等。查询成功 exit_code=0，即使任务 failed/cancelled。compact=True 时 GET 带 compact=true，仅返回摘要投影，不返回 events/result 及由 result 派生的 run_dir。"""
         return result(call_job_summary(active, job_id, compact=compact))
 
-    @server.tool(annotations=read_only)
+    @server.tool(
+        annotations=read_only,
+        description=(
+            f"{_agent_views.WAIT_READ_ONLY_HELP}并返回与 lab_job_summary 同形的摘要"
+            "（不含 events，不请求取消）。timeout 必须为正的有限秒数；"
+            f"每轮 GET 带 view=compact；compact=True 时另带 compact=true 且{_agent_views.JOB_COMPACT_HELP}。"
+            "终态 completed/failed/cancelled 均 exit_code=0，需读 report.status/error；"
+            "超时或中断 exit_code=2 且未请求取消，可再次 wait 或 cancel。"
+        ),
+    )
     def lab_wait(job_id: str, timeout: float = 3600.0, compact: bool = False) -> CallToolResult:
-        """只读等待任务进入终态并返回与 lab_job_summary 同形的摘要（不含 events，不请求取消）。timeout 必须为正的有限秒数；compact=True 时每轮 GET 带 compact=true 且不返回 events/result。终态 completed/failed/cancelled 均 exit_code=0，需读 report.status/error；超时或中断 exit_code=2 且未请求取消，可再次 wait 或 cancel。"""
         return result(call_wait(active, job_id, timeout=timeout, compact=compact))
 
     @server.tool(annotations=read_only)
@@ -428,7 +444,17 @@ def create_server(client: Any | None = None) -> Any:
             )
         )
 
-    @server.tool(annotations=read_only)
+    @server.tool(
+        annotations=read_only,
+        description=(
+            "查询实验历史运行（只读）。不传 run_id 返回分页列表（默认 limit=20、offset=0，"
+            "limit 1..500）；传 run_id 返回该次运行精简摘要，full=True 返回原始摘要"
+            "（可能很大）且不能带 limit/offset。传 run_id 时可用 metrics/parameters："
+            f"metrics {_agent_views.METRICS_HELP}；parameters {_agent_views.PARAMETERS_HELP}；"
+            "metrics/parameters 均与 full 互斥；默认带 view=compact 由服务端一次投影，"
+            "仅 full=True 读取原始摘要。"
+        ),
+    )
     def lab_results(
         experiment_id: str,
         run_id: str | None = None,
@@ -438,7 +464,6 @@ def create_server(client: Any | None = None) -> Any:
         metrics: list[str] | None = None,
         parameters: list[str] | None = None,
     ) -> CallToolResult:
-        """查询实验历史运行（只读）。不传 run_id 返回分页列表（默认 limit=20、offset=0，limit 1..500）；传 run_id 返回该次运行精简摘要，full=True 返回原始摘要（可能很大）且不能带 limit/offset。传 run_id 时可用 metrics 列表按需提取 GET /analysis.summary 点路径物理标量（仅首批实验有已核实单位；每 RUN 多 1 次 GET /analysis；状态未完成/过期/冲突时不返回值并给 metrics_status/metrics_reason），parameters 列表只读 /summary.parameters 历史快照（缺键不填当前默认值）；metrics/parameters 均与 full 互斥。"""
         return result(
             call_results(
                 active,
@@ -452,7 +477,18 @@ def create_server(client: Any | None = None) -> Any:
             )
         )
 
-    @server.tool(annotations=read_only)
+    @server.tool(
+        annotations=read_only,
+        description=(
+            "只读比较同一实验多次运行的精简状态：显式 run 列表保序去重，"
+            f"budget {_agent_views.BUDGET_HELP}（默认 10；每唯一 RUN 1 次 GET，"
+            "metrics/parameters 由服务端随该次请求投影，不额外发 GET）。"
+            "每项默认仅 run_id/completion_status/analysis_status/criteria_pass/artifact_count，"
+            "true/false/null 原样保留，不推断质量；可选 metrics/parameters 复用 LabClient.results "
+            f"投影（与 full 互斥；{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
+            "任一查询/校验失败立即停止并返回 exit_code=2。"
+        ),
+    )
     def lab_compare(
         experiment_id: str,
         run_ids: list[str],
@@ -460,7 +496,6 @@ def create_server(client: Any | None = None) -> Any:
         metrics: list[str] | None = None,
         parameters: list[str] | None = None,
     ) -> CallToolResult:
-        """只读比较同一实验多次运行的精简状态：显式 run 列表保序去重，budget 为实际 GET 总数上限（默认 10，超出在发请求前拒绝；默认每唯一 RUN 1 次 GET，请求 metrics 时每 RUN 2 次 GET；请求 parameters 不增加 GET）。每项默认仅 run_id/completion_status/analysis_status/criteria_pass/artifact_count，true/false/null 原样保留，不推断质量；可选 metrics/parameters 字段列表复用 LabClient.results 投影（与 full 互斥；指标状态不可用/过期/冲突时不输出数值并给 metrics_status/metrics_reason；parameters 只取历史 /summary.parameters）；任一查询/校验失败立即停止并返回 exit_code=2。"""
         return result(
             call_compare(
                 active,
@@ -480,7 +515,7 @@ def create_server(client: Any | None = None) -> Any:
         metrics: dict[str, str] | None = None,
         parameters: dict[str, str] | None = None,
     ) -> CallToolResult:
-        """只读生成跨实验复用计划（不授权、不预检、不提交；不连接仪器、不写盘）：复用 results 一次取源运行所选指标/历史参数并读取源/目标 schema，返回含来源、值、单位、质量信息与可复用 overrides 的紧凑计划。metrics 为 目标字段->源指标路径，parameters 为 目标字段->源历史参数名；映射须非空、目标唯一。严格按真实 schema 校验类型/read_only/minimum/maximum/枚举；指标单位须明确且严格一致、不猜测/不换算；历史参数只用快照、缺键不回退默认值；拒绝不完整采集、指标 blocked/未知/非有限与明确失败质量，未知质量标为 unknown。错误 exit_code=2 且无部分 overrides；run/submit 仍需显式授权与预检。"""
+        """只读聚合跨实验源值与 schema 事实（不授权、不预检、不提交；不连接仪器、不写盘）：复用 results 一次取源运行所选指标/历史参数并读取源/目标 schema，输出每项映射的值/单位/状态/原因、源与目标字段事实、质量原始事实及 overrides（仅 status=ok 的映射值）。metrics 为目标字段->源指标路径，parameters 为目标字段->源历史参数名；结构须非空且目标唯一。不按单位相等、类型/范围/枚举/只读、质量或缺失做策略拒绝，判断留给调用方；run/submit 仍需显式授权与预检。"""
         return result(
             call_compose(
                 active,
@@ -491,19 +526,6 @@ def create_server(client: Any | None = None) -> Any:
                 parameters=parameters,
             )
         )
-
-    @server.tool(annotations=read_only)
-    def lab_iterate_suggest(
-        experiment_id: str, parameter: str, candidates: list[int | float],
-        metric: str, unit: str, target_min: float, target_max: float, direction: str,
-        max_rounds: int, request_id: str, run_ids: list[str] | None = None,
-    ) -> CallToolResult:
-        """只读二分建议。给定升序候选、单调方向 increasing/decreasing 和按轮排序的运行 ID，核对实测值与质量。仅 suggested 可按原授权逐轮提交，先用 lab_jobs 查重。"""
-        return result(_invoke(lambda: lab_iteration.suggest(
-            active, experiment_id, parameter=parameter, candidates=candidates, metric=metric,
-            unit=unit, target_min=target_min, target_max=target_max, direction=direction,
-            max_rounds=max_rounds, request_id=request_id, run_ids=run_ids,
-        )))
 
     @server.tool(annotations=read_only)
     def lab_analysis(experiment_id: str, run_id: str) -> CallToolResult:
@@ -582,9 +604,14 @@ def create_server(client: Any | None = None) -> Any:
             )
         )
 
-    @server.tool()
+    @server.tool(
+        description=(
+            f"{_agent_views.CANCEL_HELP}。cleanup_timeout 秒内未确认结束则 exit_code=3"
+            f"（{_agent_views.CLEANUP_UNCONFIRMED_HELP}）。"
+            "不要取消用户在 GUI 自行启动的任务。"
+        )
+    )
     def lab_cancel(job_id: str, cleanup_timeout: float = 600.0) -> CallToolResult:
-        """请求取消自己启动的任务并等待安全收尾（写操作）。cleanup_timeout 秒内未确认结束则 exit_code=3（安全收尾未确认，停止并请用户到 GUI 核查，不重试）。不要取消用户在 GUI 自行启动的任务。"""
         return result(call_cancel(active, job_id, cleanup_timeout=cleanup_timeout))
 
     @server.tool()

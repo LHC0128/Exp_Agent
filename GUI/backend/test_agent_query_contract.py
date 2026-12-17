@@ -114,6 +114,41 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
         assert detail.status_code == 200
         assert detail.json() == by_id[experiment_id]
 
+    compact = client.get("/api/experiments", params={"view": "compact"})
+    assert compact.status_code == 200
+    compact_body = compact.json()
+    assert compact_body["total"] == len(compact_body["experiments"])
+    assert {item["id"] for item in compact_body["experiments"]} == {
+        item["id"] for item in items if not item["archived"]
+    }
+    for entry in compact_body["experiments"]:
+        assert set(entry) == {"id", "title", "category", "category_label", "data_type", "archived", "can_analyze"}
+        assert entry["archived"] is False
+    filtered = client.get(
+        "/api/experiments", params={"view": "compact", "query": "隔离描述"}
+    ).json()
+    assert [row["id"] for row in filtered["experiments"]] == [sample.id]
+    assert "description" not in filtered["experiments"][0]
+    archived_rows = client.get(
+        "/api/experiments", params={"view": "compact", "include_archived": "true"}
+    ).json()
+    assert archived_id in {row["id"] for row in archived_rows["experiments"]}
+
+    compact_show = client.get(f"/api/experiments/{sample.id}", params={"view": "compact"})
+    assert compact_show.status_code == 200
+    compact_show_body = compact_show.json()
+    assert compact_show_body["experiment_id"] == sample.id
+    assert compact_show_body["mode"] in {"session", "job"}
+    assert "description" not in compact_show_body
+    full_show = client.get(
+        f"/api/experiments/{sample.id}", params={"view": "compact", "full": "true"}
+    ).json()
+    assert full_show["description"] == "隔离描述"
+    assert isinstance(full_show["metrics"], list)
+    assert client.get(
+        f"/api/experiments/{archived_id}", params={"view": "compact"}
+    ).status_code == 410
+
 
 def test_archived_experiments_are_blocked_for_agent_query_routes(client):
     archived_id = next(iter(ARCHIVED_EXPERIMENTS))
@@ -128,6 +163,9 @@ def test_archived_experiments_are_blocked_for_agent_query_routes(client):
         ("GET", f"/api/experiments/{archived_id}/runs/fake/summary", None),
         ("GET", f"/api/experiments/{archived_id}/workflow", None),
     )
+    assert client.get(
+        f"/api/experiments/{archived_id}", params={"view": "compact"}
+    ).status_code == 410
     for method, path, payload in requests:
         response = client.request(method, path, json=payload)
         assert response.status_code == 410, (method, path, response.text)
@@ -189,6 +227,26 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
     assert item["run_id"] == new_id
     assert set(item["artifacts"]) == {"result.csv", "waveform.chart.json", "waveform.png"}
 
+    compact_page = client.get(
+        f"/api/experiments/{experiment_id}/runs",
+        params={"view": "compact", "limit": "1", "offset": "0"},
+    )
+    assert compact_page.status_code == 200
+    compact_page_body = compact_page.json()
+    assert compact_page_body == {
+        "experiment_id": experiment_id,
+        "total": 2,
+        "limit": 1,
+        "offset": 0,
+        "runs": [{
+            "run_id": new_id,
+            "timestamp": "1014_120000",
+            "run_tag": "新",
+            "completion_status": "completed",
+            "artifacts": ["result.csv", "waveform.chart.json", "waveform.png"],
+        }],
+    }
+
     summary_response = client.get(f"/api/experiments/{experiment_id}/runs/{new_id}/summary")
     assert summary_response.status_code == 200
     summary = summary_response.json()
@@ -207,6 +265,25 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
     assert summary["charts"]["waveform"]["has_png"] is True
     assert summary["charts"]["waveform"]["has_pdf"] is False
     assert summary["charts"]["waveform"]["static_name"] == "waveform.png"
+
+    compact_summary = client.get(
+        f"/api/experiments/{experiment_id}/runs/{new_id}/summary",
+        params={"view": "compact", "parameters": "mode"},
+    )
+    assert compact_summary.status_code == 200
+    assert compact_summary.json() == {
+        "experiment_id": experiment_id,
+        "run_id": new_id,
+        "completion_status": "completed",
+        "analysis_status": "completed",
+        "criteria_pass": None,
+        "artifact_count": len(summary["artifacts"]),
+        "parameters": [{"name": "mode", "value": "time", "status": "ok"}],
+    }
+    assert client.get(
+        f"/api/experiments/{experiment_id}/runs/{new_id}/summary",
+        params={"view": "compact", "metrics": "bad..path"},
+    ).status_code == 422
 
     lab = LabClient(client)
     listing = call_results(lab, experiment_id, limit=1)
@@ -274,6 +351,19 @@ def test_legacy_static_history_list_and_summary_shape_with_isolated_fake_runs(cl
         "run_id", "timestamp", "run_tag", "completion_status",
         "parameters", "analysis", "artifacts", "charts",
     } <= summary.keys()
+    compact_summary = client.get(
+        f"/api/experiments/{experiment_id}/runs/{new_id}/summary",
+        params={"view": "compact"},
+    )
+    assert compact_summary.status_code == 200
+    assert compact_summary.json() == {
+        "experiment_id": experiment_id,
+        "run_id": new_id,
+        "completion_status": "completed",
+        "analysis_status": None,
+        "criteria_pass": None,
+        "artifact_count": len(summary["artifacts"]),
+    }
     assert summary["run_id"] == new_id
     assert summary["parameters"] == {"ramp_low": -0.1}
     assert summary["analysis"]["fit_valid"] is True
@@ -312,6 +402,25 @@ def test_job_detail_shape_for_agent_job_summary(client, monkeypatch):
     assert body["error"] is None
     assert body["result"]["run_dir"] == "/tmp/fake-run"
     assert isinstance(body["events"], list)
+
+    compact_detail = client.get(f"/api/jobs/{job.id}", params={"view": "compact"})
+    assert compact_detail.status_code == 200
+    compact_body = compact_detail.json()
+    assert set(compact_body) == {
+        "job_id", "kind", "setup_id", "status", "stage", "percent",
+        "estimated_remaining_seconds", "message", "created_at", "started_at",
+        "finished_at", "error", "result", "run_dir",
+    }
+    assert compact_body["job_id"] == job.id
+    assert compact_body["run_dir"] == "/tmp/fake-run"
+    compact_only = client.get(
+        f"/api/jobs/{job.id}", params={"view": "compact", "compact": "true"}
+    ).json()
+    assert set(compact_only) == {
+        "job_id", "kind", "setup_id", "status", "stage", "percent",
+        "estimated_remaining_seconds", "message", "created_at", "started_at",
+        "finished_at", "error",
+    }
 
     result = call_job_summary(LabClient(client), job.id)
     assert result["exit_code"] == 0
@@ -373,28 +482,37 @@ def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
         assert row["metrics_status"] == "ok", row
         slope, crossing = row["metrics"]
         assert slope["value"] == pytest.approx(k, rel=0.01)
-        assert slope["unit"] == slope["uncertainty"]["unit"] == "Hz/mA"
-        assert slope["uncertainty"]["value"] >= 0
+        assert slope["unit"] is None
+        assert "unit_source" not in slope and "uncertainty" not in slope
         assert crossing["value"] == pytest.approx(-50, abs=1)
         assert row["parameters"][0]["value"] == 25
         assert row["criteria_pass"] is None
 
-    # 对接另一实验的真实 schema，映射拟合值后仍只得到待授权的参数计划。
+    # 对接另一实验的真实 schema：只聚合源值/目标字段事实，不做单位/质量策略判断。
     requests = []
     client.event_hooks["request"].append(lambda request: requests.append((request.method, request.url.path)))
     plan = lab.compose(
         exp, runs[0], "pi-width-scan", metrics={"COIL_CONSTANT_HZ_PER_MA": "K_Hz_per_mA"}
     )
     assert plan["overrides"] == {"COIL_CONSTANT_HZ_PER_MA": result["runs"][0]["metrics"][0]["value"]}
-    assert plan["metrics"][0]["unit"] == "Hz/mA"
-    assert plan["quality"]["status"] == "unknown"
+    assert plan["metrics"][0]["unit"] is None
+    assert plan["metrics"][0]["target_field"]["name"] == "COIL_CONSTANT_HZ_PER_MA"
+    assert plan["metrics"][0]["target_field"]["unit"] == "Hz/mA"
+    assert "status" not in plan["quality"]
+    assert plan["quality"]["completion_status"] == "completed"
+    assert plan["quality"]["criteria_pass"] is None
     assert plan["quality"]["native_quality"]["success"] is True
     assert requests == [
         ("GET", f"/api/experiments/{exp}/runs/{runs[0]}/summary"),
-        ("GET", f"/api/experiments/{exp}/runs/{runs[0]}/analysis"),
         ("GET", "/api/experiments/pi-width-scan/schema"),
     ]
     assert not restarted.jobs
+
+
+def test_health_declares_agent_version_and_capabilities(client):
+    body = client.get("/api/health").json()
+    assert body["agent_api_version"] == 1
+    assert body["agent_capabilities"] == ["compact_views"]
 
 
 def test_capabilities_discovery_read_only(client):

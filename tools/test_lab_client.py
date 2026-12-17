@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 from tools import lab_client
@@ -103,10 +103,15 @@ class FakeLab:
     """模拟 GUI 后端：任务每拍推进一次，取消后经若干拍安全收尾才进入 cancelled。"""
 
     def __init__(self):
-        self.health = {"status": "ok", "hardware_busy": False, "queued_hardware_jobs": 0, "runtime_mode": "lab"}
+        self.health = {
+            "status": "ok", "hardware_busy": False, "queued_hardware_jobs": 0,
+            "runtime_mode": "lab", "agent_api_version": 1,
+            "agent_capabilities": ["compact_views"],
+        }
         self.jobs: dict[str, dict] = {}
         self.extra_jobs: list[dict] = []
         self.calls: list[tuple] = []
+        self.http_requests: list[tuple[str, str, list[tuple[str, str]]]] = []
         self.run_ticks: int | None = 2  # None：永不自行完成
         self.cleanup_ticks: int | None = 1  # None：取消后永不收尾
         self.session: dict | None = None
@@ -187,6 +192,13 @@ def build_app(lab: FakeLab) -> FastAPI:
     app = FastAPI()
     experiments = {"one-shot": None, "session-exp": WORKFLOW, "legacy-flow": LEGACY_WORKFLOW}
 
+    @app.middleware("http")
+    async def record_http(request: Request, call_next):
+        lab.http_requests.append(
+            (request.method, request.url.path, list(request.query_params.multi_items()))
+        )
+        return await call_next(request)
+
     def experiment_or_404(experiment_id):
         if experiment_id not in experiments:
             raise HTTPException(404, "未知实验")
@@ -201,8 +213,14 @@ def build_app(lab: FakeLab) -> FastAPI:
         return [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in lab.jobs.values()] + lab.extra_jobs
 
     @app.get("/api/jobs/{job_id}")
-    def job(job_id: str):
-        return {k: v for k, v in lab.jobs[job_id].items() if not k.startswith("_")}
+    def job(job_id: str, request: Request):
+        payload = {k: v for k, v in lab.jobs[job_id].items() if not k.startswith("_")}
+        params = request.query_params
+        if params.get("view") == "compact":
+            return lab_client._agent_views.project_job_summary(
+                payload, job_id=job_id, compact=params.get("compact") == "true"
+            )
+        return payload
 
     @app.post("/api/jobs/{job_id}/cancel")
     def cancel(job_id: str):
@@ -214,15 +232,22 @@ def build_app(lab: FakeLab) -> FastAPI:
         return job
 
     @app.get("/api/experiments/{experiment_id}")
-    def experiment(experiment_id: str):
+    def experiment(experiment_id: str, request: Request):
         experiment_or_404(experiment_id)
-        return {
+        payload = {
             "id": experiment_id,
             "title": experiment_id,
             "description": f"{experiment_id} 说明",
             "data_type": f"{experiment_id}-data",
             "archived": False,
         }
+        params = request.query_params
+        if params.get("view") == "compact":
+            return lab_client._agent_views.project_show(
+                payload, {"fields": FIELDS}, experiments[experiment_id],
+                experiment_id=experiment_id, full=params.get("full") == "true",
+            )
+        return payload
 
     @app.get("/api/experiments/{experiment_id}/schema")
     def schema(experiment_id: str):
@@ -562,6 +587,7 @@ def test_submit_lost_or_bad_response_says_check_status_without_rerun(mode, fragm
                 "/api/health": {
                     "status": "ok", "runtime_mode": "lab", "hardware_busy": False,
                     "queued_hardware_jobs": 0,
+                    "agent_api_version": 1, "agent_capabilities": ["compact_views"],
                 },
                 "/api/jobs": [],
             }
@@ -660,6 +686,118 @@ def test_cancel_command_waits_until_terminal(lab, cli):
     lab.new_job("experiment:one-shot")
     code, report, _ = cli("cancel", "job1")
     assert code == EXIT_OK and report["status"] == "cancelled"
+
+
+def _old_gui_no_agent_api(lab):
+    lab.health.pop("agent_api_version", None)
+    lab.health.pop("agent_capabilities", None)
+
+
+def _test_client_for(lab):
+    clock = {"now": 0.0}
+
+    def sleep(seconds):
+        clock["now"] += seconds
+        lab.tick()
+
+    return LabClient(
+        TestClient(build_app(lab)),
+        poll_s=1.0,
+        clock=lambda: clock["now"],
+        sleep=sleep,
+        log=lambda _: None,
+        run_root=Path(r"D:\Code\exp_agent_run"),
+    )
+
+
+def test_cancel_cli_old_gui_without_agent_api_version_posts_cancel_and_uses_raw_job(lab, cli):
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+    code, report, err = cli("cancel", "job1")
+    assert code == EXIT_OK and err == ""
+    assert report == {"job_id": "job1", "status": "cancelled", "message": "已安全停止"}
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+    raw_gets = [
+        item for item in lab.http_requests
+        if item[0] == "GET" and item[1] == "/api/jobs/job1"
+    ]
+    assert raw_gets and all(query == [] for _, _, query in raw_gets)
+
+
+def test_cancel_mcp_old_gui_without_agent_api_version_posts_cancel_and_uses_raw_job(lab):
+    from tools import lab_mcp_server
+
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+    outcome = lab_mcp_server.call_cancel(_test_client_for(lab), "job1", cleanup_timeout=5.0)
+    assert outcome["exit_code"] == EXIT_OK
+    assert outcome["report"] == {
+        "job_id": "job1", "status": "cancelled", "message": "已安全停止",
+    }
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+    raw_gets = [
+        item for item in lab.http_requests
+        if item[0] == "GET" and item[1] == "/api/jobs/job1"
+    ]
+    assert raw_gets and all(query == [] for _, _, query in raw_gets)
+
+
+def test_cancel_old_gui_wait_timeout_exits_cleanup_unconfirmed(lab, cli):
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks, lab.cleanup_ticks = None, None
+    lab.new_job("experiment:one-shot")
+    code, report, err = cli("cancel", "job1", "--cleanup-timeout", "3")
+    assert code == EXIT_CLEANUP_UNCONFIRMED
+    assert report is None and "安全收尾未确认" in err
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+
+
+def test_mcp_cancel_old_gui_wait_timeout_returns_exit_3(lab):
+    from tools import lab_mcp_server
+
+    _old_gui_no_agent_api(lab)
+    lab.run_ticks, lab.cleanup_ticks = None, None
+    lab.new_job("experiment:one-shot")
+    outcome = lab_mcp_server.call_cancel(_test_client_for(lab), "job1", cleanup_timeout=3.0)
+    assert outcome["exit_code"] == EXIT_CLEANUP_UNCONFIRMED
+    assert "安全收尾未确认" in outcome["error"]
+    assert ("cancel", "job1") in lab.calls
+    assert not [item for item in lab.http_requests if item[1] == "/api/health"]
+
+
+def test_cancel_wait_version_mismatch_is_cleanup_unconfirmed(lab, cli, monkeypatch):
+    lab.run_ticks = None
+    lab.new_job("experiment:one-shot")
+
+    def mismatch(self, job_id):
+        raise lab_client.LabClientError("运行目录 GUI 版本过旧，需要发布：模拟等待中版本不符")
+
+    monkeypatch.setattr(LabClient, "_raw_job", mismatch)
+    code, report, err = cli("cancel", "job1")
+    assert code == EXIT_CLEANUP_UNCONFIRMED
+    assert report is None and "安全收尾未确认" in err and "版本不符" in err
+    assert ("cancel", "job1") in lab.calls
+
+
+def test_old_gui_still_refuses_run_submit_script_run_and_read_only_queries(lab, cli):
+    _old_gui_no_agent_api(lab)
+    for argv in (
+        ["list"],
+        ["show", "session-exp"],
+        ["run", "one-shot", "--allow", "one-shot"],
+        ["submit", "session-exp", "--allow", "session-exp", "--steps", "prepare"],
+        ["script-run", SCRIPT, "--allow-script", SCRIPT],
+    ):
+        code, report, err = cli(*argv)
+        assert code == EXIT_REFUSED and report is None
+        assert "运行目录 GUI 版本过旧，需要发布" in err
+    assert not lab.calls
+    assert not [item for item in lab.http_requests if item[0] == "POST"]
 
 
 # ---------------------------------------------------------------- 代跑脚本
@@ -1330,6 +1468,11 @@ class _StubHttp:
 
     def request(self, method: str, path: str, json=None):
         self.calls.append((method, path, json))
+        if path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
         return self.response
 
 
@@ -1403,16 +1546,27 @@ def test_agent_session_to_exact_run_summary(lab, analysis_status, criteria, expe
     app = build_app(lab)
 
     @app.get("/api/experiments")
-    def catalog():
-        return [{"id": "session-exp", "title": "模拟噪声谱", "category": "measurement",
-                 "category_label": "测量", "data_type": "session-exp-data",
-                 "archived": False, "can_analyze": True}]
+    def catalog(request: Request):
+        raw = [{"id": "session-exp", "title": "模拟噪声谱", "category": "measurement",
+                "category_label": "测量", "data_type": "session-exp-data",
+                "archived": False, "can_analyze": True}]
+        if request.query_params.get("view") == "compact":
+            items = lab_client._agent_views.project_experiment_catalog(
+                raw,
+                include_archived=request.query_params.get("include_archived") == "true",
+                query=request.query_params.get("query"),
+            )
+            return {"experiments": items, "total": len(items)}
+        return raw
 
     @app.get("/api/experiments/session-exp/runs/{run_id}/summary")
-    def summary(run_id: str):
+    def summary(run_id: str, request: Request):
         assert lab.session["safety_shutdown"]["ok"] and run_id == lab.session["run_id"]
-        return {"run_id": run_id, "completion_status": "completed",
-                "analysis_quality": {"status": analysis_status, "comparison": {"criteria_pass": criteria}}}
+        raw = {"run_id": run_id, "completion_status": "completed",
+               "analysis_quality": {"status": analysis_status, "comparison": {"criteria_pass": criteria}}}
+        if request.query_params.get("view") == "compact":
+            return lab_client._agent_views.project_run_summary("session-exp", run_id, raw)
+        return raw
 
     with TestClient(app) as http:
         ticks = iter(range(100))

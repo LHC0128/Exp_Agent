@@ -4,7 +4,7 @@ from tools.benchmark_agent import benchmark, compact
 
 def test_cost_benchmark_checks_same_data_and_counts_actual_reads():
     report, samples = benchmark()
-    for name, count in (("compose", 3), ("compare", 4)):
+    for name, count in (("compose", 2), ("compare", 2)):
         row = report[name]
         assert row["http_gets"] == len(samples[name]["raw"]) == count
         assert row["http_writes"] == 0

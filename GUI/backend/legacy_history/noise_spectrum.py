@@ -5,12 +5,16 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 
 from lab_workflows.common import data_root
 
 from ..run_paths import NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, chart_export, run_dir
-from ..workflow_history import load_run_charts
+from ..workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts,
+)
 from ._shared import router, runtime
 
 NOISE_SPECTRUM_XY_ID = "noise-spectrum-xy"
@@ -18,7 +22,11 @@ NOISE_SPECTRUM_XY_PROBE_AM_ID = "noise-spectrum-xy-uncontrolled-probe-am"
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_ID}/runs")
-def noise_spectrum_xy_runs(limit: int = 50, offset: int = 0):
+def noise_spectrum_xy_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
     rt = runtime()
     base = data_root(rt.root()) / rt.experiment_or_404(NOISE_SPECTRUM_XY_ID).data_type
     items = []
@@ -35,7 +43,9 @@ def noise_spectrum_xy_runs(limit: int = 50, offset: int = 0):
         })
     items.sort(key=lambda item: item["run_id"], reverse=True)
     limit, offset = max(1, min(limit, 200)), max(0, offset)
-    return {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+    value = {"total": len(items), "limit": limit, "offset": offset, "runs": items[offset:offset + limit]}
+    compact = compact_run_list_response(NOISE_SPECTRUM_XY_ID, value, query, limit=limit, offset=offset)
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
@@ -45,7 +55,10 @@ def noise_spectrum_xy_chart_export(run_id: str, chart_id: str, format: Literal["
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_ID}/runs/{{run_id}}/summary")
-def noise_spectrum_xy_summary(run_id: str):
+def noise_spectrum_xy_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
     rt = runtime()
     directory = run_dir(rt, NOISE_SPECTRUM_XY_ID, run_id)
     config = rt.read_yaml(directory / "experiment_config.yaml")
@@ -72,7 +85,7 @@ def noise_spectrum_xy_summary(run_id: str):
         analysis_status = quality.get("status", "failed")
     if not analysis_status:
         analysis_status = "completed" if "noise_spectra.npz" in artifacts else "not_started"
-    return {
+    value = {
         "run_id": run_id,
         "timestamp": str(config.get("timestamp", run_id)),
         "run_tag": str(parameters.get("RUN_TAG", "")),
@@ -84,16 +97,39 @@ def noise_spectrum_xy_summary(run_id: str):
         "artifacts": artifacts,
         "charts": load_run_charts(directory),
     }
+    compact = compact_run_summary_response(
+        None, NOISE_SPECTRUM_XY_ID, run_id, value, query,
+        runtime_services=rt.workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_KNOWN_NOISE_ID}/runs")
-def noise_spectrum_xy_known_noise_runs(limit: int = 50, offset: int = 0):
-    return _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, limit, offset)
+def noise_spectrum_xy_known_noise_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    value = _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, limit, offset)
+    compact = compact_run_list_response(
+        NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, value, query,
+        limit=max(1, min(limit, 200)), offset=max(0, offset),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_PROBE_AM_ID}/runs")
-def noise_spectrum_xy_probe_am_runs(limit: int = 50, offset: int = 0):
-    return _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_PROBE_AM_ID, limit, offset)
+def noise_spectrum_xy_probe_am_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    value = _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_PROBE_AM_ID, limit, offset)
+    compact = compact_run_list_response(
+        NOISE_SPECTRUM_XY_PROBE_AM_ID, value, query,
+        limit=max(1, min(limit, 200)), offset=max(0, offset),
+    )
+    return compact if compact is not None else value
 
 
 def _noise_spectrum_injection_runs(experiment_id: str, limit: int, offset: int):
@@ -117,13 +153,29 @@ def _noise_spectrum_injection_runs(experiment_id: str, limit: int, offset: int):
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_KNOWN_NOISE_ID}/runs/{{run_id}}/summary")
-def noise_spectrum_xy_known_noise_summary(run_id: str):
-    return _noise_spectrum_injection_summary(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, run_id)
+def noise_spectrum_xy_known_noise_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    value = _noise_spectrum_injection_summary(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, run_id)
+    compact = compact_run_summary_response(
+        None, NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_PROBE_AM_ID}/runs/{{run_id}}/summary")
-def noise_spectrum_xy_probe_am_summary(run_id: str):
-    return _noise_spectrum_injection_summary(NOISE_SPECTRUM_XY_PROBE_AM_ID, run_id)
+def noise_spectrum_xy_probe_am_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    value = _noise_spectrum_injection_summary(NOISE_SPECTRUM_XY_PROBE_AM_ID, run_id)
+    compact = compact_run_summary_response(
+        None, NOISE_SPECTRUM_XY_PROBE_AM_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{NOISE_SPECTRUM_XY_KNOWN_NOISE_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")

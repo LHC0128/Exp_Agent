@@ -12,8 +12,10 @@ from typing import TYPE_CHECKING, Any, Callable, Literal
 from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import Field
+from lab_workflows import agent_views
 from lab_workflows.experiments.contracts import RunHistory
 from lab_workflows.workflow_state import read_state
 
@@ -55,6 +57,122 @@ class WorkflowRunSummary(WorkflowRunItem):
     parameters: dict[str, Any]
     artifacts: dict[str, str] = Field(default_factory=dict)
     charts: dict[str, WorkflowChart] = Field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class CompactViewQuery:
+    view: Literal["default", "compact"] = "default"
+
+
+@dataclass(frozen=True)
+class CompactSummaryQuery(CompactViewQuery):
+    metrics: list[str] | None = None
+    parameters: list[str] | None = None
+
+
+def compact_view_query(
+    view: Literal["default", "compact"] = "default",
+) -> CompactViewQuery:
+    return CompactViewQuery(view=view)
+
+
+def compact_summary_query(
+    view: Literal["default", "compact"] = "default",
+    metrics: list[str] | None = Query(default=None),
+    parameters: list[str] | None = Query(default=None),
+) -> CompactSummaryQuery:
+    return CompactSummaryQuery(view=view, metrics=metrics, parameters=parameters)
+
+
+def compact_run_list_response(
+    experiment_id: str,
+    raw_payload: Any,
+    query: CompactViewQuery,
+    *,
+    limit: int,
+    offset: int,
+) -> JSONResponse | None:
+    """view=compact 时返回共享投影的 JSONResponse；默认视图返回 None。"""
+    if query.view != "compact":
+        return None
+    try:
+        content = agent_views.project_run_list_response(
+            raw_payload, experiment_id=experiment_id, limit=limit, offset=offset
+        )
+    except ValueError as exc:
+        raise HTTPException(500, f"运行列表投影失败：{exc}") from exc
+    return JSONResponse(content=content)
+
+
+def _analysis_source_for_compact(service: Any, experiment_id: str, run_id: str):
+    if service is None or getattr(service, "analysis_workflow", None) is None:
+        raise HTTPException(404, "Not Found")
+    try:
+        snapshot = service.analysis_state(run_id)
+    except HTTPException as exc:
+        if exc.status_code in (409, 422):
+            headers = exc.headers or {}
+            error_code = headers.get("X-Error-Code") or headers.get("x-error-code")
+            return None, {
+                "status": exc.status_code,
+                "detail": exc.detail,
+                "error_code": error_code,
+            }
+        raise
+    try:
+        projected, summary = agent_views.project_analysis_payload(
+            experiment_id, run_id, snapshot
+        )
+    except ValueError as exc:
+        raise HTTPException(500, f"分析状态投影失败：{exc}") from exc
+    return {"state": projected, "summary": summary}, None
+
+
+def compact_run_summary_response(
+    service: Any,
+    experiment_id: str,
+    run_id: str,
+    raw_payload: Any,
+    query: CompactSummaryQuery,
+    *,
+    runtime_services: tuple[Any, ...] | None = None,
+) -> JSONResponse | None:
+    """view=compact 时在服务端完成摘要/指标/参数投影；默认视图返回 None。"""
+    if query.view != "compact":
+        return None
+    try:
+        metric_paths = agent_views.validate_metric_paths(query.metrics)
+        parameter_names = agent_views.validate_parameter_names(query.parameters)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    analysis = None
+    analysis_error = None
+    if metric_paths is not None:
+        if service is None and runtime_services:
+            service = next(
+                (
+                    item
+                    for item in runtime_services
+                    if getattr(getattr(item, "adapter", None), "id", None) == experiment_id
+                ),
+                None,
+            )
+        analysis, analysis_error = _analysis_source_for_compact(service, experiment_id, run_id)
+    if hasattr(raw_payload, "model_dump"):
+        raw_payload = raw_payload.model_dump()
+    try:
+        content = agent_views.project_run_summary(
+            experiment_id,
+            run_id,
+            raw_payload,
+            metrics=metric_paths,
+            parameters=parameter_names,
+            analysis=analysis,
+            analysis_error=analysis_error,
+        )
+    except ValueError as exc:
+        raise HTTPException(500, f"运行摘要投影失败：{exc}") from exc
+    return JSONResponse(content=content)
 
 
 _MAX_CHART_JSON_BYTES = 2 * 1024 * 1024
@@ -535,11 +653,23 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
     """只读历史路由；响应模型、分页上限与产物 URL 由公共实现统一保持。"""
 
     @router.get("/runs", response_model=WorkflowRuns)
-    def runs(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-        return list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
+    def runs(
+        request: Request,
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        query: CompactViewQuery = Depends(compact_view_query),
+    ):
+        value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
+        compact = compact_run_list_response(
+            service.adapter.id, value, query, limit=limit, offset=offset
+        )
+        return compact if compact is not None else value
 
     @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
-    def summary(run_id: str):
+    def summary(
+        run_id: str,
+        query: CompactSummaryQuery = Depends(compact_summary_query),
+    ):
         value = run_summary(service, run_id)
         history = getattr(service, "run_history", None)
         if history is not None and history.historical_parameters is not None:
@@ -548,7 +678,10 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
                 value["parameters"] = history.historical_parameters(read_config(path / "experiment_config.yaml"))
             except (OSError, KeyError, TypeError, ValueError) as exc:
                 raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
-        return value
+        compact = compact_run_summary_response(
+            service, service.adapter.id, run_id, value, query
+        )
+        return compact if compact is not None else value
 
     @router.get("/runs/{run_id}/charts/{chart_id}/export")
     def chart_export(run_id: str, chart_id: str, format: Literal["png", "pdf"]):

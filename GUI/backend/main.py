@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from hardware_gate import hardware_allowed
 
+from lab_workflows import agent_views
 from lab_workflows.capabilities import discover
 from lab_workflows.knowledge import knowledge
 from lab_workflows.clock_sync import initialize_output_loads, synchronize_clocks
@@ -424,6 +425,8 @@ class HealthResponse(BaseModel):
     queued_hardware_jobs: int
     runtime_mode: Literal["lab", "dev"]
     active_data_types: list[str]
+    agent_api_version: int
+    agent_capabilities: list[str]
 
 
 class RestartResponse(BaseModel):
@@ -469,6 +472,8 @@ def health():
         "queued_hardware_jobs": manager.queued_hardware_count(),
         "runtime_mode": "lab" if hardware_allowed() else "dev",
         "active_data_types": _active_acquisition_data_types(),
+        "agent_api_version": agent_views.AGENT_API_VERSION,
+        "agent_capabilities": list(agent_views.AGENT_CAPABILITIES),
     }
 
 
@@ -1046,14 +1051,18 @@ def update_experiment_tag(tag_id: str, body: TagBody):
 
 
 @app.get("/api/experiments")
-def experiments():
+def experiments(
+    view: Literal["default", "compact"] = "default",
+    include_archived: bool = False,
+    query: str | None = None,
+):
     definitions = list_experiments(include_archived=True)
     catalog = public_catalog({item.id: item.category for item in definitions})
     try:
         mapping = load_mapping() if any(item.required_mapping_keys for item in definitions) else {}
     except Exception:
         mapping = None
-    return [
+    items = [
         _experiment_public(
             definition,
             catalog,
@@ -1064,11 +1073,46 @@ def experiments():
         )
         for definition in definitions
     ]
+    if view != "compact":
+        return items
+    projected = agent_views.project_experiment_catalog(
+        items, include_archived=include_archived, query=query
+    )
+    return {"experiments": projected, "total": len(projected)}
+
+
+def _experiment_workflow(experiment_id: str) -> dict[str, Any] | None:
+    for service in _workflow_session_services():
+        if service.adapter.id == experiment_id:
+            return service.stages.definition()
+    return None
 
 
 @app.get("/api/experiments/{experiment_id}")
-def experiment(experiment_id: str):
-    return _experiment_public(_experiment_or_404(experiment_id))
+def experiment(
+    experiment_id: str,
+    view: Literal["default", "compact"] = "default",
+    full: bool = False,
+):
+    definition = _experiment_or_404(experiment_id)
+    current = _experiment_public(definition)
+    if view != "compact":
+        return current
+    if current["archived"]:
+        raise HTTPException(
+            410,
+            f"实验已归档，GUI 仅保留卡片；代码位于 {ARCHIVE_PATH}，参数和历史数据仍保留。",
+        )
+    try:
+        return agent_views.project_show(
+            current,
+            _experiment_schema(definition),
+            _experiment_workflow(experiment_id),
+            experiment_id=experiment_id,
+            full=full,
+        )
+    except ValueError as exc:
+        raise HTTPException(500, f"实验投影失败：{exc}") from exc
 
 
 @app.get("/api/experiments/{experiment_id}/wiring-diff", response_model=ExperimentWiringDiff)
@@ -1292,8 +1336,14 @@ def jobs(
 
 
 @app.get("/api/jobs/{job_id}")
-def job(job_id: str, compact: bool = False):
+def job(
+    job_id: str,
+    compact: bool = False,
+    view: Literal["default", "compact"] = "default",
+):
     current = _job_or_404(job_id)
+    if view == "compact":
+        return agent_views.project_job_summary(current.public(), job_id=job_id, compact=compact)
     return current.compact() if compact else current.public()
 
 
