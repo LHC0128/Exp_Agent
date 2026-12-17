@@ -335,7 +335,8 @@ class StagedWorkflow:
 class StagedAnalysis:
     """离线分析。子类必填：stages、analysis_keys、steps（含 output_path/load_config/resolve_options/
     signature/fingerprint）、final_id、label，实现 run_step；可选 prepare、extra_outputs、
-    optional_outputs、result_value。"""
+    optional_outputs、glob_outputs、parameters_for、step_outcome、snapshot_summary、snapshot_extra、
+    post_init、failure_summary。"""
 
     # stages / steps 可由子类按实例改写（如多控制运行换清单、步骤绑定本实例），不声明为 ClassVar。
     stages: tuple[Stage, ...]
@@ -344,6 +345,9 @@ class StagedAnalysis:
     final_id: ClassVar[str]
     label: ClassVar[str] = "分析"
     first_id: ClassVar[str] = "B01"
+    refresh_statuses: ClassVar[tuple[str, ...]] = ("completed",)
+    record_parameter_fingerprint: ClassVar[bool] = True
+    failure_save_note: ClassVar[str] = "分析诊断保存亦失败："
 
     def __init__(self, run_dir, analysis_parameters=None):
         self.rules = DependencyRules(finish_id=None)
@@ -356,15 +360,18 @@ class StagedAnalysis:
         self.revision = previous.get("revision", 0)
         self.summary = deepcopy(previous.get("summary", {}))
         self.fingerprint = previous.get("fingerprint") or self.steps.fingerprint(self.run_dir)
-        self.options = {key: self.base_params.to_external()[key] for key in self.analysis_keys}
+        base_options = self.base_params.to_external() if self.base_params is not None else {}
+        self.options = {key: base_options[key] for key in self.analysis_keys if key in base_options}
         self.options.update({k: v for k, v in previous.get("options", {}).items() if k in self.analysis_keys})
         before = dict(self.options)
         self.params = self.steps.resolve_options(self.base_params, self.options | (analysis_parameters or {}))
-        self.options = {key: self.params.to_external()[key] for key in self.analysis_keys}
+        self.options = ({} if self.params is None else
+                        {key: self.params.to_external()[key] for key in self.analysis_keys})
         for stage in self.stages:
-            if any(self.options[key] != before[key] for key in stage.parameters):
+            if any(self.options.get(key) != before.get(key) for key in stage.parameters):
                 self.rules.invalidate(self.stages, self.states, stage.id)
         self._refresh()
+        self.post_init(previous)
 
     # ---- 子类实现 ----
     def run_step(self, item: str) -> dict[str, Any] | None:
@@ -381,6 +388,35 @@ class StagedAnalysis:
     def optional_outputs(self, item: str) -> set[str]:
         """清单外、存在时才记录与归档的附加产物文件名（不要求全部存在）。"""
         return set()
+
+    def glob_outputs(self, item: str) -> set[str]:
+        """按相对 results 路径模式发现的附加产物名（支持子目录）。"""
+        return set()
+
+    def parameters_for(self, item: str) -> dict[str, Any]:
+        """该节点写入状态的参数快照；默认只记录阶段声明的参数。"""
+        return {key: self.options[key] for key in self._stage(item).parameters}
+
+    def step_outcome(self, item: str, result: Any) -> tuple[str, str]:
+        """节点正常返回后的状态与错误；默认 completed、无错误。"""
+        return "completed", ""
+
+    def snapshot_summary(self, summary: dict[str, Any]) -> Any:
+        """对外与落盘快照的分析摘要；默认深拷贝。"""
+        return deepcopy(summary)
+
+    def snapshot_extra(self) -> dict[str, Any]:
+        """快照顶层附加字段；默认无。"""
+        return {}
+
+    def post_init(self, previous: dict[str, Any]) -> None:
+        """读取历史状态并刷新后补充实验特有属性；默认无。"""
+        return None
+
+    def failure_summary(self, status: str) -> None:
+        """异常收尾写入摘要状态后补充的标记。"""
+        if status == "quality_failed":
+            self.summary["quality_passed"] = False
 
     def result_value(self, summary: dict[str, Any]) -> Any:
         """execute 的返回值；默认返回摘要副本，需要返回节点原始结果时覆写。"""
@@ -405,7 +441,7 @@ class StagedAnalysis:
         for stage in self.stages:
             record = self.states[stage.id]
             names = record.get("files", {})
-            if record["status"] == "running" or (record["status"] == "completed" and (
+            if record["status"] == "running" or (record["status"] in self.refresh_statuses and (
                     not set(stage.artifacts).issubset(names) or any(self._signature(n) != s for n, s in names.items()))):
                 self.rules.invalidate(self.stages, self.states, stage.id)
                 self.revision += 1
@@ -417,7 +453,8 @@ class StagedAnalysis:
 
     def snapshot(self):
         return dict(run_id=self.run_dir.name, revision=self.revision, options=dict(self.options),
-                    steps=deepcopy(self.states), fingerprint=deepcopy(self.fingerprint), summary=deepcopy(self.summary))
+                    steps=deepcopy(self.states), fingerprint=deepcopy(self.fingerprint),
+                    summary=self.snapshot_summary(self.summary), **self.snapshot_extra())
 
     def persist(self):
         write_state(self.state_path, self.snapshot())
@@ -425,7 +462,7 @@ class StagedAnalysis:
 
     def _outputs(self, item):
         names = (set(self._stage(item).artifacts) | set(self.states[item].get("files", {}))
-                 | self.extra_outputs(item) | self.optional_outputs(item))
+                 | self.extra_outputs(item) | self.optional_outputs(item) | self.glob_outputs(item))
         return [path for name in sorted(names) if (path := self._path(name)).is_file()]
 
     def _archive(self, item):
@@ -434,7 +471,9 @@ class StagedAnalysis:
             backup = self.results / ("before_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f"))
             backup.mkdir()
             for path in paths:
-                path.replace(backup / path.name)
+                target = backup / path.relative_to(self.results)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(target)
             self.summary["backup_directory"] = backup.name
 
     def execute(self, selected, expected_revision=None):
@@ -463,15 +502,20 @@ class StagedAnalysis:
                     raise ValueError(f"分析输入计算期间发生变化，请重新执行 {self.first_id}")
                 stage = self._stage(item)
                 required = set(stage.artifacts) | self.extra_outputs(item)
-                artifacts = [p.name for p in self._outputs(item)]
+                artifacts = [p.relative_to(self.results).as_posix() for p in self._outputs(item)]
                 if not required.issubset(artifacts):
                     raise RuntimeError(f"{item} 缺少必需分析产物")
-                parameters = {key: self.options[key] for key in stage.parameters}
-                self.states[item] = dict(status="completed", error="", artifacts=artifacts,
-                    files={name: self._signature(name) for name in artifacts}, parameters=parameters,
-                    parameter_fingerprint=hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest(),
-                    revision=self.revision, input_fingerprint=deepcopy(self.fingerprint))
-                self.summary.update(result or {}, status="completed" if item == self.final_id else "partial")
+                status, error = self.step_outcome(item, result)
+                parameters = self.parameters_for(item)
+                record = dict(status=status, error=error, artifacts=artifacts,
+                    files={name: self._signature(name) for name in artifacts}, parameters=parameters)
+                if self.record_parameter_fingerprint:
+                    record["parameter_fingerprint"] = hashlib.sha256(
+                        json.dumps(parameters, sort_keys=True).encode()).hexdigest()
+                record.update(revision=self.revision, input_fingerprint=deepcopy(self.fingerprint))
+                self.states[item] = record
+                summary_status = ("completed" if item == self.final_id else "partial") if status == "completed" else status
+                self.summary.update(result or {}, status=summary_status)
                 self.persist()
         except BaseException as exc:
             status = "cancelled" if isinstance(exc, CANCELLED) else (
@@ -479,12 +523,11 @@ class StagedAnalysis:
             self.rules.invalidate(self.stages, self.states, item)
             self.states[item] = dict(status=status, error=str(exc))
             self.summary.update(status=status, error=str(exc))
-            if status == "quality_failed":
-                self.summary["quality_passed"] = False
+            self.failure_summary(status)
             try:
                 self.persist()
             except Exception as save_error:
-                add_exception_note(exc, f"分析诊断保存亦失败：{save_error}")
+                add_exception_note(exc, f"{self.failure_save_note}{save_error}")
             raise
         return self.result_value(self.summary)
 

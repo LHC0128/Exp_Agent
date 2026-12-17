@@ -666,16 +666,9 @@ LEGACY_ANALYSIS_SKELETONS = {
         "bb_power_scan_burst", "noise_spectrum_xy_demod3_r", "photon_shot_noise",
         "rf_sensitivity_constxy_frequency", "t1_calibration", "z_field_bandwidth",
     },
-    "FingerprintAnalysisWorkflow": {
-        "bell_bloom_z_field_calibration", "mx_main_field_calibration", "mx_y_rf_sensitivity",
-        "mx_z_field_calibration",
-    },
     "ResponseAnalysisWorkflow": {
         "mx_y_optimal_control_rf_frequency_response", "mx_y_rf_frequency_response",
         "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
-    },
-    "ContainedAnalysisWorkflow": {
-        "mx_main_field_scope_noise_spectrum", "mx_y_rf_probe_detuning_optimization", "projection_noise",
     },
 }
 
