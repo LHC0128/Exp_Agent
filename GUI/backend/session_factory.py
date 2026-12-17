@@ -8,12 +8,14 @@ from typing import TYPE_CHECKING, ClassVar
 
 from importlib import import_module
 
-from fastapi import HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 
 from lab_workflows.common import data_root
 
 from .workflow_history import (
-    WorkflowRunSummary, WorkflowRuns, history_list_base, list_history_runs, read_config, run_summary,
+    CompactSummaryQuery, CompactViewQuery, WorkflowRunSummary, WorkflowRuns,
+    compact_run_list_response, compact_run_summary_response, compact_summary_query,
+    compact_view_query, history_list_base, list_history_runs, read_config, run_summary,
 )
 from .workflow_sessions import WorkflowSessionService, conflict, create_router as workflow_router
 
@@ -115,11 +117,22 @@ def history_router(service):
     config_reader = service.history_config_reader
 
     @router.get("/runs", response_model=WorkflowRuns)
-    def runs(limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
-        return list_history_runs(service, limit, offset, config_reader=config_reader)
+    def runs(
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        query: CompactViewQuery = Depends(compact_view_query),
+    ):
+        value = list_history_runs(service, limit, offset, config_reader=config_reader)
+        compact = compact_run_list_response(
+            service.adapter.id, value, query, limit=limit, offset=offset
+        )
+        return compact if compact is not None else value
 
     @router.get("/runs/{run_id}/summary", response_model=WorkflowRunSummary)
-    def summary(run_id: str):
+    def summary(
+        run_id: str,
+        query: CompactSummaryQuery = Depends(compact_summary_query),
+    ):
         value = run_summary(service, run_id, config_reader=config_reader)
         path = service.run_directory(run_id, allow_running=True)
         try:
@@ -129,7 +142,10 @@ def history_router(service):
             service.finalize_summary(value, path)
         except (OSError, KeyError, TypeError, ValueError) as exc:
             raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
-        return value
+        compact = compact_run_summary_response(
+            service, service.adapter.id, run_id, value, query
+        )
+        return compact if compact is not None else value
 
     return router
 

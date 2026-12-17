@@ -16,16 +16,16 @@
 | `status` | GUI 健康状态与任务列表 | `GET /api/health` + `GET /api/jobs` | 只读 |
 | `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail]` | [研究笔记](../research/README.md)中的模型与分析方法，暂无已核实的实测记录 | `GET /api/knowledge` | 只读 |
 | `capabilities [--category TYPE] [--query TEXT] [--limit N] [--offset N]` | 概览或搜索 experiments、instruments、components、development、scripts | `GET /api/capabilities` | 只读 |
-| `list [--all] [--query TEXT]` | 实验目录与筛选 | `GET /api/experiments` | 只读 |
-| `show EXP [--full]` | 默认旧紧凑字段；`--full` 加约束/枚举/分析步骤/可用指标描述 | `GET /api/experiments/{id}`、`/schema`、`/workflow` | 只读 |
-| `job JOB_ID [--compact]` | 单任务摘要（不含 events）；`--compact` 仅摘要投影不含 result | `GET /api/jobs/{job_id}`（`--compact` 带 `compact=true`） | 只读 |
+| `list [--all] [--query TEXT]` | 实验目录与筛选 | `GET /api/experiments?view=compact`（可选 `include_archived`/`query`） | 只读 |
+| `show EXP [--full]` | 默认旧紧凑字段；`--full` 加约束/枚举/分析步骤/可用指标描述 | `GET /api/experiments/{id}?view=compact`（`--full` 带 `full=true`） | 只读 |
+| `job JOB_ID [--compact]` | 单任务摘要（不含 events）；`--compact` 仅摘要投影不含 result | `GET /api/jobs/{job_id}?view=compact`（`--compact` 带 `compact=true`） | 只读 |
 | `jobs [--request-id ID] [--experiment-id ID] [--status ...] [--kind ...] [--setup-id ...] [--limit N] [--offset N]` | 按条件查询任务摘要（返回数组，默认 limit=20） | `GET /api/jobs?...`（须 `X-Lab-Job-Query: 1` 响应头） | 只读 |
-| `wait JOB_ID [--timeout N] [--compact]` | 只读等待终态并返回摘要（不取消）；`--compact` 同 job | `GET /api/jobs/{job_id}`（`--compact` 带 `compact=true`，复用轮询） | 只读 |
-| `results EXP [RUN] [--limit N] [--offset N] [--full] [--metric PATH]... [--parameter NAME]...` | 运行列表或单次结果摘要；可附加物理量/历史参数 | `GET /api/experiments/{id}/runs` 或 `.../runs/{run_id}/summary`；请求指标时另加 `.../analysis` | 只读 |
-| `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...` | 比较同一实验多次运行的精简状态；可附加物理量/历史参数 | 每唯一 RUN `.../summary`，请求指标时再 `.../analysis`；预算按实际 GET 总数 | 只读 |
-| `compose SRC RUN DST --metric TARGET=PATH ... --parameter TARGET=NAME ...` | 只读生成跨实验复用计划（来源/值/单位/质量/可复用 overrides，不授权、不预检、不提交） | 源 RUN `.../summary`（含指标时另 `.../analysis`）；含参数时源 `/schema`；始终目标 `/schema`；不 POST | 只读 |
+| `wait JOB_ID [--timeout N] [--compact]` | 只读等待终态并返回摘要（不取消）；`--compact` 同 job | `GET /api/jobs/{job_id}?view=compact`（`--compact` 带 `compact=true`，复用轮询） | 只读 |
+| `results EXP [RUN] [--limit N] [--offset N] [--full] [--metric PATH]... [--parameter NAME]...` | 运行列表或单次结果摘要；可附加物理量/历史参数 | `GET .../runs?view=compact` 或 `.../runs/{run_id}/summary?view=compact`（`--full` 用原始 `/summary`）；指标/参数作为同一请求的查询参数 | 只读 |
+| `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...` | 比较同一实验多次运行的精简状态；可附加物理量/历史参数 | 每唯一 RUN 1 次 `.../summary?view=compact`（`metrics`/`parameters` 随同一请求）；预算按唯一 RUN 数 | 只读 |
+| `compose SRC RUN DST --metric TARGET=PATH ... --parameter TARGET=NAME ...` | 只读生成跨实验复用计划（来源/值/单位/质量/可复用 overrides，不授权、不预检、不提交） | 源 RUN 1 次 `.../summary?view=compact`（指标/参数随同一请求）；含参数时源 `/schema`；始终目标 `/schema`；不 POST | 只读 |
 | `analysis EXP RUN` | 离线分析状态精简投影 | `GET /api/experiments/{id}/runs/{run_id}/analysis` | 只读 |
-| `suggest EXP ... [--run-id RUN]...` | 根据历史运行给出一个候选或停止原因（只读，不自动提交） | schema、summary、analysis | 只读 |
+| `suggest EXP ... [--run-id RUN]...` | 根据历史运行给出一个候选或停止原因（只读，不自动提交） | schema、每 RUN 一次紧凑摘要（含指标与历史参数） | 只读 |
 | `analyze EXP RUN --revision N --steps B01,B02 [--param KEY=VALUE] [--request-id ID]` | 提交离线分析任务并立即返回 job_id（写分析产物，不等待） | 单次 `POST /api/experiments/{id}/runs/{run_id}/analysis` | 写操作 |
 | `run EXP ...` | 预检并运行实验 | `GET` 定义/schema/workflow、`POST /api/experiments/{id}/preflight`；实际运行 `POST .../runs` 或会话 `/sessions` 等 | 写操作 |
 | `submit EXP --allow EXP --steps a,b [--allow-param ...] [--param ...] [--dry-run] [--request-id ID]` | 按 run 同等预检后一次提交后台显式步骤并立即返回 | `GET` 定义/schema/workflow、`GET /api/health`+`/api/jobs`、`POST .../preflight`、单次 `POST .../sessions`（带 `parameters`+`step_ids`，可选 `request_id`） | 写操作 |
@@ -33,6 +33,10 @@
 | `cancel JOB_ID` | 请求取消并等待安全收尾 | `POST /api/jobs/{job_id}/cancel` + `GET /api/jobs/{job_id}` | 写操作 |
 | `device-read DEV` | 只读刷新设备状态（短时硬件锁） | `POST /api/devices/{device_id}/refresh` | 只读数据 |
 
+- 紧凑查询协议：`GET /api/health` 返回 `agent_api_version`（当前 `1`）与 `agent_capabilities`（当前 `["compact_views"]`）。
+  `LabClient` 每个实例首次执行紧凑只读查询（或写操作准备、取消）前先请求一次 `/api/health` 并缓存结果；旧 GUI 缺
+  `agent_api_version`/`agent_capabilities`、版本低于 1 或不含 `compact_views` 时，明确报「运行目录 GUI 版本过旧，需要发布」
+  并以退出码 2 结束，不静默回退到语义不同的原始查询路径。`status`/`run`/`submit` 原有的实时健康与空闲检查语义不变。
 - 查询命令（含 `jobs`、`wait`、`compare`、`compose`、`analysis`）只使用 GET；CLI 不调用任何配置写入端点，也没有 PUT/DELETE。
 - `analyze` 是写操作：单次 POST 执行离线分析并写/覆盖运行目录分析产物，与只读 `analysis` 查询不同。
 - `list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`analysis`、`show`、`status` 不申请硬件锁、不调用空闲检查，硬件忙时仍可查询。
@@ -56,6 +60,8 @@
 
 - 默认排除 `archived=true` 的实验；`--all` 才返回归档静态卡片。
 - `--query TEXT` 按 `id`、`title`、`description` 做不区分大小写子串筛选（匹配 GUI 生效的标题/描述）。
+- 请求 `GET /api/experiments?view=compact`（`--all` 带 `include_archived=true`，`--query` 带 `query`），服务端用共享 `agent_views`
+  完成过滤与投影，返回 `{"experiments": [...], "total": 过滤后条数}`；客户端按共享契约校验响应形状与 `total`，不再本地筛选。
 - `total` 是筛选后的条数。`experiments` 中每条仅含 `id`、`title`、`category`、`category_label`、`data_type`、`archived`、`can_analyze`。
   `id` 是后续 `show`、`results`、`run` 的稳定实验 ID；`can_analyze` 只表示支持分析，不代表分析已通过。
 - 归档项仅用于识别，不能运行；归档实验的 schema、历史与运行接口按 GUI 规则拒绝（404/410 → 退出码 2）。
@@ -65,10 +71,11 @@
 - 调用 `job_summary` 读取单任务摘要，省略 `events`；返回 `job_id`、`status`、`error`、`result`、`run_dir`
   等摘要字段（常见还有 `kind`、`setup_id`、`stage`、`percent`、`estimated_remaining_seconds`、`message`
   与创建/开始/结束时间；以实际输出为准）。`run_dir` 在 `result` 含 `run_dir`/`run_directory`/`output_dir` 时提取。
-- `--compact`（SDK `compact=True`）请求 `GET /api/jobs/{job_id}?compact=true` 并在客户端只投影摘要：
-  保留 `job_id`、`kind`、`setup_id`、`status`、`stage`、`percent`、`estimated_remaining_seconds`、`message`、
-  各时间戳与 `error`，不返回 `result`、`events` 及由 `result` 派生的 `run_dir`；即使旧服务忽略 `compact`
-  返回完整载荷，客户端也不透传 `events`/`result`。默认 `--compact` 缺省行为与输出保持不变。
+- 单任务摘要固定走一次 `GET /api/jobs/{job_id}?view=compact`：服务端用共享 `agent_views` 投影，默认返回 12 个精简字段
+  （`job_id`、`kind`、`setup_id`、`status`、`stage`、`percent`、`estimated_remaining_seconds`、`message`、各时间戳、`error`）
+  加 `result`/`run_dir`（不含 `events`），`run_dir` 由服务端从 `result` 的 `run_dir`/`run_directory`/`output_dir` 提取。
+  `--compact`（SDK `compact=True`）另带 `compact=true`，只保留上述 12 个字段，不返回 `result`、`run_dir` 与 `events`；
+  客户端按共享契约校验投影，缺字段或坏载荷退出码 2，不回退原始路径。默认输出保持不变。
 - `status` 为 `queued`/`running` 表示未结束，`completed`/`failed`/`cancelled` 为终态。
   **查询成功即退出码 0，即使任务失败或已取消**；必须读 `status`、`error`，不能只看退出码。
 - 未知任务 ID、接口错误或载荷异常 → 退出码 2。
@@ -89,8 +96,8 @@
 - 只读轮询 `GET /api/jobs/{job_id}`（每轮调用 `job_summary`，复用既有轮询间隔），直到
   `completed`/`failed`/`cancelled`，返回与 `job` 同形的摘要（不含 `events`）。终态查询成功即退出码 0
   （含 failed/cancelled，必须读 `status`、`error`）。
-- `--compact`（SDK `compact=True`）每轮 GET 带 `compact=true`，返回同 `job --compact` 的精简摘要投影
-  （不含 `result`/`events`/`run_dir`）；默认输出保持原样（仍含 `result`/`run_dir`，不含 `events`）。
+- 每轮 `GET /api/jobs/{job_id}?view=compact`（`--compact` 时另带 `compact=true`），返回同 `job` 的服务端紧凑摘要
+  （默认含 `result`/`run_dir`、不含 `events`；`--compact` 不含 `result`/`events`/`run_dir`）。
 - `--timeout` 默认 3600 秒，必须为正的有限数；超时或 Ctrl+C 退出码 2，错误文本明确“未请求取消”，
   不发起 `cancel`、不改变任务状态，可再次 `wait` 或显式 `cancel`。`wait` 从不返回退出码 1/3。
 - 未知任务、接口错误、畸形载荷或非法路径段 → 退出码 2；`wait` 不申请硬件锁、不调用空闲检查。
@@ -111,14 +118,17 @@
   `false` 为共享/非切向形状，请求 `--metric`/`compare --metric` 时按当前 TANGENT_MODE 选对应路径，勿混用）
   与线圈常数 `coil-constant-calibration`。其它实验 `metrics=[]`，
   仍可用下方 `--metric` 显式点路径提取标量（单位/来源为 `null`）。`unit_source` 记录核实单位的代码位置；
-  不读取产物文件、不猜单位。首批 3 个实验之外没有内置单位映射；`--full` 不增加 GET（仍为 3 个）。
+  不读取产物文件、不猜单位。首批 3 个实验之外没有内置单位映射；`--full` 不增加 GET（仍为 1 个）。
   `description`、`group`、`roles`、`settings` 等不进入 `fields`；完整字段定义仍可由
   `GET /api/experiments/{id}/schema` 获取。
-- 两种模式都固定使用既有 3 个 GET（`GET /api/experiments/{id}`、`/schema`、`/workflow`），不增加请求。
-  兼容旧后端：workflow 响应缺少 `analysis` 时 `--full` 的 `analysis_steps` 为 `[]`；`mode=job`（无 workflow）
-  不输出 `steps`、`finish_step_id`、`analysis_steps`。`show` 只读，不申请硬件锁、不触发预检或运行。
+- 两种模式都只发 1 次 `GET /api/experiments/{id}?view=compact`（`--full` 带 `full=true`），由服务端从定义、schema 与
+  已注册会话流程生成同一投影；客户端只按共享契约校验紧凑响应。`mode=job`（无 workflow）不输出 `steps`、
+  `finish_step_id`、`analysis_steps`；归档实验的 compact 请求由服务端返回 410（退出码 2）。
+  旧版 GUI 缺紧凑协议字段时直接报「运行目录 GUI 版本过旧，需要发布」并退出码 2，不再分别请求定义/schema/workflow
+  或回退旧路径。`show` 只读，不申请硬件锁、不触发预检或运行。
 - `status` 返回 `{"health": ..., "jobs": ...}`；`health` 含 `status`、`instance_id`、
-  `hardware_busy`、`queued_hardware_jobs`、`runtime_mode`、`active_data_types`。`jobs` 是新到旧的摘要数组。
+  `hardware_busy`、`queued_hardware_jobs`、`runtime_mode`、`active_data_types` 与紧凑协议字段
+  `agent_api_version`、`agent_capabilities`。`jobs` 是新到旧的摘要数组。
 - `device-read DEV` 不需要 `--allow`，但会检查空闲并占用 GUI 短时硬件锁；忙时退出码 2。
 
 ## 3. 运行、预检与授权
@@ -232,7 +242,7 @@
 | --- | --- |
 | 0 | 命令成功。`run`/`script-run` 要求 `status` 为 `completed` 或 `dry_run`、无 `interrupted`、无 `session_error` 且无 `step_states` 为 `failed`/`quality_failed`/`cancelled`；`submit` 表示会话/任务已创建，`analyze` 表示分析任务已创建（均可能仍为 queued，需后续查询，不代表实验/分析成功）；`job`/`jobs`/`wait` 查询成功、`compare`/`compose`/`analysis` 查询成功即为 0（`wait` 的 failed/cancelled 也返回 0，`jobs` 可能包含恢复的中断/终态记录，`compose` 仅生成计划，均不代表实验或收尾成功） |
 | 1 | 任务已开始但以失败、取消、步骤失败或中断结束；仍向 stdout 输出报告 JSON |
-| 2 | 开始前被拒绝（参数/授权/预检/忙碌/非运行模式/归档/提交步骤非法/旧服务不支持）、`submit` 或 `analyze` 输入非法/`request_id` 非法/响应丢失/缺少有效任务 ID、旧服务 422 或 409 幂等冲突（保留详情、`X-Error-Code` 与查回提示）、`jobs` 缺 `X-Lab-Job-Query: 1` 头或坏载荷/筛选非法、HTTP 409/404/422 等接口错误、`results`/`compare` 字段列表非法或与 `--full` 互斥、`compare` 按实际 GET 总数超预算、`compose` 映射为空/重复/目标不存在/只读/类型或单位不符/越界/枚举不符/源指标 blocked 或非有限/历史参数缺失/质量失败/源或目标 schema 坏、任一运行摘要/分析载荷坏或接口失败、`wait` 超时或中断（明确未请求取消）、只读查询失败/坏载荷、无法连接 8000；错误文本在 stderr，不输出 JSON |
+| 2 | 开始前被拒绝（参数/授权/预检/忙碌/非运行模式/归档/提交步骤非法/旧服务不支持/运行目录 GUI 版本过旧或缺少紧凑协议字段）、`submit` 或 `analyze` 输入非法/`request_id` 非法/响应丢失/缺少有效任务 ID、旧服务 422 或 409 幂等冲突（保留详情、`X-Error-Code` 与查回提示）、`jobs` 缺 `X-Lab-Job-Query: 1` 头或坏载荷/筛选非法、HTTP 409/404/422 等接口错误、`results`/`compare` 字段列表非法或与 `--full` 互斥、`compare` 所需每唯一 RUN 一次 GET 超预算、`compose` 映射为空/重复/目标不存在/只读/类型或单位不符/越界/枚举不符/源指标 blocked 或非有限/历史参数缺失/质量失败/源或目标 schema 坏、任一紧凑摘要投影/分析载荷坏或接口失败、`wait` 超时或中断（明确未请求取消）、只读查询失败/坏载荷、无法连接 8000；错误文本在 stderr，不输出 JSON |
 | 3 | 已请求取消但未在时限内确认安全收尾（或清理阶段再次中断）；错误文本在 stderr，不输出 JSON |
 
 - 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `python -X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本。
@@ -248,25 +258,27 @@
 
 ### `results EXP [--limit N] [--offset N]`
 
-- 无 `RUN` 时查询 `GET /api/experiments/{id}/runs?limit=&offset=`；默认 `limit=20`、`offset=0`，
+- 无 `RUN` 时查询 `GET /api/experiments/{id}/runs?view=compact&limit=&offset=`；默认 `limit=20`、`offset=0`，
   `limit` 允许 1..500，非法值 → 退出码 2。
 - 输出：`{"experiment_id": ..., "total": ..., "limit": ..., "offset": ..., "runs": [...]}`。
-  `runs` 条目由对应实验的历史接口返回，常见字段为 `run_id`、`timestamp`、`run_tag`、`completion_status`、
-  `artifacts`（旧路由族可能附带其他字段）。列表按运行 ID/时间倒序由 GUI 决定，CLI 不重排。
+  服务端按共享投影校验并过滤条目，`runs` 每项只保留存在的规范字段 `run_id`、`timestamp`、`run_tag`、
+  `completion_status`、`analysis_status`、`artifacts`（旧路由族附带的额外字段被丢弃）；客户端按共享契约校验响应形状。
+  列表按运行 ID/时间倒序由 GUI 决定，CLI 不重排。
 
 ### `results EXP RUN [--full] [--metric PATH]... [--parameter NAME]...`
 
-- 指定 `RUN` 时禁用分页，查询 `GET /api/experiments/{id}/runs/{run_id}/summary`，并调用
-  `tools.lab_result_summary.summarize_run(experiment_id, run_id, summary)` 输出精简字典：
+- 指定 `RUN` 时禁用分页，查询 `GET /api/experiments/{id}/runs/{run_id}/summary?view=compact`，由服务端用共享投影输出精简字典：
   `experiment_id`、`run_id`、`completion_status`、`analysis_status`、`criteria_pass`（`true`/`false`/`null`）、
-  `artifact_count`。
-- `--full` 仅在指定 `RUN` 时生效，返回 HTTP 原始摘要而不调用精简器；原始摘要形状随实验族不同（通用路由与旧路由族字段不同），
-  可能很大，只在精简摘要不足时使用。指定 `RUN` 时禁用分页（分页参数不适用）；非法 `limit`/`offset`、非法路径段按错误输入拒绝。
+  `artifact_count`。客户端不再先取原始摘要再调用本地精简器，只按共享契约校验紧凑响应（身份不一致或坏载荷 → 退出码 2）。
+- `--full` 仅在指定 `RUN` 时生效，走原始 `GET .../summary`（不带 `view=compact`），返回 HTTP 原始摘要；
+  原始摘要形状随实验族不同（通用路由与旧路由族字段不同），可能很大，只在精简摘要不足时使用。
+  指定 `RUN` 时禁用分页（分页参数不适用）；非法 `limit`/`offset`、非法路径段按错误输入拒绝。
 - `--metric PATH` 与 `--parameter NAME` 均可重复（SDK/MCP 对应 `metrics`/`parameters` 字符串列表），只与 `RUN` 一起使用，
   且与 `--full` 互斥；空列表、重复项、非法名字/点路径、列表查询带这些参数均在发任何 HTTP 前以退出码 2 拒绝。
-  请求 `--metric` 时每个 RUN 在 `/summary` 之后额外发 1 次 `GET .../analysis`；只请求 `--parameter` 或什么都不请求时
-  仍只发 1 次 `/summary` GET，默认六字段输出不变。
-- `--metric` 只从已校验的 `GET .../analysis` 的 `summary` 提取，不读取 `results/summary.json`、`analysis.yaml` 等文件。
+  `--metric`/`--parameter` 作为查询参数附在同一次 `GET .../summary?view=compact` 上，每 RUN 固定 1 次 GET，
+  不再额外请求 `/analysis`；默认六字段输出不变。
+- `--metric` 由服务端在同一次请求中读取当前分析状态（复用 `analysis_state` 校验）并从分析 `summary` 提取，不读取
+  `results/summary.json`、`analysis.yaml` 等文件；客户端校验服务端投影形状。
   输出 `metrics` 列表按请求顺序给出每项：`path`（保留原键名，含嵌套点路径）、`value`（有限数值标量或 `null`）、
   `unit`/`unit_source`（已核实映射或 `null`）、`status`（`ok`/`unavailable`/`blocked`），非 `ok` 时附 `reason`；
   若同一份 `summary` 存在目录声明的同源明确不确定度且取到有限数值，才附 `uncertainty`（`path`/`value`/`unit`/`unit_source`）。
@@ -280,38 +292,38 @@
   不输出数值，`value=null`、`status="unavailable"` 并给出原因。线圈常数标定的 B04 报告步骤会将已有的拟合不确定度传到摘要。
   旧运行和其他实验缺少同源不确定度时省略 `uncertainty`。
 - 指标请求的完整性检查：输出 `metrics_status`（`ok`/`blocked`）与 `metrics_reason`（`ok` 时为 `null`）。只有
-  `/summary` 的 `completion_status="completed"`、`analysis_status="completed"`，`GET .../analysis` 为 200 且
-   `summary.status="completed"`，摘要与当前分析状态一致、分析步骤全部 `completed` 时才输出数值；若采集未完成/失败/取消、
+  采集 `completion_status="completed"`、`analysis_status="completed"`，服务端当前分析状态接口为 200 且
+  `summary.status="completed"`，摘要与当前分析状态一致、分析步骤全部 `completed` 时才输出数值；若采集未完成/失败/取消、
   摘要或当前分析未完成/过期（如 `stale`、`quality_failed`、`not_started`）、摘要 `analysis_error` 非空、状态冲突、
-  步骤未全部完成，或 `/analysis` 返回 HTTP 409/422，则 `metrics_status="blocked"`、`metrics_reason` 说明原因，
+  步骤未全部完成，或分析状态接口返回 HTTP 409/422，则 `metrics_status="blocked"`、`metrics_reason` 说明原因，
   所有指标 `value=null`、`status="blocked"`，
-  不输出 `native_quality`；此时只读查询仍退出码 0（报告本身可用，不代表实验成功）。`/analysis` 载荷身份或结构非法
-  （复用 `analysis_state` 校验）以及 404/5xx/传输错误仍退出码 2。
-- 允许输出指标时另附 `native_quality` 对象，只复制 `/analysis.summary` 中实际存在的原生质量字段
-  （`quality_passed`、`success`、`phase_referral.quality`，键名为原始路径）；它与 `/summary` 精简器得到的
-  `criteria_pass` 严格分开，不把 `quality_passed`/`success` 折算为 `criteria_pass`，也不引入阈值或综合结论。
-- `--parameter` 从同一 `/summary` 响应的历史 `parameters` 快照读取（不发 schema/预检/额外 GET，禁用当前默认值填空）。
+  不输出 `native_quality`；此时只读查询仍退出码 0（报告本身可用，不代表实验成功）。分析状态载荷身份或结构非法、
+  分析状态接口 404/5xx/传输错误或紧凑摘要投影失败仍退出码 2。
+- 允许输出指标时另附 `native_quality` 对象，只复制分析 `summary` 中实际存在的原生质量字段
+  （`quality_passed`、`success`、`phase_referral.quality`，键名为原始路径）；它与 `criteria_pass` 严格分开，
+  不把 `quality_passed`/`success` 折算为 `criteria_pass`，也不引入阈值或综合结论。
+- `--parameter` 从同一紧凑摘要响应的历史 `parameters` 快照读取（不发 schema/预检/额外 GET，禁用当前默认值填空）。
   输出 `parameters` 列表按请求顺序给出每项：`name`、`value`（原值，存在且为 `null` 时为 `null`）、`status`
   （`ok`/`missing`/`unavailable`）与必要的 `reason`；快照缺该键时 `status="missing"`、`value=null`，绝不回退到 schema
   当前默认值；`parameters` 缺失或不是对象时 `status="unavailable"`。参数列表与指标状态相互独立，指标被阻塞时仍返回参数。
-- 归档实验、未知运行、摘要身份（`experiment_id`/`run_id`）与请求不一致、非对象载荷 → 退出码 2；
+- 归档实验、未知运行、紧凑摘要身份（`experiment_id`/`run_id`）与请求不一致、非对象或字段非法载荷 → 退出码 2；
   不读取 NPZ/YAML 文件，也不写运行目录。
 
 ### `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...`
 
 - 同一实验的多个运行必须由调用方显式列出（至少一个）；按输入顺序保留并去重（首次出现位置生效），
-  不接受自动枚举全历史或跨实验列表。`--budget` 为正整数，默认 10，表示本次最多允许的 GET 次数；
-  **按实际 GET 总数**预算：默认每个唯一 RUN 1 次 `GET .../runs/{run_id}/summary`；请求 `metrics` 时每个唯一 RUN
-  再加 1 次 `GET .../analysis`（共 2 次）；只请求 `parameters` 仍为 1 次。实际所需次数超过 `budget` 时在发任何
-  GET 前直接退出码 2（错误文本给出所需次数与 `budget`）。
+  不接受自动枚举全历史或跨实验列表。`--budget` 为正整数，默认 10，表示本次最多允许的唯一 RUN 查询次数；
+  每个唯一 RUN 固定 1 次 `GET .../runs/{run_id}/summary?view=compact`（`metrics`/`parameters` 作为同一请求的
+  查询参数，不额外发 GET）。所需次数（唯一 RUN 数）超过 `budget` 时在发任何 RUN 请求前直接退出码 2
+  （错误文本给出所需次数与 `budget`）；首次 `/api/health` 版本协商不计入预算。
 - 输出：`{"experiment_id": ..., "budget": N, "total": M, "runs": [...]}`；`runs` 中每条仅保留
   `run_id`、`completion_status`、`analysis_status`、`criteria_pass`、`artifact_count` 五个字段（默认不变）；
-  请求 `metrics`/`parameters` 时每条复用 `results(exp, run, ...)` 的同一投影函数，追加对应的 `metrics`、
+  请求 `metrics`/`parameters` 时每条复用 `results(exp, run, ...)` 的同一紧凑投影格式，追加对应的 `metrics`、
   `metrics_status`、`metrics_reason`、`native_quality`、`parameters` 字段，不重复实现提取或放宽状态检查。
   `criteria_pass` 严格保留 `true`/`false`/`null`，不推断质量、不输出综合结论或排名，不改变摘要。
-- 指标状态被阻塞（采集未完成、摘要/分析过期未完成、冲突、`/analysis` 409/422 等）不算查询失败：该运行保留
+- 指标状态被阻塞（采集未完成、摘要/分析过期未完成、冲突、分析状态 409/422 等）不算查询失败：该运行保留
   `metrics_status="blocked"`、`metrics_reason` 与 `value=null` 的指标项，不输出数值，其余运行继续按请求顺序返回。
-  任一运行查询失败（404/5xx、`/summary` 或 `/analysis` 坏载荷/身份不一致、字段列表非法等）立即停止并退出码 2，不返回部分结果；
+  任一运行查询失败（404/5xx、紧凑摘要或分析载荷坏/身份不一致、字段列表非法等）立即停止并退出码 2，不返回部分结果；
   非法路径段、空列表、非法 `budget` 在发请求前拒绝。`compare` 只比较状态，不读取 NPZ/YAML/产物内容，
   不做过滤/排序 DSL 或离线重算。
 
@@ -324,10 +336,11 @@
   `NAME` 映射到目标字段 `TARGET`。映射必须显式非空（两个映射至少给一项，给空映射也拒绝），目标字段在
   指标与参数之间也必须唯一；目标或源为空、重复目标、非法路径段在发 HTTP 前退出码 2。
 - 固定复用现有只读接口，不调用 `show` 全包、不 POST/不写盘/不申请硬件锁/不做空闲检查：
-  调用 `results(SRC, RUN, metrics=..., parameters=...)` 一次：仅指标时 `GET .../summary` + `GET .../analysis`
-  （2 次），仅历史参数时只 `GET .../summary`（1 次），两者同给为 2 次；有历史参数映射时再
-  `GET /api/experiments/SRC/schema`，并始终 `GET /api/experiments/DST/schema`。总计仅指标 3 GET、
-  仅参数 3 GET、两者 4 GET。任一 GET 失败、载荷坏或 schema 非法均退出码 2，不返回部分计划。
+  调用 `results(SRC, RUN, metrics=..., parameters=...)` 一次：固定 1 次 `GET .../summary?view=compact`
+  （指标/历史参数随同一请求传递，不额外请求 `/analysis`）；有历史参数映射时再 `GET /api/experiments/SRC/schema`，
+  并始终 `GET /api/experiments/DST/schema`。总计仅指标 2 GET（紧凑摘要 + 目标 schema）、仅参数 3 GET
+  （紧凑摘要 + 源/目标 schema）、两者 3 GET；源与目标相同则源 schema 复用目标 schema，仅参数或两者为 2 GET。
+  任一 GET 失败、载荷坏或 schema 非法均退出码 2，不返回部分计划。
 - 输出紧凑计划（CLI stdout / SDK / MCP `report` 同形）：
   `source_experiment_id`、`run_id`、`target_experiment_id`、`quality`、`metrics`、`parameters`、`overrides`。
   - `metrics` 每项含 `target`、`source`（源指标路径）、`value`、`unit`、`unit_source`；`parameters` 每项含
@@ -376,7 +389,7 @@
   `run_dir` 末级目录名查询本次运行。并发运行时，历史列表第一项可能属于其他任务。
 - `results`/`compare` 请求 `metrics` 时，只有状态检查通过（`metrics_status="ok"`）才输出数值；`blocked` 时
   `metrics_reason` 说明原因、指标 `value=null`，仍为查询成功（退出码 0），不能把 `null` 当测量值。
-  `native_quality` 是 `/analysis.summary` 的原生质量字段，与 `criteria_pass` 分开，不得互相推断；
+  `native_quality` 是分析 `summary` 的原生字段，与 `criteria_pass` 分开，不得互相推断；
   `parameters` 中 `status="missing"` 表示历史快照没有该键，`value=null` 不等于存在且为 `null`（后者 `status="ok"`）。
 - `completed` 不代表科学验收通过；`criteria_pass=null` 不等于通过；`quality_failed`/`failed`/`cancelled`
   必须按失败或未完成报告，不能静默重试或伪造通过；`stale`/`partial` 表示需要按实验流程重算或补步骤。
@@ -403,7 +416,8 @@
   不代表实验或安全收尾成功，必须读状态与错误。旧版 GUI 不支持 `step_ids`/`request_id`（422/409）时直接
   拒绝，不自动降级或回退。`jobs` 必须校验 `X-Lab-Job-Query: 1`，不因键命中就冒充同参数任务。
 - `request_id` 只用于新后台选步会话与离线分析，绑定规范请求指纹；撤销/换根/清库会失去找回与幂等窗口。
-  `--compact` 仅影响 job/wait 的本地摘要投影与 GET 查询，默认输出不变。
+  `--compact` 仅影响 job/wait 的紧凑投影（请求 `view=compact&compact=true`，省略 result/run_dir），默认输出不变；
+  所有紧凑查询都要求运行目录 GUI 提供 `agent_api_version`/`compact_views`，旧 GUI 明确报版本过旧并退出码 2，不回退原始路径。
 - `analyze` 会写/覆盖运行目录分析产物，执行前确认 `revision`、步骤与参数来自当前运行；不要自动重试或
   回退旧分析接口，`analysis` 只读查询不能替代分析执行。分析本身不连接仪器、不占用采集硬件队列，但会
   产生磁盘写入，仍不得在未确认目标时触发。
@@ -421,7 +435,7 @@
 - `--max-rounds` 限制轮数，`--request-id` 标识一次搜索。派生键形如 `ID:1:session` 和
   `ID:1:analysis`，每个键最多 128 个可见 ASCII 字符。
 
-`suggest` 读取一次 schema，按顺序为每个 `--run-id` 读取摘要和分析状态。仅当
+`suggest` 读取一次 schema，按顺序为每个 `--run-id` 读取一次紧凑摘要（含指标与历史参数，不再额外请求分析状态）。仅当
 `status=suggested` 时给出下一候选。历史参数必须与二分路径一致。它不会提交任务或核验授权。
 历史记录由调用方选择，需另行确认实验条件、任务归属和收尾状态。
 
@@ -437,6 +451,7 @@
 ## 可复现的接口成本基准
 
 在开发环境执行 `python -m tools.benchmark_agent`。它在系统临时目录生成两组合成线圈数据并执行真实离线分析，
-通过进程内 TestClient 读取结果和目标参数定义。不会访问运行服务或仪器。输出比较同一次调用所需的原始响应总和
+通过进程内 TestClient 以 `view=compact` 读取结果和目标参数定义（版本握身在场景计数前完成，不计入 GET 数）。
+不会访问运行服务或仪器。输出比较同一次调用所需的原始响应总和
 与 SDK 结果，双方均采用无缩进 UTF-8 JSON。每条结果单独列 HTTP GET 次数。该口径不计模型提示词、工具定义、
 宿主截断、分析时间或预先编写过滤代码的成本，不能直接换算为 token 或完整任务耗时。

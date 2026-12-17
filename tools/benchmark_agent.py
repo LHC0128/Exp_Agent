@@ -59,6 +59,13 @@ def _fixture(root: Path) -> FastAPI:
     def target_schema():
         return get_experiment(TARGET).schema()
 
+    @app.get("/api/health")
+    def health():
+        return {
+            "status": "ok", "runtime_mode": "lab",
+            "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+        }
+
     for run, k in zip(RUNS, (617.25, 649.75), strict=True):
         source = make_run(root / run, k_hz_per_ma=k)
         directory = root / "data" / service.adapter.data_type / run
@@ -75,28 +82,29 @@ def benchmark() -> tuple[dict, dict]:
         with TestClient(_fixture(Path(temp))) as http:
             recorder = _ReadOnly(http)
             lab = LabClient(recorder)
+            lab._negotiate_agent_api()
             for scenario in ("compare", "compose"):
                 recorder.payloads.clear()
                 if scenario == "compare":
                     output = lab.compare(SOURCE, RUNS, metrics=["K_Hz_per_mA", "I0_ma"],
                                          parameters=["CURRENT_STEP_MA"])
                     for i, row in enumerate(output["runs"]):
-                        history, state = recorder.payloads[2 * i:2 * i + 2]
-                        summary = state["summary"]
+                        summary = recorder.payloads[i]
                         slope, crossing = row["metrics"]
-                        if not (row["run_id"] == history["run_id"] == state["run_id"] == RUNS[i]
+                        if not (summary["experiment_id"] == SOURCE
+                                and summary["run_id"] == row["run_id"] == RUNS[i]
                                 and row["metrics_status"] == "ok" and row["criteria_pass"] is None
-                                and slope["value"] == summary["K_Hz_per_mA"]
-                                and slope["uncertainty"]["value"] == summary["K_uncertainty_Hz_per_mA"]
-                                and crossing["value"] == summary["I0_ma"]
-                                and crossing["uncertainty"]["value"] == summary["I0_uncertainty_ma"]
-                                and row["parameters"][0]["value"] == history["parameters"]["CURRENT_STEP_MA"]):
+                                and slope["value"] == summary["metrics"][0]["value"]
+                                and slope["uncertainty"]["value"] == summary["metrics"][0]["uncertainty"]["value"]
+                                and crossing["value"] == summary["metrics"][1]["value"]
+                                and crossing["uncertainty"]["value"] == summary["metrics"][1]["uncertainty"]["value"]
+                                and row["parameters"][0]["value"] == summary["parameters"][0]["value"]):
                             raise ValueError("比较结果与历史数据不一致")
                 else:
                     output = lab.compose(SOURCE, RUNS[0], TARGET, metrics={FIELD: "K_Hz_per_mA"})
-                    _, state, schema = recorder.payloads
+                    state, schema = recorder.payloads
                     field = next(item for item in schema["fields"] if item["name"] == FIELD)
-                    if not (output["overrides"] == {FIELD: state["summary"]["K_Hz_per_mA"]}
+                    if not (output["overrides"] == {FIELD: state["metrics"][0]["value"]}
                             and output["metrics"][0]["unit"] == field["unit"] == "Hz/mA"
                             and output["quality"]["criteria_pass"] is None):
                         raise ValueError("组合计划未保持标定值、单位与判据")

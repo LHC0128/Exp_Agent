@@ -447,32 +447,100 @@ class FakeQueryBackend:
         self.show_experiments: dict[str, tuple[dict[str, Any], dict[str, Any], dict[str, Any] | None]] = {}
         self.malformed: dict[str, Any] = {}
         self.errors: dict[str, tuple[int, str]] = {}
+        self.health: dict[str, Any] = {
+            "status": "ok", "runtime_mode": "lab", "hardware_busy": False,
+            "queued_hardware_jobs": 0, "agent_api_version": 1,
+            "agent_capabilities": ["compact_views"],
+        }
+
+    def _compact_summary(self, run_id: str, raw: Any, request: httpx.Request) -> httpx.Response:
+        views = lab_client._agent_views
+        params = request.url.params
+        metrics = params.get_list("metrics") or None
+        parameters = params.get_list("parameters") or None
+        try:
+            metric_paths = views.validate_metric_paths(metrics)
+            parameter_names = views.validate_parameter_names(parameters)
+        except ValueError as exc:
+            return httpx.Response(422, json={"detail": str(exc)})
+        analysis = None
+        analysis_error = None
+        if metric_paths is not None:
+            analysis_path = f"/api/experiments/{EXP}/runs/{run_id}/analysis"
+            if analysis_path in self.errors:
+                status, detail = self.errors[analysis_path]
+                if status not in (409, 422):
+                    return httpx.Response(status, json={"detail": detail})
+                analysis_error = {"status": status, "detail": detail, "error_code": None}
+            else:
+                if analysis_path in self.malformed:
+                    raw_analysis = self.malformed[analysis_path]
+                elif run_id in self.analysis_payloads:
+                    raw_analysis = self.analysis_payloads[run_id]
+                elif run_id == RUN:
+                    raw_analysis = self.analysis_payload
+                else:
+                    return httpx.Response(404, json={"detail": "未知分析路径"})
+                try:
+                    projected, inner = views.project_analysis_payload(EXP, run_id, raw_analysis)
+                except ValueError as exc:
+                    return httpx.Response(500, json={"detail": f"分析状态投影失败：{exc}"})
+                analysis = {"state": projected, "summary": inner}
+        try:
+            content = views.project_run_summary(
+                EXP, run_id, raw,
+                metrics=metric_paths, parameters=parameter_names,
+                analysis=analysis, analysis_error=analysis_error,
+            )
+        except ValueError as exc:
+            return httpx.Response(500, json={"detail": f"运行摘要投影失败：{exc}"})
+        return httpx.Response(200, json=content)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if request.method != "GET":
             return httpx.Response(405, json={"detail": "测试只接受纯 GET"})
         path = request.url.path
+        params = request.url.params
         if path in self.malformed:
             return httpx.Response(200, json=self.malformed[path])
         if path in self.errors:
             status, detail = self.errors[path]
             return httpx.Response(status, json={"detail": detail})
+        if path == "/api/health":
+            return httpx.Response(200, json=copy.deepcopy(self.health))
         if path == "/api/experiments":
+            if params.get("view") == "compact":
+                try:
+                    items = lab_client._agent_views.project_experiment_catalog(
+                        copy.deepcopy(self.experiments),
+                        include_archived=params.get("include_archived") == "true",
+                        query=params.get("query"),
+                    )
+                except ValueError as exc:
+                    return httpx.Response(500, json={"detail": str(exc)})
+                return httpx.Response(200, json={"experiments": items, "total": len(items)})
             return httpx.Response(200, json=self.experiments)
         if path == "/api/jobs":
-            self.job_queries.append(dict(request.url.params))
+            self.job_queries.append(dict(params))
             headers = {"X-Lab-Job-Query": "1"} if self.job_query_header else None
             return httpx.Response(200, json=copy.deepcopy(self.job_query_payload), headers=headers)
         if path.startswith("/api/jobs/"):
-            self.job_detail_params.append(dict(request.url.params))
+            self.job_detail_params.append(dict(params))
             job_id = path.removeprefix("/api/jobs/")
             if job_id in self.jobs:
-                return httpx.Response(200, json=self.jobs[job_id])
+                raw = self.jobs[job_id]
+                if params.get("view") == "compact":
+                    try:
+                        raw = lab_client._agent_views.project_job_summary(
+                            raw, job_id=job_id, compact=params.get("compact") == "true"
+                        )
+                    except ValueError as exc:
+                        return httpx.Response(500, json={"detail": str(exc)})
+                return httpx.Response(200, json=raw)
             return httpx.Response(404, json={"detail": f"未知任务: {job_id}"})
         if path == f"/api/experiments/{EXP}/runs":
-            params = dict(request.url.params)
-            self.request_params.append(params)
+            self.request_params.append(dict(params))
             try:
                 limit = int(params.get("limit", "50"))
                 offset = int(params.get("offset", "0"))
@@ -480,16 +548,28 @@ class FakeQueryBackend:
                 return httpx.Response(422, json={"detail": "分页参数无效"})
             if not 1 <= limit <= 500 or offset < 0:
                 return httpx.Response(422, json={"detail": "分页参数无效"})
-            return httpx.Response(200, json={"runs": copy.deepcopy(RUNS), "total": 7})
+            value = {"runs": copy.deepcopy(RUNS), "total": 7}
+            if params.get("view") == "compact":
+                try:
+                    value = lab_client._agent_views.project_run_list_response(
+                        value, experiment_id=EXP, limit=limit, offset=offset
+                    )
+                except ValueError as exc:
+                    return httpx.Response(500, json={"detail": str(exc)})
+            return httpx.Response(200, json=value)
         summary_prefix = f"/api/experiments/{EXP}/runs/"
         if path.startswith(summary_prefix) and path.endswith("/summary"):
             run_id = path[len(summary_prefix):-len("/summary")]
-            self.request_params.append(dict(request.url.params))
+            self.request_params.append(dict(params))
             if run_id in self.run_summaries:
-                return httpx.Response(200, json=self.run_summaries[run_id])
-            if run_id == RUN:
-                return httpx.Response(200, json=self.raw_summary)
-            return httpx.Response(404, json={"detail": "运行目录不存在"})
+                raw = self.run_summaries[run_id]
+            elif run_id == RUN:
+                raw = self.raw_summary
+            else:
+                return httpx.Response(404, json={"detail": "运行目录不存在"})
+            if params.get("view") == "compact":
+                return self._compact_summary(run_id, raw, request)
+            return httpx.Response(200, json=raw)
         analysis_prefix = f"/api/experiments/{EXP}/runs/"
         if path.startswith(analysis_prefix) and path.endswith("/analysis"):
             analysis_run = path[len(analysis_prefix):-len("/analysis")]
@@ -499,6 +579,15 @@ class FakeQueryBackend:
                 return httpx.Response(200, json=self.analysis_payload)
             return httpx.Response(404, json={"detail": "未知分析路径"})
         if path == f"/api/experiments/{EXP}":
+            if params.get("view") == "compact":
+                try:
+                    content = lab_client._agent_views.project_show(
+                        self.show_experiment, self.show_schema, self.show_workflow,
+                        experiment_id=EXP, full=params.get("full") == "true",
+                    )
+                except ValueError as exc:
+                    return httpx.Response(500, json={"detail": str(exc)})
+                return httpx.Response(200, json=content)
             return httpx.Response(200, json=self.show_experiment)
         if path == f"/api/experiments/{EXP}/schema":
             return httpx.Response(200, json=self.show_schema)
@@ -511,6 +600,15 @@ class FakeQueryBackend:
             if rest[0] in self.show_experiments:
                 experiment, schema, workflow = self.show_experiments[rest[0]]
                 if len(rest) == 1:
+                    if params.get("view") == "compact":
+                        try:
+                            content = lab_client._agent_views.project_show(
+                                experiment, schema, workflow,
+                                experiment_id=rest[0], full=params.get("full") == "true",
+                            )
+                        except ValueError as exc:
+                            return httpx.Response(500, json={"detail": str(exc)})
+                        return httpx.Response(200, json=content)
                     return httpx.Response(200, json=copy.deepcopy(experiment))
                 if rest[1:] == ["schema"]:
                     return httpx.Response(200, json=copy.deepcopy(schema))
@@ -539,8 +637,11 @@ def http_client(backend: FakeQueryBackend):
 
 
 @pytest.fixture
-def client(http_client) -> LabClient:
-    return LabClient(http_client, run_root=Path(r"D:\Code\exp_agent_run"), log=lambda _: None)
+def client(http_client, backend) -> LabClient:
+    lab = LabClient(http_client, run_root=Path(r"D:\Code\exp_agent_run"), log=lambda _: None)
+    lab._negotiate_agent_api()
+    backend.requests.clear()
+    return lab
 
 
 @pytest.fixture
@@ -568,20 +669,84 @@ def install_fake_summarizer(monkeypatch, calls, result):
     return fake
 
 
+# ---------------------------------------------------------------- 版本协商
+
+
+def test_compact_queries_negotiate_agent_api_once(http_client, backend):
+    lab = LabClient(http_client, log=lambda _: None)
+    lab.show(EXP)
+    lab.list_experiments()
+    lab.results(EXP)
+    lab.job_summary("job-42")
+    paths = [request.url.path for request in backend.requests]
+    assert paths[0] == "/api/health"
+    assert paths.count("/api/health") == 1
+    assert paths[1:] == [
+        f"/api/experiments/{EXP}",
+        "/api/experiments",
+        f"/api/experiments/{EXP}/runs",
+        "/api/jobs/job-42",
+    ]
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {},
+        {"agent_api_version": 0},
+        {"agent_api_version": True},
+        {"agent_api_version": "1"},
+        {"agent_capabilities": []},
+        {"agent_capabilities": "compact_views"},
+        {"agent_capabilities": ["other"]},
+    ],
+)
+def test_old_gui_without_agent_fields_is_refused_with_exit_2(
+    http_client, backend, capsys, patch
+):
+    backend.health = {"status": "ok", "runtime_mode": "lab", "hardware_busy": False,
+                      "queued_hardware_jobs": 0}
+    backend.health.update(patch)
+    lab = LabClient(http_client, log=lambda _: None)
+    code = lab_client.main(["list"], client=lab)
+    captured = capsys.readouterr()
+    assert code == EXIT_REFUSED
+    assert "运行目录 GUI 版本过旧，需要发布" in captured.err
+    assert captured.out == ""
+    assert [request.url.path for request in backend.requests] == ["/api/health"]
+
+    backend.requests.clear()
+    for call in (
+        lambda: lab.show(EXP),
+        lambda: lab.list_experiments(),
+        lambda: lab.job_summary("job-42"),
+        lambda: lab.results(EXP),
+        lambda: lab.results(EXP, RUN),
+        lambda: lab.compare(EXP, [RUN]),
+        lambda: lab.compose(
+            EXP, RUN, "pi-width-scan", metrics={"COIL_CONSTANT_HZ_PER_MA": "K_Hz_per_mA"}
+        ),
+    ):
+        with pytest.raises(LabClientError, match="运行目录 GUI 版本过旧，需要发布"):
+            call()
+    assert [request.url.path for request in backend.requests] == ["/api/health"] * 7
+
+
 # ---------------------------------------------------------------- show
 
 
-def test_show_default_and_full_cli_mcp_and_client_share_three_gets(cli, client, backend):
+def test_show_default_and_full_cli_mcp_and_client_share_one_compact_get(
+    cli, client, backend
+):
     from tools import lab_mcp_server
 
-    expected_requests = [
-        ("GET", f"/api/experiments/{EXP}"),
-        ("GET", f"/api/experiments/{EXP}/schema"),
-        ("GET", f"/api/experiments/{EXP}/workflow"),
-    ]
-
-    def check_requests() -> None:
-        assert [(request.method, request.url.path) for request in backend.requests] == expected_requests
+    def check_requests(full: bool = False) -> None:
+        assert [(request.method, request.url.path) for request in backend.requests] == [
+            ("GET", f"/api/experiments/{EXP}")
+        ]
+        params = dict(backend.requests[0].url.params)
+        assert params.get("view") == "compact"
+        assert ("full" in params) is full
         assert all(request.method == "GET" and not request.content for request in backend.requests)
 
     code, payload, err = cli("show", EXP)
@@ -594,7 +759,7 @@ def test_show_default_and_full_cli_mcp_and_client_share_three_gets(cli, client, 
     code, payload, err = cli("show", EXP, "--full")
     assert code == EXIT_OK, err
     assert payload == SHOW_EXPECTED
-    check_requests()
+    check_requests(full=True)
 
     backend.requests.clear()
     assert client.show(EXP) == SHOW_BASELINE_EXPECTED
@@ -602,7 +767,7 @@ def test_show_default_and_full_cli_mcp_and_client_share_three_gets(cli, client, 
 
     backend.requests.clear()
     assert client.show(EXP, full=True) == SHOW_EXPECTED
-    check_requests()
+    check_requests(full=True)
 
     backend.requests.clear()
     assert lab_mcp_server.call_show(client, EXP) == {
@@ -616,7 +781,7 @@ def test_show_default_and_full_cli_mcp_and_client_share_three_gets(cli, client, 
         "exit_code": EXIT_OK,
         "report": SHOW_EXPECTED,
     }
-    check_requests()
+    check_requests(full=True)
 
 
 def test_show_rejects_non_bool_full_before_http(client, backend):
@@ -653,7 +818,7 @@ def test_show_compatible_with_old_flow_without_analysis(client, backend):
         {"id": "finish", "title": "结束", "dependencies": []},
     ]
     assert report["finish_step_id"] == "finish"
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
 
     backend.requests.clear()
     full = client.show(EXP, full=True)
@@ -664,7 +829,7 @@ def test_show_compatible_with_old_flow_without_analysis(client, backend):
     assert full["finish_step_id"] == "finish"
     assert full["metrics"] == []
     assert full["analysis_steps"] == []
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
 
 
 def test_show_job_mode_omits_workflow_fields_and_keeps_description(client, backend):
@@ -677,7 +842,7 @@ def test_show_job_mode_omits_workflow_fields_and_keeps_description(client, backe
         "mode": "job",
         "fields": SHOW_BASELINE_FIELDS,
     }
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
 
     backend.requests.clear()
     full = client.show(EXP, full=True)
@@ -690,7 +855,7 @@ def test_show_job_mode_omits_workflow_fields_and_keeps_description(client, backe
         "fields": SHOW_EXPECTED_FIELDS,
         "metrics": [],
     }
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
 
 
 def test_show_old_response_without_new_keys_or_description(client, backend):
@@ -813,7 +978,7 @@ def test_job_and_wait_compact_cli_mcp_client_share_summary_projection(cli, clien
     assert default_job["result"] == JOBS["job-42"]["result"]
     assert default_job["run_dir"] == RUN_DIR
     assert "events" not in default_job
-    assert backend.job_detail_params == [{}]
+    assert backend.job_detail_params == [{"view": "compact"}]
 
     backend.requests.clear()
     backend.job_detail_params.clear()
@@ -828,13 +993,13 @@ def test_job_and_wait_compact_cli_mcp_client_share_summary_projection(cli, clien
     assert compact_job["error"] == "analysis failed"
     assert "result" not in compact_job and "run_dir" not in compact_job
     assert "events" not in compact_job
-    assert backend.job_detail_params == [{"compact": "true"}]
+    assert backend.job_detail_params == [{"view": "compact", "compact": "true"}]
     assert [r.url.path for r in backend.requests] == ["/api/jobs/job-42"]
 
     backend.requests.clear()
     backend.job_detail_params.clear()
     assert client.job_summary("job-42", compact=True) == compact_job
-    assert backend.job_detail_params == [{"compact": "true"}]
+    assert backend.job_detail_params == [{"view": "compact", "compact": "true"}]
 
     backend.requests.clear()
     backend.job_detail_params.clear()
@@ -842,13 +1007,13 @@ def test_job_and_wait_compact_cli_mcp_client_share_summary_projection(cli, clien
         "exit_code": EXIT_OK,
         "report": compact_job,
     }
-    assert backend.job_detail_params == [{"compact": "true"}]
+    assert backend.job_detail_params == [{"view": "compact", "compact": "true"}]
 
     backend.requests.clear()
     backend.job_detail_params.clear()
     code, compact_wait, err = cli("wait", "job-42", "--compact")
     assert code == EXIT_OK and compact_wait == compact_job
-    assert backend.job_detail_params == [{"compact": "true"}]
+    assert backend.job_detail_params == [{"view": "compact", "compact": "true"}]
     assert [r.url.path for r in backend.requests] == ["/api/jobs/job-42"]
 
     backend.requests.clear()
@@ -857,13 +1022,13 @@ def test_job_and_wait_compact_cli_mcp_client_share_summary_projection(cli, clien
         "exit_code": EXIT_OK,
         "report": compact_job,
     }
-    assert backend.job_detail_params == [{"compact": "true"}]
+    assert backend.job_detail_params == [{"view": "compact", "compact": "true"}]
 
     backend.requests.clear()
     backend.job_detail_params.clear()
     code, plain_wait, err = cli("wait", "job-42")
     assert code == EXIT_OK and plain_wait["result"] == JOBS["job-42"]["result"]
-    assert backend.job_detail_params == [{}]
+    assert backend.job_detail_params == [{"view": "compact"}]
 
     backend.requests.clear()
     for bad in ("yes", 1, None):
@@ -1412,9 +1577,11 @@ def test_results_metrics_and_parameters_cli_mcp_client_share_shape_and_two_gets(
     assert payload == expected
     expected_requests = [
         ("GET", f"/api/experiments/{EXP}/runs/{RUN}/summary"),
-        ("GET", ANALYSIS_PATH),
     ]
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
+    assert backend.requests[0].url.params.get("view") == "compact"
+    assert backend.requests[0].url.params.get_list("metrics") == metrics
+    assert backend.requests[0].url.params.get_list("parameters") == parameters
     assert all(not r.content for r in backend.requests)
 
     backend.requests.clear()
@@ -1523,7 +1690,6 @@ def test_results_metrics_blocked_states_no_values_with_status_and_reason(
     assert payload["parameters"] == [{"name": "amp", "value": 0.1, "status": "ok"}]
     assert [(r.method, r.url.path) for r in backend.requests] == [
         ("GET", f"/api/experiments/{EXP}/runs/{RUN}/summary"),
-        ("GET", ANALYSIS_PATH),
     ]
 
 
@@ -1547,7 +1713,7 @@ def test_results_metrics_analysis_http_state_errors_and_malformed_payload(
         assert f"HTTP {status}" in payload["metrics_reason"]
         assert detail in payload["metrics_reason"]
         assert payload["metrics"][0]["value"] is None
-        assert len(backend.requests) == 2
+        assert len(backend.requests) == 1
     backend.errors.clear()
 
     backend.malformed[ANALYSIS_PATH] = {**backend.analysis_payload, "run_id": "other"}
@@ -1557,7 +1723,6 @@ def test_results_metrics_analysis_http_state_errors_and_malformed_payload(
     assert "不一致" in err or "返回格式不符合预期" in err
     assert [(r.method, r.url.path) for r in backend.requests] == [
         ("GET", f"/api/experiments/{EXP}/runs/{RUN}/summary"),
-        ("GET", ANALYSIS_PATH),
     ]
 
 
@@ -1612,9 +1777,7 @@ def test_compare_metrics_budget_precheck_dedupe_requests_and_shared_projection(
         assert "experiment_id" not in item
     expected_requests = [
         ("GET", f"/api/experiments/{EXP}/runs/run-b/summary"),
-        ("GET", f"/api/experiments/{EXP}/runs/run-b/analysis"),
         ("GET", f"/api/experiments/{EXP}/runs/run-a/summary"),
-        ("GET", f"/api/experiments/{EXP}/runs/run-a/analysis"),
     ]
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
 
@@ -1639,13 +1802,13 @@ def test_compare_metrics_budget_precheck_dedupe_requests_and_shared_projection(
     ) == {"exit_code": EXIT_OK, "report": payload}
     assert [(r.method, r.url.path) for r in backend.requests] == expected_requests
 
-    # 预算按实际 GET 总数（2/唯一 RUN）在发请求前预拒。
+    # 预算按每唯一 RUN 一次 GET 在发请求前预拒。
     backend.requests.clear()
     code, refused, err = cli(
-        "compare", EXP, "run-b", "run-a", "--metric", "pressure_pa", "--budget", "3"
+        "compare", EXP, "run-b", "run-a", "--metric", "pressure_pa", "--budget", "1"
     )
     assert code == EXIT_REFUSED and refused is None
-    assert "比较需要 4 次 GET，超过 budget=3" in err
+    assert "比较需要 2 次 GET，超过 budget=1" in err
     assert not backend.requests
 
     # 仅 parameters：每唯一 RUN 仍只 1 次 GET，预算按 1/唯一 RUN 计算。
@@ -1702,7 +1865,7 @@ def test_compare_metrics_blocked_and_malformed_analysis_behaviour(cli, backend):
     assert "冲突" in stale_run["metrics_reason"]
     assert stale_run["metrics"][0]["value"] is None
     assert "native_quality" not in stale_run
-    assert len(backend.requests) == 4
+    assert len(backend.requests) == 2
 
     backend.requests.clear()
     backend.malformed[f"/api/experiments/{EXP}/runs/run-stale/analysis"] = {
@@ -1715,7 +1878,6 @@ def test_compare_metrics_blocked_and_malformed_analysis_behaviour(cli, backend):
     assert code == EXIT_REFUSED and payload is None and err
     assert [(r.method, r.url.path) for r in backend.requests] == [
         ("GET", f"/api/experiments/{EXP}/runs/run-stale/summary"),
-        ("GET", f"/api/experiments/{EXP}/runs/run-stale/analysis"),
     ]
 
 
@@ -1730,11 +1892,7 @@ def test_show_full_metrics_descriptions_for_mapped_experiment(cli, client, backe
         "data_type": "mx_standard_rf_phase_sensitivity",
     }
     backend.show_experiments[mapped] = (experiment, {"fields": []}, None)
-    expected_requests = [
-        ("GET", f"/api/experiments/{mapped}"),
-        ("GET", f"/api/experiments/{mapped}/schema"),
-        ("GET", f"/api/experiments/{mapped}/workflow"),
-    ]
+    expected_requests = [("GET", f"/api/experiments/{mapped}")]
     code, payload, err = cli("show", mapped, "--full")
     assert code == EXIT_OK, err
     metrics = {item["path"]: item for item in payload["metrics"]}
@@ -1770,10 +1928,10 @@ def test_show_full_metrics_descriptions_for_mapped_experiment(cli, client, backe
     assert sine_metrics["working_point.slope_v_per_rad"]["tangent_mode"] is True
     assert sine_metrics["circle_fit.radius_v"]["tangent_mode"] is False
     assert all(isinstance(item["tangent_mode"], bool) for item in sine_report["metrics"])
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
     backend.requests.clear()
     assert all("tangent_mode" not in item for item in client.show(mapped, full=True)["metrics"])
-    assert len(backend.requests) == 3
+    assert len(backend.requests) == 1
 
 
 # ---------------------------------------------------------------- list
@@ -1792,7 +1950,7 @@ def test_list_defaults_exclude_archived_and_project_minimal_fields(cli, backend)
     assert "safety_notes" not in json.dumps(payload, ensure_ascii=False)
     assert [request.method for request in backend.requests] == ["GET"]
     assert [request.url.path for request in backend.requests] == ["/api/experiments"]
-    assert not backend.requests[0].url.params
+    assert dict(backend.requests[0].url.params) == {"view": "compact"}
 
 
 def test_list_all_and_query_filter_match_id_title_description(cli, backend):
@@ -1832,7 +1990,7 @@ def test_list_all_and_query_filter_match_id_title_description(cli, backend):
     assert code == EXIT_OK, err
     assert payload == {"experiments": [], "total": 0}
     assert all(request.method == "GET" for request in backend.requests)
-    assert all(not request.url.params for request in backend.requests)
+    assert all(request.url.params.get("view") == "compact" for request in backend.requests)
 
 
 def test_lab_client_list_method_and_job_summary(client):
@@ -1895,7 +2053,7 @@ def test_results_list_defaults_and_pagination_params(cli, backend):
     }
     assert [request.method for request in backend.requests] == ["GET"]
     assert [request.url.path for request in backend.requests] == [f"/api/experiments/{EXP}/runs"]
-    assert backend.request_params == [{"limit": "20", "offset": "0"}]
+    assert backend.request_params == [{"view": "compact", "limit": "20", "offset": "0"}]
 
     code, payload, err = cli("results", EXP, "--limit", "2", "--offset", "3")
     assert code == EXIT_OK, err
@@ -1904,11 +2062,11 @@ def test_results_list_defaults_and_pagination_params(cli, backend):
     assert payload["limit"] == 2
     assert payload["offset"] == 3
     assert payload["runs"] == RUNS
-    assert backend.request_params[-1] == {"limit": "2", "offset": "3"}
+    assert backend.request_params[-1] == {"view": "compact", "limit": "2", "offset": "3"}
 
     code, payload, err = cli("results", EXP, "--limit", "500", "--offset", "0")
     assert code == EXIT_OK, err
-    assert backend.request_params[-1] == {"limit": "500", "offset": "0"}
+    assert backend.request_params[-1] == {"view": "compact", "limit": "500", "offset": "0"}
 
 
 @pytest.mark.parametrize(
@@ -1929,10 +2087,11 @@ def test_results_invalid_pagination_exits_2_before_http(cli, backend, argv):
 
 
 @pytest.mark.parametrize("criteria", [True, False, None])
-def test_results_run_summary_calls_summarizer_and_returns_compact(
-    monkeypatch, backend, cli, criteria
+def test_results_run_summary_requests_compact_projection(
+    backend, cli, criteria
 ):
-    calls: list[tuple[str, str, dict[str, Any]]] = []
+    backend.raw_summary["criteria_pass"] = criteria
+    backend.raw_summary["analysis"]["criteria_pass"] = criteria
     compact = {
         "experiment_id": EXP,
         "run_id": RUN,
@@ -1941,17 +2100,15 @@ def test_results_run_summary_calls_summarizer_and_returns_compact(
         "criteria_pass": criteria,
         "artifact_count": 1,
     }
-    install_fake_summarizer(monkeypatch, calls, compact)
 
     code, payload, err = cli("results", EXP, RUN)
     assert code == EXIT_OK, err
     assert payload == compact
-    assert calls == [(EXP, RUN, RAW_SUMMARY)]
     assert [request.method for request in backend.requests] == ["GET"]
     assert [request.url.path for request in backend.requests] == [
         f"/api/experiments/{EXP}/runs/{RUN}/summary"
     ]
-    assert backend.request_params == [{}]
+    assert backend.request_params == [{"view": "compact"}]
 
 
 def test_results_run_full_returns_raw_summary_without_summarizer(monkeypatch, cli, backend):

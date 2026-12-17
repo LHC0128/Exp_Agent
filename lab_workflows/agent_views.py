@@ -14,6 +14,9 @@ from typing import Any
 
 EXIT_OK, EXIT_RUN_FAILED, EXIT_REFUSED, EXIT_CLEANUP_UNCONFIRMED = 0, 1, 2, 3
 
+AGENT_API_VERSION = 1
+AGENT_CAPABILITIES = ("compact_views",)
+
 EXIT_CODE_HELP = "0 成功/预检通过；1 实验失败/取消/中断；2 拒绝/接口错误；3 安全收尾未确认"
 CLEANUP_UNCONFIRMED_HELP = "安全收尾未确认：立即停止后续上机，请用户到 GUI 核查，不要重试。"
 SHOW_HELP = "查看实验参数与步骤（默认旧紧凑字段；--full 查上下限/枚举/分析步骤/指标描述）"
@@ -29,8 +32,9 @@ METRICS_HELP = (
     "metrics_status/metrics_reason"
 )
 PARAMETERS_HELP = "按需读取 /summary.parameters 历史参数快照键；缺键不填当前默认值"
-BUDGET_HELP = "实际 GET 总数上限，超出在发请求前直接拒绝"
+BUDGET_HELP = "每唯一 RUN 一次 GET 的次数上限，超出在发请求前直接拒绝"
 CANCEL_HELP = "请求取消自己启动的任务并等待安全收尾（写操作）"
+OLD_GUI_MESSAGE = "运行目录 GUI 版本过旧，需要发布"
 
 
 class LabClientError(Exception):
@@ -1040,3 +1044,394 @@ def project_show(
     if full:
         result["metrics"] = describe_metrics(experiment_id)
     return result
+
+
+def validate_show_projection(
+    payload: Any, *, experiment_id: str, full: bool = False
+) -> dict[str, Any]:
+    """校验后端 show?view=compact 投影的结构与身份。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    if payload.get("experiment_id") != experiment_id:
+        raise ValueError("experiment_id 与请求不一致")
+    mode = payload.get("mode")
+    if mode not in ("session", "job"):
+        raise ValueError("mode 必须是 session 或 job")
+    fields = payload.get("fields")
+    if not isinstance(fields, list) or any(not isinstance(field, Mapping) for field in fields):
+        raise ValueError("fields 必须是对象数组")
+    for key in ("steps", "analysis_steps"):
+        if key in payload:
+            value = payload[key]
+            if not isinstance(value, list) or any(not isinstance(stage, Mapping) for stage in value):
+                raise ValueError(f"{key} 必须是对象数组")
+    if mode == "session":
+        if "steps" not in payload or "finish_step_id" not in payload:
+            raise ValueError("session 模式缺少 steps 或 finish_step_id")
+        if full and "analysis_steps" not in payload:
+            raise ValueError("full 投影缺少 analysis_steps")
+    if full:
+        if "description" not in payload or "metrics" not in payload:
+            raise ValueError("full 投影缺少 description 或 metrics")
+        if not isinstance(payload["metrics"], list) or any(
+            not isinstance(item, Mapping) for item in payload["metrics"]
+        ):
+            raise ValueError("metrics 必须是对象数组")
+    return deepcopy(dict(payload))
+
+
+def validate_agent_health(payload: Any) -> None:
+    """确认后端声明了接入层版本与 compact_views 能力；旧版本必须明确拒绝。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError(f"{OLD_GUI_MESSAGE}：/api/health 返回格式无法确认")
+    version = payload.get("agent_api_version")
+    capabilities = payload.get("agent_capabilities")
+    if (
+        type(version) is not int
+        or version < AGENT_API_VERSION
+        or not isinstance(capabilities, (list, tuple))
+        or any(not isinstance(item, str) for item in capabilities)
+        or any(capability not in capabilities for capability in AGENT_CAPABILITIES)
+    ):
+        raise ValueError(
+            f"{OLD_GUI_MESSAGE}：/api/health 需要 agent_api_version>={AGENT_API_VERSION} "
+            f"且 agent_capabilities 含 {', '.join(AGENT_CAPABILITIES)}"
+        )
+
+
+def project_experiment_catalog(
+    items: Any, *, include_archived: bool = False, query: str | None = None
+) -> list[dict[str, Any]]:
+    """校验并投影实验目录条目；query 在 id/title/description 上做不区分大小写子串筛选。"""
+    if not isinstance(include_archived, bool):
+        raise ValueError(f"include_archived 必须是布尔值：{include_archived!r}")
+    if query is not None and not isinstance(query, str):
+        raise ValueError(f"query 必须是字符串：{query!r}")
+    if not isinstance(items, (list, tuple)):
+        raise ValueError("experiments 需要数组")
+    needle = query.casefold() if query else None
+    experiments: list[dict[str, Any]] = []
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, Mapping):
+            raise ValueError(f"第 {index} 项需要对象")
+        missing = [
+            key for key in ("id", "title", "category", "category_label", "data_type")
+            if not isinstance(item.get(key), str)
+        ]
+        if missing:
+            raise ValueError(f"第 {index} 项缺少字符串字段：{'、'.join(missing)}")
+        for key in ("archived", "can_analyze"):
+            if type(item.get(key)) is not bool:
+                raise ValueError(f"第 {index} 项缺少布尔字段：{key}")
+        description = item.get("description", "")
+        if not isinstance(description, str):
+            raise ValueError(f"第 {index} 项 description 必须是字符串")
+        if not include_archived and item["archived"]:
+            continue
+        if needle is not None and not any(
+            needle in value.casefold() for value in (item["id"], item["title"], description)
+        ):
+            continue
+        experiments.append(
+            {
+                "id": item["id"],
+                "title": item["title"],
+                "category": item["category"],
+                "category_label": item["category_label"],
+                "data_type": item["data_type"],
+                "archived": item["archived"],
+                "can_analyze": item["can_analyze"],
+            }
+        )
+    return experiments
+
+
+def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
+    """校验单个运行列表条目并只保留已知紧凑字段。"""
+    if not isinstance(entry, Mapping):
+        raise ValueError(f"第 {index} 个运行条目需要对象")
+    run_id = entry.get("run_id")
+    if not isinstance(run_id, str) or not run_id:
+        raise ValueError(f"第 {index} 个运行条目缺少 run_id")
+    projected: dict[str, Any] = {"run_id": run_id}
+    for key in ("timestamp", "run_tag", "completion_status", "analysis_status"):
+        if key not in entry:
+            continue
+        value = entry[key]
+        if not isinstance(value, str):
+            raise ValueError(f"第 {index} 个运行条目的 {key} 必须是字符串")
+        projected[key] = value
+    if "artifacts" in entry:
+        artifacts = entry["artifacts"]
+        if not isinstance(artifacts, (list, tuple)) or any(
+            not isinstance(name, str) for name in artifacts
+        ):
+            raise ValueError(f"第 {index} 个运行条目的 artifacts 必须是字符串数组")
+        projected["artifacts"] = deepcopy(list(artifacts))
+    return projected
+
+
+def project_run_list_response(
+    payload: Any, *, experiment_id: str, limit: int, offset: int
+) -> dict[str, Any]:
+    """校验运行列表响应（原始或紧凑）并返回统一分页投影。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    reported = payload.get("experiment_id")
+    if reported is not None and reported != experiment_id:
+        raise ValueError(f"experiment_id 与请求不一致：{reported!r} != {experiment_id!r}")
+    runs = payload.get("runs")
+    if not isinstance(runs, list):
+        raise ValueError("runs 必须是数组")
+    total = payload.get("total")
+    if type(total) is not int or total < 0:
+        raise ValueError("total 必须是非负整数")
+    entries = [project_run_list_entry(item, index=index) for index, item in enumerate(runs, start=1)]
+    return {
+        "experiment_id": experiment_id,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "runs": entries,
+    }
+
+
+def project_analysis_payload(
+    experiment_id: str, run_id: str, payload: Any
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """校验分析状态快照的身份和结构，返回精简投影与已校验的原始 summary。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    if payload.get("run_id") != run_id:
+        raise ValueError("run_id 与请求不一致")
+    revision = payload.get("revision")
+    if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+        raise ValueError("revision 必须是非负整数")
+    options = payload.get("options")
+    if not isinstance(options, Mapping) or any(
+        not isinstance(key, str)
+        or (value is not None and not isinstance(value, (str, int, float, bool)))
+        for key, value in options.items()
+    ):
+        raise ValueError("options 必须是标量对象")
+    summary = payload.get("summary")
+    if not isinstance(summary, Mapping):
+        raise ValueError("summary 必须是对象")
+    status = summary.get("status")
+    error = summary.get("error")
+    if status is not None and not isinstance(status, str):
+        raise ValueError("summary.status 必须是字符串")
+    if error is not None and not isinstance(error, str):
+        raise ValueError("summary.error 必须是字符串")
+    steps = payload.get("steps")
+    if not isinstance(steps, Mapping):
+        raise ValueError("steps 必须是对象")
+    compact_steps: list[dict[str, Any]] = []
+    for step_id, step in steps.items():
+        if not isinstance(step_id, str) or not step_id or not isinstance(step, Mapping):
+            raise ValueError("步骤条目必须是带 ID 的对象")
+        step_status = step.get("status")
+        step_error = step.get("error")
+        artifacts = step.get("artifacts")
+        if not isinstance(step_status, str):
+            raise ValueError(f"步骤 {step_id} 缺少字符串状态")
+        if not isinstance(step_error, str):
+            raise ValueError(f"步骤 {step_id} 缺少字符串错误")
+        if not isinstance(artifacts, list) or any(
+            not isinstance(name, str) for name in artifacts
+        ):
+            raise ValueError(f"步骤 {step_id} 的 artifacts 必须是字符串数组")
+        compact_steps.append(
+            {
+                "id": step_id,
+                "status": step_status,
+                "error": step_error,
+                "artifact_count": len(artifacts),
+            }
+        )
+    projected = {
+        "experiment_id": experiment_id,
+        "run_id": run_id,
+        "revision": revision,
+        "status": status,
+        "error": error,
+        "options": deepcopy(dict(options)),
+        "steps": compact_steps,
+    }
+    return projected, dict(summary)
+
+
+def _validate_metric_item(index: int, item: Any) -> dict[str, Any]:
+    if not isinstance(item, Mapping):
+        raise ValueError(f"metrics 第 {index} 项需要对象")
+    path = item.get("path")
+    if not isinstance(path, str) or not path:
+        raise ValueError(f"metrics 第 {index} 项缺少 path")
+    status = item.get("status")
+    if not isinstance(status, str) or status not in ("ok", "unavailable", "blocked"):
+        raise ValueError(f"metrics 第 {index} 项的 status 无效")
+    for key in ("unit", "unit_source"):
+        if key not in item:
+            raise ValueError(f"metrics 第 {index} 项缺少 {key}")
+        if item[key] is not None and not isinstance(item[key], str):
+            raise ValueError(f"metrics 第 {index} 项的 {key} 必须是字符串或 null")
+    value = item.get("value")
+    if value is not None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"metrics 第 {index} 项的 value 必须是有限数值或 null")
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"metrics 第 {index} 项的 value 必须是有限数值或 null")
+    projected: dict[str, Any] = {
+        "path": path,
+        "value": value,
+        "unit": item["unit"],
+        "unit_source": item["unit_source"],
+        "status": status,
+    }
+    if "reason" in item:
+        if not isinstance(item["reason"], str):
+            raise ValueError(f"metrics 第 {index} 项的 reason 必须是字符串")
+        projected["reason"] = item["reason"]
+    if "uncertainty" in item:
+        uncertainty = item["uncertainty"]
+        if not isinstance(uncertainty, Mapping):
+            raise ValueError(f"metrics 第 {index} 项的 uncertainty 必须是对象")
+        projected["uncertainty"] = deepcopy(dict(uncertainty))
+    return projected
+
+
+def _validate_parameter_item(index: int, item: Any) -> dict[str, Any]:
+    if not isinstance(item, Mapping):
+        raise ValueError(f"parameters 第 {index} 项需要对象")
+    name = item.get("name")
+    status = item.get("status")
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"parameters 第 {index} 项缺少 name")
+    if not isinstance(status, str) or status not in ("ok", "missing", "unavailable"):
+        raise ValueError(f"parameters 第 {index} 项的 status 无效")
+    if "value" not in item:
+        raise ValueError(f"parameters 第 {index} 项缺少 value")
+    projected: dict[str, Any] = {"name": name, "value": deepcopy(item["value"]), "status": status}
+    if "reason" in item:
+        if not isinstance(item["reason"], str):
+            raise ValueError(f"parameters 第 {index} 项的 reason 必须是字符串")
+        projected["reason"] = item["reason"]
+    return projected
+
+
+def validate_run_summary_projection(
+    payload: Any,
+    *,
+    experiment_id: str,
+    run_id: str,
+    metrics_requested: bool = False,
+    parameters_requested: bool = False,
+) -> dict[str, Any]:
+    """校验后端 results?view=compact 投影并只保留请求的扩展字段。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    if payload.get("experiment_id") != experiment_id:
+        raise ValueError("experiment_id 与请求不一致")
+    if payload.get("run_id") != run_id:
+        raise ValueError("run_id 与请求不一致")
+    completion_status = payload.get("completion_status")
+    if not isinstance(completion_status, str):
+        raise ValueError("completion_status 必须是字符串")
+    analysis_status = payload.get("analysis_status")
+    if analysis_status is not None and not isinstance(analysis_status, str):
+        raise ValueError("analysis_status 必须是字符串或 null")
+    criteria_pass = payload.get("criteria_pass")
+    if criteria_pass is not None and type(criteria_pass) is not bool:
+        raise ValueError("criteria_pass 必须是布尔值或 null")
+    artifact_count = payload.get("artifact_count")
+    if type(artifact_count) is not int or artifact_count < 0:
+        raise ValueError("artifact_count 必须是非负整数")
+    result: dict[str, Any] = {
+        "experiment_id": experiment_id,
+        "run_id": run_id,
+        "completion_status": completion_status,
+        "analysis_status": analysis_status,
+        "criteria_pass": criteria_pass,
+        "artifact_count": artifact_count,
+    }
+    if parameters_requested:
+        parameters = payload.get("parameters")
+        if not isinstance(parameters, list):
+            raise ValueError("parameters 必须是数组")
+        result["parameters"] = [
+            _validate_parameter_item(index, item)
+            for index, item in enumerate(parameters, start=1)
+        ]
+    if metrics_requested:
+        metrics_status = payload.get("metrics_status")
+        if not isinstance(metrics_status, str) or metrics_status not in ("ok", "blocked"):
+            raise ValueError("metrics_status 必须是 ok 或 blocked")
+        metrics_reason = payload.get("metrics_reason")
+        if metrics_reason is not None and not isinstance(metrics_reason, str):
+            raise ValueError("metrics_reason 必须是字符串或 null")
+        metrics = payload.get("metrics")
+        if not isinstance(metrics, list):
+            raise ValueError("metrics 必须是数组")
+        result["metrics"] = [
+            _validate_metric_item(index, item)
+            for index, item in enumerate(metrics, start=1)
+        ]
+        result["metrics_status"] = metrics_status
+        result["metrics_reason"] = metrics_reason
+        if metrics_status == "ok":
+            native = payload.get("native_quality")
+            if not isinstance(native, Mapping):
+                raise ValueError("metrics_status=ok 时 native_quality 必须是对象")
+            result["native_quality"] = deepcopy(dict(native))
+        elif "native_quality" in payload:
+            raise ValueError("metrics_status=blocked 时不能包含 native_quality")
+    return result
+
+
+def validate_job_summary_projection(
+    payload: Any, *, job_id: str, compact: bool = False
+) -> dict[str, Any]:
+    """校验后端 job?view=compact 投影的结构与身份。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    if payload.get("job_id") != job_id:
+        raise ValueError("任务 ID 与请求不一致")
+    status = payload.get("status")
+    if not isinstance(status, str):
+        raise ValueError("缺少任务状态")
+    if "events" in payload:
+        raise ValueError("不能包含 events")
+    keys = (
+        "job_id",
+        "kind",
+        "setup_id",
+        "status",
+        "stage",
+        "percent",
+        "estimated_remaining_seconds",
+        "message",
+        "created_at",
+        "started_at",
+        "finished_at",
+        "error",
+    )
+    report = {key: deepcopy(payload.get(key)) for key in keys}
+    if compact:
+        if "result" in payload or "run_dir" in payload:
+            raise ValueError("compact 结果不能包含 result 或 run_dir")
+    else:
+        if "result" not in payload:
+            raise ValueError("缺少 result")
+        report["result"] = deepcopy(payload["result"])
+        if "run_dir" in payload:
+            run_dir = payload["run_dir"]
+        else:
+            run_dir = _result_run_dir(payload["result"])
+        if run_dir is not None and not isinstance(run_dir, str):
+            raise ValueError("run_dir 必须是字符串或 null")
+        report["run_dir"] = run_dir
+    return report

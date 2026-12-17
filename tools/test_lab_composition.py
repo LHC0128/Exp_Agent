@@ -196,10 +196,47 @@ class FakeComposeBackend:
             TARGET_SCHEMA_PATH: copy.deepcopy(TARGET_SCHEMA),
         }
 
+    def _raw(self, path: str) -> dict:
+        if path in self.raw_routes:
+            return json.loads(self.raw_routes[path].decode("utf-8"))
+        return copy.deepcopy(self.routes[path])
+
+    def _compact_summary(self, request: httpx.Request) -> httpx.Response:
+        views = lab_client._agent_views
+        params = request.url.params
+        metrics = params.get_list("metrics") or None
+        parameters = params.get_list("parameters") or None
+        analysis = None
+        if metrics is not None:
+            if ANALYSIS_PATH not in self.routes and ANALYSIS_PATH not in self.raw_routes:
+                return httpx.Response(404, json={"detail": "未知分析路径"})
+            try:
+                projected, inner = views.project_analysis_payload(
+                    SOURCE, RUN, self._raw(ANALYSIS_PATH)
+                )
+            except ValueError as exc:
+                return httpx.Response(500, json={"detail": f"分析状态投影失败：{exc}"})
+            analysis = {"state": projected, "summary": inner}
+        try:
+            content = views.project_run_summary(
+                SOURCE, RUN, copy.deepcopy(self.routes[SUMMARY_PATH]),
+                metrics=metrics, parameters=parameters, analysis=analysis,
+            )
+        except ValueError as exc:
+            return httpx.Response(500, json={"detail": f"运行摘要投影失败：{exc}"})
+        return httpx.Response(200, json=content)
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append((request.method, request.url.path, request.content))
         if request.method != "GET":
             return httpx.Response(405, json={"detail": "测试只接受 GET"})
+        if request.url.path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
+        if request.url.path == SUMMARY_PATH and request.url.params.get("view") == "compact":
+            return self._compact_summary(request)
         if request.url.path not in self.routes:
             return httpx.Response(404, json={"detail": "未配置的假路径"})
         if request.url.path in self.raw_routes:
@@ -224,6 +261,8 @@ def client(backend):
         trust_env=False,
     )
     lab = LabClient(http, log=lambda _: None)
+    lab._negotiate_agent_api()
+    backend.requests.clear()
     yield lab
     http.close()
 
@@ -275,7 +314,6 @@ def test_compose_coil_metric_to_pi_width_cli_mcp_sdk_share_shape(client, backend
     }
     expected_requests = [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
 
@@ -387,7 +425,6 @@ def test_compose_metrics_and_parameters_combined_and_duplicate_sources(client, b
     }
     assert _paths(backend) == [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
 
@@ -409,7 +446,6 @@ def test_compose_metrics_and_parameters_combined_and_duplicate_sources(client, b
     ]
     assert _paths(backend) == [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", SOURCE_SCHEMA_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
@@ -584,7 +620,6 @@ def test_compose_rejects_blocked_and_unavailable_metrics(client, backend):
     assert "metrics_status" in str(excinfo.value) or "指标" in str(excinfo.value)
     assert _paths(backend) == [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
 
@@ -601,7 +636,6 @@ def test_compose_rejects_blocked_and_unavailable_metrics(client, backend):
     assert "K_Hz_per_mA" in str(excinfo.value)
     assert _paths(backend) == [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
 
@@ -656,7 +690,6 @@ def test_compose_rejects_unit_missing_or_mismatch_without_conversion(client, bac
     assert "单位" in str(excinfo.value)
     assert _paths(backend) == [
         ("GET", SUMMARY_PATH),
-        ("GET", ANALYSIS_PATH),
         ("GET", TARGET_SCHEMA_PATH),
     ]
 

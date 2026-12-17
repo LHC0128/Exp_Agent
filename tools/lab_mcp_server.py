@@ -336,6 +336,8 @@ def create_server(client: Any | None = None) -> Any:
             "lab_show 默认旧紧凑字段，查上下限/枚举/分析步骤时传 full=True；"
             "lab_wait 只读等待且不请求取消，超时/中断返回 exit_code=2；"
             f"job/wait 可传 compact：{_agent_views.JOB_COMPACT_HELP}；"
+            "只读查询默认走 view=compact（首次请求先核对 /api/health 的 agent_api_version 与能力列表；"
+            f"{_agent_views.OLD_GUI_MESSAGE}时返回 exit_code=2，不回退旧路径）；"
             "lab_analysis 只读分析状态；"
             "lab_analyze 提交离线分析写分析产物且不等待/不重试；"
             "lab_submit 仅后台提交显式步骤且不等待/不重试；lab_compare 只读比较多次运行状态；"
@@ -384,8 +386,8 @@ def create_server(client: Any | None = None) -> Any:
     @server.tool(
         annotations=read_only,
         description=(
-            f"查看单个实验参数与步骤（只读，固定 3 个 GET）。{_agent_views.SHOW_HELP}；"
-            f"full=True：{_agent_views.SHOW_FULL_HELP}。旧响应保持兼容；"
+            f"查看单个实验参数与步骤（只读，一次紧凑 GET）。{_agent_views.SHOW_HELP}；"
+            f"full=True：{_agent_views.SHOW_FULL_HELP}。"
             "analysis_steps 按需包含非空 parameters/display_parameters；"
             "metrics 仅列首批已核实单位映射，空列表表示需按显式点路径提取且单位 null。"
         ),
@@ -398,7 +400,7 @@ def create_server(client: Any | None = None) -> Any:
         description=(
             "查询单个任务摘要（只读，不含 events）：job_id、status、error、result、run_dir 等。"
             "查询成功 exit_code=0，即使任务 failed/cancelled。"
-            f"compact=True 时 GET 带 compact=true，{_agent_views.JOB_COMPACT_HELP}，"
+            f"GET 带 view=compact；compact=True 时另带 compact=true，{_agent_views.JOB_COMPACT_HELP}，"
             "不返回 events/result 及由 result 派生的 run_dir。"
         ),
     )
@@ -410,7 +412,7 @@ def create_server(client: Any | None = None) -> Any:
         description=(
             f"{_agent_views.WAIT_READ_ONLY_HELP}并返回与 lab_job_summary 同形的摘要"
             "（不含 events，不请求取消）。timeout 必须为正的有限秒数；"
-            f"compact=True 时每轮 GET 带 compact=true 且{_agent_views.JOB_COMPACT_HELP}。"
+            f"每轮 GET 带 view=compact；compact=True 时另带 compact=true 且{_agent_views.JOB_COMPACT_HELP}。"
             "终态 completed/failed/cancelled 均 exit_code=0，需读 report.status/error；"
             "超时或中断 exit_code=2 且未请求取消，可再次 wait 或 cancel。"
         ),
@@ -449,7 +451,8 @@ def create_server(client: Any | None = None) -> Any:
             "limit 1..500）；传 run_id 返回该次运行精简摘要，full=True 返回原始摘要"
             "（可能很大）且不能带 limit/offset。传 run_id 时可用 metrics/parameters："
             f"metrics {_agent_views.METRICS_HELP}；parameters {_agent_views.PARAMETERS_HELP}；"
-            "metrics/parameters 均与 full 互斥。"
+            "metrics/parameters 均与 full 互斥；默认带 view=compact 由服务端一次投影，"
+            "仅 full=True 读取原始摘要。"
         ),
     )
     def lab_results(
@@ -478,8 +481,8 @@ def create_server(client: Any | None = None) -> Any:
         annotations=read_only,
         description=(
             "只读比较同一实验多次运行的精简状态：显式 run 列表保序去重，"
-            f"budget {_agent_views.BUDGET_HELP}（默认 10；默认每唯一 RUN 1 次 GET，"
-            "请求 metrics 时每 RUN 2 次 GET；请求 parameters 不增加 GET）。"
+            f"budget {_agent_views.BUDGET_HELP}（默认 10；每唯一 RUN 1 次 GET，"
+            "metrics/parameters 由服务端随该次请求投影，不额外发 GET）。"
             "每项默认仅 run_id/completion_status/analysis_status/criteria_pass/artifact_count，"
             "true/false/null 原样保留，不推断质量；可选 metrics/parameters 复用 LabClient.results "
             f"投影（与 full 互斥；{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"

@@ -491,7 +491,27 @@ def test_three_representative_experiments_share_cli_mcp_sdk_projection(
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
         base = f"/api/experiments/{experiment_id}/runs/run1"
+        if request.url.path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
         if request.url.path == f"{base}/summary":
+            params = request.url.params
+            if params.get("view") == "compact":
+                metrics = params.get_list("metrics") or None
+                parameters = params.get_list("parameters") or None
+                analysis = None
+                if metrics is not None:
+                    projected, inner = lab_metrics._agent_views.project_analysis_payload(
+                        experiment_id, "run1", analysis_payload
+                    )
+                    analysis = {"state": projected, "summary": inner}
+                content = lab_metrics._agent_views.project_run_summary(
+                    experiment_id, "run1", raw_summary,
+                    metrics=metrics, parameters=parameters, analysis=analysis,
+                )
+                return httpx.Response(200, json=content)
             return httpx.Response(200, json=raw_summary)
         if request.url.path == f"{base}/analysis":
             return httpx.Response(200, json=analysis_payload)
@@ -501,6 +521,8 @@ def test_three_representative_experiments_share_cli_mcp_sdk_projection(
         base_url="http://lab.test", transport=httpx.MockTransport(handle), trust_env=False
     )
     client = lab_client.LabClient(http, log=lambda _: None)
+    client._negotiate_agent_api()
+    requests.clear()
     try:
         expected_report = {
             "experiment_id": experiment_id,
@@ -529,7 +551,6 @@ def test_three_representative_experiments_share_cli_mcp_sdk_projection(
         }
         expected_requests = [
             ("GET", f"/api/experiments/{experiment_id}/runs/run1/summary"),
-            ("GET", f"/api/experiments/{experiment_id}/runs/run1/analysis"),
         ]
 
         report = client.results(experiment_id, "run1", metrics=[path], parameters=["amp"])

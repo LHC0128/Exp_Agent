@@ -874,7 +874,7 @@ def test_wait_and_analysis_errors_map_to_exit_2_without_cancel():
     assert lab_mcp_server.call_analysis(fake, "noise-demo", "run1")["report"] == fake.analysis_payload
 
 
-def test_show_mcp_and_cli_share_projection_and_three_gets(capsys):
+def test_show_mcp_and_cli_share_projection_and_one_compact_get(capsys):
     from tools import lab_client
 
     requests: list[tuple[str, str]] = []
@@ -932,6 +932,16 @@ def test_show_mcp_and_cli_share_projection_and_three_gets(capsys):
 
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
+        if request.url.path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
+        if request.url.path == "/api/experiments/demo" and request.url.params.get("view") == "compact":
+            return httpx.Response(200, json=lab_client._agent_views.project_show(
+                experiment, schema, flow, experiment_id="demo",
+                full=request.url.params.get("full") == "true",
+            ))
         return httpx.Response(200, json=payloads[request.url.path])
 
     http = httpx.Client(
@@ -940,11 +950,9 @@ def test_show_mcp_and_cli_share_projection_and_three_gets(capsys):
         trust_env=False,
     )
     client = lab_client.LabClient(http, log=lambda _: None)
-    expected_requests = [
-        ("GET", "/api/experiments/demo"),
-        ("GET", "/api/experiments/demo/schema"),
-        ("GET", "/api/experiments/demo/workflow"),
-    ]
+    client._negotiate_agent_api()
+    requests.clear()
+    expected_requests = [("GET", "/api/experiments/demo")]
     baseline_expected = {
         "experiment_id": "demo",
         "title": "演示",
@@ -1072,14 +1080,23 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
         requests.append((request.method, request.url.path))
         if request.method != "GET":
             return httpx.Response(405, json={"detail": "只读测试"})
+        if request.url.path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
         if request.url.path == "/api/jobs/job1":
             position = min(index["value"], len(job_frames) - 1)
             index["value"] += 1
-            return httpx.Response(200, json=job_frames[position])
+            raw = job_frames[position]
+            if request.url.params.get("view") == "compact":
+                raw = lab_client._agent_views.project_job_summary(raw, job_id="job1")
+            return httpx.Response(200, json=raw)
         if request.url.path == "/api/jobs/slow":
-            return httpx.Response(
-                200, json={"id": "slow", "status": "running", "result": None, "error": None}
-            )
+            raw = {"id": "slow", "status": "running", "result": None, "error": None}
+            if request.url.params.get("view") == "compact":
+                raw = lab_client._agent_views.project_job_summary(raw, job_id="slow")
+            return httpx.Response(200, json=raw)
         if request.url.path == "/api/experiments/demo/runs/run1/analysis":
             return httpx.Response(200, json=analysis_payload)
         return httpx.Response(404, json={"detail": "未知路径"})
@@ -1110,7 +1127,7 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
         assert result["exit_code"] == EXIT_OK
         assert result["report"]["status"] == "completed"
         assert result["report"]["run_dir"] == r"D:\data\run1"
-        assert requests == expected_wait_requests
+        assert requests == [("GET", "/api/health")] + expected_wait_requests
 
         requests.clear()
         index["value"] = 0
@@ -1151,7 +1168,11 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
             assert timeout_result["exit_code"] == EXIT_REFUSED
             assert "等待超时" in timeout_result["error"]
             assert "未请求取消" in timeout_result["error"]
-            assert requests == [("GET", "/api/jobs/slow"), ("GET", "/api/jobs/slow")]
+            assert requests == [
+                ("GET", "/api/health"),
+                ("GET", "/api/jobs/slow"),
+                ("GET", "/api/jobs/slow"),
+            ]
             assert all(method == "GET" for method, _ in requests)
             assert not any("cancel" in path for _, path in requests)
         finally:
@@ -1207,6 +1228,8 @@ def test_submit_and_compare_mcp_and_cli_share_shape(capsys):
                         "runtime_mode": "lab",
                         "hardware_busy": False,
                         "queued_hardware_jobs": 0,
+                        "agent_api_version": 1,
+                        "agent_capabilities": ["compact_views"],
                     },
                 )
             if request.url.path == "/api/jobs":
@@ -1229,6 +1252,8 @@ def test_submit_and_compare_mcp_and_cli_share_shape(capsys):
                         "artifacts": {},
                     },
                 }[run_id]
+                if request.url.params.get("view") == "compact":
+                    raw = lab_client._agent_views.project_run_summary("demo", run_id, raw)
                 return httpx.Response(200, json=raw)
         if request.url.path == "/api/experiments/demo/preflight":
             return httpx.Response(
@@ -1282,6 +1307,7 @@ def test_submit_and_compare_mcp_and_cli_share_shape(capsys):
         assert cli_submit["status"] == "queued"
         assert cli_submit["steps"] == ["prepare", "scan"]
         assert requests == [
+            ("GET", "/api/health", None),
             ("GET", "/api/experiments/demo", None),
             ("GET", "/api/experiments/demo/schema", None),
             ("GET", "/api/experiments/demo/workflow", None),

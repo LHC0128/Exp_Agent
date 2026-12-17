@@ -46,12 +46,12 @@ python -m venv .cache\mcp-env
 | `lab_knowledge` | `knowledge` | 只读 | `query`、`topic`、`experiment_id`、`category`、`detail=False`、`limit=10`、`offset=0`，[研究笔记](../research/README.md)仅含方法，暂无已核实的实测记录 |
 | `lab_capabilities` | `capabilities` | 只读 | `category`、`query`、`limit=10`、`offset=0`，默认返回概览 |
 | `lab_list_experiments` | `list_experiments` / `list` | 只读 | `include_archived=False`、`query=None` |
-| `lab_show` | `show` / `show EXP [--full]` | 只读 | `experiment_id`、`full=False`（full 含可用指标描述 `metrics`） |
-| `lab_job_summary` | `job_summary` / `job [--compact]` | 只读 | `job_id`、`compact=False` |
+| `lab_show` | `show` / `show EXP [--full]` | 只读 | `experiment_id`、`full=False`（full 含可用指标描述 `metrics`）；服务端单次 `view=compact` 投影 |
+| `lab_job_summary` | `job_summary` / `job [--compact]` | 只读 | `job_id`、`compact=False`；走服务端 `view=compact`（可选 `compact=true`） |
 | `lab_jobs` | `find_jobs` / `jobs` | 只读 | `request_id=None`、`experiment_id=None`、`status=None`、`kind=None`、`setup_id=None`、`limit=20`、`offset=0` |
-| `lab_wait` | `wait_job_summary` / `wait [--compact]` | 只读 | `job_id`、`timeout=3600.0`、`compact=False` |
-| `lab_results` | `results` / `results` | 只读 | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None` |
-| `lab_compare` | `compare` / `compare EXP RUN [RUN ...] [--budget N]` | 只读 | `experiment_id`、`run_ids`（必填，显式列表）、`budget=10`、`metrics=None`、`parameters=None` |
+| `lab_wait` | `wait_job_summary` / `wait [--compact]` | 只读 | `job_id`、`timeout=3600.0`、`compact=False`；走服务端 `view=compact` |
+| `lab_results` | `results` / `results` | 只读 | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None`；默认服务端 `view=compact` |
+| `lab_compare` | `compare` / `compare EXP RUN [RUN ...] [--budget N]` | 只读 | `experiment_id`、`run_ids`（必填，显式列表）、`budget=10`、`metrics=None`、`parameters=None`；每唯一 RUN 1 次 `view=compact` |
 | `lab_iterate_suggest` | `suggest` | 只读 | experiment_id、parameter、candidates、metric、unit、target_min、target_max、direction、max_rounds、request_id，可选 run_ids |
 | `lab_compose` | `compose` / `compose SRC RUN DST --metric TARGET=PATH... --parameter TARGET=NAME...` | 只读 | `source_experiment_id`、`run_id`、`target_experiment_id`（均必填）、`metrics=None`、`parameters=None`（目标字段->源指标路径/源历史参数名） |
 | `lab_analysis` | `analysis_state` / `analysis` | 只读 | `experiment_id`、`run_id` |
@@ -62,15 +62,22 @@ python -m venv .cache\mcp-env
 | `lab_device_read` | `read_device` / `device-read` | 只读数据（短时硬件锁） | `device_id` |
 
 - 不提供任意脚本执行工具，也不提供修改安全限值、接线、映射、设备库、默认参数或重启服务的工具。
+- 紧凑查询协议：`lab_list_experiments`、`lab_show`、`lab_job_summary`、`lab_wait`、`lab_results`、`lab_compare`、
+  `lab_compose`、`lab_iterate_suggest` 与对应 CLI 共用服务端 `view=compact` 投影。每个客户端实例首次紧凑请求前
+  读取 `/api/health` 校验 `agent_api_version`（当前 `1`）且 `agent_capabilities` 含 `compact_views`；旧 GUI 缺字段
+  或能力时返回 `exit_code=2` 并报「运行目录 GUI 版本过旧，需要发布」，不回退原始查询路径。`lab_status` 仍读取实时健康。
 - `lab_list_experiments` 默认排除归档；`include_archived=True` 才返回不可运行的归档静态卡片；
-  `query` 按 id/title/description 不区分大小写子串筛选。
+  `query` 按 id/title/description 不区分大小写子串筛选。服务端按 `view=compact` 过滤并投影（仅 7 个规范字段，
+  `total` 为过滤后条数），客户端按共享契约校验响应。
 - `lab_job_summary` 返回任务摘要（不含 events）；查询成功 `exit_code=0`，即使任务 failed/cancelled；
   必须读 `report.status`、`report.error`，不能只看退出码。
-- `lab_job_summary(compact=True)` / `lab_wait(compact=True)` 的 GET 带 `compact=true`，仅返回摘要投影：
-  保留 `job_id`、`kind`、`setup_id`、`status`、`stage`、`percent`、`estimated_remaining_seconds`、`message`、
-  各时间戳与 `error`，不返回 `events`、`result` 及由 `result` 派生的 `run_dir`；即使旧服务忽略 `compact`
-  返回完整载荷，客户端也不透传 `events`/`result`。默认 `compact=False` 输出保持原样。
-- `lab_wait` 与 CLI `wait` 共用 `LabClient.wait_job_summary`：只读轮询 `GET /api/jobs/{job_id}` 直到
+- `lab_job_summary`/`lab_wait` 固定请求 `GET /api/jobs/{job_id}?view=compact`：默认由服务端返回 12 个摘要字段
+  （`job_id`、`kind`、`setup_id`、`status`、`stage`、`percent`、`estimated_remaining_seconds`、`message`、
+  各时间戳、`error`）加 `result`/`run_dir`（不含 `events`）；`compact=True` 另带 `compact=true`，不返回
+  `events`、`result` 及由 `result` 派生的 `run_dir`。客户端按共享契约校验投影，缺字段或坏载荷 `exit_code=2`，
+  不回退旧路径；默认 `compact=False` 输出保持原样。
+- `lab_wait` 与 CLI `wait` 共用 `LabClient.wait_job_summary`：只读轮询 `GET /api/jobs/{job_id}?view=compact`
+  （`compact=True` 另带 `compact=true`）直到
   `completed`/`failed`/`cancelled`，返回与 `lab_job_summary` 同形摘要（不含 events，终态均 `exit_code=0`）。
   `timeout` 必须为正的有限秒数（默认 3600）；超时或中断 `exit_code=2`、错误含“未请求取消”，不调用取消、
   不改变任务状态，可再次 `lab_wait` 或显式 `lab_cancel`；`lab_wait` 不返回 `exit_code=1/3`。
@@ -79,29 +86,32 @@ python -m venv .cache\mcp-env
   无空白，`status` 为逗号分隔的 `queued`/`running`/`completed`/`failed`/`cancelled`，非法类型/值发请求前
   `exit_code=2`；所有筛选值 URL 编码；`request_id` 筛选最多返回 1 条，超过拒绝。响应必须含
   `X-Lab-Job-Query: 1`，旧服务缺失该头时 `exit_code=2`，不采用其忽略筛选返回的全量任务。无硬件锁、不触发任务。
-- `lab_results` 不传 `run_id` 返回分页列表（默认 limit=20、offset=0，limit 1..500）；传 `run_id`
-  返回该次运行的精简结果摘要（字段见 [agent_lab.md](agent_lab.md)），`full=True` 返回原始摘要
-  （可能很大）且不能同时传分页参数。传 `run_id` 时可同时传 `metrics` 与/或 `parameters` 字段列表
-  （均为字符串列表，可选；与 `full=True` 互斥，仅在发 HTTP 前校验）：`metrics` 每项按原始点路径从
-  `GET .../analysis` 的 `summary` 提取有限非布尔物理标量，首批仅标准 MX、正弦 MX 与线圈常数有已核实单位，
-  其他实验/路径 `unit=null`；请求 `metrics` 时每 RUN 多 1 次 GET（共 2 次），只请求 `parameters` 仍 1 次 GET。
-  `parameters` 只读 `/summary.parameters` 历史快照，缺键 `status="missing"`、不回退当前默认值。
-  指标状态不完整、过期或冲突时 `metrics_status="blocked"`、`metrics_reason` 给原因且所有 `value=null`，不输出过期数值；
-  `native_quality`（如 `quality_passed`、`success`、`phase_referral.quality`）与 `criteria_pass` 分开，
-  不互相折算，也不引入阈值。
+- `lab_results` 不传 `run_id` 返回分页列表（默认 limit=20、offset=0，limit 1..500），服务端按
+  `view=compact` 过滤分页并投影条目（仅保留存在的 `run_id`、`timestamp`、`run_tag`、`completion_status`、
+  `analysis_status`、`artifacts`），客户端按共享契约校验响应。传 `run_id` 返回该次运行的服务端紧凑摘要
+  （`GET .../summary?view=compact`，字段见 [agent_lab.md](agent_lab.md)），`full=True` 走原始
+  `GET .../summary`（可能很大）且不能同时传分页参数。传 `run_id` 时可同时传 `metrics` 与/或 `parameters`
+  字段列表（均为字符串列表，可选；与 `full=True` 互斥，仅在发 HTTP 前校验）：二者作为查询参数附在同一次
+  `view=compact` GET 上，每 RUN 固定 1 次 GET，不再额外请求 `/analysis`。`metrics` 每项按原始点路径从
+  服务端当前分析 `summary` 提取有限非布尔物理标量，首批仅标准 MX、正弦 MX 与线圈常数有已核实单位，
+  其他实验/路径 `unit=null`；`parameters` 只读 `/summary.parameters` 历史快照，缺键 `status="missing"`、
+  不回退当前默认值。指标状态不完整、过期或冲突时 `metrics_status="blocked"`、`metrics_reason` 给原因且
+  所有 `value=null`，不输出过期数值；`native_quality`（如 `quality_passed`、`success`、`phase_referral.quality`）
+  与 `criteria_pass` 分开，不互相折算，也不引入阈值。
 - `lab_compare` 与 CLI `compare` 共用 `LabClient.compare`：显式 `run_ids` 保序去重，每个唯一 RUN
-  默认只发 1 个 `GET .../runs/{run_id}/summary`；可选 `metrics`/`parameters` 列表复用同一投影函数，
-  `metrics` 使每唯一 RUN 多 1 次 `GET .../analysis`（2 次/ RUN），`parameters` 不增加 GET。`budget` 按
-  实际 GET 总数在请求前预拒（正整数，默认 10），超出返回 `exit_code=2`；默认接口与请求数不变。
+  固定 1 次 `GET .../runs/{run_id}/summary?view=compact`；可选 `metrics`/`parameters` 列表复用同一紧凑投影，
+  作为同一请求的查询参数，不增加 GET。`budget` 按所需唯一 RUN 查询次数在请求前预拒（正整数，默认 10；
+  首次 `/api/health` 版本协商不计入），超出返回 `exit_code=2`。
   每项默认投影 `run_id`、`completion_status`、`analysis_status`、`criteria_pass`（保留 `true`/`false`/`null`）、
   `artifact_count`，可选追加 `metrics`、`metrics_status`、`metrics_reason`、`native_quality`、`parameters`；
-  指标阻塞不算查询失败（该项 `metrics_status="blocked"`、`value=null` 并给原因），但任一运行查询/载荷/身份失败
-  立即停止并返回 `exit_code=2`，不返回部分结果。只读、无硬件锁。
+  指标阻塞不算查询失败（该项 `metrics_status="blocked"`、`value=null` 并给原因），但任一运行查询/紧凑摘要
+  或分析载荷/身份失败立即停止并返回 `exit_code=2`，不返回部分结果。只读、无硬件锁。
 - `lab_compose` 与 CLI `compose` 共用 `LabClient.compose`：只读生成跨实验复用计划，
   **不授权、不预检、不提交**，授权与预检仍须由调用方用 `lab_run`/`lab_submit` 显式完成。
-  复用 `results` 一次取源运行指标/历史参数并读取真实 schema，不调用 `lab_show` 全包、不 POST、
-  不写盘、无硬件锁：仅指标 3 GET（`/summary`+`/analysis`+目标 `/schema`）、仅参数 3 GET
-  （`/summary`+源/目标 `/schema`）、两者 4 GET。`metrics`/`parameters` 映射必须显式非空且目标字段
+  复用 `results` 一次取源运行紧凑摘要（`view=compact`，指标/历史参数随同一请求）并读取真实 schema，
+  不调用 `lab_show` 全包、不 POST、不写盘、无硬件锁：仅指标 2 GET（紧凑摘要 + 目标 `/schema`）、
+  仅参数 3 GET（紧凑摘要 + 源/目标 `/schema`）、两者 3 GET；源与目标相同时源 schema 复用目标 schema，
+  仅参数或两者为 2 GET。`metrics`/`parameters` 映射必须显式非空且目标字段
   跨两者唯一；空映射、空目标、重复目标、非法路径段在发 HTTP 前 `exit_code=2`。计划含
   `source_experiment_id`、`run_id`、`target_experiment_id`、`quality`、`metrics`、`parameters`、
   `overrides`；`overrides` 只含已映射目标值，不含 schema 默认值，可直接传给 `lab_run`/`lab_submit`
@@ -138,7 +148,9 @@ python -m venv .cache\mcp-env
     `comparison_running`/`no_analyzer` 等）保留状态码、错误详情与 `X-Error-Code` 冲突代码并返回
     `exit_code=2`；404/422 等也保留原响应详情。响应丢失、非 JSON、缺少有效 `job_id` 或中断时返回
     `exit_code=2`，提示先查 `lab_job_summary`/`lab_analysis` 或 GUI 确认是否已创建任务，确认前勿直接重跑。
-- `lab_show` 与 CLI `show` 共用 `LabClient.show`：固定 3 个 GET。默认 `full=False` 严格保持旧紧凑投影
+- `lab_show` 与 CLI `show` 共用 `LabClient.show`：固定 1 个 `GET /api/experiments/{id}?view=compact`
+  （`full=True` 带 `full=true`），由服务端从定义、schema 与已注册会话流程投影；首次查询前做一次 `/api/health`
+  版本协商。默认 `full=False` 严格保持旧紧凑投影
   （`experiment_id`/`title`/`data_type`/`mode`/`fields`，会话含 `steps`/`finish_step_id`；字段只保留原响应
   存在的 `name`/`default`/`label`/`unit`/`min`/`max`，不含 `description`/`analysis_steps`/`type`/
   `minimum`/`maximum`/`options`/`read_only`）。需查看上下限 `minimum`/`maximum`（0 保留、`null` 省略）、
@@ -148,8 +160,9 @@ python -m venv .cache\mcp-env
   首批仅标准 MX、正弦 MX（含 TANGENT_MODE 形状；每项布尔 `tangent_mode`：true 仅 TANGENT_MODE 切向形状，
   false 为共享/非切向形状，请求 metrics 时按当前 TANGENT_MODE 选路径）与线圈常数有映射，其他实验为 `[]`，
   仍可按显式点路径提取且单位 `null`）。
-  默认 `full=False` 输出保持不变，`full` 不增加 GET。旧 workflow 缺 `analysis` 时 `full=True` 的
-  `analysis_steps=[]`；`mode=job` 不含步骤字段。字段规则见 [agent_lab.md](agent_lab.md)。
+  默认 `full=False` 输出保持不变，`full` 不增加 GET。`mode=job` 不含步骤字段；归档实验的 compact 请求
+  返回 410（`exit_code=2`）。旧版 GUI 缺紧凑协议字段时返回「运行目录 GUI 版本过旧，需要发布」，不回退三次原始 GET。
+  字段规则见 [agent_lab.md](agent_lab.md)。
 - `lab_run`：
   - `allow` 必填且必须包含 `experiment_id`；`allow_param` 格式为 `名称=下限:上限`（可省略一端）
     或 `名称=a|b`；`params` 只允许覆盖已授权且属于 schema 的字段；未传的参数保持 GUI 当前默认值。
@@ -202,13 +215,14 @@ python -m venv .cache\mcp-env
   {"exit_code": 2, "error": "拒绝：..."}
   ```
   覆盖参数未授权/越界、预检失败、GUI 非运行模式或忙碌、归档实验、未知实验/任务/运行、非法路径段
-  与分页、`lab_submit` 步骤非法/旧服务 422/响应丢失或缺少 `session_id`/`job_id`、
+  与分页、运行目录 GUI 版本过旧或缺少 `agent_api_version`/`compact_views`、紧凑投影/身份校验失败、
+  `lab_submit` 步骤非法/旧服务 422/响应丢失或缺少 `session_id`/`job_id`、
   `lab_analyze` 修订/步骤/参数非法、`request_id` 非法（1-128 可见 ASCII 无空白）、旧服务 422 或
   409 幂等冲突/重放不可用（保留 `X-Error-Code`、详情与查回提示）、`lab_results`/`lab_compare` 的
   `metrics`/`parameters` 列表非法或与 `full=True` 互斥、`lab_jobs` 缺 `X-Lab-Job-Query: 1` 头/坏载荷/
   筛选非法或 `request_id` 命中多条、`lab_compose` 映射为空/目标重复/只读/类型或单位不符/越界/枚举不符/
-  指标 blocked 或非有限/历史参数缺失/质量失败/schema 坏、HTTP 409/404/422 冲突或错误、响应丢失或缺少 `job_id`、`lab_compare` 按实际 GET 总数超预算
-  或任一运行摘要/分析载荷坏或接口失败、`lab_wait` 超时/中断（未请求取消）、`lab_analysis` 坏载荷、无法连接
+  指标 blocked 或非有限/历史参数缺失/质量失败/schema 坏、HTTP 409/404/422 冲突或错误、响应丢失或缺少 `job_id`、`lab_compare` 所需每唯一 RUN 一次 GET 超预算
+  或任一运行紧凑摘要/分析载荷坏或接口失败、`lab_wait` 超时/中断（未请求取消）、`lab_analysis` 坏载荷、无法连接
   `127.0.0.1:8000` 等。
   若提交后连接中断或响应未知，先用 `lab_status`/`lab_job_summary` 或 GUI 核对是否已创建会话/任务，
   确认前不要重复提交。
@@ -235,7 +249,7 @@ python -m venv .cache\mcp-env
   只在摘要含明确验收判据且可判读时为 `true`/`false`，否则为 `null`。
 - `lab_results`/`lab_compare` 请求 `metrics` 时，只有状态一致且完成才在 `metrics` 中输出数值；
   `metrics_status="blocked"` 时 `metrics_reason` 说明原因、各项 `value=null`，仍为 `exit_code=0`
-  （不代表实验成功或指标有效）；`native_quality` 来自 `/analysis.summary` 的原生字段，与 `criteria_pass`
+  （不代表实验成功或指标有效）；`native_quality` 来自分析 `summary` 的原生字段，与 `criteria_pass`
   分开、不互相推断、不引入阈值。`parameters` 中 `status="missing"` 与存在但值为 `null`（`status="ok"`）不同，
   不回退当前默认值。真实覆盖（仅标准 MX、正弦 MX、线圈常数有首批单位映射）与缺值规则见
   [agent_lab.md](agent_lab.md)。
@@ -270,7 +284,7 @@ python -m venv .cache\mcp-env
 - 后台提交只执行所选采集步骤并自动收尾，不自动触发分析；启用台账的 GUI 仅跟踪自动会话与按实验离线分析，
   写入 `<ROOT>/tmp/gui_jobs/jobs.sqlite3`（同根保留窗口，不跨根，不自动清理，重启不续跑；重启恢复记录默认不
   列入无参列表，可带筛选/limit 或按 ID 查；旧版或未启用台账任务可能仍在内存，重启后 404）。旧版 GUI 不支持
-  `step_ids`/`request_id` 时直接拒绝，不降级/回退；已落盘运行数据仍可用 `lab_results`/`lab_analysis` 查询。
+  `step_ids`/`request_id` 或缺少紧凑协议字段时直接拒绝，不降级/回退；已落盘运行数据仍可用 `lab_results`/`lab_analysis` 查询。
 - 不新增安全配置：沿用本机回环地址、运行目录 GUI 门控与 `allow`/`allow-param` 语义；能否上机以
   用户授权与运行目录 GUI 状态为准。
 - 实验目录、任务和历史结果查询共用 `LabClient`，筛选规则和摘要字段见 [CLI 调用指南](agent_lab.md)。
@@ -293,7 +307,7 @@ agent_exp_env\Scripts\python.exe -m pytest -n auto tools\test_lab_composition.py
 
 `lab_iterate_suggest` 只查询数据和计算下一候选。候选严格升序，方向由调用方明确为
 `increasing` 或 `decreasing`。首次省略 `run_ids`，后续按顺序传入本轮搜索已完成的运行编号。
-校验和停止条件见 [CLI 指南](agent_lab.md#有界迭代)。每次最多读取一次 schema 和每个运行的两份摘要。
+校验和停止条件见 [CLI 指南](agent_lab.md#有界迭代)。每次最多读取一次 schema 和每个运行一次紧凑摘要（含指标与历史参数）。
 
 只有 `status=suggested` 才考虑执行。先用 `lab_jobs` 查两个派生键，已有记录时停止并核查。
 再按授权用 `lab_submit` 提交一次，保留任务编号，`lab_wait` 确认任务成功、会话关闭、收尾完成后，

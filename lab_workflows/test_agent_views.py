@@ -4,18 +4,29 @@ from __future__ import annotations
 import pytest
 
 from lab_workflows.agent_views import (
+    AGENT_API_VERSION,
+    AGENT_CAPABILITIES,
     CleanupUnconfirmed,
     EXIT_CLEANUP_UNCONFIRMED,
     EXIT_REFUSED,
     JOB_COMPACT_HELP,
+    OLD_GUI_MESSAGE,
     LabClientError,
     evaluate_run_quality,
     exception_outcome,
+    project_analysis_payload,
     project_cancel_result,
     project_compare_item,
+    project_experiment_catalog,
     project_job_summary,
+    project_run_list_entry,
+    project_run_list_response,
     project_run_summary,
     project_show,
+    validate_agent_health,
+    validate_job_summary_projection,
+    validate_run_summary_projection,
+    validate_show_projection,
     wait_error_message,
 )
 
@@ -372,3 +383,295 @@ def test_project_run_summary_and_compare_item():
     with pytest.raises(ValueError, match="不一致"):
         project_run_summary("exp", "run-2", payload)
     assert JOB_COMPACT_HELP
+
+
+# ---------------------------------------------------------------- A4 紧凑视图投影与校验
+
+
+def test_validate_agent_health_accepts_current_and_rejects_old():
+    validate_agent_health(
+        {"agent_api_version": AGENT_API_VERSION, "agent_capabilities": list(AGENT_CAPABILITIES)}
+    )
+    validate_agent_health(
+        {"agent_api_version": AGENT_API_VERSION + 1, "agent_capabilities": list(AGENT_CAPABILITIES)}
+    )
+    for bad in (
+        {},
+        [],
+        {"agent_api_version": 0, "agent_capabilities": list(AGENT_CAPABILITIES)},
+        {"agent_api_version": True, "agent_capabilities": list(AGENT_CAPABILITIES)},
+        {"agent_api_version": "1", "agent_capabilities": list(AGENT_CAPABILITIES)},
+        {"agent_api_version": AGENT_API_VERSION, "agent_capabilities": []},
+        {"agent_api_version": AGENT_API_VERSION, "agent_capabilities": "compact_views"},
+        {"agent_api_version": AGENT_API_VERSION, "agent_capabilities": [1]},
+        {"agent_api_version": AGENT_API_VERSION},
+    ):
+        with pytest.raises(ValueError, match=OLD_GUI_MESSAGE):
+            validate_agent_health(bad)
+
+
+def test_project_experiment_catalog_filters_and_trims():
+    items = [
+        {
+            "id": "a", "title": "Alpha", "description": "噪声谱 Laser",
+            "category": "measurement", "category_label": "测量", "data_type": "A",
+            "archived": False, "can_analyze": True, "extra": "drop",
+        },
+        {
+            "id": "b", "title": "Beta", "description": "older laser",
+            "category": "legacy", "category_label": "旧", "data_type": "B",
+            "archived": True, "can_analyze": False,
+        },
+    ]
+    assert project_experiment_catalog(items) == [{
+        "id": "a", "title": "Alpha", "category": "measurement",
+        "category_label": "测量", "data_type": "A", "archived": False, "can_analyze": True,
+    }]
+    assert [row["id"] for row in project_experiment_catalog(items, include_archived=True)] == ["a", "b"]
+    assert [row["id"] for row in project_experiment_catalog(items, include_archived=True, query="LASER")] == ["a", "b"]
+    assert project_experiment_catalog(items, query="a") == [project_experiment_catalog(items)[0]]
+    for bad in (
+        "not-list",
+        [None],
+        [{"id": "x"}],
+        [{**items[0], "archived": 0}],
+        [{**items[0], "description": 1}],
+    ):
+        with pytest.raises(ValueError):
+            project_experiment_catalog(bad)
+    with pytest.raises(ValueError):
+        project_experiment_catalog(items, include_archived="yes")
+    with pytest.raises(ValueError):
+        project_experiment_catalog(items, query=1)
+
+
+def test_project_run_list_entry_and_response():
+    raw = {
+        "runs": [
+            {
+                "run_id": "r1", "timestamp": "t", "run_tag": "tag",
+                "completion_status": "completed", "analysis_status": "completed",
+                "artifacts": ["a.json"], "starred": True, "huge": "x" * 100,
+            },
+            {"run_id": "r2"},
+        ],
+        "total": 5,
+    }
+    assert project_run_list_entry(raw["runs"][0]) == {
+        "run_id": "r1", "timestamp": "t", "run_tag": "tag",
+        "completion_status": "completed", "analysis_status": "completed",
+        "artifacts": ["a.json"],
+    }
+    assert project_run_list_response(raw, experiment_id="exp", limit=2, offset=1) == {
+        "experiment_id": "exp",
+        "total": 5,
+        "limit": 2,
+        "offset": 1,
+        "runs": [
+            {
+                "run_id": "r1", "timestamp": "t", "run_tag": "tag",
+                "completion_status": "completed", "analysis_status": "completed",
+                "artifacts": ["a.json"],
+            },
+            {"run_id": "r2"},
+        ],
+    }
+    projected = project_run_list_response(
+        {"experiment_id": "exp", "runs": [], "total": 0},
+        experiment_id="exp", limit=20, offset=0,
+    )
+    assert projected["runs"] == []
+    for bad in (
+        [],
+        {},
+        {"runs": [], "total": -1},
+        {"runs": [], "total": True},
+        {"runs": "x", "total": 0},
+        {"runs": [{}], "total": 1},
+        {"runs": [{"run_id": "r", "timestamp": 1}], "total": 1},
+        {"runs": [{"run_id": "r", "artifacts": "x"}], "total": 1},
+        {"experiment_id": "other", "runs": [], "total": 0},
+    ):
+        with pytest.raises(ValueError):
+            project_run_list_response(bad, experiment_id="exp", limit=1, offset=0)
+
+
+def test_project_analysis_payload_shared_validation():
+    raw = {
+        "run_id": "r1",
+        "revision": 2,
+        "options": {"amp": 0.1, "flag": True, "none": None},
+        "steps": {
+            "B01": {"status": "completed", "error": "", "artifacts": ["a", "b"], "files": {"a": [1]}},
+            "B02": {"status": "failed", "error": "bad", "artifacts": []},
+        },
+        "summary": {"status": "partial", "error": "bad", "extra": "keep"},
+    }
+    projected, summary = project_analysis_payload("exp", "r1", raw)
+    assert projected == {
+        "experiment_id": "exp",
+        "run_id": "r1",
+        "revision": 2,
+        "status": "partial",
+        "error": "bad",
+        "options": {"amp": 0.1, "flag": True, "none": None},
+        "steps": [
+            {"id": "B01", "status": "completed", "error": "", "artifact_count": 2},
+            {"id": "B02", "status": "failed", "error": "bad", "artifact_count": 0},
+        ],
+    }
+    assert summary == {"status": "partial", "error": "bad", "extra": "keep"}
+    for bad in (
+        [],
+        {**raw, "run_id": "other"},
+        {**raw, "revision": True},
+        {**raw, "options": {"a": ["x"]}},
+        {**raw, "summary": []},
+        {**raw, "steps": {"B01": {"status": 1, "error": "", "artifacts": []}}},
+        {**raw, "steps": {"B01": {"status": "ok", "error": "", "artifacts": [1]}}},
+    ):
+        with pytest.raises(ValueError):
+            project_analysis_payload("exp", "r1", bad)
+
+
+def test_validate_show_projection_and_job_projection():
+    _, schema, flow = _show_inputs()
+    experiment = {"id": "exp", "title": "标题", "description": "说明", "data_type": "demo"}
+    baseline = project_show(experiment, schema, flow, experiment_id="exp")
+    full = project_show(experiment, schema, flow, experiment_id="exp", full=True)
+    assert validate_show_projection(baseline, experiment_id="exp") == baseline
+    assert validate_show_projection(full, experiment_id="exp", full=True) == full
+    job = project_show(experiment, schema, None, experiment_id="exp", full=True)
+    assert validate_show_projection(job, experiment_id="exp", full=True) == job
+    for bad, full_flag in (
+        ([], False),
+        ({**baseline, "experiment_id": "other"}, False),
+        ({**baseline, "mode": "other"}, False),
+        ({**baseline, "fields": "x"}, False),
+        ({**baseline, "steps": "x"}, False),
+        ({k: v for k, v in baseline.items() if k != "steps"}, False),
+        ({k: v for k, v in full.items() if k != "analysis_steps"}, True),
+        ({k: v for k, v in full.items() if k != "metrics"}, True),
+    ):
+        with pytest.raises(ValueError):
+            validate_show_projection(bad, experiment_id="exp", full=full_flag)
+
+    raw_job = {
+        "id": "j1", "kind": "experiment:demo", "status": "completed",
+        "stage": "complete", "percent": 100, "message": "完成",
+        "result": {"run_dir": "/data/r1"}, "events": [{"stage": "start"}],
+    }
+    non_compact = project_job_summary(raw_job, job_id="j1")
+    assert validate_job_summary_projection(non_compact, job_id="j1") == non_compact
+    compact = project_job_summary(raw_job, job_id="j1", compact=True)
+    assert validate_job_summary_projection(compact, job_id="j1", compact=True) == compact
+    for bad in (
+        [],
+        {**compact, "job_id": "other"},
+        {k: v for k, v in compact.items() if k != "status"},
+        {**compact, "events": []},
+        {**compact, "result": None},
+        {**compact, "run_dir": None},
+    ):
+        with pytest.raises(ValueError):
+            validate_job_summary_projection(bad, job_id="j1", compact=True)
+    for bad in (
+        [],
+        {**non_compact, "job_id": "other"},
+        {k: v for k, v in non_compact.items() if k != "status"},
+        {**non_compact, "events": []},
+        {k: v for k, v in non_compact.items() if k != "result"},
+        {**non_compact, "run_dir": 1},
+    ):
+        with pytest.raises(ValueError):
+            validate_job_summary_projection(bad, job_id="j1")
+
+
+def test_validate_run_summary_projection_core_and_extensions():
+    core = {
+        "experiment_id": "exp",
+        "run_id": "r1",
+        "completion_status": "completed",
+        "analysis_status": "completed",
+        "criteria_pass": True,
+        "artifact_count": 2,
+    }
+    assert validate_run_summary_projection(core, experiment_id="exp", run_id="r1") == core
+    with_params = {
+        **core,
+        "parameters": [
+            {"name": "amp", "value": 0.1, "status": "ok"},
+            {"name": "missing", "value": None, "status": "missing", "reason": "缺键"},
+        ],
+        "metrics": [],
+    }
+    assert validate_run_summary_projection(
+        with_params, experiment_id="exp", run_id="r1", parameters_requested=True
+    ) == {**core, "parameters": with_params["parameters"]}
+    with_metrics = {
+        **core,
+        "metrics": [
+            {"path": "a.b", "value": 1.5, "unit": "V", "unit_source": "src", "status": "ok",
+             "uncertainty": {"path": "a.err", "value": 0.1, "unit": "V", "unit_source": "src"}},
+            {"path": "bad", "value": None, "unit": None, "unit_source": None,
+             "status": "unavailable", "reason": "非有限"},
+        ],
+        "metrics_status": "ok",
+        "metrics_reason": None,
+        "native_quality": {"success": True},
+        "unexpected": "drop",
+    }
+    validated = validate_run_summary_projection(
+        with_metrics, experiment_id="exp", run_id="r1", metrics_requested=True
+    )
+    assert set(validated) == {
+        "experiment_id", "run_id", "completion_status", "analysis_status",
+        "criteria_pass", "artifact_count", "metrics", "metrics_status",
+        "metrics_reason", "native_quality",
+    }
+    assert validated["metrics"] == with_metrics["metrics"]
+    blocked = {
+        **core,
+        "metrics": [{"path": "a", "value": None, "unit": None, "unit_source": None,
+                     "status": "blocked", "reason": "过期"}],
+        "metrics_status": "blocked",
+        "metrics_reason": "过期",
+    }
+    assert validate_run_summary_projection(
+        blocked, experiment_id="exp", run_id="r1", metrics_requested=True
+    )["metrics_status"] == "blocked"
+    for bad in (
+        [],
+        {**core, "experiment_id": "other"},
+        {**core, "run_id": "other"},
+        {**core, "completion_status": None},
+        {**core, "analysis_status": 1},
+        {**core, "criteria_pass": 1},
+        {**core, "artifact_count": -1},
+        {**core, "artifact_count": True},
+    ):
+        with pytest.raises(ValueError):
+            validate_run_summary_projection(bad, experiment_id="exp", run_id="r1")
+    for bad in (
+        {**with_params, "parameters": "x"},
+        {**with_params, "parameters": [{"name": "amp"}]},
+        {**with_params, "parameters": [{"name": "amp", "value": 1, "status": "ok", "reason": 1}]},
+    ):
+        with pytest.raises(ValueError):
+            validate_run_summary_projection(
+                bad, experiment_id="exp", run_id="r1", parameters_requested=True
+            )
+    for bad in (
+        {**with_metrics, "metrics_status": "other"},
+        {**with_metrics, "metrics_status": "blocked", "native_quality": {}},
+        {**with_metrics, "native_quality": None},
+        {k: v for k, v in with_metrics.items() if k != "native_quality"},
+        {**with_metrics, "metrics": [{"path": "a"}]},
+        {**with_metrics, "metrics": [{"path": "a", "value": True, "unit": None, "unit_source": None, "status": "ok"}]},
+        {**with_metrics, "metrics": [{"path": "a", "value": float("inf"), "unit": None, "unit_source": None, "status": "ok"}]},
+        {**with_metrics, "metrics_reason": 1},
+    ):
+        with pytest.raises(ValueError):
+            validate_run_summary_projection(
+                bad, experiment_id="exp", run_id="r1", metrics_requested=True
+            )

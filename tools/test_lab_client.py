@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 from tools import lab_client
@@ -103,7 +103,11 @@ class FakeLab:
     """模拟 GUI 后端：任务每拍推进一次，取消后经若干拍安全收尾才进入 cancelled。"""
 
     def __init__(self):
-        self.health = {"status": "ok", "hardware_busy": False, "queued_hardware_jobs": 0, "runtime_mode": "lab"}
+        self.health = {
+            "status": "ok", "hardware_busy": False, "queued_hardware_jobs": 0,
+            "runtime_mode": "lab", "agent_api_version": 1,
+            "agent_capabilities": ["compact_views"],
+        }
         self.jobs: dict[str, dict] = {}
         self.extra_jobs: list[dict] = []
         self.calls: list[tuple] = []
@@ -201,8 +205,14 @@ def build_app(lab: FakeLab) -> FastAPI:
         return [{"id": j["id"], "kind": j["kind"], "status": j["status"]} for j in lab.jobs.values()] + lab.extra_jobs
 
     @app.get("/api/jobs/{job_id}")
-    def job(job_id: str):
-        return {k: v for k, v in lab.jobs[job_id].items() if not k.startswith("_")}
+    def job(job_id: str, request: Request):
+        payload = {k: v for k, v in lab.jobs[job_id].items() if not k.startswith("_")}
+        params = request.query_params
+        if params.get("view") == "compact":
+            return lab_client._agent_views.project_job_summary(
+                payload, job_id=job_id, compact=params.get("compact") == "true"
+            )
+        return payload
 
     @app.post("/api/jobs/{job_id}/cancel")
     def cancel(job_id: str):
@@ -214,15 +224,22 @@ def build_app(lab: FakeLab) -> FastAPI:
         return job
 
     @app.get("/api/experiments/{experiment_id}")
-    def experiment(experiment_id: str):
+    def experiment(experiment_id: str, request: Request):
         experiment_or_404(experiment_id)
-        return {
+        payload = {
             "id": experiment_id,
             "title": experiment_id,
             "description": f"{experiment_id} 说明",
             "data_type": f"{experiment_id}-data",
             "archived": False,
         }
+        params = request.query_params
+        if params.get("view") == "compact":
+            return lab_client._agent_views.project_show(
+                payload, {"fields": FIELDS}, experiments[experiment_id],
+                experiment_id=experiment_id, full=params.get("full") == "true",
+            )
+        return payload
 
     @app.get("/api/experiments/{experiment_id}/schema")
     def schema(experiment_id: str):
@@ -562,6 +579,7 @@ def test_submit_lost_or_bad_response_says_check_status_without_rerun(mode, fragm
                 "/api/health": {
                     "status": "ok", "runtime_mode": "lab", "hardware_busy": False,
                     "queued_hardware_jobs": 0,
+                    "agent_api_version": 1, "agent_capabilities": ["compact_views"],
                 },
                 "/api/jobs": [],
             }
@@ -1330,6 +1348,11 @@ class _StubHttp:
 
     def request(self, method: str, path: str, json=None):
         self.calls.append((method, path, json))
+        if path == "/api/health":
+            return httpx.Response(200, json={
+                "status": "ok", "runtime_mode": "lab",
+                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+            })
         return self.response
 
 
@@ -1403,16 +1426,27 @@ def test_agent_session_to_exact_run_summary(lab, analysis_status, criteria, expe
     app = build_app(lab)
 
     @app.get("/api/experiments")
-    def catalog():
-        return [{"id": "session-exp", "title": "模拟噪声谱", "category": "measurement",
-                 "category_label": "测量", "data_type": "session-exp-data",
-                 "archived": False, "can_analyze": True}]
+    def catalog(request: Request):
+        raw = [{"id": "session-exp", "title": "模拟噪声谱", "category": "measurement",
+                "category_label": "测量", "data_type": "session-exp-data",
+                "archived": False, "can_analyze": True}]
+        if request.query_params.get("view") == "compact":
+            items = lab_client._agent_views.project_experiment_catalog(
+                raw,
+                include_archived=request.query_params.get("include_archived") == "true",
+                query=request.query_params.get("query"),
+            )
+            return {"experiments": items, "total": len(items)}
+        return raw
 
     @app.get("/api/experiments/session-exp/runs/{run_id}/summary")
-    def summary(run_id: str):
+    def summary(run_id: str, request: Request):
         assert lab.session["safety_shutdown"]["ok"] and run_id == lab.session["run_id"]
-        return {"run_id": run_id, "completion_status": "completed",
-                "analysis_quality": {"status": analysis_status, "comparison": {"criteria_pass": criteria}}}
+        raw = {"run_id": run_id, "completion_status": "completed",
+               "analysis_quality": {"status": analysis_status, "comparison": {"criteria_pass": criteria}}}
+        if request.query_params.get("view") == "compact":
+            return lab_client._agent_views.project_run_summary("session-exp", run_id, raw)
+        return raw
 
     with TestClient(app) as http:
         ticks = iter(range(100))
