@@ -52,7 +52,7 @@
 - 模块化单体，依赖方向：GUI/实验入口 → `lab_workflows` → `src`；核心不反向导入 GUI，驱动不依赖具体实验。
 - `src/` 管型号驱动/通信；`lab_workflows/steps/` 管通用硬件步骤与安全恢复；`analysis/`、`plotting/` 只做离线计算/绘图，不连接仪器。
 - 实验内聚 `lab_workflows/experiment_modules/<模块>/`，`experiments/` 保持薄入口；跨实验复用的能力放 `lab_workflows/steps/` 或 `z_chain_common`；实验间导入由 `test_experiment_architecture.py` 白名单只减不增。
-- 新实验的离线分析统一继承 `staged_workflow.StagedAnalysis`；其余 5 套分析骨架只服务白名单内的旧模块，只减不增（同一测试文件）。
+- 新实验的离线分析统一继承 `staged_workflow.StagedAnalysis`；其余 4 套分析骨架只服务白名单内的旧模块，只减不增（同一测试文件）。
 - 正式实验清单和执行模式以 `lab_workflows/experiments/registry.py` 为准，新模式从模块 `definition.py` 读起。
 - 兼容：保留稳定实验 ID、`data_type`、公开导入、GUI/YAML 键与数据格式，代码继续能读历史运行，必要时留薄兼容入口。
 - 重构保持输出限值、温控门控、分组/配对、取消、安全收尾和部分数据抢救的行为不变，相关安全测试随之保留。
