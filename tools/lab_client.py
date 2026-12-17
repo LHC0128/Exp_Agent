@@ -16,7 +16,6 @@
     python -m tools.lab_client compare <实验ID> <运行ID> [<运行ID> ...] [--budget N]
     python -m tools.lab_client compose <源实验ID> <运行ID> <目标实验ID> [--metric 目标字段=源指标路径]... [--parameter 目标字段=源历史参数名]...
     python -m tools.lab_client suggest --help
-    python -m tools.lab_client iterate --help
     python -m tools.lab_client analysis <实验ID> <运行ID>
     python -m tools.lab_client analyze <实验ID> <运行ID> --revision N --steps B01,B02 [--param 名=值] [--request-id ID]
     python -m tools.lab_client run <实验ID> --allow <实验ID> \\
@@ -1546,23 +1545,16 @@ def build_parser() -> argparse.ArgumentParser:
     suggest = sub.add_parser("suggest", help="从有序运行记录推导一轮候选，只读")
     suggest.add_argument("experiment_id")
     suggest.add_argument("--run-id", action="append", help="按轮次提供已完成的运行 ID，可重复")
-    loop = sub.add_parser("iterate", help="在授权候选中二分搜索，实际提交采集和分析任务")
-    add_authorization_args(loop)
-    loop.add_argument("--steps", required=True, help="采集步骤，逗号分隔")
-    loop.add_argument("--analysis-steps", required=True, help="分析步骤，逗号分隔")
-    loop.add_argument("--timeout", type=float, default=3600.0, help="每个任务的等待秒数")
-    loop.add_argument("--cleanup-timeout", type=float, default=600.0)
-    for command in (suggest, loop):
-        command.add_argument("--request-id", required=True, help="本次搜索唯一编号")
-        command.add_argument("--parameter", required=True, help="待调数值参数名")
-        command.add_argument("--candidate", required=True, type=parse_value, action="append",
-                             help="按严格升序逐个提供候选值，使用参数自身单位")
-        command.add_argument("--metric", required=True, help="已登记单位的指标路径")
-        command.add_argument("--unit", required=True, help="指标单位")
-        command.add_argument("--target-min", type=float, required=True)
-        command.add_argument("--target-max", type=float, required=True)
-        command.add_argument("--direction", choices=("increasing", "decreasing"), required=True)
-        command.add_argument("--max-rounds", type=int, required=True)
+    suggest.add_argument("--request-id", required=True, help="本次搜索唯一编号")
+    suggest.add_argument("--parameter", required=True, help="待调数值参数名")
+    suggest.add_argument("--candidate", required=True, type=parse_value, action="append",
+                         help="按严格升序逐个提供候选值，使用参数自身单位")
+    suggest.add_argument("--metric", required=True, help="已登记单位的指标路径")
+    suggest.add_argument("--unit", required=True, help="指标单位")
+    suggest.add_argument("--target-min", type=float, required=True)
+    suggest.add_argument("--target-max", type=float, required=True)
+    suggest.add_argument("--direction", choices=("increasing", "decreasing"), required=True)
+    suggest.add_argument("--max-rounds", type=int, required=True)
     script = sub.add_parser("script-run", help="在授权范围内经 GUI 代跑 scripts/ 下的连仪器脚本")
     script.add_argument("path", help="相对运行目录根、以 / 分隔，如 scripts/<类型>/<脚本>.py")
     script.add_argument("--allow-script", action="append", default=[], required=True,
@@ -1676,7 +1668,7 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
             metrics=metrics,
             parameters=parameters,
         )
-    if args.command in ("suggest", "iterate"):
+    if args.command == "suggest":
         if __package__:
             from . import lab_iteration
         else:
@@ -1684,14 +1676,7 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
         search = dict(request_id=args.request_id, parameter=args.parameter, candidates=args.candidate,
                       metric=args.metric, unit=args.unit, target_min=args.target_min,
                       target_max=args.target_max, direction=args.direction, max_rounds=args.max_rounds)
-        if args.command == "suggest":
-            return EXIT_OK, lab_iteration.suggest(client, args.experiment_id, run_ids=args.run_id, **search)
-        report = lab_iteration.iterate(
-            client, args.experiment_id, **search, **_authorization_request(args),
-            analysis_steps=_parse_steps(args.analysis_steps) or [],
-            timeout=args.timeout, cleanup_timeout=args.cleanup_timeout,
-        )
-        return (EXIT_OK if report["status"] == "target_reached" else EXIT_RUN_FAILED), report
+        return EXIT_OK, lab_iteration.suggest(client, args.experiment_id, run_ids=args.run_id, **search)
     if args.command == "submit":
         kwargs = _authorization_request(args)
         if args.request_id is not None:

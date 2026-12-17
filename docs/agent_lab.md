@@ -6,7 +6,7 @@
 不直接连接仪器，不提供修改安全配置的能力。
 
 `list`、`job`、`jobs`、`wait`、`results`、`compare`、`compose`、`suggest`、`analysis` 为只读查询入口；`status`、`show`、`run`、
-`submit`、`iterate`、`analyze`、`script-run`、`cancel`、`device-read` 为既有命令。本指南只描述已约定接口；未列出的跨实验聚合、
+`submit`、`analyze`、`script-run`、`cancel`、`device-read` 为既有命令。本指南只描述已约定接口；未列出的跨实验聚合、
 日期/标签筛选、排序参数或独立离线重算命令当前不提供。
 
 ## 1. 命令与 HTTP 对应
@@ -25,8 +25,7 @@
 | `compare EXP RUN [RUN ...] [--budget N] [--metric PATH]... [--parameter NAME]...` | 比较同一实验多次运行的精简状态；可附加物理量/历史参数 | 每唯一 RUN `.../summary`，请求指标时再 `.../analysis`；预算按实际 GET 总数 | 只读 |
 | `compose SRC RUN DST --metric TARGET=PATH ... --parameter TARGET=NAME ...` | 只读生成跨实验复用计划（来源/值/单位/质量/可复用 overrides，不授权、不预检、不提交） | 源 RUN `.../summary`（含指标时另 `.../analysis`）；含参数时源 `/schema`；始终目标 `/schema`；不 POST | 只读 |
 | `analysis EXP RUN` | 离线分析状态精简投影 | `GET /api/experiments/{id}/runs/{run_id}/analysis` | 只读 |
-| `suggest EXP ... [--run-id RUN]...` | 根据历史运行给出一个候选或停止原因 | schema、summary、analysis | 只读 |
-| `iterate EXP ...` | 在已授权的离散候选中搜索目标区间 | 每轮复用 jobs、submit、wait、analysis、analyze、results | 写操作 |
+| `suggest EXP ... [--run-id RUN]...` | 根据历史运行给出一个候选或停止原因（只读，不自动提交） | schema、summary、analysis | 只读 |
 | `analyze EXP RUN --revision N --steps B01,B02 [--param KEY=VALUE] [--request-id ID]` | 提交离线分析任务并立即返回 job_id（写分析产物，不等待） | 单次 `POST /api/experiments/{id}/runs/{run_id}/analysis` | 写操作 |
 | `run EXP ...` | 预检并运行实验 | `GET` 定义/schema/workflow、`POST /api/experiments/{id}/preflight`；实际运行 `POST .../runs` 或会话 `/sessions` 等 | 写操作 |
 | `submit EXP --allow EXP --steps a,b [--allow-param ...] [--param ...] [--dry-run] [--request-id ID]` | 按 run 同等预检后一次提交后台显式步骤并立即返回 | `GET` 定义/schema/workflow、`GET /api/health`+`/api/jobs`、`POST .../preflight`、单次 `POST .../sessions`（带 `parameters`+`step_ids`，可选 `request_id`） | 写操作 |
@@ -411,11 +410,10 @@
 - 本指南描述约定接口；实际字段与本机可用命令以 CLI 帮助及 HTTP 返回为准。不猜测字段，不编造未提供的筛选、
   分页或分析能力。
 
-## 有界迭代
+## 只读迭代建议
 
 先用 `python -m tools.lab_client suggest --help` 查看只读建议参数。SDK 提供
-`tools.lab_iteration.suggest(client, experiment_id, ...)` 和 `iterate(client, experiment_id, ...)`。
-两者都要求调用方指定以下信息。
+`tools.lab_iteration.suggest(client, experiment_id, ...)`。它要求调用方指定以下信息。
 
 - `--parameter` 指定数值参数，按严格升序重复写 `--candidate`。候选使用参数自己的单位。
 - `--metric` 是已登记的指标路径，`--unit` 必须与该指标的单位一致。`--target-min` 和
@@ -427,16 +425,13 @@
 `status=suggested` 时给出下一候选。历史参数必须与二分路径一致。它不会提交任务或核验授权。
 历史记录由调用方选择，需另行确认实验条件、任务归属和收尾状态。
 
-**iterate 会实际执行采集和分析。** 使用前明确 `--allow`、`--allow-param`、
-`--steps` 和 `--analysis-steps`，可用 `--param` 固定其它已授权参数。每轮先查两个派生键，
-已有记录就停止。采集经原有授权和预检，确认会话关闭、收尾完成后才按当前修订号提交分析。
-`--timeout` 分别限制每个任务的等待时间。等待中断时请求取消，按 `--cleanup-timeout` 等候收尾。
-提交响应丢失时，用 `jobs --request-id` 查回对应任务，勿换键重跑。不同执行方应使用不同的搜索编号。
+`suggest` 只建议候选，不自动执行采集或分析。需要执行时由调用方另行显式授权，用 `jobs --request-id`
+按建议键查重，再经 `submit`、`wait`、`analysis`、`analyze`、`results` 逐轮推进；等待中断时用 `cancel`
+取消自有任务并确认安全收尾。提交响应丢失时用 `jobs --request-id` 查回对应任务，勿换键重跑。
 
 只有采集、分析和指标状态完整、参数快照匹配、数值有限且单位相符，且至少一个
-`criteria_pass`、`native_quality.success` 或 `native_quality.quality_passed` 明确为真且无冲突时才推进。
+`criteria_pass`、`native_quality.success` 或 `native_quality.quality_passed` 明确为真且无冲突时才继续推进。
 实测值违反单调方向、数据过期或质量未知时停止。单调性是调用方假设，搜索不保证全局最优。
-`iterate` 命中目标退出 0，未命中或停止退出 1，输入或接口错误退出 2，收尾未确认退出 3。
 `suggest` 的退出 0 只表示查询成功，决策见 `status`。
 
 ## 可复现的接口成本基准
