@@ -674,9 +674,6 @@ LEGACY_ANALYSIS_SKELETONS = {
         "mx_y_optimal_control_rf_frequency_response", "mx_y_rf_frequency_response",
         "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
     },
-    "ContainedAnalysisWorkflow": {
-        "mx_main_field_scope_noise_spectrum", "mx_y_rf_probe_detuning_optimization", "projection_noise",
-    },
 }
 
 
