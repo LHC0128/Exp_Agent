@@ -1265,7 +1265,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
-    knowledge = sub.add_parser("knowledge", help="按物理问题、实验或量名查方法（当前装置标定待核实）")
+    knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名查研究笔记")
     knowledge.add_argument("--experiment-id")
     knowledge.add_argument("--topic", help="研究笔记 ID，例如 mx-phase")
     knowledge.add_argument("--category", choices=("theory", "evidence", "analysis", "questions"))

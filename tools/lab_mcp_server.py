@@ -361,7 +361,7 @@ def create_server(client: Any | None = None) -> Any:
         query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
         category: str | None = None, detail: bool = False, limit: int = 10, offset: int = 0,
     ) -> CallToolResult:
-        """只读检索物理图像与方法。按主题 ID、实验或量名查找。detail 展开正文，category 选 theory/evidence/analysis/questions。当前未收录实测标定。"""
+        """只读：返回当前装置事实卡 current（研究焦点、带来源与状态的参数、只给量级的锚点）和研究笔记。判读物理问题先用锚点估量级，能定结论就停。按主题 ID、实验或量名查笔记；detail 展开正文，category 选 theory/evidence/analysis/questions。"""
         return result(call_knowledge(active, query=query, experiment_id=experiment_id, topic=topic,
                                      category=category, detail=detail, limit=limit, offset=offset))
 
