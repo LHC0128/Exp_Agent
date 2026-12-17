@@ -2,23 +2,40 @@
 
 阶段循环、指纹与归档复用共享骨架；本模块只保留本实验的阶段动作与产物清单。
 """
-from ...experiment_runtime import check_cancelled, report_runtime_progress
-from ...experiments.analysis_workflow import OutputsAnalysisWorkflow
+from ...staged_workflow import StagedAnalysis
 from . import analysis_steps as steps, analysis_plotting
-from .stages import ANALYSIS, ANALYSIS_KEYS, invalidate, invalidated_stages, validate_selection
+from .stages import ANALYSIS, ANALYSIS_KEYS
 
 
-class AnalysisWorkflow(OutputsAnalysisWorkflow):
+class AnalysisWorkflow(StagedAnalysis):
     stages = ANALYSIS
     steps = steps
     analysis_keys = ANALYSIS_KEYS
-    persist_message = "T1 分析状态已保存"
+    final_id = "B03"
+    label = "T1 分析"
     read_changed_message = "分析输入读取期间变化，请重跑 B01"
     compute_changed_message = "分析输入计算期间变化，请重跑 B01"
-    failure_note = "分析诊断保存亦失败："
-    _invalidate = staticmethod(invalidate)
-    _invalidated = staticmethod(invalidated_stages)
-    _validate_selection = staticmethod(validate_selection)
+
+    def prepare(self, selected):
+        self._data = self.steps.load_inputs(self.run_dir, self.params)
+
+    def run_step(self, item):
+        extra = set()
+        if item == "B01":
+            result = steps.write_statistics(self.run_dir, self._data)
+        elif item == "B02":
+            result = steps.fit(self.run_dir, self.params)
+        else:
+            extra = set(analysis_plotting.render(self.run_dir))
+            result = steps.write_report(self.run_dir)
+        self._required_extra = extra
+        return result
+
+    def extra_outputs(self, item):
+        return set(getattr(self, "_required_extra", ())) if item == "B03" else set()
+
+    def optional_outputs(self, item):
+        return set(analysis_plotting.PLOT_FILES) if item == "B03" else set()
 
     def _names(self, item):
         names = set(next(s.artifacts for s in self.stages if s.id == item)) | set(self.states[item].get("files", {}))
@@ -26,19 +43,13 @@ class AnalysisWorkflow(OutputsAnalysisWorkflow):
             names.update(analysis_plotting.PLOT_FILES)
         return sorted(names)
 
-    def _run_stage(self, item, data):
-        extra = []
-        if item == "B01":
-            result = steps.write_statistics(self.run_dir, data)
-        elif item == "B02":
-            result = steps.fit(self.run_dir, self.params)
-        else:
-            extra = analysis_plotting.render(self.run_dir)
-            result = steps.write_report(self.run_dir)
-        names = set(next(s.artifacts for s in self.stages if s.id == item)) | set(extra)
-        if any(self._signature(name) is None for name in names):
-            raise RuntimeError(f"{item} 缺少必需分析产物")
-        return result, names
+    def validate_outputs(self, selected):
+        for stage in self.stages:
+            for name in self._names(stage.id):
+                self.steps.output_path(self.run_dir, "results/" + name)
+
+    def failure_summary(self, status):
+        return None
 
 
 analyze = AnalysisWorkflow.analyze
