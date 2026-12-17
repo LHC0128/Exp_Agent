@@ -671,7 +671,7 @@ LEGACY_ANALYSIS_SKELETONS = {
         "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
     },
     "FingerprintAnalysisWorkflow": {
-        "mx_main_field_calibration", "mx_y_rf_sensitivity", "mx_z_field_calibration",
+        "mx_y_rf_sensitivity", "mx_z_field_calibration",
     },
 }
 
