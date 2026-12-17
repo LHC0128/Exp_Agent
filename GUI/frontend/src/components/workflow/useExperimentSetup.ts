@@ -16,9 +16,11 @@ export type RecoveryTarget = { kind?: "analysis" | "comparison"; apply: (job: Jo
  *
  * 定义/字段/布局只在实验 ID 变化时重新读取；恢复回调经 ref 读取，调用方不必保持引用稳定。
  */
-export function useExperimentSetup({ experimentId, normalizeParameters = identityParameters, recover = [],
+export function useExperimentSetup({ experimentId, initialDefinition, normalizeParameters = identityParameters, recover = [],
   alwaysUseParameterLayout = false, setError }: {
   experimentId: string;
+  /** 路由层已读取的实验定义；传入后不重复请求定义接口。 */
+  initialDefinition?: ExperimentDefinition;
   /** 启动前对默认参数做的整表变换，如共同触发参数归一化。 */
   normalizeParameters?: (values: ParameterValues) => ParameterValues;
   /** 按顺序恢复的任务；每个目标只恢复第一条匹配记录。 */
@@ -31,7 +33,7 @@ export function useExperimentSetup({ experimentId, normalizeParameters = identit
   const requestedJobId = useRequestedJobId();
   const recovery = useRef(recover);
   recovery.current = recover;
-  const [definition, setDefinition] = useState<ExperimentDefinition>();
+  const [definition, setDefinition] = useState<ExperimentDefinition | undefined>(initialDefinition);
   const [fields, setFields] = useState<ExperimentSchema["fields"]>([]);
   const [values, setValues] = useState<ParameterValues>({});
   const [layout, setLayout] = useState<ParameterLayout>({ basic: [], advanced: [] });
@@ -39,8 +41,11 @@ export function useExperimentSetup({ experimentId, normalizeParameters = identit
 
   useEffect(() => {
     let disposed = false;
+    const definitionRequest = initialDefinition
+      ? Promise.resolve(initialDefinition)
+      : api<ExperimentDefinition>(BASE);
     void Promise.all([
-      api<ExperimentDefinition>(BASE), api<ExperimentSchema>(`${BASE}/schema`), api<JobSummary[]>("/api/jobs"),
+      definitionRequest, api<ExperimentSchema>(`${BASE}/schema`), api<JobSummary[]>("/api/jobs"),
     ]).then(async ([def, schema, jobs]) => {
       if (disposed) return;
       setDefinition(def); setFields(schema.fields);
@@ -58,7 +63,7 @@ export function useExperimentSetup({ experimentId, normalizeParameters = identit
       }
     }).catch(reason => { if (!disposed) setError(String(reason)); });
     return () => { disposed = true; };
-  }, [BASE, experimentId, normalizeParameters, alwaysUseParameterLayout, setError, requestedJobId]);
+  }, [BASE, experimentId, initialDefinition, normalizeParameters, alwaysUseParameterLayout, setError, requestedJobId]);
 
   return { definition, setDefinition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout, requestedJobId };
 }

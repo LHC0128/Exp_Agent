@@ -1,0 +1,468 @@
+{
+  "bb-duty-scan-burst": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "POST_DARK_TIME_S"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "coil-constant-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      },
+      {
+        "id": "B03",
+        "parameters": [
+          "LINEAR_R_SQUARED_MIN",
+          "GYROMAGNETIC_RATIO_HZ_PER_NT",
+          "MIN_ACCEPTED_POINTS",
+          "MIN_BRANCH_POINTS",
+          "BRANCH_SLOPE_TOLERANCE",
+          "NEAR_ZERO_FIT_FLOOR_HZ"
+        ]
+      },
+      {
+        "id": "B04",
+        "parameters": []
+      }
+    ]
+  },
+  "bperp-null": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "coil-drive-characterization": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "AREA_TOLERANCE"
+        ]
+      }
+    ]
+  },
+  "rf-phase-sensitivity-main-field-scan": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "t1-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "T1_MIN_S",
+          "T1_MAX_S"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "z-chain-stability": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      }
+    ]
+  },
+  "xy-direct-aw-dc-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-sine-control-rf-phase-sensitivity": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "rf-phase-response": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "rf-sensitivity-direct-aw-frequency": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-rf-amplitude-sensitivity-scan": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "STANDARD_FC_HZ",
+          "SINE_FC_HZ",
+          "FIT_MIN_VPP",
+          "FIT_MAX_VPP",
+          "BAND_MIN_HZ",
+          "BAND_MAX_HZ",
+          "FLOOR_MIN_HZ",
+          "FLOOR_MAX_HZ",
+          "FLOOR_POINTS"
+        ]
+      }
+    ]
+  },
+  "mx-main-field-scope-noise-spectrum": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "WELCH_NPERSEG",
+          "FIT_PEAK_MARGIN_HZ",
+          "FIT_HALF_WIDTH_HZ",
+          "FIT_GAMMA_GUESS_HZ",
+          "FIT_EXAMPLE_PLOT_COUNT",
+          "GLOBAL_2D_ANALYSIS_ENABLED",
+          "GLOBAL_FIT_FREQUENCY_MIN_HZ",
+          "GLOBAL_CORE_FIT_FREQUENCY_MIN_HZ",
+          "GLOBAL_FIT_FREQUENCY_MAX_HZ",
+          "GLOBAL_BACKGROUND_MARGIN_HZ",
+          "GLOBAL_CV_FOLDS"
+        ]
+      }
+    ]
+  },
+  "mx-main-field-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      },
+      {
+        "id": "B03",
+        "parameters": [
+          "GYROMAGNETIC_RATIO_HZ_PER_NT",
+          "LINEAR_R_SQUARED_MIN"
+        ]
+      },
+      {
+        "id": "B04",
+        "parameters": []
+      }
+    ]
+  },
+  "noise-spectrum-xy-demod3-r": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-sine-control-field-optimization": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-y-rf-sensitivity": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "FIT_R_SQUARED_MIN",
+          "FIT_RELATIVE_GAMMA_UNCERTAINTY_MAX",
+          "R_BAD_POINT_STD_THRESHOLD_V",
+          "Y_RF_NT_PER_VPP",
+          "LOW_FREQ_SKIP_HZ",
+          "LINEAR_CHECK_GAMMA_FRACTION",
+          "SLOPE_AGREEMENT_TOLERANCE"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-standard-rf-phase-sensitivity": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "rf-sensitivity-constxy-frequency": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "DAQ_RESPONSE_METHOD",
+          "LOCAL_PEAK_REL_WINDOW",
+          "MAX_PICK_FREQ_ERROR_HZ",
+          "OFFLINE_LOCKIN_USE_INTEGER_CYCLES"
+        ]
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "EXCLUDE_SUSPICIOUS_FOR_BANDWIDTH",
+          "ENABLE_LORENTZIAN_FIT",
+          "FIT_MODEL",
+          "LORENTZIAN_FIT_MAX_HWHM_HZ",
+          "LORENTZIAN_FIT_MIN_POINTS",
+          "LORENTZIAN_FIT_USE_SUSPICIOUS",
+          "DLZ_GAMMA_MIN_HZ",
+          "DLZ_GAMMA_MAX_HZ",
+          "DLZ_OMEGA_INIT_HZ",
+          "DLZ_OMEGA_MIN_HZ",
+          "DLZ_OMEGA_MAX_HZ",
+          "DLZ_OFFSET_INIT_V",
+          "DLZ_INCLUDE_OFFSET",
+          "DLZ_MIN_POINTS",
+          "DLZ_USE_SUSPICIOUS"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-y-rf-probe-detuning-optimization": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "FIT_R_SQUARED_MIN",
+          "FIT_RELATIVE_GAMMA_UNCERTAINTY_MAX",
+          "R_BAD_POINT_STD_THRESHOLD_V",
+          "Y_RF_NT_PER_VPP",
+          "LOW_FREQ_SKIP_HZ",
+          "LINEAR_CHECK_GAMMA_FRACTION",
+          "SLOPE_AGREEMENT_TOLERANCE"
+        ]
+      }
+    ]
+  },
+  "pi-width-scan": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "REFERENCE_PI_WIDTH_US"
+        ]
+      }
+    ]
+  },
+  "pi-pulse-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "photon-shot-noise": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "PSD_NPERSEG",
+          "FLAT_FREQ_FRACTION"
+        ]
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "FIT_START_IDX"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "projection-noise": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "WELCH_NPERSEG",
+          "FIT_HALF_WIDTH_HZ"
+        ]
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "WELCH_NPERSEG",
+          "FIT_HALF_WIDTH_HZ"
+        ]
+      }
+    ]
+  },
+  "rf-phase-sensitivity": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      }
+    ]
+  },
+  "mx-y-rf-power-optimization": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "FIT_R_SQUARED_MIN",
+          "FIT_RELATIVE_GAMMA_UNCERTAINTY_MAX",
+          "R_BAD_POINT_STD_THRESHOLD_V",
+          "Y_RF_NT_PER_VPP",
+          "LOW_FREQ_SKIP_HZ",
+          "LINEAR_CHECK_GAMMA_FRACTION",
+          "SLOPE_AGREEMENT_TOLERANCE"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "t2-calibration": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": []
+      }
+    ]
+  },
+  "z-field-bandwidth": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": [
+          "DAQ_RESPONSE_METHOD",
+          "LOCAL_PEAK_REL_WINDOW",
+          "MAX_PICK_FREQ_ERROR_HZ",
+          "OFFLINE_LOCKIN_USE_INTEGER_CYCLES"
+        ]
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "EXCLUDE_SUSPICIOUS_FOR_BANDWIDTH"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  },
+  "bb-power-scan-burst": {
+    "analysis": [
+      {
+        "id": "B01",
+        "parameters": []
+      },
+      {
+        "id": "B02",
+        "parameters": [
+          "POST_DARK_TIME_S"
+        ]
+      },
+      {
+        "id": "B03",
+        "parameters": []
+      }
+    ]
+  }
+}

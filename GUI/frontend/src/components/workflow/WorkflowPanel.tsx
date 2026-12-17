@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Download } from "lucide-react";
 import { api } from "../../api";
 import { ParameterForm } from "../MxYOptimalControlFrequency/ParameterForm";
@@ -6,6 +6,7 @@ import { experimentDestination, useRequestedJobId, useRequestedTask } from "../e
 import { useUnsavedChanges } from "../NavigationGuard";
 import type { Job, ParameterLayout, ParameterValues, SchemaField } from "../../types/api";
 import type { components } from "../../types/openapi";
+import { analysisOptionsFromFlow, externalAnalysisOptionKey, type AnalysisOptionMapping } from "./analysisOptions";
 import "./workflow.css";
 
 export type XYSession = components["schemas"]["XYSession"];
@@ -20,8 +21,8 @@ const stateLabels: Record<string, string> = {
   waiting_calibration: "待选择标定曲线",
 };
 
-const externalOptions = (options: AnalysisState["options"], prefix: string, keys?: Record<string, string>): ParameterValues => Object.fromEntries(
-  Object.entries(options).map(([name, value]) => [keys?.[name] ?? `${prefix}${name.toUpperCase()}`, value]),
+const externalOptions = (options: AnalysisState["options"], mapping: AnalysisOptionMapping): ParameterValues => Object.fromEntries(
+  Object.entries(options).map(([name, value]) => [externalAnalysisOptionKey(name, mapping), value]),
 );
 const changedNames = (values: ParameterValues, applied: ParameterValues) => Object.keys(values).filter(
   (name) => JSON.stringify(values[name]) !== JSON.stringify(applied[name]),
@@ -97,10 +98,11 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
   values, setValues, session, setSession, job, setJob,
   analysisJob, setAnalysisJob, hardwareBusy, runs, setError, onRefresh, onRequestAnalysisRuns, children,
   experimentId = "noise-spectrum-xy",
-  analysisParameterPrefix = "ANALYSIS_", analysisParameterKeys, normalizeParameters = identityParameters,
-  runDirectoryChange }: {
+  analysisParameterPrefix = "ANALYSIS_", analysisParameterKeys, deriveAnalysisOptions = false,
+  normalizeParameters = identityParameters, runDirectoryChange }: {
   experimentId?: string; analysisParameterPrefix?: string;
   analysisParameterKeys?: Record<string, string>;
+  deriveAnalysisOptions?: boolean;
   normalizeParameters?: (values: ParameterValues) => ParameterValues;
   runDirectoryChange?: { from: string; to: string | null };
   enabled: boolean; values: ParameterValues; setValues: Dispatch<SetStateAction<ParameterValues>>;
@@ -138,7 +140,11 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
   const acquisitionChanged = live && session ? changedNames(values, session.parameters as ParameterValues) : [];
   const dirty = acquisitionChanged.length > 0;
   const analysisValues = runId ? analysisDrafts[runId] ?? {} : values;
-  const appliedAnalysis = analysis ? externalOptions(analysis.options, analysisParameterPrefix, analysisParameterKeys) : {};
+  const analysisOptionMapping = useMemo<AnalysisOptionMapping>(() => {
+    if (!deriveAnalysisOptions) return { prefix: analysisParameterPrefix, keys: analysisParameterKeys };
+    return flow ? analysisOptionsFromFlow(flow) : { prefix: "" };
+  }, [deriveAnalysisOptions, flow, analysisParameterPrefix, analysisParameterKeys]);
+  const appliedAnalysis = analysis ? externalOptions(analysis.options, analysisOptionMapping) : {};
   const analysisChanged = runId ? (analysis ? changedNames(analysisValues, appliedAnalysis) : []) : acquisitionChanged;
   const acquisitionImpacts = affectedIds(acquisitionChanged, flow?.parameter_impacts.acquisition);
   const analysisImpacts = runId ? affectedIds(analysisChanged, flow?.parameter_impacts.analysis) : [];
@@ -243,22 +249,22 @@ export function WorkflowPanel({ enabled, fields, layout, setLayout, setNotice, p
     void api<AnalysisState>(`${BASE}/runs/${encodeURIComponent(runId)}/analysis`).then((state) => {
       if (!disposed) {
         setAnalysis(state);
-        const baseline = externalOptions(state.options, analysisParameterPrefix, analysisParameterKeys);
+        const baseline = externalOptions(state.options, analysisOptionMapping);
         setAnalysisBaselines(current => ({ ...current, [runId]: baseline }));
         setAnalysisDrafts((current) => current[runId] ? current : { ...current, [runId]: baseline });
       }
     }).catch((reason) => { if (!disposed) setError(String(reason)); });
     return () => { disposed = true; };
-  }, [runId, analysisJob?.status, setError, BASE, analysisParameterPrefix, analysisParameterKeys]);
+  }, [runId, analysisJob?.status, setError, BASE, analysisOptionMapping]);
 
   useEffect(() => {
     const event = [...(analysisJob?.events ?? [])].reverse().find((item) => item.data?.analysis_workflow);
     const snapshot = event?.data.analysis_workflow as AnalysisState | undefined;
     if (snapshot) {
-      setAnalysisBaselines(current => ({ ...current, [snapshot.run_id]: externalOptions(snapshot.options, analysisParameterPrefix, analysisParameterKeys) }));
+      setAnalysisBaselines(current => ({ ...current, [snapshot.run_id]: externalOptions(snapshot.options, analysisOptionMapping) }));
       if (snapshot.run_id === runId) setAnalysis(snapshot);
     }
-  }, [analysisJob, runId]);
+  }, [analysisJob, runId, analysisOptionMapping]);
 
   const act = async (path: string, method: string, payload: object) => {
     setSending(true); setError("");

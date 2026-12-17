@@ -15,7 +15,7 @@ import { useExperimentTask } from "../components/experimentNavigation";
 import { useExperimentSetup } from "../components/workflow/useExperimentSetup";
 import { useAnalysisRuns } from "../components/workflow/useAnalysisRuns";
 import { useParameterGuard } from "../components/NavigationGuard";
-import type { Job, ParameterValues, SchemaField } from "../types/api";
+import type { ExperimentDefinition, Job, ParameterValues, SchemaField } from "../types/api";
 import type { components } from "../types/openapi";
 import { historyParameterValues, sameParameterLayout } from "./experimentHelpers";
 import "./zawClosedLoop.css";
@@ -41,7 +41,11 @@ export type RenderHistoryContext = {
 };
 type Props = {
   experimentId: string;
+  /** 路由层已读取的实验定义；传入后不重复请求定义接口。 */
+  initialDefinition?: ExperimentDefinition;
   analysisParameterPrefix?: string; analysisParameterKeys?: Record<string, string>;
+  /** 按 `/workflow` 清单推导分析选项映射（prefix=""，键名恒等）；自动页启用。 */
+  deriveAnalysisOptions?: boolean;
   normalizeParameters?: (values: ParameterValues) => ParameterValues;
   renderResult?: (summary: WorkflowRunSummary) => ReactNode;
   hasAnalysis?: boolean;
@@ -64,8 +68,8 @@ type Props = {
 };
 const identity = (values: ParameterValues) => values;
 const active = (job?: Job) => Boolean(job && ["queued", "running"].includes(job.status));
-export function WorkflowExperimentPage({ experimentId,
-  analysisParameterPrefix, analysisParameterKeys, normalizeParameters = identity,
+export function WorkflowExperimentPage({ experimentId, initialDefinition,
+  analysisParameterPrefix, analysisParameterKeys, deriveAnalysisOptions, normalizeParameters = identity,
   renderResult, hasAnalysis = true, eyebrow = "EXPERIMENT", mapFields, renderPreview,
   startLabel, fillBack, analysisRunFilter, renderLatest, renderHistory }: Props) {
   const BASE = `/api/experiments/${experimentId}`;
@@ -78,7 +82,7 @@ export function WorkflowExperimentPage({ experimentId,
   const [derivedError, setDerivedError] = useState("");
   // 定义、字段、默认参数与布局由共享 hook 读取；刷新页面后恢复进行中的运行与重新分析。
   const { definition, fields, setFields, values, setValues, layout, setLayout, savedLayout, setSavedLayout } =
-    useExperimentSetup({ experimentId, normalizeParameters, setError,
+    useExperimentSetup({ experimentId, initialDefinition, normalizeParameters, setError,
       recover: [{ apply: setJob }, { kind: "analysis", apply: setAnalysisJob }] });
   const { hardwareBusy } = useJobActivity();
   const controls = useRunControls({ experimentId, values, layout, setError, setJob,
@@ -163,6 +167,7 @@ export function WorkflowExperimentPage({ experimentId,
     <div id={`${experimentId}-panel-run`} role="tabpanel" aria-labelledby={`${experimentId}-tab-run`} hidden={tab !== "run"}>
       <WorkflowPanel experimentId={experimentId}
         analysisParameterPrefix={analysisParameterPrefix} analysisParameterKeys={analysisParameterKeys}
+        deriveAnalysisOptions={deriveAnalysisOptions}
         normalizeParameters={normalizeParameters} enabled={fields.length > 0} fields={formFields}
         layout={layout} setLayout={setLayout} setNotice={setNotice} parametersDisabled={busy}
         values={values} setValues={setValues} session={session} setSession={setSession} job={job} setJob={setJob}
