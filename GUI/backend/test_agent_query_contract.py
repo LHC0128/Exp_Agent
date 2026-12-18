@@ -847,6 +847,20 @@ def test_summary_readout_ok_blocked_and_cli_text(client, readout_run):
     assert {item["status"] for item in stale} == {"blocked"} and "B01=stale" in stale[0]["reason"]
 
 
+def test_compact_paths_fill_legacy_step_defaults_like_default_view(client, readout_run):
+    """旧快照步骤缺 error/artifacts 时，两条紧凑路径与默认视图一样按响应模型补缺省值。"""
+    experiment_id, run_id, state = readout_run
+    state["snapshot"]["steps"]["B01"] = {"status": "completed"}
+    base = f"/api/experiments/{experiment_id}/runs/{run_id}"
+    assert client.get(f"{base}/analysis").json()["steps"]["B01"]["artifacts"] == []
+    compact = client.get(f"{base}/analysis", params={"view": "compact"})
+    assert compact.status_code == 200
+    assert compact.json()["steps"] == [{"id": "B01", "status": "completed", "error": "", "artifact_count": 0}]
+    summary = client.get(f"{base}/summary", params={"view": "compact"})
+    assert summary.status_code == 200
+    assert [item["status"] for item in summary.json()["readout"]] == ["ok", "ok"]
+
+
 def test_experiment_detail_and_show_expose_readout_declaration(client, readout_run):
     experiment_id, _, _ = readout_run
     described = agent_readout.describe_readout(READOUT)
