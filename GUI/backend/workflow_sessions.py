@@ -446,6 +446,10 @@ class WorkflowSessionService:
         except (ValueError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    def analysis_view(self, run_id):
+        """只读查询用的分析状态：经默认视图响应模型补齐缺省字段，紧凑视图与摘要 readout 与默认视图同源。"""
+        return XYAnalysisState.model_validate(self.analysis_state(run_id)).model_dump()
+
     def analyze(self, run_id, body):
         if self.analysis_workflow is None:
             raise conflict("该实验没有独立离线分析器", "no_analyzer")
@@ -553,7 +557,7 @@ def create_router(service, *, include_history=False):
             run_id: str,
             query: CompactAnalysisQuery = Depends(compact_analysis_query),
         ):
-            compact = compact_analysis_response(service, run_id, query, XYAnalysisState)
+            compact = compact_analysis_response(service, run_id, query)
             return compact if compact is not None else service.analysis_state(run_id)
 
         @router.post("/runs/{run_id}/analysis")

@@ -102,6 +102,8 @@ def _evaluate(metric: ReadoutMetric, readout: AgentReadout, summary: Mapping[str
             value = value * metric.scale
         return value, None, None
     table = _declared_table(readout, metric.table)
+    if _lookup(summary, table.path) is _MISSING:
+        return None, None, f"summary 没有 {table.path} 表"
     rows = _rows(summary, table.path)
     if rows is None:
         return None, None, f"summary.{table.path} 不是记录列表"

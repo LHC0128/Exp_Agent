@@ -48,6 +48,9 @@ def test_metrics_reduce_over_filtered_rows_and_report_selected_row():
     assert (items["max_sine_slope"]["value"], items["max_sine_slope"]["at"]) == (3.4, {"vpp": 2.0})
     assert items["missing"]["status"] == "unavailable" and items["missing"]["value"] is None
     assert items["no_rows"]["status"] == "unavailable" and "reason" in items["no_rows"]
+    old_summary = {key: value for key, value in SUMMARY.items() if key != "points"}
+    missing_table = {item["name"]: item for item in evaluate_metrics(READOUT, old_summary)}
+    assert missing_table["best_sine_floor"]["reason"] == "summary 没有 points 表"
     assert evaluate_metrics(None, SUMMARY) == []
 
 
