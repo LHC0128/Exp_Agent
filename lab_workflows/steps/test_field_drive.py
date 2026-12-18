@@ -381,8 +381,8 @@ def test_mfli_dc_from_offset(mfli_root):
 
 def test_mfli_safe_off_zeroes_and_reads_back(mfli_root):
     drive, d = mfli_drive(mfli_root, options=("MD", "MOD"))
-    drive.start_sine(30e3, 0.5, offset_v=0.1, output=True, oscillator=2)
-    assert d.nodes[OUT + "enables/2"] == 1  # 有 MF-MD 时混频取同号解调器
+    drive.start_sine(30e3, 0.5, offset_v=0.1, output=True, oscillator=2, mixer=2)
+    assert d.nodes[OUT + "enables/2"] == 1  # 有 MF-MD 时混频解调器由实验显式指定
     result = drive.safe_off()
     assert all(d.nodes.get(OUT + f"enables/{m}", 0) == 0 for m in range(4))
     assert all(d.nodes.get(OUT + f"amplitudes/{m}", 0) == 0 for m in range(4))
@@ -484,10 +484,176 @@ def test_new_connection_when_not_connected_and_error_without_session(mfli_root, 
     session = DeviceSession()
     drive = resolve_drive("Y_magnetic_field", mapping=resolve_mapping(mfli_root), needs={"sine"}, session=session)
     assert drive.device is created and created.connects == 1
-    with pytest.raises(ValueError, match="未连接"):
+    with pytest.raises(field_drive.DriveNotConnected, match="未连接"):
         resolve_drive("Y_magnetic_field", mapping=resolve_mapping(mfli_root), needs={"sine"}, devices={})
 
 
 def test_sine_levels_cover_offset_and_peaks():
     assert field_drive.sine_levels(-0.4, 0.1) == (0.0, 0.1, pytest.approx(0.3), pytest.approx(-0.1))
     assert math.isclose(field_drive.select_mfli_output_range((0.0, 0.05, -0.12)), 1.0)
+
+
+# ---------------------------------------------------------------------------
+# 审查回归
+# ---------------------------------------------------------------------------
+
+
+def test_mfli_output_on_readback_mismatch_switches_off_and_later_off_still_writes(mfli_root):
+    """开输出后回读不符：先关输出再抛错；之后 set_output(False) 不因缓存跳过，照样写入并回读。"""
+    drive, d = mfli_drive(mfli_root)
+    drive.start_sine(30e3, 0.5, oscillator=0)
+    d.frozen.add(OUT + "offset")
+    d.nodes[OUT + "offset"] = 0.3  # 模拟仪器端偏置被改：开输出后的回读不符
+    with pytest.raises(FieldDriveError, match="回读不符"):
+        drive.set_output(True)
+    assert d.nodes[OUT + "on"] == 0
+    d.frozen.discard(OUT + "offset")
+    d.nodes[OUT + "offset"] = 0.0
+    d.nodes[OUT + "on"] = 1  # 仪器被外部重新打开
+    before = len(d.writes)
+    drive.set_output(False)
+    assert (OUT + "on", 0) in d.writes[before:] and d.nodes[OUT + "on"] == 0
+
+
+def test_module_declaration_merges_with_central_table_per_key(monkeypatch, mfli_root):
+    """模块只声明 Y 时，中央表对同一实验 Z 的任意波/无限 Burst 要求仍然核对（按键取并集）。"""
+    mapping = resolve_mapping(mfli_root)
+    # Z 接在一台未声明任意波/无限 Burst 能力的 DG 通道上。
+    z_entry = dict(mapping["X_magnetic_field"], capabilities={})
+    _patch_mapping(monkeypatch, {**mapping, "Z_magnetic_field": z_entry})
+    definition = _definition(id="z-aw-waveform-scope-check", drive_requirements={"Y_magnetic_field": {"sine"}},
+                             required_mapping_keys=("Y_magnetic_field", "Z_magnetic_field", "lockin_demod0"))
+    assert definition.effective_drive_requirements() == {
+        "Y_magnetic_field": {"sine"}, "Z_magnetic_field": {"arbitrary", "infinite_burst"}}
+    errors = definition._mapping_errors()
+    assert any("需要 Z_magnetic_field 提供外触发无限 Burst（supports_infinite_burst）、任意波" in item
+               for item in errors)
+    assert not any("Y_magnetic_field" in item for item in errors)
+
+
+def test_mfli_md_default_mixer_leaves_readout_demod_untouched(mfli_root):
+    """有 MF-MD 时默认混频解调器是 1：振荡器 0 + 负幅度也不改读出 demod 0 的相位。"""
+    drive, d = mfli_drive(mfli_root, options=("MD",))
+    d.nodes["/dev32501/demods/0/phaseshift"] = 37.0  # 读出相位
+    drive.start_sine(30e3, -0.5, oscillator=0)
+    drive.set_amplitude(0.4)
+    assert d.nodes["/dev32501/demods/0/phaseshift"] == 37.0
+    assert not [path for path, _ in d.writes if path.startswith("/dev32501/demods/0/")]
+    assert d.nodes[OUT + "enables/1"] == 1 and d.nodes["/dev32501/demods/1/oscselect"] == 0
+    assert drive.snapshot()["output_mixer_idx"] == 1
+
+
+def test_mfli_explicit_mixer_selects_demod_and_is_checked(mfli_root):
+    drive, d = mfli_drive(mfli_root, options=("MD",))
+    drive.start_sine(30e3, 0.5, oscillator=3, mixer=2)
+    assert d.nodes[OUT + "enables/2"] == 1 and d.nodes["/dev32501/demods/2/oscselect"] == 3
+    with pytest.raises(ValueError, match="混频解调器 4 超出"):
+        drive.start_sine(30e3, 0.5, oscillator=0, mixer=4)
+    plain, _ = mfli_drive(mfli_root)
+    with pytest.raises(ValueError, match="无 MF-MD 的 MFLI 只能用 Demod 2"):
+        plain.start_sine(30e3, 0.5, oscillator=0, mixer=0)
+
+
+@pytest.mark.parametrize("backend", ["dg", "mfli"])
+def test_safe_off_validates_zero_with_experiment_root_limits(backend, request, monkeypatch):
+    seen = []
+    monkeypatch.setattr(field_drive, "validate_zero_write", lambda key, limits=None: seen.append((key, limits)))
+    root = request.getfixturevalue(f"{backend}_root")
+    drive, _ = dg_drive(root) if backend == "dg" else mfli_drive(root)
+    drive.safe_off()
+    assert seen and all(limits == LIMITS for _, limits in seen)
+
+
+def test_mfli_safe_off_still_zeroes_when_limits_unreadable(mfli_root):
+    drive, d = mfli_drive(mfli_root)
+    drive.start_sine(30e3, 0.5, offset_v=0.2, output=True, oscillator=0)
+    (mfli_root / "params/safety_limits.yaml").write_text("safety_limits: [", encoding="utf-8")
+    with pytest.raises(FieldDriveError, match="归零限值校验"):
+        drive.safe_off()
+    assert d.nodes[OUT + "on"] == 0 and d.nodes[OUT + "amplitudes/1"] == 0.0 and d.nodes[OUT + "offset"] == 0.0
+    assert d.nodes[OUT + "enables/1"] == 0
+
+
+def test_empty_needs_and_unsupported_endpoint_are_rejected(mfli_root):
+    mapping = resolve_mapping(mfli_root)
+    hf2 = dict(mapping, Y_magnetic_field=dict(mapping["Y_magnetic_field"], model="HF2"))
+    with pytest.raises(ValueError, match="不支持"):
+        resolve_drive("Y_magnetic_field", mapping=hf2, needs=set(), devices={"hf2": FakeMFLI()}, root=mfli_root)
+    with pytest.raises(ValueError, match="至少声明一项"):
+        resolve_drive("Y_magnetic_field", mapping=mapping, needs=set(), devices={"hf2": FakeMFLI()}, root=mfli_root)
+    with pytest.raises(ValueError, match="至少声明一项"):
+        _definition(drive_requirements={"Y_magnetic_field": set()})
+
+
+def test_drive_connects_lockin_under_shared_key_so_readout_reuses_it(mfli_root, monkeypatch):
+    """Y 驱动先连上 MFLI 时，实验随后按 hf2://<host>/<device_id> 连读出锁相直接复用同一连接。"""
+    created = FakeMFLI()
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: created)
+    session = DeviceSession()
+    mapping = resolve_mapping(mfli_root)
+    drive = resolve_drive("Y_magnetic_field", mapping=mapping, needs={"sine"}, session=session)
+    readout_cfg = mapping["lockin_demod0"]
+    readout = session.connect("hf2", f"hf2://{readout_cfg.get('host', '127.0.0.1')}/{readout_cfg['device_id']}",
+                              lambda: pytest.fail("不应开第二个锁相连接"))
+    assert readout is drive.device is created and created.connects == 1
+
+
+def test_dg_set_phase_keeps_sign_rule_and_output(dg_root):
+    drive, dg = dg_drive(dg_root)
+    with pytest.raises(FieldDriveError, match="start_sine"):
+        drive.set_phase(30.0)
+    drive.start_sine(30e3, -0.05, output=True)
+    before = len(dg.calls)
+    drive.set_phase(30.0)
+    assert dg.calls[before:] == [("set_phase_adjust", 210.0, 2)]  # 负幅度：基础相位 + 180°
+    assert drive.commanded()["phase_deg"] == 30.0 and drive.commanded()["output"] is True
+    drive.set_amplitude(0.05)
+    assert ("set_phase_adjust", 30.0, 2) in dg.calls[before:]
+
+
+def test_mfli_set_phase_writes_mixer_phase_without_touching_output(mfli_root):
+    drive, d = mfli_drive(mfli_root)
+    with pytest.raises(FieldDriveError, match="start_sine"):
+        drive.set_phase(30.0)
+    drive.start_sine(30e3, -0.5, output=True, oscillator=0)
+    drive.set_phase(30.0)
+    assert d.nodes["/dev32501/demods/1/phaseshift"] == 210.0
+    assert d.nodes[OUT + "on"] == 1 and d.nodes[OUT + "amplitudes/1"] == pytest.approx(0.25)
+    assert drive.commanded()["phase_deg"] == 30.0
+    drive.set_amplitude(0.0)
+    before = len(d.writes)
+    drive.set_phase(45.0)  # 幅度为 0：只记基础相位，不写入
+    assert d.writes[before:] == [] and drive.commanded()["phase_deg"] == 45.0
+    drive.set_amplitude(0.5)
+    assert d.nodes["/dev32501/demods/1/phaseshift"] == 45.0
+
+
+def test_mfli_set_phase_readback_mismatch_switches_off(mfli_root):
+    drive, d = mfli_drive(mfli_root, frozen=("/dev32501/demods/1/phaseshift",))
+    drive.start_sine(30e3, 0.5, output=True, oscillator=0)
+    with pytest.raises(FieldDriveError, match="回读不符"):
+        drive.set_phase(90.0)
+    assert d.nodes[OUT + "on"] == 0
+
+
+def test_unregistered_lockin_model_for_signal_output_is_value_error(tmp_path, monkeypatch):
+    write_root(tmp_path, {"Y_magnetic_field": Y_ON_MFLI, "lockin_demod0": DEMOD0})
+    monkeypatch.setattr(instrument_config, "_LOCKIN_SIGNAL_OUTPUTS", {"HF2": 2})  # 模拟设备库里出现未登记信号输出数的型号
+    with pytest.raises(ValueError, match="MFLI 未登记信号输出数"):
+        resolve_mapping(tmp_path)
+
+
+def test_select_lockin_device_moves_demods_but_keeps_signal_output_wiring(tmp_path):
+    devices = dict(DEVICES, hf2_lab={"instrument": "lockin_amplifier", "model": "HF2",
+                                     "connection": {"device_id": "dev18246"}, "capabilities": {"channels": [0, 1, 2]}})
+    write_root(tmp_path, {"Y_magnetic_field": Y_ON_MFLI, "lockin_demod0": DEMOD0})
+    (tmp_path / "params/devices.yaml").write_text(yaml.safe_dump({"devices": devices}, allow_unicode=True),
+                                                  encoding="utf-8")
+    library = instrument_config.public_device_library(tmp_path)
+    original = instrument_config.public_physical_mappings(tmp_path)
+    selected = instrument_config.select_lockin_device(
+        "hf2_lab", device_library_revision=library["revision"],
+        physical_mapping_revision=original["revision"], root=tmp_path)
+    assert selected["mapping"]["lockin_demod0"]["device_id"] == "hf2_lab"
+    assert selected["mapping"]["Y_magnetic_field"]["device_id"] == "mfli_lab"
+    assert resolve_mapping(tmp_path)["Y_magnetic_field"]["signal_output_idx"] == 0
