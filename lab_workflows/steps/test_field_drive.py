@@ -634,3 +634,26 @@ def test_mfli_set_phase_readback_mismatch_switches_off(mfli_root):
     with pytest.raises(FieldDriveError, match="回读不符"):
         drive.set_phase(90.0)
     assert d.nodes[OUT + "on"] == 0
+
+
+def test_unregistered_lockin_model_for_signal_output_is_value_error(tmp_path, monkeypatch):
+    write_root(tmp_path, {"Y_magnetic_field": Y_ON_MFLI, "lockin_demod0": DEMOD0})
+    monkeypatch.setattr(instrument_config, "_LOCKIN_SIGNAL_OUTPUTS", {"HF2": 2})  # 模拟设备库里出现未登记信号输出数的型号
+    with pytest.raises(ValueError, match="MFLI 未登记信号输出数"):
+        resolve_mapping(tmp_path)
+
+
+def test_select_lockin_device_moves_demods_but_keeps_signal_output_wiring(tmp_path):
+    devices = dict(DEVICES, hf2_lab={"instrument": "lockin_amplifier", "model": "HF2",
+                                     "connection": {"device_id": "dev18246"}, "capabilities": {"channels": [0, 1, 2]}})
+    write_root(tmp_path, {"Y_magnetic_field": Y_ON_MFLI, "lockin_demod0": DEMOD0})
+    (tmp_path / "params/devices.yaml").write_text(yaml.safe_dump({"devices": devices}, allow_unicode=True),
+                                                  encoding="utf-8")
+    library = instrument_config.public_device_library(tmp_path)
+    original = instrument_config.public_physical_mappings(tmp_path)
+    selected = instrument_config.select_lockin_device(
+        "hf2_lab", device_library_revision=library["revision"],
+        physical_mapping_revision=original["revision"], root=tmp_path)
+    assert selected["mapping"]["lockin_demod0"]["device_id"] == "hf2_lab"
+    assert selected["mapping"]["Y_magnetic_field"]["device_id"] == "mfli_lab"
+    assert resolve_mapping(tmp_path)["Y_magnetic_field"]["signal_output_idx"] == 0
