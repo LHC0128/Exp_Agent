@@ -30,7 +30,7 @@
 选定方案后在相应命令末尾加 `--write`。工具会先检查重名、路径与接线位置。单文件原子写入，多文件中途遇到系统错误时需核对已写入的文件。
 
 - **重跑分析**用现有 `data_type`。脚本接受运行编号，按数据根定位目录，生成时同步[脚本索引](scripts/README.md)。补入离线计算后运行 `python -m tools.gen_script_index`。
-- **正式实验**复用本地 expcodegen，支持 single、grouped、paired。工具新增分步骨架、默认参数文件、会话服务和页面，更新服务注册及页面映射。随后运行 `python -m tools.gen_experiment_registry` 生成注册表与顺序文件。缺本地模板时，可参照 `pi-width-scan` 的 definition、会话服务和页面手工开发。
+- **正式实验**复用本地 expcodegen，支持 single、grouped、paired。工具新增分步骨架、默认参数文件和实验说明，并在 definition 声明 `workflow_api`；GUI 后端据此自动挂载会话与历史路由，前端按清单渲染分步页面，不改 `main.py` 与页面注册表。随后运行 `python -m tools.gen_experiment_registry` 生成注册表与顺序文件。缺本地模板时，可参照 `pi-width-scan` 的 definition 手工开发；需要自定义结果页时再在 `experimentPageRegistry.tsx` 登记。
 - 骨架只提供接线和示例。设备准备、业务步骤、收尾、科学分析、流程图、实验说明和专项验收仍需按实际实验完成。涉及默认参数文件的真实写入遵循仓库授权约定。接口变动后更新 OpenAPI 及前端类型。
 
 ## 初次安装

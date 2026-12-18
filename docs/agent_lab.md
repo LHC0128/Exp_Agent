@@ -16,7 +16,7 @@
 | CLI 命令 | 用途 | 对应 HTTP（运行目录 GUI） | 性质 |
 | --- | --- | --- | --- |
 | `status` | GUI 健康状态与任务列表 | `GET /api/health` + `GET /api/jobs` | 只读 |
-| `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail]` | [研究笔记](../research/README.md)中的模型与分析方法，暂无已核实的实测记录 | `GET /api/knowledge` | 只读 |
+| `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail] [--with-card]` | 当前装置事实卡（研究焦点、带来源参数、标明 `basis` 的量级锚点）、判读方法 `method` 与[研究笔记](../research/README.md)；`--topic` 只给笔记，`--with-card` 才附事实卡 | `GET /api/knowledge`（`--with-card` 加 `with_card=true`） | 只读 |
 | `capabilities [--category TYPE] [--query TEXT] [--limit N] [--offset N]` | 概览或搜索 experiments、instruments、components、development、scripts | `GET /api/capabilities` | 只读 |
 | `list [--all] [--query TEXT]` | 实验目录与筛选 | `GET /api/experiments?view=compact`（可选 `include_archived`/`query`） | 只读 |
 | `show EXP [--full]` | 默认旧紧凑字段；`--full` 加约束/枚举/分析步骤（`metrics` 恒为 `[]`，无固定指标表） | `GET /api/experiments/{id}?view=compact`（`--full` 带 `full=true`） | 只读 |
@@ -254,8 +254,14 @@
   `limit` 允许 1..500，非法值 → 退出码 2。
 - 输出：`{"experiment_id": ..., "total": ..., "limit": ..., "offset": ..., "runs": [...]}`。
   服务端按共享投影校验并过滤条目，`runs` 每项只保留存在的规范字段 `run_id`、`timestamp`、`run_tag`、
-  `completion_status`、`analysis_status`、`artifact_count`（产物数，替代原始列表的 `artifacts` 数组；旧路由族附带的额外字段被丢弃）；客户端按共享契约校验响应形状。
+  `completion_status`、`analysis_status`、`analysis_version`、`artifact_count`（产物数，替代原始列表的 `artifacts` 数组；旧路由族附带的额外字段被丢弃）；客户端按共享契约校验响应形状。
   列表按运行 ID/时间倒序由 GUI 决定，CLI 不重排。
+- 分析记录：分步实验的每个运行带 `analysis_status`，取运行目录 `analysis_state.json` 的 `summary.status`，缺失时取配置里的
+  `analysis_status`，都没有为 `not_started`（与 `results EXP RUN` 同一口径）；分析记录了版本时另带 `analysis_version`。
+  只读已落盘的记录、不核对原始数据指纹，冷读也秒回，因此可能落后于原始数据的改动；以 `results EXP RUN` 的 `readout` 为准。
+  分析记录读不出时该运行不带这两个字段。实验声明了当前分析版本时顶层另有 `analysis_version_current`：
+  `analysis_version` 与它不同、或 `analysis_status` 不是 `completed` 的运行，就是要按当前版本重跑或补分析的运行。
+  旧路由族只给各自已有的 `analysis_status`，不带版本。
 
 ### `results EXP RUN [--full] [--metric PATH]... [--parameter NAME]...`
 
@@ -296,6 +302,9 @@
   非 `ok` 时附 `reason`。`outdated`：运行的分析版本与 `show` 给出的 `analysis_version` 不同且该量取不到，`reason` 写明版本差与
   重跑命令（`analyze EXP RUN --revision N --steps B01`，或 GUI 历史页重跑）；照 `reason` 补救，不用旧版本数据自行推算。
   最优点落在扫描网格端点时另附 `at_edge`（端点所在的列），提示极值可能在网格外。`best_*_gain` 一类比值量取两构型各自最佳点之比。
+  带 `--table` 或 `--parameter` 时 `readout` 用精简形：每项只留 `name`、`value`、`unit`、`at`、`at_edge`、`status`、`reason`，
+  去掉 `meaning` 与 `source`（`show` 的 `readout.metrics` 已给出）；`--parameter` 由服务端直接给精简形，`--table` 由客户端裁剪。
+  `compare` 带 `--parameter` 时同样是精简形。
   `--text` 改为文本输出：首行身份与状态，其后每行一个量 `名称 = 值 单位 (at 列=值)`（4 位有效数字），再接 `--metric`/`--parameter`/取表各行。
 - `--table NAME [--columns a,b] [--limit N] [--offset M]` 在摘要后另发 1 次 `analysis` 取表请求，结果放在 `table`；与 `--full` 互斥，
   `--columns`/`--limit`/`--offset` 必须与 `--table` 同用。
@@ -368,7 +377,8 @@
   长文本截到 240 字符，记录列表折成 `{"_table": 行数, "columns": [...]}`，过深或过大的对象折成 `{"_keys": 键数}`，
   其余长列表折成 `{"_list": 长度}`）；实验声明了 readout 时
   附 `readout`（同 `results`，但不做完整性门控）。丢弃 `fingerprint`、`files`、`input_fingerprint`、`source_signature`。
-- `--table NAME` 取一张记录表，结果在 `table`：`name`、`path`、`columns`、`units`、`total`（总行数）、`offset`、`rows`（行数组）。
+- `--table NAME` 取一张记录表，结果在 `table`：`name`、`path`、`columns`、`units`、`total`（总行数）、`offset`、`rows`（行数组）；
+  此时 `readout` 用精简形（同 `results`，去掉 `meaning` 与 `source`）。
   `NAME` 是 `show` 给出的 `readout.tables[].name` 或 summary 中记录列表的点路径（概览里带 `_table` 的键）；
   `--columns` 省略时取声明列，未声明则取全部列；`--limit` 默认 50、允许 1..500，`--offset` 默认 0。
   表或列不存在 → HTTP 404（错误文本列出可取的表或现有列），非法表名/列名/分页 → 422，均为退出码 2。

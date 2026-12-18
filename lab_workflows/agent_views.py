@@ -38,6 +38,7 @@ METRICS_HELP = (
 PARAMETERS_HELP = "按需读取 /summary.parameters 历史参数快照键；缺键不填当前默认值"
 READOUT_HELP = (
     "实验声明了 readout 时自动附带头条物理量（name/value/unit/meaning/source/status，表归约另带 at）；"
+    "带 table 或 parameters 时每项只留 name/value/unit/at/at_edge/status/reason；"
     "分析未完成/过期/冲突时各项 status=blocked 并给 reason"
 )
 TABLE_HELP = (
@@ -954,7 +955,7 @@ def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
     if not isinstance(run_id, str) or not run_id:
         raise ValueError(f"第 {index} 个运行条目缺少 run_id")
     projected: dict[str, Any] = {"run_id": run_id}
-    for key in ("timestamp", "run_tag", "completion_status", "analysis_status"):
+    for key in ("timestamp", "run_tag", "completion_status", "analysis_status", "analysis_version"):
         if key not in entry:
             continue
         value = entry[key]
@@ -979,12 +980,18 @@ def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
 def project_run_list_response(
     payload: Any, *, experiment_id: str, limit: int, offset: int
 ) -> dict[str, Any]:
-    """校验运行列表响应（原始或紧凑）并返回统一分页投影。"""
+    """校验运行列表响应（原始或紧凑）并返回统一分页投影。
+
+    载荷带 ``analysis_version_current``（实验当前分析版本）时校验为非空字符串并保留在顶层。
+    """
     if not isinstance(payload, Mapping):
         raise ValueError("需要对象")
     reported = payload.get("experiment_id")
     if reported is not None and reported != experiment_id:
         raise ValueError(f"experiment_id 与请求不一致：{reported!r} != {experiment_id!r}")
+    current = payload.get("analysis_version_current")
+    if "analysis_version_current" in payload and (not isinstance(current, str) or not current):
+        raise ValueError("analysis_version_current 必须是非空字符串")
     runs = payload.get("runs")
     if not isinstance(runs, list):
         raise ValueError("runs 必须是数组")
@@ -992,13 +999,11 @@ def project_run_list_response(
     if type(total) is not int or total < 0:
         raise ValueError("total 必须是非负整数")
     entries = [project_run_list_entry(item, index=index) for index, item in enumerate(runs, start=1)]
-    return {
-        "experiment_id": experiment_id,
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-        "runs": entries,
-    }
+    result: dict[str, Any] = {"experiment_id": experiment_id}
+    if current is not None:
+        result["analysis_version_current"] = current
+    result.update(total=total, limit=limit, offset=offset, runs=entries)
+    return result
 
 
 def project_analysis_payload(
@@ -1071,6 +1076,13 @@ def project_analysis_payload(
 _TABLE_COLUMN_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
 _TABLE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")
 _READOUT_STATUSES = ("ok", "unavailable", "outdated", "blocked")
+# 带取表或历史参数时 readout 每项只留这些键：含义与来源 show 已给，不随每次取数重复。
+READOUT_BRIEF_KEYS = ("name", "value", "unit", "at", "at_edge", "status", "reason")
+
+
+def brief_readout(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """readout 精简形：每项只留 ``READOUT_BRIEF_KEYS`` 中存在的键，去掉 meaning 与 source。"""
+    return [{key: item[key] for key in READOUT_BRIEF_KEYS if key in item} for item in items]
 
 
 def validate_table_query(table: Any, columns: Any, limit: Any, offset: Any) -> None:
@@ -1158,8 +1170,11 @@ def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
     name = item.get("name")
     if not isinstance(name, str) or not name:
         raise ValueError(f"readout 第 {index} 项缺少 name")
-    for key in ("unit", "meaning", "source"):
-        if not isinstance(item.get(key), str):
+    if not isinstance(item.get("unit"), str):
+        raise ValueError(f"readout 第 {index} 项的 unit 必须是字符串")
+    # 精简形（带取表或历史参数）不含 meaning/source；出现时必须是字符串。
+    for key in ("meaning", "source"):
+        if key in item and not isinstance(item[key], str):
             raise ValueError(f"readout 第 {index} 项的 {key} 必须是字符串")
     status = item.get("status")
     if status not in _READOUT_STATUSES:
@@ -1167,10 +1182,9 @@ def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
     value = item.get("value")
     if not _is_cell(value) or (status == "ok") != (value is not None):
         raise ValueError(f"readout 第 {index} 项的 value 与 status 不一致或不是有限标量")
-    projected: dict[str, Any] = {
-        "name": name, "value": value, "unit": item["unit"], "meaning": item["meaning"],
-        "source": item["source"], "status": status,
-    }
+    projected: dict[str, Any] = {"name": name, "value": value, "unit": item["unit"]}
+    projected.update({key: item[key] for key in ("meaning", "source") if key in item})
+    projected["status"] = status
     if "at" in item:
         at = item["at"]
         if not isinstance(at, Mapping) or any(

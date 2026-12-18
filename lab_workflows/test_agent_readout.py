@@ -222,6 +222,11 @@ def test_compact_analysis_projects_identity_summary_readout_and_table():
     with_table = compact_analysis(projected, summary, readout=READOUT, table="points",
                                   columns=["vpp"], limit=2, offset=3)
     assert with_table["table"]["rows"] == [[2.0], [1.0]]
+    # 取表时 readout 去掉 meaning 与 source，其余键（含 at）照旧。
+    assert with_table["readout"] == [
+        {key: value for key, value in item.items() if key not in ("meaning", "source")}
+        for item in compact["readout"]]
+    assert any("at" in item for item in with_table["readout"])
     with pytest.raises(LookupError):
         compact_analysis(projected, summary, table="points", columns=["nope"])
 
