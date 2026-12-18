@@ -8,9 +8,10 @@ import time
 import numpy as np
 import pytest
 import yaml
+from lockin_amplifier import MFLIInstrument
 
 from ...common import WorkflowCancelled, find_project_root, load_mapping
-from ...steps import mx_continuous_pump, routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 from ..mx_main_field_calibration.test_workflow import FakeSignal, FakeGS200, FakeTEC
 from . import workflow, preparation, acquisition, stages
 from .models import MxMainFieldScopeNoiseSpectrumParams
@@ -111,11 +112,12 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
         if cfg["instrument"] == "signal_generator":
             rig.generators.setdefault(cfg["resource"], FakeSignal(cfg["resource"], rig))
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
-    monkeypatch.setattr(mx_continuous_pump, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
-    monkeypatch.setattr(mx_continuous_pump, "GS200Instrument", lambda resource: rig.gs200)
-    monkeypatch.setattr(mx_continuous_pump, "SDSInstrument", lambda resource: rig.scope)
-    monkeypatch.setattr(mx_continuous_pump, "SDSAcquisition", FakeAcquirer)
-    monkeypatch.setattr(mx_continuous_pump, "TECInstrument", lambda **kwargs: rig.tec)
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(preparation, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: rig.gs200)
+    monkeypatch.setattr(preparation, "SDSInstrument", lambda resource: rig.scope)
+    monkeypatch.setattr(preparation, "SDSAcquisition", FakeAcquirer)
+    monkeypatch.setattr(preparation, "TECInstrument", lambda **kwargs: rig.tec)
     monkeypatch.setattr(workflow, "find_project_root", lambda: root)
     original_check = acquisition.check_cancelled
     def check():
@@ -187,8 +189,73 @@ def test_real_order_and_slow_disk(rig, monkeypatch):
     assert len(list((directory / "raw").glob("waveform_I*.npz"))) == 10
     config = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf8"))
     assert config["completion_status"] == "completed" and config["raw_format_version"] == 1
+    # 场驱动沿用旧时钟记录名；X 与 Y 同台时按设备去重，不另记 x_field。
+    assert {"z_field", "xy_field"} <= set(config["clock_sources"]) and "x_field" not in config["clock_sources"]
+    assert {value["backend"] for value in config["drives"].values()} == {"dg_channel"}
     assert config["temperature_control"]["actual_temperature_c"] is None
     assert not list((directory / "raw").glob("recovered_*.npz"))
+
+
+class FakeMfliOutput(MFLIInstrument):
+    """Y 接 MFLI Signal Output 1：节点读写存字典，供驱动层写后回读。"""
+
+    def __init__(self):
+        super().__init__(device_id="dev32501", host="192.168.124.163")
+        self.nodes = {}
+
+    def connect(self): pass
+    def disconnect(self): pass
+    def sync(self): pass
+    def set_int(self, path, value): self.nodes[path] = int(value)
+    def set_double(self, path, value): self.nodes[path] = float(value)
+    def get_int(self, path): return int(self.nodes.get(path, 0))
+    def get_double(self, path): return float(self.nodes.get(path, 0.0))
+
+
+def use_y_on_mfli(root):
+    """临时映射改为 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                                       endpoint={"kind": "signal_output", "index": 0})
+    mapping["Y_magnetic_field"].pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    xy = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(xy) >= 2:
+        constraints["colocation_groups"]["xy_field"] = xy
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+def test_y_on_mfli_signal_output_holds_dc_and_zeroes(tmp_path, monkeypatch):
+    """Y 改由 MFLI Signal Output 1 驱动：扫描期间以 offset 保持 Y 直流补偿，收尾归零关闭，DG 原 Y 通道不再被写。"""
+    copy_config(tmp_path)
+    y_dg = load_mapping(tmp_path)["Y_magnetic_field"]
+    use_y_on_mfli(tmp_path)
+    rig = install_rig(tmp_path, monkeypatch)
+    mfli = FakeMfliOutput()
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: mfli)
+    held = []
+    original = FakeAcquirer.acquire_channel
+    def acquire(self, *args, **kwargs):
+        held.append((mfli.get_int("/dev32501/sigouts/0/on"), mfli.get_double("/dev32501/sigouts/0/offset")))
+        return original(self, *args, **kwargs)
+    monkeypatch.setattr(FakeAcquirer, "acquire_channel", acquire)
+    directory = workflow.run(rig.params)
+    config = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf8"))
+    assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    assert held and set(held) == {(1, rig.params.y_dc_field_v)}
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "mfli_signal_output"
+    assert drive["safety_keys"] == ["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    assert mfli.nodes["/dev32501/sigouts/0/on"] == 0 and mfli.nodes["/dev32501/sigouts/0/offset"] == 0
+    assert "xy_field" in config["clock_sources"] and "x_field" in config["clock_sources"]
+    assert y_dg["channel"] not in rig.generators[y_dg["resource"]].output
+    for key in ("Z_magnetic_field", "X_magnetic_field"):
+        cfg = rig.mapping[key]
+        assert rig.generators[cfg["resource"]].output[cfg["channel"]] is False
 
 
 @pytest.mark.parametrize("failure", [WorkflowCancelled("模拟取消"), OSError("模拟读取失败")])
@@ -285,7 +352,9 @@ def test_preflight_parameter_impacts_and_mapping_drift(rig):
     (rig.root / "params/safety_limits.yaml").write_text("changed", encoding="utf8")
     with pytest.raises(RuntimeError, match="已改变"):
         ctx.execute(["A07"])
-    ctx.finish()
+    # 驱动按实验根目录限值校验归零：限值文件损坏时照常归零关闭，但收尾如实报告失败。
+    with pytest.raises(RuntimeError, match="归零限值校验"):
+        ctx.finish()
     assert_safe(rig)
 
 
@@ -376,8 +445,8 @@ def test_legacy_parameters_and_current_yaml_roundtrip():
     assert not ADAPTER.preflight(ADAPTER.defaults().to_external())
     from .definition import preflight
     assert "CONTROL_FREQUENCY_POINTS" in preflight({"CONTROL_FREQUENCY_POINTS": 1})[0]
-    from ...steps.mx_continuous_pump import _connect_devices, safe_shutdown
-    assert _connect_devices is preparation._connect_devices and safe_shutdown is preparation.safe_shutdown
+    # 旧导入边界继续指向本模块的连接与收尾（场经驱动层，其余沿用 mx_continuous_pump 设备族约定）。
+    assert workflow._connect_devices is preparation._connect_devices and workflow.safe_shutdown is preparation.safe_shutdown
 
 
 def fake_session_main():
