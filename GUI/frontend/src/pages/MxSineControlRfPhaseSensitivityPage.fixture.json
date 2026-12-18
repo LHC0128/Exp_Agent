@@ -21,7 +21,7 @@
       "group": "basic",
       "minimum": 1000.0,
       "maximum": 20000.0,
-      "description": "MFLI Out1（MF-MOD 载波）连续输出的射频频率，同时决定 GS200 主场电流与 Z 正弦控制场频率。",
+      "description": "MFLI Out1连续输出的射频频率，同步决定 Z 正弦控制场频率，仅在标定模式下决定 GS200 电流。",
       "read_only": false
     },
     {
@@ -33,7 +33,7 @@
       "group": "basic",
       "minimum": 0.001,
       "maximum": 20.0,
-      "description": "按峰值 Vpk = Vpp / 2 写入 MF-MOD 载波幅度；叠加偏置后须落在 MFLI Signal Output 1 ±10 V 安全包络内。",
+      "description": "按峰值 Vpk = Vpp / 2 写入射频载波幅度；叠加偏置后须落在 MFLI Signal Output 1 ±10 V 安全包络内。",
       "read_only": false
     },
     {
@@ -73,6 +73,40 @@
       "read_only": false
     },
     {
+      "name": "MAIN_FIELD_MODE",
+      "label": "主磁场模式",
+      "type": "string",
+      "default": "fixed",
+      "unit": "",
+      "group": "basic",
+      "minimum": null,
+      "maximum": null,
+      "description": "固定模式直接设置电流；标定模式按 (f−b)/K 计算。",
+      "read_only": false,
+      "options": [
+        {
+          "value": "fixed",
+          "label": "固定电流"
+        },
+        {
+          "value": "calibrated",
+          "label": "按频率标定"
+        }
+      ]
+    },
+    {
+      "name": "MAIN_FIELD_CURRENT_MA",
+      "label": "固定主场电流",
+      "type": "number",
+      "default": -0.028,
+      "unit": "mA",
+      "group": "basic",
+      "minimum": null,
+      "maximum": null,
+      "description": "仅固定模式使用；按 main_magnetic_field 安全限值校验。",
+      "read_only": false
+    },
+    {
       "name": "CAL_K_HZ_PER_MA",
       "label": "主磁场标定斜率 K",
       "type": "number",
@@ -81,7 +115,7 @@
       "group": "basic",
       "minimum": 1.0,
       "maximum": 1000000.0,
-      "description": "主磁场标定式 f = K·I + b 的斜率；GS200 电流只由该式反算，不提供手填电流。",
+      "description": "仅用于标定模式的 f = K·I + b 斜率。",
       "read_only": false
     },
     {
@@ -93,7 +127,19 @@
       "group": "basic",
       "minimum": -1000000.0,
       "maximum": 1000000.0,
-      "description": "主磁场标定式的截距；K、b 变化会改变反算电流，运行前按安全限值校验。",
+      "description": "仅标定模式使用的截距；K、b 变化会改变反算电流，运行前按安全限值校验。",
+      "read_only": false
+    },
+    {
+      "name": "TANGENT_MODE",
+      "label": "切向工作点与噪声投影",
+      "type": "boolean",
+      "default": false,
+      "unit": "",
+      "group": "basic",
+      "minimum": null,
+      "maximum": null,
+      "description": "限索引 0、固定带宽、15° 整周；连续 ±15° 细扫，以 ±2° XY 切向斜率最大处采噪声。",
       "read_only": false
     },
     {
@@ -160,13 +206,23 @@
       "name": "DEMOD_IDX",
       "label": "MFLI 读出解调器索引",
       "type": "integer",
-      "default": 3,
+      "default": 0,
       "unit": "",
       "group": "advanced",
       "minimum": null,
       "maximum": null,
-      "description": "Mx 正弦控制载波占用 MF-MOD，原子读出固定 Demod 4（索引 3）与 Osc 4。",
-      "read_only": true
+      "description": "索引 0：普通正弦输出，Demod 1 与输出共用 Osc 1；索引 3：MF-MOD 载波，Demod 4 / Osc 4 读出。",
+      "read_only": false,
+      "options": [
+        {
+          "value": 0,
+          "label": "0 · 基础版正弦（仅固定带宽）"
+        },
+        {
+          "value": 3,
+          "label": "3 · MF-MD + MF-MOD"
+        }
+      ]
     },
     {
       "name": "DEMOD_SIGNAL_RANGE",
@@ -213,7 +269,7 @@
       "group": "advanced",
       "minimum": 1000.0,
       "maximum": 20000.0,
-      "description": "Demod 4 连续流传输率；A02–A04 的窄带静态读出共用该采样率。",
+      "description": "所选解调器连续流传输率；A02–A04 的窄带静态读出共用该采样率。",
       "read_only": false
     },
     {
@@ -311,7 +367,7 @@
       "group": "basic",
       "minimum": null,
       "maximum": null,
-      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不扫频（仍把 Demod 4 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
+      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不扫频（仍把所选解调器 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
       "read_only": false
     },
     {
@@ -405,6 +461,8 @@
           "Y_BIAS_V",
           "CAL_K_HZ_PER_MA",
           "CAL_B_HZ",
+          "MAIN_FIELD_MODE",
+          "MAIN_FIELD_CURRENT_MA",
           "Z_CTRL_SINE_VPP"
         ],
         "artifacts": [],
@@ -416,10 +474,12 @@
           "Y_BIAS_V",
           "CAL_K_HZ_PER_MA",
           "CAL_B_HZ",
+          "MAIN_FIELD_MODE",
+          "MAIN_FIELD_CURRENT_MA",
           "Z_CTRL_SINE_VPP"
         ],
         "quality_gates": [
-          "不连接硬件；GS200 电流由 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算并按 main_magnetic_field 限值校验，载波包络按 A05 的 2° 峰值边带与偏置合计后按 MFLI Signal Output 1 ±10 V 校验；Z 通道始终写连续正弦控制场，按 Z_magnetic_field 校验 0 V 与峰值 ±Z_CTRL_SINE_VPP/2。"
+          "不连接硬件；GS200 电流取固定值或按 (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA 反算，按 main_magnetic_field 限值校验，载波包络含偏置，索引 3 另计 2° 峰值边带，按 MFLI Signal Output 1 ±10 V 校验；Z 通道始终写连续正弦控制场，按 Z_magnetic_field 校验 0 V 与峰值 ±Z_CTRL_SINE_VPP/2。"
         ]
       },
       {
@@ -455,17 +515,18 @@
           "TARGET_TEMPERATURE_C"
         ],
         "quality_gates": [
-          "按设备库同步 10 MHz 并严格回读；温控开关 5 V DC + ON；X 偏置回读；共同触发方波与 SYNC 回读；Z 通道始终写连续正弦控制场（频率等于载波、偏置 0、相位 0，峰值按 Z_magnetic_field 校验）并逐项回读；Demod 4 / Osc 4 窄带静态读出；MF-MOD 只开连续载波（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。"
+          "按设备库同步 10 MHz 并严格回读；温控开关 5 V DC + ON；X 偏置回读；共同触发方波与 SYNC 回读；Z 通道始终写连续正弦控制场（频率等于载波、偏置 0、相位 0，峰值按 Z_magnetic_field 校验）并逐项回读；Demod 1 或 4 窄带静态读出；只开连续载波（上下边带关闭）并全节点回读；最后按标定式设 GS200 并回读。"
         ]
       },
       {
         "id": "A03",
-        "title": "整周相位扫描与圆拟合",
+        "title": "整周相位扫描与粗定位",
         "group": "采集",
         "dependencies": [
           "A02"
         ],
         "parameters": [
+          "TANGENT_MODE",
           "PHASE_GRID_STEP_DEG",
           "POINT_DURATION_S"
         ],
@@ -476,11 +537,12 @@
           "raw/mx_sine_repeat_*.npz"
         ],
         "display_parameters": [
+          "TANGENT_MODE",
           "PHASE_GRID_STEP_DEG",
           "POINT_DURATION_S"
         ],
         "quality_gates": [
-          "先等原子响应稳定（相邻两次直流相量差不超过 0.1 mV），采一段丢弃做预热，再按网格逐点采集，末尾回采首点量整圈漂移；每帧体检后写盘，圆拟合给出圆心、半径与残差。"
+          "先等原子响应稳定（相邻两次直流相量差不超过 0.1 mV），采一段丢弃做预热，再按网格逐点采集，末尾回采首点量整圈漂移。切向模式按 15° 周期 XY 中心差分模最大选点；普通模式圆拟合。"
         ]
       },
       {
@@ -496,7 +558,7 @@
         ],
         "display_parameters": [],
         "quality_gates": [
-          "按圆模型取 |cos phi| 最大的相图点为细扫中心，±5° 步长 1° 细扫；用实测相位角回归 dY/dphi，与 R|cos phi| 互校后定最终工作点。"
+          "切向模式连续 ±15°、0.5° 步进，完整 ±2° 窗 XY 斜率模最大处选点，边界拒绝。普通模式按圆模型取 |cos phi| 最大处，±5°、1° 步进，回归 dY/dphi 与圆模型互校。"
         ]
       },
       {
@@ -528,7 +590,7 @@
           "DEFAULT_RESPONSE_FC_HZ"
         ],
         "quality_gates": [
-          "仅对 A05/A06 把 MFLI Demod 4 切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE（A03/A04 的窄带滤波不动）。MF-MOD 载波与 MF-MOD 选件始终必需；SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）：取消跳过时才额外开启 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换边带频率并逐点采集 XY 帧，每点恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待后写盘；为真时不开边带、不扫频、不出 PM 帧，但仍把 Demod 4 切到宽带档供 A06 使用，并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。"
+          "仅对 A05/A06 把 MFLI 所选解调器切到高带宽 DEMOD_DYNAMIC_TC / DEMOD_DYNAMIC_RATE（A03/A04 的窄带滤波不动）。索引 0 只允许固定带宽，索引 3 需要 MF-MD 和 MF-MOD；SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）：取消跳过时才额外开启 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换边带频率并逐点采集 XY 帧，每点恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待后写盘；为真时不开边带、不扫频、不出 PM 帧，但仍把所选解调器 切到宽带档供 A06 使用，并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。"
         ]
       },
       {
@@ -552,7 +614,7 @@
           "WELCH_SEGMENT_S"
         ],
         "quality_gates": [
-          "A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。保持 A05 的高带宽滤波设置，先关闭上下边带保留 5 kHz 连续载波在工作点，按 NOISE_SEGMENTS × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧；每段恢复温控并等待后写盘；宽频帧体检忽略 5 kHz 载波泄漏的已知寄生频点；本轮收尾成功才封存。"
+          "A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。保持 A05 的高带宽滤波设置，确认无边带并保留连续载波在工作点，切向模式逐段前后核验相同指令和 Z 正弦，按 NOISE_SEGMENTS × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧；每段恢复温控并等待后写盘；宽频帧体检忽略 5 kHz 载波泄漏的已知寄生频点；本轮收尾成功才封存。"
         ]
       },
       {
@@ -564,14 +626,14 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "先关输出再归零：关闭 Z 正弦控制场（sine_control.disable），再关闭 MF-MOD 上下边带与调制并清零载波幅值，回读确认 Out1 为 OFF、偏置 0；Z/X 通道归零回读，温控恢复 5 V DC + ON，恢复 GS200 运行前状态，停 Demod 4 传输并断开设备；共同触发保持。"
+          "先关输出再归零：关闭 Z 正弦控制场（sine_control.disable），再关闭已启用的边带与调制并清零载波幅值，回读确认 Out1 为 OFF、偏置 0；Z/X 通道归零回读，温控恢复 5 V DC + ON，恢复 GS200 运行前状态，停所选解调器传输并断开设备；共同触发保持。"
         ]
       }
     ],
     "analysis": [
       {
         "id": "B01",
-        "title": "圆拟合、基带频响与相位灵敏度分析",
+        "title": "相位标定、基带频响与相位灵敏度分析",
         "group": "独立分析",
         "dependencies": [],
         "parameters": [],
@@ -654,6 +716,22 @@
           "A05",
           "A06"
         ],
+        "MAIN_FIELD_MODE": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
+        "MAIN_FIELD_CURRENT_MA": [
+          "A01",
+          "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
         "Z_CTRL_SINE_VPP": [
           "A01",
           "A02",
@@ -720,6 +798,12 @@
         ],
         "TARGET_TEMPERATURE_C": [
           "A02",
+          "A03",
+          "A04",
+          "A05",
+          "A06"
+        ],
+        "TANGENT_MODE": [
           "A03",
           "A04",
           "A05",

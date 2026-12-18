@@ -18,6 +18,7 @@ from lab_workflows.setups import SETUP_ENV_VAR
 
 from . import main
 from .jobs import JobManager
+from .conftest import BASIC_MFLI, pin_lockin
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "GUI/frontend/src/pages/MxSineControlRfPhaseSensitivityPage.fixture.json"
@@ -33,6 +34,7 @@ def client(tmp_path, monkeypatch):
     config_dir.mkdir()
     for filename in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(ROOT / "params" / filename, config_dir / filename)
+    pin_lockin(config_dir, BASIC_MFLI)
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / "fake_runs"))
@@ -96,7 +98,8 @@ def test_discovery_schema_workflow_and_real_preflight(client):
     skipped = parameters | {"SKIP_FREQUENCY_RESPONSE": True}
     response = client.post(f"{BASE}/preflight", json={"parameters": skipped})
     assert response.status_code == 200 and response.json()["ok"], response.text
-    for bad in ({"Y_RF_VPP": 21.0}, {"PHASE_GRID_STEP_DEG": 7.0}, {"DEMOD_IDX": 0},
+    # 读出索引只允许 0（基础版）或 3；基础版锁相无 MF-MD，索引 3 在映射与选件预检拒绝。
+    for bad in ({"Y_RF_VPP": 21.0}, {"PHASE_GRID_STEP_DEG": 7.0}, {"DEMOD_IDX": 1}, {"DEMOD_IDX": 3},
                 {"PM_FREQUENCIES_HZ": [40.0, 20.0]}, {"DEMOD_DYNAMIC_RATE": 300.0},
                 {"Z_CTRL_SINE_VPP": 0.0}):
         invalid = parameters | bad
@@ -114,11 +117,13 @@ def test_derive_gs200_current_and_z_sine_preview(client):
     for name in ("Y_RF_FREQ_HZ", "CAL_K_HZ_PER_MA", "CAL_B_HZ", "Z_CTRL_SINE_VPP"):
         assert fields[name]["read_only"] is False
     assert fields["Z_CTRL_SINE_VPP"]["default"] == pytest.approx(0.05)
-    # 读出固定 Demod 4，界面只能看不能改。
-    assert fields["DEMOD_IDX"]["read_only"] is True
+    # 读出链按锁相型号二选一：0 = 基础版正弦 + Demod 1，3 = MF-MOD + Demod 4。
+    assert fields["DEMOD_IDX"]["read_only"] is False
+    assert [option["value"] for option in fields["DEMOD_IDX"]["options"]] == [0, 3]
     cases = ((5000.0, 11089.0, 219.7), (4000.0, 11089.0, 219.7), (5000.0, 12000.0, 0.0))
     for freq, k, b in cases:
-        parameters = {"Y_RF_FREQ_HZ": freq, "CAL_K_HZ_PER_MA": k, "CAL_B_HZ": b}
+        # 基线默认是固定主场；按标定式反算须显式选标定模式。
+        parameters = {"MAIN_FIELD_MODE": "calibrated", "Y_RF_FREQ_HZ": freq, "CAL_K_HZ_PER_MA": k, "CAL_B_HZ": b}
         expected = (freq - b) / k
         response = client.post(f"{BASE}/derive", json={"parameters": parameters})
         assert response.status_code == 200, response.text
@@ -130,14 +135,19 @@ def test_derive_gs200_current_and_z_sine_preview(client):
         assert payload["values"]["z_ctrl_peak_v"] == pytest.approx(0.025)
         assert payload["values"]["response_fc_hz_effective"] == pytest.approx(130.0)
         params = MxSineControlRfPhaseSensitivityParams(
-            y_rf_freq_hz=freq, cal_k_hz_per_ma=k, cal_b_hz=b)
+            main_field_mode="calibrated", y_rf_freq_hz=freq, cal_k_hz_per_ma=k, cal_b_hz=b)
         assert params.main_field_current_ma == pytest.approx(expected)
         assert params.z_ctrl_peak_v == pytest.approx(params.z_ctrl_sine_vpp / 2.0)
+    fixed = client.post(f"{BASE}/derive", json={"parameters": {
+        "MAIN_FIELD_MODE": "fixed", "MAIN_FIELD_CURRENT_MA": -0.05, "CAL_K_HZ_PER_MA": 12000.0}})
+    assert fixed.status_code == 200, fixed.text
+    assert fixed.json()["values"]["main_field_current_ma"] == pytest.approx(-0.05)
     skipped = client.post(f"{BASE}/derive", json={
         "parameters": {"SKIP_FREQUENCY_RESPONSE": True, "DEFAULT_RESPONSE_FC_HZ": 120.0}})
     assert skipped.status_code == 200, skipped.text
     assert skipped.json()["values"]["response_fc_hz_effective"] == pytest.approx(120.0)
-    measured = client.post(f"{BASE}/derive", json={"parameters": {"SKIP_FREQUENCY_RESPONSE": False}})
+    # 实测 PM 频响只在 MF-MOD 读出（索引 3）下可选；基础版索引 0 只允许固定带宽。
+    measured = client.post(f"{BASE}/derive", json={"parameters": {"SKIP_FREQUENCY_RESPONSE": False, "DEMOD_IDX": 3}})
     assert measured.status_code == 200, measured.text
     assert measured.json()["values"]["response_fc_hz_effective"] is None
 
