@@ -326,7 +326,6 @@ def install_rig(root: Path, monkeypatch, params):
     (root / "params").mkdir(parents=True, exist_ok=True)
     if not (root / "params" / "mapping.yaml").is_file():
         shutil.copytree(ROOT / "params", root / "params", dirs_exist_ok=True)
-    monkeypatch.setenv("LAB_DATA_ROOT", str(root / "data"))
     events = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
     lockin = FakeLockin(events)
