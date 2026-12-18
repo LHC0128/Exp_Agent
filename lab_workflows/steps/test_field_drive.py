@@ -251,15 +251,17 @@ def test_definition_normalizes_alias_and_rejects_unknown_capability():
         _definition(drive_requirements={"Y_magnetic_field": {"square"}})
 
 
-def test_central_tables_are_fallback_when_module_does_not_declare():
-    from lab_workflows.experiments import get_experiment
+def test_effective_requirements_are_module_declarations():
+    """中央兜底表已删除：预检核对的能力就是各模块 definition 的声明。"""
+    from lab_workflows.experiments import get_experiment, list_experiments
 
     needs = get_experiment("rf-sensitivity-aw").effective_drive_requirements()
-    assert needs["Y_magnetic_field"] == {"arbitrary", "infinite_burst"}
-    assert needs["Z_magnetic_field"] == {"infinite_burst"}
-    # rf_coil 条目按别名并入 Y_magnetic_field。
+    assert {"arbitrary", "infinite_burst"} <= needs["Y_magnetic_field"]
+    assert "infinite_burst" in needs["Z_magnetic_field"]
     legacy = get_experiment("mx-y-optimal-control-rf-frequency-response").effective_drive_requirements()
     assert "rf_coil" not in legacy and "infinite_burst" in legacy["Y_magnetic_field"]
+    for definition in list_experiments():
+        assert definition.effective_drive_requirements() == dict(definition.drive_requirements), definition.id
     assert get_experiment("coil-constant-calibration").effective_drive_requirements() == {
         "Y_magnetic_field": {"sine"}}
 
@@ -515,20 +517,24 @@ def test_mfli_output_on_readback_mismatch_switches_off_and_later_off_still_write
     assert (OUT + "on", 0) in d.writes[before:] and d.nodes[OUT + "on"] == 0
 
 
-def test_module_declaration_merges_with_central_table_per_key(monkeypatch, mfli_root):
-    """模块只声明 Y 时，中央表对同一实验 Z 的任意波/无限 Burst 要求仍然核对（按键取并集）。"""
+def test_module_declaration_is_checked_per_declared_key(monkeypatch, mfli_root):
+    """能力按模块声明逐键核对：Z 声明任意波/无限 Burst 而所接 DG 通道未登记时拒绝，Y 只要正弦时放行。"""
     mapping = resolve_mapping(mfli_root)
     # Z 接在一台未声明任意波/无限 Burst 能力的 DG 通道上。
     z_entry = dict(mapping["X_magnetic_field"], capabilities={})
     _patch_mapping(monkeypatch, {**mapping, "Z_magnetic_field": z_entry})
-    definition = _definition(id="z-aw-waveform-scope-check", drive_requirements={"Y_magnetic_field": {"sine"}},
-                             required_mapping_keys=("Y_magnetic_field", "Z_magnetic_field", "lockin_demod0"))
-    assert definition.effective_drive_requirements() == {
-        "Y_magnetic_field": {"sine"}, "Z_magnetic_field": {"arbitrary", "infinite_burst"}}
-    errors = definition._mapping_errors()
+    keys = ("Y_magnetic_field", "Z_magnetic_field", "lockin_demod0")
+    declared = _definition(drive_requirements={"Y_magnetic_field": {"sine"},
+                                               "Z_magnetic_field": {"arbitrary", "infinite_burst"}},
+                           required_mapping_keys=keys)
+    errors = declared._mapping_errors()
     assert any("需要 Z_magnetic_field 提供外触发无限 Burst（supports_infinite_burst）、任意波" in item
                for item in errors)
     assert not any("Y_magnetic_field" in item for item in errors)
+    # 未声明 Z 时只按仪器类型与端点检查，不再从中央表补能力要求。
+    only_y = _definition(drive_requirements={"Y_magnetic_field": {"sine"}}, required_mapping_keys=keys)
+    assert only_y.effective_drive_requirements() == {"Y_magnetic_field": {"sine"}}
+    assert only_y._mapping_errors() == []
 
 
 def test_mfli_md_default_mixer_leaves_readout_demod_untouched(mfli_root):

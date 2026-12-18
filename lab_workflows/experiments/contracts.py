@@ -11,8 +11,6 @@ from ..common import CancellationToken, ProgressCallback
 from ..hardware_availability import hardware_availability
 from .requirements import (
     ARCHIVED_MAPPING_REQUIREMENTS,
-    ARBITRARY_MAPPING_KEYS,
-    INFINITE_BURST_MAPPING_KEYS,
     MAPPING_ENDPOINT_FIELDS,
     MAPPING_INSTRUMENTS,
 )
@@ -221,18 +219,8 @@ class ExperimentDefinition:
             self.drive_requirements = normalize_requirements(self.drive_requirements)
 
     def effective_drive_requirements(self) -> dict[str, frozenset[str]]:
-        """模块声明与中央表 ARBITRARY/INFINITE_BURST_MAPPING_KEYS 按映射键取并集。
-
-        模块只声明部分键时，中央表对其余键（及同一键）的能力要求照旧核对，不被整体覆盖。
-        """
-        from ..steps.field_drive import ARBITRARY, INFINITE_BURST, normalize_requirements
-
-        merged: dict[str, set[str]] = {key: set(needs) for key, needs in self.drive_requirements.items()}
-        for table, capability in ((ARBITRARY_MAPPING_KEYS, ARBITRARY),
-                                  (INFINITE_BURST_MAPPING_KEYS, INFINITE_BURST)):
-            for key in table.get(self.id, ()):
-                merged.setdefault(key, set()).add(capability)
-        return normalize_requirements(merged)
+        """预检核对的线圈驱动能力，即模块 definition.py 声明的 drive_requirements（已按本名规范化）。"""
+        return dict(self.drive_requirements)
 
     def _mapping_errors(self) -> list[str]:
         if self.execution_mode != "typed_workflow":
@@ -248,7 +236,7 @@ class ExperimentDefinition:
             return [f"设备映射配置无效: {exc}"]
         missing = [key for key in self.required_mapping_keys if key not in mapping]
         errors = [f"实验缺少物理量映射: {key}" for key in missing]
-        # 模块声明了驱动能力的键只按能力判定；其余键（含中央表兜底的键）照旧限定仪器类型与端点。
+        # 模块声明了驱动能力的键只按能力判定；其余键照旧限定仪器类型与端点。
         declared_drives = set(self.drive_requirements)
         for key in self.required_mapping_keys:
             config = mapping.get(key)
