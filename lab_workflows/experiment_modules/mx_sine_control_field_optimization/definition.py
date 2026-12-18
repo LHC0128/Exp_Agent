@@ -1,5 +1,6 @@
 """Mx 正弦控制场最优幅度扫描的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
+from ...experiments.contracts import (AgentReadout, ExperimentDefinition, ReadoutMetric, ReadoutTable,
+                                      RunHistory, WorkflowApi)
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -14,6 +15,48 @@ class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
     preflight_errors = (OSError, KeyError, TypeError, ValueError)
 
 
+_TABLE = run_format.AMPLITUDE_TABLE
+
+
+def _table_metric(name, unit, meaning, column, reduce, *at):
+    return ReadoutMetric(name, unit, meaning, table=_TABLE, column=column, reduce=reduce,
+                         at=("vpp", "frequency_hz", *at))
+
+
+# 读回声明只覆盖完整相图模式（FULL_PHASE_SCAN=true）的逐幅度表；快速模式 summary 没有该表，
+# 各指标报 unavailable。表内都是实测扫描点，max/min 取扫描点上的极值，不是拟合最优。
+READOUT = AgentReadout(
+    tables=(ReadoutTable(
+        _TABLE, _TABLE,
+        columns=("frequency_hz", "vpp", "kmax_v_per_rad", "kmax_command_deg", "c0_v", "c_plus1_v",
+                 "c_minus1_v", "balanced_v", "eta", "axis_ratio", "local_slope_v_per_rad",
+                 "local_command_deg", "closure_pct"),
+        meaning=("完整相图模式逐 (频率, 控制幅度) 一行：整周相量 fft/N 的 c₀、c₊₁、c₋₁ 模，平衡分量 "
+                 "2·min(|c₊₁|,|c₋₁|)、小大比 eta、短长轴比，整周网格周期中心差分最大斜率 kmax 及其指令相位，"
+                 "回采闭合差；启用细扫时另有 ±2° 复线性拟合局部斜率。其余列（major_axis_deg、"
+                 "relative_phase_deg、higher_rms_v、signed_area_v2、first_point_drift_v、local_offset_deg、"
+                 "local_fit_rms_v、local_at_edge）可按列名取回。"),
+        units=tuple((key, unit) for key, unit in run_format.AMPLITUDE_COLUMNS if unit is not None)),),
+    metrics=(
+        _table_metric("max_grid_slope", "V/rad",
+                      "实测扫描点中整周网格斜率 kmax 最大的幅度，非拟合最优；kmax 是整周网格周期中心差分模，"
+                      "只用于定位，15° 网格下明显低于工作点局部斜率；近线段相图的所在相位有 180° 歧义。",
+                      "kmax_v_per_rad", "max", "kmax_command_deg"),
+        _table_metric("max_local_slope", "V/rad",
+                      "实测扫描点中细扫 ±2° 复线性拟合局部斜率最大的幅度，非拟合最优；与其他实验比较斜率用此口径，"
+                      "仅 FINE_PHASE_SCAN 运行有值。", "local_slope_v_per_rad", "max", "local_command_deg"),
+        _table_metric("max_balanced", "V",
+                      "平衡分量 2·min(|c₊₁|,|c₋₁|) 最大的扫描幅度；c₋₁ 与 c₊₁ 相当时相图塌成线段，相位整流生效。",
+                      "balanced_v", "max"),
+        _table_metric("min_axis_ratio", "1",
+                      "去中心相图短长轴奇异值比最小的扫描幅度；越接近 0 相图越接近线段，1 为圆（静态 Mx）。",
+                      "axis_ratio", "min"),
+        _table_metric("max_closure", "%",
+                      "回采首点相对整周首点之差占整周直径的最大百分比，衡量单幅度整周内的漂移；偏大时该幅度的"
+                      "斜率与分量不可靠。", "closure_pct", "max"),
+    ),
+)
+
 MODULE = "lab_workflows.experiment_modules.mx_sine_control_field_optimization"
 ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxSineControlFieldOptimizationParams,
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
@@ -27,7 +70,9 @@ DEFINITION = ExperimentDefinition(
         " + 所选解调器 读出。"
         "A02 按固定或标定模式设置首频点 GS200 电流并回读，随后同步时钟、开温控、写 X 偏置与共同触发，"
         "配 所选解调器 窄带静态读出，写入首频点正弦控制场（幅度 = 该频点预测 Vpp）并启动连续载波；"
-        "完整模式 A03 登记网格，A04 逐幅度测整周 XY 和首点漂移，B01 只核验帧，不做圆拟合或最优推断。"
+        "完整模式 A03 登记网格，A04 逐幅度测整周 XY 和首点漂移，B01 核验帧并给出逐幅度表 amplitudes"
+        "（整周三分量 c₀/c₊₁/c₋₁、平衡分量、轴比、网格最大斜率及其相位，启用细扫时加 ±2° 局部斜率），"
+        "不做圆拟合或最优推断。"
         "快速模式 A03 逐频率核验主场电流并切换、载波与读出参考，等原子响应稳定并采预热帧后按整周网格逐点采 XY，"
         "末尾回采首点量漂移并做圆拟合，取 |cos phi| 最大的相图点为该频率工作点相位；"
         "A04 逐频率回到预测 Vpp 起点，对幅度网格每个 Vpp 用 sine_control.adjust_amplitude 只改幅度并回读，"
@@ -64,4 +109,5 @@ DEFINITION = ExperimentDefinition(
     workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze,
+    readout=READOUT,
 )
