@@ -10,6 +10,7 @@ from ...devices import signal_generator_max_arb_points
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
+from ...steps.field_drive import drive_requirement_errors
 from ...steps.temperature import tec_mapping
 from ..z_chain_common import prep as _prep
 from ..z_chain_common.keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, REQUIRED_MAPPING_KEYS, RF_KEY,
@@ -22,7 +23,7 @@ from ..z_chain_common.prep import (ARB_SAMPLE_RATE_CHECK, BURST_NCYCLES, TEMP_SW
                                    disable_main_field, enable_temperature_switch, plan, pulse_wave,
                                    rf_levels, set_rf_phase, shutdown)
 from .models import PiWidthScanParams
-from .run_format import EXPERIMENT_ID
+from .run_format import DRIVE_REQUIREMENTS, EXPERIMENT_ID
 
 __all__ = [
     "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "TEMP_SWITCH_ON_V",
@@ -42,6 +43,9 @@ def preflight(params: PiWidthScanParams, root):
         if key not in mapping:
             raise ValueError(f"缺少设备映射：{key}")
     validate_mapping_usage(REQUIRED_MAPPING_KEYS, root)
+    # Z 任意波 + 无限 burst；射频可在 X 或 Y（RF_DIRECTION），两轴都需正弦无限 burst 与 DC 偏置。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
     expected = {
         SOURCE_KEY: ("signal_generator", None),
         X_KEY: ("signal_generator", None),
@@ -106,4 +110,4 @@ def preflight(params: PiWidthScanParams, root):
 
 def connect(ctx):
     """连接所有设备；失败时断开已连接设备，不留半开会话。"""
-    return _prep.connect(ctx, experiment_id=EXPERIMENT_ID)
+    return _prep.connect(ctx, experiment_id=EXPERIMENT_ID, drive_requirements=DRIVE_REQUIREMENTS)
