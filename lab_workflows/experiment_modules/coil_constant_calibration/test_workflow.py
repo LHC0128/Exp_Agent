@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from oscilloscope import AcquisitionResult
-from lockin_amplifier import HF2Instrument
+from lockin_amplifier import HF2Instrument, MFLIInstrument
 
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...experiment_params import ExperimentParams
@@ -226,7 +226,7 @@ class FakeTEC:
         self.targets.append(value)
 
 
-class FakeHF2(HF2Instrument):
+class FakeLockinNodes:
     """只需模拟锁相配置与 R 采集所需的节点读写。"""
 
     def __init__(self, **kwargs):
@@ -259,6 +259,52 @@ class FakeHF2(HF2Instrument):
 
     def set_ref_clock_source(self, value):
         pass
+
+
+class FakeHF2(FakeLockinNodes, HF2Instrument):
+    pass
+
+
+class FakeMFLI(FakeLockinNodes, MFLIInstrument):
+    """Y 接在 MFLI Signal Output 1 时，载波与读出共用 Osc 0，假共振按该振荡器频率响应。"""
+
+    def __init__(self, rig, **kwargs):
+        super().__init__(**kwargs)
+        self.rig = rig
+        self.writes = []
+
+    def set_int(self, path, value):
+        super().set_int(path, value)
+        self.writes.append((path, value))
+
+    def set_double(self, path, value):
+        super().set_double(path, value)
+        self.writes.append((path, value))
+        if path == f"/{self.device_id}/oscs/0/freq":
+            self.rig.last_rf_hz = float(value)
+
+    def get_extclk(self):
+        return True
+
+    def set_extclk(self, enabled):
+        pass
+
+
+def use_y_on_mfli(root):
+    """把临时映射改成 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与其共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil")
+    y = mapping["Y_magnetic_field"]
+    y.update(instrument="lockin_amplifier", device_id="mfli_dev30661", endpoint={"kind": "signal_output", "index": 0})
+    y.pop("loop", None)
+    constraints["shared_channel_groups"].pop("y_field_rf")
+    members = [key for key in constraints["colocation_groups"].pop("xy_field") if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(members) >= 2:
+        constraints["colocation_groups"]["xy_field"] = members
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
 class Rig:
@@ -359,6 +405,9 @@ def test_full_run_then_analysis_recovers_constant(tmp_path, rig):
     directory = run(tmp_path, small_params())
     config = read_config(directory)
     assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "dg_channel" and drive["endpoint"] == {"kind": "channel", "index": rig.rf_channel}
+    assert drive["commanded"]["mode"] == "off"
     assert config["main_field"] == {"enabled": True, "current_ma": 15.555, "center_hz": ZERO_FIELD_HZ}
     assert config["dc_check"]["ratio"] == pytest.approx(1.0, rel=0.02)
     assert config["current_scan"]["anchor_center_hz"] == pytest.approx(ZERO_FIELD_HZ)
@@ -380,6 +429,48 @@ def test_full_run_then_analysis_recovers_constant(tmp_path, rig):
     assert (directory / "results" / "coil_constant_calibration.png").is_file()
     assert (directory / "results" / "frequency_response_fits.png").is_file()
     assert_shutdown_order(rig.events)
+
+
+def test_y_rf_on_mfli_signal_output_runs_and_shuts_down(tmp_path, monkeypatch):
+    """Y 改由 MFLI Signal Output 1 驱动：同一份实验代码跑完全程，复用读出锁相连接，DG 原 Y 通道不再被写。"""
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    value = Rig()
+    value.hf2 = FakeMFLI(value, device_id="dev32501")
+    install(monkeypatch, value)
+    params = small_params()
+    directory = run(tmp_path, params)
+    config = read_config(directory)
+    assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "mfli_signal_output" and drive["endpoint"] == {"kind": "signal_output", "index": 0}
+    assert drive["safety_keys"] == ["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    out = "/dev32501/sigouts/0/"
+    writes = value.hf2.writes
+    assert (out + "amplitudes/1", pytest.approx(params.y_rf_amplitude_vpp / 2)) in writes
+    assert (out + "on", 1) in writes
+    assert value.hf2.nodes[out + "on"] == 0 and value.hf2.nodes[out + "amplitudes/1"] == 0
+    assert value.hf2.nodes[out + "offset"] == 0
+    xy = value.generators[str(value.mapping["rf_coil"]["resource"])]
+    assert value.rf_channel not in xy.frequency and value.rf_channel not in xy.amplitude
+    assert value.rf_channel not in xy.output
+    summary = analysis.analyze(directory)
+    assert summary["status"] == "completed"
+    payload = json.loads((directory / "results" / "calibration_evaluation.json").read_text(encoding="utf-8"))
+    assert payload["K_Hz_per_mA"] == pytest.approx(TRUE_K_HZ_PER_MA, rel=0.02)
+    assert_shutdown_order(value.events)
+
+
+def test_preflight_rejects_y_on_mfli_without_port_limit(tmp_path):
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    path = tmp_path / "params/safety_limits.yaml"
+    limits = yaml.safe_load(path.read_text(encoding="utf-8"))
+    limits["safety_limits"].pop("mfli_dev30661_signal_output_0")
+    path.write_text(yaml.safe_dump(limits, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="mfli_dev30661_signal_output_0 未在"):
+        preparation.preflight(small_params(), tmp_path)
 
 
 def test_main_field_disabled_only_turns_output_off(tmp_path, rig):

@@ -6,6 +6,8 @@ from typing import Any
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 
 from ...common import validate_safety_limit
+from .preparation import record_drives
+from .run_format import Y_FIELD_KEY
 
 
 def set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
@@ -29,16 +31,15 @@ def configure_pump(ctx) -> None:
 
 
 def configure_response(ctx) -> float:
-    """Y RF 正弦与锁相 R 解调准备；返回实际解调率。"""
-    p, ch = ctx.params, ctx.channels
+    """Y RF 正弦与锁相 R 解调准备；返回实际解调率。
+
+    Y 驱动按映射落在 DG 通道或 MFLI 信号输出；MFLI 时载波与读出共用 ``DEMOD_OSC_IDX`` 振荡器。
+    """
+    p = ctx.params
     hf2 = ctx.devices["hf2"]
-    xy = ctx.devices["xy_field"]
     initial = float(p.main_field_center_hz)
-    validate_safety_limit("rf_coil", p.y_rf_amplitude_vpp)
-    xy.set_burst_state(False, channel=ch["y_rf"])
-    xy.set_mod_state(False, channel=ch["y_rf"])
-    xy.setup_sine(initial, p.y_rf_amplitude_vpp, offset=0.0, phase=0.0, channel=ch["y_rf"])
-    xy.set_output(False, channel=ch["y_rf"])
+    ctx.drives[Y_FIELD_KEY].start_sine(initial, p.y_rf_amplitude_vpp, output=False, oscillator=p.demod_osc_idx)
+    record_drives(ctx)
     demod.configure_signal_input(
         hf2, SignalInputConfig(input_index=0, range=p.hf2_signal_range_v, diff=False))
     demod.configure_oscillator(hf2, OscillatorConfig(osc_index=p.demod_osc_idx, frequency=initial))
@@ -56,19 +57,17 @@ def configure_response(ctx) -> float:
 
 
 def set_y_rf_frequency(ctx, frequency_hz: float) -> None:
-    """设置 Y RF 频率并同步锁相振荡器；每频点调用。"""
-    p, ch = ctx.params, ctx.channels
-    xy, hf2 = ctx.devices["xy_field"], ctx.devices["hf2"]
-    validate_safety_limit("rf_coil", p.y_rf_amplitude_vpp)
-    xy.set_frequency(float(frequency_hz), channel=ch["y_rf"])
-    xy.set_phase_adjust(0.0, channel=ch["y_rf"])
-    xy.set_amplitude(p.y_rf_amplitude_vpp, channel=ch["y_rf"])
-    xy.set_output(True, channel=ch["y_rf"])
+    """设置 Y RF 频率并同步锁相读出振荡器；每频点调用。"""
+    p, hf2 = ctx.params, ctx.devices["hf2"]
+    drive = ctx.drives[Y_FIELD_KEY]
+    drive.set_frequency(float(frequency_hz))
+    drive.set_amplitude(p.y_rf_amplitude_vpp)
+    drive.set_output(True)
     demod.configure_oscillator(
         hf2, OscillatorConfig(osc_index=p.demod_osc_idx, frequency=float(frequency_hz)))
 
 
 def stop_y_rf(ctx) -> None:
-    xy = ctx.devices.get("xy_field")
-    if xy is not None and "y_rf" in ctx.channels:
-        xy.set_output(False, channel=ctx.channels["y_rf"])
+    drive = ctx.drives.get(Y_FIELD_KEY)
+    if drive is not None:
+        drive.set_output(False)

@@ -13,7 +13,7 @@ mapping_keys:
     role: sense_resistor
   X_magnetic_field:
     role: fixed_off
-  rf_coil:
+  Y_magnetic_field:
     role: detection_drive
   Pump_laser_power:
     role: fixed
@@ -62,7 +62,7 @@ learned_notes:
 | `Z_magnetic_field` | DG4000 通道 | 高阻档直驱 Z 线圈回路；DC 0 V 起步，逐电流点写电平 |
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），只开这一路、AUTO 触发 |
 | `main_magnetic_field` | GS200 | 主场：设已知电流（同时手填对应拉莫尔频率）或只关输出 |
-| `rf_coil` | DG4000 通道 | Y RF 正弦，逐频点换频 |
+| `Y_magnetic_field`（旧名 `rf_coil`） | DG4000 通道或 MFLI Signal Output 1 | Y RF 正弦，逐频点换频；经 `resolve_drive` 按映射选后端，MFLI 时载波与解调共用 `DEMOD_OSC_IDX` 振荡器 |
 | `lockin_demod0` | HF2 / MFLI | Demod R 解调，全部频点只采 R |
 | `Pump_laser_power`、`Probe_laser_power`、`Pump_modulation`、`Time_sequence`、`Temp_Switch`、`X_magnetic_field` | 按映射 | 固定光功率、Pump 连续载波与常开门控、温控门控、X 场关闭 |
 

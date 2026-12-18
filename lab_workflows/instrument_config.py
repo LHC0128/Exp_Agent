@@ -109,6 +109,18 @@ _CONFIG_LOCK = RLock()
 _DEVICE_SCHEMA_VERSION = 1
 _MAPPING_SCHEMA_VERSION = 2
 
+# 端点类型 → 解析后映射条目里的索引字段名。
+ENDPOINT_FIELDS = {
+    "channel": "channel",
+    "demod": "demod_idx",
+    "laser_channel": "laser_channel",
+    "signal_output": "signal_output_idx",
+}
+# 锁相各型号的主信号输出个数（MFLI Signal Output 1；HF2 Output 1/2），signal_output 端点按它校验索引。
+_LOCKIN_SIGNAL_OUTPUTS = {"MFLI": 1, "HF2": 2}
+# 别名 → 本名：rf_coil 与 Y_magnetic_field 是同一组线圈的同一路驱动。
+MAPPING_KEY_ALIASES = {"rf_coil": "Y_magnetic_field"}
+
 
 def _root(root: Path | None = None) -> Path:
     return root or find_project_root()
@@ -281,11 +293,7 @@ def _normalize_endpoint(config: Mapping[str, Any]) -> dict[str, Any] | None:
     if endpoint is not None:
         parsed = Endpoint.from_dict(endpoint)
         return {"kind": parsed.kind, "index": parsed.index} if parsed else None
-    for field_name, kind in (
-        ("channel", "channel"),
-        ("demod_idx", "demod"),
-        ("laser_channel", "laser_channel"),
-    ):
+    for kind, field_name in ENDPOINT_FIELDS.items():
         if config.get(field_name) is not None:
             return {"kind": kind, "index": int(config[field_name])}
     return None
@@ -302,7 +310,7 @@ def _normalize_mapping_document(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"映射 {key} 定义无效")
         config = dict(raw_config)
         endpoint = _normalize_endpoint(config)
-        for legacy_key in ("channel", "demod_idx", "laser_channel"):
+        for legacy_key in ENDPOINT_FIELDS.values():
             config.pop(legacy_key, None)
         if endpoint is not None:
             config["endpoint"] = endpoint
@@ -332,14 +340,20 @@ def load_mapping_document(root: Path | None = None) -> dict[str, Any]:
 def _endpoint_fields(endpoint: Endpoint | None) -> dict[str, Any]:
     if endpoint is None:
         return {}
-    field_name = {
-        "channel": "channel",
-        "demod": "demod_idx",
-        "laser_channel": "laser_channel",
-    }.get(endpoint.kind)
+    field_name = ENDPOINT_FIELDS.get(endpoint.kind)
     if field_name is None:
         raise ValueError(f"未知端点类型: {endpoint.kind}")
     return {field_name: endpoint.index}
+
+
+def _binding_marker(config: Mapping[str, Any]) -> tuple[str, str | None, int | None]:
+    """映射条目绑定的物理端点；旧内联配置没有 device_id 时按 resource 区分设备。"""
+    endpoint = Endpoint.from_dict(config.get("endpoint"))
+    return (
+        str(config.get("device_id") or config.get("resource") or ""),
+        endpoint.kind if endpoint else None,
+        endpoint.index if endpoint else None,
+    )
 
 
 def _device_channels(device: DeviceDefinition) -> set[int] | None:
@@ -404,11 +418,19 @@ def _validate_configuration(
         endpoint = Endpoint.from_dict(config.get("endpoint"))
         if endpoint is None:
             continue
-        allowed_channels = _device_channels(device)
-        if allowed_channels is not None and endpoint.index not in allowed_channels:
-            raise ValueError(
-                f"映射 {key} 的端点 {endpoint.index} 超出设备 {device_id} 能力"
-            )
+        if endpoint.kind == "signal_output":
+            # 设备库 channels 记的是解调器索引；信号输出按型号的主输出个数校验。
+            if device.instrument != "lockin_amplifier":
+                raise ValueError(f"映射 {key} 的 signal_output 端点只能绑定锁相放大器，{device_id} 是 {device.instrument}")
+            outputs = _LOCKIN_SIGNAL_OUTPUTS[device.model.upper()]
+            if not 0 <= endpoint.index < outputs:
+                raise ValueError(f"映射 {key} 的信号输出 {endpoint.index} 超出 {device.model} 的 {outputs} 路输出")
+        else:
+            allowed_channels = _device_channels(device)
+            if allowed_channels is not None and endpoint.index not in allowed_channels:
+                raise ValueError(
+                    f"映射 {key} 的端点 {endpoint.index} 超出设备 {device_id} 能力"
+                )
         # 信号源允许跨实验复用；运行预检只比较本次实际需要的物理量。
         if device.instrument == "signal_generator" and (
             active_mapping_keys is None or key not in active_mapping_keys
@@ -439,6 +461,12 @@ def _validate_configuration(
             )
         if len(markers) != 1:
             raise ValueError(f"共享通道组 {group_name} 的成员必须绑定同一设备端点")
+
+    for alias, canonical in MAPPING_KEY_ALIASES.items():
+        if alias in mappings and canonical in mappings and (
+            _binding_marker(mappings[alias]) != _binding_marker(mappings[canonical])
+        ):
+            raise ValueError(f"{alias} 是 {canonical} 的别名，两者必须绑定同一设备端点")
 
     for group_name, members in constraints["colocation_groups"].items():
         if len(members) < 2 or len(set(members)) != len(members):
@@ -494,6 +522,10 @@ def _resolve_mapping_documents(
             **({"acquisition_mode": device.acquisition_mode} if device.instrument == "lockin_amplifier" else {}),
             **_endpoint_fields(endpoint),
         }
+    for alias, canonical in MAPPING_KEY_ALIASES.items():
+        # 映射只登记本名时按别名取值仍得到本名条目，未迁移的实验照旧按别名读取。
+        if alias not in result and canonical in result:
+            result[alias] = {**result[canonical], "mapping_key": alias, "alias_of": canonical}
     return result
 
 

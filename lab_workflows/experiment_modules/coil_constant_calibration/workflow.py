@@ -8,6 +8,7 @@ from lab_workflows.staged_workflow import StagedWorkflow
 
 from ...experiment_runtime import load_runtime_params
 from ...steps import DeviceSession
+from ...steps.field_drive import FieldDrive
 from . import acquisition, excitation, preparation, run_format
 from .models import CoilConstantCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, RUN_ID
@@ -40,6 +41,8 @@ class Workflow(StagedWorkflow):
         super().__init__(params, project_root=project_root, session_id=session_id)
         self.device_session = DeviceSession()
         self.channels: dict[str, int] = {}
+        # 线圈驱动按映射键存放（当前只有 Y_magnetic_field），由 steps.field_drive.resolve_drive 解析。
+        self.drives: dict[str, FieldDrive] = {}
 
     def preflight(self, params):
         return preparation.preflight(params, self.root)

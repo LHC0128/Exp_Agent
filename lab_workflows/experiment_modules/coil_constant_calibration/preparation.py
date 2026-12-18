@@ -17,9 +17,11 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       set_temperature_switch, synchronize_connected_clocks, configure_temperature_control,
                       disconnect_devices, initialize_lockin_inputs)
 from ...steps.coil_drive_chain import SafetyAbort, configure_direct_drive, current_limit, set_dc, sleep
+from ...steps.field_drive import check_sine_limits, drive_requirement_errors, mapping_entry, resolve_drive
 from ...steps.temperature import tec_channel, tec_mapping
 from .models import MAIN_FIELD_LIMIT_A, CoilConstantCalibrationParams
-from .run_format import CURRENT_LIMIT_KEY, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
+from .run_format import (CURRENT_LIMIT_KEY, DRIVE_REQUIREMENTS, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS,
+                         SCOPE_KEY, SOURCE_KEY, Y_FIELD_KEY)
 
 if TYPE_CHECKING:
     from dho900.acquire import DHO900Acquisition
@@ -52,6 +54,11 @@ def preflight(params, root):
         if config.get("instrument") != kind or (models and str(config.get("model", "")).upper() not in models):
             raise ValueError(f"{key} 必须映射到 {kind}"
                              f"{'（' + '/'.join(sorted(models)) + '）' if models else ''}")
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    # Y RF 按当前映射的端点核对全部电压点：DG 查映射键与 Vpp，MFLI 另查端口键。
+    check_sine_limits(Y_FIELD_KEY, mapping_entry(mapping, Y_FIELD_KEY), params.y_rf_amplitude_vpp,
+                      limits=load_safety_limits(root))
     tec_mapping(mapping)  # TEC 可选：没有映射即温控为外部
     current_limit(load_safety_limits(root))
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
@@ -98,12 +105,6 @@ def connect(ctx):
     acquirer.use_auto_depth(ctx.params.max_memory_depth)
     d["acquirer"] = session.bind("acquirer", acquirer)
 
-    x_cfg, rf_cfg = m["X_magnetic_field"], m["rf_coil"]
-    d["xy_field"], routed = connect_signal_generator_routes(
-        session, "xy_field",
-        {"x_field": ("X_magnetic_field", x_cfg), "y_rf": ("rf_coil", rf_cfg)})
-    channels.update(routed)
-
     pump_cfg, probe_cfg = m["Pump_laser_power"], m["Probe_laser_power"]
     d["laser"], routed = connect_signal_generator_routes(
         session, "laser",
@@ -126,6 +127,15 @@ def connect(ctx):
                                lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(d["hf2"])
 
+    # XY 信号源紧接 Y 驱动解析连接：Y 在 DG 上时，其通道一连上就进入收尾清单（与迁移前同样会被归零）。
+    d["xy_field"], routed = connect_signal_generator_routes(
+        session, "xy_field", {"x_field": ("X_magnetic_field", m["X_magnetic_field"])})
+    channels.update(routed)
+    # Y RF 按映射解析：在 DG 上复用 X 的连接，在 MFLI 信号输出上复用读出锁相的连接。
+    ctx.drives[Y_FIELD_KEY] = resolve_drive(Y_FIELD_KEY, session=session, mapping=m,
+                                            needs=DRIVE_REQUIREMENTS[Y_FIELD_KEY], root=ctx.root)
+    record_drives(ctx)
+
     # 没有 temperature 映射（温控为外部）时不连接 TEC，A03 按外部温控记录。
     tec_cfg = tec_mapping(m)
     d["tec"] = None if tec_cfg is None else session.connect_optional(
@@ -136,14 +146,22 @@ def connect(ctx):
     ctx.outputs["DHO900"] = "已连接"
 
 
+def record_drives(ctx) -> None:
+    """把各线圈驱动的快照（后端、端点、线圈/回路、最后状态）写入运行状态。"""
+    ctx.state["drives"] = {key: drive.snapshot() for key, drive in ctx.drives.items()}
+
+
 def clocks(ctx):
+    # Y 驱动与 X 同台 DG 或与读出同台 MFLI 时按设备去重，不重复同步。
     return synchronize_connected_clocks(
         {"z_field": ctx.devices["sg"], "xy_field": ctx.devices["xy_field"],
          "laser": ctx.devices["laser"], "pump_rf": ctx.devices["pump_rf"],
-         "temp_switch": ctx.devices["temp_switch"], "hf2": ctx.devices["hf2"]},
+         "temp_switch": ctx.devices["temp_switch"], "hf2": ctx.devices["hf2"],
+         "y_drive": ctx.drives[Y_FIELD_KEY].device},
         ctx.mapping,
-        {"z_field": SOURCE_KEY, "xy_field": "rf_coil", "laser": "Pump_laser_power",
-         "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"},
+        {"z_field": SOURCE_KEY, "xy_field": "X_magnetic_field", "laser": "Pump_laser_power",
+         "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0",
+         "y_drive": Y_FIELD_KEY},
         settle_wait=sleep)
 
 
@@ -181,12 +199,13 @@ def configure_initial_outputs(ctx):
     ctx.outputs["Z 通道"] = "DC 0 V + ON（直驱线圈）"
 
     xy = d["xy_field"]
-    for name, key in (("x_field", "X_magnetic_field"), ("y_rf", "rf_coil")):
-        validate_safety_limit(key, 0.0)
-        xy.set_burst_state(False, channel=ch[name])
-        xy.set_mod_state(False, channel=ch[name])
-        xy.setup_dc(0.0, channel=ch[name])
-        xy.set_output(False, channel=ch[name])
+    validate_safety_limit("X_magnetic_field", 0.0)
+    xy.set_burst_state(False, channel=ch["x_field"])
+    xy.set_mod_state(False, channel=ch["x_field"])
+    xy.setup_dc(0.0, channel=ch["x_field"])
+    xy.set_output(False, channel=ch["x_field"])
+    ctx.drives[Y_FIELD_KEY].safe_off()
+    record_drives(ctx)
     ctx.outputs["Y RF"] = "OFF"
 
     laser = d["laser"]
@@ -214,13 +233,14 @@ def safe_shutdown(ctx) -> list[str]:
     if d.get("sg") and "z_field" in ch:
         dg_channels.append(DGChannelShutdown(d["sg"], ch["z_field"], SOURCE_KEY, "Z 线圈驱动",
                                              disable_sync=True))
-    if d.get("xy_field"):
-        if "x_field" in ch:
-            dg_channels.append(DGChannelShutdown(d["xy_field"], ch["x_field"], "X_magnetic_field", "X 磁场"))
-        if "y_rf" in ch:
-            dg_channels.append(DGChannelShutdown(d["xy_field"], ch["y_rf"], "rf_coil", "Y RF 场"))
+    if d.get("xy_field") and "x_field" in ch:
+        dg_channels.append(DGChannelShutdown(d["xy_field"], ch["x_field"], "X_magnetic_field", "X 磁场"))
 
     extra: list[ShutdownAction] = []
+    y_drive = ctx.drives.get(Y_FIELD_KEY)
+    if y_drive is not None:
+        # 驱动按映射端点收尾（DG 通道或 MFLI 信号输出），排在其他保留输出动作之前。
+        extra.append(ShutdownAction("Y RF 场归零关闭失败", y_drive.safe_off))
     pump_rf = d.get("pump_rf")
     if pump_rf is not None and "pump_gate" in ch:
         def keep_pump_gate_on() -> None:
@@ -259,6 +279,7 @@ def disconnect_all(ctx) -> list[str]:
 def shutdown_outputs(ctx) -> dict[str, Any]:
     """执行安全动作并把结果写入状态；返回可写入配置的摘要。"""
     errors = safe_shutdown(ctx)
+    record_drives(ctx)
     ctx.state["safety_shutdown"] = dict(completed=not errors, errors=errors)
     ctx.outputs.update({
         "Z 通道": "未知" if errors else "DC 0 V + OFF，同步 OFF",
