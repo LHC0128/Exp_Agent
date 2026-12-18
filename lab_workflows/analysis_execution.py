@@ -1,11 +1,14 @@
 """离线分析的内容指纹、阶段记录和产物归档；不负责实验执行顺序。"""
 
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from datetime import datetime
 import hashlib
 import os
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +17,24 @@ from .workflow_state import read_state, write_state
 from .write_access import require_writable_run_directory
 
 
-# 进程内摘要缓存：键含绝对路径、字节数与纳秒修改时间，文件被改写时键随之变化而重新计算。
-# 只读查询分析状态时每次都要核对全部 raw 指纹，大运行逐字节重算要数秒。
+# 只读查询用的进程内摘要缓存：只在 ``cached_digests()`` 内生效，执行分析时一律逐字节核对，
+# 保证落盘结果绑定真实内容。键含绝对路径、字节数与纳秒修改时间；修改时间距今不足 _SETTLE_NS
+# 的文件不入缓存（同 git 的 racy 判定），因为 Windows 修改时间按时钟刻度更新，同一刻度内的同字节数
+# 改写键不变。缓存内同字节数且恢复修改时间的改写要到缓存清空（GUI 重启）后才会被只读查询看出。
 _DIGESTS: dict[tuple[str, int, int], str] = {}
 _DIGEST_LIMIT = 200_000
+_SETTLE_NS = 2_000_000_000
+_USE_DIGEST_CACHE: ContextVar[bool] = ContextVar("use_digest_cache", default=False)
+
+
+@contextmanager
+def cached_digests():
+    """在 with 块内让 file_signature 复用已稳定文件的摘要；供只读查询分析状态使用。"""
+    token = _USE_DIGEST_CACHE.set(True)
+    try:
+        yield
+    finally:
+        _USE_DIGEST_CACHE.reset(token)
 
 
 def file_signature(path: Path | str) -> list[int | str] | None:
@@ -26,8 +43,9 @@ def file_signature(path: Path | str) -> list[int | str] | None:
     if not path.is_file():
         return None
     before = path.stat()
+    use_cache = _USE_DIGEST_CACHE.get()
     key = (os.path.abspath(path), before.st_size, before.st_mtime_ns)
-    if (cached := _DIGESTS.get(key)) is not None:
+    if use_cache and (cached := _DIGESTS.get(key)) is not None:
         return [before.st_size, cached]
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -35,7 +53,8 @@ def file_signature(path: Path | str) -> list[int | str] | None:
             digest.update(block)
     after = path.stat()
     value = digest.hexdigest()
-    if (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns):
+    settled = use_cache and time.time_ns() - after.st_mtime_ns > _SETTLE_NS
+    if settled and (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns):
         if len(_DIGESTS) >= _DIGEST_LIMIT:
             _DIGESTS.clear()
         _DIGESTS[key] = value

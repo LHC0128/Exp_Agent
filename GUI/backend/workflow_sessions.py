@@ -2,7 +2,6 @@
 from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
-from pathlib import Path
 from queue import Queue
 from threading import RLock
 from typing import Any, Literal
@@ -10,6 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import Field, StrictInt, model_validator
+from lab_workflows.analysis_execution import cached_digests
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.workflow_state import read_state
 from lab_workflows.setups import bound_setup
@@ -442,7 +442,9 @@ class WorkflowSessionService:
             if self.manager.has_active_kind(f"analysis:{self.adapter.id}:{run_id}"):
                 if snapshot := read_state(path / "analysis_state.json"):
                     return {**snapshot, "run_id": path.name}
-            return self.analysis_workflow(path).snapshot()
+            # 只读快照复用已稳定 raw 文件的摘要；执行分析不经此处，仍逐字节核对。
+            with cached_digests():
+                return self.analysis_workflow(path).snapshot()
         except (ValueError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
 

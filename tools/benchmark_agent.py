@@ -41,7 +41,8 @@ class _ReadOnly:
         self.http = http
         self.payloads: list[dict] = []
 
-    def request(self, method: str, path: str, *, json=None):
+    def request(self, method: str, path: str, *, json=None, timeout=None):
+        # timeout 由客户端为慢读接口传入；进程内 TestClient 不需要，忽略。
         if method != "GET" or json is not None:
             raise ValueError(f"基准只允许无请求体 GET，收到 {method} {path}")
         response = self.http.get(path)
