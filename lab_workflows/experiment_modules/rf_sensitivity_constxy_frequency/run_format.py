@@ -82,5 +82,4 @@ def initial_metadata(p) -> dict[str, Any]:
             is_baseline_handling="0 Hz 仅关闭 Z（0 V DC + OFF）；XY 载波与 DC 包络保持开启；背景点不参与带宽及峰值"),
         fixed_params={key.removeprefix("FIXED_PARAMS."): value for key, value in p.to_external().items() if key.startswith("FIXED_PARAMS.")},
         Z_V_to_nT=3517/2, Z_V_to_fT=3517/2*1e6,
-        temperature_gating=dict(scope="each_frequency", off_voltage_v=0, on_voltage_v=5),
-        note_rf_coil="不连接 rf_coil 别名；Y 通道由 XY 载波独占")
+        temperature_gating=dict(scope="each_frequency", off_voltage_v=0, on_voltage_v=5))

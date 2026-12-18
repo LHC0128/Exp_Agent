@@ -45,7 +45,7 @@ agent_exp_env/Scripts/python.exe experiments/RF_Field_Sensitivity_ConstXY_FreqSw
 
 ## 接线与参数含义
 
-实际设备、资源和通道以 `params/devices.yaml`、`params/mapping.yaml` 的当前解析结果为准，不按旧脚本中的序列号或固定 CH1/CH2 连接。连接按资源复用，不占用 `rf_coil` 别名；本次 Y 通道由 XY 载波独占。同次独立物理量占同一端点时预检拒绝，不自动换设备。
+实际设备、资源和通道以 `params/devices.yaml`、`params/mapping.yaml` 的当前解析结果为准，不按旧脚本中的序列号或固定 CH1/CH2 连接。连接按资源复用，X/Y/Z 线圈经驱动解析（见下文 X/Y 通道段），Y 端点由 XY 载波独占。同次独立物理量占同一端点时预检拒绝，不自动换设备。
 
 - X/Y 磁场通道输出正弦载波、外部 AM；对应 X/Y AM 通道输出相同的恒定 DC 包络。`XY_DC_VOLTAGE = (LARMOR_FREQ_HZ - A_ENV_B) / A_ENV_K`。标定斜率不能为零；包络、载波完整电压范围及外部 AM 输入限制都在连接前和写入前校验。X/Y 磁场通道必须映射到 DG4000：外部 AM 调制源命令 `set_mod_am_source` 为 DG4000 专有，映射到其他型号时预检拒绝。X/Y/Z 线圈经 `resolve_drive` 按映射解析（X/Y 需要正弦与 AM，Z 需要直流、正弦与外触发无限 Burst），设备与实际通道取自驱动句柄并入同一信号源路由；Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝。运行配置 `drives` 记录各线圈驱动快照。
 - Pump 载波保持原固定 100 MHz 正弦，脉冲门控由 `PUMP_MOD_FREQ`、`PUMP_MOD_DUTY`、`RF_GATE_AMPLITUDE`、`RF_GATE_OFFSET` 配置；门控 SYNC 保留。时序2保持原固定 10 Hz、0–5 V 方波。Z 正频率点为无限 Burst、外触发，不改成连续无 Burst。实际触发线必须按原接线人工核对；程序不能证明线缆已接好。
