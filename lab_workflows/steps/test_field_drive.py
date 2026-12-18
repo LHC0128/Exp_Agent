@@ -572,3 +572,14 @@ def test_mfli_safe_off_still_zeroes_when_limits_unreadable(mfli_root):
         drive.safe_off()
     assert d.nodes[OUT + "on"] == 0 and d.nodes[OUT + "amplitudes/1"] == 0.0 and d.nodes[OUT + "offset"] == 0.0
     assert d.nodes[OUT + "enables/1"] == 0
+
+
+def test_empty_needs_and_unsupported_endpoint_are_rejected(mfli_root):
+    mapping = resolve_mapping(mfli_root)
+    hf2 = dict(mapping, Y_magnetic_field=dict(mapping["Y_magnetic_field"], model="HF2"))
+    with pytest.raises(ValueError, match="不支持"):
+        resolve_drive("Y_magnetic_field", mapping=hf2, needs=set(), devices={"hf2": FakeMFLI()}, root=mfli_root)
+    with pytest.raises(ValueError, match="至少声明一项"):
+        resolve_drive("Y_magnetic_field", mapping=mapping, needs=set(), devices={"hf2": FakeMFLI()}, root=mfli_root)
+    with pytest.raises(ValueError, match="至少声明一项"):
+        _definition(drive_requirements={"Y_magnetic_field": set()})

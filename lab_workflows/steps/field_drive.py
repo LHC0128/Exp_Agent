@@ -97,6 +97,8 @@ def normalize_needs(needs: Iterable[str]) -> frozenset[str]:
     if isinstance(needs, str):
         raise TypeError("needs 必须是能力名集合，不能是单个字符串")
     result = frozenset(str(item) for item in needs)
+    if not result:
+        raise ValueError(f"needs 至少声明一项驱动能力；可选 {list(CAPABILITY_ORDER)}")
     if unknown := result - CAPABILITIES:
         raise ValueError(f"未知驱动能力 {sorted(unknown)}；可选 {list(CAPABILITY_ORDER)}")
     return result
@@ -962,16 +964,20 @@ def resolve_drive(
     - MFLI 连接后按实机选件复核能力（mfmod 需 MF-MOD）。
     - ``root`` 决定写入时读取哪份 ``params/safety_limits.yaml``，缺省按当前目录定位项目根。
     """
-    needs = normalize_needs(needs)
     canonical = canonical_key(key)
     try:
         entry = mapping_entry(mapping, key)
     except KeyError:
         raise ValueError(f"缺少物理量映射：{canonical}") from None
+    backend = endpoint_backend(entry)
+    if backend is None:
+        raise ValueError(f"{canonical} → {describe_endpoint(entry)}，驱动层不支持该端点；"
+                         f"改法：把 {canonical} 映射到 DG 通道或 MFLI Signal Output")
+    needs = normalize_needs(needs)
     offline = endpoint_capabilities(entry)
     if missing := needs - offline:
         raise ValueError(capability_error(canonical, entry, missing))
-    if endpoint_backend(entry) == BACKEND_DG:
+    if backend == BACKEND_DG:
         device = _connect_signal_generator(canonical, entry, session, devices)
         return DgChannelDrive(canonical, entry, device, capabilities=offline, needs=needs, root=root)
     device = _connect_lockin(canonical, entry, session, devices)
