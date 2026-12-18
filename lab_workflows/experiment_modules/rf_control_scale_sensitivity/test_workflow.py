@@ -67,6 +67,21 @@ def prepared(scale_rig):
     return ctx
 
 
+def test_drive_requirements_follow_parent_and_y_on_mfli_rejected(scale_rig):
+    """线圈能力与 DirectAW 父实验相同；Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+    from ..rf_sensitivity_direct_aw.run_format import DRIVE_REQUIREMENTS as parent
+    from .definition import DEFINITION
+
+    assert run_format.DRIVE_REQUIREMENTS == parent
+    assert DEFINITION.effective_drive_requirements() == run_format.DRIVE_REQUIREMENTS
+    use_y_on_mfli(scale_rig.tmp_path)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(scale_rig.params, project_root=scale_rig.tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    assert not scale_rig.events
+
+
 def test_manual_rf_phase_is_shared_by_all_control_scale_points(scale_rig, monkeypatch):
     scale_rig.params = replace(scale_rig.params, scan_rf_phase=False, z_burst_phase_init=181.5,
                               control_scales=[0.9, 1.0])

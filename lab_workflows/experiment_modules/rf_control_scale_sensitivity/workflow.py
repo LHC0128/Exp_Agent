@@ -71,7 +71,8 @@ class ControlWorkflow(DirectAWControlRun):
             })
 
     def preflight(self, params):
-        return direct_preparation.preflight(params, self.root, experiment_id=run_format.EXPERIMENT_ID)
+        return direct_preparation.preflight(params, self.root, experiment_id=run_format.EXPERIMENT_ID,
+                                            drive_requirements=run_format.DRIVE_REQUIREMENTS)
 
     def progress(self, stage, completed):
         _report_progress(self, stage, completed)
@@ -125,7 +126,8 @@ class Workflow(DirectAWControlRun):
             return
         if item == "A02" and self.params.tec_external_control and not self.devices:
             self.devices = direct_preparation.connect_devices(self.mapping, params=self.params,
-                experiment_id=run_format.EXPERIMENT_ID, connect_tec=False)
+                experiment_id=run_format.EXPERIMENT_ID, connect_tec=False,
+                drive_requirements=run_format.DRIVE_REQUIREMENTS, root=self.root)
         execute_shared_nodes(self, item)
         if item == "A02":
             for ctx in self.controls.values():
