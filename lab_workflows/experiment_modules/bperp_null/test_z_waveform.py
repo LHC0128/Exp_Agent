@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+from test_support import ENHANCED_MFLI, pin_lockin
 
 from ... import common
 from ..z_chain_stability.processing import pulse_waveform
@@ -222,9 +224,17 @@ class SessionSnapshotTest(unittest.TestCase):
         """会话快照必须通过 GUI 的严格响应模型（多余字段会让 GET 会话返回 500）。"""
         from GUI.backend.workflow_sessions import XYSession
         from .workflow import Workflow
-        flow = Workflow(models.BperpNullParams(), project_root=common.find_project_root())
-        flow.state["z_waveform"] = {"source": "file", "file": "tail.csv"}
-        body = flow.snapshot() | {"job_id": "job", "status": "running"}
+        # 2f 解调占 DEMOD1_IDX=1，预检要求 MF-MD；在临时根目录用测试自带锁相声明，
+        # 不随开发目录 params/devices.yaml 跟随的实验室装置（基础版单解调）变化。
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "params").mkdir()
+            for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
+                shutil.copy2(common.find_project_root() / "params" / name, root / "params" / name)
+            pin_lockin(root / "params", ENHANCED_MFLI)
+            flow = Workflow(models.BperpNullParams(), project_root=root)
+            flow.state["z_waveform"] = {"source": "file", "file": "tail.csv"}
+            body = flow.snapshot() | {"job_id": "job", "status": "running"}
         XYSession.model_validate(body)
         with self.assertRaises(Exception):     # 模型是严格的：任何新快照键都必须先加进 XYSession
             XYSession.model_validate(body | {"z_waveform": None})

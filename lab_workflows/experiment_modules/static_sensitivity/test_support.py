@@ -9,7 +9,7 @@ import numpy as np
 
 from lockin_amplifier import daq, DAQResult
 from ...common import find_project_root, load_mapping
-from test_support import scaled_timeout
+from test_support import ENHANCED_MFLI, pin_lockin, scaled_timeout
 from ...steps import routed_signal_generator
 from ...steps.dispersion import acquire_dispersion_point
 from ...steps.test_dispersion import FakeHF2 as PointHF2
@@ -25,6 +25,8 @@ def fake_rig(root, params=None):
     (root / "params").mkdir(exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
+    # 用例覆盖色散解调器选 1/2 的路径，锁相选件由测试声明，不随实验室装置（基础版单解调）变化。
+    pin_lockin(root / "params", ENHANCED_MFLI)
     mapping = load_mapping(root)
     rig = SimpleNamespace(root=root, mapping=mapping, events=[], generators={}, in_shutdown=False,
         shutdown_error=False, restore_error=False, in_daq=False, xy_angle=0., xy_r=1., fault=None, block_noise=False)
