@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from test_support import scaled_timeout
-from lab_workflows import agent_readout, common
+from lab_workflows import agent_readout, agent_views, common
 from lab_workflows.experiment_modules.scope_capture import run_format as scope_capture_format
 from lab_workflows.experiment_modules.static_sensitivity import run_format as static_sensitivity_format
 from lab_workflows.experiments import catalog, get_experiment, list_experiments
@@ -356,6 +356,7 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
             "timestamp": "1014_120000",
             "run_tag": "新",
             "completion_status": "completed",
+            "analysis_status": "completed",
             "artifact_count": 3,
         }],
     }
@@ -412,6 +413,66 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
             "criteria_pass": None,
             "artifact_count": len(summary["artifacts"]),
         },
+    }
+
+
+def test_compact_run_list_reports_recorded_analysis_status_and_version(client, tmp_path, monkeypatch):
+    """紧凑列表按已落盘记录给分析状态与版本，不触发分析状态核对；默认视图不变。"""
+    experiment_id = scope_capture_format.EXPERIMENT_ID
+    base = tmp_path / "data" / get_experiment(experiment_id).data_type
+    identity = {
+        "experiment_id": experiment_id,
+        "experiment_type": scope_capture_format.DATA_TYPE,
+        "raw_format_version": scope_capture_format.RAW_FORMAT_VERSION,
+        "completion_status": "completed",
+        "parameters": {"mode": "time"},
+    }
+    analyzed = write_run(base, "1016_090000_analyzed", identity)
+    state = {"run_id": analyzed.name, "steps": {}, "summary": {"status": "completed", "analysis_version": "v1"}}
+    (analyzed / "analysis_state.json").write_text(json.dumps(state), encoding="utf-8")
+    write_run(base, "1016_080000_config_only", {**identity, "analysis_status": "failed"})
+    write_run(base, "1016_070000_untouched", identity)
+    broken = write_run(base, "1016_060000_broken_state", identity)
+    (broken / "analysis_state.json").write_text("{", encoding="utf-8")
+    monkeypatch.setattr(get_experiment(experiment_id), "readout",
+                        AgentReadout(metrics=READOUT.metrics, tables=READOUT.tables,
+                                     analysis_version="v2", rerun_steps=("B01",)))
+    service = main.workflow_services[experiment_id]
+
+    def forbidden(run_id):
+        raise AssertionError("运行列表不应读取或核对分析状态")
+
+    monkeypatch.setattr(service, "analysis_state", forbidden)
+    monkeypatch.setattr(service, "analysis_view", forbidden)
+    url = f"/api/experiments/{experiment_id}/runs"
+
+    def compact():
+        response = client.get(url, params={"view": "compact"})
+        assert response.status_code == 200
+        return response.json()
+
+    page = compact()
+    assert page["analysis_version_current"] == "v2"
+    assert [{key: run.get(key) for key in ("run_id", "analysis_status", "analysis_version")}
+            for run in page["runs"]] == [
+        {"run_id": "1016_090000_analyzed", "analysis_status": "completed", "analysis_version": "v1"},
+        {"run_id": "1016_080000_config_only", "analysis_status": "failed", "analysis_version": None},
+        {"run_id": "1016_070000_untouched", "analysis_status": "not_started", "analysis_version": None},
+        {"run_id": "1016_060000_broken_state", "analysis_status": None, "analysis_version": None},
+    ]
+    assert "analysis_version" not in page["runs"][1] and "analysis_status" not in page["runs"][3]
+    default = client.get(url)
+    assert default.status_code == 200
+    assert all(set(run) == {"run_id", "timestamp", "run_tag", "completion_status", "artifacts"}
+               for run in default.json()["runs"])
+    assert call_results(LabClient(client), experiment_id)["report"] == {**page, "limit": 20}
+
+    # 重跑分析改写记录后，列表按文件戳失效缓存。
+    state["summary"].update(status="running", analysis_version="v2-rerun")
+    (analyzed / "analysis_state.json").write_text(json.dumps(state), encoding="utf-8")
+    assert compact()["runs"][0] == {
+        "run_id": "1016_090000_analyzed", "timestamp": "", "run_tag": "", "completion_status": "completed",
+        "analysis_status": "running", "analysis_version": "v2-rerun", "artifact_count": 0,
     }
 
 
@@ -794,6 +855,14 @@ def test_analysis_compact_table_paging_and_errors(client, readout_run):
     }
     default_columns = client.get(url, params={"view": "compact", "table": "points"}).json()["table"]
     assert default_columns["columns"] == ["mode", "vpp", "floor_urad"] and len(default_columns["rows"]) == 50
+    # 取表时 readout 用精简形：含义与来源 show 已给，不随每次取数重复。
+    best, coefficient = response.json()["readout"]
+    assert best == {"name": "best_sine_floor", "value": 200.0 / 120, "unit": "µrad/√Hz",
+                    "at": {"vpp": 0.6}, "status": "ok"}
+    assert set(coefficient) == {"name", "value", "unit", "status"}
+    lab = LabClient(client)
+    assert call_analysis(lab, experiment_id, run_id, table="points", limit=1)["report"]["readout"] == [
+        best, coefficient]
 
     missing_table = client.get(url, params={"view": "compact", "table": "inverse_fit"})
     assert missing_table.status_code == 404 and "可取的表：points" in missing_table.json()["detail"]
@@ -833,8 +902,17 @@ def test_summary_readout_ok_blocked_and_cli_text(client, readout_run):
     code, text = execute(["results", experiment_id, run_id, "--text"], lab)
     assert code == 0 and text.splitlines()[1:] == [
         "best_sine_floor = 1.667 µrad/√Hz (at vpp=0.6)", "coefficient = 1423 mVpp·µrad"]
+    assert {"meaning", "source"} <= set(ok["readout"][0])
     code, report = execute(["results", experiment_id, run_id, "--table", "points", "--limit", "1"], lab)
     assert code == 0 and report["table"]["rows"] == [["standard", 0.01, 200.0]]
+    brief = agent_views.brief_readout(ok["readout"])
+    assert report["readout"] == brief and not any({"meaning", "source"} & set(item) for item in brief)
+    # 带历史参数时服务端直接给精简形，CLI 与 MCP 同源。
+    with_parameter = client.get(url, params={"view": "compact", "parameters": "mode"}).json()
+    assert with_parameter["readout"] == brief
+    assert call_results(lab, experiment_id, run_id, parameters=["mode"])["report"]["readout"] == brief
+    code, report = execute(["results", experiment_id, run_id, "--parameter", "mode"], lab)
+    assert code == 0 and report["readout"] == brief and report["parameters"][0]["value"] == "time"
 
     state["error"] = HTTPException(409, "本轮扫描仍在写入数据", headers={"X-Error-Code": "run_busy"})
     blocked = client.get(url, params={"view": "compact"})

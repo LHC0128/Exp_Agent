@@ -8,6 +8,7 @@ from lab_workflows.agent_views import (
     AGENT_CAPABILITIES,
     READOUT_CAPABILITY,
     analysis_block_reason,
+    brief_readout,
     format_readout_line,
     format_table_lines,
     require_capabilities,
@@ -491,9 +492,23 @@ def test_project_run_list_entry_and_response():
         experiment_id="exp", limit=20, offset=0,
     )
     assert projected["runs"] == []
+    # 分析版本：条目的 analysis_version 与顶层当前版本都原样保留，投影幂等。
+    versioned = project_run_list_response(
+        {"analysis_version_current": "v2", "total": 1,
+         "runs": [{"run_id": "r1", "analysis_status": "completed", "analysis_version": "v1"}]},
+        experiment_id="exp", limit=1, offset=0,
+    )
+    assert versioned == {
+        "experiment_id": "exp", "analysis_version_current": "v2", "total": 1, "limit": 1, "offset": 0,
+        "runs": [{"run_id": "r1", "analysis_status": "completed", "analysis_version": "v1"}],
+    }
+    assert project_run_list_response(versioned, experiment_id="exp", limit=1, offset=0) == versioned
     for bad in (
         [],
         {},
+        {"runs": [], "total": 0, "analysis_version_current": ""},
+        {"runs": [], "total": 0, "analysis_version_current": 2},
+        {"runs": [{"run_id": "r", "analysis_version": 1}], "total": 1},
         {"runs": [], "total": -1},
         {"runs": [], "total": True},
         {"runs": "x", "total": 0},
@@ -803,6 +818,15 @@ def test_run_summary_projection_and_compare_keep_readout():
     assert "readout" not in validate_run_summary_projection(core, experiment_id="exp", run_id="r1")
     with pytest.raises(ValueError):
         validate_run_summary_projection({**core, "readout": {"a": 1}}, experiment_id="exp", run_id="r1")
+    # 精简形（带取表或历史参数）没有 meaning/source，同样通过校验并保持键序。
+    brief = brief_readout(outdated)
+    assert [list(item) for item in brief] == [
+        ["name", "value", "unit", "status", "reason"], ["name", "value", "unit", "at", "at_edge", "status"]]
+    validated = validate_run_summary_projection({**core, "readout": brief}, experiment_id="exp", run_id="r1")
+    assert validated["readout"] == brief and brief_readout(brief) == brief
+    with pytest.raises(ValueError):
+        validate_run_summary_projection(
+            {**core, "readout": [{**brief[0], "meaning": 1}]}, experiment_id="exp", run_id="r1")
 
 
 def test_readout_and_table_text_lines_use_four_significant_digits():

@@ -1333,13 +1333,13 @@ def capabilities(
 @app.get("/api/knowledge")
 def research_notes(
     query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
-    category: str | None = None, detail: bool = False,
+    category: str | None = None, detail: bool = False, with_card: bool = False,
     limit: int = Query(10, ge=1, le=50), offset: int = Query(0, ge=0),
 ):
-    """检索核心物理图像、研究记录、分析口径与后续问题。"""
+    """检索核心物理图像、研究记录、分析口径与后续问题；指定 topic 时 with_card=true 才附事实卡。"""
     try:
         return knowledge(ROOT, query=query, experiment_id=experiment_id, topic=topic, category=category,
-                         detail=detail, limit=limit, offset=offset)
+                         detail=detail, with_card=with_card, limit=limit, offset=offset)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

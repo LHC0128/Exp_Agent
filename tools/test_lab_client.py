@@ -1056,10 +1056,8 @@ def test_analysis_compact_readout_table_and_full(lab, cli):
     lab.analysis_response["summary"]["rows"] = [{"amp": 0.1, "tag": "a"}, {"amp": 0.3, "tag": "b"}]
     code, report, err = cli("analysis", "session-exp", "run42", "--table", "rows", "--columns", "amp")
     assert code == EXIT_OK, err
-    assert report["readout"] == [{
-        "name": "best_amp", "value": 0.3, "unit": "Vpp", "meaning": "最佳幅度",
-        "source": "max(rows.amp)", "status": "ok", "at": {"tag": "b"},
-    }]
+    # 取表时 readout 用精简形，不含 meaning 与 source。
+    assert report["readout"] == [{"name": "best_amp", "value": 0.3, "unit": "Vpp", "status": "ok", "at": {"tag": "b"}}]
     assert report["table"]["rows"] == [[0.1], [0.3]] and report["summary"]["rows"]["_table"] == 2
     assert lab.http_requests[-1][2] == [
         ("view", "compact"), ("table", "rows"), ("columns", "amp"), ("limit", "50"), ("offset", "0")]

@@ -23,7 +23,8 @@
 
 - `run` 阻塞到终态（默认 `--timeout 3600`、`--cleanup-timeout 600`）；`submit` 与 `analyze` 立即返回 `job_id`，用 `wait` 跟踪，后台提交不自动分析。`--dry-run` 只预检不启动；`script-run PATH --allow-script PATH -- <参数>` 经 GUI 代跑脚本。
 - 任务查询成功（退出码 0）不代表实验成功：读 `status`、`error`、`completion_status`、`analysis_status`、`criteria_pass`；`completed` 不代表科学验收通过，`criteria_pass=null` 不等于通过。其他只读命令 `status`、`job`、`jobs`、`compare`、`compose`、`device-read` 及字段细节见 [agent_lab.md](agent_lab.md)。
-- 结果读回：实验声明了 `readout` 时，`show` 列出头条量与记录表（`readout.metrics`、`readout.tables`），`results EXP RUN` 附 `readout`（每项 `name`、`value`、`unit`、`status`，按表归约的量另有 `at` 坐标），`--text` 每行一个头条量；分析未完成或过期时各项 `status="blocked"` 并给 `reason`；运行的分析版本旧于当前、取不到的量为 `status="outdated"`，`reason` 给出重跑命令，照它补救；最优点落在扫描网格端点时附 `at_edge`。非 `ok` 项按 `reason` 处理，不用旧数据自行推算。要逐点数据用 `analysis EXP RUN --table 表名`（声明表名或 summary 点路径，默认 50 行、上限 500）；`analysis` 默认紧凑视图只给 summary 结构概览，`--full` 才取原始分析状态（可达 MB 级）。
+- 结果读回：实验声明了 `readout` 时，`show` 列出头条量与记录表（`readout.metrics`、`readout.tables`），`results EXP RUN` 附 `readout`（每项 `name`、`value`、`unit`、`status`，按表归约的量另有 `at` 坐标），`--text` 每行一个头条量；带 `--table` 或 `--parameter` 时每项只留 `name`、`value`、`unit`、`at`、`at_edge`、`status`、`reason`，含义与来源看 `show`；分析未完成或过期时各项 `status="blocked"` 并给 `reason`；运行的分析版本旧于当前、取不到的量为 `status="outdated"`，`reason` 给出重跑命令，照它补救；最优点落在扫描网格端点时附 `at_edge`。非 `ok` 项按 `reason` 处理，不用旧数据自行推算。要逐点数据用 `analysis EXP RUN --table 表名`（声明表名或 summary 点路径，默认 50 行、上限 500）；`analysis` 默认紧凑视图只给 summary 结构概览，`--full` 才取原始分析状态（可达 MB 级）。
+- 筛要重算的运行：`results EXP` 每个运行带已记录的 `analysis_status` 与 `analysis_version`（不核对原始数据，秒回），顶层 `analysis_version_current` 是当前版本；版本不同或未分析的运行按 `results EXP RUN` 的 `reason` 补救。
 - 冷读耗时：GUI 重启后首次读大运行要逐字节核对原始数据，单运行实测 103–230 s，`compare` 两个大运行首调 234 s，之后约 1–10 s。宿主工具超时留 ≥ 300 s；命令被转后台或超时就再调一次，服务端已缓存。
 - 实验列表每条的 `hw` 是当前设备映射与已保存默认参数的离线硬件预检短字段：`ok` 可运行，`blocked: 原因` 当前硬件不能运行（如缺锁相选件），`unknown: 原因` 表示预检异常，`n/a` 表示归档/legacy 未评估；完整结果见实验详情的 `hardware_availability`（`available` 与 `reasons`），无需等到 `run` 预检才发现。
 
@@ -52,7 +53,7 @@
 
 ## 知识层
 
-`knowledge`（HTTP `GET /api/knowledge`，MCP `lab_knowledge`）返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名检索研究笔记；事实卡是 [research/current.yaml](../research/current.yaml)。例：`knowledge --query 线圈`、`knowledge --topic pulse-area --category theory --detail`。
+`knowledge`（HTTP `GET /api/knowledge`，MCP `lab_knowledge`）返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名检索研究笔记；事实卡是 [research/current.yaml](../research/current.yaml)。锚点的 `basis` 标明依据：`theory` 理论或换算参考，`historical` 历史装置、只当量级，`measured` 本装置实测、来源见 `parameters`。`--topic` 只给笔记，加 `--with-card` 才附事实卡。例：`knowledge --query 线圈`、`knowledge --topic pulse-area --category theory --detail`。
 
 判读物理问题先估量级：一行写出主导关系，代入参数、锚点或运行数据得到量级；量级能区分候选解释或决定下一步测什么就停，直接给结论；不能，只展开会改变结论的那一项。原文在不带 `--topic` 的 `knowledge` 输出的 `method`（同 [research/README.md](../research/README.md)「先估量级」）。
 

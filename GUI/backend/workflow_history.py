@@ -113,9 +113,16 @@ def compact_run_list_response(
     limit: int,
     offset: int,
 ) -> JSONResponse | None:
-    """view=compact 时返回共享投影的 JSONResponse；默认视图返回 None。"""
+    """view=compact 时返回共享投影的 JSONResponse；默认视图返回 None。
+
+    实验 readout 声明了当前分析版本时顶层附 ``analysis_version_current``，与各运行的
+    ``analysis_version`` 对照即可筛出要按当前版本重跑的运行。
+    """
     if query.view != "compact":
         return None
+    readout = _declared_readout(experiment_id)
+    if readout is not None and readout.analysis_version is not None and isinstance(raw_payload, dict):
+        raw_payload = {**raw_payload, "analysis_version_current": readout.analysis_version}
     try:
         content = agent_views.project_run_list_response(
             raw_payload, experiment_id=experiment_id, limit=limit, offset=offset
@@ -206,6 +213,7 @@ def compact_run_summary_response(
 
     实验声明了 readout 时附 ``readout``：取自同一分析快照，未通过 ``--metric`` 同款完整性检查时
     各项 ``status=blocked`` 并给原因；没有独立分析器的实验也按 blocked 返回，不让摘要失败。
+    请求了历史参数时 readout 用精简形（去掉 meaning 与 source）。
     """
     if query.view != "compact":
         return None
@@ -246,9 +254,10 @@ def compact_run_summary_response(
     except ValueError as exc:
         raise HTTPException(500, f"运行摘要投影失败：{exc}") from exc
     if readout is not None:
-        content["readout"] = agent_readout.run_readout(
+        items = agent_readout.run_readout(
             readout, content, raw_payload, analysis=analysis, analysis_error=analysis_error,
         )
+        content["readout"] = items if parameter_names is None else agent_views.brief_readout(items)
     return JSONResponse(content=content)
 
 
@@ -277,6 +286,9 @@ _HISTORY_CACHE: dict[_HistoryCacheKey, _HistoryCacheEntry] = {}
 _HISTORY_CACHE_GUARD = Lock()
 _HISTORY_LOCKS: dict[Path, Lock] = {}
 _HISTORY_INDEX_FILES: set[Path] = set()
+# 紧凑列表的分析记录：运行目录 → ((分析状态文件戳, 配置文件戳), 字段)；文件戳为 (mtime_ns, size)。
+_ANALYSIS_FIELDS: dict[Path, tuple[tuple[tuple[int, int] | None, tuple[int, int] | None], dict[str, str]]] = {}
+_ANALYSIS_FIELDS_LIMIT = 4096
 HISTORY_REFRESH_HEADER = "X-History-Refresh"
 
 
@@ -293,6 +305,7 @@ def clear_history_cache(*, remove_index: bool = True) -> None:
     """清空内存快照；remove_index 为真时连落盘索引一起删除（测试与手工排查用）。"""
     with _HISTORY_CACHE_GUARD:
         _HISTORY_CACHE.clear()
+        _ANALYSIS_FIELDS.clear()
         index_files = list(_HISTORY_INDEX_FILES)
         _HISTORY_INDEX_FILES.clear()
     if not remove_index:
@@ -568,10 +581,72 @@ def add_artifacts(path: Path, item: dict[str, Any]) -> dict[str, Any]:
     return {**item, "artifacts": _artifact_names(path)}
 
 
-def list_history_runs(service, limit: int, offset: int, *, config_reader=read_config, refresh: bool = False):
-    """按实验历史列表：统一补充产物文件名，供前端判定可叠加与待分析。"""
+def _file_stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
+def _read_analysis_fields(run_path: Path, config_reader) -> dict[str, str]:
+    try:
+        state = read_state(run_path / "analysis_state.json")
+    except (OSError, ValueError):
+        return {}
+    if state is not None and not isinstance(state, dict):
+        return {}
+    summary = (state or {}).get("summary", {})
+    if not isinstance(summary, dict):
+        return {}
+    status = summary.get("status")
+    if not status:
+        token = _LIST_CONFIGS.set({})
+        try:
+            status = config_reader(run_path / "experiment_config.yaml").get("analysis_status")
+        except HTTPException:
+            return {}
+        finally:
+            _LIST_CONFIGS.reset(token)
+    fields = {"analysis_status": str(status or "not_started")}
+    version = summary.get("analysis_version")
+    if isinstance(version, str) and version:
+        fields["analysis_version"] = version
+    return fields
+
+
+def run_analysis_fields(run_path: Path, config_reader=read_config) -> dict[str, str]:
+    """运行列表用的分析记录：``analysis_status`` 与（有记录时）``analysis_version``。
+
+    状态取 analysis_state.json 的 summary.status，缺失时回退配置里的 analysis_status，都没有为 not_started，
+    与单运行摘要同一口径；版本取 summary.analysis_version。只读已落盘的记录、不核对输入指纹，
+    按两个文件的 (mtime, size) 缓存；记录读不出时返回空字典，该运行在列表里不带这两个字段。
+    """
+    stamp = (_file_stamp(run_path / "analysis_state.json"), _file_stamp(run_path / "experiment_config.yaml"))
+    with _HISTORY_CACHE_GUARD:
+        cached = _ANALYSIS_FIELDS.get(run_path)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    fields = _read_analysis_fields(run_path, config_reader)
+    with _HISTORY_CACHE_GUARD:
+        if len(_ANALYSIS_FIELDS) >= _ANALYSIS_FIELDS_LIMIT:
+            _ANALYSIS_FIELDS.clear()
+        _ANALYSIS_FIELDS[run_path] = (stamp, fields)
+    return fields
+
+
+def list_history_runs(service, limit: int, offset: int, *, config_reader=read_config, refresh: bool = False,
+                      analysis: bool = False):
+    """按实验历史列表：统一补充产物文件名，供前端判定可叠加与待分析。
+
+    analysis 为真时（紧凑视图）分页后另补 ``run_analysis_fields``，默认视图的响应模型不变。
+    """
+    decorate = add_artifacts
+    if analysis:
+        def decorate(path: Path, item: dict[str, Any]) -> dict[str, Any]:
+            return {**add_artifacts(path, item), **run_analysis_fields(path, config_reader)}
     return list_runs(service, limit, offset, config_reader=config_reader, refresh=refresh,
-                     decorate=add_artifacts)
+                     decorate=decorate)
 
 
 def _chart_results_directory(run_path: Path) -> Path | None:
@@ -753,7 +828,8 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
         offset: int = Query(0, ge=0),
         query: CompactViewQuery = Depends(compact_view_query),
     ):
-        value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request))
+        value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request),
+                                  analysis=query.view == "compact")
         compact = compact_run_list_response(
             service.adapter.id, value, query, limit=limit, offset=offset
         )

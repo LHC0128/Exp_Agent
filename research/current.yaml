@@ -6,7 +6,11 @@
 #     recorded   有来源运行和日期，agent 得到可信实测结果后直接写入；
 #     recalled   用户口述，note 写明来源。
 #   recorded 和 confirmed 写 source_run 与 date；recalled 写 note。换过部件时旧条目保留，在 note 里写明属于原部件。
-# - anchors：1–2 位有效数字的量级，用于一行估算。
+#   source_run 写「数据类型目录/运行 ID」，多批复现写成列表，date 取最近一批。
+# - anchors：1–2 位有效数字的量级，用于一行估算。basis 写数值依据：
+#     theory      理论推导、原子常数或换算参考；
+#     historical  历史装置的值，换过部件，只当量级用；
+#     measured    本装置实测，数值与来源见 parameters。
 updated: 2026-12-18
 
 focus:
@@ -17,7 +21,7 @@ focus:
     since: 2026-12-14
     why: 论文主线「周期控制突破静态 Mx 的相位斜率天花板」的实验实现。±π 脉冲受 Z 线圈慢拖尾和面积不对称拖累、噪声大，主线改为正弦控制，π 脉冲放附录。
     picture: 整流有效场 ∝ J₁(β)·Ω_rf·sinφ。β = 1.84 时斜率最大，为理想 π 的 0.84，且 ∝ Ω_rf/Γ，直到 Ω_rf 接近载频为止。
-    now: 5 kHz 同批配对两次复现。标准构型最佳底噪约 27 µrad/√Hz；正弦 4 Vpp 底噪 0.71 µrad/√Hz、斜率 14.6 V/rad。1–1000 Hz 频段自 2 Vpp 起停在约 1.6 µrad/√Hz，疑似源相噪地板。
+    now: 5 kHz 同批配对两次复现（数值与来源见 parameters 的 mx_amp_scan_*）。标准构型最佳底噪约 27 µrad/√Hz；正弦 4 Vpp 底噪约 0.70 µrad/√Hz、斜率 14.6 V/rad。3–50 Hz 频段自 2 Vpp 起停在约 1.6 µrad/√Hz，疑似源相噪地板。
     next: 测 DG 与 MFLI 的相对相位噪声；撤掉 1200B 后 Z 幅度扫过 J₁ 零点，原位标定 β。
   - id: pi-pulse-z-tail
     question: Z 脉冲的实测 π 宽为什么偏离面积预测，Z 场慢拖尾占多少
@@ -57,33 +61,79 @@ parameters:
     setup: default
     status: recorded
     note: Y 0.05 Vpp、主场 −25.2 µA，2.8–3.0 Vpp 平顶；Y 0.5 Vpp 的 5×5 网格也在 2.9 Vpp 取最大。当日设备映射仍登记 1200B，是否经功放未记录，撤掉 1200B 复测后更新。
+  - id: mx_amp_scan_standard_floor_min
+    quantity: 5 kHz 标准 Mx 构型的最低相位底噪（readout standard_floor_min，口径见 show）
+    value: 26.9
+    uncertainty: 0.9
+    unit: µrad/√Hz
+    source_run: [mx_rf_amplitude_sensitivity_scan/1216_162300_mx_rf_amp, mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp]
+    date: 2026-12-16
+    setup: default
+    status: recorded
+    note: 1216 读回 27.80（Y 0.25 Vpp），1215 读回 26.03（Y 0.15 Vpp）；取均值，不确定度取半差。回补 fc 用模型值 130 Hz，非实测。
+  - id: mx_amp_scan_sine_floor_4vpp
+    quantity: 5 kHz 正弦控制构型 Y 4 Vpp 的相位底噪（readout sine_floor_min）
+    value: 0.705
+    uncertainty: 0.008
+    unit: µrad/√Hz
+    source_run: [mx_rf_amplitude_sensitivity_scan/1216_162300_mx_rf_amp, mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp]
+    date: 2026-12-16
+    setup: default
+    status: recorded
+    note: 1216 读回 0.7124，1215 读回 0.6969，都是正弦最低点；4 Vpp 是网格上端（at_edge），更高幅度可能更低。
+  - id: mx_amp_scan_sine_slope_4vpp
+    quantity: 5 kHz 正弦控制构型 Y 4 Vpp 的切向斜率（readout sine_slope_max）
+    value: 14.6
+    unit: V/rad
+    source_run: [mx_rf_amplitude_sensitivity_scan/1216_162300_mx_rf_amp, mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp]
+    date: 2026-12-16
+    setup: default
+    status: recorded
+    note: 1216 读回 14.602，1215 读回 14.604，都是正弦最大值，4 Vpp 是网格上端（at_edge）。同批标准构型最大 0.26 V/rad。
+  - id: mx_amp_scan_sine_band_plateau
+    quantity: 5 kHz 正弦控制构型 Y 2–4 Vpp 的 3–50 Hz 频段相位噪声平台（points 表 band_urad）
+    value: 1.58
+    uncertainty: 0.07
+    unit: µrad/√Hz
+    source_run: [mx_rf_amplitude_sensitivity_scan/1216_162300_mx_rf_amp, mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp]
+    date: 2026-12-16
+    setup: default
+    status: recorded
+    note: 两批各 9 点共 18 点的均值与标准差，各批均值 1.62（1216）、1.55（1215）；最低点 1.545、1.431 都在 2 Vpp（readout sine_band_min）。
 
 anchors:
   - name: gyromagnetic_ratio
     value: 7.0
     unit: Hz/nT
+    basis: theory
     use: 频率与磁场互换。代码里 7.0 与 7.0048 并存，相差 0.07%，小于主场标定的 0.09% 相对不确定度，量级估算不必区分。
   - name: main_field_coil
     value: 11000
     unit: Hz/mA
-    use: 约 1.6e3 nT/mA；5 kHz Larmor 对应约 0.4 mA。
+    basis: measured
+    use: 约 1.6e3 nT/mA；5 kHz Larmor 对应约 0.4 mA。来源见参数 main_field_K_f。
   - name: z_coil
     value: 650
     unit: Hz/mA
+    basis: historical
     use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，I = 190 mA 时约 4 µs，加上沿宽才是实测脉宽。历史上有多个 Z 线圈。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms
-    use: 线宽 1/(2π·T2) 约 80 Hz，与 fc 同量级（历史值）。
+    basis: historical
+    use: 线宽 1/(2π·T2) 约 80 Hz，与 fc 同量级。
   - name: longitudinal_relaxation_T1
     value: 25
     unit: ms
-    use: 泵浦关断后极化衰减的时间尺度（历史值）。
+    basis: historical
+    use: 泵浦关断后极化衰减的时间尺度。
   - name: sine_control_beta_opt
     value: 1.84
     unit: 无量纲
+    basis: theory
     use: β = 峰值拉莫尔频率 ÷ 载频。J₁(β) 在此最大，斜率为理想 π 的 0.84；J₁ 零点在 3.83（2.08 × β_opt），可用来原位标定 β。
   - name: source_phase_noise_floor
     value: 1.4
     unit: µrad/√Hz
-    use: 对应 −120 dBc/Hz 单边带相噪；频段噪声平台与之比较，判断是否已到源极限。
+    basis: theory
+    use: 对应 −120 dBc/Hz 单边带相噪的换算参考，本装置源相噪未实测；频段噪声平台与之比较，判断是否已到源极限。

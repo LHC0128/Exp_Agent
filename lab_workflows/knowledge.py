@@ -19,6 +19,8 @@ from .capabilities import _active_experiments, _query_matches, _validate_limit, 
 
 _SECTIONS = {"theory": "物理图像", "evidence": "实验记录", "analysis": "分析口径", "questions": "下一步"}
 _STATUSES = ("confirmed", "recorded", "recalled")
+# 锚点数值依据：理论或换算参考 / 历史装置 / 本装置实测。
+_BASES = ("theory", "historical", "measured")
 _SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 _METHOD_TITLE = "先估量级"
 
@@ -79,6 +81,11 @@ def _text_list(value: Any) -> bool:
     return isinstance(value, list) and all(_text(item) for item in value)
 
 
+def _source_runs(value: Any) -> bool:
+    """source_run 是一个运行，或多批复现的非空运行列表。"""
+    return _text(value) or (_text_list(value) and bool(value))
+
+
 def _read_yaml(path: Path, where: str) -> Any:
     try:
         return yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -119,12 +126,14 @@ def _load_card(root: Path, active: set[str]) -> dict[str, Any] | None:
         if item["status"] == "recalled":
             if not _text(item.get("note")):
                 raise ValueError(f"参数 {item['id']} 为 recalled，必须写 note 说明来源")
-        elif not (_text(item.get("source_run")) and item["date"]):
-            raise ValueError(f"参数 {item['id']} 为 {item['status']}，必须写 source_run 与 date")
+        elif not (_source_runs(item.get("source_run")) and item["date"]):
+            raise ValueError(f"参数 {item['id']} 为 {item['status']}，必须写 source_run（运行或运行列表）与 date")
     for item in anchors:
         _require(item, ("name", "unit", "use"), "anchors 条目")
         if not _number(item.get("value")):
             raise ValueError(f"锚点 {item['name']} 的 value 必须是有限数值")
+        if item.get("basis") not in _BASES:
+            raise ValueError(f"锚点 {item['name']} 的 basis 只能是 {'/'.join(_BASES)}")
     return dict(updated=updated, focus=focus, parameters=parameters, anchors=anchors,
                 path="research/current.yaml")
 
@@ -149,11 +158,12 @@ def _notes(root: Path) -> list[tuple[str, Path, str]]:
 def knowledge(
     root: Path, *, query: str | None = None, experiment_id: str | None = None,
     topic: str | None = None, category: str | None = None, detail: bool = False,
-    limit: int = 10, offset: int = 0,
+    with_card: bool = False, limit: int = 10, offset: int = 0,
 ) -> dict[str, Any]:
     """返回事实卡与匹配的笔记，标记归档实验，不从历史目录推断当前装置的参数。
 
     未指定 ``topic`` 时顶层另附 ``method``：判读物理问题的「先估量级」三步法原文。
+    指定 ``topic`` 时默认不附事实卡 ``current``（索引查询已给过），``with_card`` 为真才附。
     """
     _validate_limit(limit)
     _validate_offset(offset)
@@ -200,8 +210,10 @@ def knowledge(
         if detail:
             item.update(text=selected, sources=_sources(root, note, selected))
         items.append(item)
-    result = dict(current=_load_card(root, active), total=len(items), limit=limit, offset=offset,
-                  items=items[offset:offset + limit])
+    result: dict[str, Any] = {}
     if topic is None and (method := _method(root)) is not None:
-        result = dict(method=method, **result)
+        result["method"] = method
+    if topic is None or with_card:
+        result["current"] = _load_card(root, active)
+    result.update(total=len(items), limit=limit, offset=offset, items=items[offset:offset + limit])
     return result
