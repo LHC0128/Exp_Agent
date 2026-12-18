@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import fnmatch
 import types
+from copy import deepcopy
 from dataclasses import MISSING, Field, asdict, dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Mapping, Union, get_args, get_origin, get_type_hints
@@ -227,6 +228,26 @@ class ExperimentParams:
                 f"配置 schema_version={schema_version} 高于程序支持版本 {cls.schema_version}"
             )
         return dict(values)
+
+    @classmethod
+    def migrate_history_external(cls, values: Mapping[str, Any], schema_version: int = 1) -> dict[str, Any]:
+        """按字段元数据补齐历史快照：缺失的兼容默认值与旧系统稳定等待，不读取当前默认值。"""
+        if not isinstance(values, Mapping):
+            raise TypeError("历史参数快照必须为映射")
+        migrated = dict(values)
+        for item in fields(cls):
+            metadata = item.metadata
+            external = str(metadata["external_name"])
+            if external not in migrated and "legacy_default" in metadata:
+                migrated[external] = deepcopy(metadata["legacy_default"])
+        aliases = dict(getattr(cls, "system_settle_legacy_defaults", {}))
+        if "SYSTEM_SETTLE_S" not in migrated and aliases and any(name in migrated for name in aliases):
+            durations = [migrated.get(name, fallback) for name, fallback in aliases.items()]
+            if all(type(value) in (int, float) and math.isfinite(value) and value >= 0 for value in durations):
+                migrated["SYSTEM_SETTLE_S"] = max(durations)
+            else:
+                migrated["SYSTEM_SETTLE_S"] = None
+        return migrated
 
     @classmethod
     def external_names(cls) -> dict[str, str]:

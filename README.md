@@ -2,6 +2,37 @@
 
 面向原子磁力仪实验的自动化仓库，覆盖仪器控制、参数扫描、原始数据采集、离线分析与绘图。仓库同时保留交互式 Notebook 和可重复运行的 Python 脚本，适合实验调试、批量采集和后处理复现。
 
+当前装置的研究问题、带来源的参数和量级锚点见[当前装置事实卡](research/current.yaml)；判读物理问题先按[研究笔记](research/README.md)「先估量级」给出量级，也可用 `knowledge --query 线圈` 查询摘要、`--detail` 取正文与出处。
+
+## 外部 Agent 接入
+
+运行目录 GUI 提供 HTTP API（核心）；终端和脚本用 CLI，支持工具调用的宿主用 MCP，三者语义相同、共用 `LabClient` 和 GUI 的预检、队列及安全收尾。外部 Agent 先读 [Agent 速查](docs/agent_quickstart.md)：三种接入方式、标准流程、退出码与授权安全；需要细节再查 [CLI 与 HTTP 参考手册](docs/agent_lab.md) 和 [MCP 接入指南](docs/agent_mcp.md)。
+
+先用 `capabilities`（HTTP `GET /api/capabilities`，MCP `lab_capabilities`）查看能力概览。用 `--category development` 找新建脚本、实验、分析与验证示例，用 `--category components` 找共享步骤的签名与测试。仪器目录反映驱动支持范围，实际设备状态另查。
+
+在开发目录查询能力、实验目录和最近一次历史记录，以下命令只读。
+
+```powershell
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client capabilities --query 线圈 --limit 3
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client list --query scope
+.\agent_exp_env\Scripts\python.exe -m tools.lab_client results scope-capture --limit 1
+```
+
+### 新建研究脚本或实验
+
+先用 `capabilities --category scripts --query 线圈` 查现有研究。一次观察用 `.cache/` 即可。以下命令在开发目录本地运行，默认预览文件清单，不通过 HTTP 或 MCP 写入源码。
+
+```powershell
+.\agent_exp_env\Scripts\python.exe -m tools.lab_scaffold script Coil_Constant_Calibration coil_drift --question "同一线圈的标定斜率是否随时间漂移？"
+.\agent_exp_env\Scripts\python.exe -m tools.lab_scaffold experiment example-scan ExampleScan --acquisition-mode single
+```
+
+选定方案后在相应命令末尾加 `--write`。工具会先检查重名、路径与接线位置。单文件原子写入，多文件中途遇到系统错误时需核对已写入的文件。
+
+- **重跑分析**用现有 `data_type`。脚本接受运行编号，按数据根定位目录，生成时同步[脚本索引](scripts/README.md)。补入离线计算后运行 `python -m tools.gen_script_index`。
+- **正式实验**复用本地 expcodegen，支持 single、grouped、paired。工具新增分步骨架、默认参数文件、会话服务和页面，更新服务注册及页面映射。随后运行 `python -m tools.gen_experiment_registry` 生成注册表与顺序文件。缺本地模板时，可参照 `pi-width-scan` 的 definition、会话服务和页面手工开发。
+- 骨架只提供接线和示例。设备准备、业务步骤、收尾、科学分析、流程图、实验说明和专项验收仍需按实际实验完成。涉及默认参数文件的真实写入遵循仓库授权约定。接口变动后更新 OpenAPI 及前端类型。
+
 ## 初次安装
 
 适用于第一次从 GitHub 获取本仓库并部署到实验电脑的场景。建议用 `git clone`
@@ -129,7 +160,7 @@ CI 不连接实验硬件，也不证明真实仪器验收通过；本地验证�
 
 ## 长任务的本地检查点
 
-命中跨模块、多代理并行写、可能中断续接、改共享接口或安全/时序路径任一条的任务使用 [`tools/checkpoint.py`](<tools/checkpoint.py>)；同时满足「限于单文件或单模块、无跨实验影响、无共享接口变更、可一次验收」四条的日常小改不建检查点，也不增加其他流程。判据以 `.agents/project-guides/collaboration.md` 为准。
+检查点判据见 [AGENTS.md](AGENTS.md)「工作边界」与 `.agents/project-guides/collaboration.md`；需要检查点的任务使用 [`tools/checkpoint.py`](<tools/checkpoint.py>)，四条免建判据同时满足的日常小改不建检查点、也不增加其他流程。
 初始化时列出本轮允许修改的明确文件；原始字节与 SHA256 保存在本地 `.cache/agent-tasks/<TASK>/`，
 重复初始化不会覆盖原始基线。任务与报告只保留在本机，不上传 GitHub。
 
@@ -149,7 +180,7 @@ CI 不连接实验硬件，也不证明真实仪器验收通过；本地验证�
 
 ### 长任务检查点与只读交付检查
 
-命中 `.agents/project-guides/collaboration.md` 建 checkpoint 判据（跨模块、多代理并行写、可能中断续接、改共享接口或安全/时序路径）的任务使用 [`tools/checkpoint.py`](tools/checkpoint.py)；四条免建判据同时满足的日常小改不使用。
+需要检查点的任务使用 [`tools/checkpoint.py`](tools/checkpoint.py)；判据见 `.agents/project-guides/collaboration.md`。
 下面仅以开发工具维护为例，不代表实验业务已验证：
 
 ```powershell
@@ -380,9 +411,8 @@ TOPTICA DLC pro Probe 激光、DG4000、DG900 Pro、HF2 / MFLI、SDS 示波器�
 仪器选择与日常操作（物理量映射、设备库维护、设备控制读写与安全限值检查、Z 任意波
 控制的加载与停止顺序）的完整步骤见 [GUI 使用说明](GUI/README.md#基本操作)。要点：
 
-- 设备选择在“物理量映射”与“设备库”中统一完成：切换联动同机/共享通道组并保留通道，
-  目标通道不足时拒绝；均为草稿，点击保存后整批生效。信号源通道允许跨实验复用，
-  同一次实验独立使用的物理量占用同一通道时预检拒绝启动。
+- 设备选择在“物理量映射”与“设备库”中统一完成：均为草稿，点击保存后整批生效；
+  切换联动同机/共享通道组并保留通道、目标通道不足时拒绝，其余通道约束见 [AGENTS.md](AGENTS.md)「硬件安全红线」。
 - 设备写入前会检查当前 mapping key 在 `params/safety_limits.yaml` 的上下限，写入后以
   实际回读值更新页面。
 - 实验结束后先执行模块的“停止”，再分别停止 Vite 与后端；后端退出沿用各任务的输出保持
@@ -404,10 +434,9 @@ TOPTICA DLC pro Probe 激光、DG4000、DG900 Pro、HF2 / MFLI、SDS 示波器�
 详见 [GUI/README.md](GUI/README.md#检查更新)；更详细的开发说明见 [GUI/README.md](GUI/README.md)。
 
 锁相设备采用统一的 Python Core API 函数入口，支持相位、频率、输出设置、解调 X/Y/R 和
-内置 Scope 采集。仍要求双主电压输入的实验选择 MFLI 时禁止启动；尚未确认安全电压范围的
-锁相输出写入保持禁用。接口、硬件差异与实机验收见
-[锁相模块说明](docs/instruments/lockin_amplifier.md)，受限实验清单见
-[锁相实验兼容性](docs/legacy_lockin_experiments.md)。
+内置 Scope 采集；受限实验清单见 [锁相实验兼容性](docs/legacy_lockin_experiments.md)，
+锁相安全红线见 [AGENTS.md](AGENTS.md)「硬件安全红线」。接口、硬件差异与实机验收见
+[锁相模块说明](docs/instruments/lockin_amplifier.md)。
 
 ## 实验组织方式
 
@@ -419,26 +448,19 @@ GUI ───────────┐
 experiments ───┘
 ```
 
-以后修改实验步骤，应修改共享工作流；新模式的 `experiments/*.py` 只保留命令行调用。
-新增或修改实验时使用仓库级 `expcodegen` Skill，并运行其中的验证器。
-后续修改改变实验行为时，同步更新 `docs/` 中的实验介绍、相关正文和 GUI 简介；新增正式实验默认配套
-「运行 / 历史」双 Tab GUI，模板见 `.agents/skills/expcodegen/references/gui-two-tab-template.md`。
-代码始终按准备、采集、分析等职责模块化，入口负责编排。所有正式实验的运行页采用共享交互
-流程图模板，不再询问是否需要；新建或整体重构 GUI 时按 Skill 的 `gui-workflow-template.md`
-实现分步会话、状态、重跑和安全结束。仅用户明确要求只交付脚本时省略 GUI。
-
-探索期允许用 Notebook 或 `.cache/` 下脚本配合运行目录数据，不进注册表、不接 GUI、
-不写 `docs/experiments/`；按需升级为正式档并补齐上述产物，脚本要交给其他同学使用或
-数据要进论文/正式报告时应考虑升级。探索档同样遵守
-输出限值校验、`try/finally` 安全收尾、普通气室六步时序与硬件门控。
+修改实验步骤改共享工作流，`experiments/*.py` 只保留命令行调用；新增或修改实验按
+[AGENTS.md](AGENTS.md)「探索档与正式档」加载仓库级 `expcodegen` Skill 并运行其中的验证器。
+正式实验默认配套「运行 / 历史」双 Tab GUI（模板 `.agents/skills/expcodegen/references/gui-two-tab-template.md`）
+与共享交互流程图（`.agents/skills/expcodegen/references/gui-workflow-template.md`），仅用户明确要求
+只交付脚本时省略 GUI；正式档新增实验使用 Skill 验证器的 `--delivery` 模式，检查文档关联并执行
+前端路由和历史接口测试，探索档不跑 `--delivery`。
 测试完成后清理本次临时测试脚本，保留正式回归测试。
 实验说明只链接 GUI 实际保存的默认参数文件，不重复记录可变默认值；历史运行参数以
-各自的 `experiment_config.yaml` 为准。新增实验使用 Skill 验证器的 `--delivery` 模式，
-检查文档关联并执行前端路由和历史接口测试。
+各自的 `experiment_config.yaml` 为准。
 采集修改的回归通过 `ACQUISITION_CASES` 关联稳定实验 ID 和真实业务场景；已有实验也检查
 六步时序及故障覆盖。脚手架支持 `--acquisition-mode single|grouped|paired`，复用公共采集
 窗口与延迟保存。参数 schema 和原始格式独立版本化，具体约定见 Skill 的实验契约参考。
-`.agents/skills/expcodegen` 是唯一维护源；旧 `scripts/sync_skill.py` 名称只保留为只读资源检查入口，
+`.agents/skills/expcodegen` 是唯一维护源；`.agents/skills/expcodegen/scripts/sync_skill.py` 只保留为只读资源检查入口，
 不重建 Claude 镜像。旧脚手架测试 target 仅作为单源兼容 alias，业务测试不按内容去重。
 Skill 保持本地忽略，共享验收逻辑与正式测试位于 `lab_workflows/experiment_validation.py`
 及 `lab_workflows/test_experiment_validation.py`。
@@ -563,6 +585,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 | Mx 正弦控制射频相位灵敏度 | `experiments/MxSineControlRfPhaseSensitivity.py`、`experiments/MxSineControlRfPhaseSensitivity_plot.py` | [实验说明](docs/experiments/mx_sine_control_rf_phase_sensitivity.md) |
 | Mx 脉冲射频相位灵敏度：主磁场扫描 | `experiments/RfPhaseSensitivityMainFieldScan.py`、`experiments/RfPhaseSensitivityMainFieldScan_plot.py` | [实验说明](docs/experiments/rf_phase_sensitivity_main_field_scan.md) |
 | Mx 正弦控制场最优幅度扫描 | `experiments/MxSineControlFieldOptimization.py`、`experiments/MxSineControlFieldOptimization_plot.py` | [实验说明](docs/experiments/mx_sine_control_field_optimization.md) |
+| Mx 射频幅度与相位灵敏度扫描 | `experiments/MxRfAmplitudeSensitivityScan.py`、`experiments/MxRfAmplitudeSensitivityScan_plot.py` | [实验说明](docs/experiments/mx_rf_amplitude_sensitivity_scan.md) |
 
 <!-- END GENERATED EXPERIMENTS -->
 
@@ -650,13 +673,12 @@ mapping:
 正式 Python 实验统一调用 `lab_workflows.devices.create_signal_generator()`，
 可直接传入 `"Z_magnetic_field"` 等物理量键，也兼容配置字典及原 resource 调用，
 由当前设备库绑定选择 DG4000 或 DG900 Pro 驱动。更换信号发生器时，在 GUI
-整组修改绑定即可；连接失败不自动换设备。新模式不硬编码驱动型号。同一 resource 自动复用连接，
+整组修改绑定即可。新模式不硬编码驱动型号。同一 resource 自动复用连接，
 不同 resource 的配对物理量由通道路由代理分别转发。详细规则见
 `docs/instrument_mapping.md`。
 
-新模式硬件工作流在设备连接完成后统一调用
-`lab_workflows.steps.synchronize_connected_clocks()`，按 `params/devices.yaml`
-设置已连接的 DG4000、DG900 和所选 HF2 / MFLI，并通过回读严格验证；任何设备不一致都会在实验正式输出配置前终止实验。
+新模式连接后调用 `synchronize_connected_clocks()` 的约定见 [AGENTS.md](AGENTS.md)「硬件安全红线」；它按 `params/devices.yaml`
+设置已连接的 DG4000、DG900 和所选 HF2 / MFLI，任何设备不一致都会在实验正式输出配置前终止实验。
 
 当前系统的 DG4000、DG900 和 HF2 / MFLI 统一使用同一外置 10 MHz 参考源，设备库中的
 `reference_clock` 均为 `EXT`，包含 Pump 调制信号源 `DG4E222800868`。
@@ -669,12 +691,12 @@ GUI 和脚本的批量同步先向全部设备写入目标参考源，再统一�
 正式实验通过设备工厂连接信号源时仍应用对应物理量的负载策略；同一通道跨实验复用时，
 负载以本次物理量及其联动组为准。更改负载后需核对幅度和偏置回读。
 
-所有实验在设置输出量前都应调用 `validate_safety_limit()`。
+输出限值校验与安全收尾红线见 [AGENTS.md](AGENTS.md)「硬件安全红线」。
 正式硬件工作流统一通过 `lab_workflows/steps/safety_shutdown.py` 声明安全收尾策略：
 需要关闭的 DG 通道会依次关闭 Burst/同步/调制、归零为 0 V DC 并关闭输出，随后恢复
 温度开关为 5 V ON 并只断开 TEC 通信。默认只保留主磁场、Pump/Probe 光功率、Pump
 调制输出和所选锁相放大器的全部设置；温控硬件保持运行，其他可控输出全部关闭。实验特定例外必须显式声明；
-T2 额外保持 RF 门控 CH2 的输出及当前 Burst 状态；不以断开通信代替安全收尾。
+T2 额外保持 RF 门控 CH2 的输出及当前 Burst 状态。
 
 ## 开发验证
 
@@ -713,12 +735,10 @@ T2 额外保持 RF 门控 CH2 的输出及当前 Burst 状态；不以断开通�
 
 ## 编码约定
 
-- 图中的坐标轴、图例、标题、注释等统一使用**英文**
-- 代码注释、文档字符串、提交信息统一使用**中文**
+通用约定（中英文使用、扫描循环 `try/finally`、幅度扫描 `set_amplitude()` 等）见 [AGENTS.md](AGENTS.md)；补充：
+
 - 新模式模型字段使用 `snake_case`，通过 `external_name` 保留 GUI/YAML 的稳定旧键
 - 旧模式脚本参数仍集中放在脚本或 Cell 顶部并使用全大写命名
-- 扫描循环使用 `try/finally`，确保异常时设备恢复安全状态
-- 幅度扫描优先使用 `set_amplitude()`，避免 `setup_sine()` 导致 Burst 退出或相位跳变
 
 ## AI 协作
 
@@ -734,7 +754,7 @@ Pi / Codex 共用一个项目入口和实验代码生成 Skill（`AGENTS.md` 随
 Claude 入口已退役，旧资产保留在本地非扫描归档中，不再同步第二份 Skill。
 `arcgen` / `archify` 当前停用；只有用户明确要求架构图并确认技能可用性后才按其规则使用，不自动启用或接入 GUI。
 
-`GUI/AGENTS.md`、`.agents/`、`.codex/`、`.vscode/` 及退役协作资产只在本地维护（根 `AGENTS.md` 随仓库提交）；
+本地协作资产的维护与不上传约定见 [AGENTS.md](AGENTS.md)「工作边界」；
 仓库同步面向其他同学使用的 GUI 实验系统内容。本检出的 `.git/info/exclude` 仍忽略 `docs/` 中
 未跟踪的文件，已跟踪文档仍正常提交。不改变忽略策略强行提交本地说明；被忽略文件需单独核对，
 普通 `git diff` 不显示其变化。

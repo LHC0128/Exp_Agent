@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from test_support import scaled_timeout
 from tools.report_builder import assets as rb_assets
 from tools.report_builder import builder, checker, cli, server
 
@@ -154,39 +155,39 @@ def test_preview_server_serves_html_reload_and_local_assets(tmp_path: Path):
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with urllib.request.urlopen(url, timeout=scaled_timeout(5)) as resp:
             assert resp.status == 200
             body = resp.read().decode("utf-8")
             assert "端到端测试周报" in body
             assert "live_editor.js" in body
             assert "data-src-start=" in body
 
-        with urllib.request.urlopen(f"{url}__reload_version", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}__reload_version", timeout=scaled_timeout(5)) as resp:
             assert resp.status == 200
             ver = json.loads(resp.read().decode("utf-8"))["version"]
             assert ver >= 1
 
         # 测试 T2 Base64URL 编码的 /_local?path=... 路由
         b64_href = rb_assets.resolve_asset_href(png, mode="serve", mount_prefix="/_local").lstrip("/")
-        with urllib.request.urlopen(f"{url}{b64_href}", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}{b64_href}", timeout=scaled_timeout(5)) as resp:
             assert resp.status == 200
             assert resp.read().startswith(b"\x89PNG")
 
         # 测试明文 /_local?path= 与 /_local/<drive>/... 兼容路由
         from urllib.parse import quote
 
-        with urllib.request.urlopen(f"{url}_local?path={quote(str(png), safe='')}", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}_local?path={quote(str(png), safe='')}", timeout=scaled_timeout(5)) as resp:
             assert resp.status == 200
             assert resp.read().startswith(b"\x89PNG")
 
         drive_rel = png.as_posix().replace(":/", "/")
-        with urllib.request.urlopen(f"{url}_local/{drive_rel}", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}_local/{drive_rel}", timeout=scaled_timeout(5)) as resp:
             assert resp.status == 200
             assert resp.read().startswith(b"\x89PNG")
     finally:
         httpd.shutdown()
         httpd.server_close()
-        thread.join(timeout=3)
+        thread.join(timeout=scaled_timeout(3))
 
 
 def _post_json(url: str, body: dict) -> tuple[int, dict]:
@@ -197,7 +198,7 @@ def _post_json(url: str, body: dict) -> tuple[int, dict]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=scaled_timeout(5)) as resp:
             return resp.status, json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         return exc.code, json.loads(exc.read().decode("utf-8"))
@@ -210,12 +211,12 @@ def test_bidirectional_live_editing_conflict_and_export(tmp_path: Path):
     thread.start()
     try:
         # 1. 拉取第 13 行段落原文（"为检验单文件构建与交互图升级..."）
-        with urllib.request.urlopen(f"{url}__api/source", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}__api/source", timeout=scaled_timeout(5)) as resp:
             src_data = json.loads(resp.read().decode("utf-8"))
         lines = src_data["content"].splitlines()
         target_line = next(i + 1 for i, ln in enumerate(lines) if "为检验单文件构建" in ln)
 
-        with urllib.request.urlopen(f"{url}__api/block?start={target_line}&end={target_line}", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}__api/block?start={target_line}&end={target_line}", timeout=scaled_timeout(5)) as resp:
             blk = json.loads(resp.read().decode("utf-8"))
         assert "为检验单文件构建" in blk["markdown"]
 
@@ -231,7 +232,7 @@ def test_bidirectional_live_editing_conflict_and_export(tmp_path: Path):
         )
         assert status == 200 and patched["ok"] is True
         assert "HTML 端原地修改后" in main_md.read_text(encoding="utf-8")
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with urllib.request.urlopen(url, timeout=scaled_timeout(5)) as resp:
             assert "HTML 端原地修改后" in resp.read().decode("utf-8")
 
         # 3. 使用旧 sha256 提交必须返回 409 Conflict，不覆盖文件
@@ -251,10 +252,10 @@ def test_bidirectional_live_editing_conflict_and_export(tmp_path: Path):
         old_ver = patched["version"]
         disk_text = main_md.read_text(encoding="utf-8")
         main_md.write_text(disk_text + "\n外部 Obsidian 新增的一段。\n", encoding="utf-8")
-        with urllib.request.urlopen(f"{url}__reload_version", timeout=5) as resp:
+        with urllib.request.urlopen(f"{url}__reload_version", timeout=scaled_timeout(5)) as resp:
             new_ver = json.loads(resp.read().decode("utf-8"))["version"]
         assert new_ver > old_ver
-        with urllib.request.urlopen(url, timeout=5) as resp:
+        with urllib.request.urlopen(url, timeout=scaled_timeout(5)) as resp:
             assert "外部 Obsidian 新增的一段" in resp.read().decode("utf-8")
 
         # 5. 一键导出离线单文件 HTML：通过质检且不含 live_editor / editable-block
@@ -271,4 +272,4 @@ def test_bidirectional_live_editing_conflict_and_export(tmp_path: Path):
     finally:
         httpd.shutdown()
         httpd.server_close()
-        thread.join(timeout=3)
+        thread.join(timeout=scaled_timeout(3))

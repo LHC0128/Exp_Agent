@@ -3,8 +3,6 @@
 import json
 from pathlib import Path
 
-from . import main
-
 OPENAPI = Path(__file__).resolve().parents[1] / "frontend" / "openapi.json"
 REGENERATE = (
     "在 GUI/ 运行 ..\\agent_exp_env\\Scripts\\python.exe -m backend.openapi_dump frontend\\openapi.json，"
@@ -26,6 +24,8 @@ def test_contract_ignores_spa_fallback_route():
 
 
 def test_openapi_json_matches_backend():
+    from . import main
+
     disk = json.loads(OPENAPI.read_text(encoding="utf-8"))
     live, saved = _contract(main.app.openapi()), _contract(disk)
     added = sorted(set(live["paths"]) - set(saved["paths"]))

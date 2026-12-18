@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 from collections import Counter
 from importlib.util import resolve_name
@@ -31,6 +32,56 @@ PREFIX = "lab_workflows.experiment_modules."
 REGISTRY_PATH = "lab_workflows/experiments/registry.py"
 ORDER_PATH = "lab_workflows/experiments/registry_order.txt"
 MODULES_PATH = "lab_workflows/experiment_modules"
+_SKIP_DIRS = {"__pycache__", ".pytest_cache", ".ipynb_checkpoints", ".git"}
+_WALK_CACHE: dict[tuple[str, tuple[str, ...]], tuple[Path, ...]] = {}
+_TEXT_CACHE: dict[tuple[Path, str], str] = {}
+_AST_CACHE: dict[Path, ast.Module] = {}
+_SOURCES_ROOT: dict[str, ast.Module] | None = None
+_MODULE_EXISTS_CACHE: dict[str, bool] = {}
+
+
+def _walk_files(root: Path, directory: str, suffixes: tuple[str, ...]) -> tuple[Path, ...]:
+    if root == ROOT:
+        key = (directory, suffixes)
+        cached = _WALK_CACHE.get(key)
+        if cached is not None:
+            return cached
+    base = root / directory
+    found: list[Path] = []
+    if base.is_dir():
+        for current, dirs, files in os.walk(base):
+            dirs[:] = sorted(name for name in dirs if name not in _SKIP_DIRS)
+            current_path = Path(current)
+            for name in sorted(files):
+                if name.endswith(suffixes):
+                    path = current_path / name
+                    if path.is_file():
+                        found.append(path)
+    result = tuple(sorted(found))
+    if root == ROOT:
+        _WALK_CACHE[(directory, suffixes)] = result
+    return result
+
+
+def _read_text(path: Path, *, root: Path | None = None, encoding: str = "utf-8-sig") -> str:
+    if root != ROOT:
+        return path.read_text(encoding=encoding)
+    key = (path, encoding)
+    cached = _TEXT_CACHE.get(key)
+    if cached is None:
+        cached = path.read_text(encoding=encoding)
+        _TEXT_CACHE[key] = cached
+    return cached
+
+
+def _parse_ast(path: Path, *, root: Path | None = None) -> ast.Module:
+    if root != ROOT:
+        return ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+    cached = _AST_CACHE.get(path)
+    if cached is None:
+        cached = ast.parse(_read_text(path, root=root, encoding="utf-8-sig"), filename=str(path))
+        _AST_CACHE[path] = cached
+    return cached
 
 
 def _imports(tree: ast.Module, package: str) -> dict[str, str]:
@@ -98,6 +149,9 @@ def _order_file_ids(root: Path) -> list[str]:
 
 
 def _sources(root: Path) -> dict[str, ast.Module]:
+    global _SOURCES_ROOT
+    if root == ROOT and _SOURCES_ROOT is not None:
+        return dict(_SOURCES_ROOT)
     sources = {}
     for family in sorted(_registered_families(root)):
         directory = root / "lab_workflows/experiment_modules" / family
@@ -107,7 +161,9 @@ def _sources(root: Path) -> dict[str, ast.Module]:
             if path.name.startswith("test_"):
                 continue
             module = f"{PREFIX}{family}.{path.stem}"
-            sources[module] = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+            sources[module] = _parse_ast(path, root=root)
+    if root == ROOT:
+        _SOURCES_ROOT = dict(sources)
     return sources
 
 
@@ -367,10 +423,10 @@ def test_src_dependency_guard_detects_workflow_imports(source):
 
 def test_src_production_code_does_not_import_lab_workflows():
     violations = []
-    for path in sorted((ROOT / "src").rglob("*.py")):
+    for path in _walk_files(ROOT, "src", (".py",)):
         if path.name.startswith("test_"):
             continue
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        tree = _parse_ast(path, root=ROOT)
         package = ".".join(path.relative_to(ROOT / "src").parent.parts)
         for module in sorted(_imported_modules(tree, package)):
             if module == "lab_workflows" or module.startswith("lab_workflows."):
@@ -383,12 +439,18 @@ SAFETY_LIMIT_SCAN_DIRS = ("experiments", "scripts", "lab_workflows", "src", "GUI
 _SAFETY_LIMIT_DEF = re.compile(r"^[ \t]*def[ \t]+validate_safety_limit[ \t]*\(", re.MULTILINE)
 
 
-def _safety_limit_definitions(path: Path) -> list[str]:
+def _safety_limit_definitions(path: Path, *, root: Path | None = None) -> list[str]:
     """返回文件里定义 validate_safety_limit 的位置；notebook 按代码单元逐个检查。"""
     if path.suffix == ".py":
-        sources = [("", path.read_text(encoding="utf-8-sig"))]
+        raw = _read_text(path, root=root, encoding="utf-8-sig")
+        if "validate_safety_limit" not in raw:
+            return []
+        sources = [("", raw)]
     else:
-        cells = json.loads(path.read_text(encoding="utf-8")).get("cells", [])
+        raw = _read_text(path, root=root, encoding="utf-8")
+        if "validate_safety_limit" not in raw and "\\u" not in raw:
+            return []
+        cells = json.loads(raw).get("cells", [])
         sources = [(f" cell {index}", "".join(cell.get("source", [])))
                    for index, cell in enumerate(cells) if cell.get("cell_type") == "code"]
     return [label for label, text in sources if _SAFETY_LIMIT_DEF.search(text)]
@@ -412,13 +474,11 @@ def test_safety_limit_has_single_definition():
     """脚本和 notebook 复制的校验会漏掉 NaN 与单侧限值，只允许 import 正式实现。"""
     violations = []
     for directory in SAFETY_LIMIT_SCAN_DIRS:
-        for path in sorted((ROOT / directory).rglob("*")):
-            if path.suffix not in {".py", ".ipynb"} or not path.is_file():
-                continue
+        for path in _walk_files(ROOT, directory, (".py", ".ipynb")):
             relative = path.relative_to(ROOT).as_posix()
-            if relative == SAFETY_LIMIT_HOME or {"__pycache__", ".ipynb_checkpoints"} & set(path.parts):
+            if relative == SAFETY_LIMIT_HOME:
                 continue
-            violations += [f"{relative}{label}" for label in _safety_limit_definitions(path)]
+            violations += [f"{relative}{label}" for label in _safety_limit_definitions(path, root=ROOT)]
     assert not violations, (
         f"validate_safety_limit 只能定义在 {SAFETY_LIMIT_HOME}，请改为 "
         "`from lab_workflows.common import validate_safety_limit`：" + "；".join(violations))
@@ -448,11 +508,11 @@ HAND_ROLLED_ATOMIC_WRITES = {
 def _hand_rolled_replacements(root: Path) -> dict[str, int]:
     counts = {}
     for directory in ATOMIC_WRITE_SCAN_DIRS:
-        for path in sorted((root / directory).rglob("*.py")):
+        for path in _walk_files(root, directory, (".py",)):
             relative = path.relative_to(root).as_posix()
-            if path.name.startswith("test_") or relative == ATOMIC_WRITE_HOME or "__pycache__" in path.parts:
+            if path.name.startswith("test_") or relative == ATOMIC_WRITE_HOME:
                 continue
-            found = len(_HAND_ROLLED_REPLACE.findall(path.read_text(encoding="utf-8")))
+            found = len(_HAND_ROLLED_REPLACE.findall(_read_text(path, root=root, encoding="utf-8-sig")))
             if found:
                 counts[relative] = found
     return counts
@@ -595,25 +655,33 @@ def _allowed_cross_experiment_edges() -> set[str]:
 
 
 def _experiment_module_exists(root: Path, dotted: str) -> bool:
+    if root == ROOT:
+        cached = _MODULE_EXISTS_CACHE.get(dotted)
+        if cached is not None:
+            return cached
+    exists = False
     for base in (root / MODULES_PATH, root / ARCHIVED_MODULES_PATH):
         path = base.joinpath(*dotted.split("."))
         if path.with_suffix(".py").is_file() or (path / "__init__.py").is_file():
-            return True
-    return False
+            exists = True
+            break
+    if root == ROOT:
+        _MODULE_EXISTS_CACHE[dotted] = exists
+    return exists
 
 
 def _cross_experiment_edges(root: Path) -> set[str]:
     """扫描实验模块生产代码（含函数内导入），返回 `导入方 -> 被导入模块` 的模块级边。"""
     base = root / MODULES_PATH
     edges = set()
-    for path in sorted(base.rglob("*.py")):
-        if path.name.startswith("test_") or "__pycache__" in path.parts:
+    for path in _walk_files(root, MODULES_PATH, (".py",)):
+        if path.name.startswith("test_"):
             continue
         relative = path.relative_to(base).with_suffix("")
         owner = relative.parts[0]
         module = ".".join(("lab_workflows", "experiment_modules", *relative.parts))
         package = module.removesuffix(".__init__") if path.name == "__init__.py" else module.rpartition(".")[0]
-        tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        tree = _parse_ast(path, root=root)
         # `_imported_modules` 把 `import a.b.c` 记成绑定名 `a`，这里补上完整模块名。
         dotted = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         for name in _imported_modules(tree, package) | dotted:
@@ -658,3 +726,37 @@ def test_cross_experiment_imports_only_shrink():
         "把要复用的能力移到 lab_workflows/steps/ 或 experiment_modules/z_chain_common/ 后再导入。")
     assert not removed, (
         "这些跨实验导入已经消失，请从 CROSS_EXPERIMENT_IMPORTS 删掉，锁住减少的耦合：" + "；".join(removed))
+
+
+# 新实验的离线分析统一用 staged_workflow.StagedAnalysis；其余骨架只减不增，迁走一个就从清单删一个。
+LEGACY_ANALYSIS_SKELETONS = {
+    # ResponseAnalysisWorkflow 冻结：execute 每阶段先 load_inputs 再归档，初始 persist 在 try 外
+    # 且 finally 持久化异常语义不同，改写会改变历史控制流与持久化行为（#72）。
+    "ResponseAnalysisWorkflow": {
+        "mx_y_optimal_control_rf_frequency_response", "mx_y_rf_frequency_response",
+        "mx_y_rf_power_optimization", "mx_z_optimal_control_rf_sensitivity",
+    },
+}
+
+
+def _legacy_skeleton_users() -> dict[str, set[str]]:
+    users: dict[str, set[str]] = {name: set() for name in LEGACY_ANALYSIS_SKELETONS}
+    for path in _walk_files(ROOT, MODULES_PATH, (".py",)):
+        if path.name.startswith("test_"):
+            continue
+        for node in ast.walk(_parse_ast(path, root=ROOT)):
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if alias.name in users:
+                        module = path.relative_to(ROOT / "lab_workflows" / "experiment_modules").parts[0]
+                        users[alias.name].add(module)
+    return users
+
+
+def test_legacy_analysis_skeletons_only_shrink():
+    users = _legacy_skeleton_users()
+    for skeleton, allowed in LEGACY_ANALYSIS_SKELETONS.items():
+        extra = users[skeleton] - allowed
+        assert not extra, f"新实验的离线分析用 StagedAnalysis，不要再用 {skeleton}：{sorted(extra)}"
+        stale = allowed - users[skeleton]
+        assert not stale, f"{skeleton} 已迁走的模块请从白名单删除：{sorted(stale)}"

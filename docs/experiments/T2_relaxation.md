@@ -51,7 +51,7 @@ mapping_keys:
   scope_waveform:
     role: detection
     description: "示波器采集 PD 原始信号——含 90 kHz 载波的 FID 阻尼振荡"
-  lockin_demod1:
+  lockin_demod0:
     role: monitor
     description: "LIA 实时监控 PD 信号幅度/相位"
   temperature:
@@ -132,7 +132,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 ## 锁相设备与启动检查
 
-本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，保留原解调器索引。启动前检查频率与通道能力；MFLI 连接后回读实际选件，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
+本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的 Signal Input 1，单端输入，初始化后保持高阻、DC 耦合。锁相映射使用 `lockin_demod0`；`HF2_DEMOD_IDX` 代码默认值为 0（Demod 1），基础版 MFLI 只有 1 个解调器和 1 个振荡器，索引必须为 0；启动前按设备库声明的选件校验 `HF2_DEMOD_IDX` 的解调器范围和 `HF2_OSC_FREQ`（运行时跟随 `RF_GATE_FREQ`）的频率范围，不自动回退。MFLI 连接后回读实际选件，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
 
 ## 方法一：光学 FID 时域法
 

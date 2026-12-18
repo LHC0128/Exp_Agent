@@ -14,6 +14,7 @@ from lab_workflows.experiment_modules.rf_phase_sensitivity import run_format
 from lab_workflows.experiment_modules.rf_phase_sensitivity.definition import ADAPTER, DEFINITION
 from lab_workflows.experiment_modules.rf_phase_sensitivity.models import RfPhaseSensitivityParams
 from lab_workflows.setups import SETUP_ENV_VAR
+from test_support import scaled_timeout
 
 from . import main
 from .jobs import JobManager
@@ -38,7 +39,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
 
     manager = JobManager()
-    service = main.rf_phase_sensitivity_sessions
+    service = main.workflow_services[ID]
     monkeypatch.setattr(main, "manager", manager)
     monkeypatch.setattr(service, "manager", manager)
     monkeypatch.setattr(service, "sessions", {})
@@ -58,8 +59,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_discovery_schema_workflow_and_real_preflight(client):
-    assert main.rf_phase_sensitivity_sessions in main._workflow_session_services()
-    assert main.rf_phase_sensitivity_sessions.run_history is DEFINITION.run_history
+    assert main.workflow_services[ID] in main._workflow_session_services()
+    assert main.workflow_services[ID].run_history is DEFINITION.run_history
     assert main.WORKFLOW_RUN_FORMATS[ID] is run_format
 
     catalog = client.get("/api/experiments")
@@ -162,7 +163,7 @@ def test_session_dispatch_dependencies_and_cancel_wait_for_child(client, monkeyp
         assert parameters["RUN_TAG"] == "stub_session"
         progress(ProgressEvent("waiting", "替身会话等待", data={"workflow_session": {"status": "waiting"}}))
         waiting.set()
-        command = commands.get(timeout=10)
+        command = commands.get(timeout=scaled_timeout(10))
         assert command["action"] == "steps" and command["step_ids"] == stage_ids
         progress(ProgressEvent("waiting", "替身命令已完成", data={
             "workflow_session": {"revision": 1, "steps": {
@@ -171,9 +172,9 @@ def test_session_dispatch_dependencies_and_cancel_wait_for_child(client, monkeyp
             "command_result": {"request_id": command["request_id"], "error": None},
         }))
         completed.set()
-        assert cancellation.wait(10), "没有收到取消标记"
+        assert cancellation.wait(scaled_timeout(10)), "没有收到取消标记"
         cleaning.set()
-        assert release.wait(10), "测试未释放会话收尾屏障"
+        assert release.wait(scaled_timeout(10)), "测试未释放会话收尾屏障"
         progress(ProgressEvent("finish", "替身会话已收尾", data={
             "workflow_session": {"status": "closed", "safety_shutdown": {"completed": True, "errors": []}},
         }))
@@ -186,20 +187,20 @@ def test_session_dispatch_dependencies_and_cancel_wait_for_child(client, monkeyp
         session_id, job_id = (response.json()[key] for key in ("session_id", "job_id"))
         session_url = f"{BASE}/sessions/{session_id}"
         job_url = f"/api/jobs/{job_id}"
-        assert waiting.wait(10), client.get(job_url).json()
+        assert waiting.wait(scaled_timeout(10)), client.get(job_url).json()
         assert client.get(f"{BASE}/sessions/active").json()["session_id"] == session_id
         assert client.get(f"{RESPONSE_BASE}/sessions/active").json() is None
         response = client.post(f"{session_url}/steps", json={"revision": 0, "step_ids": ["A03"]})
         assert response.status_code == 422 and "A02" in response.json()["detail"], response.text
         response = client.post(f"{session_url}/steps", json={"revision": 0, "step_ids": stage_ids})
         assert response.status_code == 200 and response.json()["pending_request"], response.text
-        assert completed.wait(10), client.get(job_url).json()
+        assert completed.wait(scaled_timeout(10)), client.get(job_url).json()
         current = client.get(session_url).json()
         assert current["steps"]["A03"]["status"] == "completed" and current["pending_request"] is None
         assert client.post(f"{session_url}/finish", json={"revision": 0}).status_code == 409
         response = client.post(f"{job_url}/cancel")
         assert response.status_code == 200, response.text
-        assert cleaning.wait(10), client.get(job_url).json()
+        assert cleaning.wait(scaled_timeout(10)), client.get(job_url).json()
         assert main.manager.hardware_lock.locked()
     finally:
         release.set()

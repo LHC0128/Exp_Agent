@@ -1,5 +1,5 @@
 """T1 强类型定义、旧参数迁移与无硬件预检接线。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from ...common import emit, WorkflowCancelled
@@ -34,6 +34,10 @@ class T1Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 
 ADAPTER = T1Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, T1CalibrationParams,
     "lab_workflows.experiment_modules.t1_calibration.workflow", "lab_workflows.experiment_modules.t1_calibration.analysis")
+def _summary_parameters(config, path):
+    return run_format.parameters(config, path).to_external()
+
+
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/T1_calibration.md", id=run_format.EXPERIMENT_ID, title="T1 标定", category="calibration",
     family="relaxation", variant="t1", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("信号发生器", "SDS", "TEC103（可选）"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
@@ -43,5 +47,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/T1_calibration
         "Pump_modulation 为 100 MHz 载波，Time_sequence 为低频 50% 方波；本实验不采集双 PD、不实现缓变沿关断。"),
     safety_notes=("结束时 X/Y/Z 场归零关闭；Pump/Probe、载波和门控保持，温控恢复 5 V DC + ON，只断开 TEC。",
         "分步等待仍保持输出并占用硬件锁；执行中取消，空闲时显式结束会话。"),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

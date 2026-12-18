@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 import yaml
 from scipy.signal import welch
+
+from test_support import scaled_timeout
 from . import workflow, analysis, analysis_steps, run_format
 from .test_workflow import copy_config, install_rig, parameters
 
@@ -197,7 +199,7 @@ def test_identity_unsealed_options_and_subprocess_entry(run_dir):
     env = os.environ | {"LAB_RUN_DIR": str(run_dir), "LAB_TYPED_PARAMETERS": "{}", "MPLBACKEND": "Agg", "PYTHONIOENCODING": "utf-8"}
     import sys
     result = subprocess.run([sys.executable, "-m", "lab_workflows.experiment_modules.mx_z_optimal_control_rf_sensitivity.analysis"],
-        env=env, capture_output=True, timeout=60)
+        env=env, capture_output=True, timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
     assert (run_dir / "results/analysis.json").is_file()
     assert (run_dir / "results/sensitivity.npz").is_file()

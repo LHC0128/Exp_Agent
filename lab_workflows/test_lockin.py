@@ -373,6 +373,17 @@ class SelectionTests(unittest.TestCase):
         coupling = {**cases[1][1], "SENSE_RESISTOR_OHM": 10}
         self.assertTrue(any("完整扫频窗口" in error for error in lockin_preflight("mx-z-current-coupling-calibration", coupling, mapping=mapping)))
 
+    def test_mx_z_field_window_error_reports_unselected_polarity(self):
+        mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": []}}}
+        from .experiment_modules.mx_z_field_calibration.models import MxZFieldCalibrationParams
+        defaults = MxZFieldCalibrationParams().to_external()
+        errors = lockin_preflight("mx-z-field-calibration", defaults, mapping=mapping)
+        self.assertTrue(any("Z_PREDICTION_POLARITY 必须明确选择" in error for error in errors))
+        saved = {**defaults, "Z_PREDICTION_POLARITY": "positive_increases_frequency",
+                 "Z_INITIAL_HZ_PER_V": 26000.0, "Z_BIAS_START_V": 0.5, "Z_BIAS_STOP_V": 1.0,
+                 "FREQUENCY_HALF_WIDTH_HZ": 10000.0}
+        self.assertEqual(lockin_preflight("mx-z-field-calibration", saved, mapping=mapping), [])
+
 # 本模块用打桩的通信库测试驱动连接逻辑；开发目录门控默认拒绝，这里只放行门控本身。
 _HARDWARE_GATE = __import__("unittest.mock", fromlist=["patch"]).patch(
     "hardware_gate.denial_reason", return_value=None)

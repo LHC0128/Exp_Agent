@@ -1,6 +1,6 @@
 """Mx 主磁场示波器噪声谱实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxMainFieldScopeNoiseSpectrumParams
 from .preparation import preflight as validate_preflight
@@ -21,6 +21,11 @@ def preflight(values):
         return []
     except (OSError, KeyError, TypeError, ValueError) as exc:
         return [str(exc)]
+
+
+def _summary_parameters(config, path):
+    return MxMainFieldScopeNoiseSpectrumParams.from_external(
+        config["parameters"], schema_version=int(config.get("schema_version", 1))).to_external()
 
 
 DEFINITION = ExperimentDefinition(
@@ -46,6 +51,8 @@ DEFINITION = ExperimentDefinition(
         "X/Y DC 补偿为 0 V 时关闭对应输出，非零时在扫描期间保持开启；所有写入均按当前全局安全限值校验。",
         "正常、异常和取消均恢复 GS200 完整运行前状态，停止 SDS、将 PD 通道恢复为 DC 耦合、归零关闭 Z/X/Y 场并恢复温控 5 V ON。",
     ),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format", format_always=True,
+        summary_parameters=_summary_parameters),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

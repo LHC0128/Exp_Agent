@@ -12,13 +12,14 @@ from lab_workflows.experiment_modules.mx_y_rf_sensitivity.definition import ADAP
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.models import MxYRFParams
 from lab_workflows.experiment_modules.mx_y_rf_sensitivity.test_workflow import copy_config
 from .jobs import JobManager
-from .mx_y_rf_sensitivity import MxYRFSessionService, create_router
+from test_support import scaled_timeout
+from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-y-rf-sensitivity"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -34,7 +35,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/mx_y_rf_sensitivity/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = MxYRFSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-y-rf-sensitivity", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -45,7 +46,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_Y_RF_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -99,7 +100,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert MxYRFSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-y-rf-sensitivity", lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A08", "A09", "A10", "A11"])
     assert state["demod_mode"] == "response"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})
@@ -150,7 +151,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     def blocked_analysis(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30), "测试未释放真实分析子进程"
+            assert release.wait(scaled_timeout(30)), "测试未释放真实分析子进程"
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked_analysis)
     body = {"revision": revision, "step_ids": ["B01", "B02", "B03"], "analysis_parameters": {"LOW_FREQ_SKIP_HZ": 7}}
@@ -162,7 +163,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
         job = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert job.status_code == 200, job.text
         job_id = job.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked(), "独立分析可以在硬件会话等待时运行"
         duplicate = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert duplicate.status_code == 409 and duplicate.headers["X-Error-Code"] == "analysis_running"
@@ -180,7 +181,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     stale = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
     assert stale.status_code == 409 and stale.headers["X-Error-Code"] == "revision_conflict"
     comparison_release = Event()
-    comparison = client.manager.create("comparison:mx-y-rf-sensitivity", lambda job: comparison_release.wait(30), hardware_required=False)
+    comparison = client.manager.create("comparison:mx-y-rf-sensitivity", lambda job: comparison_release.wait(scaled_timeout(30)), hardware_required=False)
     try:
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 409 and response.headers["X-Error-Code"] == "comparison_running"

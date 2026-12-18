@@ -9,6 +9,8 @@ import numpy as np
 import pytest
 import yaml
 from sds_acquisition import AcquisitionResult, load_npz
+
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_main_field_calibration.test_workflow import FakeSignal, FakeGS200, FakeTEC
@@ -411,7 +413,7 @@ def test_real_full_module_entry_in_isolated_fake_child(rig):
     environment = os.environ | dict(PROJECTION_TEST_ROOT=str(rig.root), PROJECTION_FULL_ENTRY="1",
         LAB_TYPED_PARAMETERS=json.dumps(rig.params.to_external()), LAB_CANCEL_FILE=str(rig.root / "cancel"), PYTHONUTF8="1")
     result = subprocess.run([sys.executable, "-m", __package__ + ".test_workflow"], env=environment,
-                            capture_output=True, text=True, encoding="utf8", timeout=60)
+                            capture_output=True, text=True, encoding="utf8", timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stdout + result.stderr
     run = next((rig.root / "data/Projection_noise").iterdir())
     config = yaml.safe_load((run / "experiment_config.yaml").read_text(encoding="utf8"))

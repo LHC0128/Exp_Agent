@@ -13,7 +13,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "frontend/src/pages/PiPulseCalib
 
 def test_registered_in_main_app():
     assert ID in main.WORKFLOW_RUN_FORMATS
-    assert main.pi_pulse_calibration_sessions in main._workflow_session_services()
+    assert main.workflow_services[ID] in main._workflow_session_services()
 
 
 def test_gui_fixture_matches_schema_and_workflow():

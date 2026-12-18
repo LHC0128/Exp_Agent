@@ -17,9 +17,8 @@ from lab_workflows.experiment_modules.detection_chain_frequency_response.test_wo
     copy_config, scan_params,
 )
 from .jobs import JobManager
-from .detection_chain_frequency_response import (
-    DetectionChainFrequencyResponseSessionService, create_router,
-)
+from test_support import scaled_timeout
+from .conftest import service as build_service
 
 BASE = "/api/experiments/detection-chain-frequency-response"
 FAKE_MODULE = "lab_workflows.experiment_modules.detection_chain_frequency_response.test_workflow"
@@ -32,9 +31,9 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         self.root = Path(temporary.name)
         copy_config(self.root)
         self.manager = JobManager()
-        self.service = DetectionChainFrequencyResponseSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service("detection-chain-frequency-response", lambda: self.root, self.manager)
         app = FastAPI()
-        app.include_router(create_router(self.service))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         self.original_execute = ADAPTER._execute
@@ -55,7 +54,7 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + scaled_timeout(60)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -87,7 +86,8 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         session_id = self.create()
         self.assertTrue(self.manager.hardware_lock.locked())
         self.assertEqual(self.client.get(f"{BASE}/sessions/active").json()["session_id"], session_id)
-        self.assertIsNone(DetectionChainFrequencyResponseSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service(
+            "detection-chain-frequency-response", lambda: self.root, self.manager)[0].active())
         missing = self.client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": 0, "step_ids": ["A03"]})
         self.assertEqual(missing.status_code, 422)
         self.assertIn("设备连接", missing.text)

@@ -1,9 +1,10 @@
 """示波器采集的统一实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...common import load_mapping
 from .models import ScopeCaptureParams
+from . import run_format
 
 ADAPTER = TypedWorkflowAdapter(
     "scope-capture", "Scope_Capture", ScopeCaptureParams,
@@ -34,6 +35,22 @@ def _preflight(values: dict[str, object]) -> list[str]:
         errors.append("启用关闭温控采集时，Temp_Switch 必须解析为有效信号发生器通道")
     return errors
 
+def _session_preflight(values, root):
+    from . import workflow
+    params = ADAPTER._resolved(values) if isinstance(values, dict) else values
+    return workflow.preflight(params, root)
+
+
+def _run_directory(service, run_id, *, allow_running=False):
+    path = service.base_run_directory(run_id, allow_running=True)
+    config = service.history_config_reader(path / "experiment_config.yaml")
+    if reason := run_format.format_block_reason(config):
+        raise service.http_error(422, reason)
+    if not allow_running and config.get("completion_status") == "running":
+        raise service.http_error(409, "本轮扫描仍在写入数据", "run_busy")
+    return path
+
+
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/scope_capture.md",
     id="scope-capture", title="示波器采集", category="measurement",
@@ -53,6 +70,8 @@ DEFINITION = ExperimentDefinition(
         "结束时停止 SDS 采集并断开连接。",
         "关闭温控采集在正常、异常和取消路径均尝试恢复为 5V ON。",
     ),
+    workflow_api=WorkflowApi(history="include_history", diagram="示波器采集.excalidraw",
+        preflight=_session_preflight, run_directory=_run_directory),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults,
     preflight_runner=_preflight, experiment_runner=ADAPTER.run,

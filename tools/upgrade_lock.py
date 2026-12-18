@@ -188,7 +188,7 @@ def prepare_command(args: argparse.Namespace) -> int:
     _run([args.python, "-m", "venv", env])
     python = _env_python(env)
     version = subprocess.run([str(python), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
-                             capture_output=True, text=True, check=True).stdout.strip()
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout.strip()
     if version != TARGET_PYTHON:
         raise SystemExit(f"锁文件针对 Python {TARGET_PYTHON}，当前解释器为 {version}；用 --python 指定 3.12。")
 

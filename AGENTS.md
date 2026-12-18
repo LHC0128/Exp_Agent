@@ -2,6 +2,12 @@
 
 面向原子磁力仪日用实验系统的仓库约定。对话、注释、docstring、提交信息用简体中文；Python 图中文字用英文。
 
+## 科研理念
+
+本项目以实验物理研究为导向，重视核心物理图像、主要矛盾和实验可验证性。根据当前研究目的选择合适的理论深度，允许合理的近似和简化。理论与实验之间的差异，优先判断其是否影响当前研究结论。鼓励自主思考、提出新颖的物理解释和实验方案，避免因追求理论完备性而偏离研究目标。
+
+历史数据跨多套系统和多次线圈更换：用数据时写明来源运行，关键数值归属不清就重新测。当前研究主线、带来源的参数和量级锚点见 [research/current.yaml](research/current.yaml)；判读物理问题先按 [research/README.md](research/README.md)「先估量级」给出量级，再决定是否展开。
+
 ## 工作边界
 
 - 需求有歧义时先提问，不替用户补全实验意图。
@@ -46,6 +52,7 @@
 - 模块化单体，依赖方向：GUI/实验入口 → `lab_workflows` → `src`；核心不反向导入 GUI，驱动不依赖具体实验。
 - `src/` 管型号驱动/通信；`lab_workflows/steps/` 管通用硬件步骤与安全恢复；`analysis/`、`plotting/` 只做离线计算/绘图，不连接仪器。
 - 实验内聚 `lab_workflows/experiment_modules/<模块>/`，`experiments/` 保持薄入口；跨实验复用的能力放 `lab_workflows/steps/` 或 `z_chain_common`；实验间导入由 `test_experiment_architecture.py` 白名单只减不增。
+- 新实验的离线分析统一继承 `staged_workflow.StagedAnalysis`；其余 1 套分析骨架只服务白名单内的旧模块，只减不增（同一测试文件）。
 - 正式实验清单和执行模式以 `lab_workflows/experiments/registry.py` 为准，新模式从模块 `definition.py` 读起。
 - 兼容：保留稳定实验 ID、`data_type`、公开导入、GUI/YAML 键与数据格式，代码继续能读历史运行，必要时留薄兼容入口。
 - 重构保持输出限值、温控门控、分组/配对、取消、安全收尾和部分数据抢救的行为不变，相关安全测试随之保留。
@@ -86,6 +93,7 @@
 | 定位实现、环境、文档 | [开发定位与环境](.agents/project-guides/development.md) |
 | 正式实验；仪器、映射、时钟、锁相；参数/数据格式 | 正式实验加载 `expcodegen`；读[实验契约](.agents/project-guides/experiments.md)、[验证约定](.agents/project-guides/validation.md) |
 | 普通气室采集；改采集、温控、分组/配对、保存或数据抢救 | [实验契约](.agents/project-guides/experiments.md)「普通气室采集」、expcodegen [共享步骤](.agents/skills/expcodegen/references/shared-steps.md) |
+| 改某个实验的离线分析 | 模块内 `analysis_steps.py`、`stages.py`、`run_format.py`；最小测试集见[验证约定](.agents/project-guides/validation.md) |
 | 示波器（DHO900/SDS）采集脚本；采集慢、采样率/深度不匹配、温控窗口过长 | `scope-acquisition` 技能；示例 `scripts/_devices/scope_frozen_capture_example.py` |
 | GUI | [GUI/AGENTS.md](GUI/AGENTS.md)、[GUI/README.md](GUI/README.md) |
 | Skill 与协作资产 | [.agents/README.md](.agents/README.md) |

@@ -8,6 +8,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps as steps, run_format
 from .models import T1CalibrationParams
 from .fitting import fit_decay
@@ -165,7 +167,7 @@ def test_real_offline_subprocess(tmp_path):
     run = synthetic_run(tmp_path/"single", scan=False)
     before = frozen_inputs(run)
     result = subprocess.run([sys.executable, str(ROOT/"experiments/T1_Calibration_plot.py"), str(run)],
-        cwd=tmp_path, env=os.environ | {"PYTHONUTF8": "1", "MPLBACKEND": "Agg"}, capture_output=True, text=True, encoding="utf-8", timeout=90)
+        cwd=tmp_path, env=os.environ | {"PYTHONUTF8": "1", "MPLBACKEND": "Agg"}, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(90))
     assert result.returncode == 0, result.stdout+result.stderr
     assert (run/"results/PDB_T1_decay.png").is_file() and frozen_inputs(run) == before
 

@@ -29,24 +29,16 @@ function field(name: string, group: string): SchemaField {
   };
 }
 
-it("历史填回先取旧等待最大值，新键优先且不带回判稳字段", () => {
-  const fields = [{ ...field("SYSTEM_SETTLE_S", "basic"), legacy_defaults: { CONFIG_WAIT: 0.2, OFF_WAIT: 0.5 } }];
-  expect(historyParameterValues(fields, { CONFIG_WAIT: 0.7, OFF_WAIT: 0.3, TEMPERATURE_TIMEOUT_S: 100 }))
-    .toEqual({ SYSTEM_SETTLE_S: 0.7 });
-  expect(historyParameterValues(fields, { CONFIG_WAIT: 0.7 }))
-    .toEqual({ SYSTEM_SETTLE_S: 0.7 });
-  expect(historyParameterValues(fields, { SYSTEM_SETTLE_S: 0, OFF_WAIT: 10 }))
-    .toEqual({ SYSTEM_SETTLE_S: 0 });
-  expect(historyParameterValues(fields, { OFF_WAIT: -1 })).toEqual({ SYSTEM_SETTLE_S: null });
-  expect(historyParameterValues(fields, { OFF_WAIT: null })).toEqual({ SYSTEM_SETTLE_S: null });
-});
-
-it("历史缺少补偿映射时使用模型声明的兼容值，不继承当前默认补偿", () => {
-  const factors: SchemaField = { ...field("CONTROL_SCALE_FACTORS", "basic"), type: "object",
-    default: { v1: 1.4 }, legacy_default: {} };
-  expect(historyParameterValues([factors], {})).toEqual({ CONTROL_SCALE_FACTORS: {} });
-  expect(historyParameterValues([factors], { CONTROL_SCALE_FACTORS: { v1: .8 } }))
-    .toEqual({ CONTROL_SCALE_FACTORS: { v1: .8 } });
+it("历史填回只保留当前可见字段，旧字段迁移由后端历史摘要完成", () => {
+  const fields: SchemaField[] = [
+    { ...field("SYSTEM_SETTLE_S", "basic"), legacy_defaults: { CONFIG_WAIT: 0.2, OFF_WAIT: 0.5 } },
+    { ...field("CONTROL_SCALE_FACTORS", "basic"), type: "object", default: { v1: 1.4 }, legacy_default: {} },
+  ];
+  expect(historyParameterValues(fields, {
+    SYSTEM_SETTLE_S: 0.7, CONTROL_SCALE_FACTORS: { v1: .8 }, CONFIG_WAIT: 0.7, TEMPERATURE_TIMEOUT_S: 100,
+  })).toEqual({ SYSTEM_SETTLE_S: 0.7, CONTROL_SCALE_FACTORS: { v1: .8 } });
+  expect(historyParameterValues(fields, { CONFIG_WAIT: 0.7 })).toEqual({});
+  expect(historyParameterValues(fields, { SYSTEM_SETTLE_S: null })).toEqual({ SYSTEM_SETTLE_S: null });
 });
 
 describe("defaultParameterLayout", () => {

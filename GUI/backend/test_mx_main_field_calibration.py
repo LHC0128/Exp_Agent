@@ -10,13 +10,14 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_main_field_calibration.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_main_field_calibration.test_workflow import copy_config, small_params
 from .jobs import JobManager
-from .mx_main_field_calibration import MxMainFieldCalibrationSessionService, create_router
+from test_support import scaled_timeout
+from .conftest import service as build_service
 
 BASE = "/api/experiments/mx-main-field-calibration"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 40
+    deadline = time.monotonic() + scaled_timeout(40)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -32,7 +33,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/mx_main_field_calibration/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = MxMainFieldCalibrationSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-main-field-calibration", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -43,7 +44,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_MAIN_FIELD_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -93,7 +94,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert MxMainFieldCalibrationSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-main-field-calibration", lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A08", "A09"])
     assert state["demod_mode"] == "response"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})
@@ -161,7 +162,7 @@ def test_concurrent_commands_and_global_hardware_queue(client):
     barrier = Barrier(2)
 
     def submit():
-        barrier.wait(timeout=5)
+        barrier.wait(timeout=scaled_timeout(5))
         return client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": revision, "step_ids": ["A01"]})
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -201,7 +202,7 @@ def test_stepwise_and_legacy_analysis_share_directory_lock(client, monkeypatch, 
     def held(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(timeout=20)
+            assert release.wait(timeout=scaled_timeout(20))
         return execute(module, **kwargs)
 
     monkeypatch.setattr(ADAPTER, "_execute", held)
@@ -210,7 +211,7 @@ def test_stepwise_and_legacy_analysis_share_directory_lock(client, monkeypatch, 
     try:
         response = client.post(start_url, json=start_body)
         assert response.status_code == 200, response.text
-        assert entered.wait(timeout=5)
+        assert entered.wait(timeout=scaled_timeout(5))
         blocked = client.post(other_url, json=other_body)
         assert blocked.status_code == 409 and blocked.headers["X-Error-Code"] == "analysis_running"
     finally:

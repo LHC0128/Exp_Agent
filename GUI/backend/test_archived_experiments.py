@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from . import main
 from lab_workflows.experiments import catalog, get_experiment, list_experiments
 from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
@@ -49,7 +50,16 @@ loaded = [name for name, module in sys.modules.items()
           if getattr(module, "__file__", None) and archive in Path(module.__file__).resolve().parents]
 assert not loaded, loaded
 """
-    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True, capture_output=True, text=True)
+    subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=scaled_timeout(120),
+    )
 
 
 def test_active_registry_excludes_archive_and_old_python_imports_still_work():

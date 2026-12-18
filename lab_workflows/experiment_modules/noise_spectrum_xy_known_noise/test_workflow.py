@@ -10,6 +10,8 @@ from time import monotonic as real_monotonic, sleep as real_sleep
 import unittest
 from unittest.mock import patch
 import yaml
+
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled
 from ..noise_spectrum_xy.test_sine_mode import copy_config, fake_hardware, scan_params as sine_params
 from ..noise_spectrum_xy.session import serve
@@ -163,7 +165,7 @@ def fake_session_main():
             original_shutdown = ctx.shutdown_outputs
             def blocked_shutdown():
                 (root / "shutdown_waiting").touch()
-                deadline = real_monotonic() + 30
+                deadline = real_monotonic() + scaled_timeout(30)
                 while not (root / "release_shutdown").exists():
                     if real_monotonic() > deadline:
                         raise TimeoutError("测试未释放安全收尾")

@@ -17,6 +17,7 @@ from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...experiment_params import ExperimentParams
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import acquisition, analysis, preparation, stages, workflow
 from .models import CoilConstantCalibrationParams
 from .preparation import SafetyAbort
@@ -56,8 +57,7 @@ def copy_config(root):
             shutil.copyfile(source, root / "params" / name)
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 

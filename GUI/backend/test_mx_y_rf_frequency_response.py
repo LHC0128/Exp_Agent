@@ -12,14 +12,15 @@ from lab_workflows.experiment_modules.mx_y_rf_frequency_response.definition impo
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.models import MxYRFFrequencyResponseParams
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.test_workflow import copy_config
 from lab_workflows.experiment_modules.mx_y_rf_frequency_response.test_analysis_stages import build_run
+from .conftest import service as build_service
 from .jobs import JobManager
-from .mx_y_rf_frequency_response import MxYRFFrequencyResponseSessionService, create_router
+from test_support import scaled_timeout
 
 BASE = "/api/experiments/mx-y-rf-frequency-response"
 
 
 def wait(predicate):
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + scaled_timeout(60)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -35,7 +36,7 @@ def client(tmp_path, monkeypatch):
     diagram.write_bytes((Path(__file__).resolve().parents[2] /
         "lab_workflows/experiment_modules/mx_y_rf_frequency_response/workflow.excalidraw").read_bytes())
     manager = JobManager()
-    service = MxYRFFrequencyResponseSessionService(lambda: tmp_path, manager)
+    service, router = build_service("mx-y-rf-frequency-response", lambda: tmp_path, manager)
     original = ADAPTER._execute
 
     def execute(module, **kwargs):
@@ -46,7 +47,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", execute)
     monkeypatch.setenv("MX_Y_RF_FREQ_RESP_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service, include_history=True))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -99,7 +100,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     assert client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": 0}).status_code == 409
     assert client.get(BASE + f"/sessions/{session_id}").json()["revision"] == state["revision"]
     # 新服务不能从磁盘恢复仍带输出的硬件会话。
-    assert MxYRFFrequencyResponseSessionService(lambda: client.root, client.manager).active() is None
+    assert build_service("mx-y-rf-frequency-response", lambda: client.root, client.manager)[0].active() is None
     state = steps(client, session_id, ["A08", "A09"])
     assert state["demod_mode"] == "response"
     response = client.post(f"{BASE}/sessions/{session_id}/finish", json={"revision": state["revision"]})
@@ -150,7 +151,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     def blocked_analysis(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30), "测试未释放真实分析子进程"
+            assert release.wait(scaled_timeout(30)), "测试未释放真实分析子进程"
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked_analysis)
     body = {"revision": revision, "step_ids": ["B01", "B02", "B03"], "analysis_parameters": {"FIT_R_SQUARED_MIN": 0.2}}
@@ -162,7 +163,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
         job = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert job.status_code == 200, job.text
         job_id = job.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.manager.hardware_lock.locked(), "独立分析可以在硬件会话等待时运行"
         duplicate = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert duplicate.status_code == 409 and duplicate.headers["X-Error-Code"] == "analysis_running"
@@ -180,7 +181,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client, monkey
     stale = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
     assert stale.status_code == 409 and stale.headers["X-Error-Code"] == "revision_conflict"
     comparison_release = Event()
-    comparison = client.manager.create("comparison:mx-y-rf-frequency-response", lambda job: comparison_release.wait(30), hardware_required=False)
+    comparison = client.manager.create("comparison:mx-y-rf-frequency-response", lambda job: comparison_release.wait(scaled_timeout(30)), hardware_required=False)
     try:
         response = client.post(f"{BASE}/runs/{run_id}/analysis", json=body)
         assert response.status_code == 409 and response.headers["X-Error-Code"] == "comparison_running"

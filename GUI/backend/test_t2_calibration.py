@@ -7,16 +7,16 @@ from fastapi.testclient import TestClient
 
 from lab_workflows.experiment_modules.t2_calibration import run_format
 from lab_workflows.experiment_modules.t2_calibration.definition import DEFINITION
-from .t2_calibration import T2SessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/t2-calibration"
 
 
 @pytest.fixture
 def client(tmp_path):
-    service = T2SessionService(lambda: tmp_path, None)
+    service, router = build_service("t2-calibration", lambda: tmp_path, None)
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     return TestClient(app), tmp_path / "data" / service.adapter.data_type
 
 

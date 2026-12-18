@@ -1,6 +1,6 @@
 """Mx Y 向 RF 频率响应实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFFrequencyResponseParams
 from .run_format import REQUIRED_MAPPING_KEYS
@@ -13,6 +13,25 @@ ADAPTER = TypedWorkflowAdapter(
     "lab_workflows.experiment_modules.mx_y_rf_frequency_response.workflow",
     "lab_workflows.experiment_modules.mx_y_rf_frequency_response.analysis",
 )
+
+def _analysis_state(service, run_id):
+    from .analysis_steps import plain
+    from ...workflow_state import read_state
+    snapshot = service.base_analysis_state(run_id)
+    directory = service.run_directory(run_id)
+    report = directory / "results/analysis.json"
+    if not (directory / "analysis_state.json").exists() and report.is_file():
+        if directory not in report.resolve().parents:
+            raise service.http_error(404, "产物不存在")
+        try:
+            diagnostics = read_state(report)
+        except (OSError, ValueError) as exc:
+            raise service.http_error(422, "拟合诊断无法读取") from exc
+        if not isinstance(diagnostics, dict):
+            raise service.http_error(422, "拟合诊断必须为映射")
+        snapshot["summary"] = diagnostics
+    return plain(snapshot)
+
 
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_y_rf_frequency_response.md",
@@ -44,6 +63,9 @@ DEFINITION = ExperimentDefinition(
         "每个 (幅度, 频率) 点使用 R_BAD_POINT_STD_THRESHOLD_V 与 R_POINT_MAX_ATTEMPTS 判定、保存和重采，耗尽仍不合格则停止并保留诊断。",
         "RF 幅度轴范围在写入前按 rf_coil 安全限值校验。",
     ),
+    workflow_api=WorkflowApi(history="include_history", gate="run_format", format_always=True,
+        analysis_when_readonly=True, analysis_error_code="run_busy", parent_allow_running=True,
+        analysis_state=_analysis_state),
     schema_version=ADAPTER.params_type.schema_version,
     schema_provider=ADAPTER.schema,
     defaults_saver=ADAPTER.save_defaults,

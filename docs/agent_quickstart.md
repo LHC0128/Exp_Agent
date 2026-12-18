@@ -1,0 +1,58 @@
+# Agent 实验平台速查（必读）
+
+外部 Agent 的唯一必读入口。运行目录 GUI 的 HTTP API（`http://127.0.0.1:8000`）是核心：统一持有硬件队列/锁、安全限值、温控时序、取消检查点与安全收尾。CLI 给只有 shell 的 agent 用，MCP 给支持工具调用的宿主用；三种方式语义相同，都经运行目录 GUI 执行，不直连仪器、不修改安全配置。
+
+- **HTTP（核心）**：直接调用运行目录 GUI 路由，受 `agent_api_version` 与 `compact_views` 协议约束。
+- **CLI（shell agent）**：`agent_exp_env\Scripts\python.exe -m tools.lab_client <命令>`，经 `LabClient` 封装 HTTP，stdout 输出 JSON。
+- **MCP（工具调用宿主）**：按 [agent_mcp.md](agent_mcp.md) 安装并注册 stdio 服务，工具名 `lab_*`。
+
+## 标准流程
+
+先查知识层与能力，再发现、预检、运行、读结果；只读查询不需要 `--allow`，不占硬件锁。
+
+| 步骤 | CLI 命令 | HTTP（运行目录 GUI） | MCP 工具 |
+| --- | --- | --- | --- |
+| 1. 能力发现 | `capabilities [--category TYPE] [--query TEXT]` | `GET /api/capabilities` | `lab_capabilities` |
+| 2. 实验目录 | `list [--query TEXT]` | `GET /api/experiments?view=compact` | `lab_list_experiments` |
+| 3. 实验详情 | `show EXP [--full]` | `GET /api/experiments/{id}?view=compact`（`--full` 加 `full=true`） | `lab_show` |
+| 4. 运行或提交 | `run EXP --allow EXP [--allow-param 名=下:上] [--param 名=值] [--dry-run]`；后台显式步骤 `submit EXP --allow EXP --steps a,b ...` | `POST /api/experiments/{id}/preflight` 后 `POST .../runs` 或 `POST .../sessions` | `lab_run`、`lab_submit` |
+| 5. 等待终态 | `wait JOB_ID [--timeout N]` | `GET /api/jobs/{job_id}?view=compact` | `lab_wait` |
+| 6. 读结果 | `results EXP [RUN] [--metric PATH] [--parameter NAME]` | `GET .../runs?view=compact` 或 `.../summary?view=compact` | `lab_results` |
+| 7. 分析 | `analysis EXP RUN`（只读）；`analyze EXP RUN --revision N --steps B01,B02`（写分析产物） | `GET` 或 `POST /api/experiments/{id}/runs/{run_id}/analysis` | `lab_analysis`、`lab_analyze` |
+| 8. 取消 | `cancel JOB_ID` | `POST /api/jobs/{job_id}/cancel` 后 `GET /api/jobs/{job_id}` | `lab_cancel` |
+
+- `run` 阻塞到终态（默认 `--timeout 3600`、`--cleanup-timeout 600`）；`submit` 与 `analyze` 立即返回 `job_id`，用 `wait` 跟踪，后台提交不自动分析。`--dry-run` 只预检不启动；`script-run PATH --allow-script PATH -- <参数>` 经 GUI 代跑脚本。
+- 任务查询成功（退出码 0）不代表实验成功：读 `status`、`error`、`completion_status`、`analysis_status`、`criteria_pass`；`completed` 不代表科学验收通过，`criteria_pass=null` 不等于通过。其他只读命令 `status`、`job`、`jobs`、`compare`、`compose`、`device-read` 及字段细节见 [agent_lab.md](agent_lab.md)。
+- 实验列表每条的 `hw` 是当前设备映射与已保存默认参数的离线硬件预检短字段：`ok` 可运行，`blocked: 原因` 当前硬件不能运行（如缺锁相选件），`unknown: 原因` 表示预检异常，`n/a` 表示归档/legacy 未评估；完整结果见实验详情的 `hardware_availability`（`available` 与 `reasons`），无需等到 `run` 预检才发现。
+
+## 退出码
+
+| 退出码 | 含义 | 输出 |
+| --- | --- | --- |
+| 0 | 查询成功；`run` 为 `completed` 或 `dry_run`；`submit`/`analyze` 任务已创建（不代表实验或分析成功） | stdout 报告 JSON |
+| 1 | 任务已开始但失败、取消、步骤失败或中断 | stdout 仍有报告 JSON（含 `status`、`error`、`run_dir`、`step_states`、`safety_shutdown`） |
+| 2 | 开始前被拒绝或接口错误：参数/授权/预检失败、非运行模式或忙碌、归档实验、旧版 GUI、冲突、`wait` 超时（不取消）等 | stderr 文本，无 JSON；不绕过 |
+| 3 | 已请求取消但未在时限内确认安全收尾（含等待中版本不符） | stderr 文本，无 JSON；立即停止后续全部上机并请用户到 GUI 核查，不要重试 |
+
+- 0/1 时 stdout 为单个 JSON（缩进 2，Windows 管道可用 `python -X utf8`）；2/3 时只在 stderr 输出错误文本；缺少必填参数由 argparse 以退出码 2 结束。
+- `wait` 超时或中断返回 2 且明确「未请求取消」，任务仍由 GUI 持有；`job`/`jobs`/`wait` 查询成功即 0，即使任务 `failed`/`cancelled`。
+
+## 授权与安全
+
+- `run`/`submit` 必须带 `--allow EXP`（可重复）；`script-run` 必须带与路径完全一致的 `--allow-script PATH`。
+- `--param 名=值` 覆盖参数时，必须用 `--allow-param 名=下限:上限`（可省略一端）或 `--allow-param 名=a|b` 授权；未授权、越界、类型不符或非 schema 字段在启动前以退出码 2 拒绝。
+- `--allow`/`--allow-param` 是本次操作记录，不是安全边界；安全限值、预检、队列/锁、取消检查点与安全收尾始终由 GUI 与 `lab_workflows` 强制执行。
+- 真机权限、上机前说明、结束报告与「失败即停」按仓库 `AGENTS.md` 执行（外部宿主同样遵守）；不要取消用户在 GUI 自行启动的任务，发现异常立即报告并请用户取消。
+- 退出码 3：立即停止后续全部上机，不重试，保留现场并请用户到 GUI 核查。退出码 2：报告原因，不绕过、不换路径重试。
+- 旧版 GUI 缺 `agent_api_version`/`compact_views` 时，紧凑查询与写操作直接退出码 2 并报「运行目录 GUI 版本过旧，需要发布」，不回退；旧版 GUI 只有 `cancel` 可用（安全路径不经过版本协商，无条件发取消后用原始 GET 等待，超时或版本不符按退出码 3）。
+- 提交/分析响应丢失或连接中断时，先按 `request_id` 用 `jobs` 或 GUI 查回，确认前不要重复提交；`analyze` 会写/覆盖分析产物，不是只读查询。
+- 本速查不提供真机运行命令示范；实际参数与仪器由实验目标决定。
+
+## 知识层
+
+`knowledge`（HTTP `GET /api/knowledge`，MCP `lab_knowledge`）返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名检索研究笔记；事实卡是 [research/current.yaml](../research/current.yaml)，判读物理问题先按 [research/README.md](../research/README.md)「先估量级」给出量级，再决定是否展开。例：`knowledge --query 线圈`、`knowledge --topic pulse-area --category theory --detail`。
+
+## 需要细节时
+
+- CLI 全部命令、参数、HTTP 路由与字段：[agent_lab.md](agent_lab.md)「1. 命令与 HTTP 对应」「2. 目录、任务与实验信息」「3. 运行、预检与授权」「5. 结果解读与历史查询」「6. 边界与安全规则」。
+- MCP 安装、宿主配置、17 个工具参数与返回结构：[agent_mcp.md](agent_mcp.md)「安装与启动」「工具」「返回格式」。

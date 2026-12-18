@@ -8,11 +8,12 @@ from unittest.mock import Mock, call, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from . import jobs, main
 from .jobs import Job, JobManager, ShutdownInProgressError
 
 
-WAIT_S = 2
+WAIT_S = scaled_timeout(2)
 
 
 def observed(event):
@@ -254,7 +255,7 @@ def test_shutdown_wakes_short_operation_waiter_without_lock_order_deadlock(manag
 
     def short():
         short_thread.append(current_thread())
-        return manager.try_acquire_short_hardware(timeout=10)
+        return manager.try_acquire_short_hardware(timeout=scaled_timeout(10))
 
     with ThreadPoolExecutor(max_workers=1) as pool, patch.object(manager._hardware_condition, "wait", side_effect=wait):
         try:

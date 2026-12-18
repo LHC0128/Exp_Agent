@@ -10,6 +10,8 @@ import pytest
 import yaml
 from scipy import signal
 from scipy.optimize import curve_fit
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps as steps, run_format, stages
 from .models import PhotonShotNoiseParams
 from .storage import save_npz
@@ -294,16 +296,17 @@ def test_options_isolated_and_impacts_match_manifest(tmp_path):
             analysis.AnalysisWorkflow(one, {"PSD_NPERSEG":value})
 
 
+@pytest.mark.timeout(600)
 def test_real_cli_requires_directory_and_writes_only_explicit_run(tmp_path):
     run, other = synthetic_run(tmp_path / "one"), synthetic_run(tmp_path / "two")
     before = frozen_inputs(run)
     script = ROOT / "experiments/Photon_shot_noise_plot.py"
     env = dict(os.environ, MPLBACKEND="Agg")
     result = subprocess.run([sys.executable,"-X","utf8",str(script),str(run)], cwd=ROOT,
-        env=env, capture_output=True, text=True, encoding="utf-8", timeout=90)
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(90))
     assert result.returncode == 0, result.stdout+result.stderr
     assert (run / "results/shot_noise_x.png").is_file()
     assert not (other / "analysis_state.json").exists() and frozen_inputs(run) == before
     result = subprocess.run([sys.executable,"-X","utf8",str(script)], cwd=ROOT,
-        env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(30))
     assert result.returncode == 2 and "run_dir" in result.stderr

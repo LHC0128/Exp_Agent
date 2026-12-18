@@ -15,6 +15,7 @@ import pytest
 import numpy as np
 import yaml
 
+from test_support import scaled_timeout
 from . import analysis, analysis_steps, run_format
 from .models import ScopeCaptureParams
 from .test_workflow import ROOT, scan_params
@@ -206,7 +207,7 @@ class ScopeAnalysisTests(unittest.TestCase):
         run = make_run(self.root)
         result = subprocess.run([str(ROOT / "agent_exp_env/Scripts/python.exe"),
             str(ROOT / "experiments/Scope_Capture_plot.py"), str(run)], cwd=ROOT,
-            capture_output=True, text=True, encoding="utf-8", timeout=60,
+            capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(60),
             env=os.environ | {"PYTHONIOENCODING": "utf-8"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads((run / "results/display.json").read_text(encoding="utf-8"))["sample_count"], 500)
@@ -232,7 +233,7 @@ def test_real_module_requires_explicit_run_outside_repository(tmp_path, mode):
             "lab_workflows.experiment_modules.scope_capture.analysis"]
         started = time.monotonic()
         result = subprocess.run(command, cwd=cwd, env=env, capture_output=True,
-            text=True, encoding="utf-8", timeout=120)
+            text=True, encoding="utf-8", timeout=scaled_timeout(120))
         print(json.dumps(dict(command=command, cwd=str(cwd), mode=mode,
             lab_environment={k: v for k, v in env.items() if k.startswith("LAB_")},
             returncode=result.returncode, elapsed_seconds=time.monotonic() - started), ensure_ascii=False))

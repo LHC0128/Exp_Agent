@@ -10,12 +10,14 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 
+from test_support import scaled_timeout
 from lab_workflows.experiment_modules.noise_spectrum_xy.definition import ADAPTER
 from lab_workflows.experiment_modules.noise_spectrum_xy.test_sine_mode import copy_config, scan_params
 from .jobs import JobManager
-from .noise_spectrum_xy import XYSessionService, create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/noise-spectrum-xy"
 FAKE_MODULE = "lab_workflows.experiment_modules.noise_spectrum_xy.test_stages"
@@ -28,9 +30,9 @@ class XYSessionAPITest(unittest.TestCase):
         self.root = Path(self.temporary.name)
         copy_config(self.root)
         self.manager = JobManager()
-        self.service = XYSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service("noise-spectrum-xy", lambda: self.root, self.manager)
         app = FastAPI()
-        app.include_router(create_router(self.service))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         self.original_execute = ADAPTER._execute
@@ -51,7 +53,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 25
+        deadline = time.monotonic() + scaled_timeout(30)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -62,7 +64,12 @@ class XYSessionAPITest(unittest.TestCase):
         response = self.client.post(f"{BASE}/sessions", json={"parameters": scan_params().to_external()})
         self.assertEqual(response.status_code, 200, response.text)
         value = response.json()
-        self.wait(lambda: self.service.get(value["session_id"])["status"] == "waiting")
+        self.wait(lambda: self.service.get(value["session_id"])["status"] in ("waiting", "closed"))
+        self.assertEqual(
+            self.service.get(value["session_id"])["status"],
+            "waiting",
+            self.manager.get(value["job_id"]).error,
+        )
         return value["session_id"]
 
     def test_workflow_exposes_display_bindings_and_parameter_impacts_without_jobs(self):
@@ -127,7 +134,7 @@ class XYSessionAPITest(unittest.TestCase):
         client = TestClient(main.app)
         self.addCleanup(client.close)
         with patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), \
-                patch.object(main, "xy_sessions", self.service):
+                patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}):
             listing = client.get(f"{BASE}/runs?limit=50&offset=0").json()
             self.assertEqual(listing["total"], 1)
             self.assertEqual(listing["runs"][0]["run_tag"], "saved-history")
@@ -192,7 +199,7 @@ class XYSessionAPITest(unittest.TestCase):
             run.mkdir(parents=True)
             (run / "experiment_config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
         with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), \
-                patch.object(main, "manager", self.manager), patch.object(main, "xy_sessions", self.service):
+                patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}):
             for name, config in configs.items():
                 with self.subTest(name=name), patch.object(self.manager, "create", return_value=SimpleNamespace(
                         public=lambda: {"id": "qualification-job", "status": "queued"})) as create:
@@ -231,7 +238,7 @@ class XYSessionAPITest(unittest.TestCase):
                 path.write_text(yaml.safe_dump(config), encoding="utf-8")
                 before = path.read_bytes()
                 with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), \
-                        patch.object(main, "manager", self.manager), patch.object(main, "xy_sessions", self.service), \
+                        patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}), \
                         patch.object(self.manager, "create", return_value=SimpleNamespace(
                             public=lambda: {"id": "must-not-exist", "status": "queued"})) as create:
                     response = client.post(f"/api/runs/{run.name}/analyze", json={"experiment_id": "noise-spectrum-xy"})
@@ -260,7 +267,7 @@ class XYSessionAPITest(unittest.TestCase):
         configs.append(("early-amp", early))
         configs.append(("running", self.qualification_config() | {"completion_status": "running"}))
         with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), \
-                patch.object(main, "manager", self.manager), patch.object(main, "xy_sessions", self.service):
+                patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}):
             for name, config in configs:
                 with self.subTest(name=name), patch.object(self.manager, "create", return_value=SimpleNamespace(
                         public=lambda: {"id": "compatible-job", "status": "queued"})) as create:
@@ -284,7 +291,7 @@ class XYSessionAPITest(unittest.TestCase):
         session_id = self.create()
         self.assertTrue(self.manager.hardware_lock.locked())
         self.assertEqual(self.client.get(f"{BASE}/sessions/active").json()["session_id"], session_id)
-        self.assertIsNone(XYSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service("noise-spectrum-xy", lambda: self.root, self.manager)[0].active())
         missing = self.client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": 0, "step_ids": ["A03"]})
         self.assertEqual(missing.status_code, 422)
         self.assertIn("设备连接", missing.text)
@@ -307,6 +314,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.assertFalse(self.manager.hardware_lock.locked())
         self.assertIsNone(self.service.active())
 
+    @pytest.mark.timeout(600)
     def test_communication_eof_and_cancel_finish_before_unlock(self):
         for cancel in (False, True):
             session_id = self.create()
@@ -341,14 +349,14 @@ class XYSessionAPITest(unittest.TestCase):
         self.assertEqual(self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"], "extra": 1}).status_code, 422)
         from threading import Event
         release = Event()
-        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(20)):
+        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(scaled_timeout(20))):
             response = self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"]})
             self.assertEqual(response.status_code, 200, response.text)
             duplicate = self.client.post(f"{BASE}/runs/{run.name}/analysis", json={"revision": 0, "step_ids": ["B01"]})
             self.assertEqual(duplicate.headers["X-Error-Code"], "analysis_running")
             from . import main
             from fastapi import HTTPException
-            with patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.object(main, "xy_sessions", self.service):
+            with patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}):
                 with self.assertRaises(HTTPException) as caught:
                     main.analyze_run(run.name, main.AnalysisBody(experiment_id="noise-spectrum-xy"))
                 self.assertEqual(caught.exception.headers["X-Error-Code"], "analysis_running")
@@ -356,9 +364,9 @@ class XYSessionAPITest(unittest.TestCase):
             self.wait(lambda: self.manager.get(response.json()["id"]).status == "completed")
 
         release.clear()
-        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(20)), \
+        with patch.object(ADAPTER, "_execute", side_effect=lambda *a, **kw: release.wait(scaled_timeout(20))), \
                 patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), \
-                patch.object(main, "xy_sessions", self.service):
+                patch.dict(main.workflow_services, {"noise-spectrum-xy": self.service}):
             try:
                 legacy = main.analyze_run(run.name, main.AnalysisBody(experiment_id="noise-spectrum-xy"))
                 self.wait(lambda: self.manager.get(legacy["id"]).status == "running")

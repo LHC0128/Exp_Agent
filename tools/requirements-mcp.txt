@@ -1,0 +1,7 @@
+# MCP stdio 适配隔离环境依赖（Python 3.12；安装位置 .cache/mcp-env）
+# 不进入 agent_exp_env、运行目录或正式发布锁文件；安装/升级依赖按 AGENTS.md 需用户授权。
+# 安装：.cache\mcp-env\Scripts\python.exe -m pip install -r tools\requirements-mcp.txt
+# 说明见 docs/agent_mcp.md。仅固定直接依赖，传递依赖由 pip 解析；版本为本轮实际验证组合。
+mcp==2.3.0
+httpx==0.29.0
+pytest==9.2.0

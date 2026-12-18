@@ -10,9 +10,12 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from lockin_amplifier import daq
 from ...common import WorkflowCancelled, load_mapping
 from ...steps import routed_signal_generator
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition, excitation, stages
 from .models import NoiseSpectrumXYDemod3RParams
 
@@ -46,8 +49,7 @@ def copy_config(root):
     # 当前用户选择 MFLI；只修改临时副本以测试已发布的 HF2 接线。
     path = root / "params/mapping.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        data["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(data, "hf2_dev18246")
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
 
@@ -428,8 +430,7 @@ def test_missing_aux_safety_and_mfli_are_rejected_without_connection(rig):
         workflow.Workflow(rig.params)
     mapping_path = rig.root / "params/mapping.yaml"
     data = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        data["mapping"][key]["device_id"] = "mfli_dev30661"
+    set_existing_lockin_demod_device_id(data, "mfli_dev30661")
     mapping_path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="两路独立主电压"):
         workflow.Workflow(rig.params)
@@ -510,7 +511,7 @@ def test_real_full_entry_subprocess_writes_raw_and_shutdown(tmp_path):
         LAB_TYPED_PARAMETERS=json.dumps(small_params().to_external()))
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", __name__], cwd=ROOT,
-        env=env, capture_output=True, text=True, timeout=60)
+        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(60))
     assert result.returncode == 0, result.stdout + result.stderr
     files = list((tmp_path / "data" / preparation.run_format.DATA_TYPE).glob("*/raw/demod3_r_mean_matrix.npz"))
     assert len(files) == 1

@@ -4,14 +4,19 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from lab_workflows.common import data_root
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response import run_format as mx_y_optimal_frequency_format
+from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.models import MxYOptimalControlRFFrequencyResponseParams
 
 from ..run_paths import chart_export, is_existing_file, run_dir, validate_run_identifier
-from ..workflow_history import WorkflowChart, load_run_charts
+from ..workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, WorkflowChart, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts, migrate_history_parameters,
+)
 from ._shared import router, runtime
 
 MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID = "mx-y-optimal-control-rf-frequency-response"
@@ -35,21 +40,37 @@ class MxYOptimalControlFrequencyRunSummary(BaseModel):
 
 
 @router.get(f"/api/experiments/{MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID}/runs")
-def mx_y_optimal_control_frequency_runs(limit: int = 50, offset: int = 0):
+def mx_y_optimal_control_frequency_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
     """新格式运行列表；旧格式运行不进入专属历史。"""
-    return _mx_y_optimal_control_frequency_runs(limit, offset)
+    value = _mx_y_optimal_control_frequency_runs(limit, offset)
+    compact = compact_run_list_response(
+        MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID, value, query, limit=limit, offset=offset
+    )
+    return compact if compact is not None else value
 
 
 @router.get(
     f"/api/experiments/{MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID}/runs/{{run_id}}/summary",
     response_model=MxYOptimalControlFrequencyRunSummary,
 )
-def mx_y_optimal_control_frequency_run_summary(run_id: str):
+def mx_y_optimal_control_frequency_run_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
     """Mx Y 最优控制 RF 频率响应专属摘要端点。"""
-    return _build_mx_y_optimal_control_frequency_summary(
+    value = _build_mx_y_optimal_control_frequency_summary(
         MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID,
         run_id,
     )
+    compact = compact_run_summary_response(
+        None, MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{MX_Y_OPTIMAL_CONTROL_FREQUENCY_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
@@ -73,6 +94,11 @@ def _build_mx_y_optimal_control_frequency_summary(
     parameters = config.get("parameters")
     if not isinstance(parameters, dict):
         parameters = {}
+    try:
+        parameters = migrate_history_parameters(
+            MxYOptimalControlRFFrequencyResponseParams, parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     comparison = config.get("comparison")
     if not isinstance(comparison, dict):
         comparison = {}

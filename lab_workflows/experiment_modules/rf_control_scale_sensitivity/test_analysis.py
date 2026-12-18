@@ -11,6 +11,7 @@ import warnings
 import numpy as np
 import pytest
 import yaml
+from test_support import scaled_timeout
 from ..mx_y_rf_sensitivity.analysis_core import lorentzian_response
 from .models import RFControlScaleParams
 from . import run_format, stages
@@ -472,7 +473,15 @@ def test_real_offline_subprocess_entrypoint(tmp_path):
     env = {**os.environ, "LAB_TYPED_RUN_DIR": str(path), "LAB_TYPED_PARAMETERS": "{}"}
     # 使用真实薄入口，验证不依赖外部理论文件或在线仪器。
     script = Path(__file__).resolve().parents[3] / "experiments/RF_Control_Scale_Sensitivity_plot.py"
-    process = subprocess.run([sys.executable, str(script), str(path)], env=env, text=True, capture_output=True, timeout=60)
+    process = subprocess.run(
+        [sys.executable, str(script), str(path)],
+        env=env,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        timeout=scaled_timeout(60),
+    )
     assert process.returncode == 0, process.stdout + process.stderr
     assert (path / "results/analysis.json").is_file()
 
@@ -490,9 +499,10 @@ def test_shared_engine_reparent_keeps_state_and_option_keys(tmp_path):
     ctx = AnalysisWorkflow(path)
     assert list(ctx.options) == ["noise_nperseg", "noise_outlier_policy", "band_min_hz", "band_max_hz"]
     assert list(ctx.snapshot()) == ["run_id", "revision", "options", "steps", "fingerprint", "summary"]
+    assert list(ctx.snapshot()["options"]) == ["NOISE_NPERSEG", "NOISE_OUTLIER_POLICY", "SENSITIVITY_BAND_MIN_HZ", "SENSITIVITY_BAND_MAX_HZ"]
     ctx.execute(["B01"])
     saved = json.loads((path / "analysis_state.json").read_text(encoding="utf-8"))
     assert list(saved) == list(ctx.snapshot())
-    assert list(saved["options"]) == list(ctx.options)
+    assert list(saved["options"]) == list(ctx.snapshot()["options"])
     assert list(saved["steps"]) == list(stage.id for stage in stages.ANALYSIS)
     assert (path / "results").is_dir()

@@ -11,9 +11,10 @@ from fastapi.testclient import TestClient
 
 from lab_workflows.experiments import list_experiments
 
+from test_support import scaled_timeout
 from . import main
 from .jobs import JobManager, ShutdownInProgressError
-from .workflow_sessions import WorkflowSessionService, XYSession, XYStageState
+from .workflow_sessions import XYSession, XYStageState
 
 
 def test_analysis_artifact_signatures_accept_legacy_integers_and_content_hashes():
@@ -54,9 +55,7 @@ def test_active_registry_is_fully_wired_to_sessions_routes_and_shutdown():
     assert len(service_ids) == len(set(service_ids)), "会话服务存在重复稳定 ID"
     assert set(service_ids) == active_ids, "活动注册表与会话服务接线不一致"
 
-    instantiated = tuple(
-        value for value in vars(main).values() if isinstance(value, WorkflowSessionService)
-    )
+    instantiated = tuple(main.workflow_services.values())
     assert set(services) == set(instantiated), "退出收尾清单遗漏已实例化会话服务"
 
     client = TestClient(main.app)
@@ -68,11 +67,9 @@ def test_active_registry_is_fully_wired_to_sessions_routes_and_shutdown():
 @pytest.mark.parametrize("body_fails", [False, True])
 def test_all_registered_workflow_sessions_close_before_shutdown(body_fails):
     services = main._workflow_session_services()
-    registered = tuple(
-        value for value in vars(main).values() if isinstance(value, WorkflowSessionService)
-    )
+    registered = tuple(main.workflow_services.values())
     assert set(services) == set(registered)
-    assert main.probe_am_sessions in services
+    assert main.workflow_services["noise-spectrum-xy-uncontrolled-probe-am"] in services
     events = []
     runtime = SimpleNamespace(
         begin_shutdown=lambda: events.append(("begin", -1)),
@@ -115,17 +112,17 @@ def test_lifespan_cancellation_does_not_skip_global_cleanup_or_start_queued_work
 
     def run(job):
         running.set()
-        assert job.cancellation.wait(2)
+        assert job.cancellation.wait(scaled_timeout(2))
         cleaning.set()
-        assert release.wait(2), "测试必须释放收尾屏障"
+        assert release.wait(scaled_timeout(2)), "测试必须释放收尾屏障"
         job.cancellation.raise_if_cancelled()
 
     first = manager.create("experiment:demo", run)
-    assert running.wait(2)
+    assert running.wait(scaled_timeout(2))
     second = manager.create("clock-sync", other_runner)
     with manager._hardware_condition:
         assert manager._hardware_condition.wait_for(
-            lambda: manager.queued_hardware_count() == 1, timeout=2,
+            lambda: manager.queued_hardware_count() == 1, timeout=scaled_timeout(2),
         )
 
     def close():

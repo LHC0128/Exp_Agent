@@ -10,13 +10,14 @@ from threading import Thread
 from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
+from test_support import scaled_timeout
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.definition import ADAPTER
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.test_workflow import copy_known_config, scan_params
 from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.test_analysis import static_source
 from .jobs import JobManager
-from .noise_spectrum_xy_known_noise import KnownNoiseSessionService
-from .workflow_sessions import create_router
+from .conftest import service as build_service
 
 BASE = "/api/experiments/noise-spectrum-xy-known-noise"
 
@@ -28,9 +29,10 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.root = Path(temp.name)
         copy_known_config(self.root)
         self.manager = JobManager()
-        self.service = KnownNoiseSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service(
+            "noise-spectrum-xy-known-noise", lambda: self.root, self.manager)
         app = FastAPI()
-        app.include_router(create_router(self.service))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         execute = ADAPTER._execute
@@ -44,7 +46,7 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.addCleanup(self.stop)
 
     def wait(self, predicate):
-        deadline = time.monotonic()+30
+        deadline = time.monotonic()+scaled_timeout(30)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -53,13 +55,21 @@ class KnownNoiseAPITest(unittest.TestCase):
 
     def stop(self):
         self.service.close_communication()
+        for job in list(self.manager.jobs.values()):
+            if job.status in ("queued", "running"):
+                job.cancellation.cancel()
         self.wait(lambda: all(job.status not in ("queued", "running") for job in self.manager.jobs.values()))
 
     def create(self):
         response = self.client.post(BASE+"/sessions", json={"parameters": scan_params().to_external()})
         self.assertEqual(response.status_code, 200, response.text)
         session_id = response.json()["session_id"]
-        self.wait(lambda: self.service.get(session_id)["status"] == "waiting")
+        self.wait(lambda: self.service.get(session_id)["status"] in ("waiting", "closed"))
+        self.assertEqual(
+            self.service.get(session_id)["status"],
+            "waiting",
+            self.manager.get(response.json()["job_id"]).error,
+        )
         return session_id
 
     def test_waiting_refresh_dependency_revision_and_eof_shutdown(self):
@@ -84,21 +94,26 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.assertEqual(state["steps"]["A15"]["status"], "completed", state)
         self.assertEqual(state["outputs"]["共用触发"], "OFF")
         self.assertFalse(self.manager.hardware_lock.locked())
-        self.assertIsNone(KnownNoiseSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service(
+            "noise-spectrum-xy-known-noise", lambda: self.root, self.manager)[0].active())
 
+    @pytest.mark.timeout(600)
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
         for action in ("cancel", "finish"):
             with self.subTest(action=action):
-                session_id = self.create()
-                state = self.service.get(session_id)
-                if action == "cancel":
-                    self.manager.get(state["job_id"]).cancellation.cancel()
-                else:
-                    self.assertEqual(self.client.post(BASE+f"/sessions/{session_id}/finish", json={"revision": state["revision"]}).status_code, 200)
-                self.wait(lambda: self.service.get(session_id)["status"] == "closed")
-                self.wait(lambda: self.manager.get(state["job_id"]).status not in ("queued", "running"))
-                self.assertEqual(self.service.get(session_id)["steps"]["A15"]["status"], "completed")
-                self.assertFalse(self.manager.hardware_lock.locked())
+                try:
+                    session_id = self.create()
+                    state = self.service.get(session_id)
+                    if action == "cancel":
+                        self.manager.get(state["job_id"]).cancellation.cancel()
+                    else:
+                        self.assertEqual(self.client.post(BASE+f"/sessions/{session_id}/finish", json={"revision": state["revision"]}).status_code, 200)
+                    self.wait(lambda: self.service.get(session_id)["status"] == "closed")
+                    self.wait(lambda: self.manager.get(state["job_id"]).status not in ("queued", "running"))
+                    self.assertEqual(self.service.get(session_id)["steps"]["A15"]["status"], "completed")
+                    self.assertFalse(self.manager.hardware_lock.locked())
+                finally:
+                    self.stop()
 
     def test_manifest_diagram_history_snapshot_and_reanalysis(self):
         flow = self.client.get(BASE+"/workflow").json()
@@ -116,10 +131,11 @@ class KnownNoiseAPITest(unittest.TestCase):
             hf2_daq=dict(actual_rate_Sa_s=1000., DAQ_duration_s=1.),
             scan_params=dict(xy_envelope_voltage_V=[0., 1.]),
             parameters={"RUN_TAG": "history-snapshot"})), encoding="utf-8")
-        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.object(main, "known_noise_sessions", self.service):
+        with TestClient(main.app) as client, patch.object(main, "ROOT", self.root), patch.object(main, "manager", self.manager), patch.dict(main.workflow_services, {"noise-spectrum-xy-known-noise": self.service}):
             self.assertEqual(client.get(BASE+"/runs").json()["total"], 1)
             summary = client.get(BASE+"/runs/history/summary").json()
             self.assertEqual(summary["parameters"]["RUN_TAG"], "history-snapshot")
+            self.assertEqual(summary["parameters"]["Z_CALIBRATION_K_HZ_PER_V"], 0)
             self.assertEqual(summary["artifacts"], {})
             self.assertEqual(client.get(BASE+"/runs/missing/summary").status_code, 404)
             (run / "results").mkdir()
@@ -203,44 +219,47 @@ class KnownNoiseAPITest(unittest.TestCase):
     def test_stop_during_real_child_daq_keeps_lock_until_safety_shutdown(self):
         for action in ("cancel", "eof", "shutdown"):
             with self.subTest(action=action), patch.dict(os.environ, {"KNOWN_TEST_BLOCK_DAQ": "1", "KNOWN_TEST_BLOCK_SHUTDOWN": "1"}):
-                for name in ("daq_waiting", "shutdown_waiting", "release_shutdown"):
-                    (self.root / name).unlink(missing_ok=True)
-                session_id = self.create()
-                response = self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": 0,
-                    "step_ids": [f"A{i:02d}" for i in range(1, 13)]})
-                self.assertEqual(response.status_code, 200, response.text)
-                self.wait(lambda: self.service.get(session_id).get("pending_request") is None)
-                state = self.service.get(session_id)
-                queued = self.manager.create("shutdown-lock-probe", lambda current: "done")
-                response = self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": state["revision"], "step_ids": ["A13"]})
-                self.assertEqual(response.status_code, 200, response.text)
-                self.wait(lambda: (self.root / "daq_waiting").is_file())
-                revision = self.service.get(session_id)["revision"]
-                self.assertEqual(self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": revision, "step_ids": ["A13"]}).status_code, 409)
-                self.assertEqual(self.client.patch(BASE+f"/sessions/{session_id}/parameters", json={"revision": revision, "parameters": {"RUN_TAG": "running"}}).status_code, 409)
-                closer = None
                 try:
-                    if action == "cancel":
-                        self.manager.cancel(state["job_id"])
-                    elif action == "eof":
-                        self.service.close_communication()
-                    else:
-                        closer = Thread(target=self.service.shutdown)
-                        closer.start()
-                    self.wait(lambda: (self.root / "shutdown_waiting").is_file())
-                    self.assertTrue(self.manager.hardware_lock.locked())
-                    self.assertEqual(queued.status, "queued")
-                    self.assertEqual(self.manager.get(state["job_id"]).status, "running")
+                    for name in ("daq_waiting", "shutdown_waiting", "release_shutdown"):
+                        (self.root / name).unlink(missing_ok=True)
+                    session_id = self.create()
+                    response = self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": 0,
+                        "step_ids": [f"A{i:02d}" for i in range(1, 13)]})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.wait(lambda: self.service.get(session_id).get("pending_request") is None)
+                    state = self.service.get(session_id)
+                    queued = self.manager.create("shutdown-lock-probe", lambda current: "done")
+                    response = self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": state["revision"], "step_ids": ["A13"]})
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.wait(lambda: (self.root / "daq_waiting").is_file())
+                    revision = self.service.get(session_id)["revision"]
+                    self.assertEqual(self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": revision, "step_ids": ["A13"]}).status_code, 409)
+                    self.assertEqual(self.client.patch(BASE+f"/sessions/{session_id}/parameters", json={"revision": revision, "parameters": {"RUN_TAG": "running"}}).status_code, 409)
+                    closer = None
+                    try:
+                        if action == "cancel":
+                            self.manager.cancel(state["job_id"])
+                        elif action == "eof":
+                            self.service.close_communication()
+                        else:
+                            closer = Thread(target=self.service.shutdown)
+                            closer.start()
+                        self.wait(lambda: (self.root / "shutdown_waiting").is_file())
+                        self.assertTrue(self.manager.hardware_lock.locked())
+                        self.assertEqual(queued.status, "queued")
+                        self.assertEqual(self.manager.get(state["job_id"]).status, "running")
+                    finally:
+                        (self.root / "release_shutdown").touch()
+                        if closer:
+                            closer.join(timeout=scaled_timeout(20))
+                            self.assertFalse(closer.is_alive())
+                    self.wait(lambda: self.service.get(session_id)["status"] == "closed" and queued.status == "completed")
+                    closed = self.service.get(session_id)
+                    self.assertIsNotNone(closed["safety_shutdown"], closed["steps"]["A15"])
+                    self.assertTrue(closed["safety_shutdown"]["completed"])
+                    self.assertEqual(closed["steps"]["A15"]["status"], "completed")
+                    self.assertEqual(closed["outputs"]["共用触发"], "OFF")
+                    config = yaml.safe_load((self.root / "data" / ADAPTER.data_type / closed["run_id"] / "experiment_config.yaml").read_text(encoding="utf-8"))
+                    self.assertEqual(config["completion_status"], "cancelled")
                 finally:
-                    (self.root / "release_shutdown").touch()
-                    if closer:
-                        closer.join(timeout=20)
-                        self.assertFalse(closer.is_alive())
-                self.wait(lambda: self.service.get(session_id)["status"] == "closed" and queued.status == "completed")
-                closed = self.service.get(session_id)
-                self.assertIsNotNone(closed["safety_shutdown"], closed["steps"]["A15"])
-                self.assertTrue(closed["safety_shutdown"]["completed"])
-                self.assertEqual(closed["steps"]["A15"]["status"], "completed")
-                self.assertEqual(closed["outputs"]["共用触发"], "OFF")
-                config = yaml.safe_load((self.root / "data" / ADAPTER.data_type / closed["run_id"] / "experiment_config.yaml").read_text(encoding="utf-8"))
-                self.assertEqual(config["completion_status"], "cancelled")
+                    self.stop()

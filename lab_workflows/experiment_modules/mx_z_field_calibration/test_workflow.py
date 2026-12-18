@@ -8,9 +8,11 @@ import numpy as np
 import pytest
 import yaml
 from lockin_amplifier import HF2Instrument, DAQResult
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, acquisition, _helpers
 from .models import MxZFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
@@ -40,8 +42,7 @@ def copy_config(root):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -84,7 +85,7 @@ class FakeSignal:
                 self.dc[channel] = float(value)
                 if getattr(self.rig, "shutting_down", False) and (self.rig.root / "pause-shutdown").is_file():
                     (self.rig.root / "shutdown-entered").touch()
-                    deadline = time.monotonic() + 40
+                    deadline = time.monotonic() + scaled_timeout(40)
                     while not (self.rig.root / "release-shutdown").is_file():
                         if time.monotonic() > deadline:
                             raise TimeoutError("假仪器等待收尾释放超时")

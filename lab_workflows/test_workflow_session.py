@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from test_support import scaled_timeout, terminate_process_tree
 from . import workflow_session
 from .common import WorkflowCancelled
 from .workflow_state import read_state, write_state
@@ -222,20 +223,20 @@ def test_real_child_cancel_finishes_before_exit(tmp_path):
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                text=True, encoding="utf-8", env=env)
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + scaled_timeout(10)
         while not (tmp_path / "ready").exists() and process.poll() is None and time.monotonic() < deadline:
             time.sleep(0.01)
         assert (tmp_path / "ready").is_file()
         cancel.touch()
         # 不先关闭 stdin，确保这是外部取消而不是 EOF 路径。
-        process.wait(timeout=10)
+        process.wait(timeout=scaled_timeout(10))
         output, error = process.communicate()
         assert process.returncode != 0 and "WorkflowCancelled" in error, output + error
         state = read_state(tmp_path / "closed.json")
         assert state == {"closed": True, "failure_type": "WorkflowCancelled", "failure": "收到 GUI 安全停止请求"}
     finally:
         if process.poll() is None:
-            process.kill()
+            terminate_process_tree(process)
         process.communicate()
 
 

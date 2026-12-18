@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from GUI.backend import main
 from lab_workflows import control_sources
 from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.models import RFSensitivityDirectAWParams
@@ -93,6 +94,68 @@ def test_summary_uses_recorded_rf_route_and_index(client, tmp_path):
     assert before == (directory / "experiment_config.yaml").read_bytes()
 
 
+def test_summary_migrates_legacy_route_waveform_and_waits_without_rewriting_file(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-snapshot",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    before = (directory / "experiment_config.yaml").read_bytes()
+    response = client.get(f"{BASE}/runs/{directory.name}/summary")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    parameters = data["parameters"]
+    assert parameters["RUN_TAG"] == "legacy-snapshot"
+    assert parameters["CONTROL_WAVEFORM_FILES"] == ["v1/waveforms/optimal_control_waveform.csv"]
+    assert parameters["CONTROL_SCALE_FACTORS"] == {}
+    assert parameters["NOISE_OUTLIER_POLICY"] == "none"
+    assert parameters["SENSITIVITY_BAND_MIN_HZ"] == 3
+    assert parameters["SENSITIVITY_BAND_MAX_HZ"] == 150
+    assert parameters["RF_INPUT_ROUTE"] == "physical"
+    assert parameters["RF_AUX_OUTPUT_IDX"] == 1
+    assert parameters["RF_PHYSICAL_INPUT_SOURCE"] == "voltage1"
+    assert parameters["SYSTEM_SETTLE_S"] == 0.6
+    assert {"CONTROL_WAVEFORM_FILES", "RF_INPUT_ROUTE", "CONTROL_SCALE_FACTORS", "SYSTEM_SETTLE_S"} <= set(data["parameter_migrations"])
+    assert before == (directory / "experiment_config.yaml").read_bytes()
+
+
+def test_compact_summary_exposes_migrated_legacy_parameters(client, tmp_path):
+    legacy_parameters = {
+        "RUN_TAG": "legacy-compact",
+        "ARB_WAVEFORM_FILE": "v1/waveforms/optimal_control_waveform.csv",
+        "RF_SETTLE_TIME": 0.4,
+        "XY_PHASE_SETTLE_TIME": 0.6,
+        "XY_TRIGGER_FREQ": 200,
+        "Z_TRIGGER_FREQ": 200,
+    }
+    directory = create_run(tmp_path, parameters=legacy_parameters)
+    response = client.get(
+        f"{BASE}/runs/{directory.name}/summary",
+        params=[
+            ("view", "compact"),
+            ("parameters", "CONTROL_WAVEFORM_FILES"),
+            ("parameters", "RF_INPUT_ROUTE"),
+            ("parameters", "SYSTEM_SETTLE_S"),
+            ("parameters", "SENSITIVITY_BAND_MIN_HZ"),
+        ],
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["experiment_id"] == EXPERIMENT_ID
+    assert data["run_id"] == directory.name
+    assert {item["name"]: item["value"] for item in data["parameters"]} == {
+        "CONTROL_WAVEFORM_FILES": ["v1/waveforms/optimal_control_waveform.csv"],
+        "RF_INPUT_ROUTE": "physical",
+        "SYSTEM_SETTLE_S": 0.6,
+        "SENSITIVITY_BAND_MIN_HZ": 3,
+    }
+    assert all(item["status"] == "ok" for item in data["parameters"])
+
+
 @pytest.mark.parametrize("changes", [{"schema_version": 1}, {"completion_status": "running"}, {"completion_status": "cancelled"}, {"phase_calibration_status": "failed", "xy_phase_calibration": {"converged": False}}])
 def test_ineligible_runs_do_not_start_analysis(client, tmp_path, monkeypatch, changes):
     directory = create_run(tmp_path, **changes)
@@ -157,6 +220,18 @@ def test_schema_lists_oc_sens_versions_without_choosing_a_default(client, tmp_pa
     assert response.status_code == 200
     assert response.json()["ok"] is False
     assert "请选择" in "；".join(response.json()["errors"])
+
+
+def test_preflight_accepts_xy_trigger_only_without_hidden_z(client, control_source, rig, monkeypatch):
+    monkeypatch.setattr(ADAPTER, "defaults", lambda: control_source)
+    monkeypatch.setattr(ADAPTER, "root", rig.tmp_path)
+    monkeypatch.setattr(main, "load_mapping", lambda: rig.mapping)
+    response = client.post(f"{BASE}/preflight", json={"parameters": {"XY_TRIGGER_FREQ": 200}})
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is True, response.json()
+    resolved = ADAPTER._resolved({"XY_TRIGGER_FREQ": 200})
+    assert resolved.xy_trigger_freq == resolved.z_trigger_freq == 200
+    assert resolved.to_external()["Z_TRIGGER_FREQ"] == 200
 
 
 def comparison_sources(root):
@@ -253,7 +328,7 @@ def test_real_comparison_job_downloads_without_changing_sources(client, tmp_path
     response = client.post(f"{BASE}/compare", json={"runs": [{"run_id": "first"}, {"run_id": "second"}]})
     assert response.status_code == 200
     identifier = response.json()["id"]
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + scaled_timeout(15)
     while time.monotonic() < deadline:
         job = client.get(f"/api/jobs/{identifier}").json()
         if job["status"] in {"completed", "failed", "cancelled"}:
@@ -271,11 +346,11 @@ def test_real_comparison_job_downloads_without_changing_sources(client, tmp_path
 def workflow_client(rig, monkeypatch):
     from fastapi import FastAPI
     from .jobs import JobManager
-    from .rf_sensitivity_direct_aw import RFSessionService, create_router
+    from .conftest import service as build_service
     manager = JobManager()
-    service = RFSessionService(lambda: rig.tmp_path, manager)
+    service, router = build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     original = ADAPTER._execute
     monkeypatch.setattr(ADAPTER, "_execute", lambda module, **kwargs: original(
         "lab_workflows.experiment_modules.rf_sensitivity_direct_aw.test_stages"
@@ -292,7 +367,7 @@ def workflow_client(rig, monkeypatch):
 
 def wait_for(predicate):
     import time
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + scaled_timeout(30)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -362,13 +437,15 @@ def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(w
     client.post(path + "/finish", json={"revision": snapshot["revision"]})
     wait_for(lambda: service.get(session_id)["status"] == "closed" and probe.status == "completed")
     assert service.active() is None
-    from .rf_sensitivity_direct_aw import RFSessionService
-    assert RFSessionService(lambda: rig.tmp_path, manager).active() is None
+    from .conftest import service as build_service
+    assert build_service(EXPERIMENT_ID, lambda: rig.tmp_path, manager)[0].active() is None
 
 
+@pytest.mark.timeout(600)
 def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):
     client, service, manager = workflow_client
     session_id = create_session(client, service, rig)
+    first_job_id = service.get(session_id)["job_id"]
     client.post(f"{BASE}/sessions/{session_id}/steps", json={"revision": 0, "step_ids": [f"A{i:02d}" for i in range(1, 11)]})
     wait_for(lambda: service.get(session_id)["steps"]["A10"]["status"] == "completed" or service.get(session_id)["status"] == "closed")
     assert service.get(session_id)["status"] == "waiting"
@@ -378,7 +455,7 @@ def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):
     assert client.get(f"{BASE}/runs/{run_id}/analysis").status_code == 409
     assert client.get(f"{BASE}/runs/{run_id}/files/..%5Coutside").status_code == 404
     service.close_communication()
-    wait_for(lambda: service.get(session_id)["status"] == "closed")
+    wait_for(lambda: service.get(session_id)["status"] == "closed" and manager.get(first_job_id).status not in ("queued", "running"))
     assert service.get(session_id)["safety_shutdown"]["completed"] is True
     second = create_session(client, service, rig)
     manager.get(service.get(second)["job_id"]).cancellation.cancel()

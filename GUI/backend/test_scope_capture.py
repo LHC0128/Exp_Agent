@@ -17,8 +17,9 @@ from lab_workflows.experiment_modules.scope_capture.test_analysis import make_ru
 from lab_workflows.experiment_modules.scope_capture.test_workflow import (
     ROOT, copy_config, fake_hardware, scan_params,
 )
+from .conftest import service as build_service
 from .jobs import JobManager
-from .scope_capture import ScopeCaptureSessionService, create_router
+from test_support import scaled_timeout
 
 BASE = "/api/experiments/scope-capture"
 FAKE_MODULE = "lab_workflows.experiment_modules.scope_capture.test_workflow"
@@ -31,12 +32,12 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.root = Path(temporary.name)
         copy_config(self.root)
         self.manager = JobManager()
-        self.service = ScopeCaptureSessionService(lambda: self.root, self.manager)
+        self.service, router = build_service("scope-capture", lambda: self.root, self.manager)
         diagram = self.root / self.service.diagram_file
         diagram.parent.mkdir(parents=True)
         shutil.copyfile(ROOT / self.service.diagram_file, diagram)
         app = FastAPI()
-        app.include_router(create_router(self.service, include_history=True))
+        app.include_router(router)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         original = ADAPTER._execute
@@ -48,7 +49,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.addCleanup(self.stop_sessions)
 
     def wait(self, predicate):
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + scaled_timeout(60)
         while time.monotonic() < deadline:
             if predicate():
                 return
@@ -104,7 +105,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         identity = self.create()
         self.assertTrue(self.manager.hardware_lock.locked())
         self.assertEqual(self.client.get(f"{BASE}/sessions/active").json()["session_id"], identity)
-        self.assertIsNone(ScopeCaptureSessionService(lambda: self.root, self.manager).active())
+        self.assertIsNone(build_service("scope-capture", lambda: self.root, self.manager)[0].active())
         missing = self.client.post(f"{BASE}/sessions/{identity}/steps", json=dict(revision=0, step_ids=["A04"]))
         self.assertEqual(missing.status_code, 422)
         self.assertIn("A03", missing.text)
@@ -229,7 +230,8 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
     def test_actual_main_history_routes_and_legacy_analysis_share_qualification_and_mutex(self):
         from . import main
         run = make_run(self.root / "data/Scope_Capture", "valid")
-        with patch.multiple(main, ROOT=self.root, manager=self.manager, scope_capture_sessions=self.service), \
+        with patch.multiple(main, ROOT=self.root, manager=self.manager), \
+                patch.dict(main.workflow_services, {ADAPTER.id: self.service}), \
                 TestClient(main.app) as client:
             listing = client.get(f"{BASE}/runs")
             self.assertEqual(listing.status_code, 200, listing.text)

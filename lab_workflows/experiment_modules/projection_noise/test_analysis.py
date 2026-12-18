@@ -2,6 +2,7 @@
 from dataclasses import replace
 import csv
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,8 @@ import numpy as np
 import pytest
 import yaml
 from scipy import signal
+
+from test_support import scaled_timeout
 from sds_acquisition import AcquisitionResult, save_to_npz, load_npz
 from . import analysis, analysis_steps as steps, stages
 from .models import ProjectionNoiseParams
@@ -358,7 +361,12 @@ def test_junction_results_cannot_archive_raw(tmp_path):
     run = synthetic_run(tmp_path / "run")
     (run / "results").rmdir()
     if sys.platform == "win32":
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")], check=True, capture_output=True)
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")],
+            check=True,
+            capture_output=True,
+            timeout=scaled_timeout(15),
+        )
     else:
         (run / "results").symlink_to(run / "raw", target_is_directory=True)
     try:
@@ -387,12 +395,30 @@ def test_failed_fit_plot_uses_english_annotations_and_real_png_pdf(tmp_path, mon
     assert not (tmp_path / "spin_noise_lorentzian_fit.chart.json").exists()
 
 
+@pytest.mark.timeout(600)
 def test_actual_thin_cli_requires_directory_and_creates_png_pdf(tmp_path):
     run = synthetic_run(tmp_path / "explicit")
     entry = Path(__file__).resolve().parents[3] / "experiments/Projection_noise_plot.py"
-    missing = subprocess.run([sys.executable, str(entry)], capture_output=True, text=True, timeout=30)
+    env = os.environ | {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg"}
+    missing = subprocess.run(
+        [sys.executable, str(entry)],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=scaled_timeout(30),
+    )
     assert missing.returncode != 0 and "run_dir" in missing.stderr
-    result = subprocess.run([sys.executable, str(entry), str(run)], capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [sys.executable, str(entry), str(run)],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=scaled_timeout(60),
+    )
     assert result.returncode == 0, result.stdout + result.stderr
     for name in ("analysis.json", "scope_psd_overview.png", "scope_psd_overview.pdf", "spin_noise_lorentzian_fit.png", "spin_noise_lorentzian_fit.pdf"):
         assert (run / "results" / name).stat().st_size > 0

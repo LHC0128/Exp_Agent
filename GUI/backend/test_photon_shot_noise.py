@@ -10,15 +10,16 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.photon_shot_noise.definition import ADAPTER
 from lab_workflows.experiment_modules.photon_shot_noise.test_workflow import copy_config, small_params
 from lab_workflows.experiment_modules.photon_shot_noise.test_analysis import synthetic_run, frozen_inputs
+from .conftest import service as build_service
 from .jobs import JobManager
-from .photon_shot_noise import PhotonShotNoiseSessionService, create_router
+from test_support import scaled_timeout
 
 ID = "photon-shot-noise"
 BASE = "/api/experiments/" + ID
 
 
 def wait(predicate):
-    deadline = time.monotonic()+90
+    deadline = time.monotonic()+scaled_timeout(90)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -34,7 +35,7 @@ def client(tmp_path, monkeypatch):
     diagram.parent.mkdir(parents=True)
     diagram.write_bytes((Path(__file__).resolve().parents[2] / relative).read_bytes())
     manager = JobManager()
-    service = PhotonShotNoiseSessionService(lambda:tmp_path, manager)
+    service, router = build_service(ID, lambda: tmp_path, manager)
     original = ADAPTER._execute
     def execute(module, **kwargs):
         if module in (ADAPTER.acquisition_module, service.session_module):
@@ -54,7 +55,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "defaults_path", tmp_path / "params/experiments/photon-shot-noise.yaml")
     monkeypatch.setenv("PHOTON_TEST_ROOT", str(tmp_path))
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
@@ -91,7 +92,7 @@ def test_child_revision_dependencies_lock_rerun_and_finish(client):
     state = steps(client, sid, [f"A{i:02d}" for i in range(1,7)])
     assert client.post(f"{BASE}/sessions/{sid}/finish", json={"revision":0}).status_code == 409
     assert client.get(f"{BASE}/sessions/{sid}").json()["revision"] == state["revision"]
-    assert PhotonShotNoiseSessionService(lambda:client.root, client.manager).active() is None
+    assert build_service(ID, lambda: client.root, client.manager)[0].active() is None
     assert client.get(f"{BASE}/runs/{state['run_id']}/analysis").status_code == 409
     state = steps(client, sid, ["A07"])
     first = client.root / "data/Photon_shot_noise" / state["run_id"]
@@ -140,7 +141,7 @@ def test_history_parameters_readonly_real_analysis_and_directory_lock(client, mo
     def blocked(module, **kwargs):
         if module == ADAPTER.analysis_module:
             entered.set()
-            assert release.wait(30)
+            assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     body = dict(revision=state["revision"],step_ids=["B01","B02","B03"],analysis_parameters={"FIT_START_IDX":1})
@@ -148,7 +149,7 @@ def test_history_parameters_readonly_real_analysis_and_directory_lock(client, mo
         response = client.post(f"{BASE}/runs/{run.name}/analysis",json=body)
         assert response.status_code == 200, response.text
         jid = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json=body).status_code == 409
     finally:
         release.set()
@@ -177,7 +178,7 @@ def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, mon
     from . import main
     monkeypatch.setattr(main,"ROOT",client.root)
     monkeypatch.setattr(main,"manager",client.manager)
-    monkeypatch.setattr(main,"photon_sessions",client.service)
+    monkeypatch.setitem(main.workflow_services, ID, client.service)
     http = TestClient(main.app)
     definition = http.get(BASE).json()
     assert definition["id"] == ID and definition["execution_mode"] == "typed_workflow"
@@ -188,14 +189,14 @@ def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, mon
     execute, entered, release = ADAPTER._execute, Event(), Event()
     def blocked(module, **kwargs):
         entered.set()
-        assert release.wait(30)
+        assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER,"_execute",blocked)
     try:
         response = http.post(f"/api/runs/{run.name}/analyze",json={"experiment_id":ID})
         assert response.status_code == 200,response.text
         jid = response.json()["id"]
-        assert entered.wait(5)
+        assert entered.wait(scaled_timeout(5))
         state = client.get(f"{BASE}/runs/{run.name}/analysis").json()
         assert client.post(f"{BASE}/runs/{run.name}/analysis",json={"revision":state["revision"],"step_ids":["B01"]}).status_code == 409
     finally:

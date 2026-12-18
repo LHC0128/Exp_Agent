@@ -8,6 +8,7 @@ from lockin_amplifier import MFLIInstrument
 
 from ...common import load_mapping, WorkflowCancelled
 from ...lockin_compatibility import lockin_preflight
+from ..test_mapping_fixtures import declare_lockin, set_existing_lockin_demod_device_id
 from . import acquisition, preparation, workflow
 from .models import RFSensitivityDirectAWParams
 from .test_workflow import FakeHF2, assert_shutdown, control_source, rig
@@ -28,9 +29,13 @@ class FakeMFLI(FakeHF2):
 def select_model(instance, monkeypatch, model):
     path = instance.tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "mfli_dev30661" if model == "MFLI" else "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "mfli_dev30661" if model == "MFLI" else "hf2_dev18246")
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    if model == "MFLI":
+        devices_path = instance.tmp_path / "params/devices.yaml"
+        devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
+        declare_lockin(devices, "mfli_dev30661", "MFLI", ["MF-MD", "MF-F5M", "MF-DIG"])
+        devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True), encoding="utf-8")
     instance.mapping = load_mapping(instance.tmp_path)
     instance.actual_options = ["MF-MD", "MF-F5M", "MF-DIG"]
 

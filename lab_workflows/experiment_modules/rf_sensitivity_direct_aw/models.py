@@ -105,7 +105,7 @@ class RFSensitivityDirectAWSingleParams(ExperimentParams):
     xy_ctrl_phase_min_r_v: float = parameter(default=1e-12, external_name="XY_CTRL_PHASE_MIN_R_V", label="XY 校相最低 R", unit="V", minimum=1e-15)
     xy_ctrl_phase_min_r_ratio: float = parameter(default=0.1, external_name="XY_CTRL_PHASE_MIN_R_RATIO", label="XY 最低 R / 最佳 R", minimum=0, maximum=1)
 
-    # GUI 只呈现 XY 键；提交时把共同参数同步到隐藏的 Z 键。
+    # GUI 只呈现 XY 键；后端从 XY 派生隐藏的 Z 键，再统一做模型与安全限值校验。
     xy_trigger_freq: float = parameter(default=100.0, external_name="XY_TRIGGER_FREQ", label="XYZ 共同触发频率", unit="Hz", group="basic", minimum=1e-6)
     xy_trigger_amplitude: float = parameter(default=5.0, external_name="XY_TRIGGER_AMPLITUDE", label="共同触发幅度", unit="Vpp", minimum=1e-9)
     xy_trigger_offset: float = parameter(default=2.5, external_name="XY_TRIGGER_OFFSET", label="共同触发偏置", unit="V")
@@ -270,6 +270,10 @@ class RFSensitivityDirectAWSingleParams(ExperimentParams):
     def migrate_external(cls, values: dict[str, Any], schema_version: int) -> dict[str, Any]:
         """AW 满量程自动选择；响应采集改为定长 DAQ，剥离/迁移旧稳定等待与平均键。"""
         migrated = super(RFSensitivityDirectAWSingleParams, cls).migrate_external(values, schema_version)
+        # 隐藏的 Z 触发与共同 XY 触发同值；在类型转换及模型/安全限值校验前派生。
+        for suffix in ("FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"):
+            if f"XY_TRIGGER_{suffix}" in migrated:
+                migrated[f"Z_TRIGGER_{suffix}"] = migrated[f"XY_TRIGGER_{suffix}"]
         # 固定校相策略的派生实验不沿用主实验的可选扫描开关。
         if "Z_PHASE_SCAN_ENABLED" not in cls.external_names():
             migrated.pop("Z_PHASE_SCAN_ENABLED", None)
@@ -282,6 +286,12 @@ class RFSensitivityDirectAWSingleParams(ExperimentParams):
             if old in migrated:
                 migrated[new] = migrated.pop(old)
         return migrated
+
+    @classmethod
+    def migrate_history_external(cls, values: dict[str, Any], schema_version: int = 1) -> dict[str, Any]:
+        """历史摘要复用模型迁移（旧接线、波形版本与等待键），再补齐字段兼容值。"""
+        migrated = cls.migrate_external(dict(values), schema_version)
+        return super(RFSensitivityDirectAWSingleParams, cls).migrate_history_external(migrated, schema_version)
 
     def validate(self, project_root: Path | None = None) -> list[str]:
         root = project_root or find_project_root()

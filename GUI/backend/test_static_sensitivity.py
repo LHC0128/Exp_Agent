@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from . import main
 from .jobs import JobManager
-from .static_sensitivity import StaticSessionService, create_router
+from .conftest import service as build_service
 from lab_workflows.experiment_modules.static_sensitivity.definition import ADAPTER
 from lab_workflows.experiment_modules.static_sensitivity.test_dc_scan import make_run
 from lab_workflows.experiment_modules.static_sensitivity.test_support import fake_rig
@@ -127,9 +127,9 @@ def test_unreadable_config_is_rejected_as_format_error(client,tmp_path,monkeypat
 def workflow_client(tmp_path,monkeypatch):
     with fake_rig(tmp_path) as rig:
         manager=JobManager()
-        service=StaticSessionService(lambda:tmp_path,manager)
+        service, router=build_service("static-sensitivity", lambda:tmp_path,manager)
         app=FastAPI()
-        app.include_router(create_router(service))
+        app.include_router(router)
         original=ADAPTER._execute
         monkeypatch.setattr(ADAPTER,"_execute",lambda module,**kwargs:original(
             "lab_workflows.experiment_modules.static_sensitivity.test_stages" if module.endswith(".session") else module,**kwargs))
@@ -148,7 +148,7 @@ def workflow_client(tmp_path,monkeypatch):
 
 
 def wait_for(predicate):
-    deadline=time.monotonic()+20
+    deadline=time.monotonic()+scaled_timeout(20)
     while time.monotonic()<deadline:
         if predicate():
             return
@@ -221,7 +221,7 @@ def test_real_session_holds_lock_refreshes_applies_and_ends(workflow_client):
     assert service.get(identifier)["safety_shutdown"]["completed"] is True
     assert original==(rig.root / "data" / DATA_TYPE / run_id / "experiment_config.yaml").read_bytes()
     assert service.active() is None
-    assert StaticSessionService(lambda:rig.root,manager).active() is None
+    assert build_service("static-sensitivity", lambda:rig.root,manager)[0].active() is None
 
 
 def test_real_child_rejects_replayed_request_and_stale_revision(workflow_client):
@@ -329,7 +329,7 @@ def test_true_child_keeps_hardware_lock_during_safety_shutdown(workflow_client,m
     finally:
         (rig.root / "release_shutdown").touch()
         if closer:
-            closer.join(timeout=20)
+            closer.join(timeout=scaled_timeout(20))
             assert not closer.is_alive()
     wait_for(lambda:service.get(identifier)["status"]=="closed" and probe.status=="completed")
     assert service.get(identifier)["safety_shutdown"]["completed"] is True

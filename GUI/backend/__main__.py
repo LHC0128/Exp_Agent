@@ -17,8 +17,14 @@ import uvicorn
 import hardware_gate
 
 from .jobs import manager, require_hardware_mode
+from .job_ledger import JobLedger
+from . import main as backend_main
 from .main import app
 from .server_runtime import Server
+
+
+ROOT = backend_main.ROOT
+_INITIAL_ROOT = ROOT
 
 
 HOST = "127.0.0.1"
@@ -123,6 +129,18 @@ def _restart_arguments(options: argparse.Namespace) -> list[str]:
     return arguments
 
 
+def _configure_job_ledger() -> bool:
+    """启动入口挂接持久任务台账并恢复中断记录；不创建空库，直接导入不触发。"""
+    if manager.ledger is not None:
+        manager.recover_from_ledger()
+        return False
+    root = ROOT if ROOT != _INITIAL_ROOT else backend_main.ROOT
+    path = Path(root) / "tmp" / "gui_jobs" / "jobs.sqlite3"
+    manager.attach_ledger(JobLedger(path))
+    manager.recover_from_ledger()
+    return True
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     """启动后端，并支持从运行中的服务优雅自重启。"""
     options = _parse_options(sys.argv[1:] if argv is None else argv)
@@ -143,22 +161,27 @@ def main(argv: Sequence[str] | None = None) -> None:
             name="backend-exit-watch",
             daemon=True,
         ).start()
-    while True:
-        app.state.restart_requested = False
-        server = Server(
-            uvicorn.Config(app, host=HOST, port=port, reload=False),
-            manager,
-        )
-        app.state.uvicorn_server = server
-        if stop_requested.is_set():
-            server.should_exit = True
-        server.run()
-        if stop_requested.is_set() or not app.state.restart_requested:
-            return
-        os.execv(
-            sys.executable,
-            [sys.executable, "-m", "backend", *_restart_arguments(options)],
-        )
+    attached_ledger = _configure_job_ledger()
+    try:
+        while True:
+            app.state.restart_requested = False
+            server = Server(
+                uvicorn.Config(app, host=HOST, port=port, reload=False),
+                manager,
+            )
+            app.state.uvicorn_server = server
+            if stop_requested.is_set():
+                server.should_exit = True
+            server.run()
+            if stop_requested.is_set() or not app.state.restart_requested:
+                return
+            os.execv(
+                sys.executable,
+                [sys.executable, "-m", "backend", *_restart_arguments(options)],
+            )
+    finally:
+        if attached_ledger:
+            manager.attach_ledger(None)
 
 
 if __name__ == "__main__":

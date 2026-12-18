@@ -20,6 +20,7 @@ from unittest.mock import Mock, call, patch
 import numpy as np
 import yaml
 
+from test_support import scaled_timeout
 from . import workflow, preparation, acquisition, _helpers
 from .models import NoiseSpectrumXYParams
 from ...common import WorkflowCancelled, load_mapping, load_safety_limits
@@ -470,7 +471,7 @@ assert not list(Path.cwd().iterdir())
         env = {key: value for key, value in os.environ.items() if not key.startswith("LAB_")}
         with tempfile.TemporaryDirectory(prefix="xy-import-test-") as cwd:
             result = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=cwd,
-                                    env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+                                    env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(30))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout, "")
 
@@ -488,7 +489,7 @@ with fake_hardware(root):
         env = dict(os.environ, XY_TEST_ROOT=str(self.root), LAB_TYPED_PARAMETERS=json.dumps(scan_params().to_external()))
         env.pop("LAB_CANCEL_FILE", None)
         result = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=self.root,
-                                env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
+                                env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(30))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         runs = list((self.root / "data/Noise_Spectrum_XY_Ctrl").iterdir())
         self.assertEqual(len(runs), 1)

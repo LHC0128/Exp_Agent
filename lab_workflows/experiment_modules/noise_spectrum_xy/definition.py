@@ -1,6 +1,6 @@
 """XY 正弦控制噪声谱实验定义。"""
 
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import NoiseSpectrumXYParams
@@ -34,6 +34,7 @@ DEFINITION = ExperimentDefinition(
         "校相和采集时温度开关设为 0 V DC、Output ON，测量后恢复开启电平与 Output ON；最终收尾恢复为 5 V DC + ON。",
         "连接并同步时钟成功后，初始化、校相及扫描均由统一收尾保护：关闭 X/Y 和 Z，保留共用外触发、Pump 载波及 Time_sequence 时序门控输出。",
     ),
+    workflow_api=WorkflowApi(diagram="XY 控制测量噪声谱（正弦）.excalidraw"),
     schema_provider=ADAPTER.schema, schema_version=ADAPTER.params_type.schema_version,
     defaults_saver=ADAPTER.save_defaults,
     preflight_runner=ADAPTER.preflight,

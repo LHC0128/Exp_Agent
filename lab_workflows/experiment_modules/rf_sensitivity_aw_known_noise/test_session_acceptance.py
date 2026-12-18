@@ -10,9 +10,9 @@ import pytest
 import yaml
 
 from GUI.backend.jobs import JobManager
-from GUI.backend.rf_sensitivity_aw_known_noise import RFKnownNoiseSessionService
-from GUI.backend.workflow_sessions import create_router
-from .definition import ADAPTER
+from GUI.backend.session_factory import service_for
+from test_support import scaled_timeout
+from .definition import ADAPTER, DEFINITION
 from .models import RFSensitivityKnownNoiseParams
 from . import workflow
 from .test_workflow import known_rig, rig, control_source, assert_shutdown
@@ -22,7 +22,7 @@ BASE = "/api/experiments/rf-sensitivity-aw-known-noise"
 
 
 def wait_for(predicate):
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + scaled_timeout(120)
     while time.monotonic() < deadline:
         if predicate():
             return
@@ -33,9 +33,9 @@ def wait_for(predicate):
 @pytest.fixture
 def session_client(known_rig, monkeypatch):
     manager = JobManager()
-    service = RFKnownNoiseSessionService(lambda: known_rig.tmp_path, manager)
+    service, router = service_for(DEFINITION, lambda: known_rig.tmp_path, manager)
     app = FastAPI()
-    app.include_router(create_router(service))
+    app.include_router(router)
     execute = ADAPTER._execute
     monkeypatch.setattr(ADAPTER, "_execute", lambda module, **kwargs: execute(
         "lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise.test_session_acceptance"
@@ -94,7 +94,7 @@ def test_session_real_child_queue_revision_refresh_apply_and_finish(session_clie
     assert service.get(session_id)["safety_shutdown"]["completed"]
     assert not manager.hardware_lock.locked()
     assert service.active() is None
-    assert RFKnownNoiseSessionService(lambda: known_rig.tmp_path, manager).active() is None
+    assert service_for(DEFINITION, lambda: known_rig.tmp_path, manager)[0].active() is None
 
 
 @pytest.mark.parametrize("ending", ["eof", "cancel", "shutdown"])

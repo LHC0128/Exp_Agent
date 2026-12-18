@@ -8,6 +8,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps as steps, run_format, stages, fitting
 from .test_workflow import small_params, signal, ROOT
 
@@ -188,7 +190,7 @@ def test_plot_thin_entrypoint_and_adapter_real_subprocess(tmp_path):
     before = frozen_inputs(run)
     env = dict(os.environ, PYTHONUTF8="1", MPLBACKEND="Agg")
     result = subprocess.run([sys.executable, str(ROOT / "experiments/BB_Rpump_DutyScan_Burst_plot.py"), str(run)],
-        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=90)
+        cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(90))
     assert result.returncode == 0, result.stderr
     assert (run / "results/rpump_eff_vs_duty_cycle_pub.png").is_file()
     from .definition import ADAPTER

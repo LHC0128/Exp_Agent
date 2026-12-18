@@ -14,6 +14,8 @@ from lab_workflows.experiment_modules.test_direct_aw_migration import copy_confi
 from lab_workflows.experiment_modules.test_direct_aw_migration_analysis import synthetic_run
 from .jobs import JobManager
 
+from test_support import scaled_timeout
+
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = (
     ("t2_calibration", "T2SessionService", "t2_sessions"),
@@ -23,7 +25,7 @@ SPECS = (
 
 
 def wait(predicate):
-    deadline=time.monotonic()+60
+    deadline=time.monotonic()+scaled_timeout(60)
     while time.monotonic()<deadline:
         if predicate(): return
         time.sleep(.025)
@@ -35,8 +37,8 @@ def client(request,tmp_path,monkeypatch):
     module,classname,main_name=request.param
     copy_configuration(tmp_path)
     install_fake(module,tmp_path,monkeypatch)
-    backend=importlib.import_module("GUI.backend."+module)
-    adapter=backend.ADAPTER
+    definition_module=importlib.import_module(f"lab_workflows.experiment_modules.{module}.definition")
+    adapter=definition_module.ADAPTER
     monkeypatch.setattr(adapter,"root",tmp_path)
     monkeypatch.setattr(adapter,"defaults_path",tmp_path/f"params/experiments/{adapter.id}.yaml")
     params=small_params(module);params.save_yaml(adapter.defaults_path)
@@ -44,7 +46,8 @@ def client(request,tmp_path,monkeypatch):
     (tmp_path/diagram).parent.mkdir(parents=True)
     (tmp_path/diagram).write_bytes((ROOT/diagram).read_bytes())
     manager=JobManager()
-    service=getattr(backend,classname)(lambda:tmp_path,manager)
+    from .session_factory import service_for
+    service,router=service_for(definition_module.DEFINITION,lambda:tmp_path,manager)
     # 子进程只替换仪器工厂，随后进入正式 session.main，不复制业务流程。
     service.session_module="lab_workflows.experiment_modules.test_direct_aw_migration"
     monkeypatch.setenv("MIGRATION_TEST_MODULE",module)
@@ -55,7 +58,7 @@ def client(request,tmp_path,monkeypatch):
         kwargs["cwd"]=ROOT
         return popen([sys.executable,*command[1:]],**kwargs)
     monkeypatch.setattr(typed.subprocess,"Popen",start)
-    app=FastAPI();app.include_router(backend.create_router(service))
+    app=FastAPI();app.include_router(router)
     with TestClient(app) as http:
         http.service,http.manager,http.root,http.module,http.experiment_params=service,manager,tmp_path,module,params
         http.base=f"/api/experiments/{adapter.id}"
@@ -126,6 +129,34 @@ def test_empty_session_finish_keeps_unconnected_outputs_unknown(client):
     wait(lambda:not client.manager.hardware_lock.locked())
 
 
+def test_background_selected_steps_auto_finish_without_manual_commands(client):
+    base = client.base
+    flow = client.get(base + "/workflow").json()
+    finish_id = flow["finish_step_id"]
+    selected = [stage["id"] for stage in flow["acquisition"] if stage["id"] != finish_id]
+    response = client.post(base + "/sessions", json={
+        "parameters": client.experiment_params.to_external(), "step_ids": selected,
+    })
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    sid, jid = payload["session_id"], payload["job_id"]
+
+    wait(lambda: client.manager.get(jid).status in ("completed", "failed", "cancelled"))
+    job = client.manager.get(jid)
+    assert job.status == "completed", job.error
+    state = client.service.get(sid)
+    assert state["status"] == "closed" and state["error"] is None
+    assert state["safety_shutdown"]["completed"]
+    assert state["steps"][finish_id]["status"] == "completed"
+    for step_id in selected:
+        assert state["steps"][step_id]["status"] == "completed", (step_id, state["steps"][step_id])
+    assert state["run_id"]
+    assert client.get(base + "/sessions/active").json() is None
+    rejected = client.post(f"{base}/sessions/{sid}/finish", json={"revision": state["revision"]})
+    assert rejected.status_code == 409 and rejected.headers["X-Error-Code"] == "session_auto"
+    wait(lambda: not client.manager.hardware_lock.locked())
+
+
 def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypatch):
     base=client.base
     run=client.root/"data"/client.service.adapter.data_type/"historical"
@@ -145,14 +176,14 @@ def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypat
     entered,release=Event(),Event()
     adapter=client.service.adapter;execute=adapter._execute
     def blocked(module,**kwargs):
-        entered.set();assert release.wait(30)
+        entered.set();assert release.wait(scaled_timeout(30))
         return execute(module,**kwargs)
     monkeypatch.setattr(adapter,"_execute",blocked)
     body=dict(revision=state["revision"],step_ids=["B01"],analysis_parameters={})
     try:
         response=client.post(base+"/runs/historical/analysis",json=body)
         assert response.status_code==200,response.text
-        jid=response.json()["id"];assert entered.wait(5)
+        jid=response.json()["id"];assert entered.wait(scaled_timeout(5))
         assert client.post(base+"/runs/historical/analysis",json=body).status_code==409
         assert not client.manager.hardware_lock.locked(),"离线分析不能占用硬件锁"
     finally: release.set()
@@ -161,7 +192,7 @@ def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypat
     assert client.get(base+"/runs/historical/analysis").json()["steps"]["B01"]["status"]=="completed"
     assert client.post(base+"/runs/historical/analysis",json=body).status_code==409
     from . import main
-    monkeypatch.setattr(main,client.main_name,client.service)
+    monkeypatch.setitem(main.workflow_services,adapter.id,client.service)
     assert client.service in main._workflow_session_services()
     assert adapter.id in main.WORKFLOW_RUN_FORMATS
     assert TestClient(main.app).get(base+"/workflow").status_code==200

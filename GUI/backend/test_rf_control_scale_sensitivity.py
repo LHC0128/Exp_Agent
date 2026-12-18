@@ -64,7 +64,7 @@ def test_flow_schema_and_all_fields_have_editors(client):
     assert "手动相位" in description and "其余校相不跨点继承" in description
     assert client.get(BASE + "/workflow/diagram").json()["type"] == "excalidraw"
     assert client.get(BASE + "/sessions/active").json() is None
-    assert main.rf_control_scale_sessions in main._workflow_session_services()
+    assert main.workflow_services[run_format.EXPERIMENT_ID] in main._workflow_session_services()
     fixture = Path(__file__).resolve().parents[1] / "frontend/src/pages/rfControlScaleWorkflow.fixture.json"
     assert json.loads(fixture.read_text(encoding="utf-8")) == flow
 
@@ -103,13 +103,42 @@ def test_reanalysis_and_directory_overrides(client, tmp_path, monkeypatch):
     assert response.status_code == 200
     assert yaml.safe_load((path / "experiment_config.yaml").read_text(encoding="utf-8"))["parameters"]["SLOPE_FIT_POINTS"] == 13
     # 这里只验证入队；任务执行前不提前提交目录覆盖值。
-    assert client.get(BASE + f"/runs/{path.name}/analysis").json()["options"]["noise_outlier_policy"] == "mad_high"
+    assert client.get(BASE + f"/runs/{path.name}/analysis").json()["options"]["NOISE_OUTLIER_POLICY"] == "mad_high"
     invalid = client.post(BASE + f"/runs/{path.name}/analysis", json={"revision": state["revision"], "step_ids": ["B04"]})
     assert invalid.status_code == 422
 
 
+def test_analysis_options_use_external_keys_and_accept_both_cases(client, tmp_path, monkeypatch):
+    path = synthetic_run(tmp_path / "data" / run_format.DATA_TYPE / "1014_120000_scale")
+    created = []
+
+    def create_tracked(kind, target, **kwargs):
+        created.append(kwargs["request_binding"]["analysis_parameters"])
+        job = Mock()
+        job.public.return_value = dict(id="analysis", kind=kind, status="queued")
+        return job, True
+
+    monkeypatch.setattr(main.manager, "create_tracked", create_tracked)
+    state = client.get(BASE + f"/runs/{path.name}/analysis").json()
+    assert state["options"] == {
+        "NOISE_NPERSEG": 1000,
+        "NOISE_OUTLIER_POLICY": "mad_high",
+        "SENSITIVITY_BAND_MIN_HZ": 3.0,
+        "SENSITIVITY_BAND_MAX_HZ": 150.0,
+    }
+    upper = {"NOISE_NPERSEG": 512, "NOISE_OUTLIER_POLICY": "none",
+             "SENSITIVITY_BAND_MIN_HZ": 4.0, "SENSITIVITY_BAND_MAX_HZ": 100.0}
+    lower = {"noise_nperseg": 256, "noise_outlier_policy": "mad_high",
+             "band_min_hz": 5.0, "band_max_hz": 120.0}
+    for parameters in (upper, lower):
+        response = client.post(BASE + f"/runs/{path.name}/analysis", json={
+            "revision": state["revision"], "step_ids": ["B01"], "analysis_parameters": parameters})
+        assert response.status_code == 200, response.text
+    assert created == [upper, lower]
+
+
 def test_session_revision_dependencies_finish_and_hardware_queue(client, monkeypatch):
-    service = main.rf_control_scale_sessions
+    service = main.workflow_services[run_format.EXPERIMENT_ID]
     job = Mock(status="running")
     job.cancellation.cancelled = False
     monkeypatch.setattr(main.manager, "get", lambda _: job)

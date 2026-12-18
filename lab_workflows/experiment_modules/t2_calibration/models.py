@@ -49,7 +49,7 @@ class T2CalibrationParams(ExperimentParams):
     scope_sample_rate: float = parameter(default=1.0e6, external_name="SCOPE_SAMPLE_RATE", label="示波器采样率", unit="Sa/s", group="advanced", minimum=1)
     scope_duration: float = parameter(default=0.05, external_name="SCOPE_DURATION", label="FID 采集时长", unit="s", group="basic", minimum=0.000001)
     acq_repeats: int = parameter(default=5, external_name="ACQ_REPEATS", label="每个功率点重复次数", group="basic", minimum=1)
-    hf2_demod_idx: int = parameter(default=1, external_name="HF2_DEMOD_IDX", label="锁相放大器 Demod 索引", visible=False, minimum=0)
+    hf2_demod_idx: int = parameter(default=0, external_name="HF2_DEMOD_IDX", label="锁相放大器 Demod 索引", visible=False, minimum=0)
     hf2_osc_freq_compat: float = parameter(default=90000.0, external_name="HF2_OSC_FREQ", label="锁相放大器 振荡器频率（兼容键）", unit="Hz", visible=False, minimum=1)
     hf2_signal_range: float = parameter(default=2.0, external_name="HF2_SIGNAL_RANGE", label="锁相放大器 输入量程", unit="V", group="advanced", minimum=0.001)
     hf2_demod_tc: float = parameter(default=0.001, external_name="HF2_DEMOD_TC", label="锁相放大器 解调时间常数", unit="s", group="advanced", minimum=0.000001)

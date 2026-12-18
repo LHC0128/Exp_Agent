@@ -2,6 +2,8 @@
 from threading import Event
 import pytest
 from fastapi.testclient import TestClient
+
+from test_support import scaled_timeout
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.test_analysis import build_run
 from .test_mx_y_optimal_control_rf_frequency_response import client, wait, BASE, ADAPTER
 
@@ -18,7 +20,7 @@ def test_real_main_analysis_mutex_both_directions_and_original_summary_keys(clie
     def blocked(module, **kwargs):
         assert kwargs.get("run_dir") == directory
         entered.set()
-        assert release.wait(30)
+        assert release.wait(scaled_timeout(30))
         return execute(module, **kwargs)
     monkeypatch.setattr(ADAPTER, "_execute", blocked)
     with TestClient(main.app) as http:
@@ -32,7 +34,7 @@ def test_real_main_analysis_mutex_both_directions_and_original_summary_keys(clie
                 else http.post(legacy, json=legacy_body))
             assert response.status_code == 200, response.text
             job = client.manager.get(response.json()["id"])
-            assert entered.wait(5)
+            assert entered.wait(scaled_timeout(5))
             assert not client.manager.hardware_lock.locked()
             other = (http.post(legacy, json=legacy_body) if first == "stages"
                 else client.post(staged, json=staged_body))

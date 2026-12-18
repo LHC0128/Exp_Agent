@@ -8,6 +8,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps as steps, analysis_core, run_format
 from .models import NoiseSpectrumXYDemod3RParams
 
@@ -221,7 +223,12 @@ def test_results_directory_link_to_raw_is_rejected(tmp_path):
     (run / "results").rmdir()
     # Windows 使用无需开发者模式的目录联接，Unix 使用符号链接。
     if os.name == "nt":
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")], check=True, capture_output=True)
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(run / "results"), str(run / "raw")],
+            check=True,
+            capture_output=True,
+            timeout=scaled_timeout(15),
+        )
     else:
         (run / "results").symlink_to(run / "raw", target_is_directory=True)
     with pytest.raises(ValueError, match="链接|联接"):
@@ -229,13 +236,14 @@ def test_results_directory_link_to_raw_is_rejected(tmp_path):
     assert (run / "raw" / run_format.RAW_FILE).read_bytes() == raw
 
 
+@pytest.mark.timeout(600)
 def test_real_subprocess_full_plots_and_required_run_directory(tmp_path):
     run = synthetic_run(tmp_path / "cli")
     root = Path(__file__).resolve().parents[3]
     env = dict(os.environ, MPLBACKEND="Agg", LAB_RUN_DIR=str(run), LAB_TYPED_PARAMETERS="{}")
     env.pop("LAB_CANCEL_FILE", None)
     result = subprocess.run([sys.executable, "-X", "utf8", "-m", analysis.__name__], cwd=root, env=env,
-        capture_output=True, text=True, timeout=90)
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(90))
     assert result.returncode == 0, result.stdout + result.stderr
     for name in analysis.PLOTS:
         assert (run / "results" / (name + ".png")).read_bytes().startswith(b"\x89PNG")
@@ -248,7 +256,7 @@ def test_real_subprocess_full_plots_and_required_run_directory(tmp_path):
     for name in ("demod3_r_matrix", "r_spectra"):
         assert not (run / "results" / (name + ".chart.json")).exists(), name
     result = subprocess.run([sys.executable, "-X", "utf8", str(root / "experiments/Noise_Spectrum_XY_Demod3_R_plot.py")],
-        cwd=tmp_path, capture_output=True, text=True, timeout=30)
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(30))
     assert result.returncode != 0 and "run_dir" in result.stderr
 
 

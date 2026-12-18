@@ -5,8 +5,7 @@
 """
 import hashlib
 import json
-import math
-from ...analysis.direct_aw_analysis import ANALYSIS_OPTIONS, DirectAWAnalysis
+from ...analysis.direct_aw_analysis import ANALYSIS_OPTIONS, OPTION_DEFAULTS, DirectAWAnalysis
 from ...analysis.direct_aw_analysis import analyze as run_analysis
 from ...analysis.direct_aw_analysis import main as run_main
 from . import stages, run_format, analysis_steps
@@ -22,29 +21,12 @@ class AnalysisWorkflow(DirectAWAnalysis):
     # 输入协议，所以不切换整轮多控制清单、也不登记子控制产物。
     multi_stages = None
     child_artifacts = {}
+    # 旧实验缺少筛选策略时默认启用保守剔除；旧分析请求的局部拟合点数不再参与。
+    option_defaults = {**OPTION_DEFAULTS, "NOISE_OUTLIER_POLICY": "mad_high"}
+    ignored_options = frozenset({"SLOPE_FIT_POINTS"})
 
-    def __init__(self, run_dir, analysis_parameters=None):
-        # 保留旧分析请求的兼容入口，但局部点数不再参与全曲线色散拟合。
-        overrides = {key: value for key, value in (analysis_parameters or {}).items() if key != "SLOPE_FIT_POINTS"}
-        if overrides.keys() - ANALYSIS_OPTIONS.keys():
-            raise ValueError("包含不支持的分析参数")
-        super().__init__(run_dir, {k: v for k, v in overrides.items() if k == "NOISE_NPERSEG"})
-        self.options.pop("slope_fit_points", None)
-        for external, name in ANALYSIS_OPTIONS.items():
-            fallback = self.config["parameters"].get(external, "mad_high") if name == "noise_outlier_policy" else self.config["parameters"][external]
-            old = self.options.setdefault(name, fallback)
-            value = overrides.get(external, old)
-            if name == "noise_outlier_policy":
-                if value not in ("mad_high", "none"):
-                    raise ValueError("NOISE_OUTLIER_POLICY 必须为 mad_high 或 none")
-            elif isinstance(value, bool) or not isinstance(value, (float, int)) or not math.isfinite(value):
-                raise ValueError(f"{external} 必须为有限数")
-            if value != old:
-                stages.invalidate(self.stages, self.states, "B03")
-            self.options[name] = value
-        if not 0 < self.options["band_min_hz"] < self.options["band_max_hz"]:
-            raise ValueError("公共统计频带必须为递增正数")
-        self.config["analysis_options"] = dict(self.options)
+    def identity_options(self):
+        return dict(ANALYSIS_OPTIONS)
 
     def _archive_from(self, item):
         super()._archive_from(item)

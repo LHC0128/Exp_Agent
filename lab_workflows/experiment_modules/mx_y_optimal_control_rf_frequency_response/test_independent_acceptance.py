@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 import yaml
 
+from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root
 from . import analysis, analysis_steps, workflow
 from .models import MxYOptimalControlRFFrequencyResponseParams
@@ -207,7 +208,7 @@ def test_offline_thin_entry_runs_real_child_and_keeps_raw_and_acquisition_parame
         "analyze=ADAPTER.analyze_cli; ADAPTER.analyze_cli=lambda:analyze(Path(os.environ['LAB_RUN_DIR'])); "
         "runpy.run_path('experiments/Mx_Y_Optimal_Control_RF_Frequency_Response_plot.py',run_name='__main__')")
     result = subprocess.run([sys.executable, "-c", script],
-        cwd=find_project_root(), env=env, capture_output=True, text=True, encoding="utf-8", timeout=45)
+        cwd=find_project_root(), env=env, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(45))
     assert result.returncode == 0, result.stdout + result.stderr
     with np.load(directory / "results/optimal_control_median_response.npz") as data:
         np.testing.assert_array_equal(data["response_median_v"], [2., 5., 8.])

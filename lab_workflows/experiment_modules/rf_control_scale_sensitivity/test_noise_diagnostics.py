@@ -6,6 +6,8 @@ import subprocess
 import sys
 import numpy as np
 import pytest
+
+from test_support import scaled_timeout
 from .noise_diagnostics import classify_groups, diagnose
 from .test_analysis import synthetic_run
 
@@ -53,7 +55,7 @@ def test_reusable_module_entrypoint_accepts_explicit_directory(tmp_path):
     output = tmp_path / "diagnosis"
     result = subprocess.run([sys.executable, "-m",
         "lab_workflows.experiment_modules.rf_control_scale_sensitivity.noise_diagnostics",
-        str(run), "--output", str(output)], capture_output=True, text=True, timeout=90)
+        str(run), "--output", str(output)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=scaled_timeout(90))
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads((output / "diagnostics.json").read_text(encoding="utf-8"))
     assert report["total_groups"] == 3 and report["rejected_records"] == 0

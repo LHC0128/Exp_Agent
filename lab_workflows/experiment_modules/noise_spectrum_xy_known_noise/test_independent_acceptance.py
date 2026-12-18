@@ -13,6 +13,7 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from test_support import scaled_timeout
 from ...plotting import new_figure, save_figure
 from .analysis import AnalysisWorkflow
 from .stages import EXPERIMENT_ID
@@ -134,19 +135,20 @@ def test_editable_diagram_quality_text_and_metadata_match_real_stages():
 def test_missing_identity_rejected_by_both_analysis_entries_and_listing(tmp_path):
     from GUI.backend import main
     from GUI.backend.jobs import JobManager
-    from GUI.backend.noise_spectrum_xy_known_noise import KnownNoiseSessionService
+    from GUI.backend.session_factory import service_for
     from GUI.backend.workflow_sessions import create_router
+    from .definition import DEFINITION
 
     run, config = seeded_run(tmp_path)
     config.pop("experiment_id")
     (run / "experiment_config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     manager = JobManager()
-    service = KnownNoiseSessionService(lambda: tmp_path, manager)
+    service = service_for(DEFINITION, lambda: tmp_path, manager)[0]
     app = FastAPI()
     app.include_router(create_router(service, include_history=True))
     with TestClient(app) as specific, TestClient(main.app) as legacy, \
             patch.object(main, "ROOT", tmp_path), patch.object(main, "manager", manager), \
-            patch.object(main, "known_noise_sessions", service), \
+            patch.dict(main.workflow_services, {EXPERIMENT_ID: service}), \
             patch.object(manager, "create", return_value=Mock(public=lambda: {"id": "invalid"})) as create:
         base = f"/api/experiments/{EXPERIMENT_ID}"
         assert specific.get(base + "/runs/history/analysis").status_code == 422
@@ -166,15 +168,16 @@ def test_missing_identity_rejected_by_both_analysis_entries_and_listing(tmp_path
 def test_legacy_entry_and_listing_reject_invalid_config_before_scheduling(tmp_path, section, key, value):
     from GUI.backend import main
     from GUI.backend.jobs import JobManager
-    from GUI.backend.noise_spectrum_xy_known_noise import KnownNoiseSessionService
+    from GUI.backend.session_factory import service_for
+    from .definition import DEFINITION
 
     run, config = seeded_run(tmp_path)
     config[section][key] = value
     (run / "experiment_config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
     manager = JobManager()
-    service = KnownNoiseSessionService(lambda: tmp_path, manager)
+    service = service_for(DEFINITION, lambda: tmp_path, manager)[0]
     with TestClient(main.app) as client, patch.object(main, "ROOT", tmp_path), \
-            patch.object(main, "manager", manager), patch.object(main, "known_noise_sessions", service), \
+            patch.object(main, "manager", manager), patch.dict(main.workflow_services, {EXPERIMENT_ID: service}), \
             patch.object(manager, "create") as create:
         assert client.post("/api/runs/history/analyze", json={"experiment_id": EXPERIMENT_ID}).status_code == 400
         create.assert_not_called()
@@ -188,25 +191,25 @@ def test_legacy_entry_and_listing_reject_invalid_config_before_scheduling(tmp_pa
 def test_legacy_and_stepwise_analysis_share_directory_lock(tmp_path, first):
     from GUI.backend import main
     from GUI.backend.jobs import JobManager
-    from GUI.backend.noise_spectrum_xy_known_noise import KnownNoiseSessionService
+    from GUI.backend.session_factory import service_for
     from GUI.backend.workflow_sessions import create_router
-    from .definition import ADAPTER
+    from .definition import ADAPTER, DEFINITION
 
     seeded_run(tmp_path)
     manager = JobManager()
-    service = KnownNoiseSessionService(lambda: tmp_path, manager)
+    service = service_for(DEFINITION, lambda: tmp_path, manager)[0]
     app = FastAPI()
     app.include_router(create_router(service))
     entered, release = Event(), Event()
 
     def execute(*args, **kwargs):
         entered.set()
-        assert release.wait(15), "分析屏障未释放"
+        assert release.wait(scaled_timeout(15)), "分析屏障未释放"
 
     base = f"/api/experiments/{EXPERIMENT_ID}"
     with TestClient(app) as specific, TestClient(main.app) as legacy, \
             patch.object(main, "ROOT", tmp_path), patch.object(main, "manager", manager), \
-            patch.object(main, "known_noise_sessions", service), patch.object(ADAPTER, "_execute", execute):
+            patch.dict(main.workflow_services, {EXPERIMENT_ID: service}), patch.object(ADAPTER, "_execute", execute):
         start_old = lambda: legacy.post("/api/runs/history/analyze", json={"experiment_id": EXPERIMENT_ID})
         start_steps = lambda: specific.post(base + "/runs/history/analysis",
             json={"revision": 0, "step_ids": ["B01"]})
@@ -215,13 +218,13 @@ def test_legacy_and_stepwise_analysis_share_directory_lock(tmp_path, first):
         assert response.status_code == 200, response.text
         job = manager.get(response.json()["id"])
         try:
-            assert entered.wait(10)
+            assert entered.wait(scaled_timeout(10))
             assert other().status_code == 409
             assert len(manager.jobs) == 1
             assert not manager.hardware_lock.locked()
         finally:
             release.set()
-            deadline = monotonic() + 10
+            deadline = monotonic() + scaled_timeout(10)
             while job.status in ("queued", "running") and monotonic() < deadline:
                 sleep(.01)
         assert job.status == "completed", job.error

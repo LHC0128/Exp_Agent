@@ -63,7 +63,7 @@ function makeSession() {
 }
 
 function analysisState(runId: string) {
-  return { run_id: runId, revision: 4, options: { noise_nperseg: runId === "1009_latest" ? 800 : 600, ...noiseAnalysisOptions },
+  return { run_id: runId, revision: 4, options: { NOISE_NPERSEG: runId === "1009_latest" ? 800 : 600, ...noiseAnalysisOptions },
     steps: Object.fromEntries(flow.analysis.map(stage => [stage.id, { status: "completed", error: "" }])) };
 }
 
@@ -99,7 +99,15 @@ beforeEach(() => {
   comparisonRuns = [];
   summary = {
     run_id: "1009_latest", name: "test", starred: false, timestamp: "2026-10-09T12:00:00", run_tag: "test", completion_status: "completed", phase_calibration_status: "completed", analysis_status: "completed", can_analyze: true, can_compare: true, comparison_block_reason: "",
-    parameters: { RUN_TAG: "history-tag", ARB_WAVEFORM_FILE: "v1/waveforms/optimal_control_waveform.csv", XY_TRIGGER_FREQ: 200, LOOPBACK_AUX_SCALE: 3.5 }, failure_reason: "", analysis_error: "", analysis_block_reason: "", temperature_control: {}, xy_phase_calibration: { converged: true }, safety_shutdown: { completed: true }, actual_rates: { demod3_noise_Sa_s: 90000 }, hf2_response_snapshot: {}, hf2_noise_snapshot: {},
+    parameters: {
+      RUN_TAG: "history-tag", ARB_WAVEFORM_FILE: "v1/waveforms/optimal_control_waveform.csv",
+      CONTROL_WAVEFORM_FILES: ["v1/waveforms/optimal_control_waveform.csv"], CONTROL_SCALE_FACTORS: {},
+      NOISE_OUTLIER_POLICY: "none", SENSITIVITY_BAND_MIN_HZ: 3, SENSITIVITY_BAND_MAX_HZ: 150,
+      RF_INPUT_ROUTE: "physical", RF_AUX_OUTPUT_IDX: 1, RF_PHYSICAL_INPUT_SOURCE: "voltage1",
+      XY_TRIGGER_FREQ: 200, LOOPBACK_AUX_SCALE: 3.5,
+    },
+    parameter_migrations: ["CONTROL_WAVEFORM_FILES", "NOISE_OUTLIER_POLICY", "RF_AUX_OUTPUT_IDX", "RF_INPUT_ROUTE", "RF_PHYSICAL_INPUT_SOURCE", "SENSITIVITY_BAND_MAX_HZ", "SENSITIVITY_BAND_MIN_HZ"],
+    failure_reason: "", analysis_error: "", analysis_block_reason: "", temperature_control: {}, xy_phase_calibration: { converged: true }, safety_shutdown: { completed: true }, actual_rates: { demod3_noise_Sa_s: 90000 }, hf2_response_snapshot: {}, hf2_noise_snapshot: {},
     artifacts: { "full_analysis.png": "/plot.png?v=1" }, analysis: { response_fit: { success: true, method: "dispersive_curve_fit", slope_V_per_nT: 0.001 }, frequency_response_correction: { applied: true, hwhm_Hz: 560 }, sensitivity: { flat_median_fT_per_sqrtHz: 10, flat_fmin_Hz: 3, flat_fmax_Hz: 560 } },
   };
   mockApi.mockReset();
@@ -206,7 +214,7 @@ it("从实验路由进入三 Tab，切换保留参数，历史填回不启动采
   expect(mockApi.mock.calls.some(([url, options]) => url === `${BASE}/runs` && options?.method === "POST")).toBe(false);
 });
 
-it("保存参数与分组布局，并把共同触发同步到两套旧键", async () => {
+it("保存参数与分组布局，只提交可见的共同触发参数", async () => {
   await renderPage();
   await screen.findByLabelText("运行标签");
   fireEvent.change(screen.getByLabelText("共同触发FREQ"), { target: { value: "200" } });
@@ -219,7 +227,7 @@ it("保存参数与分组布局，并把共同触发同步到两套旧键", asyn
   await screen.findByText("参数与布局已保存");
   const call = mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)!;
   const body = JSON.parse(String(call[1]?.body));
-  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) expect(body.parameters[`XY_TRIGGER_${suffix}`]).toEqual(body.parameters[`Z_TRIGGER_${suffix}`]);
+  for (const suffix of ["FREQ", "AMPLITUDE", "OFFSET", "DUTY", "PHASE"]) expect(body.parameters).not.toHaveProperty(`Z_TRIGGER_${suffix}`);
   expect(body.parameters.CONTROL_WAVEFORM_FILES).toEqual(["v1/waveforms/optimal_control_waveform.csv", "v8/waveforms/optimal_control_waveform.csv"]);
   expect(body.parameter_layout.advanced).toContain("RUN_TAG");
   expect(body.parameters.CONTROL_SCALE_FACTORS).toEqual({ v8: 1.25 });
@@ -270,7 +278,7 @@ it("恢复活动采集任务，显示 ETA 并使用真实 JobView 取消接口",
   await waitFor(() => expect(screen.queryByRole("button", { name: "安全停止" })).toBeNull());
 });
 
-it("成功预检后提交运行，并同步两套触发参数", async () => {
+it("成功预检后提交运行，只提交可见的共同触发参数", async () => {
   await renderPage();
   await screen.findByLabelText("运行标签");
   fireEvent.change(screen.getByLabelText("共同触发FREQ"), { target: { value: "200" } });
@@ -282,7 +290,7 @@ it("成功预检后提交运行，并同步两套触发参数", async () => {
   expect(startIndex).toBeGreaterThan(preflightIndex);
   const body = JSON.parse(String(mockApi.mock.calls[startIndex][1]?.body));
   expect(body.parameters.XY_TRIGGER_FREQ).toBe(200);
-  expect(body.parameters.Z_TRIGGER_FREQ).toBe(200);
+  expect(body.parameters).not.toHaveProperty("Z_TRIGGER_FREQ");
   expect(body.parameters.CONTROL_WAVEFORM_FILES).toEqual(["v8/waveforms/optimal_control_waveform.csv"]);
 });
 
@@ -733,7 +741,7 @@ it("恢复 RF 会话优先于旧任务，共享参数和分类同步，草稿应
   expect(screen.getAllByText("需重跑")).toHaveLength(10);
   const request = mockApi.mock.calls.filter(([url]) => url.endsWith("rf-session/parameters")).at(-1)!;
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({ revision: 7,
-    parameters: { XY_TRIGGER_FREQ: 150, Z_TRIGGER_FREQ: 150, TEMP_SWITCH_ON_LAG_S: 0.8 } });
+    parameters: { XY_TRIGGER_FREQ: 150, TEMP_SWITCH_ON_LAG_S: 0.8 } });
   fireEvent.click(screen.getByRole("button", { name: "保存参数与布局" }));
   await screen.findByText("参数与布局已保存");
   const saved = JSON.parse(String(mockApi.mock.calls.find(([url]) => url === `${BASE}/defaults`)![1]?.body));
@@ -778,7 +786,7 @@ it("历史分析草稿按目录隔离，保存默认值只保存下一次设置�
 });
 
 it("PSD 策略和频带按目录覆盖，使用稳定外部键提交", async () => {
-  noiseAnalysisOptions = { noise_outlier_policy: "mad_high", band_min_hz: 3, band_max_hz: 150 };
+  noiseAnalysisOptions = { NOISE_OUTLIER_POLICY: "mad_high", SENSITIVITY_BAND_MIN_HZ: 3, SENSITIVITY_BAND_MAX_HZ: 150 };
   await renderPage();
   fireEvent.change(screen.getByLabelText("分析操作对象"), { target: { value: "1009_latest" } });
   await waitFor(() => expect(screen.getByLabelText("Welch 段长")).toHaveValue(800));

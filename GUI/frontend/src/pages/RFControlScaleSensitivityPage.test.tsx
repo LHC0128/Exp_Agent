@@ -40,7 +40,7 @@ beforeEach(() => {
     if (url === BASE + "/sessions/test/parameters") return session = { ...session, revision: session.revision + 1, parameters: JSON.parse(String(options?.body)).parameters };
     if (url.startsWith(BASE + "/runs?")) return { runs: [summary], total: 1 };
     if (url.endsWith("/summary")) return summary;
-    if (url.endsWith("/analysis")) return { run_id: "history", revision: 0, options: { noise_nperseg: 128 }, steps: Object.fromEntries(flow.analysis.map(s => [s.id, { status: "pending", error: "" }])) };
+    if (url.endsWith("/analysis")) return { run_id: "history", revision: 0, options: { NOISE_NPERSEG: 128 }, steps: Object.fromEntries(flow.analysis.map(s => [s.id, { status: "pending", error: "" }])) };
     if (url === BASE + "/preflight") return { ok: false, errors: ["实际输出超过电压安全限值"] };
     if (url === BASE + "/derive") return { values: { parameters: JSON.parse(String(options?.body)).parameters } };
     if (url === BASE + "/defaults") return { schema: { fields, parameter_layout_saved: true, parameter_layout: JSON.parse(String(options?.body)).parameter_layout } };

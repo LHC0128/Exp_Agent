@@ -1,5 +1,5 @@
 """BB Burst Pump 功率扫描的强类型定义与无副作用适配器。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from ...acquisition_policy import migrate_system_settle
@@ -34,6 +34,10 @@ class BBPowerAdapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
         return {"run_dir": str(run_dir), "artifacts": [str(p) for p in (run_dir / "results").iterdir() if p.is_file()]}
 
 
+def _summary_parameters(config, path):
+    return run_format.parameters(config, path).to_external()
+
+
 ADAPTER = BBPowerAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, BBPowerScanBurstParams,
     "lab_workflows.experiment_modules.bb_power_scan_burst.workflow",
     "lab_workflows.experiment_modules.bb_power_scan_burst.analysis")
@@ -46,5 +50,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/bb_power_scan_
         "SDS PD 通道读取原子信号，触发通道仅作触发；通道由参数指定，仪器型号与端点按当前映射。"),
     safety_notes=("结束后门控输出、Burst、SYNC 以及最后写入 Pump 电压继续保持，仪器不等于已停止输出。",
         "温控恢复为 5 V DC + ON；其他磁场输出关闭，只断开 TEC；分步等待仍占硬件锁。"),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

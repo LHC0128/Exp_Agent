@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 from collections import deque
@@ -17,6 +19,7 @@ import hardware_gate
 from lab_workflows.common import CancellationToken, ProgressEvent, WorkflowCancelled, find_project_root
 from lab_workflows.setups import bound_setup, capture_setup
 
+from .job_ledger import JobLedger, validate_request_id
 from .instrument_monitor import STAGE as INSTRUMENT_STAGE, merge_event as merge_instrument_event
 
 
@@ -39,6 +42,21 @@ class DevHardwareDisabled(RuntimeError):
     """开发目录后端：需要硬件的任务在入队前拒绝，不建运行目录、不写取消标记。"""
 
 
+class IdempotencyConflict(RuntimeError):
+    """同一 request_id 绑定到不同请求，或原任务上下文已不可用。"""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        original_job_id: str,
+        code: str = "idempotency_conflict",
+    ) -> None:
+        super().__init__(message)
+        self.original_job_id = original_job_id
+        self.code = code
+
+
 def require_hardware_mode() -> None:
     """非运行目录时拒绝硬件任务；运行目录直接返回。"""
     reason = hardware_gate.denial_reason()
@@ -57,6 +75,34 @@ def _json_safe(value: Any) -> Any:
     if hasattr(value, "item"):
         return _json_safe(value.item())
     return value
+
+
+def _experiment_id_from_kind(kind: str) -> str | None:
+    parts = kind.split(":")
+    if len(parts) >= 2 and parts[0] in {"experiment", "session", "analysis", "comparison"}:
+        return parts[1] or None
+    return None
+
+
+def _extract_run_dir(result: Any) -> str | None:
+    if not isinstance(result, dict):
+        return None
+    for key in ("run_dir", "output_dir", "run_directory"):
+        value = result.get(key)
+        if isinstance(value, str) and value:
+            return value
+        if isinstance(value, dict):
+            path = value.get("path")
+            if isinstance(path, str) and path:
+                return path
+    return None
+
+
+def _compact_text(value: Any, limit: int = 2000) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 @dataclass
@@ -79,24 +125,15 @@ class Job:
     setup_id: str | None = None
     #: 子进程上报的仪器状态（InstrumentSnapshot）；不进 events，也不改 stage/message。
     instrument: Any = field(default=None, repr=False)
+    #: 任务台账与幂等键，仅内部使用，不进入既有 public/summary 载荷。
+    request_id: str | None = field(default=None, repr=False)
+    request_fingerprint: str | None = field(default=None, repr=False)
+    session_id: str | None = field(default=None, repr=False)
+    tracked: bool = field(default=False, repr=False)
+    created_order: int = field(default=0, repr=False)
 
     def public(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "kind": self.kind,
-            "setup_id": self.setup_id,
-            "status": self.status,
-            "stage": self.stage,
-            "percent": self.percent,
-            "estimated_remaining_seconds": self.estimated_remaining_seconds,
-            "message": self.message,
-            "created_at": self.created_at,
-            "started_at": self.started_at,
-            "finished_at": self.finished_at,
-            "result": _json_safe(self.result),
-            "error": self.error,
-            "events": _json_safe(self.events),
-        }
+        return self.compact() | {"result": _json_safe(self.result), "events": _json_safe(self.events)}
 
     def summary(self) -> dict[str, Any]:
         """不含 events/result 的轻量摘要，供任务列表使用。"""
@@ -114,6 +151,10 @@ class Job:
             "finished_at": self.finished_at,
         }
 
+    def compact(self) -> dict[str, Any]:
+        """任务详情紧凑视图：省略 events/result 大载荷，保留错误与终态信息。"""
+        return self.summary() | {"error": self.error}
+
 
 class JobManager:
     def __init__(
@@ -121,6 +162,7 @@ class JobManager:
         max_terminal_jobs: int = DEFAULT_MAX_TERMINAL_JOBS,
         *,
         setup_resolver: Callable[[], str] | None = None,
+        ledger: JobLedger | None = None,
     ) -> None:
         if max_terminal_jobs < 0:
             raise ValueError("max_terminal_jobs 不能小于 0")
@@ -140,6 +182,39 @@ class JobManager:
         self._restart_pending = False
         self._shutdown_pending = False
         self._workers: dict[Thread, Job] = {}
+        self.ledger: JobLedger | None = None
+        self._local_records: dict[str, dict[str, Any]] = {}
+        self._local_requests: dict[str, dict[str, Any]] = {}
+        self._order_counter = 0
+        if ledger is not None:
+            self.attach_ledger(ledger)
+
+    def attach_ledger(self, ledger: JobLedger | None) -> None:
+        """挂接或卸载持久台账；不会因挂接空路径而创建数据库。"""
+        with self.jobs_lock:
+            self.ledger = ledger
+            if ledger is not None:
+                try:
+                    self._order_counter = max(self._order_counter, ledger.max_order())
+                except Exception:
+                    logger.warning("读取任务台账序号失败，继续使用内存序号", exc_info=True)
+
+    def recover_from_ledger(self, *, now: str | None = None) -> list[str]:
+        """启动恢复：只把上次未结束的轻量记录标为中断失败，不建线程、不取锁、不重跑。"""
+        with self.jobs_lock:
+            if self.ledger is None:
+                return []
+            try:
+                recovered = self.ledger.recover_incomplete(now=now)
+            except Exception:
+                logger.exception("恢复任务台账失败；启动继续，旧任务不会自动续跑/重跑")
+                return []
+            if recovered:
+                logger.warning(
+                    "后台重启：%d 个未结束任务已标记为中断待核查（未自动续跑/重跑）",
+                    len(recovered),
+                )
+            return recovered
 
     def create(
         self,
@@ -148,7 +223,62 @@ class JobManager:
         *,
         hardware_required: bool = True,
         setup_id: str | None = None,
+        request_id: str | None = None,
+        request_binding: Any = None,
+        record: bool = False,
+        session_id: str | None = None,
     ) -> Job:
+        job, _ = self._create(
+            kind,
+            runner,
+            hardware_required=hardware_required,
+            setup_id=setup_id,
+            request_id=request_id,
+            request_binding=request_binding,
+            record=record,
+            session_id=session_id,
+        )
+        return job
+
+    def create_tracked(
+        self,
+        kind: str,
+        runner: Callable[[Job], Any],
+        *,
+        hardware_required: bool = True,
+        setup_id: str | None = None,
+        request_id: str | None = None,
+        request_binding: Any = None,
+        record: bool = False,
+        session_id: str | None = None,
+    ) -> tuple[Job, bool]:
+        """原子幂等创建并登记轻量台账；返回 (job, 是否本次新建)。"""
+        return self._create(
+            kind,
+            runner,
+            hardware_required=hardware_required,
+            setup_id=setup_id,
+            request_id=request_id,
+            request_binding=request_binding,
+            record=record,
+            session_id=session_id,
+        )
+
+    def _create(
+        self,
+        kind: str,
+        runner: Callable[[Job], Any],
+        *,
+        hardware_required: bool,
+        setup_id: str | None,
+        request_id: str | None,
+        request_binding: Any,
+        record: bool,
+        session_id: str | None,
+    ) -> tuple[Job, bool]:
+        tracked = bool(record or request_id is not None)
+        if request_id is not None:
+            validate_request_id(request_id)
         if hardware_required:
             self.check_hardware_policy()
         elif self.data_write_policy is not None:
@@ -158,7 +288,43 @@ class JobManager:
         with self._hardware_condition:
             self._ensure_accepting_locked()
             self._prune_workers_locked()
-            job = Job(id=uuid4().hex, kind=kind, setup_id=setup_id)
+            fingerprint = (
+                self._request_fingerprint(kind, setup_id, request_binding)
+                if tracked
+                else None
+            )
+            if request_id is not None:
+                existing = self._find_request_record_locked(request_id)
+                if existing is not None:
+                    if existing.get("request_fingerprint") != fingerprint:
+                        raise IdempotencyConflict(
+                            f"request_id 已绑定到其他请求（原任务 job_id={existing['id']}）；未创建新任务",
+                            original_job_id=existing["id"],
+                        )
+                    live = self.jobs.get(existing["id"])
+                    if live is not None:
+                        return live, False
+                    if existing.get("status") in {"queued", "running"}:
+                        raise IdempotencyConflict(
+                            f"request_id 对应的原任务 job_id={existing['id']} 当前不在本进程且状态未确认"
+                            f"（记录为 {existing.get('status')}）；禁止重跑，请核查",
+                            original_job_id=existing["id"],
+                            code="idempotency_replay_unavailable",
+                        )
+                    return self._job_from_record(existing), False
+            self._order_counter += 1
+            job = Job(
+                id=uuid4().hex,
+                kind=kind,
+                setup_id=setup_id,
+                request_id=request_id,
+                request_fingerprint=fingerprint,
+                session_id=session_id,
+                tracked=tracked,
+                created_order=self._order_counter,
+            )
+            if tracked:
+                self._save_new_record_locked(self._queued_record(job))
             self.jobs[job.id] = job
             worker = Thread(
                 target=self._run,
@@ -172,8 +338,160 @@ class JobManager:
             except BaseException:
                 self._workers.pop(worker, None)
                 self.jobs.pop(job.id, None)
+                if tracked:
+                    self._rollback_record_locked(job)
                 raise
-            return job
+            return job, True
+
+    @staticmethod
+    def _request_fingerprint(kind: str, setup_id: str | None, binding: Any) -> str:
+        payload = {
+            "kind": kind,
+            "setup_id": setup_id,
+            "binding": binding if binding is not None else {},
+        }
+        try:
+            encoded = json.dumps(
+                payload,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"request_id 绑定参数无法规范化: {exc}") from exc
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def lookup_idempotent(
+        self,
+        kind: str,
+        request_id: str,
+        request_binding: Any = None,
+    ) -> dict[str, Any] | None:
+        """按 request_id 查已有记录；同键不同规范请求抛 409 语义冲突。"""
+        validate_request_id(request_id)
+        setup_id = self.setup_resolver() if self.setup_resolver is not None else None
+        fingerprint = self._request_fingerprint(kind, setup_id, request_binding)
+        with self.jobs_lock:
+            record = self._find_request_record_locked(request_id)
+            if record is None:
+                return None
+            if record.get("request_fingerprint") != fingerprint:
+                raise IdempotencyConflict(
+                    f"request_id 已绑定到其他请求（原任务 job_id={record['id']}）；未创建新任务",
+                    original_job_id=record["id"],
+                )
+            return record
+
+    def _find_request_record_locked(self, request_id: str) -> dict[str, Any] | None:
+        if self.ledger is None or request_id in self._local_requests:
+            return self._local_requests.get(request_id)
+        return self.ledger.find_by_request_id(request_id)
+
+    def _find_record_by_id_locked(self, job_id: str) -> dict[str, Any] | None:
+        if self.ledger is None or job_id in self._local_records:
+            return self._local_records.get(job_id)
+        return self.ledger.get(job_id)
+
+    def _queued_record(self, job: Job) -> dict[str, Any]:
+        return {
+            "id": job.id,
+            "request_id": job.request_id,
+            "request_fingerprint": job.request_fingerprint,
+            "kind": job.kind,
+            "experiment_id": _experiment_id_from_kind(job.kind),
+            "setup_id": job.setup_id,
+            "status": job.status,
+            "stage": job.stage,
+            "percent": job.percent,
+            "message": _compact_text(job.message),
+            "created_at": job.created_at,
+            "started_at": job.started_at,
+            "finished_at": job.finished_at,
+            "error": _compact_text(job.error),
+            "run_dir": None,
+            "session_id": job.session_id,
+            "recovered": 0,
+            "created_order": job.created_order,
+        }
+
+    def _finished_record(
+        self,
+        job: Job,
+        *,
+        status: str,
+        message: str,
+        result: Any,
+        error: str | None,
+        stage: str,
+        percent: float | None,
+        finished_at: str,
+    ) -> dict[str, Any]:
+        return self._queued_record(job) | {
+            "status": status,
+            "stage": stage,
+            "percent": percent,
+            "message": _compact_text(message),
+            "finished_at": finished_at,
+            "error": _compact_text(error),
+            "run_dir": _extract_run_dir(result),
+        }
+
+    def _remember_record(self, record: dict[str, Any]) -> None:
+        self._local_records[record["id"]] = record
+        if record.get("request_id") is not None:
+            self._local_requests[record["request_id"]] = record
+
+    def _save_new_record_locked(self, record: dict[str, Any]) -> None:
+        if self.ledger is not None:
+            self.ledger.insert(record)
+        else:
+            self._remember_record(record)
+
+    def _save_finished_record_locked(self, record: dict[str, Any]) -> None:
+        if self.ledger is None:
+            self._remember_record(record)
+            return
+        try:
+            self.ledger.update(record)
+        except Exception:
+            # 持久化失败时保留真实终态，避免内存淘汰后重新显示为排队中。
+            self._remember_record(record)
+            raise
+
+    def _rollback_record_locked(self, job: Job) -> None:
+        self._local_records.pop(job.id, None)
+        if job.request_id is not None:
+            self._local_requests.pop(job.request_id, None)
+        if self.ledger is not None:
+            try:
+                self.ledger.delete(job.id)
+            except Exception:
+                logger.exception("回滚任务台账记录失败: %s", job.id)
+
+    @staticmethod
+    def _job_from_record(record: dict[str, Any]) -> Job:
+        run_dir = record.get("run_dir")
+        return Job(
+            id=str(record.get("id") or ""),
+            kind=str(record.get("kind") or ""),
+            status=str(record.get("status") or "failed"),
+            stage=str(record.get("stage") or ""),
+            percent=record.get("percent"),
+            estimated_remaining_seconds=None,
+            message=str(record.get("message") or ""),
+            created_at=str(record.get("created_at") or ""),
+            started_at=record.get("started_at"),
+            finished_at=record.get("finished_at"),
+            result={"run_dir": run_dir} if run_dir else None,
+            error=record.get("error"),
+            setup_id=record.get("setup_id"),
+            request_id=record.get("request_id"),
+            request_fingerprint=record.get("request_fingerprint"),
+            session_id=record.get("session_id"),
+            tracked=True,
+            created_order=int(record.get("created_order") or 0),
+        )
 
     def _ensure_accepting_locked(self) -> None:
         if self._shutdown_pending:
@@ -369,15 +687,35 @@ class JobManager:
     ) -> None:
         """原子地写入终态，并淘汰最旧的已结束任务。"""
         with self.jobs_lock:
+            finished_at = datetime.now().isoformat(timespec="seconds")
+            final_stage = job.stage if stage is None else stage
+            final_percent = job.percent if percent is None else percent
+            if job.tracked:
+                try:
+                    self._save_finished_record_locked(
+                        self._finished_record(
+                            job,
+                            status=status,
+                            message=message,
+                            result=result,
+                            error=error,
+                            stage=final_stage,
+                            percent=final_percent,
+                            finished_at=finished_at,
+                        )
+                    )
+                except Exception:
+                    logger.exception(
+                        "任务 %s 终态台账保存失败；任务终态与安全收尾不受影响",
+                        job.id,
+                    )
             job.status = status
             job.message = message
             job.result = result
             job.error = error
-            if stage is not None:
-                job.stage = stage
-            if percent is not None:
-                job.percent = percent
-            job.finished_at = datetime.now().isoformat(timespec="seconds")
+            job.stage = final_stage
+            job.percent = final_percent
+            job.finished_at = finished_at
             # 终态不再有剩余时间。
             job.estimated_remaining_seconds = None
             self._finished_sequence += 1
@@ -428,20 +766,127 @@ class JobManager:
 
     def get(self, job_id: str) -> Job:
         with self.jobs_lock:
-            try:
-                return self.jobs[job_id]
-            except KeyError as exc:
-                raise KeyError(f"未知任务: {job_id}") from exc
+            job = self.jobs.get(job_id)
+            if job is not None:
+                return job
+            record = self._find_record_by_id_locked(job_id)
+            if record is not None:
+                return self._job_from_record(record)
+            raise KeyError(f"未知任务: {job_id}")
 
     def list_public(self) -> list[dict[str, Any]]:
         """返回从新到旧的一致任务快照。"""
         with self.jobs_lock:
             return [job.public() for job in reversed(list(self.jobs.values()))]
 
-    def list_summaries(self) -> list[dict[str, Any]]:
-        """返回从新到旧的任务摘要，不含事件与结果。"""
+    def list_summaries(
+        self,
+        *,
+        request_id: str | None = None,
+        experiment_id: str | None = None,
+        statuses: list[str] | set[str] | None = None,
+        kind: str | None = None,
+        setup_id: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """无筛选时保持旧行为返回内存任务；带筛选时合并轻量台账与实时内存状态。"""
+        if (
+            request_id is None
+            and experiment_id is None
+            and statuses is None
+            and kind is None
+            and setup_id is None
+            and limit is None
+            and not offset
+        ):
+            with self.jobs_lock:
+                return [job.summary() for job in reversed(list(self.jobs.values()))]
+        status_values = (
+            {str(value) for value in statuses}
+            if statuses is not None
+            else None
+        )
         with self.jobs_lock:
-            return [job.summary() for job in reversed(list(self.jobs.values()))]
+            candidates: dict[str, tuple[int, dict[str, Any]]] = {}
+            filters = dict(request_id=request_id, experiment_id=experiment_id,
+                           status_values=status_values, kind=kind, setup_id=setup_id)
+            if self.ledger is not None:
+                # 取足当前页和被实时记录覆盖的行，无需加载全部历史。
+                count = None if limit is None else offset + limit + len(self.jobs) + len(self._local_records)
+                records = self.ledger.list_records(
+                    request_id=request_id, experiment_id=experiment_id, statuses=status_values,
+                    kind=kind, setup_id=setup_id, limit=count,
+                )
+                for record in records:
+                    if record["id"] not in self.jobs and record["id"] not in self._local_records:
+                        view = self._job_from_record(record)
+                        candidates[view.id] = (view.created_order, view.summary())
+            for record in self._local_records.values():
+                if record["id"] not in self.jobs and self._record_matches(record, **filters):
+                    view = self._job_from_record(record)
+                    candidates[view.id] = (view.created_order, view.summary())
+            for job in self.jobs.values():
+                if self._job_matches(job, **filters):
+                    candidates[job.id] = (job.created_order, job.summary())
+            ordered = [
+                summary
+                for _, summary in sorted(
+                    candidates.values(),
+                    key=lambda item: item[0],
+                    reverse=True,
+                )
+            ]
+            offset_value = max(0, int(offset or 0))
+            if offset_value:
+                ordered = ordered[offset_value:]
+            if limit is not None:
+                ordered = ordered[: max(0, int(limit))]
+            return ordered
+
+    @staticmethod
+    def _record_matches(
+        record: dict[str, Any],
+        *,
+        request_id: str | None,
+        experiment_id: str | None,
+        status_values: set[str] | None,
+        kind: str | None,
+        setup_id: str | None,
+    ) -> bool:
+        if request_id is not None and record.get("request_id") != request_id:
+            return False
+        if experiment_id is not None and record.get("experiment_id") != experiment_id:
+            return False
+        if status_values is not None and record.get("status") not in status_values:
+            return False
+        if kind is not None and record.get("kind") != kind:
+            return False
+        if setup_id is not None and record.get("setup_id") != setup_id:
+            return False
+        return True
+
+    @staticmethod
+    def _job_matches(
+        job: Job,
+        *,
+        request_id: str | None,
+        experiment_id: str | None,
+        status_values: set[str] | None,
+        kind: str | None,
+        setup_id: str | None,
+    ) -> bool:
+        if request_id is not None and job.request_id != request_id:
+            return False
+        if experiment_id is not None and _experiment_id_from_kind(job.kind) != experiment_id:
+            return False
+        if status_values is not None and job.status not in status_values:
+            return False
+        if kind is not None and job.kind != kind:
+            return False
+        if setup_id is not None and job.setup_id != setup_id:
+            return False
+        return True
 
     def has_active_kind(self, kind: str) -> bool:
         with self.jobs_lock:
@@ -461,7 +906,11 @@ class JobManager:
 
     def cancel(self, job_id: str) -> Job:
         with self.jobs_lock:
-            job = self.get(job_id)
+            job = self.jobs.get(job_id)
+            if job is None:
+                if self._find_record_by_id_locked(job_id) is not None:
+                    raise ValueError("任务不在当前进程中运行或已经结束，无法取消")
+                raise KeyError(f"未知任务: {job_id}")
             if job.status not in {"queued", "running"}:
                 raise ValueError("任务已经结束，无法取消")
             job.cancellation.cancel()

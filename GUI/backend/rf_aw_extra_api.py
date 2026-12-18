@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from lab_workflows.common import data_root
@@ -22,6 +22,8 @@ from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.run_format import
 )
 from lab_workflows.experiment_modules.rf_sensitivity_direct_aw import run_format as rf_aw_format
 from lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise import run_format as rf_known_noise_format
+from lab_workflows.experiment_modules.rf_sensitivity_aw_known_noise.models import RFSensitivityKnownNoiseParams
+from lab_workflows.experiment_modules.rf_sensitivity_direct_aw.models import RFSensitivityDirectAWParams
 
 from .run_management import checked_run_path, read_starred, rename_directory, save_starred, split_run_name
 from .run_paths import (
@@ -40,7 +42,11 @@ from .schemas import (
     RFDirectAWRunsResponse,
     RFDirectAWRunSummary,
 )
-from .workflow_history import load_run_charts
+from .workflow_history import (
+    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_view_query,
+    load_run_charts, migrate_history_parameters,
+)
 
 _runtime: Runtime | None = None
 router = APIRouter()
@@ -76,8 +82,17 @@ def _rf_direct_aw_run_item(run_id: str, config: dict, directory: Path, *, identi
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs", response_model=RFDirectAWRunsResponse)
-def rf_direct_aw_runs(limit: int = 50, offset: int = 0, starred_only: bool = False):
-    return _rf_aw_runs(runtime(), RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
+def rf_direct_aw_runs(
+    limit: int = 50,
+    offset: int = 0,
+    starred_only: bool = False,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    value = _rf_aw_runs(runtime(), RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
+    compact = compact_run_list_response(
+        RF_DIRECT_AW_ID, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+    )
+    return compact if compact is not None else value
 
 
 def _rf_aw_runs(rt: Runtime, experiment_id, limit, offset, *, starred_only=False):
@@ -127,8 +142,16 @@ def star_rf_direct_aw_run(run_id: str, body: RFDirectAWRunStarBody):
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs/{{run_id}}/summary", response_model=RFDirectAWRunSummary)
-def rf_direct_aw_summary(run_id: str):
-    return _rf_aw_summary(runtime(), RF_DIRECT_AW_ID, run_id)
+def rf_direct_aw_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    value = _rf_aw_summary(runtime(), RF_DIRECT_AW_ID, run_id)
+    compact = compact_run_summary_response(
+        None, RF_DIRECT_AW_ID, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get(f"/api/experiments/{RF_DIRECT_AW_ID}/runs/{{run_id}}/charts/{{chart_id}}/export")
@@ -169,9 +192,22 @@ def _rf_aw_summary(rt: Runtime, experiment_id, run_id):
                 artifacts[f"controls/{version}/{name}"] = (
                     f"/api/experiments/{experiment_id}/runs/{quote(run_id, safe='')}/controls/"
                     f"{quote(version, safe='')}/artifacts/{name}?v={path.stat().st_mtime_ns}")
+    raw_parameters = config.get("parameters")
+    if not isinstance(raw_parameters, dict):
+        raise HTTPException(422, "运行参数快照必须为映射")
+    params_types = {
+        RF_DIRECT_AW_ID: RFSensitivityDirectAWParams,
+        rf_known_noise_format.EXPERIMENT_ID: RFSensitivityKnownNoiseParams,
+    }
+    try:
+        parameters = migrate_history_parameters(
+            params_types.get(experiment_id), raw_parameters, config.get("schema_version", 1))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, f"历史参数迁移失败：{exc}") from exc
     return {
         **_rf_direct_aw_run_item(run_id, config, directory, identity=identity),
-        "parameters": config["parameters"], "signal_chain": config.get("signal_chain", identity.SIGNAL_CHAIN), "can_analyze": not reason,
+        "parameters": parameters, "parameter_migrations": sorted(set(parameters) - set(raw_parameters)),
+        "signal_chain": config.get("signal_chain", identity.SIGNAL_CHAIN), "can_analyze": not reason,
         "analysis_block_reason": reason,
         "failure_reason": config.get("failure_reason") or "",
         "analysis_error": config.get("analysis_error") or "",
@@ -278,13 +314,31 @@ def _rf_aw_comparison_artifact(experiment_id, comparison_id, name):
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs", response_model=RFDirectAWRunsResponse)
-def rf_known_noise_runs(limit: int = 50, offset: int = 0):
-    return _rf_aw_runs(runtime(), rf_known_noise_format.EXPERIMENT_ID, limit, offset)
+def rf_known_noise_runs(
+    limit: int = 50,
+    offset: int = 0,
+    query: CompactViewQuery = Depends(compact_view_query),
+):
+    experiment_id = rf_known_noise_format.EXPERIMENT_ID
+    value = _rf_aw_runs(runtime(), experiment_id, limit, offset)
+    compact = compact_run_list_response(
+        experiment_id, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+    )
+    return compact if compact is not None else value
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/summary", response_model=RFDirectAWRunSummary)
-def rf_known_noise_summary(run_id: str):
-    return _rf_aw_summary(runtime(), rf_known_noise_format.EXPERIMENT_ID, run_id)
+def rf_known_noise_summary(
+    run_id: str,
+    query: CompactSummaryQuery = Depends(compact_summary_query),
+):
+    experiment_id = rf_known_noise_format.EXPERIMENT_ID
+    value = _rf_aw_summary(runtime(), experiment_id, run_id)
+    compact = compact_run_summary_response(
+        None, experiment_id, run_id, value, query,
+        runtime_services=runtime().workflow_session_services(),
+    )
+    return compact if compact is not None else value
 
 
 @router.get("/api/experiments/rf-sensitivity-aw-known-noise/runs/{run_id}/charts/{chart_id}/export")

@@ -12,6 +12,8 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from ...common import load_mapping, WorkflowCancelled
 from ...steps import routed_signal_generator
 from . import workflow, preparation, acquisition, stages
@@ -394,7 +396,7 @@ def test_invalid_parameters_before_connect(tmp_path, monkeypatch, values):
 def test_real_full_subprocess(tmp_path):
     copy_config(tmp_path)
     env=os.environ | {"BB_POWER_TEST_ROOT":str(tmp_path),"BB_POWER_TEST_FULL":"1", "PYTHONUTF8":"1", "MPLBACKEND":"Agg"}
-    result=subprocess.run([sys.executable,"-m",__name__],cwd=ROOT,env=env,text=True,encoding="utf-8",capture_output=True,timeout=60)
+    result=subprocess.run([sys.executable,"-m",__name__],cwd=ROOT,env=env,text=True,encoding="utf-8",capture_output=True,timeout=scaled_timeout(60))
     assert result.returncode == 0,result.stdout+result.stderr
     runs=list((tmp_path/"data/bb_rpump_power_scan_burst").iterdir())
     assert len(runs) == 1 and (runs[0]/"raw/shot_p01_avg.npz").is_file()

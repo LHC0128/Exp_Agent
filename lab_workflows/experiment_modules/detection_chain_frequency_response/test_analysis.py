@@ -15,6 +15,7 @@ import pytest
 import numpy as np
 import yaml
 
+from test_support import scaled_timeout
 from . import stages
 from .analysis import AnalysisWorkflow, analyze
 from .models import DetectionChainFrequencyResponseParams
@@ -169,7 +170,7 @@ def test_real_module_requires_explicit_run_outside_repository(tmp_path, mode):
             "lab_workflows.experiment_modules.detection_chain_frequency_response.analysis"]
         started = time.monotonic()
         result = subprocess.run(command, cwd=cwd, env=env, capture_output=True,
-            text=True, encoding="utf-8", timeout=120)
+            text=True, encoding="utf-8", timeout=scaled_timeout(120))
         print(json.dumps(dict(command=command, cwd=str(cwd), mode=mode,
             lab_environment={k: v for k, v in env.items() if k.startswith("LAB_")},
             returncode=result.returncode, elapsed_seconds=time.monotonic() - started), ensure_ascii=False))

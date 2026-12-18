@@ -1,5 +1,5 @@
 """光子散粒噪声的正式强类型定义；导入、schema 和预检均不连接硬件。"""
-from ...experiments.contracts import ExperimentDefinition
+from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
 from ...acquisition_policy import migrate_system_settle
@@ -39,6 +39,10 @@ class PhotonShotNoiseAdapter(WorkflowPreflightMixin, TypedWorkflowAdapter):
 ADAPTER = PhotonShotNoiseAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, PhotonShotNoiseParams,
     "lab_workflows.experiment_modules.photon_shot_noise.workflow",
     "lab_workflows.experiment_modules.photon_shot_noise.analysis")
+def _summary_parameters(config, path):
+    return run_format.parameters(config).to_external()
+
+
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/Photon_shot_noise.md", id=run_format.EXPERIMENT_ID, title="光子散粒噪声", category="measurement",
     family="fundamental-noise", variant="photon", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "信号发生器", "锁相放大器", "TEC103"),
@@ -50,5 +54,7 @@ DEFINITION = ExperimentDefinition(documentation="docs/experiments/Photon_shot_no
     safety_notes=("扫描电压、主场和目标温度在连接前和写入前校验。Pump 输出始终关闭。",
         "每次重复恢复温控后保存；取消不作为坏记录吞掉，恢复/写盘失败抢救已读数据。",
         "收尾保留已执行的主场、Probe、Pump OFF 与锁相设置；温控恢复 5 V DC + ON，只断开 TEC。"),
+    workflow_api=WorkflowApi(history="history_router", gate="run_format",
+        summary_parameters=_summary_parameters),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
     derive_runner=ADAPTER.derive, experiment_runner=ADAPTER.run, analysis_runner=ADAPTER.analyze)

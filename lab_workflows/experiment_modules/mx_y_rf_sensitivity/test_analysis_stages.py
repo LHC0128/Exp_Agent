@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import workflow, analysis, analysis_steps, run_format
 from .analysis_plotting import _plot_full_analysis
 from .models import MxYRFParams
@@ -142,7 +144,7 @@ def test_analysis_real_module_entrypoint_writes_results_and_rejects_unknown_over
     environment = os.environ.copy()
     environment.update(LAB_RUN_DIR=str(directory), LAB_TYPED_PARAMETERS="{}", MPLBACKEND="Agg", PYTHONUTF8="1")
     completed = subprocess.run([sys.executable, "-m", "lab_workflows.experiment_modules.mx_y_rf_sensitivity.analysis"],
-        env=environment, capture_output=True, text=True, encoding="utf-8", timeout=50)
+        env=environment, capture_output=True, text=True, encoding="utf-8", timeout=scaled_timeout(50))
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert (directory / "results/analysis.json").is_file()
     assert (directory / "results/amplitude_response.png").is_file()

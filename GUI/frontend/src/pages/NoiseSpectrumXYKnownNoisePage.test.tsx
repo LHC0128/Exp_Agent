@@ -68,7 +68,7 @@ beforeEach(() => {
     completion_status: "completed",
     analysis_status: "completed",
     analysis_error: "",
-    parameters: { RUN_TAG: "history-tag" },
+    parameters: { RUN_TAG: "history-tag", Z_CALIBRATION_K_HZ_PER_V: 0 },
     artifacts: { "measured_vs_truth.png": "/compare.png?v=1" },
   };
   mockApi.mockReset();

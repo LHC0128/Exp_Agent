@@ -8,6 +8,8 @@ import sys
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from . import analysis, analysis_steps, run_format, stages
 from .fitting import fit_one_shot
 from .test_workflow import small_params, signal, ROOT
@@ -138,7 +140,7 @@ def test_identity_versions_running_and_invalid_overrides(tmp_path):
 def test_explicit_subprocess_entry(tmp_path):
     run=synthetic_run(tmp_path/"run"); before=frozen_inputs(run)
     result=subprocess.run([sys.executable,str(ROOT/"experiments/BB_Rpump_PowerScan_Burst_plot.py"),str(run)],cwd=tmp_path,
-        env=os.environ|{"MPLBACKEND":"Agg","PYTHONUTF8":"1"},text=True,encoding="utf-8",capture_output=True,timeout=120)
+        env=os.environ|{"MPLBACKEND":"Agg","PYTHONUTF8":"1"},text=True,encoding="utf-8",capture_output=True,timeout=scaled_timeout(120))
     assert result.returncode==0,result.stdout+result.stderr
     assert (run/"results/analysis_pub.json").is_file() and (run/"results/rpump_eff_vs_pump_power_pub.png").is_file()
     assert frozen_inputs(run)==before

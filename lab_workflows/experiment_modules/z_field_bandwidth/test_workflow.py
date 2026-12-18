@@ -12,9 +12,12 @@ import time
 import numpy as np
 import pytest
 import yaml
+
+from test_support import scaled_timeout
 from lockin_amplifier.hf2 import HF2Instrument
 from ...common import load_mapping, WorkflowCancelled
 from ...steps import routed_signal_generator
+from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from .models import ZFieldBandwidthParams
 from . import acquisition, excitation, preparation, workflow, stages
 
@@ -50,8 +53,7 @@ def copy_config(root):
     shutil.copytree(ROOT / "params", root / "params")
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"):
-        config["mapping"][key]["device_id"] = "hf2_dev18246"
+    set_existing_lockin_demod_device_id(config, "hf2_dev18246")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -419,7 +421,7 @@ def test_invalid_parameters_before_connection(rig, key, value):
 def test_mfli_rejected_without_fallback_or_connection(rig):
     path = rig.root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for key in ("lockin_demod0", "lockin_demod1"): config["mapping"][key]["device_id"] = "mfli_dev30661"
+    set_existing_lockin_demod_device_id(config, "mfli_dev30661")
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     with pytest.raises(ValueError,match="MFLI"): workflow.Workflow(rig.params,project_root=rig.root)
     assert not rig.events
@@ -477,7 +479,7 @@ def test_real_full_subprocess(tmp_path):
     copy_config(tmp_path)
     env = dict(os.environ, Z_BANDWIDTH_TEST_ROOT=str(tmp_path), Z_BANDWIDTH_TEST_FULL="1", LAB_TYPED_PARAMETERS=json.dumps(small_params().to_external()))
     env.pop("LAB_CANCEL_FILE",None)
-    result = subprocess.run([sys.executable,"-X","utf8","-m",__name__],cwd=ROOT,env=env,capture_output=True,text=True,encoding="utf-8",timeout=60)
+    result = subprocess.run([sys.executable,"-X","utf8","-m",__name__],cwd=ROOT,env=env,capture_output=True,text=True,encoding="utf-8",timeout=scaled_timeout(60))
     assert result.returncode == 0,result.stdout+result.stderr
     files = list((tmp_path / "data/Z_Field_Bandwidth_Measurement").glob("*/raw/frequency_index.json"))
     assert len(files) == 1 and len(json.loads(files[0].read_text(encoding="utf-8"))) == 3
