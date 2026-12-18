@@ -25,7 +25,7 @@ from test_support import scaled_timeout
 from . import workflow, preparation, acquisition, _helpers
 from .models import NoiseSpectrumXYParams
 from ...common import WorkflowCancelled, load_mapping, load_safety_limits
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 
 ROOT = Path(__file__).resolve().parents[3]
 MODULE = "lab_workflows.experiment_modules.noise_spectrum_xy.workflow"
@@ -83,8 +83,10 @@ def fake_hardware(root):
             factory = stack.enter_context(patch(target, return_value=devices[name]))
             stack.enter_context(patch.object(workflow, target.rsplit(".", 1)[1], factory))
             stack.enter_context(patch.object(preparation, target.rsplit(".", 1)[1], factory))
-        stack.enter_context(patch.object(routed_signal_generator, "create_signal_generator",
-                                        side_effect=lambda cfg: by_resource[cfg["resource"]]))
+        # 线圈驱动经 resolve_drive 首次连接 DG 时走 field_drive 的工厂；同一 resource 在会话内复用。
+        for module in (routed_signal_generator, field_drive):
+            stack.enter_context(patch.object(module, "create_signal_generator",
+                                            side_effect=lambda cfg: by_resource[cfg["resource"]]))
         clocks = stack.enter_context(patch("lab_workflows.steps.synchronize_connected_clocks",
                                           return_value={"verified": True}))
         stack.enter_context(patch.object(workflow, "synchronize_connected_clocks", clocks))
@@ -194,7 +196,12 @@ class NoiseSpectrumXYSineTest(unittest.TestCase):
 
     def test_shutdown_preserves_pump_gate_and_common_trigger(self):
         devices = {name: Mock() for name in ("dg_comp", "dg_sweep", "dg_mod", "dg_temp", "tec")}
-        report = workflow.safe_scan_outputs_off(devices)
+        mapping = load_mapping(self.root)
+        devices["dg_sweep"].resource_string = mapping["Z_magnetic_field"]["resource"]
+        # Z 只关断：经驱动按映射端点归零关闭，不在 dg_sweep 路由里。
+        z = field_drive.resolve_drive("Z_magnetic_field", mapping=mapping, needs={"dc"},
+                                      devices={"dg_sweep": devices["dg_sweep"]}, root=self.root)
+        report = workflow.safe_scan_outputs_off(devices, {"Z_magnetic_field": z})
         self.assertTrue(report.completed, report.errors)
         self.assertIn("Time_sequence", report.preserved_outputs)
         self.assertEqual(devices["dg_mod"].mock_calls, [])
@@ -202,7 +209,9 @@ class NoiseSpectrumXYSineTest(unittest.TestCase):
         devices["dg_temp"].set_output.assert_called_once_with(True, channel=2)
         for channel in (1, 2):
             devices["dg_comp"].set_output.assert_any_call(False, channel=channel)
-        devices["dg_sweep"].set_output.assert_called_once_with(False, channel=1)
+        # 驱动收尾：关输出 → 关 Burst/调制 → DC 0 V → 关输出；共用触发 CH2 保留不动。
+        self.assertEqual(devices["dg_sweep"].set_output.call_args_list, [call(False, channel=1)] * 2)
+        devices["dg_sweep"].setup_dc.assert_called_once_with(0.0, channel=1)
         self.assertIn("Time_sequence_2", report.preserved_outputs)
 
     def test_minimal_scan_preserves_phases_rates_files_and_shutdown_order(self):
@@ -211,9 +220,9 @@ class NoiseSpectrumXYSineTest(unittest.TestCase):
         events = []
         with fake_hardware(self.root) as hw:
             shutdown = hw.shutdown._mock_wraps
-            def close(devices):
+            def close(*args):
                 events.append("shutdown")
-                return shutdown(devices)
+                return shutdown(*args)
             hw.shutdown.side_effect = close
             dump = yaml.safe_dump
             def save_config(config, *args, **kwargs):
@@ -253,6 +262,12 @@ class NoiseSpectrumXYSineTest(unittest.TestCase):
         self.assertEqual(config["hf2_daq"]["actual_rate_Sa_s"], 800.0)
         self.assertEqual(config["hf2_daq"]["nperseg"], 16)
         self.assertEqual(config["clock_sources"], {"verified": True})
+        # 线圈驱动快照：X/Y 走 DG Burst 路由，Z 只经驱动关断。
+        drives = config["drives"]
+        self.assertEqual(set(drives), {"X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"})
+        self.assertEqual({item["backend"] for item in drives.values()}, {"dg_channel"})
+        self.assertEqual(drives["Z_magnetic_field"]["needs"], ["dc"])
+        self.assertEqual(drives["Z_magnetic_field"]["commanded"]["mode"], "off")
         for key in ("device_library_snapshot", "physical_mapping_snapshot", "mapping_snapshot"):
             self.assertTrue(config[key])
         self.assertEqual(config["data_files"], ["raw/control_scan_axes.npz"] +
@@ -516,6 +531,49 @@ with fake_hardware(root):
         values.update({name: 1 for name in AW_KEYS})
         migrated = NoiseSpectrumXYParams.from_external(values, schema_version=1)
         self.assertTrue(AW_KEYS.isdisjoint(migrated.to_external()))
+
+
+def use_y_on_mfli(root):
+    """把临时映射改成 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与其共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config.setdefault("constraints", {})
+    mapping.pop("rf_coil", None)
+    y = mapping["Y_magnetic_field"]
+    y.update(instrument="lockin_amplifier", device_id="mfli_dev30661", endpoint={"kind": "signal_output", "index": 0})
+    y.pop("loop", None)
+    (constraints.get("shared_channel_groups") or {}).pop("y_field_rf", None)
+    groups = constraints.get("colocation_groups") or {}
+    members = [key for key in groups.pop("xy_field", []) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(members) >= 2:
+        groups["xy_field"] = members
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+def assert_y_capability_rejection(message):
+    """拒绝信息须写明需要什么、当前接在哪、怎么改。"""
+    assert "需要 Y_magnetic_field 提供" in message and "外触发无限 Burst" in message, message
+    assert "当前 Y_magnetic_field → MFLI" in message and "Signal Output 1" in message, message
+    assert "改法：" in message, message
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(tmp_path):
+    """X/Y 依赖 DG 外触发 Burst：Y 改接 MFLI 输出时预检拒绝，不连接任何仪器。"""
+    from .definition import DEFINITION
+    from .run_format import DRIVE_REQUIREMENTS
+    from ...steps.field_drive import drive_requirement_errors
+
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    with patch.object(preparation, "connect_instruments") as connect, pytest.raises(ValueError) as caught:
+        workflow.Workflow(scan_params(), project_root=tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    connect.assert_not_called()
+    # definition 声明与模块常量一致，中央表不再为本实验追加 X/Y 任意波要求。
+    assert DEFINITION.effective_drive_requirements() == DRIVE_REQUIREMENTS
+    errors = drive_requirement_errors(DEFINITION.effective_drive_requirements(), load_mapping(tmp_path))
+    assert len(errors) == 1
+    assert_y_capability_rejection(errors[0])
 
 
 if __name__ == "__main__":

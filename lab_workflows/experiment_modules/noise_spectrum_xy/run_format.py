@@ -10,6 +10,13 @@ DATA_TYPE = "Noise_Spectrum_XY_Ctrl"
 RAW_FORMAT_VERSION = 1
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：X/Y 是外触发无限 Burst 正弦，
+# 按 Burst 相位校准，只能接 DG 通道；Z 只置零关断，DG 通道或 MFLI 输出均可。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"sine", "burst", "infinite_burst"}),
+    "Y_magnetic_field": frozenset({"sine", "burst", "infinite_burst"}),
+    "Z_magnetic_field": frozenset({"dc"}),
+}
 
 
 def require_supported_format(config):

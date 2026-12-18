@@ -98,7 +98,6 @@ ARCHIVED_MAPPING_REQUIREMENTS: dict[str, tuple[str, ...]] = {
 ARBITRARY_MAPPING_KEYS: dict[str, tuple[str, ...]] = {
     experiment_id: ("X_magnetic_field", "Y_magnetic_field")
     for experiment_id in (
-        "noise-spectrum-xy",
         "noise-spectrum-xy-demod3-r",
         "rf-sensitivity-direct-aw-frequency",
         "rf-sensitivity-aw",
@@ -106,8 +105,6 @@ ARBITRARY_MAPPING_KEYS: dict[str, tuple[str, ...]] = {
         "xy-direct-aw-dc-calibration",
     )
 }
-ARBITRARY_MAPPING_KEYS["noise-spectrum-xy-known-noise"] = ("Z_magnetic_field",)
-ARBITRARY_MAPPING_KEYS["noise-spectrum-xy-uncontrolled-probe-am"] = ("Probe_AOM_AM", "Z_magnetic_field")
 ARBITRARY_MAPPING_KEYS["z-aw-waveform-scope-check"] = ("Z_magnetic_field",)
 ARBITRARY_MAPPING_KEYS["z-aw-current-waveform-scope-check"] = ("Z_magnetic_field",)
 ARBITRARY_MAPPING_KEYS["z-aw-closed-loop-waveform-correction"] = ("Z_magnetic_field",)

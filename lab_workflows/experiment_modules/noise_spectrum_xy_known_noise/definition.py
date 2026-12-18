@@ -6,7 +6,7 @@ from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
 from .models import NoiseSpectrumXYKnownNoiseParams
 from .calibration_source import source_choices
-from .preparation import preflight
+from .preparation import DRIVE_REQUIREMENTS, preflight
 import json
 
 
@@ -56,6 +56,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Noise_Spectrum_XY_Ctrl_Known_Noise",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     required_mapping_keys=NOISE_SPECTRUM_XY,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     schema_version=ADAPTER.params_type.schema_version,
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl_Known_Noise.py",
