@@ -188,6 +188,9 @@ def _apply_generator_connected(
         _apply_basic_waveform(instrument, record.type, channel, settings)
     if "output" in settings:
         instrument.set_output(bool(settings["output"]), channel)
+    elif current.get("output") is False:
+        # 未请求改开关：原本关闭的通道写完后再显式关一次，不依赖 APPLy 类命令是否顺带开输出。
+        instrument.set_output(False, channel)
     if record.type == "DG900":
         instrument.wait_for_operation_complete()
         instrument.raise_for_errors()

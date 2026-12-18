@@ -241,11 +241,11 @@ def _apply_basic_waveform(instrument, device_type: str, channel: int,
         instrument.set_output_load(normalize_output_load(settings["load"]), channel)
     if shape:
         if is_dc:
-            # DC 波形只有偏置电压有效。DG900 用 :APPLy:DC 一键配置；
+            # DC 波形只有偏置电压有效。DG900 用 :APPLy:DC 写电平；
             # DG4000 在其他基础配置之后选择 DC 并使用 APPLy:USER。
-            # 两者都不擅自打开输出，输出开关由调用方随后单独设置。
+            # 这里只写电平（setup_dc 会顺带开输出），输出开关由调用方随后单独设置。
             if device_type == "DG900":
-                instrument.setup_dc(dc_voltage, channel)
+                instrument.set_dc_voltage(dc_voltage, channel)
         else:
             instrument.set_shape(str(shape), channel)
     if not is_dc:

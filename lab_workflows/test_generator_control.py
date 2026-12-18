@@ -135,7 +135,25 @@ class GeneratorControlTests(unittest.TestCase):
                         call.set_shape("DC", 2), call.set_dc_voltage(0.3, 2), call.set_output(True, 2),
                     ])
                 else:
-                    self.instrument.setup_dc.assert_called_once_with(0.3, 2)
+                    self.instrument.set_dc_voltage.assert_called_once_with(0.3, 2)
+                    self.instrument.setup_dc.assert_not_called()
+
+    def test_offset_only_write_keeps_dc_output_state(self):
+        for model in ("DG4000", "DG900"):
+            for was_on in (False, True):
+                with self.subTest(model=model, was_on=was_on):
+                    self.instrument.reset_mock()
+                    self.record.type = model
+                    self.current.update(shape="DC", output=was_on)
+                    self.apply({"offset": 0.2})
+                    self.instrument.setup_dc.assert_not_called()
+                    self.instrument.set_dc_voltage.assert_called_once_with(0.2, 2)
+                    set_output_calls = [c for c in self.instrument.mock_calls if c[0] == "set_output"]
+                    self.assertEqual(set_output_calls, [] if was_on else [call.set_output(False, 2)])
+                    if not was_on:
+                        calls = self.instrument.mock_calls
+                        self.assertLess(calls.index(call.set_dc_voltage(0.2, 2)),
+                                        calls.index(call.set_output(False, 2)))
 
     def test_unknown_unit_can_still_be_turned_off_or_recovered(self):
         self.record.type = "DG4000"
