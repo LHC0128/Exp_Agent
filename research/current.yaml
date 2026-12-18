@@ -7,6 +7,9 @@
 #     recalled   用户口述，note 写明来源。
 #   recorded 和 confirmed 写 source_run 与 date；recalled 写 note。换过部件时旧条目保留，在 note 里写明属于原部件。
 #   source_run 写「数据类型目录/运行 ID」，多批复现写成列表，date 取最近一批。
+#   线圈相关的量写 coil（params/coils.yaml 的线圈 ID；未确认时写候选列表，与测量时映射的写法一致）；
+#   随串联电阻变的量（I/V、回路电阻、Hz/V、β/Vpp）另写 loop（台账里的回路 ID）。线圈常数 K（Hz/mA）只写 coil。
+#   查询时按当前映射给出 applicable：线圈没接或回路已换就是 false，并附 inapplicable_reason。
 # - anchors：1–2 位有效数字的量级，用于一行估算。basis 写数值依据：
 #     theory      理论推导、原子常数或换算参考；
 #     historical  历史装置的值，换过部件，只当量级用；
@@ -48,6 +51,7 @@ parameters:
     source_run: Mx_Main_Field_Calibration/1127_114745_mx_main_field_cal
     date: 2026-11-27
     setup: default
+    coil: main
     status: recorded
     note: 同次拟合截距 f0 = 219.8 ± 84.3 Hz，R² = 0.999996，标定电流 7–10 mA。mx 相位实验工作电流约 0.43 mA，在标定区间外，该处频率预测 1σ 约 80 Hz，与默认的 +60 Hz 失谐同量级，按标定设定的失谐只准到几十 Hz。
   - id: mx_response_fc
@@ -67,8 +71,10 @@ parameters:
     source_run: mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero
     date: 2026-12-18
     setup: default
+    coil: z14
+    loop: z-dg-20261218
     status: recorded
-    note: Y 0.05 Vpp、主场 fixed −25.2 µA、30° 全相图；|c₋₁|、balanced、kmax 都在 2.9 Vpp 取最大，三点抛物线顶点 2.92 Vpp，按 sine_control_beta_per_vpp_5khz 为 β ≈ 1.91，即 J₁ 极大（1.84）偏高约 4%。12-14 的 2.9 Vpp（1214_183127）与此一致，当时也应是直驱。所用 Z 线圈未登记编号。
+    note: Y 0.05 Vpp、主场 fixed −25.2 µA、30° 全相图；|c₋₁|、balanced、kmax 都在 2.9 Vpp 取最大，三点抛物线顶点 2.92 Vpp，按 sine_control_beta_per_vpp_5khz 为 β ≈ 1.91，即 J₁ 极大（1.84）偏高约 4%。12-14 的 2.9 Vpp（1214_183127）与此一致，当时也应是直驱。Z 通道接的是 z14（用户 2026-12-18 确认）。
   - id: sine_control_beta_per_vpp_5khz
     quantity: 5 kHz 正弦控制 Z 幅度到调制指数 β 的换算（DG 直驱，J₁ 零点 β = 3.832 原位标定）
     value: 0.655
@@ -77,8 +83,10 @@ parameters:
     source_run: [mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero, mx_sine_control_field_optimization/1218_141427_mx_sine_beta_j1zero_r2]
     date: 2026-12-18
     setup: default
+    coil: z14
+    loop: z-dg-20261218
     status: recorded
-    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。与 K/(2Rf) = 650 Hz/mA ÷ (2 × 100 Ω × 5 kHz) ≈ 0.65 一致。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。所用 Z 线圈未登记编号。外部 agent 上机评测测得，父会话独立复算一致。
+    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。按实测回路 72.8 Ω 与 K = 650 Hz/mA，K/(2Rf) 应为 0.89，不闭合，见 z_drive_loop_resistance。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。Z 通道接的是 z14（用户 2026-12-18 确认）。外部 agent 上机评测测得，父会话独立复算一致。
   - id: mx_amp_scan_standard_floor_min
     quantity: 5 kHz 标准 Mx 构型的最低相位底噪（readout standard_floor_min，口径见 show）
     value: 26.9
@@ -119,14 +127,17 @@ parameters:
     status: recorded
     note: 两批各 9 点共 18 点的均值与标准差，各批均值 1.62（1216）、1.55（1215）；最低点 1.545、1.431 都在 2 Vpp（readout sine_band_min）。
   - id: z_drive_loop_resistance
-    quantity: Z 线圈 DG 直驱回路总电阻（DG 源阻抗 50 + 阻尼 10 + 线圈约 2 + 采样 10）
-    value: 72
+    quantity: Z 线圈 DG 直驱回路总电阻（DG 源阻抗 50 + 阻尼 10 + 线圈 + 采样 10），按直流 I/V 的倒数
+    value: 72.8
+    uncertainty: 0.8
     unit: Ω
-    source_run: null
-    date: null
+    source_run: [Coil_Constant_Calibration/1218_163615_z14_coil_const]
+    date: 2026-12-18
     setup: default
-    status: recalled
-    note: Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。72 Ω 是实验默认参数里各元件额定值之和，未实测；预测 I/V ≈ 1/72 A/V，高阻档 ±10 V 约 ±139 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。coil-drive-characterization 实测直驱回路后改为 recorded。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
+    coil: z14
+    loop: z-dg-20261218
+    status: recorded
+    note: A04 直流 I/V 三点（目标 −50/0/+50 mA，驱动 ±3.6 V）测得 k = 13.73 mA/V，R² = 0.99993，是额定 1/72 A/V 的 0.988；电流按采样电阻标称 10 Ω 换算，不确定度取其 1% 容差。比元件额定值之和 70.5 Ω（z14 铜阻 0.47 Ω）高约 2 Ω，归接线与器件容差。实测排除了「回路约 93–99 Ω」的推断，β 仍不闭合：K = 650 Hz/mA 时 K·k/(2·5 kHz) = 0.89/Vpp，而 sine_control_beta_per_vpp_5khz 是 0.655，差 27%；按 β 反推 K ≈ 477 Hz/mA。矛盾落在 K（z14 的 K 尚未在直驱下测到）或 β 本身，待查。同一运行的原子部分没有信号（R 背景 33 µV，比 2026-11-16 同实验低约 500 倍），K 未测成。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。高阻档 ±10 V 约 ±137 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
 
 anchors:
   - name: gyromagnetic_ratio
@@ -143,7 +154,7 @@ anchors:
     value: 650
     unit: Hz/mA
     basis: historical
-    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史上有多个 Z 线圈。
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史标定 650 与 653.79 Hz/mA 合并（差 0.6%，属实验误差），所属线圈未知；z14 设计值 610 Hz/mA，hh-z 每环 4 匝也约 620 Hz/mA，见 params/coils.yaml。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms

@@ -351,7 +351,8 @@ def child_main():
         return
     from ..steps import run_directory
     snapshot = dict(resolved_mapping={}, device_library_revision="library", physical_mapping_revision="mapping",
-        device_library={}, physical_mappings={}, setup_id="default", setup_label="默认装置")
+        device_library={}, physical_mappings={}, setup_id="default", setup_label="默认装置",
+        coils={"connections": {}, "coils": {}, "loops": {}, "error": None})
     with patch.object(run_directory, "instrument_config_snapshot", return_value=snapshot), \
             patch.object(run_directory, "load_safety_limits", return_value={}):
         path = create_run_directory("Other" if scenario == "other_type" else "Example", "current", {}, project_root=root).root

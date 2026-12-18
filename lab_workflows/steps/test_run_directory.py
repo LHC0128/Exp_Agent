@@ -31,6 +31,7 @@ def frozen_directory(monkeypatch, tmp_path):
     monkeypatch.setattr(run_directory, "instrument_config_snapshot", lambda root: dict(
         resolved_mapping={}, device_library_revision="library", physical_mapping_revision="mapping",
         device_library={}, physical_mappings={}, setup_id="default", setup_label="默认装置",
+        coils={"connections": {}, "coils": {}, "loops": {}, "error": None},
     ))
     return tmp_path
 
@@ -53,8 +54,23 @@ def test_run_config_records_effective_setup(tmp_path, monkeypatch, setup_id, set
     config = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))
     assert (config["setup_id"], config["setup_label"]) == (setup_id, setup_label)
     assert config["mapping_snapshot"] == {}
+    assert config["coil_snapshot"] == {"connections": {}, "coils": {}, "loops": {}, "error": None}
     updated = run.update_config(completion_status="completed")
     assert (updated["setup_id"], updated["setup_label"]) == (setup_id, setup_label)
+
+
+def test_run_config_records_coil_marks_and_registry_problem_without_blocking(tmp_path, monkeypatch):
+    monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
+    params = tmp_path / "params"
+    params.mkdir()
+    mapping = {"Z_magnetic_field": {"instrument": "signal_generator", "resource": "USB0::1::INSTR",
+                                    "coil": ["z14", "hh-z"], "loop": "z-a"}}
+    (params / "mapping.yaml").write_text(yaml.safe_dump({"mapping": mapping}), encoding="utf-8")
+    (params / "safety_limits.yaml").write_text("limits: {}\n", encoding="utf-8")
+    run = run_directory.create_run_directory("Example", "coil", {}, project_root=tmp_path)
+    snapshot = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))["coil_snapshot"]
+    assert snapshot["connections"] == {"Z_magnetic_field": {"coil": ["z14", "hh-z"], "loop": "z-a", "confirmed": False}}
+    assert "缺少 params/coils.yaml" in snapshot["error"]
 
 
 def test_concurrent_same_second_runs_preserve_parameters_and_unique_roots(frozen_directory):

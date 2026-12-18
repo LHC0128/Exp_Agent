@@ -5,7 +5,7 @@ mapping:
     device_id: gs200_90z631552
     label: GS200 Z 主磁场
     source_function: CURRent
-    description: 磁力仪中 Z 主磁场线圈控制，单位mA，通过电流控制磁场强度，范围-10到10mA；与 6221 小磁场线圈独立
+    description: 磁力仪中 Z 主磁场线圈控制，单位mA，通过电流控制磁场强度，范围-10到10mA；与小磁场线圈独立
   Z_magnetic_field:
     instrument: signal_generator
     device_id: dg4e242401288

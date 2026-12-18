@@ -16,6 +16,13 @@ from typing import Any
 import yaml
 
 from .capabilities import _active_experiments, _query_matches, _validate_limit, _validate_offset
+from .coil_registry import (
+    applicability,
+    current_connections,
+    entry_coil_fields,
+    load_coil_registry,
+    unknown_references,
+)
 
 _SECTIONS = {"theory": "物理图像", "evidence": "实验记录", "analysis": "分析口径", "questions": "下一步"}
 _STATUSES = ("confirmed", "recorded", "recalled")
@@ -128,14 +135,58 @@ def _load_card(root: Path, active: set[str]) -> dict[str, Any] | None:
                 raise ValueError(f"参数 {item['id']} 为 recalled，必须写 note 说明来源")
         elif not (_source_runs(item.get("source_run")) and item["date"]):
             raise ValueError(f"参数 {item['id']} 为 {item['status']}，必须写 source_run（运行或运行列表）与 date")
+    coils = _coil_view(root, parameters)
     for item in anchors:
         _require(item, ("name", "unit", "use"), "anchors 条目")
         if not _number(item.get("value")):
             raise ValueError(f"锚点 {item['name']} 的 value 必须是有限数值")
         if item.get("basis") not in _BASES:
             raise ValueError(f"锚点 {item['name']} 的 basis 只能是 {'/'.join(_BASES)}")
-    return dict(updated=updated, focus=focus, parameters=parameters, anchors=anchors,
+    card = dict(updated=updated, focus=focus, parameters=parameters, anchors=anchors,
                 path="research/current.yaml")
+    if coils is not None:
+        card["coils"] = coils
+    return card
+
+
+def _coil_view(root: Path, parameters: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """核对参数的 coil/loop 引用，按当前映射标出 applicable；返回台账与当前连接的精简视图。
+
+    没有线圈台账时返回 None；此时参数不得挂 coil。
+    """
+    fields = {item["id"]: entry_coil_fields(item, f"参数 {item['id']}") for item in parameters}
+    registry = load_coil_registry(root)
+    if registry is None:
+        if any(fields.values()):
+            raise ValueError("事实卡参数挂了线圈，但缺少 params/coils.yaml")
+        return None
+    connections = current_connections(root)
+    problems = unknown_references(connections, registry)
+    for item in parameters:
+        if fields[item["id"]] is None:
+            continue
+        coil_ids_, loop = fields[item["id"]]
+        missing = [coil for coil in coil_ids_ if coil not in registry["coils"]]
+        if missing:
+            problems.append(f"参数 {item['id']} 引用了台账里没有的线圈 {missing}")
+        if loop is not None and loop not in registry["loops"]:
+            problems.append(f"参数 {item['id']} 引用了台账里没有的回路 {loop}")
+        item["applicable"], reason = applicability(item["coil"], loop, connections)
+        if reason is not None:
+            item["inapplicable_reason"] = reason
+    if problems:
+        raise ValueError("；".join(problems))
+    used_loops = {connection["loop"] for connection in connections.values()} | {
+        value[1] for value in fields.values() if value is not None}
+    return dict(
+        path="params/coils.yaml",
+        connections=connections,
+        coils={key: {name: entry[name] for name in ("label", "axis", "turns") if name in entry}
+               | ({"design_K": {k: entry["design_K"][k] for k in ("value", "unit")}} if "design_K" in entry else {})
+               for key, entry in registry["coils"].items()},
+        loops={key: {name: entry[name] for name in ("label", "series", "status", "since")}
+               for key, entry in registry["loops"].items() if key in used_loops},
+    )
 
 
 def _notes(root: Path) -> list[tuple[str, Path, str]]:

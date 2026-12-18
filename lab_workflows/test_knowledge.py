@@ -6,6 +6,7 @@ import pytest
 
 from .experiments import catalog, list_experiments
 from .knowledge import knowledge
+from .setups import SETUP_ENV_VAR
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,6 +95,10 @@ def test_current_card_is_returned_with_sources():
             assert item["note"]
         else:
             assert item["source_run"] and item["date"]
+        if "coil" in item:
+            assert isinstance(item["applicable"], bool)
+            assert item["applicable"] or item["inapplicable_reason"]
+    assert card["coils"]["path"] == "params/coils.yaml" and card["coils"]["coils"]
     assert {item["basis"] for item in card["anchors"]} <= {"theory", "historical", "measured"}
     # 主线 focus.now 的核心数值都有两批幅扫作来源。
     sources = {item["id"]: item.get("source_run") for item in card["parameters"]}
@@ -152,6 +157,60 @@ def test_new_note_is_discovered_without_code_change(tmp_path):
 def test_card_rejects_malformed_values(tmp_path, text, message):
     _card(tmp_path, text)
     with pytest.raises(ValueError, match=message):
+        knowledge(tmp_path)
+
+
+_COIL_CARD = (
+    "updated: 2026-12-18\nparameters:\n"
+    "  - {id: k, quantity: K, value: 610, unit: Hz/mA, status: recalled, note: n, coil: z14}\n"
+    "  - {id: beta, quantity: β, value: 0.655, unit: 1/Vpp, status: recalled, note: n, coil: [z14, hh-z], loop: z-a}\n"
+    "  - {id: fc, quantity: fc, value: 130, unit: Hz, status: recalled, note: n}\n"
+)
+
+
+def _coil_setup(tmp_path, connection):
+    _card(tmp_path, _COIL_CARD)
+    params = tmp_path / "params"
+    params.mkdir(exist_ok=True)
+    (params / "coils.yaml").write_text(
+        "schema_version: 1\ncoils:\n"
+        "  z14: {label: Z 小线圈, axis: z, turns: 14, description: d, design_K: {value: 610, unit: Hz/mA, note: n}}\n"
+        "  hh-z: {label: 亥姆霍兹 z, axis: z, description: d}\n"
+        "  hh-x: {label: 亥姆霍兹 x, axis: x, description: d}\n"
+        "loops:\n"
+        "  z-a: {label: 直驱 A, series: [{name: 采样电阻, ohm: 10}], status: recorded, since: 2026-12-18}\n"
+        "  z-b: {label: 直驱 B, series: [{name: 采样电阻, ohm: 20}], status: recorded, since: 2026-12-19}\n",
+        encoding="utf-8")
+    (params / "mapping.yaml").write_text(
+        f"mapping:\n  Z_magnetic_field: {{device_id: dg, {connection}}}\n", encoding="utf-8")
+    return knowledge(tmp_path)["current"]
+
+
+def test_card_marks_parameters_by_connected_coil_and_loop(tmp_path, monkeypatch):
+    monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
+    card = _coil_setup(tmp_path, "coil: [z14, hh-z], loop: z-a")
+    k, beta, fc = card["parameters"]
+    assert (k["applicable"], beta["applicable"]) == (True, True) and "applicable" not in fc
+    assert card["coils"]["connections"] == {
+        "Z_magnetic_field": {"coil": ["z14", "hh-z"], "loop": "z-a", "confirmed": False}}
+    assert card["coils"]["coils"]["z14"] == {"label": "Z 小线圈", "axis": "z", "turns": 14,
+                                              "design_K": {"value": 610, "unit": "Hz/mA"}}
+    assert set(card["coils"]["loops"]) == {"z-a"}
+
+    k, beta, _ = _coil_setup(tmp_path, "coil: z14, loop: z-b")["parameters"]
+    assert k["applicable"] and not beta["applicable"] and "回路已改" in beta["inapplicable_reason"]
+    k, beta, _ = _coil_setup(tmp_path, "coil: hh-x, loop: z-a")["parameters"]
+    assert not k["applicable"] and "当前未接" in k["inapplicable_reason"] and not beta["applicable"]
+
+
+def test_card_rejects_coil_references_missing_from_registry(tmp_path):
+    _coil_setup(tmp_path, "coil: z14, loop: z-a")
+    _card(tmp_path, _COIL_CARD.replace("coil: z14}", "coil: z99}"))
+    with pytest.raises(ValueError, match="z99"):
+        knowledge(tmp_path)
+    _card(tmp_path, _COIL_CARD)
+    (tmp_path / "params/coils.yaml").unlink()
+    with pytest.raises(ValueError, match="缺少 params/coils.yaml"):
         knowledge(tmp_path)
 
 

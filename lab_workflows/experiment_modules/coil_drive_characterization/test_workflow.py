@@ -132,8 +132,10 @@ class Rig:
                 if config.trigger.mode == "NORMal" and rig.drop_sync_frames:
                     rig.drop_sync_frames -= 1
                     peak = 0.1  # 模拟 DG4000 同步锁存偶发失败：该帧没有同步沿
-                return [AcquisitionResult(2, np.array([], np.int16), sense, t, {}, snap),
-                        AcquisitionResult(3, np.array([], np.int16), np.where(t >= 0, peak, 0.0), t, {}, snap)]
+                frames = {2: AcquisitionResult(2, np.array([], np.int16), sense, t, {}, snap),
+                          3: AcquisitionResult(3, np.array([], np.int16), np.where(t >= 0, peak, 0.0), t, {}, snap)}
+                # 与真机一致：只返回本帧配置打开的通道（直流帧只开采样电阻通道）。
+                return [frames[number] for number in channels]
 
         self.Source, self.Scope, self.Acquirer = Source, Scope, Acquirer
 
