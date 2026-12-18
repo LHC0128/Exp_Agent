@@ -6,11 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lab_workflows.common import ProgressEvent
-from lab_workflows.instrument_config import load_device_definitions, public_physical_mappings
+from lab_workflows.instrument_config import MAPPING_KEY_ALIASES, load_device_definitions, public_physical_mappings
 from lab_workflows.instrument_monitor import STAGE
+from lab_workflows.test_lockin_output_control import DEMOD0, X_ON_DG, Y_ON_MFLI, write_root
 
 from . import main
-from .instrument_monitor import InstrumentSnapshot
+from .instrument_monitor import InstrumentSnapshot, build_view
 from .jobs import Job, JobManager
 
 
@@ -83,7 +84,7 @@ def _mapped(kind):
     for key, config in public_physical_mappings(main.ROOT)["mapping"].items():
         endpoint = config.get("endpoint") or {}
         device = devices.get(str(config.get("device_id", "")))
-        if key != "rf_coil" and endpoint.get("kind") == kind and device is not None:
+        if key not in MAPPING_KEY_ALIASES and endpoint.get("kind") == kind and device is not None:
             return key, config, device
     pytest.skip(f"当前映射没有 {kind} 端点")
 
@@ -121,3 +122,26 @@ def test_api_is_available_while_hardware_lock_is_held(api_job):
     with main.manager.hardware_lock:
         response = TestClient(main.app).get("/api/instrument-monitor")
     assert response.status_code == 200 and response.json()["devices"]
+
+
+def test_signal_output_nodes_label_y_and_alias_is_merged(tmp_path):
+    """Y 在 MFLI Signal Output 上：sigouts 节点标为 Y，旧映射里的 rf_coil 别名不单列。"""
+    rf_coil = dict(Y_ON_MFLI, label="RF 线圈 (Y方向)")
+    write_root(tmp_path, {"X_magnetic_field": X_ON_DG, "Y_magnetic_field": Y_ON_MFLI, "rf_coil": rf_coil,
+                          "lockin_demod0": DEMOD0},
+               constraints={"shared_channel_groups": {"y_field_rf": ["Y_magnetic_field", "rf_coil"]}})
+    snapshot = InstrumentSnapshot()
+    snapshot.merge({"entries": [
+        entry("192.0.2.163", "/dev32501/sigouts/0/on", 1, device_id="dev32501", device_type="MFLIInstrument"),
+        entry("192.0.2.163", "/dev32501/sigouts/0/offset", 0.2, device_id="dev32501", device_type="MFLIInstrument"),
+        entry("192.0.2.163", "/dev32501/demods/0/rate", 1000.0, device_id="dev32501", device_type="MFLIInstrument"),
+    ]})
+    view = build_view(None, snapshot.public(), tmp_path)
+    assert view["mapping_error"] is None
+    (device,) = view["devices"]
+    assert device["key"] == "mfli_lab"
+    assert sorted(m["key"] for m in device["mappings"]) == ["Y_magnetic_field", "lockin_demod0"]
+    labels = {item["quantity"]: [m["key"] for m in item["mappings"]] for item in device["entries"]}
+    assert labels == {"/dev32501/sigouts/0/on": ["Y_magnetic_field"],
+                      "/dev32501/sigouts/0/offset": ["Y_magnetic_field"],
+                      "/dev32501/demods/0/rate": ["lockin_demod0"]}

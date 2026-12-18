@@ -124,8 +124,9 @@ export type GeneratorChannelSettings = Partial<Pick<
   | "burst"
 >>;
 
-export type Endpoint = { kind: "channel" | "demod" | "laser_channel"; index: number };
-export type ControlTargetKind = "generator" | "current_source" | "laser" | "scope" | "tec" | "hf2";
+export type EndpointKind = "channel" | "demod" | "laser_channel" | "signal_output";
+export type Endpoint = { kind: EndpointKind; index: number };
+export type ControlTargetKind = "generator" | "current_source" | "laser" | "scope" | "tec" | "hf2" | "lockin_output";
 export type SafetyRule = {
   min?: number | null;
   max?: number | null;
@@ -475,13 +476,35 @@ export type LockinAuxOutput = {
   safety_key: string; writable: boolean; hardware_limits: boolean;
 };
 
+/** 映射为物理量的锁相信号输出（如 Y 线圈驱动）；只含输出节点回读，不含解调读出。 */
+export type LockinOutputSnapshot = Omit<Device, "type" | "channels"> & {
+  type: "LOCKIN_SIGNAL_OUTPUT";
+  model: "HF2" | "MFLI";
+  mapping_key: string;
+  output_index: number;
+  enabled: boolean;
+  offset_v: number;
+  range_v: number;
+  autorange: boolean | null;
+  load: string;
+  differential: boolean;
+  add: boolean;
+  mixers: Array<{ index: number; enabled: boolean; amplitude_peak_v: number; oscillator: number; frequency_hz: number }>;
+  amplitude_vpp: number;
+  frequency_hz: number | null;
+  mod_enabled: boolean | null;
+  safety_keys: string[];
+  writable: boolean;
+};
+
 export type DeviceSnapshot =
   | GeneratorSnapshot
   | ScopeSnapshot
   | CurrentSourceSnapshot
   | LaserSnapshot
   | TecSnapshot
-  | Hf2Snapshot;
+  | Hf2Snapshot
+  | LockinOutputSnapshot;
 
 export type ControlTargetResponse = {
   target: ControlTarget;

@@ -277,6 +277,8 @@ def _axis_scan(ctx, point_dir, stem: str, frequencies, meta: dict) -> list[dict]
 
 # ---- A08 主扫描：逐电流点按预测中心扫频 ----
 def measure_scan(ctx) -> dict:
+    from .excitation import ensure_y_rf_sine
+    ensure_y_rf_sine(ctx)
     p = ctx.params
     dc_check = ctx.state.get("dc_check") or {}
     if "k_a_per_v" not in dc_check:

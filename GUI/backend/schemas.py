@@ -369,6 +369,36 @@ class Hf2DeviceSnapshot(DeviceBase):
     aux_outputs: list[dict[str, JsonValue]]
 
 
+class LockinOutputMixerSnapshot(StrictModel):
+    index: int
+    enabled: bool
+    amplitude_peak_v: float
+    oscillator: int
+    frequency_hz: float
+
+
+class LockinOutputSnapshot(DeviceBase):
+    """映射为物理量的锁相信号输出（如 Y 线圈驱动）；只回读输出节点，不含解调读出。"""
+
+    type: Literal["LOCKIN_SIGNAL_OUTPUT"]
+    model: Literal["HF2", "MFLI"]
+    mapping_key: str
+    output_index: int
+    enabled: bool
+    offset_v: float
+    range_v: float
+    autorange: bool | None
+    load: str
+    differential: bool
+    add: bool
+    mixers: list[LockinOutputMixerSnapshot]
+    amplitude_vpp: float
+    frequency_hz: float | None
+    mod_enabled: bool | None
+    safety_keys: list[str]
+    writable: bool
+
+
 DeviceSnapshot = Annotated[
     GeneratorDeviceSnapshot
     | ScopeDeviceSnapshot
@@ -376,7 +406,8 @@ DeviceSnapshot = Annotated[
     | Keithley6221DeviceSnapshot
     | LaserDeviceSnapshot
     | TecDeviceSnapshot
-    | Hf2DeviceSnapshot,
+    | Hf2DeviceSnapshot
+    | LockinOutputSnapshot,
     Field(discriminator="type"),
 ]
 
@@ -579,7 +610,7 @@ class LaserEmissionSettingsBody(StrictModel):
 
 
 class ControlEndpoint(StrictModel):
-    kind: Literal["channel", "demod", "laser_channel"]
+    kind: Literal["channel", "demod", "laser_channel", "signal_output"]
     index: int
 
 
@@ -587,7 +618,7 @@ class ControlTarget(StrictModel):
     mapping_key: str
     label: str
     description: str
-    kind: Literal["generator", "current_source", "laser", "scope", "tec", "hf2"]
+    kind: Literal["generator", "current_source", "laser", "scope", "tec", "hf2", "lockin_output"]
     device_id: str
     device_label: str
     model: str
@@ -663,6 +694,23 @@ class LockinSettings(StrictModel):
 
 class ControlLockinBody(ControlRevisionBody):
     settings: LockinSettings
+
+
+class LockinOutputSettings(StrictModel):
+    """锁相信号输出（线圈驱动）只开放直流偏置与输出开关；组合规则由后端控制服务校验。"""
+
+    offset_v: float | None = Field(default=None, allow_inf_nan=False)
+    output: bool | None = None
+
+    @model_validator(mode="after")
+    def require_one_setting(self):
+        if self.offset_v is None and self.output is None:
+            raise ValueError("至少提供 offset_v 或 output")
+        return self
+
+
+class ControlLockinOutputBody(ControlRevisionBody):
+    settings: LockinOutputSettings
 
 
 class LockinCaptureSettings(StrictModel):

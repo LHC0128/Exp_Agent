@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from lab_workflows.common import find_project_root
 from lab_workflows.instrument_config import load_device_definitions, public_physical_mappings
+from lab_workflows.instrument_control.targets import canonical_mapping_items
 from lab_workflows.instrument_monitor import STAGE
 from lab_workflows.setups import bound_setup
 
@@ -25,7 +26,11 @@ if TYPE_CHECKING:
     from .jobs import JobManager
 
 MAX_CHANGES = 300
-DEMOD_PATH = re.compile(r"/demods/(\d+)/")
+#: 锁相节点路径 → 映射端点类型：解调器节点对应 demod 端点，信号输出节点对应 signal_output 端点。
+LOCKIN_NODE_PATHS = (
+    (re.compile(r"/demods/(\d+)/"), "demod"),
+    (re.compile(r"/sigouts/(\d+)/"), "signal_output"),
+)
 SCALAR = (bool, int, float, str, type(None))
 
 
@@ -131,7 +136,8 @@ def merge_event(job: Any, data: dict[str, Any]) -> None:
 class _Catalog:
     def __init__(self, root: Path) -> None:
         self.devices = load_device_definitions(root)
-        self.mapping = public_physical_mappings(root)["mapping"]
+        # 别名（rf_coil）并入本名（Y_magnetic_field），看板只按本名标注。
+        self.mapping = dict(canonical_mapping_items(public_physical_mappings(root)["mapping"]))
         self.by_resource: dict[str, str] = {}
         self.by_lockin: dict[str, str] = {}
         for key, device in self.devices.items():
@@ -147,11 +153,14 @@ class _Catalog:
         return self.by_resource.get(resource.strip().lower())
 
     def mappings(self, device_key: str, channel: int | None, quantity: str) -> list[dict[str, str]]:
-        demod = DEMOD_PATH.search(quantity)
-        index, kinds = (int(demod.group(1)), {"demod"}) if demod else (channel, {"channel", "laser_channel"})
+        index, kinds = channel, {"channel", "laser_channel"}
+        for pattern, kind in LOCKIN_NODE_PATHS:
+            if node := pattern.search(quantity):
+                index, kinds = int(node.group(1)), {kind}
+                break
         found = []
         for key, config in self.mapping.items():
-            if key == "rf_coil" or str(config.get("device_id", "")).strip() != device_key:
+            if str(config.get("device_id", "")).strip() != device_key:
                 continue
             endpoint = config.get("endpoint")
             if isinstance(endpoint, dict):
@@ -163,7 +172,7 @@ class _Catalog:
     def device_mappings(self, device_key: str) -> list[dict[str, str]]:
         return [{"key": key, "label": str(config.get("label", key))}
                 for key, config in self.mapping.items()
-                if key != "rf_coil" and str(config.get("device_id", "")).strip() == device_key]
+                if str(config.get("device_id", "")).strip() == device_key]
 
 
 def build_view(job: Any | None, snapshot: dict[str, Any] | None, root: Path) -> dict[str, Any]:
