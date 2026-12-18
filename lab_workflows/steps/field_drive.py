@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from ..common import load_safety_limits, validate_safety_limits, validate_zero_write
-from ..devices import create_lockin, create_signal_generator
+from ..devices import create_lockin, create_signal_generator, lockin_resource
 from ..instrument_config import MAPPING_KEY_ALIASES
 from .routed_signal_generator import RoutedSignalGenerator, SignalGeneratorRoute
 
@@ -941,8 +941,8 @@ def _connect_lockin(key: str, entry: Mapping[str, Any], session: DeviceSession |
             return device
     if session is None:
         raise ValueError(f"{key} 所需锁相 {model} {device_id} 未连接，且未提供 DeviceSession")
-    resource = f"lockin://{model}/{device_id}@{entry.get('host', '127.0.0.1')}:{entry.get('port', '')}"
-    return session.connect(f"drive:{key}", resource, lambda: create_lockin(entry))
+    # 与实验连读出锁相同一个键（lockin_resource）：驱动先连时，实验随后连读出直接复用。
+    return session.connect(f"drive:{key}", lockin_resource(entry), lambda: create_lockin(entry))
 
 
 def resolve_drive(

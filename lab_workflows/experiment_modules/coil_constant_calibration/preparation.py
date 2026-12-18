@@ -8,7 +8,7 @@ from oscilloscope import create_oscilloscope, create_scope_acquisition
 from tec_controller import TECInstrument
 
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
-from ...devices import create_lockin, create_signal_generator
+from ...devices import create_lockin, create_signal_generator, lockin_resource
 from ...experiment_runtime import check_cancelled
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
@@ -129,8 +129,7 @@ def connect(ctx):
     channels["temp_switch"] = int(temp_cfg["channel"])
 
     hf_cfg = m["lockin_demod0"]
-    d["hf2"] = session.connect("hf2", f"hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}",
-                               lambda: create_lockin(hf_cfg))
+    d["hf2"] = session.connect("hf2", lockin_resource(hf_cfg), lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(d["hf2"])
 
     # XY 信号源紧接 Y 驱动解析连接：Y 在 DG 上时，其通道一连上就进入收尾清单（与迁移前同样会被归零）。

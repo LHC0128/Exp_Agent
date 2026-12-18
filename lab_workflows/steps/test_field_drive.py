@@ -583,3 +583,16 @@ def test_empty_needs_and_unsupported_endpoint_are_rejected(mfli_root):
         resolve_drive("Y_magnetic_field", mapping=mapping, needs=set(), devices={"hf2": FakeMFLI()}, root=mfli_root)
     with pytest.raises(ValueError, match="至少声明一项"):
         _definition(drive_requirements={"Y_magnetic_field": set()})
+
+
+def test_drive_connects_lockin_under_shared_key_so_readout_reuses_it(mfli_root, monkeypatch):
+    """Y 驱动先连上 MFLI 时，实验随后按 hf2://<host>/<device_id> 连读出锁相直接复用同一连接。"""
+    created = FakeMFLI()
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: created)
+    session = DeviceSession()
+    mapping = resolve_mapping(mfli_root)
+    drive = resolve_drive("Y_magnetic_field", mapping=mapping, needs={"sine"}, session=session)
+    readout_cfg = mapping["lockin_demod0"]
+    readout = session.connect("hf2", f"hf2://{readout_cfg.get('host', '127.0.0.1')}/{readout_cfg['device_id']}",
+                              lambda: pytest.fail("不应开第二个锁相连接"))
+    assert readout is drive.device is created and created.connects == 1
