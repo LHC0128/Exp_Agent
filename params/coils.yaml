@@ -61,9 +61,9 @@ loops:
       ohm: 10
     - name: 采样电阻（DHO900 测电流）
       ohm: 10
-    status: recalled
+    status: recorded
     since: 2026-12-18
-    note: 元件额定值，未实测；用户说明串联电阻调过几次，额定值不完全可信。连同线圈约 72 Ω，但 2026-12-18 由 J₁ 零点标定的 β/Vpp = 0.655，按 K ≈ 610–650 Hz/mA 反推回路约 93–99 Ω。coil-drive-characterization 实测后改为 recorded。
+    note: 回路总电阻 2026-12-18 实测 72.8 Ω（Coil_Constant_Calibration/1218_163615_z14_coil_const 的直流 I/V，k = 13.73 mA/V），与元件额定值之和 70.5 Ω（含 z14 铜阻 0.47 Ω）只差约 2 Ω，串联配置与上表一致；各元件阻值未单独测。用户说明串联电阻调过几次，换电阻时更新本条。
   x-dg-20261218:
     label: X 通道 DG 驱动
     series:
