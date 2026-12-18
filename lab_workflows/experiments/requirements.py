@@ -93,6 +93,8 @@ ARCHIVED_MAPPING_REQUIREMENTS: dict[str, tuple[str, ...]] = {
 }
 
 
+# 以下两张能力表是兜底：模块 definition.py 未声明 drive_requirements 时，预检把它们转成
+# arbitrary / infinite_burst 能力需求核对；模块迁到 drive_requirements 后从表中删去对应条目。
 ARBITRARY_MAPPING_KEYS: dict[str, tuple[str, ...]] = {
     experiment_id: ("X_magnetic_field", "Y_magnetic_field")
     for experiment_id in (
@@ -154,6 +156,8 @@ INFINITE_BURST_MAPPING_KEYS["mx-y-optimal-control-rf-frequency-response"] = (
 )
 
 
+# 未列出的键默认要求 signal_generator 的 channel 端点；模块在 drive_requirements 中声明的键改按能力判定，
+# DG 通道与锁相 signal_output 端点都可以。
 MAPPING_INSTRUMENTS = {
     "main_magnetic_field": "gs200",
     "temperature": "tec_controller",

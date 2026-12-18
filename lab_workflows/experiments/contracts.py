@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, Mapping
 
 from ..common import CancellationToken, ProgressCallback
 from ..hardware_availability import hardware_availability
@@ -198,6 +198,9 @@ class ExperimentDefinition:
     auto_analyze: bool = True
     # 采集验收策略：为真表示采集变更时豁免完整采集业务验收；不进入 public() 与 GUI 契约。
     acquisition_exception: bool = False
+    # {映射键: 能力}，能力取 steps.field_drive 的 dc/sine/burst/infinite_burst/arbitrary/am/mfmod；
+    # 预检按当前映射核对。声明了的键只看能力，不再限定仪器类型（DG 通道或 MFLI 信号输出均可）。
+    drive_requirements: Mapping[str, frozenset[str]] = field(default_factory=dict)
     schema_provider: SchemaProvider | None = field(default=None, repr=False)
     defaults_saver: DefaultsSaver | None = field(default=None, repr=False)
     preflight_runner: PreflightRunner | None = field(default=None, repr=False)
@@ -212,12 +215,30 @@ class ExperimentDefinition:
         # 归档卡片不加载实现，映射键只能由归档表兜底；在册实验一律自带声明。
         if self.execution_mode == "typed_workflow" and not self.required_mapping_keys:
             self.required_mapping_keys = ARCHIVED_MAPPING_REQUIREMENTS.get(self.id, ())
+        if self.drive_requirements:
+            from ..steps.field_drive import normalize_requirements
+
+            self.drive_requirements = normalize_requirements(self.drive_requirements)
+
+    def effective_drive_requirements(self) -> dict[str, frozenset[str]]:
+        """模块声明优先；未声明时把中央表 ARBITRARY/INFINITE_BURST_MAPPING_KEYS 转成同名能力需求兜底。"""
+        if self.drive_requirements:
+            return dict(self.drive_requirements)
+        from ..steps.field_drive import ARBITRARY, INFINITE_BURST, normalize_requirements
+
+        fallback: dict[str, set[str]] = {}
+        for table, capability in ((ARBITRARY_MAPPING_KEYS, ARBITRARY),
+                                  (INFINITE_BURST_MAPPING_KEYS, INFINITE_BURST)):
+            for key in table.get(self.id, ()):
+                fallback.setdefault(key, set()).add(capability)
+        return normalize_requirements(fallback)
 
     def _mapping_errors(self) -> list[str]:
         if self.execution_mode != "typed_workflow":
             return []
         from ..common import load_mapping
         from ..instrument_config import validate_mapping_usage
+        from ..steps.field_drive import canonical_key, drive_requirement_errors
 
         try:
             mapping = load_mapping()
@@ -226,9 +247,11 @@ class ExperimentDefinition:
             return [f"设备映射配置无效: {exc}"]
         missing = [key for key in self.required_mapping_keys if key not in mapping]
         errors = [f"实验缺少物理量映射: {key}" for key in missing]
+        # 模块声明了驱动能力的键只按能力判定；其余键（含中央表兜底的键）照旧限定仪器类型与端点。
+        declared_drives = set(self.drive_requirements)
         for key in self.required_mapping_keys:
             config = mapping.get(key)
-            if not config:
+            if not config or canonical_key(key) in declared_drives:
                 continue
             expected_instrument = MAPPING_INSTRUMENTS.get(
                 key, "signal_generator"
@@ -245,18 +268,7 @@ class ExperimentDefinition:
             )
             if endpoint_field and config.get(endpoint_field) is None:
                 errors.append(f"{key} 缺少所需端点 {endpoint_field}")
-        for key in ARBITRARY_MAPPING_KEYS.get(self.id, ()):
-            config = mapping.get(key, {})
-            if not config.get("capabilities", {}).get("supports_arbitrary", False):
-                errors.append(f"{key} 当前设备缺少任意波能力 supports_arbitrary")
-        for key in INFINITE_BURST_MAPPING_KEYS.get(self.id, ()):
-            config = mapping.get(key, {})
-            if not config.get("capabilities", {}).get(
-                "supports_infinite_burst", False
-            ):
-                errors.append(
-                    f"{key} 当前设备缺少无限 Burst 能力 supports_infinite_burst"
-                )
+        errors.extend(drive_requirement_errors(self.effective_drive_requirements(), mapping))
         if self.id in DG4000_ONLY_EXPERIMENT_IDS:
             z_config = mapping.get("Z_magnetic_field", {})
             trigger_config = mapping.get("Time_sequence_2", {})
