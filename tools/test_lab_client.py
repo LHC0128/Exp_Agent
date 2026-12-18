@@ -10,6 +10,8 @@ import pytest
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
+from lab_workflows import agent_readout
+from lab_workflows.experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
 from tools import lab_client
 from tools.lab_client import (
     EXIT_CLEANUP_UNCONFIRMED,
@@ -106,8 +108,9 @@ class FakeLab:
         self.health = {
             "status": "ok", "hardware_busy": False, "queued_hardware_jobs": 0,
             "runtime_mode": "lab", "agent_api_version": 1,
-            "agent_capabilities": ["compact_views"],
+            "agent_capabilities": ["compact_views", "readout"],
         }
+        self.readout: AgentReadout | None = None
         self.jobs: dict[str, dict] = {}
         self.extra_jobs: list[dict] = []
         self.calls: list[tuple] = []
@@ -262,9 +265,21 @@ def build_app(lab: FakeLab) -> FastAPI:
         return flow
 
     @app.get("/api/experiments/{experiment_id}/runs/{run_id}/analysis")
-    def analysis(experiment_id: str, run_id: str):
+    def analysis(experiment_id: str, run_id: str, request: Request):
         experiment_or_404(experiment_id)
-        return lab.analysis_response
+        params = request.query_params
+        if params.get("view") != "compact":
+            return lab.analysis_response
+        projected, summary = lab_client._agent_views.project_analysis_payload(
+            experiment_id, run_id, lab.analysis_response)
+        try:
+            return agent_readout.compact_analysis(
+                projected, summary, readout=lab.readout, table=params.get("table"),
+                columns=params.getlist("columns") or None,
+                limit=int(params.get("limit", "50")), offset=int(params.get("offset", "0")),
+            )
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
 
     @app.post("/api/experiments/{experiment_id}/runs/{run_id}/analysis")
     def analyze(experiment_id: str, run_id: str, body: dict):
@@ -1028,7 +1043,46 @@ def test_analysis_projects_state_and_steps(cli):
             {"id": "B01", "status": "completed", "error": "", "artifact_count": 1},
             {"id": "B02", "status": "failed", "error": "拟合失败", "artifact_count": 0},
         ],
+        "summary": {"status": "partial", "error": "拟合失败", "extra": "drop"},
     }
+
+
+def test_analysis_compact_readout_table_and_full(lab, cli):
+    lab.readout = AgentReadout(
+        tables=(ReadoutTable("rows", "rows", ("amp", "tag"), "逐行"),),
+        metrics=(ReadoutMetric("best_amp", "Vpp", "最佳幅度", table="rows", column="amp",
+                               reduce="max", at=("tag",)),),
+    )
+    lab.analysis_response["summary"]["rows"] = [{"amp": 0.1, "tag": "a"}, {"amp": 0.3, "tag": "b"}]
+    code, report, err = cli("analysis", "session-exp", "run42", "--table", "rows", "--columns", "amp")
+    assert code == EXIT_OK, err
+    assert report["readout"] == [{
+        "name": "best_amp", "value": 0.3, "unit": "Vpp", "meaning": "最佳幅度",
+        "source": "max(rows.amp)", "status": "ok", "at": {"tag": "b"},
+    }]
+    assert report["table"]["rows"] == [[0.1], [0.3]] and report["summary"]["rows"]["_table"] == 2
+    assert lab.http_requests[-1][2] == [
+        ("view", "compact"), ("table", "rows"), ("columns", "amp"), ("limit", "50"), ("offset", "0")]
+    code, raw, err = cli("analysis", "session-exp", "run42", "--full")
+    assert code == EXIT_OK, err
+    assert raw == lab.analysis_response and lab.http_requests[-1][2] == []
+    code, report, err = cli("analysis", "session-exp", "run42", "--table", "nope")
+    assert code == EXIT_REFUSED and report is None and "可取的表：rows" in err
+
+
+def test_analysis_get_uses_long_read_timeout(capsys):
+    compact = {
+        "experiment_id": "one-shot", "run_id": "run1", "revision": 0, "status": None, "error": None,
+        "options": {}, "steps": [], "summary": {},
+    }
+    code, http, out = _run_with_response(
+        capsys, ["analysis", "one-shot", "run1"], httpx.Response(200, json=compact))
+    assert code == EXIT_OK, out.err
+    assert json.loads(out.out) == compact
+    timeouts = {path.split("?")[0]: kwargs.get("timeout") for _, path, _, kwargs in http.calls}
+    assert timeouts["/api/experiments/one-shot/runs/run1/analysis"] >= 60
+    assert timeouts["/api/health"] is None
+    assert lab_client.ANALYSIS_TIMEOUT_S >= 60
 
 
 def test_analyze_posts_once_returns_job_and_waits_with_existing_wait(lab, cli):
@@ -1466,12 +1520,12 @@ class _StubHttp:
         self.response = response
         self.calls: list[tuple] = []
 
-    def request(self, method: str, path: str, json=None):
-        self.calls.append((method, path, json))
+    def request(self, method: str, path: str, json=None, **kwargs):
+        self.calls.append((method, path, json, kwargs))
         if path == "/api/health":
             return httpx.Response(200, json={
                 "status": "ok", "runtime_mode": "lab",
-                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+                "agent_api_version": 1, "agent_capabilities": ["compact_views", "readout"],
             })
         return self.response
 

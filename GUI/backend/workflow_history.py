@@ -15,8 +15,9 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field
-from lab_workflows import agent_views
-from lab_workflows.experiments.contracts import RunHistory
+from lab_workflows import agent_readout, agent_views
+from lab_workflows.experiments import get_experiment
+from lab_workflows.experiments.contracts import AgentReadout, RunHistory
 from lab_workflows.workflow_state import read_state
 
 from .file_responses import artifact_response
@@ -70,10 +71,30 @@ class CompactSummaryQuery(CompactViewQuery):
     parameters: list[str] | None = None
 
 
+@dataclass(frozen=True)
+class CompactAnalysisQuery(CompactViewQuery):
+    table: str | None = None
+    columns: list[str] | None = None
+    limit: int = agent_views.TABLE_LIMIT_DEFAULT
+    offset: int = 0
+
+
 def compact_view_query(
     view: Literal["default", "compact"] = "default",
 ) -> CompactViewQuery:
     return CompactViewQuery(view=view)
+
+
+def compact_analysis_query(
+    view: Literal["default", "compact"] = "default",
+    table: str | None = Query(
+        default=None, description="view=compact 时按声明表名或 summary 点路径取一张记录表"
+    ),
+    columns: list[str] | None = Query(default=None, description="取表的列，可重复；省略取声明列或全部列"),
+    limit: int = Query(agent_views.TABLE_LIMIT_DEFAULT, ge=1, le=agent_views.TABLE_LIMIT_MAX),
+    offset: int = Query(0, ge=0),
+) -> CompactAnalysisQuery:
+    return CompactAnalysisQuery(view=view, table=table, columns=columns, limit=limit, offset=offset)
 
 
 def compact_summary_query(
@@ -101,6 +122,51 @@ def compact_run_list_response(
         )
     except ValueError as exc:
         raise HTTPException(500, f"运行列表投影失败：{exc}") from exc
+    return JSONResponse(content=content)
+
+
+def _declared_readout(experiment_id: str) -> AgentReadout | None:
+    """实验在注册表里的 readout 声明；未知或无声明返回 None。"""
+    try:
+        return get_experiment(experiment_id).readout
+    except KeyError:
+        return None
+
+
+def compact_analysis_response(
+    service: Any, run_id: str, query: CompactAnalysisQuery, state_model: type[StrictModel],
+) -> JSONResponse | None:
+    """view=compact 时返回分析状态紧凑视图（含 readout 与可选取表）；默认视图返回 None。
+
+    快照先经默认视图的响应模型 ``state_model`` 校验与补默认值，紧凑视图与默认视图同源。
+    查询参数非法 422；表或列不存在 404（带可取表/现有列提示）；``analysis_state`` 的 409/422 原样透传。
+    """
+    if query.view != "compact":
+        if query.table is not None or query.columns is not None:
+            raise HTTPException(422, "table/columns 只能与 view=compact 一起使用")
+        return None
+    if query.table is None:
+        if query.columns is not None:
+            raise HTTPException(422, "columns 需要同时指定 table")
+    else:
+        try:
+            agent_views.validate_table_query(query.table, query.columns, query.limit, query.offset)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    experiment_id = service.adapter.id
+    snapshot = service.analysis_state(run_id)
+    try:
+        snapshot = state_model.model_validate(snapshot).model_dump()
+        projected, summary = agent_views.project_analysis_payload(experiment_id, run_id, snapshot)
+    except ValueError as exc:
+        raise HTTPException(500, f"分析状态投影失败：{exc}") from exc
+    try:
+        content = agent_readout.compact_analysis(
+            projected, summary, readout=_declared_readout(experiment_id), table=query.table,
+            columns=query.columns, limit=query.limit, offset=query.offset,
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc.args[0] if exc.args else exc)) from exc
     return JSONResponse(content=content)
 
 
@@ -137,7 +203,11 @@ def compact_run_summary_response(
     *,
     runtime_services: tuple[Any, ...] | None = None,
 ) -> JSONResponse | None:
-    """view=compact 时在服务端完成摘要/指标/参数投影；默认视图返回 None。"""
+    """view=compact 时在服务端完成摘要/指标/参数投影；默认视图返回 None。
+
+    实验声明了 readout 时附 ``readout``：取自同一分析快照，未通过 ``--metric`` 同款完整性检查时
+    各项 ``status=blocked`` 并给原因；没有独立分析器的实验也按 blocked 返回，不让摘要失败。
+    """
     if query.view != "compact":
         return None
     try:
@@ -145,9 +215,10 @@ def compact_run_summary_response(
         parameter_names = agent_views.validate_parameter_names(query.parameters)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    readout = _declared_readout(experiment_id)
     analysis = None
     analysis_error = None
-    if metric_paths is not None:
+    if metric_paths is not None or readout is not None:
         if service is None and runtime_services:
             service = next(
                 (
@@ -157,7 +228,10 @@ def compact_run_summary_response(
                 ),
                 None,
             )
-        analysis, analysis_error = _analysis_source_for_compact(service, experiment_id, run_id)
+        if metric_paths is None and getattr(service, "analysis_workflow", None) is None:
+            analysis_error = {"status": 404, "detail": "该实验没有独立离线分析状态", "error_code": None}
+        else:
+            analysis, analysis_error = _analysis_source_for_compact(service, experiment_id, run_id)
     if hasattr(raw_payload, "model_dump"):
         raw_payload = raw_payload.model_dump()
     try:
@@ -172,6 +246,10 @@ def compact_run_summary_response(
         )
     except ValueError as exc:
         raise HTTPException(500, f"运行摘要投影失败：{exc}") from exc
+    if readout is not None:
+        content["readout"] = agent_readout.run_readout(
+            readout, content, raw_payload, analysis=analysis, analysis_error=analysis_error,
+        )
     return JSONResponse(content=content)
 
 

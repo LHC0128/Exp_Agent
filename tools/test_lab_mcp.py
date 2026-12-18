@@ -359,12 +359,14 @@ class FakeLabClient:
         full: bool = False,
         metrics: list[str] | None = None,
         parameters: list[str] | None = None,
+        table: str | None = None,
+        columns: list[str] | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {"limit": limit, "offset": offset, "full": full}
-        if metrics is not None:
-            kwargs["metrics"] = metrics
-        if parameters is not None:
-            kwargs["parameters"] = parameters
+        for key, value in (("metrics", metrics), ("parameters", parameters),
+                           ("table", table), ("columns", columns)):
+            if value is not None:
+                kwargs[key] = value
         self._record("results", experiment_id, run_id, **kwargs)
         return (
             self.results_summary_payload
@@ -372,8 +374,8 @@ class FakeLabClient:
             else self.results_list_payload
         )
 
-    def analysis_state(self, experiment_id: str, run_id: str) -> dict[str, Any]:
-        self._record("analysis_state", experiment_id, run_id)
+    def analysis_state(self, experiment_id: str, run_id: str, **kwargs: Any) -> dict[str, Any]:
+        self._record("analysis_state", experiment_id, run_id, **kwargs)
         if self.analysis_error is not None:
             raise self.analysis_error
         return self.analysis_payload
@@ -765,6 +767,19 @@ def test_read_and_cancel_handlers_delegate_to_lab_client():
         "report": fake.analysis_payload,
     }
     assert fake.calls[-1] == ("analysis_state", ("noise-demo", "run1"), {})
+    lab_mcp_server.call_analysis(
+        fake, "noise-demo", "run1", table="points", columns=["vpp", "floor"], limit=5, offset=10)
+    assert fake.calls[-1] == (
+        "analysis_state", ("noise-demo", "run1"),
+        {"table": "points", "columns": ["vpp", "floor"], "limit": 5, "offset": 10},
+    )
+    lab_mcp_server.call_analysis(fake, "noise-demo", "run1", full=True)
+    assert fake.calls[-1] == ("analysis_state", ("noise-demo", "run1"), {"full": True})
+    lab_mcp_server.call_results(fake, "noise-demo", "run1", table="points", columns=["vpp"], limit=3)
+    assert fake.calls[-1] == (
+        "results", ("noise-demo", "run1"),
+        {"limit": 3, "offset": None, "full": False, "table": "points", "columns": ["vpp"]},
+    )
 
     analyzed = lab_mcp_server.call_analyze(
         fake,
@@ -1079,6 +1094,8 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
         "fingerprint": {"raw": [1, 2]},
         "source_signature": {"hash": "a" * 64},
     }
+    # 服务端紧凑 summary：长文本截到 240 字符（本模块不导入 lab_workflows，按契约手写）。
+    compact_summary = {"status": "quality_failed", "error": "残差过大", "huge": "x" * 240 + "…"}
 
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append((request.method, request.url.path))
@@ -1087,7 +1104,7 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
         if request.url.path == "/api/health":
             return httpx.Response(200, json={
                 "status": "ok", "runtime_mode": "lab",
-                "agent_api_version": 1, "agent_capabilities": ["compact_views"],
+                "agent_api_version": 1, "agent_capabilities": ["compact_views", "readout"],
             })
         if request.url.path == "/api/jobs/job1":
             position = min(index["value"], len(job_frames) - 1)
@@ -1102,6 +1119,10 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
                 raw = lab_client._agent_views.project_job_summary(raw, job_id="slow")
             return httpx.Response(200, json=raw)
         if request.url.path == "/api/experiments/demo/runs/run1/analysis":
+            if request.url.params.get("view") == "compact":
+                projected, _ = lab_client._agent_views.project_analysis_payload(
+                    "demo", "run1", analysis_payload)
+                return httpx.Response(200, json={**projected, "summary": compact_summary})
             return httpx.Response(200, json=analysis_payload)
         return httpx.Response(404, json={"detail": "未知路径"})
 
@@ -1125,6 +1146,7 @@ def test_wait_and_analysis_mcp_and_cli_share_read_only_projection(capsys):
             {"id": "B01", "status": "completed", "error": "", "artifact_count": 2},
             {"id": "B02", "status": "quality_failed", "error": "残差过大", "artifact_count": 0},
         ],
+        "summary": compact_summary,
     }
     try:
         result = lab_mcp_server.call_wait(client, "job1", timeout=5.0)
@@ -1916,9 +1938,13 @@ def _sdk_in_memory_checks() -> None:
                 by_name["lab_job_summary"].input_schema["properties"]
             )
             assert by_name["lab_job_summary"].input_schema["properties"]["compact"].get("default") is False
-            assert {"experiment_id", "run_id"} <= set(
-                by_name["lab_analysis"].input_schema["properties"]
+            analysis_schema = by_name["lab_analysis"].input_schema
+            assert {"experiment_id", "run_id", "full", "table", "columns", "limit", "offset"} <= set(
+                analysis_schema["properties"]
             )
+            assert set(analysis_schema.get("required", [])) == {"experiment_id", "run_id"}
+            assert "table" in by_name["lab_analysis"].description
+            assert {"table", "columns"} <= set(by_name["lab_results"].input_schema["properties"])
             show_schema = by_name["lab_show"].input_schema
             assert "full" in show_schema["properties"]
             assert show_schema["properties"]["full"].get("default") is False
@@ -2138,6 +2164,17 @@ def _sdk_in_memory_checks() -> None:
                 "analysis_state",
                 ("noise-demo", "run1"),
                 {},
+            )
+            result = await client.call_tool(
+                "lab_analysis",
+                {"experiment_id": "noise-demo", "run_id": "run1", "table": "points",
+                 "columns": ["vpp"], "limit": 5},
+            )
+            assert not result.is_error
+            assert fake.calls[-1] == (
+                "analysis_state",
+                ("noise-demo", "run1"),
+                {"table": "points", "columns": ["vpp"], "limit": 5},
             )
 
             result = await client.call_tool(

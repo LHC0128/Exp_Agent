@@ -5,8 +5,9 @@ import math
 import pytest
 
 from lab_workflows.agent_readout import (
-    compact_summary, describe_readout, evaluate_metrics, extract_table,
+    compact_analysis, compact_summary, describe_readout, evaluate_metrics, extract_table, run_readout,
 )
+from lab_workflows.agent_views import project_analysis_payload, project_extensions
 from lab_workflows.experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
 
 SUMMARY = {
@@ -101,3 +102,59 @@ def test_describe_readout_lists_metrics_and_tables():
     assert described["metrics"][1]["source"] == "min(points.floor_urad) mode=sine"
     assert described["tables"][0]["units"]["vpp"] == "Vpp"
     assert describe_readout(None) is None
+
+
+def test_missing_table_lists_available_tables():
+    with pytest.raises(LookupError, match="可取的表：points"):
+        extract_table(SUMMARY, "inverse_fit", readout=READOUT)
+    nested = {"fit": {"rows": [{"a": 1}]}, "points": [{"b": 2}]}
+    with pytest.raises(LookupError, match="fit.rows、points"):
+        extract_table(nested, "nope")
+
+
+SNAPSHOT = {
+    "run_id": "r1",
+    "revision": 4,
+    "options": {"FIT_MIN_VPP": 0.01},
+    "steps": {"B01": {"status": "completed", "error": "", "artifacts": ["a.png", "b.json"],
+                      "input_fingerprint": {"raw/x.npz": [1, "f" * 64]}}},
+    "fingerprint": {"raw/x.npz": [1, "f" * 64]},
+    "summary": SUMMARY,
+}
+
+
+def test_compact_analysis_projects_identity_summary_readout_and_table():
+    projected, summary = project_analysis_payload("exp", "r1", SNAPSHOT)
+    compact = compact_analysis(projected, summary, readout=READOUT)
+    assert list(compact) == ["experiment_id", "run_id", "revision", "status", "error", "options",
+                             "steps", "summary", "readout"]
+    assert compact["steps"] == [{"id": "B01", "status": "completed", "error": "", "artifact_count": 2}]
+    assert compact["summary"]["points"] == {"_table": 5, "columns": ["mode", "vpp", "floor_urad",
+                                                                     "slope_v_per_rad"]}
+    assert compact["readout"] == evaluate_metrics(READOUT, SUMMARY)
+    assert "fingerprint" not in compact and "table" not in compact
+    assert "readout" not in compact_analysis(projected, summary)
+    with_table = compact_analysis(projected, summary, readout=READOUT, table="points",
+                                  columns=["vpp"], limit=2, offset=3)
+    assert with_table["table"]["rows"] == [[2.0], [1.0]]
+    with pytest.raises(LookupError):
+        compact_analysis(projected, summary, table="points", columns=["nope"])
+
+
+def test_run_readout_uses_the_metrics_gate():
+    run_summary = {"experiment_id": "exp", "run_id": "r1", "completion_status": "completed",
+                   "analysis_status": "completed", "criteria_pass": None, "artifact_count": 0}
+    projected, summary = project_analysis_payload("exp", "r1", SNAPSHOT)
+    analysis = {"state": projected, "summary": summary}
+    assert run_readout(READOUT, run_summary, {}, analysis=analysis, analysis_error=None) == (
+        evaluate_metrics(READOUT, SUMMARY))
+    error = {"status": 409, "detail": "本轮扫描仍在写入数据", "error_code": "run_busy"}
+    blocked = run_readout(READOUT, run_summary, {}, analysis=None, analysis_error=error)
+    metrics = project_extensions("exp", {}, run_summary, metrics=["inverse_fit.log_se"],
+                                 analysis=None, analysis_error=error)
+    assert [item["status"] for item in blocked] == ["blocked"] * len(READOUT.metrics)
+    assert all(item["value"] is None and item["reason"] == metrics["metrics_reason"] for item in blocked)
+    assert blocked[0]["unit"] == "mVpp·µrad" and blocked[1]["source"] == "min(points.floor_urad) mode=sine"
+    stale = run_readout(READOUT, {**run_summary, "analysis_status": "stale"}, {},
+                        analysis=analysis, analysis_error=None)
+    assert {item["status"] for item in stale} == {"blocked"}

@@ -6,6 +6,13 @@ import pytest
 from lab_workflows.agent_views import (
     AGENT_API_VERSION,
     AGENT_CAPABILITIES,
+    READOUT_CAPABILITY,
+    analysis_block_reason,
+    format_readout_line,
+    format_table_lines,
+    require_capabilities,
+    validate_analysis_compact,
+    validate_readout_description,
     CleanupUnconfirmed,
     EXIT_CLEANUP_UNCONFIRMED,
     EXIT_REFUSED,
@@ -460,9 +467,10 @@ def test_project_run_list_entry_and_response():
     assert project_run_list_entry(raw["runs"][0]) == {
         "run_id": "r1", "timestamp": "t", "run_tag": "tag",
         "completion_status": "completed", "analysis_status": "completed",
-        "artifacts": ["a.json"],
+        "artifact_count": 1,
     }
-    assert project_run_list_response(raw, experiment_id="exp", limit=2, offset=1) == {
+    compact = project_run_list_response(raw, experiment_id="exp", limit=2, offset=1)
+    assert compact == {
         "experiment_id": "exp",
         "total": 5,
         "limit": 2,
@@ -471,11 +479,13 @@ def test_project_run_list_entry_and_response():
             {
                 "run_id": "r1", "timestamp": "t", "run_tag": "tag",
                 "completion_status": "completed", "analysis_status": "completed",
-                "artifacts": ["a.json"],
+                "artifact_count": 1,
             },
             {"run_id": "r2"},
         ],
     }
+    # 客户端校验紧凑响应：artifact_count 原样保留，投影幂等。
+    assert project_run_list_response(compact, experiment_id="exp", limit=2, offset=1) == compact
     projected = project_run_list_response(
         {"experiment_id": "exp", "runs": [], "total": 0},
         experiment_id="exp", limit=20, offset=0,
@@ -490,6 +500,8 @@ def test_project_run_list_entry_and_response():
         {"runs": [{}], "total": 1},
         {"runs": [{"run_id": "r", "timestamp": 1}], "total": 1},
         {"runs": [{"run_id": "r", "artifacts": "x"}], "total": 1},
+        {"runs": [{"run_id": "r", "artifact_count": -1}], "total": 1},
+        {"runs": [{"run_id": "r", "artifact_count": True}], "total": 1},
         {"experiment_id": "other", "runs": [], "total": 0},
     ):
         with pytest.raises(ValueError):
@@ -676,3 +688,131 @@ def test_validate_run_summary_projection_core_and_extensions():
             validate_run_summary_projection(
                 bad, experiment_id="exp", run_id="r1", metrics_requested=True
             )
+
+
+# ---------------------------------------------------------------- 结果读回（readout）与紧凑分析视图
+
+READOUT_DESCRIPTION = {
+    "metrics": [{"name": "best", "unit": "µrad/√Hz", "meaning": "最低底噪",
+                 "source": "min(points.floor) mode=sine"}],
+    "tables": [{"name": "points", "path": "points", "columns": ["vpp", "floor"],
+                "units": {"vpp": "Vpp"}, "meaning": "逐点"}],
+}
+READOUT_ITEMS = [
+    {"name": "best", "value": 1.6, "unit": "µrad/√Hz", "meaning": "最低底噪",
+     "source": "min(points.floor) mode=sine", "status": "ok", "at": {"vpp": 1.0}},
+    {"name": "coef", "value": None, "unit": "mVpp·µrad", "meaning": "系数", "source": "fit.coef",
+     "status": "unavailable", "reason": "summary 缺少该路径"},
+]
+
+
+def test_health_returns_declared_capabilities_and_requires_selected_ones():
+    declared = validate_agent_health(
+        {"agent_api_version": AGENT_API_VERSION, "agent_capabilities": list(AGENT_CAPABILITIES)}
+    )
+    assert declared == AGENT_CAPABILITIES and READOUT_CAPABILITY in declared
+    old = {"agent_api_version": 1, "agent_capabilities": ["compact_views"]}
+    assert validate_agent_health(old) == ("compact_views",)
+    with pytest.raises(ValueError, match=OLD_GUI_MESSAGE):
+        validate_agent_health(old, required=(READOUT_CAPABILITY,))
+    require_capabilities(declared, (READOUT_CAPABILITY,))
+    with pytest.raises(ValueError, match=f"{OLD_GUI_MESSAGE}.*readout"):
+        require_capabilities(("compact_views",), (READOUT_CAPABILITY,))
+
+
+def test_show_carries_readout_description_only_when_declared():
+    experiment, schema, flow = _show_inputs()
+    assert "readout" not in project_show({**experiment, "readout": None}, schema, flow, experiment_id="exp")
+    shown = project_show({**experiment, "readout": READOUT_DESCRIPTION}, schema, flow, experiment_id="exp")
+    assert shown["readout"] == READOUT_DESCRIPTION
+    assert validate_show_projection(shown, experiment_id="exp")["readout"] == READOUT_DESCRIPTION
+    for bad in (
+        [],
+        {"metrics": [], "tables": "x"},
+        {"metrics": [{"name": "a"}], "tables": []},
+        {"metrics": [], "tables": [{**READOUT_DESCRIPTION["tables"][0], "columns": [1]}]},
+    ):
+        with pytest.raises(ValueError):
+            validate_readout_description(bad)
+        with pytest.raises(ValueError):
+            validate_show_projection({**shown, "readout": bad}, experiment_id="exp")
+
+
+def _compact_analysis(**extra):
+    return {
+        "experiment_id": "exp", "run_id": "r1", "revision": 2, "status": "completed", "error": None,
+        "options": {"A": 1, "B": None},
+        "steps": [{"id": "B01", "status": "completed", "error": "", "artifact_count": 3}],
+        "summary": {"status": "completed", "points": {"_table": 9, "columns": ["vpp", "floor"]}},
+        **extra,
+    }
+
+
+def test_validate_analysis_compact_keeps_known_fields_and_checks_table():
+    payload = _compact_analysis(readout=READOUT_ITEMS, fingerprint={"drop": 1})
+    validated = validate_analysis_compact(payload, experiment_id="exp", run_id="r1")
+    assert "fingerprint" not in validated
+    assert validated["readout"] == READOUT_ITEMS and validated["summary"] == payload["summary"]
+    table = {"name": "points", "path": "points", "columns": ["vpp", "floor"], "units": {"vpp": "Vpp"},
+             "total": 9, "offset": 1, "rows": [[0.1, 20.0], [1.0, None]]}
+    with_table = validate_analysis_compact(
+        _compact_analysis(table=table), experiment_id="exp", run_id="r1", table_requested=True)
+    assert with_table["table"] == table
+    for bad, requested in (
+        ([], False),
+        (_compact_analysis(run_id="r2"), False),
+        (_compact_analysis(experiment_id="other"), False),
+        (_compact_analysis(revision=-1), False),
+        (_compact_analysis(steps={"B01": {}}), False),
+        (_compact_analysis(steps=[{"id": "B01", "status": "ok", "error": "", "artifact_count": True}]), False),
+        (_compact_analysis(summary=[]), False),
+        (_compact_analysis(options={"A": [1]}), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[0], "value": None}]), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[1], "value": 1.0}]), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[0], "value": float("nan")}]), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[0], "status": "maybe"}]), False),
+        (_compact_analysis(), True),
+        (_compact_analysis(table=table), False),
+        (_compact_analysis(table={**table, "rows": [[1.0]]}), True),
+        (_compact_analysis(table={**table, "total": -1}), True),
+    ):
+        with pytest.raises(ValueError):
+            validate_analysis_compact(bad, experiment_id="exp", run_id="r1", table_requested=requested)
+
+
+def test_run_summary_projection_and_compare_keep_readout():
+    core = {
+        "experiment_id": "exp", "run_id": "r1", "completion_status": "completed",
+        "analysis_status": "completed", "criteria_pass": None, "artifact_count": 2,
+    }
+    blocked = [{**READOUT_ITEMS[0], "value": None, "status": "blocked", "reason": "过期"}]
+    for readout in (READOUT_ITEMS, blocked):
+        validated = validate_run_summary_projection(
+            {**core, "readout": readout}, experiment_id="exp", run_id="r1")
+        assert validated["readout"] == readout
+        assert project_compare_item(validated)["readout"] == readout
+    assert "readout" not in validate_run_summary_projection(core, experiment_id="exp", run_id="r1")
+    with pytest.raises(ValueError):
+        validate_run_summary_projection({**core, "readout": {"a": 1}}, experiment_id="exp", run_id="r1")
+
+
+def test_readout_and_table_text_lines_use_four_significant_digits():
+    assert format_readout_line({**READOUT_ITEMS[0], "value": 1.234567}) == "best = 1.235 µrad/√Hz (at vpp=1)"
+    assert format_readout_line({"name": "n", "value": 1422.5483, "unit": "", "status": "ok"}) == "n = 1423"
+    assert format_readout_line(READOUT_ITEMS[1]) == "coef: unavailable（summary 缺少该路径）"
+    table = {"name": "points", "columns": ["mode", "vpp"], "units": {"vpp": "Vpp"},
+             "total": 9, "offset": 2, "rows": [["sine", 0.123456], ["standard", None]]}
+    assert format_table_lines(table) == [
+        "table points（第 3–4 行，共 9 行）", "mode\tvpp [Vpp]", "sine\t0.1235", "standard\tnull",
+    ]
+
+
+def test_analysis_block_reason_is_the_metrics_gate():
+    ok_summary = {"completion_status": "completed", "analysis_status": "completed"}
+    analysis = {"state": {"status": "completed", "error": None, "steps": []}, "summary": {}}
+    assert analysis_block_reason(ok_summary, raw_summary={}, analysis=analysis, analysis_error=None) is None
+    reason = analysis_block_reason(
+        ok_summary, raw_summary={}, analysis=None,
+        analysis_error={"status": 409, "detail": "本轮扫描仍在写入数据"},
+    )
+    assert "HTTP 409" in reason and "本轮扫描仍在写入数据" in reason

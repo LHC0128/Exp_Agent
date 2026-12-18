@@ -8,17 +8,21 @@ from pathlib import Path
 
 import pytest
 import yaml
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from test_support import scaled_timeout
-from lab_workflows import common
+from lab_workflows import agent_readout, common
 from lab_workflows.experiment_modules.scope_capture import run_format as scope_capture_format
 from lab_workflows.experiment_modules.static_sensitivity import run_format as static_sensitivity_format
 from lab_workflows.experiments import catalog, get_experiment, list_experiments
 from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS, ARCHIVE_PATH
+from lab_workflows.experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
 
-from tools.lab_client import LabClient
-from tools.lab_mcp_server import call_job_summary, call_list_experiments, call_results, call_show
+from tools.lab_client import LabClient, execute
+from tools.lab_mcp_server import (
+    call_analysis, call_job_summary, call_list_experiments, call_results, call_show,
+)
 
 from . import main
 from .job_ledger import JobLedger
@@ -352,7 +356,7 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
             "timestamp": "1014_120000",
             "run_tag": "新",
             "completion_status": "completed",
-            "artifacts": ["result.csv", "waveform.chart.json", "waveform.png"],
+            "artifact_count": 3,
         }],
     }
 
@@ -397,7 +401,7 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
     lab = LabClient(client)
     listing = call_results(lab, experiment_id, limit=1)
     assert listing["exit_code"] == 0
-    assert listing["report"]["runs"] == [item]
+    assert listing["report"]["runs"] == compact_page_body["runs"]
     assert call_results(lab, experiment_id, new_id) == {
         "exit_code": 0,
         "report": {
@@ -621,7 +625,7 @@ def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
 def test_health_declares_agent_version_and_capabilities(client):
     body = client.get("/api/health").json()
     assert body["agent_api_version"] == 1
-    assert body["agent_capabilities"] == ["compact_views"]
+    assert body["agent_capabilities"] == ["compact_views", "readout"]
 
 
 def test_capabilities_discovery_read_only(client):
@@ -675,3 +679,184 @@ def test_knowledge_discovery_read_only(client, monkeypatch):
     assert client.get("/api/knowledge?category=bad").status_code == 422
     assert client.get("/api/knowledge?limit=51").status_code == 422
     assert client.get("/api/knowledge?topic=../AGENTS").json()["total"] == 0
+
+
+# ---------------------------------------------------------------- 结果读回：紧凑分析视图、取表与 readout
+
+READOUT = AgentReadout(
+    tables=(ReadoutTable("points", "points", ("mode", "vpp", "floor_urad"), "逐点结果",
+                         units=(("vpp", "Vpp"), ("floor_urad", "µrad/√Hz"))),),
+    metrics=(
+        ReadoutMetric("best_sine_floor", "µrad/√Hz", "正弦最低底噪", table="points",
+                      column="floor_urad", reduce="min", where=(("mode", "sine"),), at=("vpp",)),
+        ReadoutMetric("coefficient", "mVpp·µrad", "反比系数", path="inverse_fit.coefficient_mvpp_urad"),
+    ),
+)
+
+
+def _large_snapshot(run_id: str) -> dict:
+    """模拟大运行：指纹与产物清单占绝大部分体积，summary 带一张 120 行记录表。"""
+    files = {f"raw/p{i:04d}.npz": [i, "f" * 64] for i in range(1500)}
+    points = [
+        {"index": i, "mode": "sine" if i % 2 else "standard", "vpp": 0.01 * (i // 2 + 1),
+         "floor_urad": 200.0 / (i + 1), "residual_v": 1e-5, "segments": 8}
+        for i in range(120)
+    ]
+    return {
+        "run_id": run_id,
+        "revision": 2,
+        "options": {"FIT_MIN_VPP": 0.01},
+        "steps": {"B01": {"status": "completed", "error": "",
+                          "artifacts": [f"p{i:04d}.png" for i in range(300)],
+                          "files": files, "input_fingerprint": files}},
+        "fingerprint": files,
+        "summary": {"status": "completed", "error": None, "quality_passed": True, "points": points,
+                    "inverse_fit": {"coefficient_mvpp_urad": 1422.5483843914822, "log_se": 0.0146}},
+    }
+
+
+@pytest.fixture
+def readout_run(client, tmp_path, monkeypatch):
+    """scope-capture 的隔离运行：注入自造 readout 声明与分析快照（替换 service.analysis_state）。"""
+    experiment_id = scope_capture_format.EXPERIMENT_ID
+    run_id = "1015_100000_readout"
+    write_run(
+        tmp_path / "data" / get_experiment(experiment_id).data_type,
+        run_id,
+        {
+            "experiment_id": experiment_id,
+            "experiment_type": scope_capture_format.DATA_TYPE,
+            "raw_format_version": scope_capture_format.RAW_FORMAT_VERSION,
+            "completion_status": "completed",
+            "timestamp": "1015_100000",
+            "run_tag": "读回",
+            "parameters": {"mode": "time"},
+            "analysis_status": "completed",
+        },
+        files={"result.csv": "a\n1\n"},
+    )
+    monkeypatch.setattr(get_experiment(experiment_id), "readout", READOUT)
+    service = main.workflow_services[experiment_id]
+    state = {"snapshot": _large_snapshot(run_id), "error": None}
+
+    def analysis_state(requested: str):
+        if state["error"] is not None:
+            raise state["error"]
+        assert requested == run_id
+        return json.loads(json.dumps(state["snapshot"]))
+
+    monkeypatch.setattr(service, "analysis_state", analysis_state)
+    return experiment_id, run_id, state
+
+
+def test_analysis_compact_view_is_small_and_default_view_unchanged(client, readout_run):
+    experiment_id, run_id, state = readout_run
+    url = f"/api/experiments/{experiment_id}/runs/{run_id}/analysis"
+    default = client.get(url)
+    assert default.status_code == 200
+    body = default.json()
+    assert set(body) == {"run_id", "revision", "options", "steps", "fingerprint", "summary", "source_signature"}
+    assert body["fingerprint"] == state["snapshot"]["fingerprint"]
+    assert body["summary"] == state["snapshot"]["summary"]
+    openapi = main.app.openapi()["paths"][url.replace(run_id, "{run_id}")]["get"]
+    schema = openapi["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema == {"$ref": "#/components/schemas/XYAnalysisState"}
+
+    compact = client.get(url, params={"view": "compact"})
+    assert compact.status_code == 200
+    payload = compact.json()
+    assert list(payload) == ["experiment_id", "run_id", "revision", "status", "error", "options",
+                             "steps", "summary", "readout"]
+    assert payload["steps"] == [{"id": "B01", "status": "completed", "error": "", "artifact_count": 300}]
+    assert payload["summary"]["points"] == {
+        "_table": 120, "columns": ["index", "mode", "vpp", "floor_urad", "residual_v", "segments"]}
+    best, coefficient = payload["readout"]
+    assert (best["status"], best["value"], best["at"]) == ("ok", 200.0 / 120, {"vpp": 0.6})
+    assert coefficient["value"] == 1422.5483843914822 and coefficient["unit"] == "mVpp·µrad"
+    assert len(compact.content) < 8 * 1024 < 100 * 1024 < len(default.content)
+
+    lab = LabClient(client)
+    assert lab.analysis_state(experiment_id, run_id) == payload
+    assert call_analysis(lab, experiment_id, run_id)["report"] == payload
+
+
+def test_analysis_compact_table_paging_and_errors(client, readout_run):
+    experiment_id, run_id, state = readout_run
+    url = f"/api/experiments/{experiment_id}/runs/{run_id}/analysis"
+    response = client.get(url, params=[("view", "compact"), ("table", "points"), ("columns", "vpp"),
+                                       ("columns", "floor_urad"), ("limit", "2"), ("offset", "3")])
+    assert response.status_code == 200
+    assert response.json()["table"] == {
+        "name": "points", "path": "points", "columns": ["vpp", "floor_urad"],
+        "units": {"vpp": "Vpp", "floor_urad": "µrad/√Hz"}, "total": 120, "offset": 3,
+        "rows": [[0.02, 50.0], [0.03, 40.0]],
+    }
+    default_columns = client.get(url, params={"view": "compact", "table": "points"}).json()["table"]
+    assert default_columns["columns"] == ["mode", "vpp", "floor_urad"] and len(default_columns["rows"]) == 50
+
+    missing_table = client.get(url, params={"view": "compact", "table": "inverse_fit"})
+    assert missing_table.status_code == 404 and "可取的表：points" in missing_table.json()["detail"]
+    missing_column = client.get(url, params=[("view", "compact"), ("table", "points"), ("columns", "nope")])
+    assert missing_column.status_code == 404
+    assert "现有列：floor_urad、index、mode、residual_v、segments、vpp" in missing_column.json()["detail"]
+    for params in (
+        {"view": "compact", "table": "../x"},
+        {"view": "compact", "table": "points", "limit": "0"},
+        {"view": "compact", "table": "points", "limit": "501"},
+        {"view": "compact", "table": "points", "offset": "-1"},
+        [("view", "compact"), ("table", "points"), ("columns", "a"), ("columns", "a")],
+        {"view": "compact", "columns": "vpp"},
+        {"table": "points"},
+        {"view": "other"},
+    ):
+        assert client.get(url, params=params).status_code == 422, params
+
+    state["error"] = HTTPException(409, "本轮扫描仍在写入数据", headers={"X-Error-Code": "run_busy"})
+    for params in ({}, {"view": "compact"}):
+        busy = client.get(url, params=params)
+        assert busy.status_code == 409 and busy.headers["X-Error-Code"] == "run_busy"
+    state["error"] = HTTPException(422, "运行目录与实验不匹配")
+    assert client.get(url, params={"view": "compact"}).status_code == 422
+
+
+def test_summary_readout_ok_blocked_and_cli_text(client, readout_run):
+    experiment_id, run_id, state = readout_run
+    url = f"/api/experiments/{experiment_id}/runs/{run_id}/summary"
+    assert "readout" not in client.get(url).json()
+    ok = client.get(url, params={"view": "compact"}).json()
+    assert [item["status"] for item in ok["readout"]] == ["ok", "ok"]
+    assert ok["readout"][0]["at"] == {"vpp": 0.6}
+
+    lab = LabClient(client)
+    assert call_results(lab, experiment_id, run_id)["report"] == ok
+    code, text = execute(["results", experiment_id, run_id, "--text"], lab)
+    assert code == 0 and text.splitlines()[1:] == [
+        "best_sine_floor = 1.667 µrad/√Hz (at vpp=0.6)", "coefficient = 1423 mVpp·µrad"]
+    code, report = execute(["results", experiment_id, run_id, "--table", "points", "--limit", "1"], lab)
+    assert code == 0 and report["table"]["rows"] == [["standard", 0.01, 200.0]]
+
+    state["error"] = HTTPException(409, "本轮扫描仍在写入数据", headers={"X-Error-Code": "run_busy"})
+    blocked = client.get(url, params={"view": "compact"})
+    assert blocked.status_code == 200
+    items = blocked.json()["readout"]
+    assert [item["status"] for item in items] == ["blocked", "blocked"]
+    assert all(item["value"] is None and "HTTP 409" in item["reason"] for item in items)
+    state["error"] = None
+    state["snapshot"]["steps"]["B01"]["status"] = "stale"
+    stale = client.get(url, params={"view": "compact"}).json()["readout"]
+    assert {item["status"] for item in stale} == {"blocked"} and "B01=stale" in stale[0]["reason"]
+
+
+def test_experiment_detail_and_show_expose_readout_declaration(client, readout_run):
+    experiment_id, _, _ = readout_run
+    described = agent_readout.describe_readout(READOUT)
+    assert client.get(f"/api/experiments/{experiment_id}").json()["readout"] == described
+    listing = {item["id"]: item for item in client.get("/api/experiments").json()}
+    assert listing[experiment_id]["readout"] == described
+    assert all("readout" in item for item in listing.values())
+    shown = client.get(f"/api/experiments/{experiment_id}", params={"view": "compact"}).json()
+    assert shown["readout"] == described
+    assert call_show(LabClient(client), experiment_id)["report"]["readout"] == described
+    other = next(item["id"] for item in listing.values()
+                 if item["readout"] is None and not item["archived"])
+    assert "readout" not in call_show(LabClient(client), other)["report"]

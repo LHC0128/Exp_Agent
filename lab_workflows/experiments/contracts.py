@@ -306,6 +306,8 @@ class ExperimentDefinition:
         return result
 
     def public(self, *, required_devices: list[str] | None = None) -> dict[str, Any]:
+        from ..agent_readout import describe_readout
+
         return {
             "id": self.id,
             "title": self.title,
@@ -330,6 +332,7 @@ class ExperimentDefinition:
             "auto_analyze": self.auto_analyze and self.analysis_runner is not None,
             "can_analyze": self.analysis_runner is not None,
             "hardware_availability": hardware_availability(self.id),
+            "readout": describe_readout(self.readout),
         }
 
     def schema(self) -> dict[str, Any]:

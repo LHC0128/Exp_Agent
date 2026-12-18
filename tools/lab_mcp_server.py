@@ -147,12 +147,14 @@ def call_results(
     full: bool = False,
     metrics: list[str] | None = None,
     parameters: list[str] | None = None,
+    table: str | None = None,
+    columns: list[str] | None = None,
 ) -> dict[str, Any]:
     kwargs: dict[str, Any] = {"limit": limit, "offset": offset, "full": full}
-    if metrics is not None:
-        kwargs["metrics"] = metrics
-    if parameters is not None:
-        kwargs["parameters"] = parameters
+    for key, value in (("metrics", metrics), ("parameters", parameters),
+                       ("table", table), ("columns", columns)):
+        if value is not None:
+            kwargs[key] = value
     return _invoke(lambda: client.results(experiment_id, run_id, **kwargs))
 
 
@@ -176,8 +178,22 @@ def call_compose(
     )
 
 
-def call_analysis(client: Any, experiment_id: str, run_id: str) -> dict[str, Any]:
-    return _invoke(lambda: client.analysis_state(experiment_id, run_id))
+def call_analysis(
+    client: Any,
+    experiment_id: str,
+    run_id: str,
+    *,
+    full: bool = False,
+    table: str | None = None,
+    columns: list[str] | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
+) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {"full": True} if full else {}
+    for key, value in (("table", table), ("columns", columns), ("limit", limit), ("offset", offset)):
+        if value is not None:
+            kwargs[key] = value
+    return _invoke(lambda: client.analysis_state(experiment_id, run_id, **kwargs))
 
 
 def call_analyze(
@@ -338,13 +354,14 @@ def create_server(client: Any | None = None) -> Any:
             f"job/wait 可传 compact：{_agent_views.JOB_COMPACT_HELP}；"
             "只读查询默认走 view=compact（首次请求先核对 /api/health 的 agent_api_version 与能力列表；"
             f"{_agent_views.OLD_GUI_MESSAGE}时返回 exit_code=2，不回退旧路径）；"
-            "lab_analysis 只读分析状态；"
+            "lab_analysis 只读分析状态（默认紧凑：步骤、紧凑 summary 与 readout；逐点数据用 table 取列）；"
             "lab_analyze 提交离线分析写分析产物且不等待/不重试；"
             "lab_submit 仅后台提交显式步骤且不等待/不重试；lab_compare 只读比较多次运行状态；"
             "submit/analyze 可传 request_id（1-128 可见 ASCII）并用 lab_jobs 查回；"
             "lab_jobs 按条件只读查询任务摘要；"
             "lab_results/lab_compare 可用 metrics/parameters 按需附加物理量与历史参数"
             f"（{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
+            f"结果类工具自动带 readout：{_agent_views.READOUT_HELP}；lab_show 的 readout 列出可读指标与表；"
             "lab_compose 只读聚合源值与 schema 事实（不判断单位/质量/约束策略），"
             "不授权/不预检/不提交。判读物理问题先调 lab_knowledge 读研究主线与量级锚点，"
             "先估量级再决定展开到哪一步；用数据时写明来源运行，关键数值归属不清就重新测。"
@@ -392,6 +409,8 @@ def create_server(client: Any | None = None) -> Any:
             "返回含 hardware_availability（available 与 reasons），与列表 hw 字段同源；"
             "analysis_steps 按需包含非空 parameters/display_parameters；"
             "metrics 为空数组：没有固定指标表，按实际 summary 点路径显式请求指标（unit 为 null）。"
+            "实验声明了结果读回时另含 readout：metrics（头条物理量 name/unit/meaning/source）与 "
+            "tables（可用 lab_analysis table 取回的表、默认列与列单位），无声明时省略。"
         ),
     )
     def lab_show(experiment_id: str, full: bool = False) -> CallToolResult:
@@ -454,7 +473,8 @@ def create_server(client: Any | None = None) -> Any:
             "（可能很大）且不能带 limit/offset。传 run_id 时可用 metrics/parameters："
             f"metrics {_agent_views.METRICS_HELP}；parameters {_agent_views.PARAMETERS_HELP}；"
             "metrics/parameters 均与 full 互斥；默认带 view=compact 由服务端一次投影，"
-            "仅 full=True 读取原始摘要。"
+            f"仅 full=True 读取原始摘要。{_agent_views.READOUT_HELP}。"
+            "传 run_id 与 table 时另取一张记录表放在 report.table（columns 选列，limit/offset 用于表分页）。"
         ),
     )
     def lab_results(
@@ -465,6 +485,8 @@ def create_server(client: Any | None = None) -> Any:
         full: bool = False,
         metrics: list[str] | None = None,
         parameters: list[str] | None = None,
+        table: str | None = None,
+        columns: list[str] | None = None,
     ) -> CallToolResult:
         return result(
             call_results(
@@ -476,6 +498,8 @@ def create_server(client: Any | None = None) -> Any:
                 full=full,
                 metrics=metrics,
                 parameters=parameters,
+                table=table,
+                columns=columns,
             )
         )
 
@@ -529,10 +553,33 @@ def create_server(client: Any | None = None) -> Any:
             )
         )
 
-    @server.tool(annotations=read_only)
-    def lab_analysis(experiment_id: str, run_id: str) -> CallToolResult:
-        """只读查询运行目录的离线分析状态（仅 1 个 GET，不触发分析、不写盘）：返回 revision、status、error、options 与各步骤 id/status/error/artifact_count；不返回 fingerprint/files 等大字段。载荷非法或接口错误（404/409/422 等）exit_code=2。"""
-        return result(call_analysis(active, experiment_id, run_id))
+    @server.tool(
+        annotations=read_only,
+        description=(
+            "只读查询运行目录的离线分析状态（仅 1 个 GET，不触发分析、不写盘）。默认紧凑视图：revision、"
+            "status、error、options、步骤 id/status/error/artifact_count、紧凑 summary（标量与小对象原样，"
+            "记录列表折成 {_table: 行数, columns: [...]}）与 readout（实验声明的头条物理量，"
+            "按当前 summary 求值）。需要逐点数值时传 table（summary 中 _table 处的点路径或 lab_show "
+            "readout.tables 的表名），可选 columns、limit（默认 50，1–500）、offset；表或列不存在时"
+            "错误信息列出可取的表/现有列。full=True 返回原始全量状态（大运行可达数 MB，仅排查时用），"
+            "与 table 互斥。载荷非法或接口错误（404/409/422 等）exit_code=2。"
+        ),
+    )
+    def lab_analysis(
+        experiment_id: str,
+        run_id: str,
+        full: bool = False,
+        table: str | None = None,
+        columns: list[str] | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> CallToolResult:
+        return result(
+            call_analysis(
+                active, experiment_id, run_id, full=full, table=table,
+                columns=columns, limit=limit, offset=offset,
+            )
+        )
 
     @server.tool()
     def lab_analyze(

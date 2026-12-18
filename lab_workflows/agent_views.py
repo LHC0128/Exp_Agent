@@ -14,7 +14,12 @@ from typing import Any
 EXIT_OK, EXIT_RUN_FAILED, EXIT_REFUSED, EXIT_CLEANUP_UNCONFIRMED = 0, 1, 2, 3
 
 AGENT_API_VERSION = 1
-AGENT_CAPABILITIES = ("compact_views",)
+# 服务端声明的能力；客户端只在用到时逐项要求（readout 用于紧凑分析视图与取表）。
+READOUT_CAPABILITY = "readout"
+AGENT_CAPABILITIES = ("compact_views", READOUT_CAPABILITY)
+BASE_CAPABILITIES = ("compact_views",)
+TABLE_LIMIT_DEFAULT = 50
+TABLE_LIMIT_MAX = 500
 
 EXIT_CODE_HELP = "0 成功/预检通过；1 实验失败/取消/中断；2 拒绝/接口错误；3 安全收尾未确认"
 CLEANUP_UNCONFIRMED_HELP = "安全收尾未确认：立即停止后续上机，请用户到 GUI 核查，不要重试。"
@@ -31,6 +36,14 @@ METRICS_HELP = (
     "unit 为 null）；状态未完成/过期/冲突时不返回值并给 metrics_status/metrics_reason"
 )
 PARAMETERS_HELP = "按需读取 /summary.parameters 历史参数快照键；缺键不填当前默认值"
+READOUT_HELP = (
+    "实验声明了 readout 时自动附带头条物理量（name/value/unit/meaning/source/status，表归约另带 at）；"
+    "分析未完成/过期/冲突时各项 status=blocked 并给 reason"
+)
+TABLE_HELP = (
+    "取分析 summary 中的一张记录表：表名取声明表名或 summary 点路径（紧凑 summary 里 {_table, columns} 处），"
+    "可选列与分页（limit 默认 50、上限 500）"
+)
 BUDGET_HELP = "每唯一 RUN 一次 GET 的次数上限，超出在发请求前直接拒绝"
 CANCEL_HELP = "请求取消自己启动的任务并等待安全收尾（写操作）"
 OLD_GUI_MESSAGE = "运行目录 GUI 版本过旧，需要发布"
@@ -547,6 +560,25 @@ def evaluate_run_quality(
     return {"status": "unknown", "reasons": [unknown_reason]}
 
 
+def analysis_block_reason(
+    compact_summary: Mapping[str, Any],
+    *,
+    raw_summary: Mapping[str, Any],
+    analysis: Mapping[str, Any] | None,
+    analysis_error: Mapping[str, Any] | None,
+) -> str | None:
+    """从分析 summary 取值前的完整性检查；可取值时返回 None，否则返回阻塞原因。"""
+    verdict = evaluate_run_quality(
+        compact_summary,
+        raw_summary=raw_summary,
+        analysis=analysis,
+        analysis_error=analysis_error,
+        check_criteria=False,
+        check_native_quality=False,
+    )
+    return "；".join(verdict["reasons"]) if verdict["status"] != "ok" else None
+
+
 def project_extensions(
     experiment_id: str,
     raw_summary: Mapping[str, Any],
@@ -564,15 +596,12 @@ def project_extensions(
     if parameter_names is not None:
         extras["parameters"] = project_parameters(parameter_names, raw_summary)
     if metric_paths is not None:
-        verdict = evaluate_run_quality(
+        block_reason = analysis_block_reason(
             compact_summary,
             raw_summary=raw_summary,
             analysis=analysis,
             analysis_error=analysis_error,
-            check_criteria=False,
-            check_native_quality=False,
         )
-        block_reason = "；".join(verdict["reasons"]) if verdict["status"] != "ok" else None
         if block_reason is not None:
             extras["metrics"] = _blocked_metrics(metric_paths, block_reason)
             extras["metrics_status"] = "blocked"
@@ -619,7 +648,7 @@ def project_compare_item(summary: Mapping[str, Any]) -> dict[str, Any]:
         "criteria_pass": summary["criteria_pass"],
         "artifact_count": summary["artifact_count"],
     }
-    for key in ("parameters", "metrics", "metrics_status", "metrics_reason", "native_quality"):
+    for key in ("parameters", "metrics", "metrics_status", "metrics_reason", "native_quality", "readout"):
         if key in summary:
             item[key] = summary[key]
     return item
@@ -718,6 +747,8 @@ def project_show(
         result["hardware_availability"] = validate_hardware_availability(
             experiment["hardware_availability"]
         )
+    if experiment.get("readout") is not None:
+        result["readout"] = validate_readout_description(experiment["readout"])
     if flow:
         acquisition = flow.get("acquisition") or []
         if not isinstance(acquisition, list):
@@ -791,11 +822,15 @@ def validate_show_projection(
             raise ValueError("metrics 必须是对象数组")
     if "hardware_availability" in payload:
         validate_hardware_availability(payload["hardware_availability"])
+    if "readout" in payload:
+        validate_readout_description(payload["readout"])
     return deepcopy(dict(payload))
 
 
-def validate_agent_health(payload: Any) -> None:
-    """确认后端声明了接入层版本与 compact_views 能力；旧版本必须明确拒绝。"""
+def validate_agent_health(
+    payload: Any, *, required: Sequence[str] = BASE_CAPABILITIES
+) -> tuple[str, ...]:
+    """确认后端声明了接入层版本与所需能力，返回声明的能力列表；旧版本必须明确拒绝。"""
     if not isinstance(payload, Mapping):
         raise ValueError(f"{OLD_GUI_MESSAGE}：/api/health 返回格式无法确认")
     version = payload.get("agent_api_version")
@@ -805,11 +840,21 @@ def validate_agent_health(payload: Any) -> None:
         or version < AGENT_API_VERSION
         or not isinstance(capabilities, (list, tuple))
         or any(not isinstance(item, str) for item in capabilities)
-        or any(capability not in capabilities for capability in AGENT_CAPABILITIES)
+        or any(capability not in capabilities for capability in required)
     ):
         raise ValueError(
             f"{OLD_GUI_MESSAGE}：/api/health 需要 agent_api_version>={AGENT_API_VERSION} "
-            f"且 agent_capabilities 含 {', '.join(AGENT_CAPABILITIES)}"
+            f"且 agent_capabilities 含 {', '.join(required)}"
+        )
+    return tuple(capabilities)
+
+
+def require_capabilities(declared: Sequence[str], required: Sequence[str]) -> None:
+    """已协商的能力列表缺少本次请求所需能力时明确拒绝，不回退旧路径。"""
+    missing = [capability for capability in required if capability not in declared]
+    if missing:
+        raise ValueError(
+            f"{OLD_GUI_MESSAGE}：/api/health 的 agent_capabilities 缺少 {', '.join(missing)}"
         )
 
 
@@ -902,7 +947,7 @@ def project_experiment_catalog(
 
 
 def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
-    """校验单个运行列表条目并只保留已知紧凑字段。"""
+    """校验单个运行列表条目并只保留已知紧凑字段；产物文件名数组折成 ``artifact_count``。"""
     if not isinstance(entry, Mapping):
         raise ValueError(f"第 {index} 个运行条目需要对象")
     run_id = entry.get("run_id")
@@ -916,13 +961,18 @@ def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
         if not isinstance(value, str):
             raise ValueError(f"第 {index} 个运行条目的 {key} 必须是字符串")
         projected[key] = value
-    if "artifacts" in entry:
+    if "artifact_count" in entry:
+        count = entry["artifact_count"]
+        if type(count) is not int or count < 0:
+            raise ValueError(f"第 {index} 个运行条目的 artifact_count 必须是非负整数")
+        projected["artifact_count"] = count
+    elif "artifacts" in entry:
         artifacts = entry["artifacts"]
         if not isinstance(artifacts, (list, tuple)) or any(
             not isinstance(name, str) for name in artifacts
         ):
             raise ValueError(f"第 {index} 个运行条目的 artifacts 必须是字符串数组")
-        projected["artifacts"] = deepcopy(list(artifacts))
+        projected["artifact_count"] = len(artifacts)
     return projected
 
 
@@ -1016,6 +1066,244 @@ def project_analysis_payload(
     return projected, dict(summary)
 
 
+# ---------------------------------------------------------------- 结果读回（readout）与取表
+
+_TABLE_COLUMN_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
+_TABLE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")
+_READOUT_STATUSES = ("ok", "unavailable", "blocked")
+
+
+def validate_table_query(table: Any, columns: Any, limit: Any, offset: Any) -> None:
+    """边界校验：表名或点路径、列名、分页；不合法抛 ValueError。"""
+    if not isinstance(table, str) or not _TABLE_NAME_RE.fullmatch(table):
+        raise ValueError(f"表名或点路径非法：{table!r}")
+    if columns is not None:
+        if not isinstance(columns, (list, tuple)) or not columns:
+            raise ValueError("columns 必须是非空列名列表")
+        if any(not isinstance(c, str) or not _TABLE_COLUMN_RE.fullmatch(c) for c in columns):
+            raise ValueError(f"columns 含非法列名：{columns!r}")
+        if len(set(columns)) != len(columns):
+            raise ValueError("columns 不能重复")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= TABLE_LIMIT_MAX:
+        raise ValueError(f"limit 必须是 1–{TABLE_LIMIT_MAX} 的整数")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("offset 必须是非负整数")
+
+
+def _is_cell(value: Any) -> bool:
+    if value is None or isinstance(value, (bool, str)):
+        return True
+    if isinstance(value, (int, float)):
+        try:
+            return math.isfinite(value)
+        except (TypeError, OverflowError):
+            return False
+    return False
+
+
+def _string_map(value: Any, label: str) -> dict[str, str]:
+    if not isinstance(value, Mapping) or any(
+        not isinstance(key, str) or not isinstance(item, str) for key, item in value.items()
+    ):
+        raise ValueError(f"{label} 必须是字符串到字符串的对象")
+    return dict(value)
+
+
+def _string_list(value: Any, label: str) -> list[str]:
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError(f"{label} 必须是字符串数组")
+    return list(value)
+
+
+def validate_readout_description(value: Any) -> dict[str, Any]:
+    """校验实验详情中的 readout 声明描述（metrics/tables）并返回干净副本。"""
+    if not isinstance(value, Mapping):
+        raise ValueError("readout 必须是对象")
+    metrics = value.get("metrics")
+    tables = value.get("tables")
+    if not isinstance(metrics, list) or not isinstance(tables, list):
+        raise ValueError("readout.metrics 与 readout.tables 必须是数组")
+    clean_metrics = []
+    for index, item in enumerate(metrics, start=1):
+        if not isinstance(item, Mapping) or any(
+            not isinstance(item.get(key), str) for key in ("name", "unit", "meaning", "source")
+        ):
+            raise ValueError(f"readout.metrics 第 {index} 项需要字符串 name/unit/meaning/source")
+        clean_metrics.append({key: item[key] for key in ("name", "unit", "meaning", "source")})
+    clean_tables = []
+    for index, item in enumerate(tables, start=1):
+        if not isinstance(item, Mapping) or any(
+            not isinstance(item.get(key), str) for key in ("name", "path", "meaning")
+        ):
+            raise ValueError(f"readout.tables 第 {index} 项需要字符串 name/path/meaning")
+        clean_tables.append({
+            "name": item["name"],
+            "path": item["path"],
+            "columns": _string_list(item.get("columns"), f"readout.tables 第 {index} 项 columns"),
+            "units": _string_map(item.get("units", {}), f"readout.tables 第 {index} 项 units"),
+            "meaning": item["meaning"],
+        })
+    return {"metrics": clean_metrics, "tables": clean_tables}
+
+
+def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
+    if not isinstance(item, Mapping):
+        raise ValueError(f"readout 第 {index} 项需要对象")
+    name = item.get("name")
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"readout 第 {index} 项缺少 name")
+    for key in ("unit", "meaning", "source"):
+        if not isinstance(item.get(key), str):
+            raise ValueError(f"readout 第 {index} 项的 {key} 必须是字符串")
+    status = item.get("status")
+    if status not in _READOUT_STATUSES:
+        raise ValueError(f"readout 第 {index} 项的 status 无效")
+    value = item.get("value")
+    if not _is_cell(value) or (status == "ok") != (value is not None):
+        raise ValueError(f"readout 第 {index} 项的 value 与 status 不一致或不是有限标量")
+    projected: dict[str, Any] = {
+        "name": name, "value": value, "unit": item["unit"], "meaning": item["meaning"],
+        "source": item["source"], "status": status,
+    }
+    if "at" in item:
+        at = item["at"]
+        if not isinstance(at, Mapping) or any(
+            not isinstance(key, str) or not _is_cell(cell) for key, cell in at.items()
+        ):
+            raise ValueError(f"readout 第 {index} 项的 at 必须是标量对象")
+        projected["at"] = dict(at)
+    if "reason" in item:
+        if not isinstance(item["reason"], str):
+            raise ValueError(f"readout 第 {index} 项的 reason 必须是字符串")
+        projected["reason"] = item["reason"]
+    return projected
+
+
+def validate_readout_items(items: Any) -> list[dict[str, Any]]:
+    """校验 readout 求值结果列表（ok/unavailable/blocked）。"""
+    if not isinstance(items, list):
+        raise ValueError("readout 必须是数组")
+    return [_validate_readout_item(index, item) for index, item in enumerate(items, start=1)]
+
+
+def _validate_table(value: Any) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ValueError("table 必须是对象")
+    for key in ("name", "path"):
+        if not isinstance(value.get(key), str):
+            raise ValueError(f"table.{key} 必须是字符串")
+    columns = _string_list(value.get("columns"), "table.columns")
+    units = _string_map(value.get("units"), "table.units")
+    for key in ("total", "offset"):
+        if type(value.get(key)) is not int or value[key] < 0:
+            raise ValueError(f"table.{key} 必须是非负整数")
+    rows = value.get("rows")
+    if not isinstance(rows, list) or any(
+        not isinstance(row, list) or len(row) != len(columns) or not all(_is_cell(cell) for cell in row)
+        for row in rows
+    ):
+        raise ValueError("table.rows 必须是与 columns 等长的标量数组列表")
+    return {
+        "name": value["name"], "path": value["path"], "columns": columns, "units": units,
+        "total": value["total"], "offset": value["offset"], "rows": deepcopy(rows),
+    }
+
+
+def validate_analysis_compact(
+    payload: Any, *, experiment_id: str, run_id: str, table_requested: bool = False
+) -> dict[str, Any]:
+    """校验后端 analysis?view=compact 投影的身份与结构，只保留已知字段。"""
+    if not isinstance(payload, Mapping):
+        raise ValueError("需要对象")
+    if payload.get("experiment_id") != experiment_id:
+        raise ValueError("experiment_id 与请求不一致")
+    if payload.get("run_id") != run_id:
+        raise ValueError("run_id 与请求不一致")
+    revision = payload.get("revision")
+    if type(revision) is not int or revision < 0:
+        raise ValueError("revision 必须是非负整数")
+    for key in ("status", "error"):
+        if payload.get(key) is not None and not isinstance(payload[key], str):
+            raise ValueError(f"{key} 必须是字符串或 null")
+    options = payload.get("options")
+    if not isinstance(options, Mapping) or any(
+        not isinstance(key, str) or not _is_cell(value) for key, value in options.items()
+    ):
+        raise ValueError("options 必须是标量对象")
+    steps = payload.get("steps")
+    if not isinstance(steps, list):
+        raise ValueError("steps 必须是数组")
+    clean_steps = []
+    for index, step in enumerate(steps, start=1):
+        if (
+            not isinstance(step, Mapping)
+            or not isinstance(step.get("id"), str)
+            or not isinstance(step.get("status"), str)
+            or not isinstance(step.get("error"), str)
+            or type(step.get("artifact_count")) is not int
+            or step["artifact_count"] < 0
+        ):
+            raise ValueError(f"steps 第 {index} 项需要 id/status/error 字符串与非负 artifact_count")
+        clean_steps.append({key: step[key] for key in ("id", "status", "error", "artifact_count")})
+    summary = payload.get("summary")
+    if not isinstance(summary, Mapping):
+        raise ValueError("summary 必须是对象")
+    result: dict[str, Any] = {
+        "experiment_id": experiment_id,
+        "run_id": run_id,
+        "revision": revision,
+        "status": payload.get("status"),
+        "error": payload.get("error"),
+        "options": dict(options),
+        "steps": clean_steps,
+        "summary": deepcopy(dict(summary)),
+    }
+    if "readout" in payload:
+        result["readout"] = validate_readout_items(payload["readout"])
+    if table_requested:
+        if "table" not in payload:
+            raise ValueError("请求了 table 但响应缺少 table")
+        result["table"] = _validate_table(payload["table"])
+    elif "table" in payload:
+        raise ValueError("未请求 table 时不能包含 table")
+    return result
+
+
+def _format_value(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return f"{value:.4g}"
+    return str(value)
+
+
+def format_readout_line(item: Mapping[str, Any]) -> str:
+    """一行头条物理量：``名称 = 值 单位 (at 列=值)``，数值 4 位有效数字；不可用项给状态与原因。"""
+    if item.get("status") != "ok":
+        return f"{item['name']}: {item.get('status')}（{item.get('reason') or '无原因'}）"
+    text = f"{item['name']} = {_format_value(item['value'])}"
+    if item.get("unit"):
+        text += f" {item['unit']}"
+    at = item.get("at")
+    if at:
+        text += " (at " + ", ".join(f"{key}={_format_value(value)}" for key, value in at.items()) + ")"
+    return text
+
+
+def format_table_lines(table: Mapping[str, Any]) -> list[str]:
+    """记录表的文本行：表头（列名与单位）后逐行制表符分隔，数值 4 位有效数字。"""
+    units = table.get("units") or {}
+    shown = len(table["rows"])
+    start = table["offset"]
+    header = (
+        f"table {table['name']}（第 {start + 1 if shown else start}–{start + shown} 行，共 {table['total']} 行）"
+    )
+    columns = [f"{name} [{units[name]}]" if name in units else name for name in table["columns"]]
+    return [header, "\t".join(columns), *("\t".join(_format_value(cell) for cell in row) for row in table["rows"])]
+
+
 def _validate_metric_item(index: int, item: Any) -> dict[str, Any]:
     if not isinstance(item, Mapping):
         raise ValueError(f"metrics 第 {index} 项需要对象")
@@ -1079,7 +1367,7 @@ def validate_run_summary_projection(
     metrics_requested: bool = False,
     parameters_requested: bool = False,
 ) -> dict[str, Any]:
-    """校验后端 results?view=compact 投影并只保留请求的扩展字段。"""
+    """校验后端 results?view=compact 投影并只保留请求的扩展字段；readout 出现即校验保留。"""
     if not isinstance(payload, Mapping):
         raise ValueError("需要对象")
     if payload.get("experiment_id") != experiment_id:
@@ -1137,6 +1425,8 @@ def validate_run_summary_projection(
             result["native_quality"] = deepcopy(dict(native))
         elif "native_quality" in payload:
             raise ValueError("metrics_status=blocked 时不能包含 native_quality")
+    if "readout" in payload:
+        result["readout"] = validate_readout_items(payload["readout"])
     return result
 
 
