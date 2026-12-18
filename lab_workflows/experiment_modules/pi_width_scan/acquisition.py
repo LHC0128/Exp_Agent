@@ -67,12 +67,11 @@ def _arm_width(ctx, width_us):
     signals.set_burst_phase(0.0, channel=channels["z"])
     signals.set_burst_state(True, channel=channels["z"])
     signals.set_output(True, channel=channels["z"])
-    # A02 收尾把 1200B 输出关掉了；不发 AON 时脉冲只到功放输入、到不了线圈。
-    preparation.set_amp_output(ctx, True)
     tail = (f"、拖尾补偿尾 {record['tail_start_current_ma']:+.1f} mA / τc {record['tau_c_us']:.1f} µs"
             if record["tail_comp"] else "")
     ctx.outputs["Z 通道"] = (f"±π 双脉冲连续输出，周期 {p.pulse_period_us:g} µs、宽 {width_us:g} µs、"
-                             f"峰值 {p.z_peak_current_ma:g} mA{tail}、外触发 {p.y_rf_freq_hz:g} Hz")
+                             f"估算峰值 {p.z_peak_current_ma:g} mA（{p.pulse_vpp:.3g} Vpp 直驱）{tail}、"
+                             f"外触发 {p.y_rf_freq_hz:g} Hz")
 
 
 def _read_temperature_c(ctx):

@@ -29,7 +29,7 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/RfPhaseSensitivityMainFieldScan_plot.py",
     wiring_notes=("与 rf-phase-sensitivity 完全相同：Time_sequence_2 接 Z 外触发并与 MFLI 共用 10 MHz 外部参考时钟。",
                   "MFLI Signal Output 1 接 Y 方向射频电路；读出固定 Demod 4 / Osc 4，MF-MOD 载波 Demod 1 / Osc 1。",
-                  "Z_magnetic_field 由 DG4000 高阻直驱（1200B 已物理旁路）；main_magnetic_field 由 GS200 输出，"
+                  "Z_magnetic_field 由 DG4000 高阻直驱（1200B 已永久拆除）；main_magnetic_field 由 GS200 输出，"
                   "是本实验的扫描轴，也是收尾时保持在最优点的输出。"),
     safety_notes=("每条主场电流在预检和写入前按 main_magnetic_field 限值校验；写入后回读电流与输出状态。",
                   "每点先经安全收尾逻辑逐项恢复，失败即停止整轮扫描并保留已完成的点。",

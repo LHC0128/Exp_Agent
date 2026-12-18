@@ -268,7 +268,7 @@ experiment_descriptions:
   coil-constant-calibration: Z 线圈驱动链路电学特性的下一步：固定主磁场（GS200 电流或 OFF）并手填其拉莫尔频率作锚点，逐档扫
     Z 线圈电流；每个电流点先按预测中心 ±COARSE_HALF_WIDTH_HZ 粗扫找峰、再在峰附近细扫，拟合 Mx 共振中心。离线按 f=|K·(I−I0)|
     加权拟合：主磁场足够大时全程不过零，给出单支直线与带符号 K；过零落在电流轴内时给出两支一致性与过零电流；同时给出 Hz/mA、nT/mA 与电压—场闭合比。A04
-    测功放零偏与直流 I–V（只记录、不判据），每点实测电流作拟合横轴；结束先关 1200B，再把 Z 通道归零关闭、Y RF 关、X 归零、温控恢复 5 V
+    测 DG 直驱回路零偏与直流 I–V（只记录、不判据），每点实测电流作拟合横轴；结束先把 Z 通道归零关闭，再 Y RF 关、X 归零、温控恢复 5 V
     ON，保持 GS200 设定与光路/Pump。
 experiment_titles:
   z-coil-inductance-frequency-response: Z 线圈电感效应频率响应
@@ -306,7 +306,7 @@ experiment_titles:
   z-aw-current-waveform-scope-check: Z 任意波实际电流波形验证
   z-aw-closed-loop-waveform-correction: Z 任意波实际电流闭环校正
   mx-y-optimal-control-rf-frequency-response: Mx Y 最优控制 RF 频率响应
-  coil-constant-calibration: Z 小线圈线圈常数（Aigtek）标定
+  coil-constant-calibration: Z 小线圈线圈常数标定
 parameter_layouts:
   mx-z-optimal-control-xy-noise-spectrum:
     basic:
@@ -2112,7 +2112,7 @@ parameter_layouts:
   coil-drive-characterization:
     basic:
     - RUN_TAG
-    - AMPLIFIER_GAIN_DB
+    - Z_DRIVE_SOURCE_IMPEDANCE_OHM
     - SINE_PEAK_CURRENT_MA
     - FREQUENCY_START_HZ
     - FREQUENCY_STOP_HZ
@@ -2120,9 +2120,6 @@ parameter_layouts:
     - PULSE_CURRENT_MA
     - PULSE_WIDTHS_US
     - PULSE_REPETITION_HZ
-    - AMPLIFIER_INPUT_IMPEDANCE_OHM
-    - AMPLIFIER_OUTPUT_IMPEDANCE_OHM
-    - AMPLIFIER_WRITE_SETTINGS
     advanced:
     - SENSE_RESISTOR_OHM
     - DAMPING_RESISTOR_OHM
@@ -2193,10 +2190,7 @@ parameter_layouts:
     - MIN_ACCEPTED_POINTS
     - MIN_BRANCH_POINTS
     - BRANCH_SLOPE_TOLERANCE
-    - AMPLIFIER_GAIN_DB
-    - AMPLIFIER_INPUT_IMPEDANCE_OHM
-    - AMPLIFIER_OUTPUT_IMPEDANCE_OHM
-    - AMPLIFIER_WRITE_SETTINGS
+    - Z_DRIVE_SOURCE_IMPEDANCE_OHM
     - SENSE_RESISTOR_OHM
     - MAIN_FIELD_MA
     - MAIN_FIELD_CENTER_HZ
@@ -2235,10 +2229,7 @@ parameter_layouts:
     - ZERO_FRAMES
     - PULSE_CAPTURE_PERIODS
     - PULSE_TAIL_WINDOW_US
-    - AMPLIFIER_GAIN_DB
-    - AMPLIFIER_INPUT_IMPEDANCE_OHM
-    - AMPLIFIER_OUTPUT_IMPEDANCE_OHM
-    - AMPLIFIER_WRITE_SETTINGS
+    - Z_DRIVE_SOURCE_IMPEDANCE_OHM
     - ZERO_SAVE_ALL_FRAMES
   pi-width-scan:
     basic:
@@ -2274,11 +2265,8 @@ parameter_layouts:
     - DEMOD0_TC
     - DEMOD0_RATE
     - COIL_CONSTANT_HZ_PER_MA
-    - AMPLIFIER_INPUT_IMPEDANCE_OHM
-    - AMPLIFIER_GAIN_DB
-    - AMPLIFIER_WRITE_SETTINGS
+    - Z_DRIVE_SOURCE_IMPEDANCE_OHM
     - DEMOD0_SIGNAL_RANGE
-    - AMPLIFIER_OUTPUT_IMPEDANCE_OHM
     - SYSTEM_SETTLE_S
     - TEMP_GROUP_SIZE
     - TEMP_SWITCH_ON_LAG_S
@@ -2313,10 +2301,7 @@ parameter_layouts:
     - COIL_RESISTANCE_OHM
     - RESISTOR_RATED_W
     - COIL_CONSTANT_HZ_PER_MA
-    - AMPLIFIER_INPUT_IMPEDANCE_OHM
-    - AMPLIFIER_OUTPUT_IMPEDANCE_OHM
-    - AMPLIFIER_WRITE_SETTINGS
-    - AMPLIFIER_GAIN_DB
+    - Z_DRIVE_SOURCE_IMPEDANCE_OHM
     - DEMOD1_IDX
     - DEMOD_PHASE_DEG
     - DEMOD_TC

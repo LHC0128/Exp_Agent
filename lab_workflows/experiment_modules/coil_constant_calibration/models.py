@@ -1,7 +1,8 @@
-"""Z 小线圈线圈常数（Aigtek）标定的强类型参数；电流以 mA、频率以 Hz、脉宽以 s 输入。
+"""Z 小线圈线圈常数标定的强类型参数；电流以 mA、频率以 Hz、脉宽以 s 输入。
 
 主磁场固定（GS200 电流或 OFF）后，用主磁场对应的拉莫尔频率作参考锚点，
-逐档扫描 Z 线圈电流并测每个电流下的 Y RF 共振中心。
+逐档扫描 Z 线圈电流并测每个电流下的 Y RF 共振中心。Z 线圈由 DG 高阻档直驱
+（Aigtek 1200B 已永久拆除），预测 I/V = 1/R_loop，A04 直流 I–V 给出实测换算。
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import ClassVar, Literal
 
 from ...common import validate_safety_limit
 from ...experiment_params import ExperimentParams, parameter
+from ...steps.coil_drive_chain import DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM, DG_HIGH_Z_MAX_VPP, LEGACY_AMPLIFIER_KEYS
 
 PredictionPolarity = Literal[
     "unselected",
@@ -20,9 +22,7 @@ PredictionPolarity = Literal[
 
 # 主磁场电流限值（A）：GS200 主线圈的安全上限，参数校验与收尾共用。
 MAIN_FIELD_LIMIT_A = 0.02
-# 1200B 输出阻抗档位与输入阻抗档位；本机 1 Ω 档实测不出力，默认 50 Ω。
-AMPLIFIER_OUTPUT_IMPEDANCE_OPTIONS = ((1.0, "1 Ω"), (50.0, "50 Ω"))
-AMPLIFIER_INPUT_IMPEDANCE_OPTIONS = ((50.0, "50 Ω"), (1_000_000.0, "1 MΩ"))
+
 # 150 kHz 对应的 GS200 主场电流（按 9.643 kHz/mA 估算），作为默认主场设置。
 DEFAULT_MAIN_FIELD_MA = 15.555
 DEFAULT_MAIN_FIELD_CENTER_HZ = 150_000.0
@@ -32,15 +32,20 @@ DEFAULT_MAIN_FIELD_CENTER_HZ = 150_000.0
 class CoilConstantCalibrationParams(ExperimentParams):
     """固定主磁场后扫 Z 线圈电流，用每个电流下的 Mx 共振中心拟合线圈常数。"""
 
-    schema_version: ClassVar[int] = 1
+    # 2：Aigtek 1200B 拆除，去掉 AMPLIFIER_*，新增 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 直驱回路）。
+    schema_version: ClassVar[int] = 2
     # 普通气室只有一个 SYSTEM_SETTLE_S；旧快照的温控关闭等待按此迁移。
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {"TEMP_SWITCH_OFF_DELAY_S": 0.1}
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
     def migrate_external(cls, values, schema_version):
-        """历史快照缺 ``MAIN_FIELD_ENABLED`` 时按“电流非零即开启”推断，其余键不变。"""
+        """历史快照缺 ``MAIN_FIELD_ENABLED`` 时按“电流非零即开启”推断；v2 前的功放设置删除。"""
         migrated = super(CoilConstantCalibrationParams, cls).migrate_external(values, schema_version)
+        if schema_version < 2:
+            # 功放设置只在历史快照的原始 YAML 里保留；当时的换算见运行配置的 predicted 块。
+            for key in LEGACY_AMPLIFIER_KEYS:
+                migrated.pop(key, None)
         if "MAIN_FIELD_ENABLED" not in migrated and "MAIN_FIELD_MA" in migrated:
             raw = migrated["MAIN_FIELD_MA"]
             migrated["MAIN_FIELD_ENABLED"] = bool(
@@ -54,18 +59,10 @@ class CoilConstantCalibrationParams(ExperimentParams):
         description="配置和温控门控共同稳定的采集前等待；组内每次换点或换态后重新等待。")
 
     # ---- 线圈驱动链路 ----
-    amplifier_gain_db: float = parameter(default=10.0, external_name="AMPLIFIER_GAIN_DB", label="功放增益",
-        unit="dB", group="basic", minimum=0, maximum=20,
-        description="连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算")
-    amplifier_input_impedance_ohm: float = parameter(default=1_000_000, external_name="AMPLIFIER_INPUT_IMPEDANCE_OHM",
-        label="功放输入阻抗", unit="Ω", group="basic", options=AMPLIFIER_INPUT_IMPEDANCE_OPTIONS,
-        description="连接时写入 1200B，并把信号源输出负载配成一致（1 MΩ→高阻，50 Ω→50 Ω）")
-    amplifier_output_impedance_ohm: float = parameter(default=50.0, external_name="AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-        label="功放输出阻抗", unit="Ω", group="basic", options=AMPLIFIER_OUTPUT_IMPEDANCE_OPTIONS,
-        description="连接时写入 1200B；与线圈回路串联，直接参与回路电阻与预测电流")
-    amplifier_write_settings: bool = parameter(default=True, external_name="AMPLIFIER_WRITE_SETTINGS",
-        label="连接时写入功放设置", group="basic",
-        description="true 时按上面三项发送 1200B 命令；false 时只按声明值预测，要求面板与声明一致")
+    z_drive_source_impedance_ohm: float = parameter(default=DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM,
+        external_name="Z_DRIVE_SOURCE_IMPEDANCE_OHM", label="DG 源阻抗", unit="Ω", minimum=0.0, maximum=1_000_000.0,
+        group="basic", description="DG 直驱时与线圈回路串联的信号源输出阻抗，直接参与回路电阻与预测电流；"
+                                   "DG4000/DG900 固定 50 Ω")
     sense_resistor_ohm: float = parameter(default=10.0, external_name="SENSE_RESISTOR_OHM", label="采样电阻",
         unit="Ω", group="basic", minimum=1e-3, description="I = V_sense / R_sense；填实测阻值")
     sense_resistor_tolerance_percent: float = parameter(default=1.0, external_name="SENSE_RESISTOR_TOLERANCE_PERCENT",
@@ -114,11 +111,11 @@ class CoilConstantCalibrationParams(ExperimentParams):
         description="主磁场开启时 Z 电流为 0 处的共振中心（手填）；关闭时作为残余场中心的初始猜测")
 
     # ---- 电流轴 ----
-    current_start_ma: float = parameter(default=-200.0, external_name="CURRENT_START_MA", label="电流起点",
+    current_start_ma: float = parameter(default=-100.0, external_name="CURRENT_START_MA", label="电流起点",
         unit="mA", group="basic")
-    current_stop_ma: float = parameter(default=200.0, external_name="CURRENT_STOP_MA", label="电流终点",
+    current_stop_ma: float = parameter(default=100.0, external_name="CURRENT_STOP_MA", label="电流终点",
         unit="mA", group="basic")
-    current_step_ma: float = parameter(default=50.0, external_name="CURRENT_STEP_MA", label="电流步进",
+    current_step_ma: float = parameter(default=25.0, external_name="CURRENT_STEP_MA", label="电流步进",
         unit="mA", group="basic", minimum=0.001)
     bidirectional_scan: bool = parameter(default=True, external_name="BIDIRECTIONAL_SCAN", label="正反向电流扫描",
         group="basic", description="正向到端点后反向返回，不重复端点")
@@ -198,19 +195,15 @@ class CoilConstantCalibrationParams(ExperimentParams):
 
     # ---- 派生量 ----
     @property
-    def gain(self) -> float:
-        return 10.0 ** (self.amplifier_gain_db / 20.0)
-
-    @property
     def loop_resistance_ohm(self) -> float:
-        """线圈回路总电阻：采样电阻 + 阻尼电阻 + 线圈直流电阻 + 功放输出阻抗。"""
+        """线圈回路总电阻：采样电阻 + 阻尼电阻 + 线圈直流电阻 + DG 源阻抗。"""
         return (self.sense_resistor_ohm + self.damping_resistor_ohm + self.coil_resistance_ohm
-                + self.amplifier_output_impedance_ohm)
+                + self.z_drive_source_impedance_ohm)
 
     @property
     def amps_per_drive_volt(self) -> float:
-        """按写入的功放增益与回路总电阻预测的直流 I/V_drive。"""
-        return self.gain / self.loop_resistance_ohm
+        """按回路总电阻预测的直流 I/V_drive（高阻档开路电动势）。"""
+        return 1.0 / self.loop_resistance_ohm
 
     @property
     def polarity_sign(self) -> float:
@@ -274,12 +267,8 @@ class CoilConstantCalibrationParams(ExperimentParams):
         errors: list[str] = []
         if not self.run_tag.strip() or any(character in self.run_tag for character in ("/", "\\", ":", "\0")):
             errors.append("RUN_TAG 不能为空或包含路径分隔符")
-        if not (0 <= self.amplifier_gain_db <= 20) or round(self.amplifier_gain_db * 2) != self.amplifier_gain_db * 2:
-            errors.append("AMPLIFIER_GAIN_DB 须为 0–20 dB、0.5 dB 步进（1200B 只接受这些档位）")
-        if self.amplifier_input_impedance_ohm not in (50.0, 1_000_000.0):
-            errors.append("AMPLIFIER_INPUT_IMPEDANCE_OHM 只能是 50 或 1000000 Ω")
-        if self.amplifier_output_impedance_ohm not in (1.0, 50.0):
-            errors.append("AMPLIFIER_OUTPUT_IMPEDANCE_OHM 只能是 1 或 50 Ω")
+        if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0:
+            errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
         if self.frequency_step_hz <= 0 or self.frequency_half_width_hz <= 0:
             errors.append("细扫半宽与步进必须为正")
         else:
@@ -325,11 +314,16 @@ class CoilConstantCalibrationParams(ExperimentParams):
             except ValueError as exc:
                 errors.append(f"电流轴: {exc}")
                 break
-        for current_ma in (self.current_start_ma, self.current_stop_ma):
+        high_z_limit = DG_HIGH_Z_MAX_VPP / 2.0
+        for current_ma in (self.current_start_ma, self.current_stop_ma, *(self.dc_check_currents_ma or ())):
+            volts = current_ma * 1e-3 / drive
             try:
-                validate_safety_limit("Z_magnetic_field", current_ma * 1e-3 / drive)
+                validate_safety_limit("Z_magnetic_field", volts)
             except ValueError as exc:
                 errors.append(f"预测驱动电压: {exc}")
+            if abs(volts) > high_z_limit + 1e-9:
+                errors.append(f"电流 {current_ma:g} mA 需 {volts:+.4g} V，超过 DG 高阻档 ±{high_z_limit:g} V"
+                              f"（回路 {self.loop_resistance_ohm:g} Ω）")
         if targets:
             peak_a = max(abs(value) for value in targets) * 1e-3
             resistor = max(self.sense_resistor_ohm, self.damping_resistor_ohm)
@@ -360,7 +354,7 @@ class CoilConstantCalibrationParams(ExperimentParams):
         return dict(
             predicted_amps_per_volt=params.amps_per_drive_volt,
             loop_resistance_ohm=params.loop_resistance_ohm,
-            gain=params.gain,
+            gain=1.0,
             target_currents_ma=targets,
             predicted_centers_hz=[params.signed_center_hz(value) for value in targets],
             anchor_center_hz=params.main_field_center_hz,

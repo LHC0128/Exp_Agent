@@ -13,15 +13,15 @@
    "read_only": false
   },
   {
-   "name": "AMPLIFIER_GAIN_DB",
-   "label": "功放面板增益",
+   "name": "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+   "label": "DG 源阻抗",
    "type": "number",
-   "default": 20.0,
-   "unit": "dB",
+   "default": 50.0,
+   "unit": "Ω",
    "group": "basic",
-   "minimum": 0,
-   "maximum": 20,
-   "description": "须与 1200B 面板一致；本实验不修改功放增益与阻抗",
+   "minimum": 0.0,
+   "maximum": 1000000.0,
+   "description": "DG 直驱时与线圈回路串联的信号源输出阻抗，直接参与回路电阻与预测电流；DG4000/DG900 固定 50 Ω",
    "read_only": false
   },
   {
@@ -33,7 +33,7 @@
    "group": "basic",
    "minimum": 0.1,
    "maximum": null,
-   "description": "按声明增益与回路电阻换算信号源幅度",
+   "description": "按回路电阻换算信号源幅度（高阻档开路电动势），峰值须在 ±10 V 内",
    "read_only": false
   },
   {
@@ -76,12 +76,12 @@
    "name": "PULSE_CURRENT_MA",
    "label": "脉冲电流",
    "type": "number",
-   "default": 100.0,
+   "default": 130.0,
    "unit": "mA",
    "group": "basic",
    "minimum": 0.1,
    "maximum": null,
-   "description": "0→I 单极性矩形脉冲的平台电流",
+   "description": "0→I 单极性矩形脉冲的平台电流；换算的信号源电平须在 ±10 V 内",
    "read_only": false
   },
   {
@@ -89,13 +89,16 @@
    "label": "脉宽列表",
    "type": "array",
    "default": [
-    10.0,
-    20.0,
-    50.0,
-    100.0,
-    200.0,
-    500.0,
-    1000.0
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
+    10.0
    ],
    "unit": "µs",
    "group": "basic",
@@ -108,7 +111,7 @@
    "name": "PULSE_REPETITION_HZ",
    "label": "脉冲重复频率",
    "type": "number",
-   "default": 50.0,
+   "default": 5000.0,
    "unit": "Hz",
    "group": "basic",
    "minimum": 0.1,
@@ -144,7 +147,7 @@
    "name": "COIL_RESISTANCE_OHM",
    "label": "线圈直流电阻",
    "type": "number",
-   "default": 0.0,
+   "default": 2.0,
    "unit": "Ω",
    "group": "advanced",
    "minimum": 0,
@@ -173,12 +176,12 @@
    "group": "advanced",
    "minimum": 1,
    "maximum": 100,
-   "description": "",
+   "description": "DG 输出关/开两态（DC 0 V）各采的帧数",
    "read_only": false
   },
   {
    "name": "GAIN_CHECK_CURRENT_MA",
-   "label": "增益核对直流电流",
+   "label": "I/V 核对直流电流",
    "type": "number",
    "default": 20.0,
    "unit": "mA",
@@ -190,14 +193,26 @@
   },
   {
    "name": "GAIN_TOLERANCE",
-   "label": "增益上偏容许倍数",
+   "label": "I/V 上偏容许倍数",
    "type": "number",
    "default": 1.25,
    "unit": "",
    "group": "advanced",
    "minimum": 1.01,
    "maximum": 3,
-   "description": "实测 I/V 超过预测值此倍数即中止",
+   "description": "实测 I/V 超过预测值 1/R_loop 此倍数即中止（如负载档位或回路短路）",
+   "read_only": false
+  },
+  {
+   "name": "GAIN_LOWER_RATIO",
+   "label": "I/V 下偏容许比例",
+   "type": "number",
+   "default": 0.5,
+   "unit": "",
+   "group": "advanced",
+   "minimum": 0.05,
+   "maximum": 0.99,
+   "description": "实测 I/V 低于预测值此比例即中止，用于发现回路断线或电阻错接",
    "read_only": false
   },
   {
@@ -287,7 +302,7 @@
   },
   {
    "name": "ZERO_WINDOW_S",
-   "label": "零偏/增益采样时间",
+   "label": "零偏/I/V 采样时间",
    "type": "number",
    "default": 0.02,
    "unit": "s",
@@ -312,15 +327,27 @@
    "legacy_default": 5.0
   },
   {
+   "name": "PULSE_MIN_WINDOW_US",
+   "label": "脉冲记录窗下限",
+   "type": "number",
+   "default": 20.0,
+   "unit": "µs",
+   "group": "advanced",
+   "minimum": 1.0,
+   "maximum": 10000,
+   "description": "记录窗不低于此值：短脉冲按倍数算出的窗口放不下 RL 衰减拖尾，分析会因缺少下降沿而跳过该帧",
+   "read_only": false
+  },
+  {
    "name": "MAX_MEMORY_DEPTH",
-   "label": "最大存储深度",
+   "label": "最大存储深度上限",
    "type": "integer",
-   "default": 1000000,
+   "default": 10000,
    "unit": "点",
    "group": "advanced",
    "minimum": null,
    "maximum": null,
-   "description": "示波器深度为 AUTO，由仪器按时基给出最高采样率；超过此点数时改用此深度。实际采样率与点数随每帧保存",
+   "description": "示波器深度为 AUTO，由仪器按时基给出最高采样率；超过此点数时改用此上限深度。上限不是精确深度：部分时基下仪器只给得出更小的深度，以回读为准。实际采样率与点数随每帧保存",
    "read_only": false,
    "options": [
     {
@@ -371,18 +398,20 @@
     "title": "参数、映射与安全限值预检",
     "group": "准备",
     "dependencies": [],
-    "parameters": [],
+    "parameters": [
+     "RUN_TAG"
+    ],
     "artifacts": [],
     "display_parameters": [
      "RUN_TAG"
     ],
     "quality_gates": [
-     "不连接硬件；z_pulse_coil_current 必须有有限上下界，计划电流、信号源电平与电阻功耗全部在限内"
+     "不连接硬件；z_pulse_coil_current 必须有有限上下界，计划电流、信号源电平与电阻功耗全部在限内，DG 高阻档电平不超过 ±10 V"
     ]
    },
    {
     "id": "A02",
-    "title": "连接信号源、1200B、DHO900 并同步时钟",
+    "title": "连接信号源、DHO900 并同步时钟",
     "group": "准备",
     "dependencies": [
      "A01"
@@ -391,18 +420,18 @@
     "artifacts": [],
     "display_parameters": [],
     "quality_gates": [
-     "连接前过硬件门控；Z 信号源参考时钟严格回读，失败不开启任何输出"
+     "连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；Z 信号源参考时钟严格回读，失败不开启任何输出"
     ]
    },
    {
     "id": "A03",
-    "title": "功放零偏与增益核对",
+    "title": "零偏与回路 I/V 核对",
     "group": "基线",
     "dependencies": [
      "A02"
     ],
     "parameters": [
-     "AMPLIFIER_GAIN_DB",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "DAMPING_RESISTOR_OHM",
      "COIL_RESISTANCE_OHM",
@@ -417,7 +446,8 @@
      "ZERO_FRAMES",
      "ZERO_WINDOW_S",
      "GAIN_CHECK_CURRENT_MA",
-     "GAIN_TOLERANCE"
+     "GAIN_TOLERANCE",
+     "GAIN_LOWER_RATIO"
     ],
     "artifacts": [
      "raw/zero_off_*.npz",
@@ -425,7 +455,7 @@
      "raw/gain_check.npz"
     ],
     "display_parameters": [
-     "AMPLIFIER_GAIN_DB",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "DAMPING_RESISTOR_OHM",
      "COIL_RESISTANCE_OHM",
@@ -440,10 +470,11 @@
      "ZERO_FRAMES",
      "ZERO_WINDOW_S",
      "GAIN_CHECK_CURRENT_MA",
-     "GAIN_TOLERANCE"
+     "GAIN_TOLERANCE",
+     "GAIN_LOWER_RATIO"
     ],
     "quality_gates": [
-     "功放关/开两态、信号源 0 V 测零偏；小直流实测 I/V 超过预测 GAIN_TOLERANCE 倍即中止",
+     "DG 输出关/开两态、DC 0 V 测零偏；小直流实测 I/V 低于预测 1/R_loop 的 GAIN_LOWER_RATIO 倍或超过 GAIN_TOLERANCE 倍即中止",
      "每帧实测电流越过 z_pulse_coil_current 即中止并安全收尾"
     ]
    },
@@ -489,7 +520,8 @@
      "PULSE_CURRENT_MA",
      "PULSE_WIDTHS_US",
      "PULSE_REPETITION_HZ",
-     "PULSE_WINDOW_MULTIPLE"
+     "PULSE_WINDOW_MULTIPLE",
+     "PULSE_MIN_WINDOW_US"
     ],
     "artifacts": [
      "raw/pulse_*.npz"
@@ -499,12 +531,13 @@
      "PULSE_WIDTHS_US",
      "PULSE_REPETITION_HZ",
      "PULSE_WINDOW_MULTIPLE",
+     "PULSE_MIN_WINDOW_US",
      "SETTLE_S",
      "SCOPE_ACQUIRE_DELAY_S",
      "MAX_MEMORY_DEPTH"
     ],
     "quality_gates": [
-     "0→I 单极性脉冲，触发居中、触发后窗口 ≥2.5 倍脉宽；最宽脉冲占空比 <50%"
+     "0→I 单极性脉冲，触发居中，记录窗 = max(倍数 × 脉宽, 下限)、触发后可用 ≥2.5 倍脉宽；最宽脉冲占空比 <50%"
     ]
    },
    {
@@ -516,14 +549,14 @@
     "artifacts": [],
     "display_parameters": [],
     "quality_gates": [
-     "先关闭 1200B 输出，再将 Z 通道 DC 0 V、关闭同步与输出，停止 DHO900 并断开三台设备"
+     "先将 Z 通道 DC 0 V、关闭同步与输出（切断线圈电流），再停止 DHO900 并断开两台设备"
     ]
    }
   ],
   "analysis": [
    {
     "id": "B01",
-    "title": "零偏、增益与正弦传递函数",
+    "title": "零偏、I/V 与正弦传递函数",
     "group": "独立分析",
     "dependencies": [],
     "parameters": [],
@@ -547,7 +580,7 @@
     ],
     "artifacts": [
      "summary.json",
-     "coil_drive.png"
+     "coil_drive_pulse.png"
     ],
     "display_parameters": [
      "AREA_TOLERANCE"
@@ -559,7 +592,14 @@
   ],
   "parameter_impacts": {
    "acquisition": {
-    "AMPLIFIER_GAIN_DB": [
+    "RUN_TAG": [
+     "A01",
+     "A02",
+     "A03",
+     "A04",
+     "A05"
+    ],
+    "Z_DRIVE_SOURCE_IMPEDANCE_OHM": [
      "A03",
      "A04",
      "A05"
@@ -639,6 +679,11 @@
      "A04",
      "A05"
     ],
+    "GAIN_LOWER_RATIO": [
+     "A03",
+     "A04",
+     "A05"
+    ],
     "SINE_PEAK_CURRENT_MA": [
      "A04"
     ],
@@ -664,6 +709,9 @@
      "A05"
     ],
     "PULSE_WINDOW_MULTIPLE": [
+     "A05"
+    ],
+    "PULSE_MIN_WINDOW_US": [
      "A05"
     ]
    },

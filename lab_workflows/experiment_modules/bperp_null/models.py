@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ...steps.coil_drive_chain import DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM, DG_HIGH_Z_MAX_VPP, LEGACY_AMPLIFIER_KEYS
 from ..z_chain_common.pulse_area import predicted_width_us
 
 # 任意波点数：与 pi_pulse_calibration / pi_width_scan 一致，DG4000 上限 16384 点。
@@ -32,7 +33,8 @@ def _grid(start: float, stop: float, step: float) -> list[float]:
 @dataclass
 class BperpNullParams(ExperimentParams):
     # 2：X/Y 补偿电压的 UI 单位由 V 改为 mV；版本 1 的快照按 ×1000 迁移。
-    schema_version: ClassVar[int] = 2
+    # 3：Aigtek 1200B 拆除，Z 线圈改由 DG 高阻档直驱；去掉 AMPLIFIER_*，新增 Z_DRIVE_SOURCE_IMPEDANCE_OHM。
+    schema_version: ClassVar[int] = 3
     # 新实验没有历史短等待键；保留声明以便普通气室采集的迁移规则统一适用。
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
@@ -66,13 +68,16 @@ class BperpNullParams(ExperimentParams):
     pulse_freq_hz: float = parameter(default=5000.0, external_name="PULSE_FREQ_HZ", label="脉冲重复频率",
         unit="Hz", minimum=1e-6, group="basic",
         description="触发方波与 ±π 双脉冲的重复频率；脉冲周期 = 1e6/f（5 kHz → 200 µs）。")
-    z_peak_current_ma: float = parameter(default=190.0, external_name="Z_PEAK_CURRENT_MA", label="脉冲峰值电流",
-        unit="mA", minimum=0.1, group="basic", description="相对基线的 +π 峰值；−π 取相反号。")
+    z_peak_current_ma: float = parameter(default=130.0, external_name="Z_PEAK_CURRENT_MA", label="脉冲峰值电流",
+        unit="mA", minimum=0.1, group="basic",
+        description="相对基线的 +π 峰值；−π 取相反号。DG 高阻档直驱，写入幅度 Vpp = 2·I·R_loop，"
+                    "须在 ±10 V 内（72 Ω 回路约 139 mA）。")
     z_pulse_edge_us: float = parameter(default=1.0, external_name="Z_PULSE_EDGE_US", label="升/降沿宽度",
         unit="µs", minimum=0.05, description="升余弦沿；等效面积 = 宽度 − 沿宽。")
-    z_pulse_width_us: float = parameter(default=6.6, external_name="Z_PULSE_WIDTH_US", label="脉冲宽度",
+    z_pulse_width_us: float = parameter(default=9.2, external_name="Z_PULSE_WIDTH_US", label="脉冲宽度",
         unit="µs", minimum=1e-3, group="basic",
-        description="本轮 Z 向单个脉冲的宽度；默认 6.6 µs 是当前装置的工作点，判据不要求严格 π。"
+        description="本轮 Z 向单个脉冲的宽度；判据不要求严格 π。默认 9.2 µs 由经 1200B 时 190 mA 实测原子 π "
+                    "6.6 µs 按等面积换到 130 mA，直驱下需重测。"
                     "脉宽对照通过不同轮次完成。使用波形文件时须与文件注释里的 width_us 一致。")
     z_waveform_from_file: bool = parameter(default=False, external_name="Z_WAVEFORM_FROM_FILE",
         label="Z 使用波形文件", group="basic",
@@ -142,14 +147,10 @@ class BperpNullParams(ExperimentParams):
         unit="s", minimum=0, group="basic")
 
     # ---- 链路与物理换算（只用于预测与记录）----
-    amplifier_gain_db: float = parameter(default=20.0, external_name="AMPLIFIER_GAIN_DB", label="功放增益", unit="dB",
-        minimum=0, maximum=20, group="basic", description="连接时写入 1200B（0–20 dB，0.5 dB 步进）。")
-    amplifier_input_impedance_ohm: float = parameter(default=1_000_000.0, external_name="AMPLIFIER_INPUT_IMPEDANCE_OHM",
-        label="功放输入阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1_000_000.0, "1 MΩ")))
-    amplifier_output_impedance_ohm: float = parameter(default=50.0, external_name="AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-        label="功放输出阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1.0, "1 Ω")))
-    amplifier_write_settings: bool = parameter(default=True, external_name="AMPLIFIER_WRITE_SETTINGS",
-        label="连接时写入功放设置", group="basic")
+    z_drive_source_impedance_ohm: float = parameter(default=DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM,
+        external_name="Z_DRIVE_SOURCE_IMPEDANCE_OHM", label="DG 源阻抗", unit="Ω", minimum=0.0, maximum=1_000_000.0,
+        group="basic", description="DG 直驱时与线圈回路串联的信号源输出阻抗，计入回路电阻与 Vpp 换算；"
+                                   "DG4000/DG900 固定 50 Ω")
     sense_resistor_ohm: float = parameter(default=10.0, external_name="SENSE_RESISTOR_OHM", label="采样电阻",
         unit="Ω", minimum=1e-3)
     damping_resistor_ohm: float = parameter(default=10.0, external_name="DAMPING_RESISTOR_OHM", label="阻尼电阻",
@@ -174,17 +175,15 @@ class BperpNullParams(ExperimentParams):
         return self.y_bias_mv / 1000.0
 
     @property
-    def gain(self) -> float:
-        return 10.0 ** (self.amplifier_gain_db / 20.0)
-
-    @property
     def loop_resistance_ohm(self) -> float:
+        """线圈回路总电阻：采样 + 阻尼 + 线圈 + DG 源阻抗。"""
         return (self.sense_resistor_ohm + self.damping_resistor_ohm + self.coil_resistance_ohm
-                + self.amplifier_output_impedance_ohm)
+                + self.z_drive_source_impedance_ohm)
 
     @property
     def amps_per_drive_volt(self) -> float:
-        return self.gain / self.loop_resistance_ohm
+        """高阻档开路电动势到线圈电流的换算 1/R_loop。"""
+        return 1.0 / self.loop_resistance_ohm
 
     @property
     def pulse_vpp(self) -> float:
@@ -235,8 +234,11 @@ class BperpNullParams(ExperimentParams):
             errors.append("DEMOD1_IDX 不能与 DEMOD0_IDX 相同")
         if self.demod_harmonic_2f != 2:
             errors.append("DEMOD_HARMONIC_2F 固定为 2")
-        if not 0 <= self.amplifier_gain_db <= 20 or round(self.amplifier_gain_db * 2) != self.amplifier_gain_db * 2:
-            errors.append("AMPLIFIER_GAIN_DB 须为 0–20 dB、0.5 dB 步进")
+        if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0:
+            errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
+        elif self.pulse_vpp > DG_HIGH_Z_MAX_VPP + 1e-9:
+            errors.append(f"Z_PEAK_CURRENT_MA={self.z_peak_current_ma:g} mA 需 {self.pulse_vpp:.4g} Vpp，"
+                          f"超过 DG 高阻档 {DG_HIGH_Z_MAX_VPP:g} Vpp（回路 {self.loop_resistance_ohm:g} Ω）")
         if not math.isfinite(self.pulse_freq_hz) or self.pulse_freq_hz <= 0:
             errors.append("PULSE_FREQ_HZ 必须为正的有限数")
         if not math.isfinite(self.z_pulse_width_us) or self.z_pulse_width_us <= 0:
@@ -289,6 +291,10 @@ class BperpNullParams(ExperimentParams):
             for old, new in (("X_BIAS_V", "X_BIAS_MV"), ("Y_BIAS_V", "Y_BIAS_MV")):
                 if old in migrated:
                     migrated.setdefault(new, float(migrated.pop(old)) * 1000.0)
+        if schema_version < 3:
+            # 功放设置只在历史快照的原始 YAML 里保留；当时的换算见运行配置的 predicted 块。
+            for key in LEGACY_AMPLIFIER_KEYS:
+                migrated.pop(key, None)
         return migrated
 
     @classmethod

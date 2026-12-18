@@ -20,7 +20,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import arm_sync_output
 from . import processing
 from .preparation import (VERTICAL_HALF_DIVISIONS, SafetyAbort, baseline_scale, capture_config, current_limit,
-                          nice_up, pulse_scale, set_amp_output, set_dc, sleep, zero_scale)
+                          nice_up, pulse_scale, set_dc, sleep, zero_scale)
 from .run_format import CURRENT_LIMIT_KEY, SOURCE_KEY
 
 SYNC_MIN_PEAK_V = 1.0
@@ -116,14 +116,20 @@ def _zero_frames(ctx, kind):
 
 
 def _baseline_offset(ctx):
-    """功放关/开两态、DG 0 V 的零偏；返回 (读数基线 V, 零偏电流 A)。"""
-    p = ctx.params
-    set_amp_output(ctx, False)
+    """DG 输出关/开两态、DC 0 V 的零偏；返回 (读数基线 V, 零偏电流 A)。
+
+    DG 直驱：输出 OFF 时回路断开、采样电阻无电流，给出示波器读数基线；输出 ON 且 DC 0 V 时
+    读到信号源自身的零偏电流。帧名 ``zero_off``/``zero_on`` 沿用历史格式。
+    """
+    p, sg = ctx.params, ctx.devices["sg"]
     set_dc(ctx, 0.0)
-    ctx.devices["sg"].set_sync_state(True)
-    ctx.outputs["Z 通道"] = "DC 0 V + ON，同步 ON"
+    sg.set_sync_state(True)
+    sg.set_output(False)
+    ctx.outputs["Z 通道"] = "DC 0 V + OFF，同步 ON"
+    sleep(p.settle_s)
     off = _zero_frames(ctx, "zero_off")
-    set_amp_output(ctx, True)
+    sg.set_output(True)
+    ctx.outputs["Z 通道"] = "DC 0 V + ON，同步 ON"
     sleep(p.settle_s)
     on = _zero_frames(ctx, "zero_on")
     baseline, current = float(np.mean(off)), (float(np.mean(on)) - float(np.mean(off))) / p.sense_resistor_ohm
@@ -166,7 +172,7 @@ def _log_zero(ctx, mode, volts, *, stage, duration_s, interval_s, save_frames, r
 
 
 def measure_zero_dg0(ctx):
-    """A03：DG 0 V 下功放零偏与长时间零点；不写 I–V 电压。"""
+    """A03：DG 0 V 下的信号源零偏与长时间零点；不写 I–V 电压。"""
     p = ctx.params
     _baseline_offset(ctx)
     _log_zero(ctx, "dg0", 0.0, stage="A03", duration_s=p.zero_log_duration_s,
@@ -177,7 +183,6 @@ def measure_zero_dg0(ctx):
 def measure_baseline(ctx):
     """A04：目标电流经手动 I–V 换算写电压，再长时间记录残流。"""
     p = ctx.params
-    set_amp_output(ctx, True)
     set_dc(ctx, 0.0)
     sleep(p.settle_s)
     volts = p.baseline_setpoint_voltage
@@ -210,8 +215,6 @@ def _pulse_offset(ctx):
 def measure_pulse_angles(ctx):
     """A05：连续 ±π 双脉冲，按间隔捕获短窗，逐脉冲积分得到 θ 分布。"""
     p, sg = ctx.params, ctx.devices["sg"]
-    set_amp_output(ctx, True)
-    sleep(p.settle_s)
     offset, vpp = _pulse_offset(ctx), p.pulse_vpp
     limits = load_safety_limits(ctx.root)
     for value in (offset + vpp / 2.0, offset - vpp / 2.0):

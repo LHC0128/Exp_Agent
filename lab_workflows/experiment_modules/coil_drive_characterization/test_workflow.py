@@ -42,6 +42,7 @@ REGRESSION_CASES = {
 }
 ROOT = Path(__file__).resolve().parents[3]
 TAU = 2e-6  # L/R：一阶带宽约 80 kHz
+LOOP_OHM = 70.0  # small_params 回路：采样 10 Ω + 阻尼 10 Ω + 线圈 0 Ω + DG 源阻抗 50 Ω
 
 
 def copy_config(root, *, drop_current_limit=False):
@@ -63,16 +64,16 @@ def small_params(**changes):
 
 
 class Rig:
-    def __init__(self, *, true_gain=10.0, offset_a=2e-3, sync_peak_v=3.3):
-        self.events, self.true_gain, self.offset_a = [], true_gain, offset_a
+    """DG 高阻档直驱：输出开启时 I = 写入电平 × true_conductance + 信号源零偏，输出关闭时回路无电流。"""
+
+    def __init__(self, *, true_conductance=1.0 / LOOP_OHM, offset_a=2e-3, sync_peak_v=3.3):
+        self.events, self.true_conductance, self.offset_a = [], true_conductance, offset_a
         self.sync_peak_v = sync_peak_v
-        self.amp_on, self.mode, self.reads, self.cancel_at = False, ("dc", 0.0), 0, None
+        self.sg_on, self.mode, self.reads, self.cancel_at = False, ("dc", 0.0), 0, None
         self.drop_sync_frames = 0
         self.pulse_width_s = 0.0
         self.pulse_leading_s = 100e-9
         self.pulse_width_clamp_s = None
-        # 假 1200B 的写入值：预测电流与假电流都按它计算，与真机“写入即生效、无回读”一致。
-        self.amp_settings = {"gain_db": 20.0, "input_impedance_ohm": 1_000_000.0, "output_impedance_ohm": 50.0}
         self.source_load = None
         rig = self
 
@@ -86,38 +87,23 @@ class Rig:
             def set_burst_state(self, state, channel=None): rig.events.append(("sg_burst", state))
             def set_mod_state(self, state, channel=None): rig.events.append(("sg_mod", state))
             def set_sync_state(self, state, channel=None): rig.events.append(("sg_sync", state))
-            def set_output(self, state, channel=None): rig.events.append(("sg_output", state))
+            def set_output(self, state, channel=None):
+                rig.sg_on = state; rig.events.append(("sg_output", state))
             def set_output_load(self, ohms, channel=None):
                 rig.source_load = ohms; rig.events.append(("sg_load", ohms))
+            # 与 DG4000 驱动一致：setup_* 写完波形后打开输出（不记事件，保持同步锁存序列可辨）。
             def setup_dc(self, volts, channel=None):
-                rig.mode = ("dc", volts); rig.events.append(("sg_dc", volts))
+                rig.mode, rig.sg_on = ("dc", volts), True; rig.events.append(("sg_dc", volts))
             def setup_sine(self, f, vpp, offset, channel=None):
-                rig.mode = ("sine", f, vpp); rig.events.append(("sg_sine", f))
+                rig.mode, rig.sg_on = ("sine", f, vpp), True; rig.events.append(("sg_sine", f))
             def setup_pulse(self, f, amp, offset, width=None, channel=None):
-                rig.mode = ("pulse", amp, width); rig.events.append(("sg_pulse", width))
+                rig.mode, rig.sg_on = ("pulse", amp, width), True; rig.events.append(("sg_pulse", width))
                 # 假信号源默认如实执行；pulse_width_clamp_s 模拟 DG 的最小脉宽钳位。
                 rig.pulse_width_s = max(width, rig.pulse_width_clamp_s) if rig.pulse_width_clamp_s else width
             def get_pulse_width(self, channel=None): return rig.pulse_width_s
             def get_pulse_leading(self, channel=None): return rig.pulse_leading_s
             def get_pulse_trailing(self, channel=None): return rig.pulse_leading_s
 
-        class Amp:
-            def __init__(self, *args, safety_check=None, **kwargs): self.check = safety_check
-            def connect(self): rig.events.append(("amp_connect",))
-            def disconnect(self): rig.events.append(("amp_disconnect",))
-            def set_output(self, enabled):
-                if enabled:
-                    self.check("output", True)
-                rig.amp_on = enabled; rig.events.append(("amp_output", enabled))
-            def set_gain_db(self, gain_db):
-                self.check("gain_db", gain_db)
-                rig.amp_settings["gain_db"] = gain_db; rig.events.append(("amp_gain", gain_db))
-            def set_input_impedance(self, ohms):
-                self.check("input_impedance_ohms", ohms)
-                rig.amp_settings["input_impedance_ohm"] = ohms; rig.events.append(("amp_input_ohm", ohms))
-            def set_output_impedance(self, ohms):
-                self.check("output_impedance_ohms", ohms)
-                rig.amp_settings["output_impedance_ohm"] = ohms; rig.events.append(("amp_output_ohm", ohms))
 
         class Scope:
             def connect(self): rig.events.append(("scope_connect",))
@@ -149,13 +135,12 @@ class Rig:
                 return [AcquisitionResult(2, np.array([], np.int16), sense, t, {}, snap),
                         AcquisitionResult(3, np.array([], np.int16), np.where(t >= 0, peak, 0.0), t, {}, snap)]
 
-        self.Source, self.Amp, self.Scope, self.Acquirer = Source, Amp, Scope, Acquirer
+        self.Source, self.Scope, self.Acquirer = Source, Scope, Acquirer
 
     def current(self, t):
-        if not self.amp_on:
+        if not self.sg_on:
             return np.zeros_like(t)
-        # 回路 = 采样 10 Ω + 阻尼 10 Ω（small_params 默认线圈 0 Ω）+ 功放输出阻抗档位。
-        k = self.true_gain / (20.0 + self.amp_settings["output_impedance_ohm"])
+        k = self.true_conductance
         if self.mode[0] == "dc":
             base = np.full_like(t, k * self.mode[1])
         elif self.mode[0] == "sine":
@@ -184,18 +169,20 @@ def install(monkeypatch, value):
     monkeypatch.setattr(preparation, "create_signal_generator", lambda cfg: value.Source())
     monkeypatch.setattr(preparation, "create_oscilloscope", lambda cfg: value.Scope())
     monkeypatch.setattr(preparation, "create_scope_acquisition", lambda scope, **kw: value.Acquirer())
-    monkeypatch.setattr(preparation, "Aigtek1200BInstrument", value.Amp)
+
     monkeypatch.setattr(preparation, "sleep", lambda *a, **k: None)
     monkeypatch.setattr(acquisition, "sleep", lambda *a, **k: None)
 
 
 def assert_shutdown_order(events):
+    """收尾：Z 通道先关同步、归零并关闭输出（切断线圈电流），再停示波器并断开两台设备。"""
     names = [e[0] if len(e) == 1 else e for e in events]
-    amp_off = max(i for i, e in enumerate(names) if e == ("amp_output", False))
     dg_off = max(i for i, e in enumerate(names) if e == ("sg_output", False))
-    assert amp_off < dg_off
-    assert ("sg_sync", False) in names[amp_off:] and ("sg_dc", 0.0) in names[amp_off:]
-    assert {"amp_disconnect", "scope_disconnect", "sg_disconnect"} <= set(names[dg_off:])
+    sync_off = max(i for i, e in enumerate(names) if e == ("sg_sync", False))
+    assert sync_off < dg_off and ("sg_dc", 0.0) in names[sync_off:dg_off]
+    assert dg_off < names.index("scope_stop", sync_off)
+    assert {"scope_disconnect", "sg_disconnect"} <= set(names[dg_off:])
+    assert not any(str(name).startswith("amp") for name in names)
 
 
 def read_config(directory):
@@ -209,8 +196,12 @@ def test_full_run_then_analysis_recovers_circuit(tmp_path, rig):
     assert config["gain_check"]["ratio"] == pytest.approx(1.0, rel=0.02)
     names = sorted(p.name for p in (directory / "raw").glob("*.npz"))
     assert names[:2] == ["gain_check.npz", "pulse_00.npz"] and len(names) == 1 + 3 + 7 + 4
-    # 功放开启发生在信号源 0 V 之后；关断功放早于信号源关闭输出。
-    assert rig.events.index(("amp_output", True)) > rig.events.index(("sg_dc", 0.0))
+    # A03 零偏：先 DC 0 V，再关输出测回路断开基线，最后开输出测信号源零偏。
+    first_dc = rig.events.index(("sg_dc", 0.0))
+    assert rig.events[first_dc:first_dc + 4] == [("sg_dc", 0.0), ("sg_sync", True), ("sg_output", False),
+                                                 ("sg_output", True)]
+    assert config["predicted"]["z_drive_amplifier_enabled"] is False
+    assert config["predicted"]["loop_resistance_ohm"] == pytest.approx(LOOP_OHM)
     assert_shutdown_order(rig.events)
 
     summary = analysis.analyze(directory)
@@ -218,9 +209,8 @@ def test_full_run_then_analysis_recovers_circuit(tmp_path, rig):
     assert summary["zero_offset"]["offset_current_a"] == pytest.approx(2e-3, abs=2e-5)
     # 每十倍频 2 点的对数插值误差约 10%，只核对量级与位置。
     assert summary["bandwidth_3db_hz"] == pytest.approx(1 / (2 * math.pi * TAU), rel=0.15)
-    # 低频 |I/V| = 实际增益 ÷ (采样 10 Ω + 阻尼 10 Ω + 功放输出阻抗)。
-    expected_low = rig.true_gain / (20.0 + rig.amp_settings["output_impedance_ohm"])
-    assert summary["transfer"][0]["admittance_a_per_v"] == pytest.approx(expected_low, rel=0.01)
+    # 低频 |I/V| = 1 / (采样 10 Ω + 阻尼 10 Ω + 线圈 0 Ω + DG 源阻抗 50 Ω)。
+    assert summary["transfer"][0]["admittance_a_per_v"] == pytest.approx(1.0 / LOOP_OHM, rel=0.01)
     assert summary["rise_10_90_s"] == pytest.approx(TAU * math.log(9), rel=0.05)
     assert summary["shortest_usable_pulse_width_s"] == pytest.approx(20e-6)
     assert (directory / "results" / "coil_drive_pulse.png").is_file()
@@ -228,22 +218,22 @@ def test_full_run_then_analysis_recovers_circuit(tmp_path, rig):
 
 def test_gain_above_declared_aborts_with_shutdown(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(true_gain=20.0)  # 实际增益 26 dB，参数写入 20 dB
+    value = Rig(true_conductance=2.0 / LOOP_OHM)  # 例如回路被短接一半，实际 I/V 是预测的 2 倍
     install(monkeypatch, value)
-    with pytest.raises(SafetyAbort, match="核对功放增益与阻抗是否生效"):
+    with pytest.raises(SafetyAbort, match="核对 DG 负载档位"):
         workflow.run(small_params(), project_root=tmp_path)
     directory = next((tmp_path / "data" / "coil_drive_characterization").iterdir())
     config = read_config(directory)
-    assert config["completion_status"] == "failed" and "增益" in config["failure_reason"]
+    assert config["completion_status"] == "failed" and "I/V" in config["failure_reason"]
     assert (directory / "raw" / "gain_check.npz").is_file()
     assert not any(e[0] == "sg_sine" for e in value.events)
     assert_shutdown_order(value.events)
 
 
 def test_gain_below_declared_aborts_with_shutdown(tmp_path, monkeypatch):
-    """增益低于声明（例如参数写了 20 dB、功放实际只有 0 dB）时按 GAIN_LOWER_RATIO 中止。"""
+    """实测 I/V 远低于 1/R_loop（例如回路断线或电阻错接）时按 GAIN_LOWER_RATIO 中止。"""
     copy_config(tmp_path)
-    value = Rig(true_gain=1.0)
+    value = Rig(true_conductance=0.1 / LOOP_OHM)
     install(monkeypatch, value)
     with pytest.raises(SafetyAbort, match="低于同一预测值"):
         workflow.run(small_params(), project_root=tmp_path)
@@ -253,44 +243,33 @@ def test_gain_below_declared_aborts_with_shutdown(tmp_path, monkeypatch):
     assert_shutdown_order(value.events)
 
 
-def test_amplifier_settings_written_before_any_output(tmp_path, rig):
-    """连接后先按参数写 1200B 增益/输入/输出阻抗，并把信号源负载配成与输入阻抗一致；写入在开输出之前。"""
+def test_direct_drive_sets_high_z_before_any_level(tmp_path, rig):
+    """连接后先停 Z 通道输出并配成高阻档，再写任何电平；全程不连接功放。"""
     directory = workflow.run(small_params(), project_root=tmp_path)
     events = rig.events
-    first_output = min(index for index, event in enumerate(events) if event == ("amp_output", True))
-    for expected in (("amp_input_ohm", 1_000_000.0), ("amp_output_ohm", 50.0), ("amp_gain", 20.0)):
-        assert expected in events[:first_output], f"{expected} 应在开启功放输出之前写入"
-    assert ("sg_load", "INF") in events[:first_output]
-    assert read_config(directory)["completion_status"] == "completed"
-    assert rig.amp_settings == {"gain_db": 20.0, "input_impedance_ohm": 1_000_000.0,
-                                "output_impedance_ohm": 50.0}
+    first_level = min(index for index, event in enumerate(events) if event[0] in ("sg_dc", "sg_sine", "sg_pulse"))
+    load = events.index(("sg_load", "INF"))
+    assert load < first_level and ("sg_output", False) in events[:load]
+    config = read_config(directory)
+    assert config["completion_status"] == "completed"
+    assert config["gain_check"]["predicted_amps_per_volt"] == pytest.approx(1.0 / LOOP_OHM)
 
 
-def test_amplifier_settings_not_written_when_disabled(tmp_path, rig):
-    """AMPLIFIER_WRITE_SETTINGS=false 时只按声明值预测，不向 1200B 发增益/阻抗命令。"""
-    workflow.run(small_params(amplifier_write_settings=False), project_root=tmp_path)
-    assert not any(event[0] in ("amp_gain", "amp_input_ohm", "amp_output_ohm") for event in rig.events)
-
-
-def test_amplifier_settings_rejected_while_output_on(monkeypatch, tmp_path):
-    """功放输出开启时安全回调拒绝改增益或阻抗，命令不会发出。"""
-    from types import SimpleNamespace
-
-    from .preparation import amplifier_safety_check
-
-    ctx = SimpleNamespace(params=small_params(), root=tmp_path, state={"amp_output_on": True})
-    check = amplifier_safety_check(ctx)
-    check("output", False)  # 关闭输出始终放行
-    with pytest.raises(ValueError, match="输出开启时不允许修改"):
-        check("gain_db", 10.0)
-    ctx.state["amp_output_on"] = False
-    with pytest.raises(ValueError, match="不修改功放"):
-        check("save_settings", True)
+def test_analysis_uses_recorded_prediction_for_amplifier_era_runs(tmp_path, rig):
+    """1200B 时代的运行按当时记录的预测 I/V 判读，不用直驱参数重算。"""
+    directory = workflow.run(small_params(), project_root=tmp_path)
+    path = directory / "experiment_config.yaml"
+    config = read_config(directory)
+    config["predicted"] = {"amps_per_drive_volt": 10.0 / LOOP_OHM, "loop_resistance_ohm": LOOP_OHM, "gain": 10.0}
+    path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    result = analysis.analyze(directory, step_ids=["B01"])
+    assert result["gain_check"]["predicted_amps_per_volt"] == pytest.approx(10.0 / LOOP_OHM)
+    assert result["gain_check"]["ratio"] == pytest.approx(0.1, rel=0.02)
 
 
 def test_measured_overcurrent_aborts(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(offset_a=0.31)
+    value = Rig(offset_a=0.21)  # 越过 z_pulse_coil_current ±0.2 A
     install(monkeypatch, value)
     with pytest.raises(SafetyAbort, match="越过限值"):
         workflow.run(small_params(), project_root=tmp_path)
@@ -374,7 +353,8 @@ def test_missing_current_limit_refuses_before_connection(tmp_path, monkeypatch):
     ({"pulse_repetition_hz": 6000.0}, "占空比"),
     ({"scope_sync_channel": 2}, "不能相同"),
     ({"frequency_start_hz": 2e6}, "低于终止频率"),
-    ({"sine_peak_current_ma": 300.0, "resistor_rated_w": 0.5}, "功耗"),
+    ({"sine_peak_current_ma": 130.0, "resistor_rated_w": 0.1}, "功耗"),
+    ({"pulse_current_ma": 150.0}, "高阻档"),  # 150 mA × 70 Ω = 10.5 V，超过 DG 高阻档 ±10 V
 ])
 def test_preflight_rejects_unsafe_or_inconsistent_plans(tmp_path, changes, message):
     copy_config(tmp_path)
@@ -425,7 +405,7 @@ def test_every_visible_parameter_has_an_edit_entry():
     flow = stages.definition()
     shown = {key for stage in flow["acquisition"] + flow["analysis"] for key in stage["display_parameters"]}
     assert visible == shown
-    assert flow["parameter_impacts"]["acquisition"]["AMPLIFIER_GAIN_DB"] == ["A03", "A04", "A05"]
+    assert flow["parameter_impacts"]["acquisition"]["Z_DRIVE_SOURCE_IMPEDANCE_OHM"] == ["A03", "A04", "A05"]
     assert flow["parameter_impacts"]["acquisition"]["SCOPE_ACQUIRE_DELAY_S"] == ["A03", "A04", "A05"]
     assert flow["parameter_impacts"]["acquisition"]["PULSE_WIDTHS_US"] == ["A05"]
     assert flow["parameter_impacts"]["analysis"]["AREA_TOLERANCE"] == ["B02"]
@@ -489,14 +469,15 @@ if __name__ == "__main__":
     fake_main()
 
 
-def test_contract_preflight_accepts_amplifier_and_scope_mapping(monkeypatch):
-    """通用映射预检按功放/示波器类型校验新键，不按信号源要求 channel。"""
+def test_contract_preflight_accepts_scope_mapping_without_amplifier(monkeypatch):
+    """通用映射预检按示波器类型校验新键，不按信号源要求 channel；直驱不要求功放映射。"""
     from ... import common, instrument_config
     from ...experiments.contracts import ExperimentDefinition
+    from .run_format import REQUIRED_MAPPING_KEYS
 
+    assert "coil_drive_amplifier" not in REQUIRED_MAPPING_KEYS
     mapping = {
         "Z_magnetic_field": {"instrument": "signal_generator", "channel": 1},
-        "coil_drive_amplifier": {"instrument": "power_amplifier", "device_id": "amp"},
         "coil_current_scope": {"instrument": "oscilloscope", "device_id": "scope"},
     }
     monkeypatch.setattr(common, "load_mapping", lambda: mapping)

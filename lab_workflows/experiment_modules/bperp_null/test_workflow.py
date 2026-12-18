@@ -17,7 +17,7 @@ import numpy as np
 import yaml
 
 from ... import common
-from . import acquisition, analysis_steps, models, run_format, stages
+from . import acquisition, analysis_steps, models, preparation, run_format, stages
 
 ACQUISITION_CASES = {
     "bperp-null": {
@@ -297,3 +297,64 @@ class ParamsTest(unittest.TestCase):
     def test_empty_grid_rejected(self):
         params = models.BperpNullParams(x_scan_start_mv=10.0, x_scan_stop_mv=-10.0)
         self.assertTrue(any("X 扫描网格为空" in item for item in params.validate_model()))
+
+    def test_schema_2_snapshot_drops_amplifier_keys_and_uses_direct_drive(self):
+        """1200B 拆除后 v2 快照的功放设置删掉；Vpp = 2·I·(采样 + 阻尼 + 线圈 + DG 50 Ω)。"""
+        legacy = {"AMPLIFIER_GAIN_DB": 20.0, "AMPLIFIER_INPUT_IMPEDANCE_OHM": 1e6,
+                  "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": 50.0, "AMPLIFIER_WRITE_SETTINGS": True,
+                  "Z_PEAK_CURRENT_MA": 130.0}
+        params = models.BperpNullParams.from_external(legacy, schema_version=2)
+        self.assertNotIn("AMPLIFIER_GAIN_DB", params.to_external())
+        self.assertAlmostEqual(params.loop_resistance_ohm, 72.0)
+        self.assertAlmostEqual(params.pulse_vpp, 2 * 0.13 * 72.0)
+        self.assertNotIn("coil_drive_amplifier", run_format.REQUIRED_MAPPING_KEYS)
+        self.assertIs(run_format.initial_metadata(params)["predicted"]["z_drive_amplifier_enabled"], False)
+
+    def test_peak_beyond_dg_high_z_rejected(self):
+        """150 mA × 72 Ω × 2 = 21.6 Vpp，超过 DG 高阻档 20 Vpp。"""
+        errors = models.BperpNullParams(z_peak_current_ma=150.0).validate_model()
+        self.assertTrue(any("20 Vpp" in item for item in errors), errors)
+
+
+class _RecordingSignals:
+    """记录每次调用（方法名、参数、通道）的路由信号源替身。"""
+
+    def __init__(self):
+        self.events = []
+
+    def __getattr__(self, name):
+        def call(*args, **kwargs):
+            self.events.append((name, args, kwargs.get("channel")))
+        return call
+
+    def iter_physical_routes(self):
+        return []
+
+
+class DirectDriveChainTest(unittest.TestCase):
+    CHANNELS = {"z": 1, "x": 2, "y": 3, "temp": 4, "trigger": 5}
+
+    def test_configure_chain_sets_z_high_z_without_amplifier(self):
+        signals = _RecordingSignals()
+        ctx = SimpleNamespace(params=models.BperpNullParams(), state={}, outputs={},
+                              devices={"signals": signals, "channels": self.CHANNELS})
+        preparation.configure_chain(ctx)
+        z_events = [(name, args) for name, args, channel in signals.events if channel == 1]
+        self.assertEqual(z_events[0], ("set_output", (False,)))
+        self.assertIn(("set_output_load", ("INF",)), z_events)
+        self.assertIs(ctx.state["amplifier"]["enabled"], False)
+        self.assertAlmostEqual(ctx.state["amplifier"]["loop_resistance_ohm"], 72.0)
+        self.assertNotIn("功放", ctx.outputs)
+
+    def test_shutdown_cuts_z_drive_before_xy_and_restore(self):
+        signals = _RecordingSignals()
+        ctx = SimpleNamespace(params=models.BperpNullParams(), state={}, outputs={}, main_field_state=None,
+                              devices={"signals": signals, "channels": self.CHANNELS})
+        action_errors, disconnect_errors = preparation.shutdown(ctx)
+        self.assertEqual((list(action_errors), list(disconnect_errors)), ([], []))
+        touched = [channel for _name, _args, channel in signals.events if channel is not None]
+        z_off = max(i for i, (name, args, channel) in enumerate(signals.events)
+                    if (name, args, channel) == ("set_output", (False,), 1))
+        self.assertTrue(all(channel == 1 for channel in touched[:touched.index(2)]))
+        self.assertLess(z_off, next(i for i, event in enumerate(signals.events) if event[2] in (2, 3)))
+        self.assertNotIn("功放", ctx.outputs)

@@ -14,7 +14,7 @@ DESCRIPTION = (
     "每点在独立关温控窗口内采集一段同步 X/Y，恢复温控并回读后再落盘；扫描结束后按实测切线把 Demod 4 "
     "相位转到工作点并回读。B01 离线按 A03 的 rotation_deg 把原始帧旋转到对齐帧，对 Y(φ) 用理论式 (2.2.2) "
     "整周拟合，给出 K₀、Y0/A/r/v0/φc/φz1、拟合残差、工作点与相量闭曲线。"
-    "本实验的 1200B 功放已物理旁路，DG4000 直驱 Z 线圈：Z 脉冲按 Z_PULSE_VPP 设电压（默认 20 Vpp，"
+    "Aigtek 1200B 已永久拆除，DG4000 直驱 Z 线圈：Z 脉冲按 Z_PULSE_VPP 设电压（默认 20 Vpp，"
     "DG 高阻档上限），线圈峰值电流按已知回路电阻估算、不是直接测量值；拖尾补偿默认关闭。"
     "A02 连接 DG 的 Z/X/trigger/temp、MFLI、GS200 与可选 TEC，严格回读 10 MHz 外部参考后配置链路、"
     "X 偏置、Demod 4、共同触发与 MF-MOD 载波并设主磁场；A04 先关 MFLI Out1、清 MF-MOD 并归零偏置，"
@@ -25,7 +25,7 @@ WIRING_NOTES = (
     "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈（MF-MOD：Osc 2 载波、Osc 3 边带调制，"
     "本实验只输出无调制载波）；不再使用 DG4000 Y 通道。",
     "MFLI Signal Input 1 接探测器输出，Demod 4（索引 3）参考 Osc 2 读出同步 X/Y；Demod 1–3 由 MF-MOD 占用。",
-    "Z_magnetic_field 直连 Z 线圈（1200B 已物理旁路），DG 负载配成高阻：写入幅度即开路电动势，"
+    "Z_magnetic_field 直连 Z 线圈（1200B 已永久拆除），DG 负载配成高阻：写入幅度即开路电动势，"
     "回路电阻计入 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG4000 源阻抗 50 Ω）+ 阻尼 + 线圈 + 采样；"
     "X_magnetic_field 只给静态 DC 偏置。",
     "Time_sequence_2 主输出（5 kHz 方波）接 Z 通道的外触发输入；Z 通道用无限 burst，"

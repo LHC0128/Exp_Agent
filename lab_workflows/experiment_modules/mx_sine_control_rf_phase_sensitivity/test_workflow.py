@@ -590,7 +590,7 @@ def test_preflight_and_defaults():
     assert len(p.phase_grid_deg) == 24 and p.phase_grid_deg[-1] == pytest.approx(345.0)
     # Z 正弦控制场：默认 0.05 Vpp，峰值 ±0.025 V；只有 DG 直驱、无 1200B。
     assert p.z_ctrl_sine_vpp == pytest.approx(0.05) and p.z_ctrl_peak_v == pytest.approx(0.025)
-    assert MxSineControlRfPhaseSensitivityParams.z_drive_amplifier_enabled is False
+    assert "coil_drive_amplifier" not in run_format.REQUIRED_MAPPING_KEYS
     assert ADAPTER.preflight({}) == []
     assert ADAPTER.preflight({"Z_CTRL_SINE_VPP": 0.0})
     assert ADAPTER.preflight({"Z_CTRL_SINE_VPP": 0.5}) == []

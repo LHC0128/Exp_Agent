@@ -57,10 +57,6 @@ class FakeSignalGenerator:
         self.voltage, self.output = offset, output
 
 
-class FakeAmplifier:
-    def set_output(self, value):
-        pass
-
 
 class FakeResult:
     def __init__(self, channel, time, voltage):
@@ -104,7 +100,7 @@ class FakeContext:
         self.directory = SimpleNamespace(root=root / "run")
         (self.directory.root / "raw").mkdir(parents=True, exist_ok=True)
         sg = FakeSignalGenerator()
-        self.devices = {"sg": sg, "amp": FakeAmplifier()}
+        self.devices = {"sg": sg}
         self.devices["acquirer"] = FakeAcquirer(sg, params)
         self.state = {"data_files": []}
         self.outputs = {}
@@ -114,7 +110,7 @@ class FakeContext:
 def fast_params(**overrides):
     p = models.PiPulseCalibrationParams(
         run_tag="test", settle_s=0.0, pulse_widths_us=[4.8, 5.0, 5.2], shots_per_width=2,
-        capture_interval_s=0.0, pulse_peak_current_ma=190.0)
+        capture_interval_s=0.0, pulse_peak_current_ma=130.0)
     for key, value in overrides.items():
         setattr(p, key, value)
     return p
@@ -222,6 +218,48 @@ class ParamsTest(unittest.TestCase):
     def test_preflight_rejects_too_wide_pulse(self):
         p = models.PiPulseCalibrationParams(pulse_widths_us=[4.0, 60.0], pulse_period_us=100.0)
         self.assertTrue(any("两倍最大脉冲宽度" in error for error in p.validate()))
+
+    def test_direct_drive_loop_and_vpp(self):
+        # DG 直驱：72 Ω 回路（采样 10 + 阻尼 10 + 线圈 2 + DG 源阻抗 50），Vpp = 2·I·R_loop。
+        p = models.PiPulseCalibrationParams(pulse_peak_current_ma=130.0)
+        self.assertAlmostEqual(p.loop_resistance_ohm, 72.0)
+        self.assertAlmostEqual(p.amps_per_drive_volt, 1 / 72.0)
+        self.assertAlmostEqual(p.pulse_vpp, 2 * 0.13 * 72.0)
+
+    def test_schema_1_snapshot_drops_amplifier_keys(self):
+        legacy = models.PiPulseCalibrationParams.from_external(
+            {"AMPLIFIER_GAIN_DB": 20.0, "AMPLIFIER_INPUT_IMPEDANCE_OHM": 1e6,
+             "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": 50.0, "AMPLIFIER_WRITE_SETTINGS": True,
+             "PULSE_PEAK_CURRENT_MA": 190.0}, schema_version=1)
+        self.assertAlmostEqual(legacy.pulse_peak_current_ma, 190.0)
+        self.assertAlmostEqual(legacy.z_drive_source_impedance_ohm, 50.0)
+        with self.assertRaises(ValueError):
+            models.PiPulseCalibrationParams.from_external({"AMPLIFIER_GAIN_DB": 20.0}, schema_version=2)
+
+
+class PreflightTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        mapping = yaml.safe_load((self.root / "params" / "mapping.yaml").read_text(encoding="utf-8"))
+        mapping["mapping"].pop("coil_drive_amplifier", None)
+        (self.root / "params" / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True),
+                                                           encoding="utf-8")
+
+    def test_preflight_needs_no_amplifier_mapping(self):
+        params, mapping = preparation.preflight(fast_params(), self.root)
+        self.assertNotIn("coil_drive_amplifier", run_format.REQUIRED_MAPPING_KEYS)
+        self.assertIn("Z_magnetic_field", mapping)
+
+    def test_preflight_rejects_level_beyond_dg_high_z(self):
+        # 130 mA 需 18.72 Vpp：偏置 1 V 时峰值 10.36 V 超过高阻档 ±10 V。
+        with self.assertRaisesRegex(ValueError, "高阻档"):
+            preparation.preflight(fast_params(pulse_baseline_v=1.0), self.root)
+        # 140 mA 时估算电流仍在 ±0.2 A 内，但需 20.16 Vpp，超出 DG 上限。
+        with self.assertRaisesRegex(ValueError, "高阻档"):
+            preparation.preflight(fast_params(pulse_peak_current_ma=140.0), self.root)
 
 
 if __name__ == "__main__":

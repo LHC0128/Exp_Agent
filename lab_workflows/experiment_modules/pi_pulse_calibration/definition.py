@@ -7,10 +7,11 @@ from .models import PiPulseCalibrationParams
 from .preparation import preflight
 
 DESCRIPTION = (
-    "只用电学链路（Z 通道 → 1200B → 阻尼电阻 → 线圈 → 采样电阻）标定 π 脉冲：固定峰值电流，"
+    "只用电学链路（Z 通道高阻档直驱 → 阻尼电阻 → 线圈 → 采样电阻，无功放）标定 π 脉冲：固定峰值电流，"
     "逐个单脉冲宽度打 ±π 双脉冲，每次捕获存原始波形并逐发积分，由 θ = 2πK∫(I−I_base)dt 得到角度，"
     "线性内插出 θ = 目标角（默认 π）对应的宽度，并与按线圈常数预测的宽度对比。"
-    "全程不连接原子、TEC 或 GS200；结束先关闭 1200B，再把 Z 通道归零并关闭同步/输出。"
+    "写入幅度按目标峰值电流与回路电阻换算（Vpp = 2·I·R_loop，叠加偏置后在 ±10 V 内），实际电流以采样电阻波形为准。"
+    "全程不连接原子、TEC 或 GS200；结束把 Z 通道归零并关闭同步/输出。"
 )
 
 
@@ -34,21 +35,21 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/pi_pulse_calibration.md",
     id=run_format.EXPERIMENT_ID, title="π 脉冲面积标定", category="calibration",
     family="z-chain", variant="pi-area", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
-    required_devices=("信号发生器", "Aigtek 1200B", "DHO900"),
+    required_devices=("信号发生器", "DHO900"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
     acquisition_exception=True,
     execution_mode="typed_workflow", schema_version=PiPulseCalibrationParams.schema_version,
     acquisition_program="experiments/PiPulseCalibration.py",
     analysis_program="experiments/PiPulseCalibration_plot.py",
     wiring_notes=(
-        "Z_magnetic_field 通道 → 1200B 输入；A02 按 AMPLIFIER_INPUT_IMPEDANCE_OHM 写入输入阻抗并把信号源负载配成一致。",
-        "1200B 正端 → 阻尼电阻 → 线圈 → 采样电阻 → 1200B 返回地；输出须 DC 耦合、单端对地。",
+        "Z_magnetic_field 主输出 → 阻尼电阻 → 线圈 → 采样电阻 → 信号源返回地；A02 把信号源负载配成高阻，"
+        "写入幅度即开路电动势，回路电阻计入 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 固定 50 Ω）。",
         "DHO900 SCOPE_CURRENT_CHANNEL 接线圈与采样电阻之间，SCOPE_SYNC_CHANNEL 接 Z 通道同步输出并作触发。",
     ),
     safety_notes=(
         "z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界；脉冲峰值、偏置与电阻功耗在连接前预检。",
-        "A02 在功放输出关闭、信号源停输出时写增益与阻抗；带载改这些设置被安全回调拒绝。",
-        "每帧实测电流越限或同步缺失即中止并安全收尾；结束先关 1200B 再归零 Z 通道。",
+        "DG 直驱时线圈电流上限由开路电动势 ±10 V 与回路电阻决定（72 Ω 回路约 139 mA）；预检拒绝超出的电平。",
+        "每帧实测电流越限或同步缺失即中止并安全收尾；结束先归零 Z 通道切断线圈电流。",
     ),
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
     workflow_api=WorkflowApi(history="add_history_routes"),

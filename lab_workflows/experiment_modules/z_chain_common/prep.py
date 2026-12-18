@@ -1,8 +1,7 @@
 """Z 脉冲链公共硬件编排：连接、时钟、激励、主磁场处置与安全收尾；导入不连接设备。
 
-Z 通道默认链路与 ``pi_pulse_calibration`` 一致（DG → 1200B → 阻尼电阻 → Z 线圈 → 采样电阻）；
-参数模型声明 ``z_drive_amplifier_enabled = False`` 时功放已物理旁路，DG4000 直驱 Z 线圈，
-本模块不连接、不配置也不开关 1200B。差别另有一处：Z 信号源由 ``Time_sequence_2`` 外触发做
+Z 通道链路与 ``pi_pulse_calibration`` 一致：DG 高阻档直驱 → 阻尼电阻 → Z 线圈 → 采样电阻 →
+DG 返回端（Aigtek 1200B 已永久拆除）。差别另有一处：Z 信号源由 ``Time_sequence_2`` 外触发做
 burst 门控，判据改由 MFLI 第 0 路解调器的 R 给出。器件操作复用 ``lab_workflows.steps`` 的
 公共步骤，本模块只保留公共的激励配置与收尾清单；实验专属预检与参数模型留在各实验包。
 """
@@ -12,7 +11,6 @@ import math
 from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
-from aigtek_1200b import Aigtek1200BInstrument
 from gs200 import GS200Instrument
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 from oscilloscope import create_oscilloscope
@@ -25,28 +23,24 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       TemperatureSwitchRestore, connect_signal_generator_routes, disconnect_device_mapping,
                       initialize_lockin_inputs, restore_main_field_state, run_safety_shutdown,
                       set_temperature_switch, snapshot_main_field_state, synchronize_connected_clocks)
-from ...steps.coil_drive_chain import SafetyAbort, current_limit, set_amp_output, sleep
+from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
 from . import pulse_shapes
-from .params import (ARB_POINTS, PulseChainParams, amplifier_enabled, amps_per_drive_volt,
-                     estimated_peak_current_ma, loop_resistance_ohm, pulse_vpp)
-from .keys import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
-                   REQUIRED_MAPPING_KEYS, RF_KEY, SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY,
-                   TRIGGER_KEY, X_KEY)
+from .params import (ARB_POINTS, PulseChainParams, amps_per_drive_volt, estimated_peak_current_ma,
+                     loop_resistance_ohm, pulse_vpp)
+from .keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, REQUIRED_MAPPING_KEYS, RF_KEY,
+                   SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 
 if TYPE_CHECKING:
-    from typing_extensions import NotRequired  # typing.NotRequired 自 3.11 起；仅类型检查用
-
     from ...device_types import Lockin, Oscilloscope
     from ...steps.routed_signal_generator import RoutedSignalGenerator
 
 
 class ZChainDevices(TypedDict):
-    """``connect`` 写入 ``ctx.devices`` 的设备表；连接前为空字典。``amp`` 只在经功放驱动时连接。"""
+    """``connect`` 写入 ``ctx.devices`` 的设备表；连接前为空字典。"""
 
     signals: RoutedSignalGenerator
     channels: dict[str, int]
     hf2: Lockin
-    amp: NotRequired[Aigtek1200BInstrument]
     scope: Oscilloscope
     gs200: GS200Instrument
     tec: TECInstrument | None
@@ -58,7 +52,7 @@ def zc_devices(ctx) -> ZChainDevices:
     return ctx.devices
 
 __all__ = [
-    "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "amplifier_safety_check",
+    "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort",
     "channel_bias_v", "channel_key", "clocks", "configure_chain", "configure_dc_bias",
     "configure_dc_side", "configure_lockin", "configure_main_field", "configure_rf",
     "configure_trigger", "configure_x_bias", "rf_role",
@@ -67,7 +61,6 @@ __all__ = [
     "write_main_field_current",
 ]
 
-# 任意波点数：与 pi_pulse_calibration 相同，DG4000 的上限正好是 16384 点。
 # 任意波播放采样率上限（DG4000 为 500 MSa/s）；用于预检脉冲沿是否被采样率截断。
 ARB_SAMPLE_RATE_CHECK = 500e6
 # 射频与 Z 都用无限 burst，靠共同触发启动；NCYCles 在 INFinity 下被忽略，写上限值。
@@ -85,8 +78,7 @@ TEMP_SWITCH_ON_V = 5.0
 def plan(p: PulseChainParams) -> dict:
     """计划中的电平、估算峰值电流与波形参数；预检与执行共用。
 
-    有放大器时峰值电流就是参数目标值，链路与历史行为一致；DG 直驱时按
-    ``Z_PULSE_VPP / 2`` 与已知回路电阻估算，预检、功耗核算和报告都用这个估算值。
+    峰值电流按 ``z_pulse_vpp / 2`` 与已知回路电阻估算，预检、功耗核算和报告都用这个估算值。
     """
     vpp = pulse_vpp(p)
     peak_ma = estimated_peak_current_ma(p)
@@ -145,23 +137,7 @@ def rf_levels(p: PulseChainParams, role: str | None = None) -> tuple[float, ...]
     return (0.0, bias, bias + p.y_rf_vpp / 2.0, bias - p.y_rf_vpp / 2.0)
 
 
-def amplifier_safety_check(ctx, preflight_fn):
-    """1200B 安全回调：只放行关闭输出与本次参数里的增益/阻抗写入，其余一律拒绝。"""
-    def check(operation, value):
-        if operation == "output":
-            if value is not False:
-                preflight_fn(ctx.params, ctx.root)
-            return
-        if operation not in {"gain_db", "input_impedance_ohms", "output_impedance_ohms"}:
-            raise ValueError(f"本实验不修改功放 {operation}")
-        if ctx.state.get("amp_output_on"):
-            raise ValueError("功放输出开启时不允许修改增益或阻抗；先关闭输出并确认面板")
-        preflight_fn(ctx.params, ctx.root)
-    return check
-
-
-
-def connect(ctx, *, experiment_id, preflight_fn):
+def connect(ctx, *, experiment_id):
     """连接所有设备；失败时断开已连接设备，不留半开会话。"""
     mapping, devices, session = ctx.mapping, zc_devices(ctx), ctx.device_session
     try:
@@ -183,11 +159,6 @@ def connect(ctx, *, experiment_id, preflight_fn):
                                                                 "capabilities": mfli.capabilities}}
         require_lockin_compatibility(experiment_id, ctx.params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(mfli)
-        if amplifier_enabled(ctx.params):
-            amp = mapping[AMPLIFIER_KEY]
-            devices["amp"] = session.connect("amp", str(amp["resource"]), lambda: Aigtek1200BInstrument(
-                amp["resource"], serial_number=str((amp.get("connection") or {}).get("serial_number", "0001")),
-                safety_check=amplifier_safety_check(ctx, preflight_fn)))
         devices["scope"] = session.connect("scope", str(mapping[SCOPE_KEY]["resource"]),
                                            lambda: create_oscilloscope(mapping[SCOPE_KEY]))
         main_field = mapping[MAIN_FIELD_KEY]
@@ -210,43 +181,22 @@ def clocks(ctx):
 
 
 def configure_chain(ctx):
-    """配平 Z 信号源负载；经功放时另写 1200B 增益与阻抗（无回读，写入值即预测依据）。
+    """Z 通道停输出并配成高阻档，记录直驱电流的估算依据。
 
-    DG 直驱时功放已旁路：不改功放、不发 AON，Z 通道按高阻档写入（写入幅度即开路电动势），
-    回路电阻额外计入 DG4000 源阻抗，记录电流估算依据。
+    高阻档下写入的 Vpp 是开路电动势，真实电流由回路电阻（含 DG 源阻抗）决定。
+    ``ctx.state["amplifier"]`` 键名沿用历史运行格式，``enabled=False`` 表示链路里没有功放。
     """
     p = ctx.params
     signals, channels = zc_devices(ctx)["signals"], zc_devices(ctx)["channels"]
     signals.set_output(False, channel=channels["z"])
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
-    if amplifier_enabled(p):
-        # connect 在 amplifier_enabled 时必定连接 amp；缺键即契约破坏，保留 KeyError。
-        amp = zc_devices(ctx)["amp"]  # pyright: ignore[reportTypedDictNotRequiredAccess]
-        set_amp_output(ctx, False)
-        if p.amplifier_write_settings:
-            amp.set_input_impedance(p.amplifier_input_impedance_ohm)
-            amp.set_output_impedance(p.amplifier_output_impedance_ohm)
-            amp.set_gain_db(p.amplifier_gain_db)
-        load = "INF" if p.amplifier_input_impedance_ohm >= 1e6 else 50
-        written = "已写入，未回读" if p.amplifier_write_settings else "未写入，需面板一致"
-        ctx.state["amplifier"] = dict(gain_db=p.amplifier_gain_db,
-                                      input_impedance_ohm=p.amplifier_input_impedance_ohm,
-                                      output_impedance_ohm=p.amplifier_output_impedance_ohm,
-                                      source_output_load=load,
-                                      written=bool(p.amplifier_write_settings),
-                                      loop_resistance_ohm=loop_resistance_ohm(p),
-                                      predicted_amps_per_volt=amps_per_drive_volt(p))
-        ctx.outputs["功放"] = (f"{p.amplifier_gain_db:g} dB、输入 {p.amplifier_input_impedance_ohm:g} Ω、"
-                               f"输出 {p.amplifier_output_impedance_ohm:g} Ω（{written}）")
-    else:
-        # 直驱必须用高阻档：写入的 Vpp 是开路电动势，真实电流由回路电阻决定。
-        load = "INF"
-        ctx.state["amplifier"] = dict(enabled=False, gain_db=0.0, source_output_load=load,
-                                      loop_resistance_ohm=loop_resistance_ohm(p),
-                                      predicted_amps_per_volt=amps_per_drive_volt(p),
-                                      estimated_peak_current_ma=estimated_peak_current_ma(p))
-        ctx.outputs["功放"] = "DG 直驱（无放大器）"
+    load = "INF"
+    ctx.state["amplifier"] = dict(enabled=False, gain_db=0.0, source_output_load=load,
+                                  loop_resistance_ohm=loop_resistance_ohm(p),
+                                  predicted_amps_per_volt=amps_per_drive_volt(p),
+                                  estimated_peak_current_ma=estimated_peak_current_ma(p))
+    ctx.outputs["Z 驱动"] = "DG 高阻档直驱（无功放）"
     signals.set_output_load(load, channel=channels["z"])
     ctx.outputs["Z 通道"] = f"输出 OFF，负载 {load}"
 
@@ -480,22 +430,13 @@ def _unique_source_routes(ctx):
 
 
 def shutdown(ctx):
-    """先断线圈电流，再把 Z 归零并关输出，随后恢复温控与 GS200 原状态并断开全部设备。
-
-    DG 直驱时没有 1200B 可关，Z 通道归零即切断线圈电流。
-    """
+    """Z 归零并关输出即切断线圈电流；随后恢复温控与 GS200 原状态并断开全部设备。"""
     devices, params = zc_devices(ctx), ctx.params
     if not devices:
         return list(disconnect_device_mapping({str(index): device
                                                for index, device in enumerate(ctx.device_session.unique_devices())}))
     channels = devices.get("channels") or {}
     signals = devices.get("signals")
-    # 第一段只关功放：先去掉线圈电流，再让 Z 通道归零。
-    amp = devices.get("amp")
-    first = run_safety_shutdown(
-        extra_actions=([ShutdownAction("发送 1200B 关闭命令", lambda: amp.set_output(False))]
-                       if amp else ()),
-        preserved_outputs=())
     actions = []
     main_field_state = getattr(ctx, "main_field_state", None)
     if devices.get("gs200") and main_field_state is not None:
@@ -517,12 +458,12 @@ def shutdown(ctx):
         dg_channels.append(DGChannelShutdown(signals, channels["y"], RF_KEY,
                                             "Y 射频" if role == "y" else "Y 静态偏置"))
     disconnect_targets = [
-        DisconnectTarget("1200B", devices.get("amp")), DisconnectTarget("MFLI", devices.get("hf2")),
+        DisconnectTarget("MFLI", devices.get("hf2")),
         DisconnectTarget("DHO900", devices.get("scope")), DisconnectTarget("GS200", devices.get("gs200")),
         DisconnectTarget("TEC", devices.get("tec")),
         *[DisconnectTarget(label, device) for label, device in _unique_source_routes(ctx)],
     ]
-    second = run_safety_shutdown(
+    report = run_safety_shutdown(
         dg_channels=dg_channels,
         temperature_switch=(TemperatureSwitchRestore(signals, channels["temp"])
                             if signals is not None and "temp" in channels else None),
@@ -530,9 +471,8 @@ def shutdown(ctx):
         disconnect_targets=disconnect_targets,
         # 时序信号2 是共同触发：保持运行（Z burst 已关闭，不会再有脉冲），与 DirectAW 一致。
         preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, TRIGGER_KEY))
-    ctx.outputs.update({"功放": "OFF（已发送 AOF）" if amplifier_enabled(params) else "DG 直驱（无放大器）",
-                        "X 偏置": "OFF，已归零",
+    ctx.outputs.update({"X 偏置": "OFF，已归零",
                         "Z 通道": "DC 0 V + OFF，burst/sync OFF",
                         "Y 射频": "OFF", "温控": "ON（已恢复）", "MFLI": "已停止解调传输",
                         "DHO900": "STOP，已断开", **({"主磁场": "已恢复原状态"} if main_field_state else {})})
-    return first.action_errors + second.action_errors, second.disconnect_errors
+    return report.action_errors, report.disconnect_errors

@@ -24,7 +24,7 @@ class Workflow(StagedWorkflow):
     # 逐点测量完成后仍要按最优点决定主场结束状态，因此本轮不提前封存目录。
     seal_after_run = False
     inherited_state_keys = ("clock_sources", "optional_connection_errors")
-    output_keys = ("功放", "Z 通道", "Y 射频", "X 偏置", "温控", "共同触发", "主磁场", "MFLI", "相位灵敏度", "最优点")
+    output_keys = ("Z 驱动", "Z 通道", "Y 射频", "X 偏置", "温控", "共同触发", "主磁场", "MFLI", "相位灵敏度", "最优点")
     output_source = "DG 直驱无放大器；Z/X 信号源、MFLI MF-MOD、GS200 与时钟有仪器回读，DC 设定不是独立物理测量"
     finished_message = "采集会话已结束；主场结束状态与安全收尾结果见回读和错误清单"
 

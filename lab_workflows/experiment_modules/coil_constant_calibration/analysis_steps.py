@@ -141,7 +141,8 @@ def load_inputs(run_dir, config, params) -> dict[str, Any]:
             else float(params.main_field_center_hz)
     return dict(entries=entries, dc_check=dc_check, anchor_center_hz=anchor,
                 geometry=config.get("geometry") if isinstance(config.get("geometry"), dict) else {},
-                main_field=config.get("main_field") if isinstance(config.get("main_field"), dict) else {})
+                main_field=config.get("main_field") if isinstance(config.get("main_field"), dict) else {},
+                predicted=config.get("predicted") if isinstance(config.get("predicted"), dict) else {})
 
 
 # ---- B02 逐曲线拟合 ----
@@ -589,8 +590,11 @@ def _build_evaluation_payload(
         "hysteresis": hysteresis,
         "dc_check": inputs["dc_check"],
         "operating_point": dict(
-            main_field=inputs["main_field"], gain_db=params.amplifier_gain_db,
-            loop_resistance_ohm=params.loop_resistance_ohm,
+            # 驱动链路取运行时记录：1200B 时代的运行记有当时的功放增益，DG 直驱运行增益为 1、无功放。
+            main_field=inputs["main_field"],
+            z_drive_amplifier_enabled=inputs["predicted"].get("z_drive_amplifier_enabled", True),
+            drive_gain=inputs["predicted"].get("gain"),
+            loop_resistance_ohm=inputs["predicted"].get("loop_resistance_ohm", params.loop_resistance_ohm),
             temperature_c=params.temperature_c, pump_laser_power_v=params.pump_laser_power_v,
             probe_laser_power_v=params.probe_laser_power_v, y_rf_amplitude_vpp=params.y_rf_amplitude_vpp,
             sense_resistor_ohm=params.sense_resistor_ohm,
@@ -659,7 +663,7 @@ def report(run_dir, params, config) -> dict[str, Any]:
              I0_ma=np.float64(payload["I0_ma"]),
              linear_r_squared=np.float64(payload["linearity_current"]["r_squared"]),
              S_f_Hz_per_V=np.float64(payload["S_f_Hz_per_V"]))
-    print(f"Z 小线圈线圈常数（Aigtek）标定分析完成: success={payload['success']}, "
+    print(f"Z 小线圈线圈常数标定分析完成: success={payload['success']}, "
           f"K={payload['K_Hz_per_mA']:.6g} Hz/mA ({payload['K_B_nT_per_mA']:.6g} nT/mA), "
           f"I0={payload['I0_ma']:.6g} mA, R²={payload['linearity_current']['r_squared']:.6g}")
     if payload["rejection_reasons"]:

@@ -15,6 +15,9 @@ A03 跳过。
 ``Z_TAIL_COMP_ENABLED`` 开启时，每个脉宽 w 的 ±π 脉冲后各接一段反号指数尾 −A(w)·exp(−(t−w)/τc)：
 按屏蔽筒单时间常数模型 B = s_f·I + (1−s_f)·LP_τe[I]，A(w) 使脉冲后原子处 z 场为零，τc = s_f·τe。
 波形由 ``bperp_null.z_waveform`` 的同一组生成函数计算，最大绝对值对应 ``Z_PEAK_CURRENT_MA``。
+
+Z 线圈由 DG 高阻档直驱（Aigtek 1200B 已永久拆除）：写入幅度 Vpp = 2·I·R_loop，R_loop 含 DG 源阻抗；
+高阻档上限 20 Vpp 对应约 139 mA（72 Ω 回路）。
 """
 from __future__ import annotations
 
@@ -23,6 +26,8 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ...steps.coil_drive_chain import LEGACY_AMPLIFIER_KEYS
+from ..z_chain_common import params as chain_params
 from ..z_chain_common.pulse_area import predicted_width_us
 from .phase_scan import phase_grid
 
@@ -35,7 +40,8 @@ ARB_POINTS = 16384
 @dataclass
 class PiWidthScanParams(ExperimentParams):
     # 2：新增 SCAN_RF_PHASE_COUNT；版本 1 的快照按单相位（1）迁移，保持历史运行的原意。
-    schema_version: ClassVar[int] = 2
+    # 3：1200B 拆除，去掉 AMPLIFIER_*，新增 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 直驱回路）。
+    schema_version: ClassVar[int] = 3
     # 新实验没有历史短等待键；保留声明以便普通气室采集的迁移规则统一适用。
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # Y_RF_PHASE_REPEAT 并入 N_REPEAT：A03 与 A04 共用「每点重复次数」。
@@ -61,8 +67,10 @@ class PiWidthScanParams(ExperimentParams):
                     "N = 1 时为单相位 R 拟合（R 峰会随相位移动，仅作兼容）；N = 2 不足以分解，预检拒绝。")
 
     # ---- Z 向脉冲与链路 ----
-    z_peak_current_ma: float = parameter(default=190.0, external_name="Z_PEAK_CURRENT_MA", label="脉冲峰值电流",
-        unit="mA", minimum=0.1, group="basic", description="相对基线的 +π 峰值；−π 取相反号")
+    z_peak_current_ma: float = parameter(default=130.0, external_name="Z_PEAK_CURRENT_MA", label="脉冲峰值电流",
+        unit="mA", minimum=0.1, group="basic",
+        description="相对基线的 +π 峰值；−π 取相反号。DG 高阻档直驱，写入幅度 Vpp = 2·I·R_loop，"
+                    "上限 20 Vpp（72 Ω 回路约 139 mA）；电流是按回路电阻的估算值。")
     z_pulse_edge_us: float = parameter(default=1.0, external_name="Z_PULSE_EDGE_US", label="升/降沿宽度",
         unit="µs", minimum=0.05, description="升余弦沿；等效面积 = 宽度 − 沿宽")
     z_pulse_width_start_us: float = parameter(default=2.0, external_name="Z_PULSE_WIDTH_START_US",
@@ -104,20 +112,14 @@ class PiWidthScanParams(ExperimentParams):
         unit="V", group="basic",
         description="叠加在 Y 向射频正弦上的直流 offset，与 X_BIAS_V 一起补掉残余横向场；"
                     "与 bperp-null 的 Y 偏置是同一通道（Y_magnetic_field）、同一电压。默认 0 与原行为相同。")
-    phase_check_width_us: float = parameter(default=5.0, external_name="PHASE_CHECK_WIDTH_US",
+    phase_check_width_us: float = parameter(default=7.0, external_name="PHASE_CHECK_WIDTH_US",
         label="相位粗扫脉宽", unit="µs", minimum=1e-3, group="basic",
-        description="A03 期间 Z 双脉冲串的单脉冲宽度；默认 5 µs 取电学参考 π 宽度附近，"
+        description="A03 期间 Z 双脉冲串的单脉冲宽度；默认取 130 mA 下面积预测的 π 宽度附近，"
                     "粗扫只用它把脉冲串打响，不改动 A04 的扫描网格。")
 
-    amplifier_gain_db: float = parameter(default=20.0, external_name="AMPLIFIER_GAIN_DB", label="功放增益", unit="dB",
-        minimum=0, maximum=20, group="basic",
-        description="连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算")
-    amplifier_input_impedance_ohm: float = parameter(default=1_000_000.0, external_name="AMPLIFIER_INPUT_IMPEDANCE_OHM",
-        label="功放输入阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1_000_000.0, "1 MΩ")))
-    amplifier_output_impedance_ohm: float = parameter(default=50.0, external_name="AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-        label="功放输出阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1.0, "1 Ω")))
-    amplifier_write_settings: bool = parameter(default=True, external_name="AMPLIFIER_WRITE_SETTINGS",
-        label="连接时写入功放设置", group="basic")
+    z_drive_source_impedance_ohm: float = parameter(default=50.0, external_name="Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+        label="DG 源阻抗", unit="Ω", minimum=0.0, maximum=1_000_000.0,
+        description="DG 直驱时计入回路的信号源输出阻抗；DG4000/DG900 固定 50 Ω。")
     sense_resistor_ohm: float = parameter(default=10.0, external_name="SENSE_RESISTOR_OHM", label="采样电阻",
         unit="Ω", minimum=1e-3)
     damping_resistor_ohm: float = parameter(default=10.0, external_name="DAMPING_RESISTOR_OHM", label="阻尼电阻",
@@ -160,28 +162,30 @@ class PiWidthScanParams(ExperimentParams):
     target_angle_pi: float = parameter(default=1.0, external_name="TARGET_ANGLE_PI", label="目标转角",
         unit="π", minimum=0.05, group="basic",
         description="理论核对时的目标转角，默认 π；拟合本身不受该值影响。")
-    reference_pi_width_us: float = parameter(default=5.122, external_name="REFERENCE_PI_WIDTH_US",
+    reference_pi_width_us: float = parameter(default=6.9, external_name="REFERENCE_PI_WIDTH_US",
         label="电学参考 π 宽度", unit="µs", minimum=1e-9, group="basic",
-        description="电学域参考值，来自 pi-pulse-calibration 在 Z 链路的内插结果；"
-                    "只用于 ratio_to_electrical 对照并写入摘要，不参与拟合。")
+        description="电学域参考值，应取 pi-pulse-calibration 在同一峰值电流、DG 直驱链路下的内插结果；"
+                    "直驱复测前默认取 130 mA 的面积预测值。只用于 ratio_to_electrical 对照并写入摘要，不参与拟合。")
 
     # ---- 派生量 ----
     @property
-    def gain(self) -> float:
-        return 10.0 ** (self.amplifier_gain_db / 20.0)
-
-    @property
     def loop_resistance_ohm(self) -> float:
-        return (self.sense_resistor_ohm + self.damping_resistor_ohm + self.coil_resistance_ohm
-                + self.amplifier_output_impedance_ohm)
+        """Z 回路总电阻：采样 + 阻尼 + 线圈 + DG 源阻抗。"""
+        return chain_params.loop_resistance_ohm(self)
 
     @property
     def amps_per_drive_volt(self) -> float:
-        return self.gain / self.loop_resistance_ohm
+        return chain_params.amps_per_drive_volt(self)
 
     @property
     def pulse_vpp(self) -> float:
-        return 2.0 * self.z_peak_current_ma * 1e-3 / self.amps_per_drive_volt
+        """目标峰值电流对应的 DG 高阻档幅度：Vpp = 2·I·R_loop。"""
+        return chain_params.vpp_for_peak_current(self.z_peak_current_ma, self)
+
+    @property
+    def z_pulse_vpp(self) -> float:
+        """公共 Z 链编排读取的写入幅度，与 ``pulse_vpp`` 相同。"""
+        return self.pulse_vpp
 
     @property
     def pulse_period_us(self) -> float:
@@ -219,6 +223,10 @@ class PiWidthScanParams(ExperimentParams):
         migrated = super().migrate_external(values, schema_version)
         if schema_version < 2:
             migrated.setdefault("SCAN_RF_PHASE_COUNT", 1)
+        if schema_version < 3:
+            # 1200B 已拆除：功放设置只在历史快照的原始 YAML 里保留，DG 源阻抗取默认 50 Ω。
+            for key in LEGACY_AMPLIFIER_KEYS:
+                migrated.pop(key, None)
         return migrated
 
     def widths_us(self) -> list[float]:
@@ -252,8 +260,6 @@ class PiWidthScanParams(ExperimentParams):
             errors.append("RUN_TAG 不能为空或包含路径分隔符")
         if self.demod0_idx != 0:
             errors.append("DEMOD0_IDX 固定为 0")
-        if not 0 <= self.amplifier_gain_db <= 20 or round(self.amplifier_gain_db * 2) != self.amplifier_gain_db * 2:
-            errors.append("AMPLIFIER_GAIN_DB 须为 0–20 dB、0.5 dB 步进")
         if self.y_rf_freq_hz <= 0 or not math.isfinite(self.y_rf_freq_hz):
             errors.append("Y_RF_FREQ_HZ 必须为正的有限数")
         if not math.isfinite(self.y_rf_vpp) or self.y_rf_vpp <= 0:
@@ -290,6 +296,9 @@ class PiWidthScanParams(ExperimentParams):
             errors.append("PHASE_CHECK_WIDTH_US 至少为两倍沿宽")
         if self.z_peak_current_ma <= 0 or not math.isfinite(self.z_peak_current_ma):
             errors.append("Z_PEAK_CURRENT_MA 必须为正")
+        elif self.pulse_vpp > chain_params.DG_HIGH_Z_MAX_VPP:
+            errors.append(f"Z_PEAK_CURRENT_MA={self.z_peak_current_ma:g} mA 按 {self.loop_resistance_ohm:g} Ω 回路需 "
+                          f"{self.pulse_vpp:.4g} Vpp，超过 DG 高阻档上限 {chain_params.DG_HIGH_Z_MAX_VPP:g} Vpp")
         if not math.isfinite(self.y_rf_phase_deg) or not 0.0 <= self.y_rf_phase_deg <= 360.0:
             errors.append("Y_RF_PHASE_DEG 必须在 0–360° 之间")
         try:

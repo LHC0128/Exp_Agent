@@ -20,7 +20,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import arm_sync_output
 from ..z_chain_stability import processing as pulse_processing
 from .preparation import (VERTICAL_HALF_DIVISIONS, SafetyAbort, capture_config, current_limit, nice_up,
-                          plan, pulse_scale, set_amp_output, sleep)
+                          plan, pulse_scale, sleep)
 from .run_format import CURRENT_LIMIT_KEY, SOURCE_KEY
 from ...common import validate_safety_limit
 
@@ -104,7 +104,6 @@ def measure_scan(ctx):
     limits = load_safety_limits(ctx.root)
     for value in (levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
-    set_amp_output(ctx, True)
     sleep(p.settle_s)
     path = _csv_path(ctx, "scan.csv")
     path.parent.mkdir(exist_ok=True)

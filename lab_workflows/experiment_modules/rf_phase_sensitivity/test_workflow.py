@@ -214,7 +214,7 @@ def rig(monkeypatch, tmp_path):
     events = []
     xygen, zgen, temp = (FakeGenerator(events, name) for name in ("xy", "z", "temp"))
     xygen.channels[1]["offset"] = .16  # 专用 DC 命令不更新这个残留的普通偏置设定。
-    # 1200B 已物理旁路：本实验不连接功放，夹具里也不提供功放会话。
+    # 1200B 已永久拆除：本实验不连接功放，夹具里也不提供功放会话。
     tec = Mock()
     gs = Mock()
     gs_state = dict(source_function="CURR", current=-0.001, output=True, current_range=0.01, current_limit=0.02)
@@ -326,7 +326,7 @@ def test_preflight_and_defaults():
     assert p.noise_duration_s == pytest.approx(4.0) and p.noise_n_avg == 6
     assert p.temp_switch_on_lag_s == pytest.approx(2.0) and p.dynamic_temp_switch_on_lag_s == pytest.approx(4.0)
     # 功放物理旁路：DG 直驱电压设定与回路电阻估算，拖尾补偿默认关闭。
-    assert p.z_drive_amplifier_enabled is False and p.z_tail_comp_enabled is False
+    assert p.z_tail_comp_enabled is False
     assert p.y_rf_vpp == pytest.approx(0.5) and p.z_pulse_vpp == pytest.approx(20.0)
     assert p.z_drive_source_impedance_ohm == pytest.approx(50.0)
     assert p.pulse_vpp == pytest.approx(20.0)
@@ -350,8 +350,9 @@ def test_preflight_and_defaults():
     assert ADAPTER.preflight({"DEMOD0_IDX": 0, "SKIP_FREQUENCY_RESPONSE": False})
     assert ADAPTER.preflight({"DEMOD0_IDX": 1})
     assert ADAPTER.preflight({"DEMOD0_IDX": 3})
-    assert ADAPTER.preflight({"Z_PULSE_VPP": 12.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0}) == []
-    assert ADAPTER.preflight({"Z_PULSE_VPP": 14.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0})
+    # 源阻抗记 0 Ω 时回路 22 Ω：8 Vpp 估算 0.182 A 在 ±0.2 A 内，10 Vpp 估算 0.227 A 超限。
+    assert ADAPTER.preflight({"Z_PULSE_VPP": 8.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0}) == []
+    assert ADAPTER.preflight({"Z_PULSE_VPP": 10.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0})
     assert ADAPTER.preflight({"Z_PULSE_WIDTH_US": 300})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [5., 5., 20.]})
     assert ADAPTER.preflight({"PM_FREQUENCIES_HZ": [1., 5., 20.]})
@@ -509,7 +510,7 @@ def test_full_round_and_physical_phase_transfer(rig, capsys):
     assert not any(e[0] == "scope" for e in rig.events)
     assert "DHO924" not in DEFINITION.required_devices
     assert "coil_current_scope" not in run_format.REQUIRED_MAPPING_KEYS
-    # 1200B 已物理旁路：定义与必需映射都不再要求功放，整个会话也没有功放写/开关。
+    # 1200B 已永久拆除：定义与必需映射都不再要求功放，整个会话也没有功放写/开关。
     assert "Aigtek 1200B" not in DEFINITION.required_devices
     assert "coil_drive_amplifier" not in run_format.REQUIRED_MAPPING_KEYS
     assert "coil_drive_amplifier" not in DEFINITION.required_mapping_keys
@@ -954,7 +955,6 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
     (config / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     params, loaded = preparation.preflight(RfPhaseSensitivityParams(demod0_idx=0), tmp_path)
     assert "coil_drive_amplifier" not in loaded
-    assert params.z_drive_amplifier_enabled is False
 
 
 def test_local_slope_dense_sweep_recovers_slope_with_linear_drift():

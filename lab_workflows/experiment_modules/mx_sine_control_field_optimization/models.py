@@ -67,10 +67,8 @@ class MxSineControlFieldOptimizationParams(ExperimentParams):
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # 本实验从无旧温度键迁移；保留声明供共享采集契约核对。
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
-    # Z 通道由 DG 直驱正弦控制场：1200B 功放已从实验系统拆除，不在本链路中。
-    z_drive_amplifier_enabled: ClassVar[bool] = False
+    # Z 通道由 DG 直驱正弦控制场（Aigtek 1200B 已永久拆除）。
     # 公共 Z 链协议字段；本实验不打脉冲，这些值只为共享步骤的结构兼容，不参与写入。
-    amplifier_write_settings: ClassVar[bool] = False
     y_rf_phase_deg: ClassVar[float] = 0.0
 
     run_tag: str = parameter(default="mx_sine_ctrl_opt", external_name="RUN_TAG", label="运行标签",

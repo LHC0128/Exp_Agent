@@ -13,71 +13,15 @@
       "read_only": false
     },
     {
-      "name": "AMPLIFIER_GAIN_DB",
-      "label": "功放增益",
-      "type": "number",
-      "default": 20.0,
-      "unit": "dB",
-      "group": "basic",
-      "minimum": 0,
-      "maximum": 20,
-      "description": "连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算",
-      "read_only": false
-    },
-    {
-      "name": "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-      "label": "功放输入阻抗",
-      "type": "number",
-      "default": 1000000.0,
-      "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "连接时写入 1200B，并把信号源输出负载配成一致",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1000000.0,
-          "label": "1 MΩ"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-      "label": "功放输出阻抗",
+      "name": "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+      "label": "DG 源阻抗",
       "type": "number",
       "default": 50.0,
       "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "50 Ω 与线圈回路串联；本机 1 Ω 档实测不出输出，默认 50 Ω",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1.0,
-          "label": "1 Ω"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_WRITE_SETTINGS",
-      "label": "连接时写入功放设置",
-      "type": "boolean",
-      "default": true,
-      "unit": "",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
+      "group": "advanced",
+      "minimum": 0.0,
+      "maximum": 1000000.0,
+      "description": "DG 直驱时与线圈回路串联的信号源输出阻抗；DG4000/DG900 固定 50 Ω",
       "read_only": false
     },
     {
@@ -330,12 +274,12 @@
       "name": "CONVERSION_AMPS_PER_VOLT",
       "label": "电流/电压换算",
       "type": "number",
-      "default": 0.137027,
+      "default": 0.0139,
       "unit": "A/V",
       "group": "basic",
       "minimum": 1e-09,
       "maximum": null,
-      "description": "I = k·V + 偏置；默认取线圈常数标定 1116_173127 的 k_dc_a_per_v=0.137027 A/V",
+      "description": "I = k·V + 偏置；默认按 DG 直驱 72 Ω 回路估 1/72 ≈ 0.0139 A/V，直驱回路实测后替换（经 1200B 时的 0.137027 A/V 已不适用）",
       "read_only": false
     },
     {
@@ -347,7 +291,7 @@
       "group": "basic",
       "minimum": null,
       "maximum": null,
-      "description": "DG 0 V 时的功放零偏电流（可填 A03 的 I_off）；V_set = (I_target − I_offset) / k",
+      "description": "DG 输出 DC 0 V 时的零偏电流（可填 A03 的 I_off）；V_set = (I_target − I_offset) / k",
       "read_only": false
     },
     {
@@ -366,7 +310,7 @@
       "name": "PULSE_WIDTH_US",
       "label": "单脉冲宽度",
       "type": "number",
-      "default": 5.0,
+      "default": 6.9,
       "unit": "µs",
       "group": "advanced",
       "minimum": 0.2,
@@ -390,12 +334,12 @@
       "name": "PULSE_PEAK_CURRENT_MA",
       "label": "脉冲峰值电流",
       "type": "number",
-      "default": 190.0,
+      "default": 130.0,
       "unit": "mA",
       "group": "advanced",
       "minimum": 0.1,
       "maximum": null,
-      "description": "相对基线的 +π 峰值；−π 取相反号。默认按 K=653.79 Hz/mA 估为约 1.0π",
+      "description": "相对基线的 +π 峰值；−π 取相反号。默认 130 mA、6.9 µs 按 K=653.79 Hz/mA 估为约 1.0π；DG 直驱写入幅度 Vpp = 2·I·R_loop，叠加偏置后须在 ±10 V 内",
       "read_only": false
     },
     {
@@ -407,7 +351,7 @@
       "group": "basic",
       "minimum": null,
       "maximum": null,
-      "description": "±π 脉冲所骑的 DG 直流偏置，与 A04 的基线目标无关；0 V 表示不写偏置，此时实测电流不为 0（功放零偏）",
+      "description": "±π 脉冲所骑的 DG 直流偏置，与 A04 的基线目标无关；0 V 表示不写偏置，此时实测电流含 DG 零偏",
       "read_only": false
     },
     {
@@ -467,7 +411,7 @@
       "group": "advanced",
       "minimum": 1e-06,
       "maximum": null,
-      "description": "由 Z 小线圈线圈常数（Aigtek）标定给出；脉冲角 θ = 2π·K·∫I dt",
+      "description": "由 Z 小线圈线圈常数标定给出；脉冲角 θ = 2π·K·∫I dt",
       "read_only": false
     }
   ],
@@ -488,21 +432,18 @@
           "RUN_TAG"
         ],
         "quality_gates": [
-          "不连接硬件；z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界，计划电流、基线电压、脉冲峰谷与电阻功耗全部在限内"
+          "不连接硬件；z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界，计划电流、基线电压、脉冲峰谷与电阻功耗全部在限内，DG 高阻档电平不超过 ±10 V"
         ]
       },
       {
         "id": "A02",
-        "title": "连接信号源、1200B、DHO900 并同步时钟",
+        "title": "连接信号源、DHO900 并同步时钟",
         "group": "准备",
         "dependencies": [
           "A01"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -517,10 +458,7 @@
         ],
         "artifacts": [],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -534,7 +472,7 @@
           "MAX_MEMORY_DEPTH"
         ],
         "quality_gates": [
-          "连接前过硬件门控；按参数写入 1200B 增益与输入/输出阻抗，并把信号源输出负载配成一致；Z 信号源参考时钟严格回读，失败不开启任何输出"
+          "连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；Z 信号源参考时钟严格回读，失败不开启任何输出"
         ]
       },
       {
@@ -545,10 +483,7 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -575,10 +510,7 @@
           "raw/zero_on_*.npz"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -599,7 +531,7 @@
           "SETTLE_EXCLUDE_S"
         ],
         "quality_gates": [
-          "功放关/开两态、DG 0 V 测零偏；长记逐点追加 CSV，默认每帧原始波形另存 NPZ；不写任何 I–V 电压"
+          "DG 输出关/开两态、DC 0 V 测零偏；长记逐点追加 CSV，默认每帧原始波形另存 NPZ；不写任何 I–V 电压"
         ]
       },
       {
@@ -610,10 +542,7 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -642,10 +571,7 @@
           "raw/baseline_setup.npz"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -680,10 +606,7 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -711,10 +634,7 @@
           "raw/pulse_*.npz"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -738,7 +658,7 @@
           "COIL_CONSTANT_HZ_PER_MA"
         ],
         "quality_gates": [
-          "100 µs 周期、两个 4 µs 反号脉冲连续输出；同步沿触发、触发居中；按间隔捕获短窗并逐脉冲积分，θ = 2π·K·∫I dt"
+          "PULSE_PERIOD_US 周期、两个 PULSE_WIDTH_US 宽的反号脉冲连续输出；同步沿触发、触发居中；按间隔捕获短窗并逐脉冲积分，θ = 2π·K·∫I dt"
         ]
       },
       {
@@ -750,7 +670,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "先关闭 1200B 输出，再将 Z 通道 DC 0 V、关闭同步与输出，停止 DHO900 并断开三台设备"
+          "先将 Z 通道 DC 0 V、关闭同步与输出（切断线圈电流），再停止 DHO900 并断开两台设备"
         ]
       }
     ],
@@ -804,25 +724,7 @@
           "A04",
           "A05"
         ],
-        "AMPLIFIER_GAIN_DB": [
-          "A02",
-          "A03",
-          "A04",
-          "A05"
-        ],
-        "AMPLIFIER_INPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03",
-          "A04",
-          "A05"
-        ],
-        "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03",
-          "A04",
-          "A05"
-        ],
-        "AMPLIFIER_WRITE_SETTINGS": [
+        "Z_DRIVE_SOURCE_IMPEDANCE_OHM": [
           "A02",
           "A03",
           "A04",

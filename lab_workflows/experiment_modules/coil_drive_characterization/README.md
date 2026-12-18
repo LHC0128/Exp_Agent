@@ -15,4 +15,4 @@
 - 默认参数：`params/experiments/coil-drive-characterization.yaml`
 
 ## 相关仪器
-设备：信号发生器、Aigtek 1200B、DHO900。型号说明与协议见 `docs/instruments/`。
+设备：信号发生器、DHO900。型号说明与协议见 `docs/instruments/`。

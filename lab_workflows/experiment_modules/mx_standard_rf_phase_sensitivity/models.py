@@ -63,10 +63,8 @@ class MxStandardRfPhaseSensitivityParams(ExperimentParams):
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     # 本实验从无旧温度键迁移；保留声明供共享采集契约核对。
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
-    # 本实验的 Z 双脉冲链整体关闭：1200B 功放已从实验系统拆除，DG 直驱 Z 通道且输出保持 OFF。
-    z_drive_amplifier_enabled: ClassVar[bool] = False
+    # 本实验的 Z 双脉冲链整体关闭：DG 直驱 Z 通道且输出保持 OFF。
     # 公共 Z 链协议字段；标准 Mx 不打脉冲，这些值只为共享步骤的结构兼容，不参与写入。
-    amplifier_write_settings: ClassVar[bool] = False
     y_rf_phase_deg: ClassVar[float] = 0.0
 
     run_tag: str = parameter(default="mx_std_phase_noise", external_name="RUN_TAG", label="运行标签", group="basic")

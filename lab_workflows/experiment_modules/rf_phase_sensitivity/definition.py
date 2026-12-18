@@ -34,7 +34,7 @@ DEFINITION = ExperimentDefinition(
     acquisition_program="experiments/RfPhaseSensitivity.py", analysis_program="experiments/RfPhaseSensitivity_plot.py",
     wiring_notes=("Time_sequence_2 接入 Z 外触发端，并与 MFLI 共用 10 MHz 外部参考时钟（不使用 DHO924 示波器）。",
                   "MFLI Signal Output 1 接 Y 方向射频电路（串联大电阻）；不再使用 DG4000 Y 通道。",
-                  "Z_magnetic_field 直连 Z 线圈（1200B 已物理旁路），DG 负载配成高阻，回路电阻计入 DG 源阻抗；"
+                  "Z_magnetic_field 直连 Z 线圈（1200B 已永久拆除），DG 负载配成高阻，回路电阻计入 DG 源阻抗；"
                   "MFLI Signal Input 1 接探测器；索引 0 为基础版普通正弦，Demod 1 与输出共用 Osc 1，解调与输出相位独立，仅固定带宽；"
                   "索引 3 为 MF-MD + MF-MOD，Demod 4 / Osc 4 读出、Osc 1 载波、Osc 3 边带。"),
     safety_notes=("每轮预检 Z_PULSE_VPP/2、DG 高阻档上限、按已知回路电阻估算的峰值电流、"

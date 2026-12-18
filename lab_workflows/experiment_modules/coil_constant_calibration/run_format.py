@@ -16,11 +16,12 @@ RAW_FORMAT_VERSION = 1
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
 SOURCE_KEY = "Z_magnetic_field"
-AMPLIFIER_KEY = "coil_drive_amplifier"
+
 SCOPE_KEY = "coil_current_scope"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 REQUIRED_MAPPING_KEYS = (
-    "main_magnetic_field", SOURCE_KEY, AMPLIFIER_KEY, SCOPE_KEY,
+    # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
+    "main_magnetic_field", SOURCE_KEY, SCOPE_KEY,
     "X_magnetic_field", "rf_coil", "Pump_laser_power", "Probe_laser_power",
     "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0", "temperature",
 )
@@ -63,6 +64,6 @@ def initial_metadata(p: CoilConstantCalibrationParams) -> dict[str, Any]:
         temperature_gating={"scope": "every_frequency_point", "off_voltage_v": 0.0, "on_voltage_v": 5.0,
                             "combined_settle_time_s": p.system_settle_s, "on_lag_s": p.temp_switch_on_lag_s},
         dc_check={},
-        predicted={"amps_per_drive_volt": p.amps_per_drive_volt,
-                   "loop_resistance_ohm": p.loop_resistance_ohm, "gain": p.gain},
+        predicted={"z_drive_amplifier_enabled": False, "amps_per_drive_volt": p.amps_per_drive_volt,
+                   "loop_resistance_ohm": p.loop_resistance_ohm, "gain": 1.0},
     )

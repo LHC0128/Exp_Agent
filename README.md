@@ -223,7 +223,7 @@ python -m tools.delivery_check --task dev-tools-audit --candidate tools/delivery
 - RF 灵敏度（DirectAW）历史 Tab 试点支持星标与筛选、保留时间前缀的目录重命名和确认后永久删除整次数据；已有对比导出保留为生成时的快照。
 - [锁相驱动](src/lockin_amplifier/README.md)拆分为 HF2、MFLI 独立型号模块，共用通信、解调和采集接口；设备库统一设置自动／DAQ／Scope。自动模式下 MFLI 请求 >70 kSa/s 使用解调 Scope，HF2 使用 DAQ；预检检查选件与单段内存，分析使用最终实际率。
 - [信号发生器驱动](src/signal_generator/README.md)拆分为 DG4000、DG900 Pro 独立实现，保留旧导入入口；共同接口覆盖波形、调制、Burst、计数器和截图，Pro 额外支持内置任意波文件。
-- [Aigtek 1200B 放大器](src/aigtek_1200b/README.md)提供串口基础控制与假串口测试，设备库记录 COM3 / CP210x 连接信息。驱动无状态查询或执行确认，不自动开启、保存或接入线圈实验；正式带载使用先确认独立的后级安全范围。
+- [Aigtek 1200B 放大器](src/aigtek_1200b/README.md)提供串口基础控制与假串口测试。1200B 已于 2026-12-18 前后从系统永久拆除，设备库与映射不再登记，Z 线圈改由 Z 通道信号源高阻档直驱；驱动保留，无状态查询或执行确认，不自动开启、保存或接入线圈实验。
 - [DHO900 与统一示波器工厂](src/dho900/README.md)提供与现有 SDS 同名的基础控制/采集调用，新增 RIGOL 网络设备登记；严格校验采样率，使用实际电压/时间轴。现有正式实验和 SDS 映射保持不变，新入口不自动接管旧程序。
 - 设备库统一管理 USB / 网络 / LabOne 发现与扫描候选地址，设备选择按同机和共享通道约束联动；配置先编辑草稿，再整批保存，同次实验的独立物理量占用同一通道时拒绝启动。
 - “参考时钟同步”先写入全部设备，再统一回读；“输出负载初始化”单独设置 Pump 调制 50 Ω、其余高阻。高阻回读标记统一显示和提交为 `INF`，两项工具分别报告每台设备结果。
@@ -574,7 +574,7 @@ NPZ 和数据目录保留，重跑使用独立目录；分析指纹与重算归�
 | T1 标定 | `experiments/T1_Calibration.py`、`experiments/T1_Calibration_plot.py` | [实验说明](docs/experiments/T1_calibration.md) |
 | T2 标定 | `experiments/T2_Calibration.py`、`experiments/T2_Calibration_plot.py` | [实验说明](docs/experiments/T2_relaxation.md) |
 | XY DirectAW DC 标定 | `experiments/XY_DirectAW_DC_Calibration.py`、`experiments/XY_DirectAW_DC_Calibration_plot.py` | [实验说明](docs/experiments/xy_direct_aw_dc_calibration.md) |
-| Z 小线圈线圈常数（Aigtek）标定 | `experiments/Coil_Constant_Calibration.py`、`experiments/Coil_Constant_Calibration_plot.py` | [实验说明](docs/experiments/coil_constant_calibration.md) |
+| Z 小线圈线圈常数标定 | `experiments/Coil_Constant_Calibration.py`、`experiments/Coil_Constant_Calibration_plot.py` | [实验说明](docs/experiments/coil_constant_calibration.md) |
 | Z 链路零点与脉冲角稳定性 | `experiments/ZChainStability.py`、`experiments/ZChainStability_plot.py` | [实验说明](docs/experiments/z_chain_stability.md) |
 | π 脉冲面积标定 | `experiments/PiPulseCalibration.py`、`experiments/PiPulseCalibration_plot.py` | [实验说明](docs/experiments/pi_pulse_calibration.md) |
 | π 脉冲宽度原子域定标 | `experiments/PiWidthScan.py`、`experiments/PiWidthScan_plot.py` | [实验说明](docs/experiments/pi_width_scan.md) |

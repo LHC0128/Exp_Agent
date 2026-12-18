@@ -7,7 +7,7 @@ scan_mode: point_by_point
 defaults_file: params/experiments/bperp-null.yaml
 mapping_keys:
   Z_magnetic_field:
-    role: pulsed_pi_field_and_amplifier_input
+    role: pulsed_pi_field_direct_drive
   X_magnetic_field:
     role: x_static_bias
   Y_magnetic_field:
@@ -18,8 +18,6 @@ mapping_keys:
     role: temperature_gate
   lockin_demod0:
     role: demod0_1f_and_demod1_2f_readout
-  coil_drive_amplifier:
-    role: power_amplifier
   main_magnetic_field:
     role: output_off_during_run_then_restored
   temperature:
@@ -27,16 +25,16 @@ mapping_keys:
 required_devices:
   - DG4000
   - MFLI
-  - Aigtek 1200B
   - GS200
 learned_notes:
   - 关射频后静态 Bx、By 只进入 10 kHz 偶部；拖尾、α≠π 与拖尾横向分量随脉冲反号，主要进入 5 kHz 奇部，所以 10 kHz 复振幅零点与 Bz、拖尾、脉宽无关。
-  - 当前残余 Bz/2π ≈ 1426 Hz（约 204 nT）、Γ/2π ≈ 548 Hz；6.6 µs 处 10 kHz 的 2×2 条件数约 3.9，8.0 µs 会丢一个方向，7.0 µs 时 5 kHz 接近盲点。
+  - 当前残余 Bz/2π ≈ 1426 Hz（约 204 nT）、Γ/2π ≈ 548 Hz；1200B 时代 190 mA 下 6.6 µs 处 10 kHz 的 2×2 条件数约 3.9，8.0 µs 会丢一个方向，7.0 µs 时 5 kHz 接近盲点。
+  - 2026-12-18 前后 Aigtek 1200B 永久拆除，Z 由 DG 高阻档直驱；默认 130 mA、9.2 µs 由 190 mA·6.6 µs 等面积缩放得到，直驱回路的 π 宽度与上条条件数对应的宽度待实测。
   - 两路解调器必须共用同一个 5 kHz 振荡器（第 0 路谐波 1、第 1 路谐波 2），参考相位都写 0；第二个振荡器不参与。
   - 判据用 10 kHz 的 X/Y 复数零点，不用 R 的极小；R 的极小在噪声下有偏。
   - 模型预言的零点偏移：拖尾横向分量每 ε=0.02 约 13–18 nT、线圈轴倾斜约 4.4 nT、泵浦倾斜约 1.6 nT；本实验不换算 nT，只在报告里列为已知系统项。
   - 一次运行只测一轮网格；把 B01 的零点填回 `X_BIAS_MV`/`Y_BIAS_MV` 后再跑下一轮，脉宽对照也走独立运行。
-  - 2026-11-18 首轮实测（190 mA、6.6 µs、±100 mV 网格）：2f 复振幅约 5 mV，重复间差约 0.03 mV；零点 +86.0/−13.4 mV（±8.0/±2.1 mV），用下一轮偏置居中重测为 +91.7/−15.6 mV（±2.2/±0.5 mV），相对偏置只移 5.7/−2.3 mV。
+  - 2026-11-18 首轮实测（1200B 时代，190 mA、6.6 µs、±100 mV 网格）：2f 复振幅约 5 mV，重复间差约 0.03 mV；零点 +86.0/−13.4 mV（±8.0/±2.1 mV），用下一轮偏置居中重测为 +91.7/−15.6 mV（±2.2/±0.5 mV），相对偏置只移 5.7/−2.3 mV。
   - 同轮把脉冲峰值降到 0.1 mA，2f 只剩约 0.005 mV：10 kHz 没有可测的电气拾取，判据信号完全来自原子。
   - 5 kHz 零点在 −17 mV，与 2f 零点相差约 100 mV；没有线圈常数时无法判断这是 slow_tilt 的电压当量还是 2f 特有的系统项，列为待查。
   - 5.0 µs 脉宽下 2f 信号明显变弱、平面拟合不稳（零点 −354±68 mV），脉宽对照需要更长平均或更大网格。
@@ -70,10 +68,10 @@ learned_notes:
 
 ## 阶段
 
-- **A01**：参数、映射与安全限值预检；脉宽不超过半个周期且不小于两倍沿宽；X/Y 网格非空；X/Y/Z 电平与 `z_pulse_coil_current` 在限内；两路解调器同速率且走 DAQ；用波形文件时按下节规则校验文件，电阻功耗按文件的 mean(v²) 计算（内置脉冲仍按占空比）。
-- **A02**：连接 DG、MFLI、1200B、GS200（TEC 可选）；严格回读参考时钟；写 1200B 增益/阻抗并配平 Z 负载；振荡器 0 = 脉冲频率，第 0 路谐波 1、第 1 路谐波 2，相位 0 并回读；按 `X_BIAS_MV`/`Y_BIAS_MV`（mV，后端换算成 V）给 X、Y 线圈加直流（Y 通道不出射频）；GS200 主磁场默认关闭并回读，`MAIN_FIELD_ENABLED` 开启时改为按 `MAIN_FIELD_CURRENT_MA` 设直流电流、回读电流后打开输出并回读（见下节）；温控 ON。
+- **A01**：参数、映射与安全限值预检；脉宽不超过半个周期且不小于两倍沿宽；X/Y 网格非空；X/Y/Z 电平与 `z_pulse_coil_current` 在限内，Z 脉冲峰谷（`Z_PEAK_CURRENT_MA` × 回路电阻，回路含 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`）不超过 DG 高阻档 ±10 V（20 Vpp）；两路解调器同速率且走 DAQ；用波形文件时按下节规则校验文件，电阻功耗按文件的 mean(v²) 计算（内置脉冲仍按占空比）。
+- **A02**：连接 DG、MFLI、GS200（TEC 可选）；严格回读参考时钟；Z 通道停输出、关 burst/调制并配成高阻档（DG 直驱，无功放）；振荡器 0 = 脉冲频率，第 0 路谐波 1、第 1 路谐波 2，相位 0 并回读；按 `X_BIAS_MV`/`Y_BIAS_MV`（mV，后端换算成 V）给 X、Y 线圈加直流（Y 通道不出射频）；GS200 主磁场默认关闭并回读，`MAIN_FIELD_ENABLED` 开启时改为按 `MAIN_FIELD_CURRENT_MA` 设直流电流、回读电流后打开输出并回读（见下节）；温控 ON。
 - **A03**：先上传 Z 任意波并 arm 无限 burst（内置脉冲或波形文件；文件原样复制到 `raw/z_waveform.csv`，SHA-256 与注释头写入 `experiment_config.yaml` 的 `z_waveform`，复制前核对文件自上传后未被改动）；`XY_TAIL_COMP_ENABLED` 开启时再给 X/Y 叠加横向补偿波形（见下节）；再在 `X_BIAS_MV`/`Y_BIAS_MV` 附近按 `X_SCAN_*`、`Y_SCAN_*` 偏移扫网格（叠加了补偿波形的轴每点只改 offset）；每点先写 X/Y 偏置，再按温控分组关窗、等 `SYSTEM_SETTLE_S`、采 `SCAN_POINT_DURATION_S`；组末恢复温控并等待后落盘；写 `raw/bias_grid.csv`。单次读数返回丢样标志、含非有限值（DAQ grid 中缺样本的位置为 NaN）或有效样本不足时，在同一关温控窗口内原地重采该次读数，最多 2 次，重采次数与原因记入 `experiment_config.yaml` 的 `scan_point_retries` / `scan_point_retry_reasons`；仍失败才中断，已完成点照常保留。
-- **A04**：安全收尾。
+- **A04**：安全收尾：Z 通道最先归零、关 burst/sync 与输出（切断线圈电流），再 X/Y 归零关输出、停两路解调、恢复温控与 GS200 后断开设备。
 - **B01**：按 (x,y) 聚合重复读数，复平面拟合 `c2 = a + b·x + c·y`，解 `c2 = 0` 得补偿电压与蒙特卡洛不确定度；对 `c1` 做同样拟合，给出 5 kHz 零点、两个零点之差与补偿点处的残余 `|c1|`；写 `results/null_summary.json`、`results/next_run.yaml`、`results/null_map.png`（2f）、`results/null_map_1f.png`（1f）、`results/component_maps.png`（2f/1f 并排）、`results/complex_plane.png`、`results/residuals.png`；图与摘要的横纵轴都用绝对补偿电压（mV），不是相对偏置的偏移。
   两张零点图与 2f/1f 并排图是 pcolormesh 热图叠加等高线，交互模板不能用色图忠实表达，只写 PNG/PDF；`complex_plane.png` 与 `residuals.png` 是单/双面板数据图，另有同名 `<stem>.chart.json`（Schema v1，`chart_id` 为去掉 `.png` 的文件名）供历史页 ECharts 交互展示。旧运行没有 `.chart.json` 时历史页回退显示原 PNG，重新分析后才补齐。
 
@@ -116,6 +114,8 @@ learned_notes:
 | R2 | 6.6 µs | R1 的零点 | 建议范围（`next_run.yaml`） | 验证零点与不确定度 |
 | R3/R4 | 6.0/7.0 µs | R2 的偏置 | 同 R2 | 脉宽对照 |
 
+表中脉宽是 1200B 时代 190 mA 的数值；DG 直驱 130 mA 下按等面积约 ×1.46（6.6 → 9.2 µs），以直驱回路实测 π 宽度为准。
+
 每次运行的 B01 会把下一轮建议（`X_BIAS_MV`/`Y_BIAS_MV`，单位 mV）写入 `results/next_run.yaml`，手工填回运行参数即可；不自动改 `params/` 默认值。
 
 ## 限制
@@ -124,7 +124,7 @@ learned_notes:
 - 5 kHz 通道可能含触发方波的电气拾取（理想 50% 方波没有偶次谐波，所以 10 kHz 判据受影响很小）；5 kHz 残余量只作指示量。
 - 残余 Bz 必须保持非零；Bz = 0 时 2f 判据会丢一个方向。主磁场电流选错符号可能把 |Bz| 抵消到接近零，所以电流大小要让两种符号下都远离零。
 
-## 首轮实测记录（2026-11-18）
+## 首轮实测记录（2026-11-18，1200B 时代）
 
 | 运行 | 条件 | 2f 零点（相对当轮偏置） | 备注 |
 | --- | --- | --- | --- |

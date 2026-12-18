@@ -11,8 +11,8 @@ RUN_ID = "A04"
 # B01 可在离线重算时覆盖电学参考宽度；分析参数必须是 ACQUISITION 里已声明的键。
 ANALYSIS_KEYS: tuple[str, ...] = ("REFERENCE_PI_WIDTH_US",)
 # A02 建立链路、锁相与激励；这些参数改动会同时失效相位粗扫与扫描。
-CHAIN = ("AMPLIFIER_GAIN_DB", "X_BIAS_V", "Y_BIAS_V", "AMPLIFIER_INPUT_IMPEDANCE_OHM", "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-         "AMPLIFIER_WRITE_SETTINGS", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM", "COIL_RESISTANCE_OHM",
+CHAIN = ("X_BIAS_V", "Y_BIAS_V", "Z_DRIVE_SOURCE_IMPEDANCE_OHM", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM",
+         "COIL_RESISTANCE_OHM",
          "RESISTOR_RATED_W", "Y_RF_FREQ_HZ", "Y_RF_VPP", "DEMOD0_IDX", "DEMOD0_SIGNAL_RANGE",
          "DEMOD0_ORDER", "DEMOD0_TC", "DEMOD0_RATE")
 # A03 只改射频 burst 相位；Z 脉冲宽度由 PHASE_CHECK_WIDTH_US 单独给定，不动扫描网格。
@@ -35,9 +35,10 @@ ACQUISITION = (
     Stage("A01", "参数、映射与安全限值预检", "准备", (), ("RUN_TAG",), display_parameters=("RUN_TAG",),
           quality_gates=("不连接硬件；脉宽列表由起点/终点/步进生成，逐项检查非空、不超过半个周期且不小于两倍沿宽；"
                          "射频相位粗扫的起点/终点/步进能生成非空角度列表；"
+                         "DG 直驱幅度 2·Z_PEAK_CURRENT_MA·R_loop 不超过高阻档 20 Vpp；"
                          "z_pulse_coil_current、Z/Y 场电平与电阻功耗全部在限内（Z_TAIL_COMP_ENABLED 时功耗按实际波形 mean(v²) 取各脉宽最大值）",)),
-    Stage("A02", "连接 DG、MFLI、1200B、DHO900、GS200 并同步时钟", "准备", ("A01",), CHAIN,
-          quality_gates=("连接前过硬件门控；写 1200B 增益/阻抗并配平 Z 通道负载；按 X_BIAS_V 设 X 静态偏置、Y 射频正弦叠加 Y_BIAS_V 直流 offset（电平 offset ± Vpp/2 在限内）；"
+    Stage("A02", "连接 DG、MFLI、DHO900、GS200 并同步时钟", "准备", ("A01",), CHAIN,
+          quality_gates=("连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；按 X_BIAS_V 设 X 静态偏置、Y 射频正弦叠加 Y_BIAS_V 直流 offset（电平 offset ± Vpp/2 在限内）；"
                          "MFLI 第 0 路解调器按参数配置并记录回读；"
                          "射频按无限 burst 与 Y_RF_PHASE_DEG 起振；GS200 主磁场输出回读为 OFF 才继续；"
                          "DG 与 MFLI 参考时钟严格回读一致",)),
@@ -58,7 +59,7 @@ ACQUISITION = (
                          "Time_sequence_2 外触发无限 burst；温控关闭窗口内只读不写盘，"
                          "每 TEMP_GROUP_SIZE 个读数恢复温控后再落盘；取消保留已完成点",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
-          quality_gates=("先关 1200B，Z 通道 DC 0 V 并关 burst/sync、关 Y 射频、停 MFLI 解调传输与 DHO900，"
+          quality_gates=("Z 通道 DC 0 V 并关 burst/sync（切断线圈电流）、关 Y 射频、停 MFLI 解调传输与 DHO900，"
                          "再恢复温控与 GS200 原状态并断开全部设备",)),
 )
 ANALYSIS = (

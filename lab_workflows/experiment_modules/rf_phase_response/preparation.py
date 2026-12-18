@@ -2,7 +2,7 @@
 
 链路与「射频相位灵敏度 A03」同源：射频由 MFLI Signal Output 1 的 MF-MOD 无调制载波
 （Osc 2）经串联大电阻接到 Y 射频线圈，解调读出固定 Demod 4（索引 3）、参考 Osc 2；
-Z 通道仍由 DG4000 直驱 ±π 脉冲（1200B 已物理旁路），X 静态偏置由 DG X 通道给出，
+Z 通道仍由 DG4000 直驱 ±π 脉冲（1200B 已永久拆除），X 静态偏置由 DG X 通道给出，
 ``Time_sequence_2`` 5 kHz 方波作为共同外触发。设备操作复用 ``lab_workflows.steps`` 与
 ``z_chain_common`` 的公共步骤；本模块只保留本实验的参数预检、编排与收尾清单。
 """
@@ -35,7 +35,7 @@ from ..z_chain_common.rf_phase_prep import route as _route
 from ..z_chain_common.rf_phase_prep import verify_generators as _verify_generators
 from ..z_chain_common.keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY,
                                    TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
-from ..z_chain_common.params import DG_HIGH_Z_MAX_VPP, amplifier_enabled
+from ..z_chain_common.params import DG_HIGH_Z_MAX_VPP
 from ..z_chain_common.rf_phase import (MOD_CARRIER_OSC_IDX, mfli_output_levels,
                                        mfli_sigout_safety_key, select_mfli_output_range)
 from . import run_format
@@ -156,13 +156,12 @@ def preflight(params: RfPhaseResponseParams, root):
     ):
         for value in values:
             validate_safety_limit(key, value, limits)
-    if not amplifier_enabled(params):
-        # DG 直驱：幅度设定受高阻档上限约束，线圈电流按已知回路电阻估算并单独过电流限值。
-        if params.z_pulse_vpp > DG_HIGH_Z_MAX_VPP:
-            raise ValueError(f"无放大器时 Z_PULSE_VPP={params.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
-                             f"{DG_HIGH_Z_MAX_VPP:g} Vpp")
-        for value in (-levels["estimated_peak_current_ma"] * 1e-3, levels["estimated_peak_current_ma"] * 1e-3):
-            validate_safety_limit(CURRENT_LIMIT_KEY, value, limits)
+    # DG 直驱：幅度设定受高阻档上限约束，线圈电流按已知回路电阻估算并单独过电流限值。
+    if params.z_pulse_vpp > DG_HIGH_Z_MAX_VPP:
+        raise ValueError(f"无放大器时 Z_PULSE_VPP={params.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
+                         f"{DG_HIGH_Z_MAX_VPP:g} Vpp")
+    for value in (-levels["estimated_peak_current_ma"] * 1e-3, levels["estimated_peak_current_ma"] * 1e-3):
+        validate_safety_limit(CURRENT_LIMIT_KEY, value, limits)
     if levels["arb_sample_rate_sa_s"] > ARB_SAMPLE_RATE_CHECK:
         raise ValueError("Z 任意波播放采样率超限")
     _, pulse = pulse_wave(params, params.z_pulse_width_us)

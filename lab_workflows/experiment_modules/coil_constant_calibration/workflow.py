@@ -27,14 +27,14 @@ class Workflow(StagedWorkflow):
     stages = ACQUISITION
     finish_id, run_id = FINISH_ID, RUN_ID
     run_format = run_format
-    output_keys = ("主场", "功放", "Z 通道", "Y RF", "DHO900", "温控", "Pump")
+    output_keys = ("主场", "Z 驱动", "Z 通道", "Y RF", "DHO900", "温控", "Pump")
     hardware_free = ("A01",)
     seal_after_run = False
     new_directory_on_rerun = True
     quality_errors = (preparation.SafetyAbort, acquisition.RPointQualityError)
     inherited_state_keys = ("clock_sources",)
-    output_source = "最近成功写入的命令；1200B 无状态查询，信号源、GS200 与示波器未额外回读"
-    finished_message = "会话已结束；功放 OFF、Z 通道 0 V 并关闭输出"
+    output_source = "最近成功写入的命令；信号源、GS200 与示波器未额外回读"
+    finished_message = "会话已结束；Z 通道 0 V 并关闭输出"
 
     def __init__(self, params, *, project_root=None, session_id=None):
         super().__init__(params, project_root=project_root, session_id=session_id)
@@ -108,7 +108,7 @@ class Workflow(StagedWorkflow):
             return []
         if self.round_sealed:
             errors = preparation.disconnect_all(self)
-            self.outputs.update({"功放": "OFF（已断开）", "Z 通道": "OFF（已断开）",
+            self.outputs.update({"Z 通道": "OFF（已断开）",
                                  "Y RF": "OFF（已断开）", "DHO900": "已断开", "温控": "5 V + ON，已断开"})
             return errors
         report = preparation.shutdown_outputs(self)

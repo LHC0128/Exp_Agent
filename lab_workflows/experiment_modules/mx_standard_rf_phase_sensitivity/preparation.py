@@ -16,12 +16,12 @@ from __future__ import annotations
 
 from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled
-from ...steps.coil_drive_chain import SafetyAbort, set_amp_output
+from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import basic_carrier, mx_carrier, mx_prep
 from ..z_chain_common.keys import (
     MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
-from ..z_chain_common.params import amplifier_enabled
+
 from ..z_chain_common.rf_phase import mfli_output_levels, mfli_sigout_safety_key, select_mfli_output_range
 from . import run_format
 from .models import MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS, READOUT_OSC_IDX
@@ -143,7 +143,7 @@ def configure_trigger(ctx) -> dict:
 
 
 def disable_z_chain(ctx):
-    """关闭 Z 双脉冲链：1200B 功放（已从实验系统拆除）与 Z 信号源输出逐项回读为 OFF。"""
+    """关闭 Z 双脉冲链：Z 信号源输出回读为 OFF（DG 直驱，Aigtek 1200B 已永久拆除）。"""
     validate_safety_limit(SOURCE_KEY, 0.0, load_safety_limits(ctx.root))
     device, channel = _route(ctx, "z")
     record = {}
@@ -155,14 +155,9 @@ def disable_z_chain(ctx):
     record.update(z_source_output=dg_output(device, channel))
     if record["z_source_output"]:
         raise SafetyAbort("Z 信号源输出未回读为 OFF")
-    if amplifier_enabled(ctx.params):
-        set_amp_output(ctx, False)
-        record["amplifier_output"] = bool(ctx.state.get("amp_output_on"))
-        if record["amplifier_output"]:
-            raise SafetyAbort("1200B 功放输出未回读为 OFF")
-    else:
-        record["amplifier_output"] = None
-        record["amplifier_bypassed"] = True
+    # 运行记录保留这两个键，与 1200B 拆除前的直驱运行格式一致。
+    record["amplifier_output"] = None
+    record["amplifier_bypassed"] = True
     ctx.state["z_pulse_chain"] = record
     ctx.outputs["Z 通道"] = "脉冲链关闭（标准 Mx：不打脉冲，输出已回读 OFF）"
 

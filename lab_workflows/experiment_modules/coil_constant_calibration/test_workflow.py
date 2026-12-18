@@ -47,6 +47,8 @@ ROOT = Path(__file__).resolve().parents[3]
 ZERO_FIELD_HZ = 30000.0
 TRUE_K_HZ_PER_MA = 600.0
 GAMMA_HZ = 800.0
+# 默认回路：采样 10 + 阻尼 10 + 线圈 0 + DG 源阻抗 50 = 70 Ω，直驱预测 I/V = 1/70 A/V。
+PREDICTED_K_A_PER_V = 1.0 / 70.0
 
 
 def copy_config(root):
@@ -115,6 +117,8 @@ class FakeSignal:
                     self.rig.events.append(("sg_output", bool(value)))
             if name == "setup_dc":
                 self.dc[channel] = float(value)
+                if self.resource == self.rig.z_resource and channel == self.rig.z_channel:
+                    self.output[channel] = True  # 与 DG4000 驱动一致：setup_dc 会打开输出
                 temp = self.rig.mapping["Temp_Switch"]
                 if self.resource == temp["resource"] and channel == temp["channel"]:
                     self.rig.temp_events.append("on" if float(value) else "off")
@@ -127,32 +131,6 @@ class FakeSignal:
                 self.rig.events.append(("set_output_load", args[0] if args else None))
         return command
 
-
-class FakeAmp:
-    def __init__(self, resource, *, serial_number=None, safety_check=None):
-        self.resource, self.check = resource, safety_check
-
-    def connect(self):
-        pass
-
-    def disconnect(self):
-        pass
-
-    def set_output(self, enabled):
-        if enabled:
-            self.check("output", True)
-        self.rig.amp_on = enabled
-        self.rig.amp_events.append(("output", enabled))
-        self.rig.events.append(("amp_output", bool(enabled)))
-
-    def set_gain_db(self, value):
-        self.check("gain_db", value)
-
-    def set_input_impedance(self, ohms):
-        self.check("input_impedance_ohms", ohms)
-
-    def set_output_impedance(self, ohms):
-        self.check("output_impedance_ohms", ohms)
 
 
 class FakeScope:
@@ -284,10 +262,10 @@ class FakeHF2(HF2Instrument):
 
 
 class Rig:
-    def __init__(self, *, true_k_a_per_v=0.04518, offset_a=0.0, r_std=1e-4, polarity=1.0):
-        self.events, self.amp_events, self.temp_events = [], [], []
+    def __init__(self, *, true_k_a_per_v=PREDICTED_K_A_PER_V, offset_a=0.0, r_std=1e-4, polarity=1.0):
+        self.events, self.temp_events = [], []
         self.true_k_a_per_v, self.offset_a, self.r_std, self.polarity = true_k_a_per_v, offset_a, r_std, polarity
-        self.amp_on, self.reads, self.cancel_at, self.last_rf_hz = False, 0, None, ZERO_FIELD_HZ
+        self.reads, self.cancel_at, self.last_rf_hz = 0, None, ZERO_FIELD_HZ
         self.rng = np.random.default_rng(20261116)
         self.acquirer = None
         self.expected_depth_cap = CoilConstantCalibrationParams().max_memory_depth
@@ -302,9 +280,10 @@ class Rig:
                 self.generators.setdefault(str(config["resource"]), FakeSignal(str(config["resource"]), self))
 
     def current_a(self):
-        if not self.amp_on:
-            return 0.0
+        """DG 直驱：输出 OFF 时回路断开、电流为 0；ON 时 I = k·V + 零偏。"""
         z = self.generators[self.z_resource]
+        if not z.output.get(self.z_channel, False):
+            return 0.0
         return self.true_k_a_per_v * float(z.dc.get(self.z_channel, 0.0)) + self.offset_a
 
     def center_hz(self):
@@ -320,7 +299,7 @@ def install(monkeypatch, rig):
     monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: rig.gs200)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kwargs: rig.tec)
     monkeypatch.setattr(preparation, "create_lockin", lambda config: rig.hf2)
-    monkeypatch.setattr(preparation, "Aigtek1200BInstrument", lambda resource, **kwargs: _amp(rig, resource, **kwargs))
+
     monkeypatch.setattr(preparation, "create_oscilloscope", lambda config: FakeScope())
     monkeypatch.setattr(preparation, "create_scope_acquisition", lambda scope, **kwargs: FakeAcquirer(rig))
     monkeypatch.setattr(preparation, "sleep", lambda *args, **kwargs: None)
@@ -333,11 +312,6 @@ def install(monkeypatch, rig):
 
     monkeypatch.setattr(acquisition, "check_cancelled", check_cancelled)
 
-
-def _amp(rig, resource, **kwargs):
-    amp = FakeAmp(resource, **kwargs)
-    amp.rig = rig
-    return amp
 
 
 def _fake_r(rig, *, device_id, demod_idx, actual_rate_sa_s, duration_s, requested_rate_sa_s=None):
@@ -366,9 +340,15 @@ def read_config(directory):
 
 
 def assert_shutdown_order(events):
-    amp_off = max(index for index, event in enumerate(events) if event == ("amp_output", False))
-    assert ("sg_dc", 0.0) in events[amp_off:]
-    assert ("sg_output", False) in events[amp_off:]
+    """收尾：Z 通道最后一次关输出前已归零，之后不再写非零电平；全程没有功放事件。"""
+    z_off = max(index for index, event in enumerate(events) if event == ("sg_output", False))
+    last_level = max(index for index, event in enumerate(events) if isinstance(event, tuple) and event[0] == "sg_dc")
+    assert events[last_level] == ("sg_dc", 0.0) and last_level < z_off
+    assert not any(isinstance(event, tuple) and str(event[0]).startswith("amp") for event in events)
+
+
+def z_levels(events):
+    return [event[1] for event in events if isinstance(event, tuple) and event[0] == "sg_dc"]
 
 
 def run(tmp_path, params):
@@ -436,27 +416,55 @@ def test_current_frame_does_not_gate_temperature(tmp_path, rig):
     assert rig.temp_events.count("off") == points
 
 
+def test_zero_baseline_uses_dg_output_off_then_on(tmp_path, rig):
+    """A04 零偏：DC 0 V 下先关 DG 输出（回路断开）取基线，再开输出取零偏，不依赖功放。"""
+    ctx = workflow.Workflow(small_params(), project_root=tmp_path)
+    ctx.execute(["A01", "A02", "A03"])
+    start = len(rig.events)
+    ctx.execute(["A04"])
+    toggles = [event for event in rig.events[start:] if isinstance(event, tuple) and event[0] == "sg_output"]
+    assert toggles[:2] == [("sg_output", False), ("sg_output", True)]
+    assert ctx.state["amplifier"]["enabled"] is False
+    assert ctx.state["dc_check"]["predicted_amps_per_volt"] == pytest.approx(PREDICTED_K_A_PER_V)
+    ctx.finish()
+    assert_shutdown_order(rig.events)
+
+
 def test_gain_mismatch_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(true_k_a_per_v=0.014)  # 实测 I/V 只有预测的 31%
+    value = Rig(true_k_a_per_v=0.8 * PREDICTED_K_A_PER_V)  # 实测 I/V 只有预测的 80%
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
     assert config["completion_status"] == "completed"
-    assert config["dc_check"]["ratio"] == pytest.approx(0.014 / 0.04518, rel=0.02)
+    assert config["dc_check"]["ratio"] == pytest.approx(0.8, rel=0.02)
     assert config["dc_check"]["r_squared"] > 0.999
     assert (directory / "raw" / "dc_check_00.npz").is_file()
     assert config["current_scan"]["scan_failed"] == 0
 
 
-def test_measured_current_over_limit_is_recorded_without_abort(tmp_path, monkeypatch):
+def test_measured_offset_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(offset_a=0.35)  # 功放零偏电流 350 mA，超过 z_pulse_coil_current 上限
+    value = Rig(offset_a=0.03)  # 0 V 下实测 30 mA 零偏：只记录，A08 按实测 k 与偏置换算电平
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
     assert config["completion_status"] == "completed"
-    assert config["dc_check"]["offset_a"] == pytest.approx(0.35, rel=0.05)
+    assert config["dc_check"]["offset_a"] == pytest.approx(0.03, rel=0.05)
+
+
+def test_measured_k_beyond_dg_high_z_stops_before_write(tmp_path, monkeypatch):
+    """实测 I/V 只有预测的一半时 100 mA 需 14 V：A08 写入前按高阻档 ±10 V 拒绝，收尾照常。"""
+    copy_config(tmp_path)
+    value = Rig(true_k_a_per_v=0.5 * PREDICTED_K_A_PER_V)
+    install(monkeypatch, value)
+    ctx = workflow.Workflow(small_params(), project_root=tmp_path)
+    with pytest.raises(ValueError, match="高阻档") as failure:
+        ctx.execute([stage.id for stage in stages.ACQUISITION if stage.id != stages.FINISH_ID])
+    ctx.finish(failure.value)
+    assert ctx.states[stages.RUN_ID]["status"] == "failed"
+    assert max(abs(level) for level in z_levels(value.events)) <= 10.0
+    assert_shutdown_order(value.events)
 
 
 def test_wrong_polarity_leaves_points_unaccepted_without_abort(tmp_path, monkeypatch):
@@ -494,7 +502,7 @@ def test_stepwise_rerun_inherits_dc_check(tmp_path, rig):
     assert second != first
     config = read_config(second)
     assert config["inherited_from"] == first.name
-    assert config["dc_check"]["k_a_per_v"] == pytest.approx(0.04518, rel=0.02)
+    assert config["dc_check"]["k_a_per_v"] == pytest.approx(PREDICTED_K_A_PER_V, rel=0.02)
     assert (second / "raw" / "dc_check_00.npz").is_file()
     assert (second / "raw" / "current_scan_index.npz").is_file()
     ctx.finish()
@@ -505,6 +513,7 @@ def test_stepwise_rerun_inherits_dc_check(tmp_path, rig):
     ({"current_step_ma": 30.0}, "整数个步进"),
     ({"frequency_step_hz": 70.0, "frequency_half_width_hz": 2000.0}, "整数个 FREQUENCY_STEP_HZ"),
     ({"current_start_ma": -400.0, "current_stop_ma": 400.0}, "z_pulse_coil_current"),
+    ({"current_start_ma": -150.0, "current_stop_ma": 150.0}, "高阻档"),  # 150 mA × 70 Ω = 10.5 V
     ({"near_zero_scan_floor_hz": 1000.0, "frequency_half_width_hz": 2000.0}, "NEAR_ZERO_SCAN_FLOOR_HZ"),
     ({"main_field_center_hz": 1000.0}, "MAIN_FIELD_CENTER_HZ"),
 ])
@@ -519,7 +528,7 @@ def test_every_visible_parameter_has_an_edit_entry():
     flow = stages.definition()
     shown = {key for stage in flow["acquisition"] + flow["analysis"] for key in stage["display_parameters"]}
     assert visible == shown
-    assert flow["parameter_impacts"]["acquisition"]["AMPLIFIER_GAIN_DB"][0] == "A02"
+    assert flow["parameter_impacts"]["acquisition"]["Z_DRIVE_SOURCE_IMPEDANCE_OHM"][0] == "A02"
     assert flow["parameter_impacts"]["acquisition"]["CURRENT_STEP_MA"] == ["A08", "A09"]
     assert flow["parameter_impacts"]["analysis"]["LINEAR_R_SQUARED_MIN"] == ["B03", "B04"]
 

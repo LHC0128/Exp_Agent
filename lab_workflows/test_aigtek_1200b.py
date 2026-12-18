@@ -1,4 +1,8 @@
-"""1200B 的设备登记、安全校验回调及公共收尾接线，不连接硬件。"""
+"""1200B 的设备登记、安全校验回调及公共收尾接线，不连接硬件。
+
+1200B 已于 2026-12-18 前后从系统永久拆除（Z 线圈改由 DG 直驱），真实 ``params/`` 不再登记它；
+驱动保留，设备登记用例改在临时目录里合成一份带 1200B 的设备库与映射。
+"""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +22,48 @@ from lab_workflows.steps.safety_shutdown import DisconnectTarget, ShutdownAction
 
 ROOT = Path(__file__).resolve().parents[1]
 DEVICE_ID = "aigtek_1200b_cp210x_0001"
+# 拆除前设备库里的登记条目（2026-12-18 前），用于合成离线设备库。
+DEVICE_ENTRY = """\
+  aigtek_1200b_cp210x_0001:
+    instrument: power_amplifier
+    model: 1200B
+    label: Aigtek 1200B 线圈驱动放大器
+    resource: COM3
+    reference_clock: null
+    connection:
+      adapter_name: Silicon Labs CP210x USB to UART Bridge
+      usb_vid: 4292
+      usb_pid: 60000
+      serial_number: '0001'
+      baudrate: 9600
+      bytesize: 8
+      parity: N
+      stopbits: 1
+      xonxoff: false
+      rtscts: false
+      dsrdtr: false
+    capabilities:
+      channels:
+      - 1
+      gain_min_db: 0
+      gain_max_db: 20
+      gain_step_db: 0.5
+      input_impedance_ohms:
+      - 50
+      - 1000000
+      output_impedance_ohms:
+      - 1
+      - 50
+      supports_state_query: false
+      supports_command_ack: false
+"""
+MAPPING_ENTRY = """\
+  coil_drive_amplifier:
+    instrument: power_amplifier
+    device_id: aigtek_1200b_cp210x_0001
+    label: 线圈驱动功放
+    description: 合成条目，仅用于驱动登记测试
+"""
 
 
 @pytest.fixture
@@ -37,11 +83,29 @@ def fake_amplifier(monkeypatch):
     return transport
 
 
+def _insert_after(text, anchor, block):
+    newline = "\r\n" if "\r\n" in text else "\n"
+    index = text.index(anchor) + len(anchor)
+    return text[:index] + block.replace("\n", newline) + text[index:]
+
+
+def test_real_params_no_longer_register_1200b():
+    """1200B 永久拆除：真实设备库与映射不再登记它，也没有任何物理量映射到功放。"""
+    assert DEVICE_ID not in load_device_document(ROOT)["devices"]
+    mapping = load_mapping_document(ROOT)["mapping"]
+    assert "coil_drive_amplifier" not in mapping
+    assert not [key for key, item in mapping.items() if item.get("instrument") == "power_amplifier"]
+
+
 def test_device_entry_loads_offline_and_maps_only_to_coil_drive(tmp_path):
     params = tmp_path / "params"
     params.mkdir()
-    for name in ("devices.yaml", "mapping.yaml"):
-        (params / name).write_bytes((ROOT / "params" / name).read_bytes())
+    devices = (ROOT / "params" / "devices.yaml").read_bytes().decode("utf-8")
+    newline = "\r\n" if "\r\n" in devices else "\n"
+    (params / "devices.yaml").write_bytes(_insert_after(devices, "devices:" + newline, DEVICE_ENTRY).encode("utf-8"))
+    mapping = (ROOT / "params" / "mapping.yaml").read_bytes().decode("utf-8")
+    newline = "\r\n" if "\r\n" in mapping else "\n"
+    (params / "mapping.yaml").write_bytes(_insert_after(mapping, "mapping:" + newline, MAPPING_ENTRY).encode("utf-8"))
     before = {name: (params / name).read_bytes() for name in ("devices.yaml", "mapping.yaml")}
     with patch("serial.Serial") as factory, patch("serial.tools.list_ports.comports") as ports:
         document = public_device_library(tmp_path)

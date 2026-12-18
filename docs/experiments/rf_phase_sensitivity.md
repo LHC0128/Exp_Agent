@@ -27,7 +27,7 @@ required_devices:
   - TEC103（可选设温）
 learned_notes:
   - 11-27 实机：新工作点（Z 9.0 µs、主磁场 −0.028 mA、无放大器/无拖尾）下 0.05/0.15/0.5 Vpp 三档都可测；默认取 0.5 Vpp（强驱动工作点，K₀≈1.39 V/rad、clean SNR 583–667、3–50 Hz 相位噪声中位 78.4 µrad/√Hz；0.15 Vpp 线性参考 219.8、0.05 Vpp 602.4）。0.5 Vpp 下原子响应已饱和，K₀ 为陡边斜率，不当作线性响应。
-  - 1200B 功放已物理旁路，DG4000 高阻档直驱 Z：Z_PULSE_VPP 上限 20 Vpp，线圈峰值电流按已知回路电阻估算约 138.9 mA，不是直接测量值。
+  - Aigtek 1200B 已永久拆除，DG4000 高阻档直驱 Z：Z_PULSE_VPP 上限 20 Vpp，线圈峰值电流按已知回路电阻估算约 138.9 mA，不是直接测量值。
   - DEMOD0_IDX 选择载波与读出路径：0 为基础正弦与单解调固定带宽，3 为 MF-MOD 与 Demod 4。历史数据按原快照读取。
   - MF-MOD 上下两个边带在真机上共用同一个振荡器（Osc 3，索引 2）：写 (1, 2) 后回读恒为 (2, 2)，A05 调频只改这一路；因此模型常量取 (2, 2)，不再假设两路边带独立。
   - 参数快照 schema_version = 4 起新增 Z_PULSE_VPP 与 Z_DRIVE_SOURCE_IMPEDANCE_OHM；1/2/3 旧快照按默认值补齐后继续可读。
@@ -60,7 +60,7 @@ Y 向载波、相位调节及 `Y_BIAS_V` 偏置统一由 **MFLI Signal Output 1*
 
 ## 接线与预检
 
-- `Time_sequence_2` 主输出接入 `Z_magnetic_field` 外触发端；Z 链为 `Z_magnetic_field` → 阻尼电阻 → Z 线圈 → 采样电阻 → DG 返回端（1200B 已物理旁路），沿用既有外触发正负 π 双脉冲接法。DG4000 用高阻档直驱，写入的 `Z_PULSE_VPP` 是开路电动势，回路电阻计 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`（50 Ω）、阻尼、线圈与采样；线圈峰值电流约 138.9 mA 是按已知回路电阻的估算值，不是直接测量值。拖尾补偿默认关闭。
+- `Time_sequence_2` 主输出接入 `Z_magnetic_field` 外触发端；Z 链为 `Z_magnetic_field` → 阻尼电阻 → Z 线圈 → 采样电阻 → DG 返回端（1200B 已永久拆除），沿用既有外触发正负 π 双脉冲接法。DG4000 用高阻档直驱，写入的 `Z_PULSE_VPP` 是开路电动势，回路电阻计 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`（50 Ω）、阻尼、线圈与采样；线圈峰值电流约 138.9 mA 是按已知回路电阻的估算值，不是直接测量值。拖尾补偿默认关闭。
 - MFLI **Signal Output 1 (`Out 1`)** 经串联大电阻接 Y 方向射频线圈回路；MFLI **Signal Input 1 (`Sig In 1`)** 接探测器，并与 DG 共用 **10 MHz 外部参考时钟**（`extclk = True`）。
 - 仅索引 3 启用 `MOD 1`（`mods/0`）后 MFLI 硬件固定占用 `Demod 1–3`（分别对应载波与两个边带）；按 Demod n ↔ Osc n，载波参考 **`Osc 1`（`oscs/0`，5 kHz）**，上下边带共用 **`Osc 3`（`oscs/2`）** 并写入同一基带频率（真机写 `(1, 2)` 后回读恒为 `(2, 2)`），原子信号正交读出固定绑定在 **`Demod 4`（`DEMOD0_IDX = 3`）** 的 **`Osc 4`（`oscs/3`）** 参考上同时采 `sample.x` 和 `sample.y`。
 - `X_magnetic_field` 提供 X 方向静态偏置，Y 方向直流偏置 `Y_BIAS_V` 叠加在 MFLI `sigouts/0/offset` 上；主磁场由 `main_magnetic_field` 的 GS200 提供，设 0 表示关输出。A01 只解析映射和校验模型、映射设备的 Signal Output 1 安全限值与总包络（含调相边带与直流偏置）、`Z_PULSE_VPP`、按回路电阻估算的峰值电流、实际脉冲平均功耗、所选 MFLI 路径的能力及 DAQ 采样资格，不连接硬件；A02 连接真机后再严格核对实机能力（仅索引 3 要求 `MF-MD` 与 `MF-MOD`）及公共 10 MHz 外部时钟回读。缺少映射、限值、型号或所需能力时拒绝启动，不自动换通道。

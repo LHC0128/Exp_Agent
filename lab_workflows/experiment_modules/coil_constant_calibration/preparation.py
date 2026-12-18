@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from aigtek_1200b import Aigtek1200BInstrument
 from gs200 import GS200Instrument
 from oscilloscope import create_oscilloscope, create_scope_acquisition
 from tec_controller import TECInstrument
@@ -17,11 +16,9 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       TemperatureSwitchRestore, connect_signal_generator_routes, run_safety_shutdown,
                       set_temperature_switch, synchronize_connected_clocks, configure_temperature_control,
                       disconnect_devices, initialize_lockin_inputs)
-from ...steps.coil_drive_chain import (SafetyAbort, amplifier_safety_check, configure_amplifier,
-                                       current_limit, set_amp_output, set_dc, sleep)
+from ...steps.coil_drive_chain import SafetyAbort, configure_direct_drive, current_limit, set_dc, sleep
 from .models import MAIN_FIELD_LIMIT_A, CoilConstantCalibrationParams
-from .run_format import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS,
-                         SCOPE_KEY, SOURCE_KEY)
+from .run_format import CURRENT_LIMIT_KEY, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
 
 if TYPE_CHECKING:
     from dho900.acquire import DHO900Acquisition
@@ -46,7 +43,6 @@ def preflight(params, root):
     expected = {
         "main_magnetic_field": ("gs200", None),
         SOURCE_KEY: ("signal_generator", None),
-        AMPLIFIER_KEY: ("power_amplifier", {"1200B"}),
         SCOPE_KEY: ("oscilloscope", SCOPE_MODELS),
         "lockin_demod0": ("lockin_amplifier", None),
         "temperature": ("tec_controller", None),
@@ -84,7 +80,7 @@ def _snapshot_main_field(gs200: Any) -> dict[str, Any]:
 
 
 def connect(ctx):
-    """连接全部设备、写入功放设置并记录 GS200 初态；功放输出保持关闭。"""
+    """连接全部设备、Z 通道停输出并配成高阻档（DG 直驱），记录 GS200 初态。"""
     m, d, session, channels = ctx.mapping, ctx.devices, ctx.device_session, ctx.channels
     gs_cfg = m["main_magnetic_field"]
     d["gs200"] = session.connect("gs200", gs_cfg["resource"], lambda: GS200Instrument(gs_cfg["resource"]))
@@ -93,11 +89,6 @@ def connect(ctx):
     d["sg"] = session.connect("sg", f"{z_cfg['resource']}#{z_cfg['channel']}",
                               lambda: create_signal_generator(z_cfg))
     channels["z_field"] = int(z_cfg["channel"])
-
-    amp = m[AMPLIFIER_KEY]
-    d["amp"] = session.connect("amp", str(amp["resource"]), lambda: Aigtek1200BInstrument(
-        amp["resource"], serial_number=str((amp.get("connection") or {}).get("serial_number", "0001")),
-        safety_check=amplifier_safety_check(ctx, preflight)))
 
     scope_cfg = m[SCOPE_KEY]
     d["scope"] = session.connect("scope", str(scope_cfg["resource"]), lambda: create_oscilloscope(scope_cfg))
@@ -138,7 +129,7 @@ def connect(ctx):
     d["tec"] = session.connect_optional("tec", tec_cfg["resource"],
                                         lambda: TECInstrument(port=tec_cfg["resource"]),
                                         device_label="TEC103")
-    configure_amplifier(ctx)
+    configure_direct_drive(ctx)
     ctx.state["main_field_before"] = _snapshot_main_field(d["gs200"])
     ctx.outputs["主场"] = "已记录运行前状态"
     ctx.outputs["DHO900"] = "已连接"
@@ -186,7 +177,7 @@ def configure_initial_outputs(ctx):
     sg.set_mod_state(False)
     validate_safety_limit(SOURCE_KEY, 0.0)
     sg.setup_dc(0.0)
-    ctx.outputs["Z 通道"] = "DC 0 V + ON（功放输入）"
+    ctx.outputs["Z 通道"] = "DC 0 V + ON（直驱线圈）"
 
     xy = d["xy_field"]
     for name, key in (("x_field", "X_magnetic_field"), ("y_rf", "rf_coil")):
@@ -215,12 +206,8 @@ def configure_temperature(ctx):
 
 
 def safe_shutdown(ctx) -> list[str]:
-    """先关 1200B，再归零关闭辅助场、恢复温控与 Pump，最后停止示波器；保留 GS200 本次设定。"""
+    """先把 Z 通道归零关闭（切断线圈电流），再归零关闭辅助场、恢复温控与 Pump，最后停止示波器；保留 GS200 本次设定。"""
     d, ch, p = ctx.devices, ctx.channels, ctx.params
-    first = run_safety_shutdown(
-        extra_actions=(ShutdownAction("发送 1200B 关闭命令", lambda: d["amp"].set_output(False)),)
-        if d.get("amp") else (),
-        preserved_outputs=())
     dg_channels: list[DGChannelShutdown] = []
     if d.get("sg") and "z_field" in ch:
         dg_channels.append(DGChannelShutdown(d["sg"], ch["z_field"], SOURCE_KEY, "Z 线圈驱动",
@@ -230,7 +217,6 @@ def safe_shutdown(ctx) -> list[str]:
             dg_channels.append(DGChannelShutdown(d["xy_field"], ch["x_field"], "X_magnetic_field", "X 磁场"))
         if "y_rf" in ch:
             dg_channels.append(DGChannelShutdown(d["xy_field"], ch["y_rf"], "rf_coil", "Y RF 场"))
-    ctx.state["amp_output_on"] = False
 
     extra: list[ShutdownAction] = []
     pump_rf = d.get("pump_rf")
@@ -255,11 +241,11 @@ def safe_shutdown(ctx) -> list[str]:
     temperature_restore = None
     if d.get("temp_switch") is not None and "temp_switch" in ch:
         temperature_restore = TemperatureSwitchRestore(d["temp_switch"], ch["temp_switch"])
-    second = run_safety_shutdown(
+    report = run_safety_shutdown(
         dg_channels=dg_channels, temperature_switch=temperature_restore, extra_actions=extra,
         disconnect_targets=(DisconnectTarget("TEC", d.get("tec")),) if d.get("tec") else (),
         preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, "Time_sequence"))
-    return [*first.action_errors, *second.action_errors]
+    return list(report.action_errors)
 
 
 def disconnect_all(ctx) -> list[str]:
@@ -273,7 +259,6 @@ def shutdown_outputs(ctx) -> dict[str, Any]:
     errors = safe_shutdown(ctx)
     ctx.state["safety_shutdown"] = dict(completed=not errors, errors=errors)
     ctx.outputs.update({
-        "功放": "未知" if errors else "OFF（已发送 AOF）",
         "Z 通道": "未知" if errors else "DC 0 V + OFF，同步 OFF",
         "Y RF": "未知" if errors else "OFF",
         "DHO900": "未知" if errors else "STOP",

@@ -2,6 +2,9 @@
 
 本实验只用电学链路：固定峰值、扫单脉冲宽度，从每帧原始波形算 θ = 2πK∫(I−I_base)dt，
 线性内插出 θ = π 的宽度，并与按线圈常数预测的宽度对比。
+
+Z 线圈由 DG 高阻档直驱（Aigtek 1200B 已永久拆除）：写入幅度 Vpp = 2·I·R_loop，R_loop 含 DG 源阻抗，
+峰值电流的真值由采样电阻波形给出。
 """
 from __future__ import annotations
 
@@ -10,25 +13,21 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from ...experiment_params import ExperimentParams, parameter
+from ...steps.coil_drive_chain import DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM, LEGACY_AMPLIFIER_KEYS
 from ..z_chain_common.pulse_area import predicted_width_us
 
 
 @dataclass
 class PiPulseCalibrationParams(ExperimentParams):
-    schema_version: ClassVar[int] = 1
+    # 2：1200B 拆除，去掉 AMPLIFIER_*，新增 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 直驱回路）。
+    schema_version: ClassVar[int] = 2
 
     run_tag: str = parameter(default="pi_pulse_calibration", external_name="RUN_TAG", label="运行标签", group="basic")
 
-    # ---- 链路与功放 ----
-    amplifier_gain_db: float = parameter(default=20.0, external_name="AMPLIFIER_GAIN_DB", label="功放增益", unit="dB",
-        minimum=0, maximum=20, group="basic",
-        description="连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算")
-    amplifier_input_impedance_ohm: float = parameter(default=1_000_000, external_name="AMPLIFIER_INPUT_IMPEDANCE_OHM",
-        label="功放输入阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1_000_000.0, "1 MΩ")))
-    amplifier_output_impedance_ohm: float = parameter(default=50.0, external_name="AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-        label="功放输出阻抗", unit="Ω", group="basic", options=((50.0, "50 Ω"), (1.0, "1 Ω")))
-    amplifier_write_settings: bool = parameter(default=True, external_name="AMPLIFIER_WRITE_SETTINGS",
-        label="连接时写入功放设置", group="basic")
+    # ---- 链路（DG 高阻档直驱）----
+    z_drive_source_impedance_ohm: float = parameter(default=DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM,
+        external_name="Z_DRIVE_SOURCE_IMPEDANCE_OHM", label="DG 源阻抗", unit="Ω", minimum=0.0, maximum=1_000_000.0,
+        description="DG 直驱时计入回路的信号源输出阻抗；DG4000/DG900 固定 50 Ω。")
     sense_resistor_ohm: float = parameter(default=10.0, external_name="SENSE_RESISTOR_OHM", label="采样电阻",
         unit="Ω", minimum=1e-3)
     damping_resistor_ohm: float = parameter(default=10.0, external_name="DAMPING_RESISTOR_OHM", label="阻尼电阻",
@@ -55,14 +54,16 @@ class PiPulseCalibrationParams(ExperimentParams):
     # ---- 扫描 ----
     pulse_period_us: float = parameter(default=100.0, external_name="PULSE_PERIOD_US", label="双脉冲周期",
         unit="µs", minimum=10, description="+π 与 −π 成对的一个周期；脉冲间隔为半个周期")
-    pulse_widths_us: list[float] = parameter(default_factory=lambda: [4.6, 4.8, 5.0, 5.2, 5.4],
+    pulse_widths_us: list[float] = parameter(default_factory=lambda: [6.5, 6.7, 6.9, 7.1, 7.3],
         external_name="PULSE_WIDTHS_US", label="扫描的单脉冲宽度", unit="µs",
-        description="从这几个宽度里找 θ = π；每个宽度内部再重复 SHOTS_PER_WIDTH 次")
+        description="从这几个宽度里找 θ = π；每个宽度内部再重复 SHOTS_PER_WIDTH 次。"
+                    "默认围绕 130 mA 的面积预测 6.9 µs 取 ±6%")
     pulse_edge_us: float = parameter(default=1.0, external_name="PULSE_EDGE_US", label="升/降沿宽度", unit="µs",
         minimum=0.05, description="升余弦沿；等效面积 = 宽度 − 沿宽")
-    pulse_peak_current_ma: float = parameter(default=190.0, external_name="PULSE_PEAK_CURRENT_MA",
+    pulse_peak_current_ma: float = parameter(default=130.0, external_name="PULSE_PEAK_CURRENT_MA",
         label="脉冲峰值电流", unit="mA", minimum=0.1,
-        description="相对基线的 +π 峰值；−π 取相反号")
+        description="相对基线的 +π 峰值；−π 取相反号。DG 高阻档直驱，写入幅度 Vpp = 2·I·R_loop，"
+                    "叠加偏置后须在 ±10 V 内（72 Ω 回路约 139 mA）。")
     pulse_baseline_v: float = parameter(default=0.0, external_name="PULSE_BASELINE_V", label="脉冲直流偏置",
         unit="V", group="basic", description="脉冲所骑的 DG 直流偏置；0 V 表示不写偏置")
     shots_per_width: int = parameter(default=8, external_name="SHOTS_PER_WIDTH", label="每个宽度的捕获次数",
@@ -80,17 +81,14 @@ class PiPulseCalibrationParams(ExperimentParams):
         unit="π", minimum=0.05, group="basic", description="内插求这个角度对应的宽度，默认 π")
 
     @property
-    def gain(self) -> float:
-        return 10.0 ** (self.amplifier_gain_db / 20.0)
-
-    @property
     def loop_resistance_ohm(self) -> float:
+        """Z 回路总电阻：采样 + 阻尼 + 线圈 + DG 源阻抗。"""
         return (self.sense_resistor_ohm + self.damping_resistor_ohm + self.coil_resistance_ohm
-                + self.amplifier_output_impedance_ohm)
+                + self.z_drive_source_impedance_ohm)
 
     @property
     def amps_per_drive_volt(self) -> float:
-        return self.gain / self.loop_resistance_ohm
+        return 1.0 / self.loop_resistance_ohm
 
     @property
     def pulse_vpp(self) -> float:
@@ -111,14 +109,23 @@ class PiPulseCalibrationParams(ExperimentParams):
             peak_current_ma=self.pulse_peak_current_ma, edge_us=self.pulse_edge_us,
         )
 
+    @classmethod
+    def migrate_external(cls, values, schema_version):
+        migrated = super().migrate_external(values, schema_version)
+        if schema_version < 2:
+            # 1200B 已拆除：功放设置只在历史快照的原始 YAML 里保留；历史运行的预测值见 predicted 块。
+            for key in LEGACY_AMPLIFIER_KEYS:
+                migrated.pop(key, None)
+        return migrated
+
     def validate_model(self) -> list[str]:
         errors = []
         if not self.run_tag.strip() or any(c in self.run_tag for c in ("/", "\\", ":", "\0")):
             errors.append("RUN_TAG 不能为空或包含路径分隔符")
         if self.scope_current_channel == self.scope_sync_channel:
             errors.append("采样电阻通道与同步触发通道不能相同")
-        if not 0 <= self.amplifier_gain_db <= 20 or round(self.amplifier_gain_db * 2) != self.amplifier_gain_db * 2:
-            errors.append("AMPLIFIER_GAIN_DB 须为 0–20 dB、0.5 dB 步进")
+        if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0:
+            errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
         if not self.pulse_widths_us or len(self.pulse_widths_us) < 2:
             errors.append("PULSE_WIDTHS_US 至少需要两个宽度")
         if any(not math.isfinite(w) or w <= 0 for w in self.pulse_widths_us):

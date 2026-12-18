@@ -78,7 +78,7 @@ agent_exp_env\Scripts\python.exe scripts\<data_type>\<脚本>.py
 | _devices | [gs200_wangwan_probe.py](_devices/gs200_wangwan_probe.py) | 网络 GS200（王湾主场，192.168.124.41）只读探测：连接、IDN 与当前状态。 | — | 需硬件 |
 | _devices | [main_field_and_z_state_probe.py](_devices/main_field_and_z_state_probe.py) | 只读核对（在运行目录执行）：王湾主磁场 GS200（192.168.124.41）与 Z 通道 DG4000（192.168.124.33）当前状态。 | — | 需硬件 |
 | _devices | [scope_frozen_capture_example.py](_devices/scope_frozen_capture_example.py) | 示波器冻结读帧示例：按面板已设好的时基/深度取一帧，不写采样率；顺带实测单帧耗时并校核温控窗口。 | — | 需硬件 |
-| _devices | [z_chain_off_minimal.py](_devices/z_chain_off_minimal.py) | 只关 Z 脉冲链（1200B 输出 + Z 通道输出），不连接锁相/温控/主磁场。 | — | 需硬件 |
+| _devices | [z_chain_off_minimal.py](_devices/z_chain_off_minimal.py) | 只关 Z 脉冲链（Z 通道输出），不连接锁相/温控/主磁场。 | — | — |
 | _devices | [z_pulse_on_hold.py](_devices/z_pulse_on_hold.py) | 把 Z 脉冲控制场打开并保持（供示波器观察）；--off 关闭并恢复。 | — | — |
 | _shared | [rf_amplitude_compare.py](_shared/rf_amplitude_compare.py) | 单个构型的射频幅度扫描对照：读多轮完整 A01–A06 运行，给出 K0 与分频段灵敏度。 | — | — |
 | _shared | [rf_amplitude_compare_configurations.py](_shared/rf_amplitude_compare_configurations.py) | 两个构型的射频幅度扫描对照：同一天的强度序列下，标准 Mx 与脉冲 Mx 并排。 | — | — |

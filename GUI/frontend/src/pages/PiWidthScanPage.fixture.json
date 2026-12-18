@@ -64,12 +64,12 @@
       "name": "Z_PEAK_CURRENT_MA",
       "label": "脉冲峰值电流",
       "type": "number",
-      "default": 190.0,
+      "default": 130.0,
       "unit": "mA",
       "group": "basic",
       "minimum": 0.1,
       "maximum": null,
-      "description": "相对基线的 +π 峰值；−π 取相反号",
+      "description": "相对基线的 +π 峰值；−π 取相反号。DG 高阻档直驱，写入幅度 Vpp = 2·I·R_loop，上限 20 Vpp（72 Ω 回路约 139 mA）；电流是按回路电阻的估算值。",
       "read_only": false
     },
     {
@@ -232,80 +232,24 @@
       "name": "PHASE_CHECK_WIDTH_US",
       "label": "相位粗扫脉宽",
       "type": "number",
-      "default": 5.0,
+      "default": 7.0,
       "unit": "µs",
       "group": "basic",
       "minimum": 0.001,
       "maximum": null,
-      "description": "A03 期间 Z 双脉冲串的单脉冲宽度；默认 5 µs 取电学参考 π 宽度附近，粗扫只用它把脉冲串打响，不改动 A04 的扫描网格。",
+      "description": "A03 期间 Z 双脉冲串的单脉冲宽度；默认取 130 mA 下面积预测的 π 宽度附近，粗扫只用它把脉冲串打响，不改动 A04 的扫描网格。",
       "read_only": false
     },
     {
-      "name": "AMPLIFIER_GAIN_DB",
-      "label": "功放增益",
-      "type": "number",
-      "default": 20.0,
-      "unit": "dB",
-      "group": "basic",
-      "minimum": 0,
-      "maximum": 20,
-      "description": "连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算",
-      "read_only": false
-    },
-    {
-      "name": "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-      "label": "功放输入阻抗",
-      "type": "number",
-      "default": 1000000.0,
-      "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1000000.0,
-          "label": "1 MΩ"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-      "label": "功放输出阻抗",
+      "name": "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+      "label": "DG 源阻抗",
       "type": "number",
       "default": 50.0,
       "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1.0,
-          "label": "1 Ω"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_WRITE_SETTINGS",
-      "label": "连接时写入功放设置",
-      "type": "boolean",
-      "default": true,
-      "unit": "",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
+      "group": "advanced",
+      "minimum": 0.0,
+      "maximum": 1000000.0,
+      "description": "DG 直驱时计入回路的信号源输出阻抗；DG4000/DG900 固定 50 Ω。",
       "read_only": false
     },
     {
@@ -505,12 +449,12 @@
       "name": "REFERENCE_PI_WIDTH_US",
       "label": "电学参考 π 宽度",
       "type": "number",
-      "default": 5.122,
+      "default": 6.9,
       "unit": "µs",
       "group": "basic",
       "minimum": 1e-09,
       "maximum": null,
-      "description": "电学域参考值，来自 pi-pulse-calibration 在 Z 链路的内插结果；只用于 ratio_to_electrical 对照并写入摘要，不参与拟合。",
+      "description": "电学域参考值，应取 pi-pulse-calibration 在同一峰值电流、DG 直驱链路下的内插结果；直驱复测前默认取 130 mA 的面积预测值。只用于 ratio_to_electrical 对照并写入摘要，不参与拟合。",
       "read_only": false
     }
   ],
@@ -531,23 +475,20 @@
           "RUN_TAG"
         ],
         "quality_gates": [
-          "不连接硬件；脉宽列表由起点/终点/步进生成，逐项检查非空、不超过半个周期且不小于两倍沿宽；射频相位粗扫的起点/终点/步进能生成非空角度列表；z_pulse_coil_current、Z/Y 场电平与电阻功耗全部在限内（Z_TAIL_COMP_ENABLED 时功耗按实际波形 mean(v²) 取各脉宽最大值）"
+          "不连接硬件；脉宽列表由起点/终点/步进生成，逐项检查非空、不超过半个周期且不小于两倍沿宽；射频相位粗扫的起点/终点/步进能生成非空角度列表；DG 直驱幅度 2·Z_PEAK_CURRENT_MA·R_loop 不超过高阻档 20 Vpp；z_pulse_coil_current、Z/Y 场电平与电阻功耗全部在限内（Z_TAIL_COMP_ENABLED 时功耗按实际波形 mean(v²) 取各脉宽最大值）"
         ]
       },
       {
         "id": "A02",
-        "title": "连接 DG、MFLI、1200B、DHO900、GS200 并同步时钟",
+        "title": "连接 DG、MFLI、DHO900、GS200 并同步时钟",
         "group": "准备",
         "dependencies": [
           "A01"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -562,12 +503,9 @@
         ],
         "artifacts": [],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -581,7 +519,7 @@
           "DEMOD0_RATE"
         ],
         "quality_gates": [
-          "连接前过硬件门控；写 1200B 增益/阻抗并配平 Z 通道负载；按 X_BIAS_V 设 X 静态偏置、Y 射频正弦叠加 Y_BIAS_V 直流 offset（电平 offset ± Vpp/2 在限内）；MFLI 第 0 路解调器按参数配置并记录回读；射频按无限 burst 与 Y_RF_PHASE_DEG 起振；GS200 主磁场输出回读为 OFF 才继续；DG 与 MFLI 参考时钟严格回读一致"
+          "连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；按 X_BIAS_V 设 X 静态偏置、Y 射频正弦叠加 Y_BIAS_V 直流 offset（电平 offset ± Vpp/2 在限内）；MFLI 第 0 路解调器按参数配置并记录回读；射频按无限 burst 与 Y_RF_PHASE_DEG 起振；GS200 主磁场输出回读为 OFF 才继续；DG 与 MFLI 参考时钟严格回读一致"
         ]
       },
       {
@@ -592,12 +530,9 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -629,12 +564,9 @@
           "results/phase_vs_phase.png"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -673,12 +605,9 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -716,12 +645,9 @@
           "experiment_config.yaml"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
           "X_BIAS_V",
           "Y_BIAS_V",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -766,7 +692,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "先关 1200B，Z 通道 DC 0 V 并关 burst/sync、关 Y 射频、停 MFLI 解调传输与 DHO900，再恢复温控与 GS200 原状态并断开全部设备"
+          "Z 通道 DC 0 V 并关 burst/sync（切断线圈电流）、关 Y 射频、停 MFLI 解调传输与 DHO900，再恢复温控与 GS200 原状态并断开全部设备"
         ]
       }
     ],
@@ -799,11 +725,6 @@
           "A03",
           "A04"
         ],
-        "AMPLIFIER_GAIN_DB": [
-          "A02",
-          "A03",
-          "A04"
-        ],
         "X_BIAS_V": [
           "A02",
           "A03",
@@ -814,17 +735,7 @@
           "A03",
           "A04"
         ],
-        "AMPLIFIER_INPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03",
-          "A04"
-        ],
-        "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03",
-          "A04"
-        ],
-        "AMPLIFIER_WRITE_SETTINGS": [
+        "Z_DRIVE_SOURCE_IMPEDANCE_OHM": [
           "A02",
           "A03",
           "A04"
