@@ -321,7 +321,7 @@ DC 时，仅提取偏移参数，丢弃频率、幅度和相位。GUI 在单位�
 
 - 启用 Mod 时自动关闭 Burst；启用 Burst 时自动关闭 Mod。
 - 基础输出电压写入前继续使用 `params/safety_limits.yaml` 校验。
-- `rf_coil` 作为 `Y_magnetic_field` 的历史别名不单独显示，手动控制统一使用 Y 场面板。
+- `rf_coil` 作为 `Y_magnetic_field` 的历史别名不单独显示，手动控制统一使用 Y 场面板。Y 场映射到锁相 `signal_output` 端点（如 MFLI Signal Output 1）时不出现在信号源卡片，改由锁相输出卡（`lockin_output`）控制；线圈驱动端点、能力声明与限值交集见 [物理量映射](../instrument_mapping.md#线圈驱动与能力声明)。
 - 已知单位的 Vrms/dBm 状态可继续编辑并应用；未知单位仅允许关闭输出或恢复 Vpp 后重新读取。只关闭输出时不重写波形、幅度或负载。
 - 非核心查询失败时，其余字段仍返回，并在 `readback_errors` 中记录失败字段。
 - 所有映射的信号源通道均显示实际回读值；`Heat_Control` 允许编辑，

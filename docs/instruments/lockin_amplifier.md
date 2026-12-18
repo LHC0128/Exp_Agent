@@ -194,7 +194,7 @@ data/LockinAcquisition/<时间戳>_<型号标签>/
 NPZ 包含 `values_N`、`time_N`、`record_slices_N`；配置记录实际型号、选件、时间轴来源和每条记录元数据。不同硬件波形不会伪装成相同采样率。
 
 [安全限值](../../params/safety_limits.yaml) 的键使用设备库逻辑 ID，例如 `hf2_dev18246_signal_output_0`、`mfli_dev30661_signal_output_0`，以及 `{设备库ID}_aux_output_0` 至 `_3`。
-**本任务尚未获得这些输出的安全电压上下限，未填写数值；GUI 输出写入保持禁用，关闭主输出允许执行。**
+已登记的上下限以该文件为准（如 `mfli_dev30661_signal_output_0` 为 ±10 V）；缺少上下限的输出 GUI 写入保持禁用，只允许关闭主输出。映射为线圈驱动的 Signal Output（`signal_output` 端点，如 `Y_magnetic_field`）在设备控制页单独成卡，经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，见 [物理量映射](../instrument_mapping.md#线圈驱动与能力声明)。
 
 配置限值后，主输出检查所有启用混频分量和偏置的总电压，并拒绝未经核对的外部信号叠加；写入失败会尽力关闭受影响通道。
 MFLI Aux 写入时设置硬件上下限、清除 Preoffset，并拒绝可能覆盖限幅的 Tip Protect。HF2 Aux 用主输入量程保守估算电压边界，不能提供 MFLI 的同等硬件限幅保证。

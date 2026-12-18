@@ -200,6 +200,10 @@ npm run dev
 
 接口：`GET /api/wiring`（清单、`expanded` 各目标展开结果、修订与提示）、`PUT /api/wiring`（`base_revision` 加整份清单）、`GET /api/wiring/revision`、只计算不保存的 `POST /api/wiring/diff`（`current`、`target`、`objects`，返回逐条差异 `diff` 与按仪器分组的 `checklist`）、`GET /api/experiments/{id}/wiring-diff`（该实验目标相对当前接线的 `diff` 与 `checklist`）。命令行 `python tools/wiring_show.py <实验ID> [--diff]` 打印同一份链路文本与清单，供人和 agent 阅读；`--standard` 把全部片段合并去重成「标准接线」并列出冲突（同一端口在不同片段连到不同对端且没有一个片段给出全部对端、同一设置取值不同），`--ports` 把标准接线按仪器打印成 markdown 端口表（含未接端口，供对照背板逐口核对），`--write-current-draft` 把标准接线写入 `current` 作为草稿（`confirmed_on: null`），有冲突或 `current` 已确认时拒绝，退出码 2。模型、解析、比较与原子保存位于 `lab_workflows/wiring.py`，不占用硬件任务队列。
 
+## 装置拓扑
+
+导航「装置拓扑」（`/topology`）只读展示每个物理量的一条链：物理量 → 线圈与回路（`params/coils.yaml`）→ 驱动端点（`params/mapping.yaml`，DG 通道或锁相 `signal_output`）→ 接线端口（`params/wiring.yaml` 的当前接线），并标出接线核对状态（`confirmed` / `unconfirmed` / `mismatch` / `unprofiled`）与各在用实验按当前映射能否运行、缺哪项驱动能力。页面不连接仪器、不写文件；三份记录仍在各自页面编辑。接口为 `GET /api/setup-topology`，命令行 `python tools/lab_client.py topology`。能力名与判据见[仪器配置说明](../docs/instrument_mapping.md#线圈驱动与能力声明)。
+
 ## 分步流程契约与兼容
 
 - 每个实验的 `stages.definition()` 显式提供 `run_step_id`、`finish_step_id`；公共页面不再配置角色或套用 A12/A14。角色编号保持各实验原值，运行角色用于关联本轮目录，不替代目录封存与分析资格校验。
@@ -320,7 +324,7 @@ npm test
 
 HF2 与 MFLI 合并为单张“锁相放大器”卡片，在卡片内选择全系统读出锁相并显示其设备 ID、数据服务器地址和配置；映射到锁相 `signal_output` 端点的物理量（线圈驱动接线）单独成卡，切换读出锁相不搬动它。信号源、主磁场 GS200 和锁相选择均先更新草稿，点击“保存设备库”后与设备配置一次提交，锁相保留解调器索引。页面提示未保存更改，保存冲突或失败保留草稿；硬件活动/排队期间可编辑草稿，保存按钮禁用。物理量映射页不再逐行选择读出锁相设备，`signal_output` 端点可逐行选择。详情见[仪器配置说明](../docs/instrument_mapping.md#gui-与-api)。
 
-锁相扫描从数据服务器读取实际连接接口。当前 MFLI 的内置服务器报告 `PCIe`，它表示仪器内部连接，电脑仍通过网线访问 `192.168.124.109:8004`；独立 PC 上的服务器可报告 `1GbE` 或 `USB`。扫描只返回身份和接口信息，不自动改写已有设备配置。
+锁相扫描从数据服务器读取实际连接接口。当前 MFLI 的内置服务器报告 `PCIe`，它表示仪器内部连接，电脑仍通过网线访问设备库中登记的地址（当前 `192.168.124.163:8004`）；独立 PC 上的服务器可报告 `1GbE` 或 `USB`。扫描只返回身份和接口信息，不自动改写已有设备配置。
 
 “设备控制”提供两机共用的相位、解调频率、谐波、滤波与速率设置，以及 Signal / Aux 输出面板。解调 X/Y/R 和内置 Scope 采集复用全局队列、取消和波形预览，完整数据保存到 `data/LockinAcquisition/`。输出写入需要对应设备/通道的安全电压范围，未配置时仅允许回读和关闭主输出。
 
