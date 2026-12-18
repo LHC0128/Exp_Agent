@@ -45,7 +45,7 @@ learned_notes:
 在标准 Mx 构型上叠加以载波频率振动的 Z 向正弦控制场，回答一个问题：
 **不同射频频率下的最优正弦控制场幅度是否不同，且是否随频率线性增长**。
 
-**完整相图模式**（`FULL_PHASE_SCAN=true`）用于比较同频不同幅度的相图形状，适合近线段响应。A03 只登记网格；A04 每个频率稳定后，逐个幅度独立扫描一整周，按 `PHASE_GRID_STEP_DEG` 从 0° 起、不含 360°，另回采首点量漂移。省去圆拟合、工作点筛选，默认不做局部细扫。每帧沿用相同温控、等待、保存和取消收尾。B01 按频率、幅度、指令相位核验原始帧及回采首点，只写 `results/summary.json`，不推断最优幅度。
+**完整相图模式**（`FULL_PHASE_SCAN=true`）用于比较同频不同幅度的相图形状，适合近线段响应。A03 只登记网格；A04 每个频率稳定后，逐个幅度独立扫描一整周，按 `PHASE_GRID_STEP_DEG` 从 0° 起、不含 360°，另回采首点量漂移。省去圆拟合、工作点筛选，默认不做局部细扫。每帧沿用相同温控、等待、保存和取消收尾。B01 按频率、幅度、指令相位核验原始帧及回采首点，只写 `results/summary.json`，其中逐幅度表 `amplitudes` 给出整周三分量与斜率（见「完整模式离线分析」），不推断最优幅度。
 
 **整周后连续细扫**（`FINE_PHASE_SCAN=true`，默认关闭，须同时开 `FULL_PHASE_SCAN`）：每个频率与幅度组合回采整周首点后，保持 Z 连续，排除回采点再取等间距网格上复相量 XY 周期中心差分模最大的点（并列取首个）。以该点为中心按 `DETAIL_SPAN_DEG` 指定的半宽步进 0.5°，默认及旧记录 ±10°（41 帧），可选 ±15°（61 帧）；指令相位按 360° 取模，独立保存带符号 `offset_deg`。原始帧 `raw/mx_sine_detail_FF_AA_PP.npz` 按频率、幅度、点序号从 00 编号。B01 从整周帧复算中心，核验细扫标签、频率、幅度、相位与偏移。中心为粗网格候选点，不代表全局最优。
 
@@ -175,6 +175,26 @@ learned_notes:
 `mx_sine_settle_*`（A03 稳定等待）、`mx_sine_scan_settle_*`（A04 重设后稳定等待）、
 `mx_sine_diagram_<freqIdx>_<pt>`（整周相图点）、`mx_sine_scan_<freqIdx>_<ampIdx>_<pt>`（幅度点细扫）。
 
+## 完整模式离线分析（B01）
+
+核验通过后，每个 (频率, 控制幅度) 由整周逐帧直流相量 Z = X + iY 生成 `amplitudes` 表的一行。口径与探索档[相位整流对照](../../scripts/mx_sine_control_field_optimization/20261214_phase_rectification/README.md)的 `analyze.py`、`fine_grid.py` 一致，表同时写入 `results/summary.json` 与分析状态 summary：
+
+| 列 | 单位 | 定义 |
+| --- | --- | --- |
+| `frequency_hz`、`vpp` | Hz、Vpp | 频率与 Z 正弦控制幅度设定值（DG 输出端） |
+| `c0_v`、`c_plus1_v`、`c_minus1_v` | V | Z(φ) = c₀ + c₊₁e^{iφ} + c₋₁e^{−iφ} + …，取 fft(Z)/N 的 0、+1、−1 阶模；c₋₁ 衡量整流是否生效 |
+| `balanced_v`、`eta` | V、1 | 2·min(\|c₊₁\|,\|c₋₁\|) 与两者小大之比 |
+| `axis_ratio`、`major_axis_deg` | 1、deg | 去中心相图短长轴奇异值比与长轴方向；0 为线段，1 为圆 |
+| `relative_phase_deg`、`higher_rms_v`、`signed_area_v2` | deg、V、V² | arg(c₊₁·c₋₁*)、其余阶次平方和开方、有向多边形面积 |
+| `kmax_v_per_rad`、`kmax_command_deg` | V/rad、deg | 整周网格周期中心差分模 \|Z_{i+1} − Z_{i−1}\|/(2Δφ) 的最大值与所在指令相位（即细扫中心） |
+| `first_point_drift_v`、`closure_pct` | V、% | 回采首点与整周首点之差，及其占整周直径的百分比 |
+| `local_slope_v_per_rad`、`local_command_deg`、`local_offset_deg`、`local_fit_rms_v`、`local_at_edge` | V/rad、deg、deg、V、— | 连续细扫上逐点做 ±2° 复线性拟合，取能取满窗口的点中 \|dZ/dφ\| 最大者；峰落在可选范围首末点时 `local_at_edge=true`。未开细扫的运行写 null |
+
+- 表中都是实测扫描点上的值，不插值、不拟合，不推断最优幅度。
+- `kmax` 只用于定位：15° 网格把局部斜率平均掉，1214_223132（Y 0.5 Vpp）上 kmax 约 1.09 V/rad，同运行 ±2° 局部斜率约 2.85 V/rad。比较斜率用 `local_slope_v_per_rad`。相图近线段时相隔 180° 的两处差分几乎相等，`kmax_command_deg` 会在两者间跳。
+- 实验定义声明了 agent 读回：表 `amplitudes`，指标 `max_grid_slope`、`max_local_slope`、`max_balanced`、`max_closure`（各取全表最大）与 `min_axis_ratio`，均回带所在 `vpp`、`frequency_hz`。快速模式 summary 没有该表，指标报不可用。
+- `analysis_version` 自 v2 起含该表。v1 分析过的历史运行保持原状态与原 summary，不自动失效；在历史页重跑 B01 后生成表。
+
 ## 快速模式判据与拟合口径
 
 单点判据：
@@ -229,7 +249,7 @@ data/mx_sine_control_field_optimization/<MMDD_HHMMSS_tag>/
   raw/mx_sine_scan_settle_NN.npz                # A04 重设后稳定等待读数
   raw/mx_sine_diagram_<freqIdx>_<pt>.npz        # 每频点整周相图点
   raw/mx_sine_scan_<freqIdx>_<ampIdx>_<pt>.npz  # 每频点每个幅度点的细扫点
-  results/summary.json                          # 逐点斜率、每频点最优点、线性拟合、漂移诊断与结论句
+  results/summary.json                          # 快速模式：逐点斜率、每频点最优点、线性拟合、漂移诊断与结论句；完整模式：帧核验与逐幅度表 amplitudes
   results/slope_curves.png|.pdf
   results/optimum_vs_frequency.png|.pdf
   results/*.chart.json                          # 与同名静态图同源的交互数据

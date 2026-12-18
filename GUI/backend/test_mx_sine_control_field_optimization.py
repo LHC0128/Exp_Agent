@@ -8,13 +8,18 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from lab_workflows.agent_readout import evaluate_metrics
 from lab_workflows.common import DATA_ROOT_ENV, data_root
-from lab_workflows.experiment_modules.mx_sine_control_field_optimization import run_format, stages
+from lab_workflows.experiment_modules.mx_sine_control_field_optimization import analysis, run_format, stages
 from lab_workflows.experiment_modules.mx_sine_control_field_optimization.definition import ADAPTER, DEFINITION
 from lab_workflows.experiment_modules.mx_sine_control_field_optimization.models import (
     FINE_SPAN_DEG,
     FINE_STEP_DEG,
     MxSineControlFieldOptimizationParams,
+)
+from lab_workflows.experiment_modules.mx_sine_control_field_optimization.test_workflow import (
+    full_scan_params,
+    write_full_scan_run,
 )
 from lab_workflows.setups import SETUP_ENV_VAR
 
@@ -189,3 +194,17 @@ def test_history_lists_only_own_format_and_serves_artifacts(client):
     assert client.get(f"{BASE}/runs/other_experiment/summary").status_code == 422
     assert client.get(f"{BASE}/runs/running/analysis").status_code == 409
     assert (archived.read_bytes(), artifact.read_bytes()) == before
+
+
+def test_full_scan_amplitude_table_reaches_analysis_state_route(client):
+    """完整模式离线分析后，历史分析状态接口的 summary 带逐幅度表，读回声明在其上全部可用。"""
+    run = write_full_scan_run(data_root(main.ROOT) / run_format.DATA_TYPE / "full_scan", full_scan_params())
+    assert client.get(f"{BASE}/runs/full_scan/analysis").json()["summary"]["status"] == "not_started"
+    analysis.analyze(run)
+    state = client.get(f"{BASE}/runs/full_scan/analysis")
+    assert state.status_code == 200, state.text
+    summary = state.json()["summary"]
+    assert summary["status"] == "completed" and len(summary[run_format.AMPLITUDE_TABLE]) == 3
+    assert {item["status"] for item in evaluate_metrics(DEFINITION.readout, summary)} == {"ok"}
+    listed = client.get(f"{BASE}/runs/full_scan/summary").json()
+    assert listed["analysis_status"] == "completed" and f"results/{run_format.SUMMARY}" in listed["artifacts"]
