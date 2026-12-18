@@ -71,7 +71,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 - Pump 为零时输出 OFF，非零时输出 ON。
 - SDS 的通道、请求采样率、记录时长、初始量程与帧数读取参数文件的 `SCOPE_*` 和 `ACQ_REPEATS`。
 - 每帧由 FTRIG 强制采集，不使用外部触发。
-- 无关辅助场：XY、Z 关闭 Burst 和调制，设置为 `0 V DC + Output OFF`。
+- 无关辅助场：XY、Z 经 `resolve_drive` 按当前映射取驱动（`drive_requirements` 三者只声明 `dc`），初始化与收尾均 `safe_off()`：DG 通道关闭 Burst 和调制后 `0 V DC + Output OFF`；MFLI Signal Output 关输出、混频与偏置归零并回读。归零按映射键限值校验，MFLI 另查端口键 `<设备库ID>_signal_output_<n>`。驱动快照写入运行配置 `drives.<映射键>`。
 - **Pump 载波和门控全程不修改**：不连接其专用信号源、不设置其时钟、波形、幅度、Burst、调制或输出开关。所有正常、异常、取消、Ctrl+C、EOF 和后台关闭收尾也不写这两个通道。用户在运行前自行确认其状态；它们仍参与映射占用检查，拒绝与本次受控物理量占用同一通道。
 - Pump/Probe 光功率的 DC 控制是独立物理量，仍按界面参数设置并在结束后保持；“不修改载波/门控”不表示忽略光功率参数。
 

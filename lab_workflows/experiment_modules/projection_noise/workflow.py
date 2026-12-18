@@ -42,6 +42,8 @@ class Workflow:
         self.revision = 0
         self.states = initial_states(self.stages)
         self.devices, self.channels = {}, {}
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
         self.device_session = DeviceSession()
         self.main_field_guard = StateGuard()
         self.main_field_state = None
@@ -115,7 +117,7 @@ class Workflow:
         self.records = []
         self.state = preparation.initial_state(self.params, self.root)
         for key in ("device_snapshot", "clock_sources", "temperature_control", "initial_temperature_c",
-                    "scope_configuration", "actual_rates"):
+                    "scope_configuration", "actual_rates", "drives"):
             if key in inherited:
                 self.state[key] = deepcopy(inherited[key])
         self.save()
@@ -182,24 +184,28 @@ class Workflow:
         elif item == "A02":
             if not d:
                 try:
-                    self.devices, self.channels = preparation._connect_devices(self.mapping, self.device_session)
+                    devices, channels = preparation._connect_devices(self.mapping, self.device_session)
+                    drives = preparation.resolve_field_drives(self.mapping, self.device_session, self.root)
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise
+                self.devices, self.channels, self.drives = devices, channels, drives
                 d, c = self.devices, self.channels
                 self.main_field_state = snapshot_main_field_state(d["gs200"])
                 self._register_main_field_restore()
             self.state["device_snapshot"] = preparation._device_snapshot(self.mapping, self.main_field_state)
+            self.state["drives"] = preparation.drive_snapshots(self.drives)
         elif item == "A03":
             try:
-                self.state["clock_sources"] = preparation.configure_clocks(d, self.mapping)
+                self.state["clock_sources"] = preparation.configure_clocks(d, self.mapping, self.drives)
                 self.clock_failed = False
             except BaseException:
                 self.clock_failed = True
                 raise
         elif item == "A04":
             self._register_main_field_restore()
-            preparation.configure_outputs(p, d, c, self.mapping)
+            preparation.configure_outputs(p, d, c, self.mapping, self.drives)
+            self.state["drives"] = preparation.drive_snapshots(self.drives)
             self.outputs.update(GS200="OFF", X="OFF", Y="OFF", Z="OFF", **{"温控": "ON",
                 "Pump 光功率": f"{p.pump_laser_power_v:g} V DC", "Probe 光功率": f"{p.probe_laser_power_v:g} V DC"})
         elif item == "A05":
@@ -234,13 +240,15 @@ class Workflow:
         if self.devices:
             try:
                 report = preparation.safe_shutdown(self.devices, self.channels, self.main_field_guard,
-                                                   disconnect_tec=disconnect_tec)
+                                                   drives=self.drives, disconnect_tec=disconnect_tec)
+                self.state["drives"] = preparation.drive_snapshots(self.drives)
                 self.state.update(safety_shutdown=report.to_dict(), main_field_restored=not self.main_field_guard.restore_errors)
                 errors.extend(report.errors)
             except Exception as exc:
                 errors.append(str(exc))
             if self.clock_failed:
-                errors.extend(disconnect_device_mapping(self.devices))
+                errors.extend(disconnect_device_mapping(
+                    {**self.devices, **{key: drive.device for key, drive in self.drives.items()}}))
             self.outputs.update({key: "未知" if errors else value for key, value in
                 {"GS200": "运行前状态", "X": "OFF", "Y": "OFF", "Z": "OFF", "温控": "ON", "SDS": "STOP"}.items()})
         if errors:
