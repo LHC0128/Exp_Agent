@@ -39,7 +39,7 @@ learned_notes:
 
 在固定射频幅度与 X/Y 偏置下，逐点扫描 GS200 主磁场电流，在每个电流点测一次 Mx 脉冲射频相位灵敏度，找出相位灵敏度底噪最低的主磁场工作点。单点测量就是 [Mx 脉冲射频相位灵敏度](rf_phase_sensitivity.md) 的 A03–A06（整周相位响应扫描与工作点选择、局部 K₀ 标定、基带频率响应、无调制噪声），本实验把它扩展成按主磁场电流逐点重复，并在采集进程内给出每点底噪。结果描述当前装置在主场电流这一自由度上的相位噪声最优点，不声称是器件本征噪声。
 
-接线、映射键与设备型号与单点实验完全相同：`Z_magnetic_field` 走 DG4000 高阻直驱的 Z 双脉冲，`X_magnetic_field` 提供 X 静态偏置，`Time_sequence_2` 提供共同触发与 10 MHz 参考，`Temp_Switch` 作温控门控，`lockin_r` 提供 MFLI 的 MF-MOD 载波与 Demod 4 读出，`main_magnetic_field` 由 GS200 电流源输出、是本实验的扫描轴，`temperature` 只写可选 TEC 目标温度。
+接线、映射键与设备型号与单点实验完全相同：`Z_magnetic_field` 走 DG4000 高阻直驱的 Z 双脉冲，`X_magnetic_field` 提供 X 静态偏置，`Time_sequence_2` 提供共同触发与 10 MHz 参考，`Temp_Switch` 作温控门控，`lockin_r` 提供 MFLI 的 Demod 4 读出，`Y_magnetic_field` 按映射端口输出载波（MF-MOD 载波需映射到带 `MF-MOD` 的 MFLI Signal Output，基础版载波 DG 通道或 MFLI 均可；驱动能力声明与单点实验相同），`main_magnetic_field` 由 GS200 电流源输出、是本实验的扫描轴，`temperature` 只写可选 TEC 目标温度。
 
 ## 接线与预检
 

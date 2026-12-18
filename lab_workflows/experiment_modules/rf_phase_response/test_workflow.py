@@ -21,7 +21,11 @@ from ...common import WorkflowCancelled, load_mapping
 from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
+from ...steps.field_drive import drive_limit_keys
 from ..z_chain_common import rf_phase, signal_fit
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
+from ..z_chain_common.drives import bind_route_drives, resolve_y_drive
+from ..z_chain_common.keys import RF_KEY
 from ..z_chain_common.rf_phase import MOD_CARRIER_OSC_IDX
 from . import acquisition, analysis, analysis_steps, preparation, run_format, stages
 from .definition import ADAPTER, DEFINITION
@@ -90,10 +94,15 @@ def _pin_lockin(params_dir: Path, lockin: dict) -> None:
     path.write_text(yaml.safe_dump(devices, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
-def _lab_root(root: Path, lockin: dict = ENHANCED_MFLI) -> Path:
-    """复制开发目录 params 到 ``root`` 并固定锁相声明，返回可作 project_root 的临时根目录。"""
+def _lab_root(root: Path, lockin: dict = ENHANCED_MFLI, *, y_on_mfli: bool = True) -> Path:
+    """复制开发目录 params 到 ``root`` 并固定锁相声明，返回可作 project_root 的临时根目录。
+
+    ``y_on_mfli`` 为真时按现场接线把 Y 改接读出 MFLI 的 Signal Output 1（MF-MOD 载波只能由它输出）。
+    """
     shutil.copytree(ROOT / "params", root / "params")
     _pin_lockin(root / "params", lockin)
+    if y_on_mfli:
+        y_on_lockin_file(root / "params")
     return root
 
 
@@ -197,8 +206,10 @@ class FakeLockin:
     device_id = "dev30661"
     acquisition_mode = "daq"
 
-    def __init__(self, events):
+    def __init__(self, events, device_id=None):
         self.events = events
+        if device_id is not None:  # 与映射里读出锁相的 LabOne ID 一致，驱动层按型号 + ID 复用
+            self.device_id = device_id
         self.capabilities = {
             "model": "MFLI",
             "options": ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"],
@@ -289,18 +300,28 @@ def rig(monkeypatch, tmp_path):
     for key in gs_state:
         getattr(gs, f"get_{key}").side_effect = lambda key=key: gs_state[key]
         getattr(gs, f"set_{key}").side_effect = lambda value, key=key: gs_state.update({key: value})
-    lockin = FakeLockin(events)
+    mapping = load_mapping(root)
+    lockin = FakeLockin(events, device_id=mapping[preparation.LOCKIN_KEY]["device_id"])
+    tag_resources(mapping, ((preparation.X_KEY, xygen), (preparation.SOURCE_KEY, zgen),
+                            (preparation.TEMP_SWITCH_KEY, temp)))
     channels = dict(x=1, z=2, trigger=3, temp=4)
     proxy = RoutedSignalGenerator({i: SignalGeneratorRoute(dev, c, name) for i, (name, dev, c) in enumerate(
         (("x", xygen, 1), ("z", zgen, 1), ("trigger", zgen, 2), ("temp", temp, 2)), 1)})
     devices = dict(hf2=lockin, gs200=gs, signals=proxy, channels=channels, tec=tec)
 
     def connect(ctx, **kwargs):
+        """替换连接编排里的工厂部分；驱动解析（Z/X 路由核对、Y 复用读出锁相）走真实逻辑。"""
         preparation._require_mfli_capabilities(lockin.capabilities, require_mod_option=True)
         for name, device in (("xy", xygen), ("z", zgen), ("temp", temp), ("hf2", lockin),
                              ("gs200", gs), ("tec", tec)):
             ctx.device_session.connect(name, name, lambda device=device: device)
         ctx.devices.update(devices)
+        tag_resources(ctx.mapping, ((preparation.X_KEY, xygen), (preparation.SOURCE_KEY, zgen),
+                                    (preparation.TEMP_SWITCH_KEY, temp)))
+        ctx.devices["drives"] = bind_route_drives(ctx, proxy, channels, {"x": preparation.X_KEY,
+                                                                          "z": preparation.SOURCE_KEY},
+                                                  run_format.DRIVE_REQUIREMENTS)
+        resolve_y_drive(ctx, preparation.y_needs(preparation.MF_MOD_DEMOD_IDX))
 
     clock_calls = []
 
@@ -343,6 +364,11 @@ def rig(monkeypatch, tmp_path):
     monkeypatch.setattr(run_format, "write_frame", checked_write)
     return SimpleNamespace(events=events, p=p, xy=xygen, z=zgen, temp=temp, gs=gs_state,
                            lockin=lockin, clock_calls=clock_calls, root=root)
+
+
+def _y_limit_key(rig):
+    """Y 在 MFLI 信号输出上的端口限值键（收尾回读沿用的历史键名）。"""
+    return drive_limit_keys(RF_KEY, load_mapping(rig.root)[RF_KEY])[-1]
 
 
 def _ctx(rig):
@@ -397,7 +423,11 @@ def test_defaults_and_preflight(tmp_path, monkeypatch):
         assert key in external
     params, mapping = preparation.preflight(RfPhaseResponseParams(), root)
     assert params == RfPhaseResponseParams()
-    assert "Y_magnetic_field" not in run_format.REQUIRED_MAPPING_KEYS
+    assert "Y_magnetic_field" in run_format.REQUIRED_MAPPING_KEYS
+    assert DEFINITION.drive_requirements["Y_magnetic_field"] == frozenset({"mfmod"})
+    # MF-MOD 载波只能由 MFLI 信号输出给出：Y 仍接 DG 时预检拒绝，不连硬件。
+    with pytest.raises(ValueError, match="Y_magnetic_field 提供MF-MOD"):
+        preparation.preflight(RfPhaseResponseParams(), _lab_root(tmp_path / "y_dg", y_on_mfli=False))
     with pytest.raises(ValueError, match="Demod 4"):
         preparation.preflight(replace(RfPhaseResponseParams(), demod0_idx=0), root)
     # 设备库只声明基础版 MFLI（单解调器、无选件）时预检拒绝，不连硬件。
@@ -455,10 +485,10 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
         mapping.get("mapping", {}).pop(key, None)
     (config / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     _pin_lockin(config, ENHANCED_MFLI)
+    y_on_lockin_file(config)
     params, loaded = preparation.preflight(RfPhaseResponseParams(), tmp_path)
     assert "coil_drive_amplifier" not in loaded
     assert "coil_current_scope" not in run_format.REQUIRED_MAPPING_KEYS
-    assert "Y_magnetic_field" not in run_format.REQUIRED_MAPPING_KEYS
 
 
 
@@ -518,8 +548,7 @@ def test_full_round_mfli_carrier_scan_and_shutdown(rig, capsys):
     assert "Aigtek 1200B" not in DEFINITION.required_devices
     assert "DHO900" not in DEFINITION.required_devices
     # 收尾回读：MFLI 先关 Out1 再清 MF-MOD 与偏置，Z/X 归零，温控与主场恢复。
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(rig.root))
-    mfli_shut = c["shutdown_readbacks"][sigout_key]
+    mfli_shut = c["shutdown_readbacks"][_y_limit_key(rig)]
     assert mfli_shut["output"] is False and mfli_shut["mod_enable"] == 0
     assert mfli_shut["offset_v"] == 0.0 and mfli_shut["carrier_amplitude_vpk"] == 0.0
     mfli_events = [event for event in rig.events if event[0] == "mfli"]
@@ -651,7 +680,7 @@ def test_save_failure_keeps_previous_frames(rig, monkeypatch):
 def test_mfli_rf_shutdown_always_attempts_final_off(rig, monkeypatch):
     ctx = _ctx(rig)
     dev = rig.lockin.device_id
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(rig.root))
+    sigout_key = _y_limit_key(rig)
     try:
         ctx.execute(["A01", "A02"])
         rig.lockin.values.update({
@@ -670,11 +699,12 @@ def test_mfli_rf_shutdown_always_attempts_final_off(rig, monkeypatch):
 
         monkeypatch.setattr(rig.lockin, "set_int", skip_first_off)
         with pytest.raises(SafetyAbort, match="未回读为 OFF"):
-            preparation._stop_mfli_rf(ctx)
+            preparation.y_shutdown(ctx, mfmod=True)
         shut = ctx.state["shutdown_readbacks"][sigout_key]
         assert shut["output"] is False and rig.lockin.values[f"/{dev}/sigouts/0/on"] == 0
         assert rig.lockin.values[f"/{dev}/mods/0/enable"] == 0
-        assert shut["offset_v"] == 0.4 and "offset_commanded_v" not in shut
+        # 驱动层收尾：关断回读失败也照常把偏置归零（归零是安全态），最终关断后回读为 OFF。
+        assert shut["offset_v"] == 0.0 and shut["offset_commanded_v"] == 0.0
     finally:
         ctx.finish()
 

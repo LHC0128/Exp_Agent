@@ -59,6 +59,7 @@ Y(φ) = Y0 + A·v / (1 + v²),   v = v0 + r·sin(φ − φc)
 ## 链路
 
 - **Y 向射频**：MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈；MF-MOD 用 `Osc 2`（索引 1）作 5 kHz 载波、`Osc 3`（索引 2）作 2° 峰值边带调制的基带振荡器。本实验只输出无调制载波，上下边带保持关闭，但调制深度 `mods/0/index = 2°` 仍写入并回读。不再使用 DG4000 Y 通道。
+- **驱动映射**：Y 经驱动层按物理量 `Y_magnetic_field` 解析，需 `mfmod` 能力，即映射须指向带 `MF-MOD` 的 MFLI Signal Output 且与读出锁相为同一台；仍接 DG 时 A01 拒绝并提示改接。`Z_magnetic_field` 需 `arbitrary` + `infinite_burst`，`X_magnetic_field` 需 `dc`。驱动快照写入 `experiment_config.yaml` 的 `drives`，Y 收尾回读仍记在 `shutdown_readbacks.<设备库ID>_signal_output_0`。
 - **读出**：MFLI Signal Input 1 接探测器，`Demod 4`（`DEMOD0_IDX = 3`）参考 `Osc 2` 连续输出同步 `sample.x/sample.y`。启用 MF-MOD 后 `Demod 1–3` 被调制器固定占用，不能用它们做原子读出。
 - **Z 通道**：`Z_magnetic_field` 由 DG4000 直驱 Z 线圈，1200B 已永久拆除；DG 负载配成高阻（`INF`），写入的 `Z_PULSE_VPP` 即开路电动势，回路电阻计 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`（DG4000 固定 50 Ω）+ 阻尼 + 线圈 + 采样。`X_magnetic_field` 只给静态 DC 偏置。拖尾补偿默认关闭，只发原升余弦 ±π 双脉冲。
 - **共同触发**：`Time_sequence_2` 主输出 5 kHz 方波接 Z 外触发端；Z 通道用无限 burst、burst 相位固定 0，射频相位只由 MFLI 载波指令角决定。DG4000 与 MFLI 共用 10 MHz 外部参考。
@@ -68,7 +69,7 @@ Y(φ) = Y0 + A·v / (1 + v²),   v = v0 + r·sin(φ − φc)
 
 | 节点 | 内容 |
 | --- | --- |
-| A01 参数、映射与安全限值预检 | 不连接硬件；核对 5 kHz 载波、Demod 4 读出、相位网格非空、脉宽大于两倍沿宽且不超过半个周期，MFLI Signal Output 1 的偏置与 2° 调相包络、`Z_PULSE_VPP`、按回路电阻估算的峰值电流、X/触发电平与电阻平均功耗全部在限内。 |
+| A01 参数、映射与安全限值预检 | 不连接硬件；核对 5 kHz 载波、Demod 4 读出、相位网格非空、脉宽大于两倍沿宽且不超过半个周期，Y 驱动的能力与全部限值键（`Y_magnetic_field` 与 `<设备库ID>_signal_output_0`）覆盖偏置与 2° 调相包络、`Z_PULSE_VPP`、按回路电阻估算的峰值电流、X/触发电平与电阻平均功耗全部在限内。 |
 | A02 连接设备、同步 10 MHz 并准备 MF-MOD 载波 | 连接 DG 的 Z/X/trigger/temp、MFLI、GS200 与可选 TEC；不连 Y 通道、1200B 与示波器。DG 直驱 Z 并配高阻档、按 `X_BIAS_V` 设 X 静态偏置、共同触发按 5 kHz 方波回读；MFLI Demod 4 按参数配置并参考 `Osc 2`；Signal Output 1 输出 MF-MOD 无调制载波并逐节点回读（载波幅值 = `Y_RF_VPP/2`、偏置 `Y_BIAS_V`、指令相位 0°）；主磁场按参数快照后设置并回读；温控开关置 5 V ON；DG 与 MFLI 参考时钟严格回读一致。 |
 | A03 整周扫描射频相位并读 Demod 4 | 按 `Z_PULSE_WIDTH_US` 上传双脉冲任意波并 arm 无限 burst（DG 直驱，无 1200B 动作）；共享扫描逐点把 MFLI 载波相位写到网格点，每点在关温控窗口内采集 `SCAN_POINT_DURATION_S` 的同步 X/Y，恢复温控并回读、等待 `TEMP_SWITCH_ON_LAG_S` 后写 `raw/coarse_XX.npz`；扫描结束后按实测切线把 Demod 4 相位转到工作点并回读（偏差不超过 0.5°）。取消保留已完成帧。 |
 | A04 安全结束会话 | 依次关闭并归零 Z 与 X（各自先确认输出 OFF，再关 Burst/调制、归零并回读）、关闭 MFLI Out1 后清 MF-MOD 载波幅值/边带/输出并归零偏置、恢复温控、停 Demod 4 传输、恢复 GS200 原状态；`Time_sequence_2` 作为共同触发保持运行。 |

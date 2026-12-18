@@ -43,7 +43,7 @@ learned_notes:
 
 在固定 **Y 向 5 kHz** 连续射频（幅度 `Y_RF_VPP` 可调，默认 `0.5 Vpp`；强驱动工作点，原子响应进入饱和区）和 DG 直驱 Z 双脉冲链条件下，全程仅通过 **MFLI 锁相放大器**测量原子读出对 Y 线圈驱动相位的静态斜率、基带幅频响应（仅实测模式）与输入等效相位灵敏度谱。结果描述当前装置、驱动与读出链的等效输入噪声，不声称是器件本征相位噪声。
 
-Y 向载波、相位调节及 `Y_BIAS_V` 偏置统一由 **MFLI Signal Output 1** 提供，不使用 DG4000 Y 通道或示波器。本实验的 ID、参数、数据目录和历史与[射频相位响应](rf_phase_response.md)独立。每轮自行找工作点并标定，不从旧实验读入斜率、工作点或幅度扫描线宽。
+Y 向载波、相位调节及 `Y_BIAS_V` 偏置由物理量 `Y_magnetic_field` 当前映射的驱动端口提供（驱动层 `resolve_drive` 解析，实验不直接选仪器）：现场接线为 **MFLI Signal Output 1**；基础版载波（`DEMOD0_IDX=0`）也可由 DG 通道输出，MF-MOD 载波只能由带 `MF-MOD` 的 MFLI 信号输出给出。不使用示波器。本实验的 ID、参数、数据目录和历史与[射频相位响应](rf_phase_response.md)独立。每轮自行找工作点并标定，不从旧实验读入斜率、工作点或幅度扫描线宽。
 
 ## 选择 MFLI 载波与读出路径
 
@@ -58,12 +58,15 @@ Y 向载波、相位调节及 `Y_BIAS_V` 偏置统一由 **MFLI Signal Output 1*
 
 无 `MF-MD` 的 MFLI 使用输出混频器索引 `1`（`sigouts/0/amplitudes/1`），这不是第二路采集。只从索引 `0` 读出 X/Y，无需 `lockin_demod1` 映射。带 `MF-MD` 的设备不能套用此混频器配置。
 
+Y 接 DG 通道时基础版载波由 DG 写正弦，读出 `Osc 1` 写同一载波频率并回读核对（DG 与 MFLI 共用 10 MHz 参考，固定相位差由每轮相位标定吸收）；相位扫描改写 DG 通道相位，MFLI 不写任何 `sigouts`。
+
 ## 接线与预检
 
 - `Time_sequence_2` 主输出接入 `Z_magnetic_field` 外触发端；Z 链为 `Z_magnetic_field` → 阻尼电阻 → Z 线圈 → 采样电阻 → DG 返回端（1200B 已永久拆除），沿用既有外触发正负 π 双脉冲接法。DG4000 用高阻档直驱，写入的 `Z_PULSE_VPP` 是开路电动势，回路电阻计 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`（50 Ω）、阻尼、线圈与采样；线圈峰值电流约 138.9 mA 是按已知回路电阻的估算值，不是直接测量值。拖尾补偿默认关闭。
 - MFLI **Signal Output 1 (`Out 1`)** 经串联大电阻接 Y 方向射频线圈回路；MFLI **Signal Input 1 (`Sig In 1`)** 接探测器，并与 DG 共用 **10 MHz 外部参考时钟**（`extclk = True`）。
 - 仅索引 3 启用 `MOD 1`（`mods/0`）后 MFLI 硬件固定占用 `Demod 1–3`（分别对应载波与两个边带）；按 Demod n ↔ Osc n，载波参考 **`Osc 1`（`oscs/0`，5 kHz）**，上下边带共用 **`Osc 3`（`oscs/2`）** 并写入同一基带频率（真机写 `(1, 2)` 后回读恒为 `(2, 2)`），原子信号正交读出固定绑定在 **`Demod 4`（`DEMOD0_IDX = 3`）** 的 **`Osc 4`（`oscs/3`）** 参考上同时采 `sample.x` 和 `sample.y`。
-- `X_magnetic_field` 提供 X 方向静态偏置，Y 方向直流偏置 `Y_BIAS_V` 叠加在 MFLI `sigouts/0/offset` 上；主磁场由 `main_magnetic_field` 的 GS200 提供，设 0 表示关输出。A01 只解析映射和校验模型、映射设备的 Signal Output 1 安全限值与总包络（含调相边带与直流偏置）、`Z_PULSE_VPP`、按回路电阻估算的峰值电流、实际脉冲平均功耗、所选 MFLI 路径的能力及 DAQ 采样资格，不连接硬件；A02 连接真机后再严格核对实机能力（仅索引 3 要求 `MF-MD` 与 `MF-MOD`）及公共 10 MHz 外部时钟回读。缺少映射、限值、型号或所需能力时拒绝启动，不自动换通道。
+- 驱动能力：`Z_magnetic_field` 需 `arbitrary` + `infinite_burst`，`X_magnetic_field` 需 `dc`，`Y_magnetic_field` 需 `sine`（索引 3 另需 `mfmod`）；Y 接 DG 时选索引 3 在 A01 拒绝并提示改接 MFLI 信号输出。驱动快照写入 `experiment_config.yaml` 的 `drives`。
+- `X_magnetic_field` 提供 X 方向静态偏置，Y 方向直流偏置 `Y_BIAS_V` 叠加在 Y 载波的偏置上（MFLI 为 `sigouts/0/offset`）；主磁场由 `main_magnetic_field` 的 GS200 提供，设 0 表示关输出。A01 只解析映射和校验模型、Y 驱动的全部限值键（`Y_magnetic_field`，MFLI 端口另加 `<设备库ID>_signal_output_0`）与总包络（含调相边带与直流偏置）、`Z_PULSE_VPP`、按回路电阻估算的峰值电流、实际脉冲平均功耗、所选 MFLI 路径的能力及 DAQ 采样资格，不连接硬件；A02 连接真机后再严格核对实机能力（仅索引 3 要求 `MF-MD` 与 `MF-MOD`）及公共 10 MHz 外部时钟回读。缺少映射、限值、型号或所需能力时拒绝启动，不自动换通道。
 
 ## 流程与收尾
 

@@ -15,6 +15,9 @@ from ...common import WorkflowCancelled, load_mapping
 from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
+from ...steps.field_drive import drive_limit_keys
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin
+from ..z_chain_common.keys import RF_KEY
 from . import acquisition, analysis, preparation, run_format, signal_fit
 from .definition import ADAPTER, DEFINITION
 from .models import (MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS, READOUT_DEMOD_IDX,
@@ -98,6 +101,11 @@ class FakeGenerator:
     def setup_square(self, *, freq, amplitude, offset, dcycle, phase, channel):
         self.channels[channel].update(shape="SQUare", frequency=freq, amplitude=amplitude, offset=offset,
                                       square_dcycle=dcycle, output=True)
+
+    def setup_sine(self, freq, amplitude, *, offset, phase, channel):
+        self.events.append((self.name, channel, "setup_sine", (freq, amplitude, offset, phase)))
+        self.channels[channel].update(shape="SIN", frequency=freq, amplitude=amplitude, offset=offset,
+                                      phase_adjust=phase)
 
     def setup_arbitrary(self, wave, freq, amplitude, offset, *, output, channel):
         assert wave.size > 1000 and np.max(abs(wave)) <= 1.0
@@ -229,6 +237,10 @@ def rig(monkeypatch, tmp_path):
     shared = preparation.rf_phase_prep
     mapping = load_mapping(ROOT)
     mapping[preparation.LOCKIN_KEY]["capabilities"] = dict(lockin.capabilities)
+    # 现场接线：Y 由读出 MFLI 的 Signal Output 1 驱动；Y 接 DG 的情形见 test_basic_carrier_with_y_on_dg。
+    y_on_lockin(mapping, lockin)
+    tag_resources(mapping, ((preparation.X_KEY, xygen), (preparation.SOURCE_KEY, zgen),
+                            (preparation.TEMP_SWITCH_KEY, temp)))
     monkeypatch.setattr(preparation, "load_mapping", lambda root: mapping)
 
     def connect_routes(session, name, routes):
@@ -254,6 +266,9 @@ def rig(monkeypatch, tmp_path):
     dev = lockin.device_id
 
     def center():
+        y = mapping[RF_KEY]
+        if y["instrument"] == "signal_generator":  # Y 接 DG：载波相位即该通道的相位调整
+            return float(xygen.channels[int(y["channel"])]["phase_adjust"]) + 37.0
         field = "demods/1/phaseshift" if lockin.capabilities["demodulators"] == 1 else "mods/0/carrier/phaseshift"
         return float(lockin.values[f"/{dev}/{field}"]) + 37.0
 
@@ -287,6 +302,11 @@ def rig(monkeypatch, tmp_path):
 
     monkeypatch.setattr(run_format, "write_frame", checked_write)
     return SimpleNamespace(events=events, p=p, xy=xygen, z=zgen, temp=temp, gs=gs_state, lockin=lockin, tec=tec, mapping=mapping)
+
+
+def _y_limit_key(rig):
+    """Y 在 MFLI 信号输出上的端口限值键（收尾回读沿用的历史键名）。"""
+    return drive_limit_keys(RF_KEY, rig.mapping[RF_KEY])[-1]
 
 
 def _ctx(rig):
@@ -461,6 +481,46 @@ def test_basic_fixed_bandwidth_phase_and_shutdown(rig):
     _assert_parked(rig)
 
 
+def _y_on_dg(rig):
+    """把 Y 改回 DG 通道（与 X 同机 CH2），用于普通载波的 DG 后端。"""
+    rig.mapping[RF_KEY] = dict(load_mapping(ROOT)[RF_KEY])
+    assert rig.mapping[RF_KEY]["instrument"] == "signal_generator"
+    assert rig.mapping[RF_KEY]["resource"] == rig.xy.resource_string
+
+
+def test_basic_carrier_with_y_on_dg(rig):
+    """普通载波在 Y 接 DG 时跑完整轮：DG 写正弦、读出振荡器跟随载波频率，收尾 DG 归零关断。"""
+    _y_on_dg(rig)
+    rig.p = replace(rig.p, demod0_idx=0, skip_frequency_response=True, set_tec_target=False)
+    dev = rig.lockin.device_id
+    rig.lockin.capabilities.update(options=[], demodulators=1, oscillators=1, max_frequency_hz=500000)
+    rig.mapping[preparation.LOCKIN_KEY]["capabilities"] = dict(rig.lockin.capabilities)
+    run_dir = Workflow.run(rig.p, project_root=ROOT)
+    cfg = run_format.read_config(run_dir / "experiment_config.yaml")
+    assert cfg["completion_status"] == "completed" and cfg["calibration"]["accepted"]
+    assert cfg["carrier"]["backend"] == "dg_channel"
+    y = cfg["drives"][RF_KEY]
+    assert y["backend"] == "dg_channel" and y["endpoint"]["index"] == 2
+    assert cfg["shutdown_readbacks"][RF_KEY]["output"] is False
+    writes = [(evt[1], evt[2]) for evt in rig.events if evt[0] == "mfli"]
+    assert not any("/sigouts/" in path or "/mods/" in path for path, _ in writes)
+    assert rig.lockin.values[f"/{dev}/oscs/0/freq"] == pytest.approx(rig.p.y_rf_freq_hz)
+    phases = {evt[3] for evt in rig.events if evt[:3] == ("xy", 2, "set_phase_adjust")}
+    assert len(phases) >= 8
+    assert any(evt[:3] == ("xy", 2, "setup_sine") for evt in rig.events)
+    ych = rig.xy.channels[2]
+    assert ych["output"] is False and ych["shape"] == "DC"
+    _assert_parked(rig)
+
+
+def test_mod_carrier_rejected_with_y_on_dg(rig):
+    """MF-MOD 载波（DEMOD0_IDX=3）需要 mfmod：Y 接 DG 时预检拒绝，不连接任何设备。"""
+    _y_on_dg(rig)
+    with pytest.raises(ValueError, match="Y_magnetic_field 提供MF-MOD"):
+        Workflow.run(rig.p, project_root=ROOT)
+    assert not any(evt[1:] == ("connect",) for evt in rig.events if len(evt) == 2)
+
+
 def test_connect_rejects_missing_mod_option(rig):
     rig.lockin.capabilities["options"] = ["MF-F5M", "MF-MD", "MF-DIG"]
     with pytest.raises(ValueError, match="MF-MOD"):
@@ -494,8 +554,7 @@ def test_full_round_and_physical_phase_transfer(rig, capsys):
     x = c["shutdown_readbacks"]["X_magnetic_field"]
     assert x == dict(channel=1, output=False, shape="DC", dc_commanded_v=0., dc_setting_v=0.,
                      burst=False, modulation=False)
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(ROOT))
-    mfli_shut = c["shutdown_readbacks"][sigout_key]
+    mfli_shut = c["shutdown_readbacks"][_y_limit_key(rig)]
     assert mfli_shut["output"] is False and mfli_shut["mod_enable"] == 0 and mfli_shut["offset_v"] == 0.0
     assert mfli_shut["carrier_amplitude_vpk"] == 0.0
     assert len(c["data_files"]) == len(list((run_dir / "raw").glob("*.npz")))
@@ -814,7 +873,7 @@ def test_shutdown_always_attempts_final_off(rig, monkeypatch, fault):
 def test_mfli_rf_shutdown_always_attempts_final_off(rig, monkeypatch):
     ctx = _ctx(rig)
     dev = rig.lockin.device_id
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(ROOT))
+    sigout_key = _y_limit_key(rig)
     try:
         ctx.execute(["A01", "A02"])
         rig.lockin.values.update({
@@ -833,11 +892,13 @@ def test_mfli_rf_shutdown_always_attempts_final_off(rig, monkeypatch):
 
         monkeypatch.setattr(rig.lockin, "set_int", skip_first_off)
         with pytest.raises(SafetyAbort, match="未回读为 OFF"):
-            preparation._stop_mfli_rf(ctx)
+            preparation.y_shutdown(ctx, mfmod=True)
         shut = ctx.state["shutdown_readbacks"][sigout_key]
         assert shut["output"] is False and rig.lockin.values[f"/{dev}/sigouts/0/on"] == 0
         assert rig.lockin.values[f"/{dev}/mods/0/enable"] == 0
-        assert shut["offset_v"] == 0.4 and "offset_commanded_v" not in shut
+        # 驱动层收尾：关断回读失败也照常把偏置归零（归零是安全态），最终关断后回读为 OFF。
+        assert shut["offset_v"] == 0.0 and shut["offset_commanded_v"] == 0.0
+        assert ctx.outputs["Y 射频"] == "收尾未确认，需现场检查"
     finally:
         ctx.finish()
 
