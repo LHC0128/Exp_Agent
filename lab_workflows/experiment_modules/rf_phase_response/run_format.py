@@ -18,8 +18,7 @@ from zipfile import BadZipFile
 import numpy as np
 import yaml
 
-from ..z_chain_common.keys import (LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY,
-                                   TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
+from ..z_chain_common.keys import (LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 from .models import RfPhaseResponseParams
 from ...common import atomic_write
 
@@ -31,7 +30,7 @@ RAW_FORMAT_VERSION = 3
 SUPPORTED_RAW_FORMAT_VERSIONS = (1, 2, 3)
 # 射频由 MFLI Out1 提供，不再要求 Y 通道、功放与示波器映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-                         MAIN_FIELD_KEY, TEC_KEY)
+                         MAIN_FIELD_KEY)
 
 PHASE_RESPONSE_FILE = "raw/phase_response.csv"
 PHASE_RESPONSE_PLOT = "results/phase_response.png"
@@ -106,7 +105,8 @@ def initial_metadata(p: RfPhaseResponseParams) -> dict[str, Any]:
                                     "on_lag_s": p.temp_switch_on_lag_s,
                                     "reason": "每点独立进出温控窗口：关温控后只采不写，恢复温控并等待后再落盘"},
                 temperature={"target_temperature_c": p.target_temperature_c if p.set_tec_target else None,
-                             "actual_temperature_c": None, "controlled_by_experiment": False},
+                             "actual_temperature_c": None, "controlled_by_experiment": False,
+                             "mode": "program" if p.set_tec_target else "external"},
                 predicted={"y_rf_vpp": p.y_rf_vpp, "y_rf_vpk": p.y_carrier_vpk, "y_bias_v": p.y_bias_v,
                            "demod0_idx": p.demod0_idx, "pulse_vpp": p.pulse_vpp,
                            "pulse_period_us": p.pulse_period_us,

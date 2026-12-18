@@ -10,9 +10,10 @@ from ...devices import signal_generator_max_arb_points
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
+from ...steps.temperature import tec_mapping
 from ..z_chain_common import prep as _prep
 from ..z_chain_common.keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, REQUIRED_MAPPING_KEYS, RF_KEY,
-                                   SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
+                                   SCOPE_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 from ..z_chain_common.params import ARB_POINTS
 from ..z_chain_common.prep import (ARB_SAMPLE_RATE_CHECK, BURST_NCYCLES, TEMP_SWITCH_ON_V,
                                    TRIGGER_DUTY, TRIGGER_OFFSET_V, TRIGGER_VPP, clocks,
@@ -50,12 +51,12 @@ def preflight(params: PiWidthScanParams, root):
         LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
         SCOPE_KEY: ("oscilloscope", {"DHO900", "DHO914", "DHO914S", "DHO924", "DHO924S"}),
         MAIN_FIELD_KEY: ("gs200", None),
-        TEC_KEY: ("tec_controller", None),
     }
     for key, (kind, models) in expected.items():
         config = mapping[key]
         if config.get("instrument") != kind or (models and str(config.get("model", "")).upper() not in models):
             raise ValueError(f"{key} 必须映射到 {kind}{'（' + '/'.join(sorted(models)) + '）' if models else ''}")
+    tec_mapping(mapping)  # TEC 可选：有映射时须为 tec_controller
     limits = load_safety_limits(root)
     current_limit(limits)
     for key in (SOURCE_KEY, X_KEY, RF_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, MAIN_FIELD_KEY):

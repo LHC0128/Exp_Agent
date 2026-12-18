@@ -352,6 +352,7 @@ def test_unexecuted_drafts_cannot_change_shutdown_outputs(rig, monkeypatch):
     assert_safe(rig)
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_final_disconnect_error_is_not_reported_as_success(rig):
     ctx = workflow.Workflow(rig.params)
     ctx.execute(through("A09"))

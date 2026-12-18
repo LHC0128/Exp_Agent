@@ -45,7 +45,6 @@ DEFINITION = ExperimentDefinition(
         "lockin_demod0",
         "Pump_laser_power",
         "Probe_laser_power",
-        "temperature",
         "Temp_Switch",
     ),
     execution_mode="typed_workflow",

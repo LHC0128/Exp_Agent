@@ -143,14 +143,6 @@ mapping:
       index: 2
     label: 温度开关信号
     description: 温度开关信号，5V为打开，DC0V为关闭
-  temperature:
-    instrument: tec_controller
-    device_id: tec103_com3
-    endpoint:
-      kind: channel
-      index: 1
-    label: Cell温度
-    description: 铷原子Cell温度控制，单位摄氏度
   lockin_demod0:
     instrument: lockin_amplifier
     device_id: mfli_dev30661

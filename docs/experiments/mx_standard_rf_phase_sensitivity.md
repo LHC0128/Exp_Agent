@@ -80,6 +80,7 @@ learned_notes:
   属于共享输出，安全收尾时保持。
 - **`Temp_Switch` 是温控门控**：关 0 V DC + ON、开 5 V DC + ON，写入后回读；
   `SET_TEC_TARGET=false` 时不连接 TEC，`Temp_Switch` 门控仍执行；启用设温时只写一次目标值，不启停、不判稳。
+  映射里没有 `temperature`（温控为外部，TEC 升级中）时启用设温在预检拒绝，运行记录温度块为 `mode: external`。
 - 全部时钟设备按设备库同步 10 MHz 外部参考并严格回读；任一设备不符即停止，不自动更换时钟源。
 
 ## 参数

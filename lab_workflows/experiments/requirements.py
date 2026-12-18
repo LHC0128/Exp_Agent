@@ -1,36 +1,41 @@
-"""新模式实验使用的稳定物理量键。"""
+"""新模式实验使用的稳定物理量键。
+
+``temperature``（TEC）是可选映射：TEC103 正在升级、温控暂由外部处理，映射里没有该条目时实验按外部温控运行；
+新 TEC 接回后只需恢复映射条目，实验自动重新程控。所以它不在下面的必需键组里，只列在 ``OPTIONAL_MAPPING_KEYS``。
+"""
 
 from __future__ import annotations
 
+OPTIONAL_MAPPING_KEYS = ("temperature",)
 
 FULL_HF2 = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field",
     "Y_magnetic_field", "rf_coil", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_demod0",
+    "Temp_Switch", "lockin_demod0",
 )
 KEITHLEY_MAIN_FIELD = (*FULL_HF2, "keithley_6221_main_field")
 KEITHLEY_OPTIMAL_CONTROL = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "rf_coil", "Pump_laser_power", "Probe_laser_power",
-    "Pump_modulation", "Time_sequence", "Temp_Switch", "temperature", "lockin_demod0",
+    "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0",
 )
 KEITHLEY_OPTIMAL_CONTROL_XYZ_BALANCE = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch",
-    "temperature", "lockin_demod0",
+    "lockin_demod0",
 )
 KEITHLEY_OPTIMAL_CONTROL_BALANCED_SENSITIVITY = (
     "main_magnetic_field", "keithley_6221_main_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "rf_coil", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch",
-    "temperature", "lockin_demod0",
+    "lockin_demod0",
 )
 SCOPE = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field",
     "Y_magnetic_field", "Pump_laser_power", "Probe_laser_power",
-    "Pump_modulation", "Time_sequence", "Temp_Switch", "temperature",
+    "Pump_modulation", "Time_sequence", "Temp_Switch",
     "scope_waveform",
 )
 DIRECT_AW = (
@@ -43,7 +48,7 @@ NOISE_SPECTRUM_XY = (
     "main_magnetic_field", "Z_magnetic_field", "Time_sequence_2",
     "X_magnetic_field", "Y_magnetic_field", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_demod0",
+    "Temp_Switch", "lockin_demod0",
 )
 RF_SENSITIVITY_DIRECT_AW = NOISE_SPECTRUM_XY
 PROBE_AM_NOISE_SPECTRUM_XY = (
@@ -58,14 +63,14 @@ T2 = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Z_magnetic_field", "Time_sequence_2",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
-    "Time_sequence", "Temp_Switch", "temperature", "lockin_demod0",
+    "Time_sequence", "Temp_Switch", "lockin_demod0",
     "scope_waveform",
 )
 STATIC_SENSITIVITY = (
     "main_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Z_magnetic_field", "Time_sequence_2", "Pump_laser_power",
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "temperature", "lockin_demod0",
+    "Temp_Switch", "lockin_demod0",
 )
 
 

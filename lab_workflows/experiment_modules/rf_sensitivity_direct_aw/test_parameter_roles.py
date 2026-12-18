@@ -9,7 +9,7 @@ import pytest
 
 from lab_workflows import control_sources
 from lab_workflows.common import find_project_root
-from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
+from ...experiments.requirements import OPTIONAL_MAPPING_KEYS, RF_SENSITIVITY_DIRECT_AW
 from . import excitation
 from .models import RFSensitivityDirectAWParams, RFSensitivityDirectAWSingleParams
 from .waveform import load_envelope
@@ -21,7 +21,8 @@ def test_roles_reference_known_parameters_and_required_mapping_keys():
     names = set(RFSensitivityDirectAWParams.external_names())
     for name, roles in RFSensitivityDirectAWParams.parameter_roles.items():
         assert name in names, name
-        assert roles and set(roles) <= set(RF_SENSITIVITY_DIRECT_AW), (name, roles)
+        # temperature（TEC）是可选映射：温控为外部时映射里没有它，参数角色仍保留。
+        assert roles and set(roles) <= {*RF_SENSITIVITY_DIRECT_AW, *OPTIONAL_MAPPING_KEYS}, (name, roles)
 
 
 def test_schema_exposes_roles_only_for_visible_linked_fields():

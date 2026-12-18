@@ -8,6 +8,7 @@ from gs200 import GS200Instrument
 from sds_acquisition import SDSAcquisition, SDSInstrument
 from tec_controller import TECInstrument
 
+from .temperature import tec_mapping
 from ..common import validate_safety_limit
 from ..devices import create_signal_generator
 from .routed_signal_generator import connect_signal_generator_routes
@@ -105,8 +106,8 @@ def _connect_devices(
         "acquirer", SDSAcquisition(devices["scope"])
     )
 
-    tec_cfg = mapping["temperature"]
-    devices["tec"] = session.connect_optional(
+    tec_cfg = tec_mapping(mapping)
+    devices["tec"] = None if tec_cfg is None else session.connect_optional(
         "tec",
         tec_cfg["resource"],
         lambda: TECInstrument(port=tec_cfg["resource"]),

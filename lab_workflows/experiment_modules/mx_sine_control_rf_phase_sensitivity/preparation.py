@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled
+from ...steps.temperature import require_programmable_tec
 from ..z_chain_common import basic_carrier, mx_carrier, mx_prep, sine_control
 from ..z_chain_common.keys import (
     MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
@@ -47,6 +48,8 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = mx_prep.validate_mapping(root, run_format.REQUIRED_MAPPING_KEYS, demod_idx=params.demod_idx)
+    if params.set_tec_target:
+        require_programmable_tec(mapping)
     limits = load_safety_limits(root)
     sigout_key = mfli_sigout_safety_key(mapping)
     checked = [*mx_prep.DG_ROLES, sigout_key, MAIN_FIELD_KEY,

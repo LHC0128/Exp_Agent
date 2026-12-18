@@ -17,6 +17,7 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       set_temperature_switch, synchronize_connected_clocks, configure_temperature_control,
                       disconnect_devices, initialize_lockin_inputs)
 from ...steps.coil_drive_chain import SafetyAbort, configure_direct_drive, current_limit, set_dc, sleep
+from ...steps.temperature import tec_channel, tec_mapping
 from .models import MAIN_FIELD_LIMIT_A, CoilConstantCalibrationParams
 from .run_format import CURRENT_LIMIT_KEY, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
 
@@ -45,13 +46,13 @@ def preflight(params, root):
         SOURCE_KEY: ("signal_generator", None),
         SCOPE_KEY: ("oscilloscope", SCOPE_MODELS),
         "lockin_demod0": ("lockin_amplifier", None),
-        "temperature": ("tec_controller", None),
     }
     for key, (kind, models) in expected.items():
         config = mapping[key]
         if config.get("instrument") != kind or (models and str(config.get("model", "")).upper() not in models):
             raise ValueError(f"{key} 必须映射到 {kind}"
                              f"{'（' + '/'.join(sorted(models)) + '）' if models else ''}")
+    tec_mapping(mapping)  # TEC 可选：没有映射即温控为外部
     current_limit(load_safety_limits(root))
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
     params.branch_counts()
@@ -125,10 +126,10 @@ def connect(ctx):
                                lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(d["hf2"])
 
-    tec_cfg = m["temperature"]
-    d["tec"] = session.connect_optional("tec", tec_cfg["resource"],
-                                        lambda: TECInstrument(port=tec_cfg["resource"]),
-                                        device_label="TEC103")
+    # 没有 temperature 映射（温控为外部）时不连接 TEC，A03 按外部温控记录。
+    tec_cfg = tec_mapping(m)
+    d["tec"] = None if tec_cfg is None else session.connect_optional(
+        "tec", tec_cfg["resource"], lambda: TECInstrument(port=tec_cfg["resource"]), device_label="TEC103")
     configure_direct_drive(ctx)
     ctx.state["main_field_before"] = _snapshot_main_field(d["gs200"])
     ctx.outputs["主场"] = "已记录运行前状态"
@@ -202,7 +203,8 @@ def configure_initial_outputs(ctx):
 
 
 def configure_temperature(ctx):
-    return configure_temperature_control(ctx.devices.get("tec"), ctx.params.temperature_c, channel=1)
+    return configure_temperature_control(ctx.devices.get("tec"), ctx.params.temperature_c,
+                                         channel=tec_channel(ctx.mapping))
 
 
 def safe_shutdown(ctx) -> list[str]:

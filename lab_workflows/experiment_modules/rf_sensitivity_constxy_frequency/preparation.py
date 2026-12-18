@@ -12,6 +12,7 @@ from ...lockin_control import apply_settings
 from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs,
     synchronize_connected_clocks, configure_temperature_control, set_temperature_switch,
     DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget, run_safety_shutdown)
+from ...steps.temperature import tec_channel, tec_mapping
 from . import run_format
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -93,8 +94,8 @@ def connect(ctx):
     constxy_devices(ctx)["gs"] = session.connect("gs", gs["resource"], lambda: GS200Instrument(gs["resource"]))
     constxy_devices(ctx)["sg"], ctx.channels = connect_signal_generator_routes(session, "constxy",
         {key: (key, cfg[key]) for key in SIGNALS})
-    tec = cfg["temperature"]
-    constxy_devices(ctx)["tec"] = session.connect_optional("tec", tec["resource"], lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
+    tec = tec_mapping(cfg)
+    constxy_devices(ctx)["tec"] = None if tec is None else session.connect_optional("tec", tec["resource"], lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
     lockin = cfg["lockin_demod0"]
     constxy_devices(ctx)["lockin"] = session.connect("lockin", f'{lockin["model"]}://{lockin["device_id"]}', lambda: create_lockin(lockin))
     initialize_lockin_inputs(constxy_devices(ctx)["lockin"])
@@ -128,7 +129,7 @@ def initial_outputs(ctx):
     gs.set_current(p.main_magnetic_field / 1000); gs.set_output(True)
     switch(ctx, True)
     status = configure_temperature_control(constxy_devices(ctx).get("tec"), p.temperature,
-        channel=ctx.mapping["temperature"].get("channel", 1))
+        channel=tec_channel(ctx.mapping))
     ctx.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
 
 

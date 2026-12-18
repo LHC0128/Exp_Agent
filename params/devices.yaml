@@ -140,16 +140,6 @@ devices:
       max_arb_points: 16777216
       supports_arbitrary: true
       supports_infinite_burst: true
-  tec103_com3:
-    instrument: tec_controller
-    model: TEC103
-    label: Cell 温控器
-    resource: COM13
-    reference_clock: null
-    connection: {}
-    capabilities:
-      channels:
-      - 1
   hf2_dev18246:
     instrument: lockin_amplifier
     model: HF2

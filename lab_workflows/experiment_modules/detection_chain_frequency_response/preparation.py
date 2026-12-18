@@ -19,6 +19,7 @@ from ...steps import (
     set_temperature_switch,
     synchronize_connected_clocks,
 )
+from ...steps.temperature import tec_channel, tec_mapping
 from .models import DetectionChainFrequencyResponseParams
 
 EXPERIMENT_TYPE = "Detection_Chain_Frequency_Response"
@@ -69,8 +70,8 @@ def connect_instruments(mapping):
     """
     session = DeviceSession()
     try:
-        tec_cfg = mapping["temperature"]
-        tec = session.connect_optional(
+        tec_cfg = tec_mapping(mapping)
+        tec = None if tec_cfg is None else session.connect_optional(
             "tec", str(tec_cfg["resource"]),
             lambda: TECInstrument(port=tec_cfg["resource"]),
             device_label="TEC103",
@@ -136,7 +137,7 @@ def configure_initial_outputs(devices, channels, params, mapping, connection):
     set_temperature_switch(devices["temp_switch"], True, channel=channels["temp_switch"])
     temp = configure_temperature_control(
         devices["tec"], params.temperature_c,
-        channel=int(mapping["temperature"]["channel"]),
+        channel=tec_channel(mapping),
 
     )
     return temp.to_dict(), connection.optional_connection_errors().get("tec")

@@ -20,7 +20,7 @@ import yaml
 from .models import MxSineControlFieldOptimizationParams
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 
 EXPERIMENT_ID = "mx-sine-control-field-optimization"
@@ -62,7 +62,7 @@ AMPLITUDE_COLUMNS: tuple[tuple[str, str | None], ...] = (
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或参与正弦写入，
 # 但都必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
-    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, TEC_KEY,
+    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
 )
 
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v")}
@@ -131,7 +131,8 @@ def initial_metadata(params) -> dict:
                                 system_settle_s=params.system_settle_s,
                                 on_lag_s=params.temp_switch_on_lag_s),
         temperature=dict(target_temperature_c=params.target_temperature_c if params.set_tec_target else None,
-                         actual_temperature_c=None, controlled_by_experiment=False),
+                         actual_temperature_c=None, controlled_by_experiment=False,
+                         mode="program" if params.set_tec_target else "external"),
         main_field_mode=params.main_field_mode,
         calibration_formula=dict(mode=params.main_field_mode, k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
                                  frequencies_hz=list(params.frequencies_hz),

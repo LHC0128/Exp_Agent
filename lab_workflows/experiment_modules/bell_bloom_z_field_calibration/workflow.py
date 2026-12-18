@@ -11,6 +11,7 @@ from ...experiment_runtime import check_cancelled, load_runtime_params, report_r
 from ...steps import set_temperature_switch
 from lab_workflows.workflow_state import write_state
 from ...experiments.session_workflow import SessionWorkflow
+from ...steps.temperature import tec_channel
 from . import acquisition, preparation, excitation, run_format
 from .models import BellBloomZFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, invalidate, invalidated_stages, validate_selection
@@ -104,7 +105,7 @@ class Workflow(SessionWorkflow):
             preparation.configure_initial_outputs(params, devices, channels, self.mapping)
             self.outputs.update(GS200="设置主场电流", X="OFF", Z="OFF", **{"温控": "ON"})
         elif item == "A05":
-            status = preparation.configure_temperature_control(devices.get("tec"), params.temperature_c, channel=self.mapping["temperature"]["channel"])
+            status = preparation.configure_temperature_control(devices.get("tec"), params.temperature_c, channel=tec_channel(self.mapping))
             self.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
         elif item == "A06":
             excitation.configure_pump(params, devices, channels)

@@ -25,10 +25,11 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       run_safety_shutdown, set_temperature_switch, snapshot_main_field_state,
                       synchronize_connected_clocks)
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, require_dg_high_z, sleep
+from ...steps.temperature import external_temperature_record, tec_mapping
 from . import z_waveform
 from .models import ARB_POINTS, BperpNullParams
 from .run_format import (CURRENT_LIMIT_KEY, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
-                         REQUIRED_MAPPING_KEYS, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY, Y_KEY)
+                         REQUIRED_MAPPING_KEYS, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY, Y_KEY)
 
 if TYPE_CHECKING:
     from ...device_types import Lockin
@@ -187,12 +188,13 @@ def preflight(params: BperpNullParams, root):
         Y_KEY: ("signal_generator", None), TRIGGER_KEY: ("signal_generator", None),
         TEMP_SWITCH_KEY: ("signal_generator", None),
         LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
-        MAIN_FIELD_KEY: ("gs200", None), TEC_KEY: ("tec_controller", None),
+        MAIN_FIELD_KEY: ("gs200", None),
     }
     for key, (kind, models) in expected.items():
         config = mapping[key]
         if config.get("instrument") != kind or (models and str(config.get("model", "")).upper() not in models):
             raise ValueError(f"{key} 必须映射到 {kind}{'（' + '/'.join(sorted(models)) + '）' if models else ''}")
+    tec_mapping(mapping)  # TEC 可选：有映射时须为 tec_controller
     limits = load_safety_limits(root)
     current_limit(limits)
     for key in (SOURCE_KEY, X_KEY, Y_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, MAIN_FIELD_KEY):
@@ -288,12 +290,16 @@ def connect(ctx):
         main_field = mapping[MAIN_FIELD_KEY]
         devices["gs200"] = _connect_labeled(session, "gs200", str(main_field["resource"]),
                                             lambda: GS200Instrument(main_field["resource"]))
-        tec_config = mapping[TEC_KEY]
-        try:
-            devices["tec"] = session.connect_optional(
-                "tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC")
-        except BaseException as exc:
-            raise RuntimeError(f"TEC 连接失败（{tec_config['resource']}）：{exc}") from exc
+        # TEC 只回读温度；没有 temperature 映射（温控为外部）时不连接。
+        tec_config = tec_mapping(mapping)
+        devices["tec"] = None
+        if tec_config is not None:
+            try:
+                devices["tec"] = session.connect_optional(
+                    "tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC")
+            except BaseException as exc:
+                raise RuntimeError(f"TEC 连接失败（{tec_config['resource']}）：{exc}") from exc
+        ctx.state["temperature"] = external_temperature_record(readback=devices["tec"] is not None)
         devices["optional_connection_errors"] = session.optional_connection_errors()
     except BaseException:
         session.cleanup_connection_failure()

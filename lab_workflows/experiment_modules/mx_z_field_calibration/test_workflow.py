@@ -254,6 +254,7 @@ def assert_safe(rig, *, configured=True):
         assert rig.generators[config["resource"]].output[config["channel"]] is True
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_real_six_step_order_and_slow_disk(rig, monkeypatch):
     original = np.savez
 

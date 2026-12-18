@@ -31,6 +31,13 @@ focus:
     since: 2026-11-18
     why: 论文附录的 π 脉冲对照；拖尾问题也是主线改用正弦控制的原因。
     now: 已转向正弦控制，不再作为主线优化。
+  - id: tec-upgrade-noise
+    question: TEC 升级后温控引入的噪声是否下降，Mx 相位底噪改善多少
+    experiments: [mx-rf-amplitude-sensitivity-scan]
+    since: 2026-12-18
+    why: 用户判断温控引入噪声，TEC103 正在升级为新 TEC；升级前后同条件对比，定出温控噪声在底噪中的份额。
+    now: 温控为外部。TEC103 已接到另一台电脑升级，用户在那台电脑监控，本机不能下发目标也不能读温度；params 不再登记 TEC，SET_TEC_TARGET 在预检拒绝，其余实验跳过 TEC 并在运行记录写 temperature.mode = external。agent 需要温度时问用户。Temp_Switch 仍接加热回路（用户 2026-12-18 确认），采集时序里的温控关闭窗口照常起作用。
+    next: 新 TEC 接回后恢复 temperature 映射（驱动可能重写），按 1215_203941 与 1216_162300 的参数复跑 mx-rf-amplitude-sensitivity-scan，与升级前基线 mx_amp_scan_standard_floor_min（26.9 µrad/√Hz）和 mx_amp_scan_sine_floor_4vpp（0.705 µrad/√Hz）对比；这两批运行时 TEC103 在位、由温控器自身闭环，实验不下发目标。
 
 parameters:
   - id: main_field_K_f

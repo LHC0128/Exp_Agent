@@ -21,6 +21,8 @@
 
 TEC 只下发 UI 目标温度，不启动或停止 TEC，也不轮询温度达标。串口失败告警并跳过；快照保留目标温度，实测未知时为 `null`。系统稳定等待不表示气室温度已经达标。
 
+`temperature` 是可选映射。TEC103 升级期间映射里没有该条目，温控为外部：实验不连接 TEC，温度块记 `mode: external`，`SET_TEC_TARGET` 在预检拒绝；`Temp_Switch` 门控照常执行（见 [TEC 模块](instruments/tec_controller.md#实验中的可选连接)）。
+
 取消、采集或配对第二态失败时先尝试恢复，再保存已采内存数据。恢复失败停止后继采集并报告错误，仍尽力保存已有数据；清理或磁盘异常不覆盖原始采集异常。公共入口位于 `lab_workflows/steps/acquisition_window.py`；假仪器回归位于 `lab_workflows/test_acquisition_order.py` 及各实验原有测试。
 
 BB 占空比/功率扫描与 T1 在恢复或后续准备失败时，把已读帧抢救到 `raw/recovery_shot_*.npz` 或 `raw/recovery_t1_*.npz`；原有正常运行文件与离线分析入口保留。自适应量程调整在温控开启时完成，新尝试重新执行系统稳定与必要触发等待。

@@ -10,6 +10,7 @@ from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (connect_signal_generator_routes, synchronize_connected_clocks, initialize_lockin_inputs,
     configure_temperature_control, set_temperature_switch, DGChannelShutdown, TemperatureSwitchRestore,
     DisconnectTarget, run_safety_shutdown, STANDARD_PRESERVED_OUTPUTS)
+from ...steps.temperature import tec_channel, tec_mapping
 from . import run_format
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -92,8 +93,8 @@ def connect(ctx):
         lambda: GS200Instrument(cfg["main_magnetic_field"]["resource"]))
     burst_devices(ctx)["sg"], ctx.channels = connect_signal_generator_routes(session, "bb-power",
         {key: (key, cfg[key]) for key in (*SIGNALS, *safe_signals(cfg))})
-    tec = cfg["temperature"]
-    burst_devices(ctx)["tec"] = session.connect_optional("tec", tec["resource"], lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
+    tec = tec_mapping(cfg)
+    burst_devices(ctx)["tec"] = None if tec is None else session.connect_optional("tec", tec["resource"], lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
     burst_devices(ctx)["scope"] = session.connect("scope", cfg["scope_waveform"]["resource"], lambda: SDSInstrument(cfg["scope_waveform"]["resource"]))
     burst_devices(ctx)["acquirer"] = SDSAcquisition(burst_devices(ctx)["scope"])
     if ctx.params.use_hf2_monitor:
@@ -135,7 +136,7 @@ def initial_outputs(ctx):
     ctx.outputs["主场"] = f"{p.z_field_setpoint:g} mA + ON"
     switch(ctx, True)
     checked(ctx, "temperature", p.tec_temperature)
-    status = configure_temperature_control(burst_devices(ctx).get("tec"), p.tec_temperature, channel=ctx.mapping["temperature"].get("channel", 1))
+    status = configure_temperature_control(burst_devices(ctx).get("tec"), p.tec_temperature, channel=tec_channel(ctx.mapping))
     ctx.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
 
 

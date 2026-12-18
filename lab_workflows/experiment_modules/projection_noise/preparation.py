@@ -19,6 +19,7 @@ from ...steps import (
     configure_fixed_rate_scope, run_safety_shutdown, DGChannelShutdown, ShutdownAction,
     DisconnectTarget, TemperatureSwitchRestore, SafetyShutdownReport, STANDARD_PRESERVED_OUTPUTS,
 )
+from ...steps.temperature import tec_mapping
 from .calibration import load_main_field_calibration
 from .run_format import EXPERIMENT_ID, DATA_TYPE, RAW_FORMAT_VERSION, REQUIRED_MAPPING_KEYS
 
@@ -44,10 +45,10 @@ def preflight(params, root):
     for key in REQUIRED_MAPPING_KEYS:
         if key not in mapping:
             raise ValueError(f"缺少物理量映射：{key}")
-    for key, instrument in (("main_magnetic_field", "gs200"), ("scope_waveform", "sds_acquisition"),
-                            ("temperature", "tec_controller")):
+    for key, instrument in (("main_magnetic_field", "gs200"), ("scope_waveform", "sds_acquisition")):
         if mapping[key]["instrument"] != instrument:
             raise ValueError(f"{key} 需要 {instrument}")
+    tec_mapping(mapping)  # TEC 可选：没有映射即温控为外部
     for key in (*DG_ROUTES.values(), "Pump_modulation", "Time_sequence"):
         if mapping[key]["instrument"] != "signal_generator":
             raise ValueError(f"{key} 需要信号发生器通道")
@@ -116,8 +117,8 @@ def _connect_devices(mapping, session: DeviceSession):
     scope_cfg = mapping["scope_waveform"]
     devices["scope"] = session.connect("scope", scope_cfg["resource"], lambda: SDSInstrument(scope_cfg["resource"]))
     devices["acquirer"] = session.bind("acquirer", SDSAcquisition(devices["scope"]))
-    tec_cfg = mapping["temperature"]
-    devices["tec"] = session.connect_optional("tec", tec_cfg["resource"],
+    tec_cfg = tec_mapping(mapping)
+    devices["tec"] = None if tec_cfg is None else session.connect_optional("tec", tec_cfg["resource"],
         lambda: TECInstrument(port=tec_cfg["resource"]), device_label="TEC103")
     return devices, channels
 

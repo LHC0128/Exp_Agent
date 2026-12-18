@@ -7,7 +7,7 @@ CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
-    "Temp_Switch", "lockin_demod0", "temperature",
+    "Temp_Switch", "lockin_demod0",
 )
 
 

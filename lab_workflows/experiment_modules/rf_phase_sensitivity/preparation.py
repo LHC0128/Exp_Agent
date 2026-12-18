@@ -21,6 +21,7 @@ from ...steps import (
     write_temperature_switch_verified,
 )
 from ...steps.coil_drive_chain import SafetyAbort
+from ...steps.temperature import require_programmable_tec, tec_mapping
 from ..z_chain_common import basic_carrier, prep
 from ..z_chain_common import rf_phase_prep
 from ..z_chain_common.rf_phase_prep import clocks, dg_output, installed_lockin_options
@@ -59,7 +60,6 @@ _EXPECTED = {
     TEMP_SWITCH_KEY: ("signal_generator", {"DG4000", "DG900"}),
     LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
     MAIN_FIELD_KEY: ("gs200", {"GS200"}),
-    TEC_KEY: ("tec_controller", {"TEC103"}),
 }
 _DG_ROLES = (SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY)
 _SIGNAL_ROUTE_SPECS = (
@@ -97,6 +97,9 @@ def preflight(params, root):
         device = mapping.get(key, {})
         if device.get("instrument") != kind or str(device.get("model", "")).upper() not in models:
             raise ValueError(f"{key} 必须映射到 {'/'.join(sorted(models))}")
+    tec_mapping(mapping, {"TEC103"})  # TEC 可选：没有映射即温控为外部
+    if params.set_tec_target:
+        require_programmable_tec(mapping)
     endpoints = {(mapping[key].get("resource"), mapping[key].get("channel")) for key in _DG_ROLES}
     if len(endpoints) != len(_DG_ROLES):
         raise ValueError("独立激励与温控量不能共用同一信号源端点")

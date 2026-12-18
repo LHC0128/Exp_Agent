@@ -1,5 +1,6 @@
 """XY 正弦噪声谱无硬件回归：真实工作流、共享步骤及数据契约。"""
 
+import pytest
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from dataclasses import replace
 from datetime import datetime
@@ -111,6 +112,7 @@ def fake_hardware(root):
                               acquire=acquire, sleep=sleep, progress=progress, shutdown=shutdown)
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 class NoiseSpectrumXYSineTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="xy-noise-test-")

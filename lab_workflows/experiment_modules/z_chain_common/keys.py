@@ -17,4 +17,4 @@ MAIN_FIELD_KEY = "main_magnetic_field"
 TEC_KEY = "temperature"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, X_KEY, RF_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-                         SCOPE_KEY, MAIN_FIELD_KEY, TEC_KEY)
+                         SCOPE_KEY, MAIN_FIELD_KEY)

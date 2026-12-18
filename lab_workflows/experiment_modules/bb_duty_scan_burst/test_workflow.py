@@ -225,6 +225,7 @@ def prepare(root, rig):
     return ctx
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_each_shot_six_steps_real_files_and_locked_repeats(tmp_path, monkeypatch, rig):
     ctx = prepare(tmp_path, rig)
     original_save = np.savez

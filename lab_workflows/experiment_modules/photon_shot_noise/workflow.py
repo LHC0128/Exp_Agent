@@ -7,6 +7,7 @@ from lab_workflows.staged_workflow import StagedWorkflow
 from ...common import find_project_root, WorkflowCancelled
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...steps import DeviceSession, configure_temperature_control, disconnect_device_mapping
+from ...steps.temperature import tec_channel
 from . import acquisition, preparation, run_format
 from .models import PhotonShotNoiseParams
 from .stages import ACQUISITION, FINISH_ID, invalidate, validate_selection
@@ -73,7 +74,7 @@ class Workflow(StagedWorkflow):
                 Pump="OFF", Probe=f"{self.params.probe_power_start:g} V DC + ON", 温控="5 V DC + ON")
         elif item == "A05":
             status = configure_temperature_control(self.devices.get("tec"), self.params.temperature,
-                channel=int(self.mapping["temperature"].get("channel", 1)))
+                channel=tec_channel(self.mapping))
             self.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
         elif item == "A06":
             preparation.prepare_demod(self)

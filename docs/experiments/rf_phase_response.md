@@ -96,7 +96,7 @@ Y(φ) = Y0 + A·v / (1 + v²),   v = v0 + r·sin(φ − φc)
 | `TEMP_SWITCH_ON_LAG_S` | 每点恢复温控（5 V ON）并回读后的等待，之后才落盘。 |
 | `MAIN_FIELD_CURRENT_MA` | GS200 主磁场电流（mA）；0 关闭输出，非零按该值输出并回读，收尾恢复原状态。 |
 | `DEMOD0_IDX`、`DEMOD0_SIGNAL_RANGE`、`DEMOD0_ORDER`、`DEMOD0_TC`、`DEMOD0_RATE` | 读出解调器（只读固定 3）、Signal Input 1 量程、滤波阶数、时间常数与解调传输率；传输率低于 70 kSa/s，保持 DAQ 同步采集。 |
-| `SET_TEC_TARGET`、`TARGET_TEMPERATURE_C` | 可选：只下发 TEC 目标温度，不启停 TEC、不判稳。 |
+| `SET_TEC_TARGET`、`TARGET_TEMPERATURE_C` | 可选：只下发 TEC 目标温度，不启停 TEC、不判稳；映射里没有 `temperature`（温控为外部）时预检拒绝。 |
 | `Z_PEAK_CURRENT_MA`、`AMPLIFIER_*`、`RF_DIRECTION`、`Y_RF_PHASE_DEG`、`N_REPEAT`、`TEMP_GROUP_SIZE` | 历史键：只在旧配置与历史快照里保留用于读数，新采集不再使用；DG 直驱时功放键不参与校验。 |
 
 ## 数据

@@ -26,7 +26,7 @@ TEC_KEY = "temperature"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, X_KEY, Y_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-                         MAIN_FIELD_KEY, TEC_KEY)
+                         MAIN_FIELD_KEY)
 
 GRID_FILE = "raw/bias_grid.csv"
 Z_WAVEFORM_COPY = "raw/z_waveform.csv"

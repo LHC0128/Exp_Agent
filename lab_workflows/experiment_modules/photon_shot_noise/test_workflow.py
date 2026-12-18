@@ -398,6 +398,7 @@ def test_clock_failure_and_partial_connection_cleanup(rig, monkeypatch):
     assert "lockin-disconnect" in rig.events
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_final_disconnect_failure_and_unapplied_pump_draft(rig):
     ctx = prepared(rig)
     ctx.execute(["A07"])

@@ -8,6 +8,7 @@ from ...instrument_config import validate_mapping_usage
 from ...steps import (connect_signal_generator_routes, synchronize_connected_clocks, configure_temperature_control,
     set_temperature_switch, run_safety_shutdown, DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget,
     STANDARD_PRESERVED_OUTPUTS, ShutdownAction)
+from ...steps.temperature import tec_channel, tec_mapping
 from .run_format import REQUIRED_MAPPING_KEYS
 
 SIGNALS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field", "Probe_laser_power",
@@ -48,8 +49,8 @@ def connect(ctx):
     ctx.devices["scope"] = session.connect("scope", cfg["scope_waveform"]["resource"],
         lambda: SDSInstrument(cfg["scope_waveform"]["resource"]))
     ctx.devices["acquirer"] = SDSAcquisition(ctx.devices["scope"], check_cancelled=check_cancelled)
-    tec = cfg["temperature"]
-    ctx.devices["tec"] = session.connect_optional("tec", tec["resource"],
+    tec = tec_mapping(cfg)
+    ctx.devices["tec"] = None if tec is None else session.connect_optional("tec", tec["resource"],
         lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
 
 
@@ -78,7 +79,7 @@ def initial_outputs(ctx):
                        Probe=f"{p.probe_power:g} V DC + ON")
     checked(ctx, "temperature", p.tec_temperature)
     status = configure_temperature_control(ctx.devices.get("tec"), p.tec_temperature,
-        channel=ctx.mapping["temperature"].get("channel", 1))
+        channel=tec_channel(ctx.mapping))
     ctx.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
 
 

@@ -8,7 +8,7 @@ EXPERIMENT_ID = "bb-duty-scan-burst"
 DATA_TYPE = "bb_rpump_duty_scan_burst"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Pump_laser_power", "Probe_laser_power",
-    "Pump_modulation", "Time_sequence", "scope_waveform", "Temp_Switch", "temperature")
+    "Pump_modulation", "Time_sequence", "scope_waveform", "Temp_Switch")
 UNUSED_FIELDS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field",
                  "X_magnetic_field_AM", "Y_magnetic_field_AM")
 LEGACY_SECTIONS = {

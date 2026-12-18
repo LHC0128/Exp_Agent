@@ -14,6 +14,7 @@ from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs,
     synchronize_connected_clocks, set_temperature_switch, TemperatureSwitchRestore,
     DisconnectTarget, ShutdownAction, run_safety_shutdown)
+from ...steps.temperature import tec_mapping
 from . import run_format
 
 SIGNALS = ("Pump_laser_power", "Probe_laser_power", "Temp_Switch")
@@ -48,8 +49,8 @@ def connect(ctx):
     devices["gs"] = session.connect("gs", str(cfg["resource"]), lambda: GS200Instrument(cfg["resource"]))
     devices["sg"], ctx.channels = connect_signal_generator_routes(session, "photon",
         {key: (key, mapping[key]) for key in SIGNALS})
-    cfg = mapping["temperature"]
-    devices["tec"] = session.connect_optional("tec", str(cfg["resource"]),
+    cfg = tec_mapping(mapping)
+    devices["tec"] = None if cfg is None else session.connect_optional("tec", str(cfg["resource"]),
         lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
     cfg = mapping["lockin_demod0"]
     devices["lockin"] = session.connect("lockin",
