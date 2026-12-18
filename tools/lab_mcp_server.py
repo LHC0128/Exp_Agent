@@ -346,7 +346,8 @@ def create_server(client: Any | None = None) -> Any:
             "lab_results/lab_compare 可用 metrics/parameters 按需附加物理量与历史参数"
             f"（{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
             "lab_compose 只读聚合源值与 schema 事实（不判断单位/质量/约束策略），"
-            "不授权/不预检/不提交。历史运行涉及多套系统，复用标定前核对装置和线圈。"
+            "不授权/不预检/不提交。判读物理问题先调 lab_knowledge 读研究主线与量级锚点，"
+            "先估量级再决定展开到哪一步；用数据时写明来源运行，关键数值归属不清就重新测。"
         ),
     )
     read_only = ToolAnnotations(read_only_hint=True)

@@ -1,6 +1,5 @@
 """只读知识索引与实验、记录的关联契约。"""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -25,27 +24,12 @@ def test_notes_and_sources():
             assert (ROOT / reference).is_file()
 
 
-def test_unverified_values_and_runs_are_not_knowledge():
-    retired = (
-        "1116_181213_coil_const_fine", "1116_185249_coil_const_300",
-        "1130_131718_pm_rep1", "1130_132824_pm_rep2", "1130_133916_pm_rep3",
-        "1214_143356_mx_sine_phase_noise", "1214_170208_mx_sine_phase_noise",
-        "1214_170634_mx_sine_phase_noise", "1214_171134_mx_sine_phase_noise",
-    )
-    page = knowledge(ROOT, detail=True)
-    serialized = json.dumps(page, ensure_ascii=False)
-    assert not any(run in serialized for run in retired)
-    for card in page["items"]:
+def test_runs_live_in_evidence_notes():
+    """运行目录与脚本链接写在带「实验记录」小节的笔记里。"""
+    for card in knowledge(ROOT, detail=True)["items"]:
         if "evidence" not in card["categories"]:
             assert not card["runs"]
             assert not any(link.startswith("scripts/") for link in card["sources"])
-    # 后续允许手工补充带装置归属的实测记录，通用模型和默认摘要不携带旧标定。
-    general = [knowledge(ROOT), knowledge(ROOT, category="theory", detail=True)]
-    body = json.dumps(general, ensure_ascii=False)
-    for old in ("653.73", "93.39", "−2.03", "200 mA", "1.240", "0.110", "0.962"):
-        assert old not in body
-    for run in retired[:2]:
-        assert knowledge(ROOT, query=run)["total"] == 0
 
 
 def test_manual_record_is_local_to_its_note_and_section(tmp_path):

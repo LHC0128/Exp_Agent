@@ -4,11 +4,11 @@ quantities: [transfer.fc_hz, transfer.h0_v_per_rad, working_point.noise_slope_v_
 ---
 # Mx 相位响应与工作点
 
-用工作点附近的斜率把电压变化折算为相位变化。工作点和带宽取决于具体装置与测量条件。
+用工作点附近的斜率把电压变化折算为相位变化。
 
 ## 物理图像
 
-相图近圆时，Y 的局部斜率大小 K₀ ≈ R|cos φ|。[单极点模型](../lab_workflows/experiment_modules/z_chain_common/transfer.py)可用 |H| = H₀/√(1 + (f/fc)²) 描述幅频响应。指定的 DEFAULT_RESPONSE_FC_HZ 是模型假设，不能当作实测带宽。
+相图近圆时，Y 的局部斜率大小 K₀ ≈ R|cos φ|。[单极点模型](../lab_workflows/experiment_modules/z_chain_common/transfer.py)可用 |H| = H₀/√(1 + (f/fc)²) 描述幅频响应；DEFAULT_RESPONSE_FC_HZ 是指定的模型值，需要实测带宽时看调相频响。加了周期控制后相图塌成线，斜率集中在过零点附近，见[周期控制](periodic-control.md)。
 
 ## 分析口径
 

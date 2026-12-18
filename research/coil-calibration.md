@@ -4,7 +4,7 @@ quantities: [K_Hz_per_mA, K_B_nT_per_mA, I0_ma]
 ---
 # 线圈常数与共振中心
 
-用实测电流和共振中心估计线圈常数。当前线圈的 K 待确认。
+用实测电流和共振中心估计线圈常数。
 
 ## 物理图像
 
@@ -16,4 +16,4 @@ quantities: [K_Hz_per_mA, K_B_nT_per_mA, I0_ma]
 
 ## 下一步
 
-要把 K 用于[脉宽预测](pulse-area.md)，先核对标定对应的系统和线圈。归属不明时保留 K 作为变量。
+K 用于[脉宽预测](pulse-area.md)或正弦控制的 β 换算时，取同一线圈最近的标定；没有就测一次。正弦控制也可以直接用 J₁ 零点原位标定 β，见[周期控制](periodic-control.md)。

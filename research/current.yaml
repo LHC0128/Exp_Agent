@@ -1,28 +1,31 @@
-# 当前装置事实卡：做定量判断前先读这里，再按 README「先估量级」决定是否展开。
+# 当前装置事实卡：研究焦点、带来源的参数、量级锚点。判读物理问题时先看这里，再按 README「先估量级」决定展开到哪一步。
 #
-# - focus：最近在做的研究问题。question 与 experiments 依据提交记录整理；why 由用户补充，空着表示未补。
-# - parameters：只收有来源的数值。status 取值：
-#     confirmed  用户确认过，可定量复用；
-#     recorded   有来源运行和日期，用户尚未确认；
-#     recalled   用户口述，来源运行待补。
-#   recorded 和 confirmed 必须写 source_run 与 date；recalled 必须写 note。
-# - anchors：只给量级（1–2 位有效数字），用于一行估算，不做定量复用。
-# 不确定归属的历史数值不进 parameters。新结果由用户确认后再写入。
-updated: 2026-12-17
+# - focus：正在做的研究问题。why 说明为什么做，picture 是主导物理图像，now 是最新进展，next 是能定结论的下一步测量。
+# - parameters：有来源的数值。status 取值：
+#     confirmed  用户确认过；
+#     recorded   有来源运行和日期，agent 得到可信实测结果后直接写入；
+#     recalled   用户口述，note 写明来源。
+#   recorded 和 confirmed 写 source_run 与 date；recalled 写 note。换过部件时旧条目保留，在 note 里写明属于原部件。
+# - anchors：1–2 位有效数字的量级，用于一行估算。
+updated: 2026-12-18
 
 focus:
-  - id: mx-rf-phase-two-configurations
-    question: 同一射频幅度下，标准构型（只加常数控制）与正弦控制构型的射频相位灵敏度谁更好，差在局部斜率还是噪声
-    experiments: [mx-standard-rf-phase-sensitivity, mx-sine-control-rf-phase-sensitivity, mx-rf-amplitude-sensitivity-scan]
-    notes: [mx-phase]
+  - id: sine-control-phase-sensitivity
+    question: 用与射频同频的正弦 z 控制场打破静态 Mx 的时间平移对称性，在强载波下把射频相位灵敏度推到源相噪地板
+    experiments: [mx-sine-control-field-optimization, mx-rf-amplitude-sensitivity-scan, mx-sine-control-rf-phase-sensitivity, mx-standard-rf-phase-sensitivity]
+    notes: [periodic-control, mx-phase]
     since: 2026-12-14
-    why: null
+    why: 论文主线「周期控制突破静态 Mx 的相位斜率天花板」的实验实现。±π 脉冲受 Z 线圈慢拖尾和面积不对称拖累、噪声大，主线改为正弦控制，π 脉冲放附录。
+    picture: 整流有效场 ∝ J₁(β)·Ω_rf·sinφ。β = 1.84 时斜率最大，为理想 π 的 0.84，且 ∝ Ω_rf/Γ，直到 Ω_rf 接近载频为止。
+    now: 5 kHz 同批配对两次复现。标准构型最佳底噪约 27 µrad/√Hz；正弦 4 Vpp 底噪 0.71 µrad/√Hz、斜率 14.6 V/rad。1–1000 Hz 频段自 2 Vpp 起停在约 1.6 µrad/√Hz，疑似源相噪地板。
+    next: 测 DG 与 MFLI 的相对相位噪声；撤掉 1200B 后 Z 幅度扫过 J₁ 零点，原位标定 β。
   - id: pi-pulse-z-tail
     question: Z 脉冲的实测 π 宽为什么偏离面积预测，Z 场慢拖尾占多少
     experiments: [pi-width-scan, pi-pulse-calibration, z-chain-stability]
     notes: [pulse-area]
     since: 2026-11-18
-    why: null
+    why: 论文附录的 π 脉冲对照；拖尾问题也是主线改用正弦控制的原因。
+    now: 已转向正弦控制，不再作为主线优化。
 
 parameters:
   - id: main_field_K_f
@@ -43,7 +46,17 @@ parameters:
     date: null
     setup: null
     status: recalled
-    note: 用户 2026-12-17 回忆实测都在约 130 Hz，来源运行待补。−60 Hz 失谐下单极点拟合曾得约 55 Hz（docs/experiments/mx_standard_rf_phase_sensitivity.md），fc 随失谐和功率展宽变化。
+    note: 用户 2026-12-17 回忆实测都在约 130 Hz。−60 Hz 失谐下单极点拟合曾得约 55 Hz（docs/experiments/mx_standard_rf_phase_sensitivity.md），fc 随失谐和功率展宽变化。
+  - id: sine_control_z_vpp_opt_5khz
+    quantity: 5 kHz 下正弦控制使斜率最大的 Z 幅度（DG 输出端）
+    value: 2.9
+    uncertainty: 0.1
+    unit: Vpp
+    source_run: mx_sine_control_field_optimization/1214_183127_mx_sine_ctrl_opt
+    date: 2026-12-14
+    setup: default
+    status: recorded
+    note: Y 0.05 Vpp、主场 −25.2 µA，2.8–3.0 Vpp 平顶；Y 0.5 Vpp 的 5×5 网格也在 2.9 Vpp 取最大。当日设备映射仍登记 1200B，是否经功放未记录，撤掉 1200B 复测后更新。
 
 anchors:
   - name: gyromagnetic_ratio
@@ -57,15 +70,20 @@ anchors:
   - name: z_coil
     value: 650
     unit: Hz/mA
-    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，I = 190 mA 时约 4 µs，加上沿宽才是实测脉宽。
-    caveat: 历史上有多个 Z 线圈，具体哪一个未记录。
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，I = 190 mA 时约 4 µs，加上沿宽才是实测脉宽。历史上有多个 Z 线圈。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms
-    use: 线宽 1/(2π·T2) 约 80 Hz，与 fc 同量级。
-    caveat: 历史参考，来源运行未记录装置。
+    use: 线宽 1/(2π·T2) 约 80 Hz，与 fc 同量级（历史值）。
   - name: longitudinal_relaxation_T1
     value: 25
     unit: ms
-    use: 泵浦关断后极化衰减的时间尺度。
-    caveat: 历史参考，来源运行未记录装置。
+    use: 泵浦关断后极化衰减的时间尺度（历史值）。
+  - name: sine_control_beta_opt
+    value: 1.84
+    unit: 无量纲
+    use: β = 峰值拉莫尔频率 ÷ 载频。J₁(β) 在此最大，斜率为理想 π 的 0.84；J₁ 零点在 3.83（2.08 × β_opt），可用来原位标定 β。
+  - name: source_phase_noise_floor
+    value: 1.4
+    unit: µrad/√Hz
+    use: 对应 −120 dBc/Hz 单边带相噪；频段噪声平台与之比较，判断是否已到源极限。

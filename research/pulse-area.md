@@ -4,7 +4,7 @@ quantities: [COIL_CONSTANT_HZ_PER_MA, TARGET_ANGLE_PI, predicted_width_us, pulse
 ---
 # 从脉冲面积估计转角
 
-先用面积关系估计转角。给出具体脉宽需要当前线圈的标定值。
+用面积关系估计转角。π 脉冲现在是论文附录的对照，主线已改用正弦控制，见[周期控制](periodic-control.md)。
 
 ## 物理图像
 
