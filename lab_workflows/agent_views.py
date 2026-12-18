@@ -36,6 +36,10 @@ METRICS_HELP = (
     "按需提取 /analysis.summary 中实际存在的显式点路径标量（无固定指标表/单位映射，"
     "unit 为 null）；状态未完成/过期/冲突时不返回值并给 metrics_status/metrics_reason"
 )
+DOC_HELP = (
+    "按章节读实验说明文档：不带 section 返回章节大纲（标题与字节数），带 section 只返回匹配章节；"
+    "参数含义、主场模式、会动哪些输出与安全收尾等 show 里没有的细节从这里按节取，不必通读全文"
+)
 PARAMETERS_HELP = "按需读取 /summary.parameters 历史参数快照键；缺键不填当前默认值"
 READOUT_HELP = (
     "实验声明了 readout 时自动附带头条物理量（name/value/unit/meaning/source/status，表归约另带 at）；"
@@ -1015,6 +1019,21 @@ def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
         if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
             raise ValueError(f"第 {index} 个运行条目的 duration_s 必须是非负有限秒数")
         projected["duration_s"] = duration
+    if "parameters" in entry:
+        values = entry["parameters"]
+        if not isinstance(values, Mapping) or any(not isinstance(name, str) for name in values):
+            raise ValueError(f"第 {index} 个运行条目的 parameters 必须是以参数名为键的对象")
+        projected["parameters"] = deepcopy(dict(values))
+    if "parameters_missing" in entry:
+        missing = entry["parameters_missing"]
+        if not isinstance(missing, list) or not missing or any(not isinstance(name, str) for name in missing):
+            raise ValueError(f"第 {index} 个运行条目的 parameters_missing 必须是非空字符串数组")
+        projected["parameters_missing"] = list(missing)
+    if "parameters_error" in entry:
+        error = entry["parameters_error"]
+        if not isinstance(error, str) or not error:
+            raise ValueError(f"第 {index} 个运行条目的 parameters_error 必须是非空字符串")
+        projected["parameters_error"] = error
     return projected
 
 

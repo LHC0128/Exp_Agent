@@ -10604,6 +10604,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiments/{experiment_id}/doc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Experiment Doc Sections
+         * @description 实验说明文档：不带 section 返回章节大纲（标题与字节数），带 section 只返回匹配章节的正文。
+         */
+        get: operations["experiment_doc_sections_api_experiments__experiment_id__doc_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -15071,6 +15091,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -16144,6 +16166,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -16547,6 +16571,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -16950,6 +16976,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -17353,6 +17381,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -17788,6 +17818,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -18191,6 +18223,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -18594,6 +18628,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -18997,6 +19033,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -19400,6 +19438,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -19803,6 +19843,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -20206,6 +20248,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -20643,6 +20687,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -21046,6 +21092,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -21449,6 +21497,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -21852,6 +21902,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -22255,6 +22307,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -22658,6 +22712,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -23061,6 +23117,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -23498,6 +23556,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -23935,6 +23995,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -24372,6 +24434,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -24809,6 +24873,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -25246,6 +25312,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -25683,6 +25751,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -26120,6 +26190,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -26557,6 +26629,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -26994,6 +27068,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -27431,6 +27507,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -27868,6 +27946,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -28239,6 +28319,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -28977,6 +29059,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -29380,6 +29464,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -30118,6 +30204,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -32556,6 +32644,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -32658,6 +32748,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -32760,6 +32852,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -32862,6 +32956,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -32895,6 +32991,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33066,6 +33164,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33168,6 +33268,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33237,6 +33339,8 @@ export interface operations {
                 offset?: number;
                 starred_only?: boolean;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33540,6 +33644,8 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 view?: "default" | "compact";
+                /** @description view=compact 时给每个运行附这些历史参数的取值，可重复 */
+                parameters?: string[] | null;
             };
             header?: never;
             path?: never;
@@ -33714,6 +33820,39 @@ export interface operations {
             header?: never;
             path: {
                 path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    experiment_doc_sections_api_experiments__experiment_id__doc_get: {
+        parameters: {
+            query?: {
+                section?: string[] | null;
+            };
+            header?: never;
+            path: {
+                experiment_id: string;
             };
             cookie?: never;
         };

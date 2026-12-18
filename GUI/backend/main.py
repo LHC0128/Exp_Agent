@@ -17,6 +17,7 @@ from hardware_gate import hardware_allowed
 
 from lab_workflows import agent_views
 from lab_workflows.capabilities import discover
+from lab_workflows.experiment_docs import experiment_doc
 from lab_workflows.knowledge import knowledge
 from lab_workflows.clock_sync import initialize_output_loads, synchronize_clocks
 from lab_workflows.common import find_project_root, load_mapping
@@ -1326,6 +1327,17 @@ def capabilities(
     """查看实验、驱动、共享步骤、开发入口与研究脚本。"""
     try:
         return discover(category=category, query=query, limit=limit, offset=offset)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/experiments/{experiment_id}/doc")
+def experiment_doc_sections(experiment_id: str, section: list[str] | None = Query(default=None)):
+    """实验说明文档：不带 section 返回章节大纲（标题与字节数），带 section 只返回匹配章节的正文。"""
+    try:
+        return experiment_doc(ROOT, experiment_id, section)
+    except KeyError as exc:
+        raise HTTPException(404, f"未知实验：{experiment_id}") from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

@@ -91,6 +91,10 @@ def call_show(client: Any, experiment_id: str, full: bool = False) -> dict[str, 
     return _invoke(lambda: client.show(experiment_id, full=full))
 
 
+def call_doc(client: Any, experiment_id: str, sections: list[str] | None = None) -> dict[str, Any]:
+    return _invoke(lambda: client.doc(experiment_id, sections=sections))
+
+
 def call_job_summary(
     client: Any, job_id: str, compact: bool = False
 ) -> dict[str, Any]:
@@ -378,6 +382,10 @@ def create_server(client: Any | None = None) -> Any:
         """查看运行目录 GUI 健康状态与任务摘要列表（只读，不启动任务）。"""
         return result(call_status(active))
 
+    @server.tool(annotations=read_only, description=f"只读：{_agent_views.DOC_HELP}。sections 为章节标题子串列表。")
+    def lab_doc(experiment_id: str, sections: list[str] | None = None) -> CallToolResult:
+        return result(call_doc(active, experiment_id, sections=sections))
+
     @server.tool(annotations=read_only)
     def lab_knowledge(
         query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
@@ -478,6 +486,7 @@ def create_server(client: Any | None = None) -> Any:
             "limit 1..500）；传 run_id 返回该次运行精简摘要，full=True 返回原始摘要"
             "（可能很大）且不能带 limit/offset。传 run_id 时可用 metrics/parameters："
             f"metrics {_agent_views.METRICS_HELP}；parameters {_agent_views.PARAMETERS_HELP}；"
+            "不传 run_id 时 parameters 给列表里每个运行附这些参数的取值（跨运行查某参数用它，不必逐个运行查）；"
             "metrics/parameters 均与 full 互斥；默认带 view=compact 由服务端一次投影，"
             f"仅 full=True 读取原始摘要。{_agent_views.READOUT_HELP}。"
             "传 run_id 与 table 时另取一张记录表放在 report.table（columns 选列，limit/offset 用于表分页）。"

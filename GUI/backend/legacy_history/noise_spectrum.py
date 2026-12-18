@@ -14,8 +14,8 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.models import N
 
 from ..run_paths import NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, chart_export, run_dir
 from ..workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactSummaryQuery, CompactRunListQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_run_list_query,
     load_run_charts, migrate_history_parameters,
 )
 from ._shared import router, runtime
@@ -28,7 +28,7 @@ NOISE_SPECTRUM_XY_PROBE_AM_ID = "noise-spectrum-xy-uncontrolled-probe-am"
 def noise_spectrum_xy_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     rt = runtime()
     base = data_root(rt.root()) / rt.experiment_or_404(NOISE_SPECTRUM_XY_ID).data_type
@@ -116,7 +116,7 @@ def noise_spectrum_xy_summary(
 def noise_spectrum_xy_known_noise_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     value = _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_KNOWN_NOISE_ID, limit, offset)
     compact = compact_run_list_response(
@@ -130,7 +130,7 @@ def noise_spectrum_xy_known_noise_runs(
 def noise_spectrum_xy_probe_am_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     value = _noise_spectrum_injection_runs(NOISE_SPECTRUM_XY_PROBE_AM_ID, limit, offset)
     compact = compact_run_list_response(

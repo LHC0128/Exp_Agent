@@ -43,8 +43,8 @@ from .schemas import (
     RFDirectAWRunSummary,
 )
 from .workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactRunListQuery, CompactSummaryQuery, compact_run_list_query, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query,
     load_run_charts, migrate_history_parameters,
 )
 
@@ -86,11 +86,13 @@ def rf_direct_aw_runs(
     limit: int = 50,
     offset: int = 0,
     starred_only: bool = False,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
-    value = _rf_aw_runs(runtime(), RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
+    rt = runtime()
+    value = _rf_aw_runs(rt, RF_DIRECT_AW_ID, limit, offset, starred_only=starred_only)
     compact = compact_run_list_response(
-        RF_DIRECT_AW_ID, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+        RF_DIRECT_AW_ID, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset),
+        parameters_of=lambda run_id: _rf_aw_summary(rt, RF_DIRECT_AW_ID, run_id)["parameters"],
     )
     return compact if compact is not None else value
 
@@ -317,12 +319,14 @@ def _rf_aw_comparison_artifact(experiment_id, comparison_id, name):
 def rf_known_noise_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     experiment_id = rf_known_noise_format.EXPERIMENT_ID
-    value = _rf_aw_runs(runtime(), experiment_id, limit, offset)
+    rt = runtime()
+    value = _rf_aw_runs(rt, experiment_id, limit, offset)
     compact = compact_run_list_response(
-        experiment_id, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset)
+        experiment_id, value, query, limit=max(1, min(limit, 200)), offset=max(0, offset),
+        parameters_of=lambda run_id: _rf_aw_summary(rt, experiment_id, run_id)["parameters"],
     )
     return compact if compact is not None else value
 

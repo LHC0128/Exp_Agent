@@ -12,8 +12,8 @@ from lab_workflows.experiment_modules.static_sensitivity.models import StaticSen
 
 from ..run_paths import STATIC_SENSITIVITY_ID, chart_export, run_dir
 from ..workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, WorkflowChart, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactSummaryQuery, CompactRunListQuery, WorkflowChart, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_run_list_query,
     load_run_charts, migrate_history_parameters,
 )
 from ._shared import router, runtime
@@ -96,7 +96,7 @@ def _build_static_sensitivity_summary(run_id: str) -> StaticSensitivityRunSummar
 def static_sensitivity_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     limit, offset = max(1, min(limit, 200)), max(0, offset)
     value = _static_sensitivity_runs(limit, offset)

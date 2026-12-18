@@ -15,9 +15,9 @@ from lab_workflows.common import data_root
 from lab_workflows.experiments.contracts import KEEP_HISTORY_PARAMETERS
 
 from .workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, WorkflowRunSummary, WorkflowRuns, RunHistoryGate,
-    add_history_routes, compact_run_list_response, compact_run_summary_response,
-    compact_summary_query, compact_view_query, history_list_base, list_history_runs,
+    CompactRunListQuery, CompactSummaryQuery, WorkflowRunSummary, WorkflowRuns, RunHistoryGate,
+    add_history_routes, compact_run_list_query, compact_run_list_response, compact_run_summary_response,
+    compact_summary_query, history_list_base, history_run_parameters, list_history_runs,
     read_config, run_summary, service_history_parameters,
 )
 from .workflow_sessions import WorkflowSessionService, conflict, create_router as workflow_router
@@ -131,12 +131,13 @@ def history_router(service):
     def runs(
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
-        query: CompactViewQuery = Depends(compact_view_query),
+        query: CompactRunListQuery = Depends(compact_run_list_query),
     ):
         value = list_history_runs(service, limit, offset, config_reader=config_reader,
                                   analysis=query.view == "compact")
         compact = compact_run_list_response(
-            service.adapter.id, value, query, limit=limit, offset=offset
+            service.adapter.id, value, query, limit=limit, offset=offset,
+            parameters_of=lambda run_id: history_run_parameters(service, run_id, config_reader=config_reader),
         )
         return compact if compact is not None else value
 

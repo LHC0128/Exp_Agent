@@ -12,8 +12,8 @@ from lab_workflows.experiment_modules.bell_bloom_z_field_calibration.models impo
 
 from ..run_paths import chart_export, run_dir
 from ..workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactSummaryQuery, CompactRunListQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_run_list_query,
     load_run_charts, migrate_history_parameters,
 )
 from ._shared import router, runtime
@@ -25,7 +25,7 @@ BELL_BLOOM_Z_ID = "bell-bloom-z-field-calibration"
 def bell_bloom_z_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     rt = runtime()
     base = data_root(rt.root()) / rt.experiment_or_404(BELL_BLOOM_Z_ID).data_type

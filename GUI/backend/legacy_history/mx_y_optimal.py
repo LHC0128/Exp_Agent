@@ -13,8 +13,8 @@ from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response
 
 from ..run_paths import chart_export, is_existing_file, run_dir, validate_run_identifier
 from ..workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, WorkflowChart, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactSummaryQuery, CompactRunListQuery, WorkflowChart, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_run_list_query,
     load_run_charts, migrate_history_parameters,
 )
 from ._shared import router, runtime
@@ -43,7 +43,7 @@ class MxYOptimalControlFrequencyRunSummary(BaseModel):
 def mx_y_optimal_control_frequency_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     """新格式运行列表；旧格式运行不进入专属历史。"""
     value = _mx_y_optimal_control_frequency_runs(limit, offset)

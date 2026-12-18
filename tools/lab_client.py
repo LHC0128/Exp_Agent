@@ -8,6 +8,7 @@
 
     python -m tools.lab_client status
     python -m tools.lab_client show <实验ID> [--full]
+    python -m tools.lab_client doc <实验ID> [--section 标题]...
     python -m tools.lab_client list [--all] [--query TEXT]
     python -m tools.lab_client job <任务ID> [--compact]
     python -m tools.lab_client jobs [--request-id ID] [--experiment-id ID] [--status ...] [--limit N]
@@ -428,6 +429,21 @@ class LabClient:
                 raise LabClientError(f"GET {path} 返回的 {text}") from exc
             raise LabClientError(f"GET {path} 返回格式不符合预期：{text}") from exc
 
+    def doc(self, experiment_id: str, *, sections: list[str] | None = None) -> dict[str, Any]:
+        """实验说明文档：不给 sections 返回章节大纲（标题与字节数），给了只返回匹配章节的正文。"""
+        experiment_id = _require_path_segment(experiment_id, "实验 ID")
+        if sections is not None and (
+            not isinstance(sections, list) or any(not isinstance(name, str) or not name.strip() for name in sections)
+        ):
+            raise LabClientError("section 须为非空字符串列表")
+        query = f"?{urlencode([('section', name) for name in sections])}" if sections else ""
+        path = f"/api/experiments/{quote(experiment_id, safe='')}/doc{query}"
+        payload = self.get(path)
+        if not isinstance(payload, dict) or payload.get("experiment_id") != experiment_id \
+                or not isinstance(payload.get("sections"), list):
+            raise LabClientError(f"GET {path} 返回格式不符合预期")
+        return payload
+
     def _catalog(self, endpoint: str, limit: int, offset: int, **filters: str | None) -> dict[str, Any]:
         if type(limit) is not int or not 1 <= limit <= 50 or type(offset) is not int or offset < 0:
             raise LabClientError("limit 应为 1 到 50 的整数，offset 应为非负整数")
@@ -600,6 +616,7 @@ class LabClient:
         默认请求后端 view=compact，由服务端完成摘要/指标/参数投影，实验声明了 readout 时
         响应带头条物理量；full=True 读取原始摘要且与 metrics/parameters/table 互斥。
         table 另发一次 analysis 紧凑视图取记录表（limit/offset 用于该表分页），放在 ``table`` 键。
+        不带 run_id 时 parameters 给列表里每个运行附这些历史参数的取值（与摘要同源）。
         带 table 或 parameters 时 readout 用精简形（``_agent_views.brief_readout``）。
         """
         experiment_id = _require_path_segment(experiment_id, "实验 ID")
@@ -657,8 +674,8 @@ class LabClient:
             if "readout" in report and (table_query is not None or parameter_names is not None):
                 report["readout"] = _agent_views.brief_readout(report["readout"])
             return report
-        if metric_paths is not None or parameter_names is not None:
-            raise LabClientError("--metric/--parameter 只能与 RUN 一起使用")
+        if metric_paths is not None:
+            raise LabClientError("--metric 只能与 RUN 一起使用；跨运行看参数取值用 --parameter")
         if table is not None or columns is not None:
             raise LabClientError("--table/--columns 只能与 RUN 一起使用")
         if full:
@@ -672,7 +689,10 @@ class LabClient:
         if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
             raise LabClientError(f"--offset 必须是非负整数：{offset!r}")
         self._negotiate_agent_api()
-        path = f"{base}?{urlencode({'view': 'compact', 'limit': limit, 'offset': offset})}"
+        list_params: list[tuple[str, Any]] = [("view", "compact"), ("limit", limit), ("offset", offset)]
+        if parameter_names is not None:
+            list_params.extend(("parameters", name) for name in parameter_names)
+        path = f"{base}?{urlencode(list_params)}"
         payload = self.get(path)
         try:
             return _agent_views.project_run_list_response(
@@ -1367,6 +1387,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=_agent_views.SHOW_FULL_HELP,
     )
+    doc = sub.add_parser("doc", help=_agent_views.DOC_HELP)
+    doc.add_argument("experiment_id")
+    doc.add_argument("--section", dest="sections", action="append",
+                     help="章节标题子串，可重复；不带时返回章节大纲（标题与字节数）")
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
     knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点）与判读方法 method（先估量级三步法），并按物理问题、实验或量名查研究笔记；--topic 只给笔记")
@@ -1417,7 +1441,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         metavar="NAME",
-        help=f"{_agent_views.PARAMETERS_HELP}；可重复，仅与 RUN 一起使用且与 --full 互斥",
+        help=f"{_agent_views.PARAMETERS_HELP}；可重复，与 --full 互斥；不带 RUN 时给列表里每个运行附取值",
     )
     results.add_argument(
         "--table", metavar="NAME",
@@ -1570,6 +1594,8 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
         return EXIT_OK, client.status()
     if args.command == "show":
         return EXIT_OK, client.show(args.experiment_id, full=args.full)
+    if args.command == "doc":
+        return EXIT_OK, client.doc(args.experiment_id, sections=args.sections)
     if args.command == "knowledge":
         return EXIT_OK, client.knowledge(
             query=args.query, experiment_id=args.experiment_id, topic=args.topic,

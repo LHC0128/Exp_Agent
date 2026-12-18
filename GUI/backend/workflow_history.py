@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 from lab_workflows import agent_readout, agent_views
 from lab_workflows.experiments import get_experiment
-from lab_workflows.experiments.contracts import AgentReadout, RunHistory
+from lab_workflows.experiments.contracts import KEEP_HISTORY_PARAMETERS, AgentReadout, RunHistory
 from lab_workflows.workflow_state import read_state
 
 from .file_responses import artifact_response
@@ -67,6 +67,11 @@ class CompactViewQuery:
 
 
 @dataclass(frozen=True)
+class CompactRunListQuery(CompactViewQuery):
+    parameters: list[str] | None = None
+
+
+@dataclass(frozen=True)
 class CompactSummaryQuery(CompactViewQuery):
     metrics: list[str] | None = None
     parameters: list[str] | None = None
@@ -84,6 +89,15 @@ def compact_view_query(
     view: Literal["default", "compact"] = "default",
 ) -> CompactViewQuery:
     return CompactViewQuery(view=view)
+
+
+def compact_run_list_query(
+    view: Literal["default", "compact"] = "default",
+    parameters: list[str] | None = Query(
+        default=None, description="view=compact 时给每个运行附这些历史参数的取值，可重复"
+    ),
+) -> CompactRunListQuery:
+    return CompactRunListQuery(view=view, parameters=parameters)
 
 
 def compact_analysis_query(
@@ -113,14 +127,26 @@ def compact_run_list_response(
     *,
     limit: int,
     offset: int,
+    parameters_of: Callable[[str], Any] | None = None,
 ) -> JSONResponse | None:
     """view=compact 时返回共享投影的 JSONResponse；默认视图返回 None。
 
     实验 readout 声明了当前分析版本时顶层附 ``analysis_version_current``，与各运行的
     ``analysis_version`` 对照即可筛出要按当前版本重跑的运行。
+    请求了 ``parameters`` 时经 ``parameters_of(run_id)`` 取各运行的历史参数快照（与 /summary 同源），
+    附 ``parameters``（快照里有的键）、``parameters_missing``（快照里没有的键）；单个运行读不出时
+    附 ``parameters_error``，不让整页失败。
     """
     if query.view != "compact":
         return None
+    names = None
+    if isinstance(query, CompactRunListQuery):
+        try:
+            names = agent_views.validate_parameter_names(query.parameters)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if names is not None and parameters_of is None:
+            raise HTTPException(422, "该实验的运行列表不支持按参数列出，请逐个运行查询 summary 的 parameters")
     readout = _declared_readout(experiment_id)
     if readout is not None and readout.analysis_version is not None and isinstance(raw_payload, dict):
         raw_payload = {**raw_payload, "analysis_version_current": readout.analysis_version}
@@ -131,7 +157,49 @@ def compact_run_list_response(
     except ValueError as exc:
         raise HTTPException(500, f"运行列表投影失败：{exc}") from exc
     _attach_durations(experiment_id, content.get("runs") or [])
+    if names is not None:
+        _attach_parameters(content.get("runs") or [], names, parameters_of)
     return JSONResponse(content=content)
+
+
+def _attach_parameters(runs: list[dict[str, Any]], names: list[str], parameters_of: Callable[[str], Any]) -> None:
+    for entry in runs:
+        try:
+            values = parameters_of(entry["run_id"])
+        except HTTPException as exc:
+            entry["parameters_error"] = str(exc.detail)
+            continue
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            entry["parameters_error"] = str(exc) or type(exc).__name__
+            continue
+        if not isinstance(values, dict):
+            entry["parameters_error"] = "运行参数快照必须为映射"
+            continue
+        entry["parameters"] = {name: values[name] for name in names if name in values}
+        if missing := [name for name in names if name not in values]:
+            entry["parameters_missing"] = missing
+
+
+def history_run_parameters(service, run_id: str, *, config_reader=None) -> dict[str, Any]:
+    """单个运行的历史参数快照，取法与各 /summary 路由的 ``parameters`` 相同，不读产物与图表。
+
+    实验声明了 ``run_history.historical_parameters`` 时按它从配置还原；会话工厂实验的
+    ``summary_parameters`` 钩子返回迁移结果时用它；其余取配置里的 ``parameters``。最后按当前模型迁移。
+    """
+    reader = config_reader or read_config
+    path = service.run_directory(run_id, allow_running=True)
+    config = reader(path / "experiment_config.yaml") or {}
+    history = getattr(service, "run_history", None)
+    if history is not None and history.historical_parameters is not None:
+        parameters = history.historical_parameters(config)
+    else:
+        parameters = config.get("parameters", {})
+        hook = getattr(service, "summary_parameters", None)
+        if hook is not None and (migrated := hook(path)) is not KEEP_HISTORY_PARAMETERS:
+            parameters = migrated
+    if not isinstance(parameters, dict):
+        raise ValueError("运行参数快照必须为映射")
+    return service_history_parameters(service, parameters, config.get("schema_version", 1))
 
 
 _RUN_START = re.compile(r"(\d{4}_\d{6})")
@@ -853,12 +921,13 @@ def add_history_routes(router: APIRouter, service) -> APIRouter:
         request: Request,
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
-        query: CompactViewQuery = Depends(compact_view_query),
+        query: CompactRunListQuery = Depends(compact_run_list_query),
     ):
         value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request),
                                   analysis=query.view == "compact")
         compact = compact_run_list_response(
-            service.adapter.id, value, query, limit=limit, offset=offset
+            service.adapter.id, value, query, limit=limit, offset=offset,
+            parameters_of=lambda run_id: history_run_parameters(service, run_id),
         )
         return compact if compact is not None else value
 

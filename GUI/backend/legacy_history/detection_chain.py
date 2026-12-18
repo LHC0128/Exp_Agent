@@ -9,8 +9,8 @@ from lab_workflows.experiment_modules.detection_chain_frequency_response.models 
 
 from ..run_paths import run_dir
 from ..workflow_history import (
-    CompactSummaryQuery, CompactViewQuery, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query,
+    CompactSummaryQuery, CompactRunListQuery, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, compact_run_list_query,
     migrate_history_parameters,
 )
 from ._shared import router, runtime
@@ -22,7 +22,7 @@ DETECTION_CHAIN_FREQUENCY_ID = "detection-chain-frequency-response"
 def detection_chain_frequency_runs(
     limit: int = 50,
     offset: int = 0,
-    query: CompactViewQuery = Depends(compact_view_query),
+    query: CompactRunListQuery = Depends(compact_run_list_query),
 ):
     rt = runtime()
     base = data_root(rt.root()) / rt.experiment_or_404(DETECTION_CHAIN_FREQUENCY_ID).data_type

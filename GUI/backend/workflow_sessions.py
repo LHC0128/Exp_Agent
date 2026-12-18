@@ -17,10 +17,10 @@ from .file_responses import artifact_response
 from .jobs import IdempotencyConflict
 from .schemas import StrictModel
 from .workflow_history import (
-    CompactAnalysisQuery, CompactSummaryQuery, CompactViewQuery, WorkflowRuns, WorkflowRunSummary,
-    compact_analysis_query, compact_analysis_response, compact_run_list_response,
-    compact_run_summary_response, compact_summary_query, compact_view_query, history_list_base,
-    history_refresh_requested, list_history_runs, read_config, run_summary,
+    CompactAnalysisQuery, CompactRunListQuery, CompactSummaryQuery, WorkflowRuns, WorkflowRunSummary,
+    compact_analysis_query, compact_analysis_response, compact_run_list_query, compact_run_list_response,
+    compact_run_summary_response, compact_summary_query, history_list_base,
+    history_refresh_requested, history_run_parameters, list_history_runs, read_config, run_summary,
 )
 from lab_workflows.common import data_root
 
@@ -572,12 +572,13 @@ def create_router(service, *, include_history=False):
             request: Request,
             limit: int = Query(50, ge=1, le=500),
             offset: int = Query(0, ge=0),
-            query: CompactViewQuery = Depends(compact_view_query),
+            query: CompactRunListQuery = Depends(compact_run_list_query),
         ):
             value = list_history_runs(service, limit, offset, refresh=history_refresh_requested(request),
                                       analysis=query.view == "compact")
             compact = compact_run_list_response(
-                service.adapter.id, value, query, limit=limit, offset=offset
+                service.adapter.id, value, query, limit=limit, offset=offset,
+                parameters_of=lambda run_id: history_run_parameters(service, run_id),
             )
             return compact if compact is not None else value
 

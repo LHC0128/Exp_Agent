@@ -605,6 +605,10 @@ class FakeQueryBackend:
                     )
                 except ValueError as exc:
                     return httpx.Response(500, json={"detail": str(exc)})
+                for run in value["runs"] if (names := params.get_list("parameters")) else []:
+                    run["parameters"] = {name: run["run_id"] for name in names if name != "missing_param"}
+                    if "missing_param" in names:
+                        run["parameters_missing"] = ["missing_param"]
             return httpx.Response(200, json=value)
         summary_prefix = f"/api/experiments/{EXP}/runs/"
         if path.startswith(summary_prefix) and path.endswith("/summary"):
@@ -1665,7 +1669,6 @@ def test_results_metrics_and_parameters_cli_mcp_client_share_shape_and_two_gets(
         ("results", EXP, RUN, "--full", "--metric", "pressure_pa"),
         ("results", EXP, RUN, "--full", "--parameter", "amp"),
         ("results", EXP, "--metric", "pressure_pa"),
-        ("results", EXP, "--parameter", "amp"),
         ("results", EXP, RUN, "--metric", "a", "--metric", "a"),
         ("results", EXP, RUN, "--parameter", "amp", "--parameter", "amp"),
         ("results", EXP, RUN, "--metric", "../escape"),
@@ -2084,6 +2087,14 @@ def test_job_unknown_exits_2_without_json(cli, backend):
 
 
 # ---------------------------------------------------------------- results
+
+
+def test_results_list_by_parameter_attaches_values_per_run(cli, backend):
+    code, payload, err = cli("results", EXP, "--parameter", "amp", "--parameter", "missing_param")
+    assert code == EXIT_OK, err
+    assert backend.requests[-1].url.params.get_list("parameters") == ["amp", "missing_param"]
+    assert [(run["run_id"], run["parameters"], run["parameters_missing"]) for run in payload["runs"]] == [
+        (run["run_id"], {"amp": run["run_id"]}, ["missing_param"]) for run in RUNS_COMPACT]
 
 
 def test_results_list_defaults_and_pagination_params(cli, backend):

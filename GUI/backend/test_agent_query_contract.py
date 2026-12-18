@@ -360,6 +360,20 @@ def test_shared_history_list_and_summary_shape_with_isolated_fake_runs(client, t
             "artifact_count": 3,
         }],
     }
+    # 按参数列出：取值与 summary 的 parameters 同源，快照里没有的键列入 parameters_missing。
+    by_parameter = client.get(
+        f"/api/experiments/{experiment_id}/runs",
+        params=[("view", "compact"), ("limit", "2"), ("parameters", "mode"), ("parameters", "missing_param")],
+    ).json()
+    assert [(run["run_id"], run["parameters"], run["parameters_missing"]) for run in by_parameter["runs"]] == [
+        (new_id, {"mode": "time"}, ["missing_param"]), (old_id, {"mode": "time"}, ["missing_param"])]
+    bad_name = client.get(f"/api/experiments/{experiment_id}/runs",
+                          params=[("view", "compact"), ("parameters", "a b")])
+    assert bad_name.status_code == 422
+    # 未接取参函数的旧实验路由明确拒绝，不静默忽略。
+    legacy = client.get("/api/experiments/bell-bloom-z-field-calibration/runs",
+                        params=[("view", "compact"), ("parameters", "mode")])
+    assert legacy.status_code == 422 and "逐个运行" in legacy.json()["detail"]
 
     summary_response = client.get(f"/api/experiments/{experiment_id}/runs/{new_id}/summary")
     assert summary_response.status_code == 200
@@ -712,6 +726,25 @@ def test_capabilities_discovery_read_only(client):
     assert not {item["id"] for item in active}.intersection(ARCHIVED_EXPERIMENTS)
     assert path.read_bytes() == before
     assert client.get("/api/capabilities?category=unknown").status_code == 422
+
+
+def test_experiment_doc_outline_and_sections_through_http_cli_and_mcp(client, monkeypatch):
+    from tools.lab_client import execute
+    from tools.lab_mcp_server import call_doc
+
+    monkeypatch.setattr(main, "ROOT", Path(__file__).resolve().parents[2])
+    experiment_id = "mx-sine-control-field-optimization"
+    lab = LabClient(client)
+    code, outline = execute(["doc", experiment_id], lab)
+    assert code == 0 and outline == call_doc(lab, experiment_id)["report"]
+    titles = [item["title"] for item in outline["sections"]]
+    assert {"frontmatter", "参数", "安全收尾与边界"} <= set(titles)
+    assert all("text" not in item for item in outline["sections"])
+    code, picked = execute(["doc", experiment_id, "--section", "参数", "--section", "安全收尾"], lab)
+    assert code == 0 and [item["title"] for item in picked["sections"]] == ["参数", "安全收尾与边界"]
+    assert sum(len(item["text"].encode()) for item in picked["sections"]) < outline["bytes"] / 2
+    assert client.get(f"/api/experiments/{experiment_id}/doc", params={"section": "不存在"}).status_code == 422
+    assert client.get("/api/experiments/no-such-experiment/doc").status_code == 404
 
 
 def test_knowledge_discovery_read_only(client, monkeypatch):

@@ -14,15 +14,16 @@
 | --- | --- | --- | --- |
 | 1. 能力发现 | `capabilities [--category TYPE] [--query TEXT]` | `GET /api/capabilities` | `lab_capabilities` |
 | 2. 实验目录 | `list [--query TEXT]` | `GET /api/experiments?view=compact` | `lab_list_experiments` |
-| 3. 实验详情 | `show EXP [--full]` | `GET /api/experiments/{id}?view=compact`（`--full` 加 `full=true`） | `lab_show` |
+| 3. 实验详情 | `show EXP [--full]`；文档按节读 `doc EXP [--section 标题]` | `GET /api/experiments/{id}?view=compact`（`--full` 加 `full=true`）；`GET /api/experiments/{id}/doc?section=` | `lab_show`、`lab_doc` |
 | 4. 运行或提交 | `run EXP --allow EXP [--allow-param 名=下:上] [--param 名=值] [--dry-run]`；后台显式步骤 `submit EXP --allow EXP --steps a,b ...` | `POST /api/experiments/{id}/preflight` 后 `POST .../runs` 或 `POST .../sessions` | `lab_run`、`lab_submit` |
 | 5. 等待终态 | `wait JOB_ID [--timeout N]` | `GET /api/jobs/{job_id}?view=compact` | `lab_wait` |
 | 6. 读结果 | `results EXP [RUN] [--metric PATH] [--parameter NAME] [--text] [--table NAME]` | `GET .../runs?view=compact` 或 `.../summary?view=compact` | `lab_results` |
 | 7. 分析 | `analysis EXP RUN [--table NAME [--columns a,b] [--limit N] [--offset M] \| --full]`（只读）；`analyze EXP RUN --revision N --steps B01,B02`（写分析产物） | `GET .../analysis?view=compact`（`--full` 不带 view）或 `POST /api/experiments/{id}/runs/{run_id}/analysis` | `lab_analysis`、`lab_analyze` |
 | 8. 取消 | `cancel JOB_ID` | `POST /api/jobs/{job_id}/cancel` 后 `GET /api/jobs/{job_id}` | `lab_cancel` |
 
-- `show` 带实验简介 `description`（测什么、各步骤做什么、怎样结束），了解实验先读它；`docs/experiments/` 正文给人看，只在要推导原理时按需查。
+- `show` 带实验简介 `description`（测什么、各步骤做什么、怎样结束），了解实验先读它。参数含义、主场模式、会动哪些输出与安全收尾等细节在说明文档里：先 `doc EXP` 看章节大纲（标题与字节数），再 `doc EXP --section 参数 --section 安全收尾` 只取要用的节（标题子串匹配，可重复）。
 - `run` 终态默认是紧凑报告：`status`、各步骤状态 `steps`、`safety_shutdown`、`run_dir` 与下一步读回命令 `next`；排查时加 `--full`（MCP `full=true`）取完整报告。`run`/`wait` 的进度日志写 stderr，状态或阶段变化记一行，同一阶段内每 10% 记一行。
+- 跨运行查参数：`results EXP --parameter FREQUENCIES_HZ --parameter Y_RF_VPP` 给列表里每个运行附这些历史参数的取值（与单运行摘要同源，快照缺的键列在 `parameters_missing`），一次查完，不必逐个运行查询。
 - 估运行耗时：`results EXP` 的运行条目带 `duration_s`（运行目录开始时刻到采集结束的秒数），按点数比例外推下一轮；运行中看 `wait`/`job` 的 `estimated_remaining_seconds`。
 - `run` 阻塞到终态（默认 `--timeout 3600`、`--cleanup-timeout 600`）；`submit` 与 `analyze` 立即返回 `job_id`，用 `wait` 跟踪，后台提交不自动分析。`--dry-run` 只预检不启动；`script-run PATH --allow-script PATH -- <参数>` 经 GUI 代跑脚本。
 - 任务查询成功（退出码 0）不代表实验成功：读 `status`、`error`、`completion_status`、`analysis_status`、`criteria_pass`；`completed` 不代表科学验收通过，`criteria_pass=null` 不等于通过。其他只读命令 `status`、`job`、`jobs`、`compare`、`compose`、`device-read` 及字段细节见 [agent_lab.md](agent_lab.md)。

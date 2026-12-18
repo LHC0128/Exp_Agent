@@ -39,10 +39,11 @@ python -m venv .cache\mcp-env
 | `lab_capabilities` | `capabilities` | `category`、`query`、`limit=10`、`offset=0` |
 | `lab_list_experiments` | `list` | `include_archived=False`、`query=None` |
 | `lab_show` | `show EXP [--full]` | `experiment_id`、`full=False` |
+| `lab_doc` | `doc EXP [--section 标题]...` | `experiment_id`、`sections=None`（不传返回章节大纲） |
 | `lab_job_summary` | `job [--compact]` | `job_id`、`compact=False` |
 | `lab_jobs` | `jobs` | `request_id`、`experiment_id`、`status`、`kind`、`setup_id`、`limit=20`、`offset=0` |
 | `lab_wait` | `wait [--compact]` | `job_id`、`timeout=3600.0`、`compact=False` |
-| `lab_results` | `results` | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None`、`table=None`、`columns=None` |
+| `lab_results` | `results` | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None`（不传 `run_id` 时给列表里每个运行附取值）、`table=None`、`columns=None` |
 | `lab_compare` | `compare` | `experiment_id`、`run_ids`（必填列表）、`budget=10`、`metrics=None`、`parameters=None` |
 | `lab_compose` | `compose` | `source_experiment_id`、`run_id`、`target_experiment_id`、`metrics=None`、`parameters=None`（目标字段→源指标路径/历史参数名） |
 | `lab_analysis` | `analysis` | `experiment_id`、`run_id`、`full=False`、`table=None`、`columns=None`、`limit=None`（服务端默认 50，上限 500）、`offset=None` |

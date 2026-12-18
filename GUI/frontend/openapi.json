@@ -3030,6 +3030,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -4658,6 +4679,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -5306,6 +5348,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -5954,6 +6017,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -6602,6 +6686,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -7296,6 +7401,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -7944,6 +8070,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -8592,6 +8739,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -9240,6 +9408,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -9888,6 +10077,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -10536,6 +10746,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -11184,6 +11415,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -11891,6 +12143,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -12539,6 +12812,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -13187,6 +13481,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -13835,6 +14150,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -14483,6 +14819,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -15131,6 +15488,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -15779,6 +16157,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -16486,6 +16885,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -17193,6 +17613,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -17900,6 +18341,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -18607,6 +19069,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -19314,6 +19797,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -20021,6 +20525,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -20728,6 +21253,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -21435,6 +21981,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -22142,6 +22709,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -22849,6 +23437,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -23556,6 +24165,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -24158,6 +24788,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -25296,6 +25947,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -25944,6 +26616,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -27082,6 +27775,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -30447,6 +31161,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -30660,6 +31395,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -30872,6 +31628,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -31082,6 +31859,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -31144,6 +31942,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -31502,6 +32321,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -31712,6 +32552,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -31873,6 +32734,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -32377,6 +33259,27 @@
               "default": "default",
               "title": "View"
             }
+          },
+          {
+            "name": "parameters",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "view=compact 时给每个运行附这些历史参数的取值，可重复",
+              "title": "Parameters"
+            },
+            "description": "view=compact 时给每个运行附这些历史参数的取值，可重复"
           }
         ],
         "responses": {
@@ -32785,6 +33688,63 @@
             "schema": {
               "type": "string",
               "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/doc": {
+      "get": {
+        "summary": "Experiment Doc Sections",
+        "description": "实验说明文档：不带 section 返回章节大纲（标题与字节数），带 section 只返回匹配章节的正文。",
+        "operationId": "experiment_doc_sections_api_experiments__experiment_id__doc_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Experiment Id"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section"
             }
           }
         ],

@@ -490,6 +490,16 @@ def test_project_run_list_entry_and_response():
     assert project_run_list_response(compact, experiment_id="exp", limit=2, offset=1) == compact
 
 
+def test_project_run_list_entry_keeps_parameter_values():
+    entry = {"run_id": "r1", "parameters": {"FREQUENCIES_HZ": [5000.0]}, "parameters_missing": ["X"]}
+    assert project_run_list_entry(entry) == entry
+    assert project_run_list_entry({"run_id": "r1", "parameters_error": "读不出"}) == {
+        "run_id": "r1", "parameters_error": "读不出"}
+    for bad in ({"parameters": [1]}, {"parameters_missing": []}, {"parameters_error": ""}):
+        with pytest.raises(ValueError, match="parameters"):
+            project_run_list_entry({"run_id": "r1", **bad})
+
+
 def test_project_run_list_entry_keeps_valid_duration():
     assert project_run_list_entry({"run_id": "r1", "duration_s": 961}) == {"run_id": "r1", "duration_s": 961}
     for bad in (-1, float("nan"), True, "961"):
