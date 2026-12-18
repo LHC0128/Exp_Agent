@@ -21,7 +21,7 @@ def configure_lockin(ctx):
     ctx.dg_am.set_output(False, channel=1)
     ctx.dg_am.set_output(False, channel=2)
     print('  X/Y direct AW: OFF')
-    ctx.dg_sweep.set_output(False, channel=1)
+    ctx.z_drive.set_output(False)
     print('  Z 场: OFF')
     ctx.wait(0.5)
     ctx.sig_cfg = SignalInputConfig(input_index=0, range=ctx.DEMOD0_SIGNAL_RANGE, diff=False)

@@ -1,6 +1,6 @@
 """本实验设备准备、初始条件与配置快照；导入无硬件副作用。"""
 from lab_workflows.steps import initialize_lockin_inputs
-from lab_workflows.devices import create_lockin
+from lab_workflows.devices import create_lockin, create_signal_generator
 import numpy as np
 from lab_workflows.steps.run_directory import write_run_config
 from datetime import datetime
@@ -12,7 +12,10 @@ from tec_controller import TECInstrument
 from sds_acquisition import SDSInstrument
 from functools import partial
 from lab_workflows.common import validate_safety_limit
+from ...steps import RoutedSignalGenerator
+from ...steps.field_drive import ARBITRARY, resolve_drive
 from ...steps.temperature import tec_mapping
+from . import run_format
 
 def settings(ctx):
     apply_runtime_params(vars(ctx), ctx.params)
@@ -27,7 +30,7 @@ def settings(ctx):
     for ctx.k, ctx.v in ctx.FIXED_PARAMS.items():
         validate_safety_limit(ctx.k, ctx.v, ctx.LIMITS)
     validate_safety_limit('Z_magnetic_field', ctx.Z_RF_AMPLITUDE, ctx.LIMITS)
-    validate_safety_limit('rf_coil', 0.0, ctx.LIMITS)
+    validate_safety_limit('Y_magnetic_field', 0.0, ctx.LIMITS)
     if ctx.Z_RF_FREQ_LOG_SPACED:
         ctx.freq_list = np.logspace(np.log10(max(ctx.Z_RF_FREQ_START, 1)), np.log10(ctx.Z_RF_FREQ_STOP), ctx.Z_RF_FREQ_POINTS)
     else:
@@ -46,6 +49,36 @@ def settings(ctx):
     print(f'''  范围: {ctx.phase_list[0]:.1f} ~ {ctx.phase_list[-1]:.1f} deg''')
     print('配置已加载')
 
+
+def _resolve_drive(ctx, key):
+    """按映射解析线圈驱动；DG 端点先经本模块的信号源工厂连接，resolve_drive 按会话 resource 去重复用。"""
+    entry = ctx.MAPPING[key]
+    if entry.get('instrument') == 'signal_generator':
+        ctx.session.connect(f'drive:{key}', entry['resource'], lambda: create_signal_generator(entry))
+    return resolve_drive(key, mapping=ctx.MAPPING, needs=run_format.DRIVE_REQUIREMENTS[key],
+                         session=ctx.session, root=ctx.project_root)
+
+
+def connect_xy_drives(ctx):
+    """X/Y 经驱动层解析，任意波 DG 句柄按逻辑通道 1/2 组成 dg_comp。"""
+    for key in ('X_magnetic_field', 'Y_magnetic_field'):
+        ctx.drives[key] = _resolve_drive(ctx, key)
+    routes = {1: ctx.drives['X_magnetic_field'].require(ARBITRARY), 2: ctx.drives['Y_magnetic_field'].require(ARBITRARY)}
+    # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+    return ctx.session.bind('dg_comp', RoutedSignalGenerator(routes))  # pyright: ignore[reportAbstractUsage]
+
+
+def connect_z_drive(ctx):
+    """Z RF 连续正弦经驱动公开方法写入；设备登记为 z_field，供时钟同步与输出状态使用。"""
+    ctx.z_drive = ctx.drives['Z_magnetic_field'] = _resolve_drive(ctx, 'Z_magnetic_field')
+    ctx.devices['z_field'] = ctx.z_drive.device
+    return ctx.z_drive
+
+
+def drive_snapshots(ctx):
+    """X/Y/Z 驱动快照（后端、端点、能力、限值键、最后指令状态），写入运行配置 drives。"""
+    return {key: drive.snapshot() for key, drive in ctx.drives.items()}
+
 def connect(ctx):
     try:
         ctx.gs_cfg = ctx.MAPPING['main_magnetic_field']
@@ -55,7 +88,7 @@ def connect(ctx):
         ctx.gs.set_current_limit(ctx.LIMITS['main_magnetic_field']['max'] / 1000.0)
         ctx.devices['gs200'] = ctx.gs
         ctx.dg_comp_cfg = ctx.MAPPING['X_magnetic_field']
-        ctx.dg_comp, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_comp', {'x': ('X_magnetic_field', ctx.dg_comp_cfg), 'y': ('Y_magnetic_field', ctx.MAPPING['Y_magnetic_field'])}, logical_channels={'x': 1, 'y': 2})
+        ctx.dg_comp = connect_xy_drives(ctx)
         print(f'''补偿场 DG4000 已连接: {ctx.dg_comp.idn()}''')
         for ctx.ch in (1, 2):
             ctx.dg_comp.set_burst_state(False, channel=ctx.ch)
@@ -73,9 +106,11 @@ def connect(ctx):
             ctx.dg_am.set_output(False, channel=ctx.ch)
         ctx.devices['dg_am'] = ctx.dg_am
         ctx.dg_sweep_cfg = ctx.MAPPING['Z_magnetic_field']
-        ctx.dg_sweep, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_sweep', {'z': ('Z_magnetic_field', ctx.dg_sweep_cfg), 'sequence_2': ('Time_sequence_2', ctx.MAPPING['Time_sequence_2'])}, logical_channels={'z': 1, 'sequence_2': 2})
+        connect_z_drive(ctx).safe_off()
+        # dg_sweep 只保留共同触发（逻辑通道 2）；Z 经驱动写入。
+        ctx.dg_sweep, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_sweep', {'sequence_2': ('Time_sequence_2', ctx.MAPPING['Time_sequence_2'])}, logical_channels={'sequence_2': 2})
         print(f'''dg_sweep DG4000 已连接: {ctx.dg_sweep.idn()}''')
-        for ctx.ch in (1, 2):
+        for ctx.ch in (2,):
             ctx.dg_sweep.set_burst_state(False, channel=ctx.ch)
             ctx.dg_sweep.set_mod_state(False, channel=ctx.ch)
             ctx.dg_sweep.setup_dc(0.0, channel=ctx.ch)
@@ -101,7 +136,7 @@ def connect(ctx):
         initialize_lockin_inputs(ctx.hfi)
         print(f'''HF2 已连接: {ctx.hfi.idn}''')
         ctx.devices['hf2'] = ctx.hfi
-        ctx.clock_sources = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_am': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_temp': 'Temp_Switch', 'dg_laser': 'Pump_laser_power', 'hf2': 'lockin_demod0'})
+        ctx.clock_sources = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_am': 'X_magnetic_field_AM', 'dg_sweep': 'Time_sequence_2', 'dg_mod': 'Pump_modulation', 'dg_temp': 'Temp_Switch', 'dg_laser': 'Pump_laser_power', 'hf2': 'lockin_demod0', 'z_field': 'Z_magnetic_field'})
         ctx.scope = None
         try:
             ctx.scope_cfg = ctx.MAPPING.get('scope_waveform', {})
@@ -165,8 +200,8 @@ def initial_outputs(ctx):
 def write_configuration(ctx):
     ctx.timestamp = datetime.now().strftime('%m%d_%H%M')
     ctx.instrument_snapshot = instrument_config_snapshot(ctx.project_root)
-    ctx.config = {'experiment_id': 'rf-sensitivity-direct-aw-frequency', 'schema_version': ctx.PARAMS.schema_version, 'execution_mode': 'typed_workflow', 'clock_sources': ctx.clock_sources, 'parameters': ctx.PARAMS.to_external(), 'experiment_type': ctx.EXPERIMENT_TYPE, 'purpose': 'RF field frequency response with direct X/Y arbitrary waveforms', 'timestamp': ctx.timestamp, 'run_tag': ctx.RUN_TAG, 'acquisition_mode': ctx.ACQUISITION_MODE, 'freq_sweep': {'Z_RF_FREQ_START_Hz': ctx.Z_RF_FREQ_START, 'Z_RF_FREQ_STOP_Hz': ctx.Z_RF_FREQ_STOP, 'Z_RF_FREQ_POINTS': ctx.Z_RF_FREQ_POINTS, 'Z_RF_FREQ_LOG_SPACED': ctx.Z_RF_FREQ_LOG_SPACED, 'freq_list_Hz': ctx.freq_list.tolist(), 'Z_RF_AMPLITUDE_Vpp': ctx.Z_RF_AMPLITUDE, 'Z_RF_DRIVE_MODE': ctx.Z_RF_DRIVE_MODE, 'Z_RF_PHASE_CONTROL': 'source_phase_adjust', 'FREQ_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S, 'POINT_DURATION_s': ctx.POINT_DURATION_s, 'RESPONSE_N_AVG': ctx.DEMOD3_N_AVG, 'has_baseline': ctx.has_baseline}, 'phase_sweep': {'PHASE_START_deg': ctx.PHASE_START, 'PHASE_STOP_deg': ctx.PHASE_STOP, 'PHASE_POINTS': ctx.PHASE_POINTS, 'phase_list_deg': ctx.phase_list.tolist(), 'PHASE_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S}, 'xy_direct_aw': {'waveform_source': ctx.ARB_WAVEFORM_SOURCE, 'corrected_control_source_run': ctx.CORRECTED_CONTROL_SOURCE_RUN if ctx.ARB_WAVEFORM_SOURCE == 'corrected_run' else None, 'A_ENV_FREQ_Hz': ctx.A_ENV_FREQ, 'XY_CTRL_K_Hz_per_V': ctx.XY_CTRL_K_HZ_PER_V, 'XY_CTRL_B_Hz': ctx.XY_CTRL_B_HZ, 'XY_AW_OUTPUT_VPP_auto': None, 'XY_AW_OUTPUT_OFFSET_V': 0.0, 'XY_CTRL_PHASE_initial_deg': ctx.XY_CTRL_PHASE, 'XY_CTRL_QUAD_deg': ctx.XY_CTRL_QUAD, 'PUMP_MOD_FREQ_Hz': ctx.PUMP_MOD_FREQ, 'ARB_WAVEFORM_FILE': ctx.ARB_WAVEFORM_FILE}, 'xy_trigger': {'source': 'dg_am CH1/CH2 fixed square -> dg_comp Ext Trig', 'XY_TRIGGER_FREQ_Hz': ctx.XY_TRIGGER_FREQ, 'XY_TRIGGER_AMPLITUDE_Vpp': ctx.XY_TRIGGER_AMPLITUDE, 'XY_TRIGGER_OFFSET_V': ctx.XY_TRIGGER_OFFSET, 'XY_TRIGGER_DUTY_pct': ctx.XY_TRIGGER_DUTY, 'XY_TRIGGER_PHASE_deg': ctx.XY_TRIGGER_PHASE}, 'hf2_demod0': {'demod_idx': ctx.DEMOD0_IDX, 'osc_idx': ctx.DEMOD0_OSC_IDX, 'osc_freq_Hz': ctx.DEMOD0_OSC_FREQ, 'signal_range_V': ctx.DEMOD0_SIGNAL_RANGE, 'rate_Sa_s': ctx.DEMOD0_RATE, 'TC_calib_s': ctx.DEMOD0_TC_CALIB, 'TC_meas_s': ctx.DEMOD0_TC_MEAS, 'order': ctx.DEMOD0_ORDER}, 'hf2_demod3': {'demod_idx': ctx.DEMOD3_IDX, 'osc_idx': ctx.DEMOD3_OSC_IDX, 'adcselect': ctx.DEMOD3_ADC_SELECT, 'signal_source': 'physical_loopback_auxout2_demod0_y_to_signal_input2', 'physical_link': 'AuxOut2 → physical cable → Signal Input 2 DC → Demod3', 'TC_min_s': ctx.DEMOD3_TC_MIN_s, 'TC_period_fraction': ctx.DEMOD3_TC_PERIOD_FRACTION, 'rate_Sa_s': ctx.DEMOD3_RATE, 'order': ctx.DEMOD3_ORDER, 'N_AVG': ctx.DEMOD3_N_AVG, 'AVG_INTERVAL_s': ctx.DEMOD3_AVG_INTERVAL_s, 'READ_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S}, 'physical_demod_chain': {'auxout_index': ctx.AUXOUT_INDEX, 'auxout_demod_source': ctx.AUXOUT_SOURCE_DEMOD_IDX, 'auxout_signal_select': {0: 'X', 1: 'Y', 2: 'R', 3: 'Theta'}[ctx.AUXOUT_SOURCE_SELECT], 'auxout_scale': ctx.AUXOUT_SCALE, 'auxout_offset': ctx.AUXOUT_OFFSET, 'sigin2_index': ctx.SIGIN2_INDEX, 'sigin2_DC_coupling': not ctx.SIGIN2_AC_COUPLING, 'sigin2_range_V': ctx.SIGIN2_RANGE, 'note': 'Legacy adcselect=2 is NOT usable. Physical loopback is required.'}, 'pump_modulation': {'PUMP_MOD_FREQ_Hz': ctx.PUMP_MOD_FREQ, 'PUMP_MOD_DUTY_pct': ctx.PUMP_MOD_DUTY, 'PUMP_MOD_AMPLITUDE_Vpp': ctx.PUMP_MOD_AMPLITUDE}, 'fixed_params': ctx.FIXED_PARAMS, 'Z_V_to_nT': ctx.Z_V_TO_NT, 'rf_coil_shared_channel_note': 'RF coil and Y_magnetic_field share the endpoint declared by the current mapping. When Z RF field output is ON, Y compensation field output MUST be OFF.', 'device_library_revision': ctx.instrument_snapshot['device_library_revision'], 'physical_mapping_revision': ctx.instrument_snapshot['physical_mapping_revision'], 'device_library_snapshot': ctx.instrument_snapshot['device_library'], 'physical_mapping_snapshot': ctx.instrument_snapshot['physical_mappings'], 'mapping_snapshot': ctx.instrument_snapshot['resolved_mapping'], 'coil_snapshot': ctx.instrument_snapshot['coils'],'safety_limits_snapshot': {key: ctx.LIMITS[key] for key in ctx.LIMITS if key in ('X_magnetic_field', 'Y_magnetic_field', 'Z_magnetic_field', 'X_magnetic_field_AM', 'Y_magnetic_field_AM', 'rf_coil', 'main_magnetic_field', 'Pump_modulation', 'Time_sequence', 'Temp_Switch', 'temperature')}}
-    ctx.config.update(setup_id=ctx.instrument_snapshot['setup_id'], setup_label=ctx.instrument_snapshot['setup_label'])
+    ctx.config = {'experiment_id': 'rf-sensitivity-direct-aw-frequency', 'schema_version': ctx.PARAMS.schema_version, 'execution_mode': 'typed_workflow', 'clock_sources': ctx.clock_sources, 'parameters': ctx.PARAMS.to_external(), 'experiment_type': ctx.EXPERIMENT_TYPE, 'purpose': 'RF field frequency response with direct X/Y arbitrary waveforms', 'timestamp': ctx.timestamp, 'run_tag': ctx.RUN_TAG, 'acquisition_mode': ctx.ACQUISITION_MODE, 'freq_sweep': {'Z_RF_FREQ_START_Hz': ctx.Z_RF_FREQ_START, 'Z_RF_FREQ_STOP_Hz': ctx.Z_RF_FREQ_STOP, 'Z_RF_FREQ_POINTS': ctx.Z_RF_FREQ_POINTS, 'Z_RF_FREQ_LOG_SPACED': ctx.Z_RF_FREQ_LOG_SPACED, 'freq_list_Hz': ctx.freq_list.tolist(), 'Z_RF_AMPLITUDE_Vpp': ctx.Z_RF_AMPLITUDE, 'Z_RF_DRIVE_MODE': ctx.Z_RF_DRIVE_MODE, 'Z_RF_PHASE_CONTROL': 'source_phase_adjust', 'FREQ_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S, 'POINT_DURATION_s': ctx.POINT_DURATION_s, 'RESPONSE_N_AVG': ctx.DEMOD3_N_AVG, 'has_baseline': ctx.has_baseline}, 'phase_sweep': {'PHASE_START_deg': ctx.PHASE_START, 'PHASE_STOP_deg': ctx.PHASE_STOP, 'PHASE_POINTS': ctx.PHASE_POINTS, 'phase_list_deg': ctx.phase_list.tolist(), 'PHASE_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S}, 'xy_direct_aw': {'waveform_source': ctx.ARB_WAVEFORM_SOURCE, 'corrected_control_source_run': ctx.CORRECTED_CONTROL_SOURCE_RUN if ctx.ARB_WAVEFORM_SOURCE == 'corrected_run' else None, 'A_ENV_FREQ_Hz': ctx.A_ENV_FREQ, 'XY_CTRL_K_Hz_per_V': ctx.XY_CTRL_K_HZ_PER_V, 'XY_CTRL_B_Hz': ctx.XY_CTRL_B_HZ, 'XY_AW_OUTPUT_VPP_auto': None, 'XY_AW_OUTPUT_OFFSET_V': 0.0, 'XY_CTRL_PHASE_initial_deg': ctx.XY_CTRL_PHASE, 'XY_CTRL_QUAD_deg': ctx.XY_CTRL_QUAD, 'PUMP_MOD_FREQ_Hz': ctx.PUMP_MOD_FREQ, 'ARB_WAVEFORM_FILE': ctx.ARB_WAVEFORM_FILE}, 'xy_trigger': {'source': 'dg_am CH1/CH2 fixed square -> dg_comp Ext Trig', 'XY_TRIGGER_FREQ_Hz': ctx.XY_TRIGGER_FREQ, 'XY_TRIGGER_AMPLITUDE_Vpp': ctx.XY_TRIGGER_AMPLITUDE, 'XY_TRIGGER_OFFSET_V': ctx.XY_TRIGGER_OFFSET, 'XY_TRIGGER_DUTY_pct': ctx.XY_TRIGGER_DUTY, 'XY_TRIGGER_PHASE_deg': ctx.XY_TRIGGER_PHASE}, 'hf2_demod0': {'demod_idx': ctx.DEMOD0_IDX, 'osc_idx': ctx.DEMOD0_OSC_IDX, 'osc_freq_Hz': ctx.DEMOD0_OSC_FREQ, 'signal_range_V': ctx.DEMOD0_SIGNAL_RANGE, 'rate_Sa_s': ctx.DEMOD0_RATE, 'TC_calib_s': ctx.DEMOD0_TC_CALIB, 'TC_meas_s': ctx.DEMOD0_TC_MEAS, 'order': ctx.DEMOD0_ORDER}, 'hf2_demod3': {'demod_idx': ctx.DEMOD3_IDX, 'osc_idx': ctx.DEMOD3_OSC_IDX, 'adcselect': ctx.DEMOD3_ADC_SELECT, 'signal_source': 'physical_loopback_auxout2_demod0_y_to_signal_input2', 'physical_link': 'AuxOut2 → physical cable → Signal Input 2 DC → Demod3', 'TC_min_s': ctx.DEMOD3_TC_MIN_s, 'TC_period_fraction': ctx.DEMOD3_TC_PERIOD_FRACTION, 'rate_Sa_s': ctx.DEMOD3_RATE, 'order': ctx.DEMOD3_ORDER, 'N_AVG': ctx.DEMOD3_N_AVG, 'AVG_INTERVAL_s': ctx.DEMOD3_AVG_INTERVAL_s, 'READ_SETTLE_TIME_s': ctx.SYSTEM_SETTLE_S}, 'physical_demod_chain': {'auxout_index': ctx.AUXOUT_INDEX, 'auxout_demod_source': ctx.AUXOUT_SOURCE_DEMOD_IDX, 'auxout_signal_select': {0: 'X', 1: 'Y', 2: 'R', 3: 'Theta'}[ctx.AUXOUT_SOURCE_SELECT], 'auxout_scale': ctx.AUXOUT_SCALE, 'auxout_offset': ctx.AUXOUT_OFFSET, 'sigin2_index': ctx.SIGIN2_INDEX, 'sigin2_DC_coupling': not ctx.SIGIN2_AC_COUPLING, 'sigin2_range_V': ctx.SIGIN2_RANGE, 'note': 'Legacy adcselect=2 is NOT usable. Physical loopback is required.'}, 'pump_modulation': {'PUMP_MOD_FREQ_Hz': ctx.PUMP_MOD_FREQ, 'PUMP_MOD_DUTY_pct': ctx.PUMP_MOD_DUTY, 'PUMP_MOD_AMPLITUDE_Vpp': ctx.PUMP_MOD_AMPLITUDE}, 'fixed_params': ctx.FIXED_PARAMS, 'Z_V_to_nT': ctx.Z_V_TO_NT, 'rf_coil_shared_channel_note': 'RF coil and Y_magnetic_field share the endpoint declared by the current mapping. When Z RF field output is ON, Y compensation field output MUST be OFF.', 'device_library_revision': ctx.instrument_snapshot['device_library_revision'], 'physical_mapping_revision': ctx.instrument_snapshot['physical_mapping_revision'], 'device_library_snapshot': ctx.instrument_snapshot['device_library'], 'physical_mapping_snapshot': ctx.instrument_snapshot['physical_mappings'], 'mapping_snapshot': ctx.instrument_snapshot['resolved_mapping'], 'coil_snapshot': ctx.instrument_snapshot['coils'],'safety_limits_snapshot': {key: ctx.LIMITS[key] for key in ctx.LIMITS if key in ('X_magnetic_field', 'Y_magnetic_field', 'Z_magnetic_field', 'X_magnetic_field_AM', 'Y_magnetic_field_AM', 'main_magnetic_field', 'Pump_modulation', 'Time_sequence', 'Temp_Switch', 'temperature')}}
+    ctx.config.update(setup_id=ctx.instrument_snapshot['setup_id'], setup_label=ctx.instrument_snapshot['setup_label'], drives=drive_snapshots(ctx))
     ctx.config_path = ctx.run_dir / 'experiment_config.yaml'
     write_run_config(ctx.config_path, ctx.config)
     print(f'''实验配置已保存: {ctx.config_path}''')

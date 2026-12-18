@@ -130,11 +130,9 @@ def configure_dg_am_reference_trigger(ctx):
         ctx.dg_am.phase_init(channel=ch)
     print(f'''dg_am CH1/CH2: fixed square {ctx.XY_TRIGGER_FREQ} Hz, outputs ON -> dg_comp Ext Trig''')
 
-def apply_z_rf_phase(ctx, dg_sweep_inst, phase_deg):
-    """调整连续 Z 射频正弦波相位，不使用 Burst 或外触发。"""
-    dg_sweep_inst.set_burst_state(False, channel=1)
-    dg_sweep_inst.set_mod_state(False, channel=1)
-    dg_sweep_inst.set_phase_adjust(float(phase_deg), channel=1)
+def apply_z_rf_phase(ctx, z_drive, phase_deg):
+    """调整连续 Z 射频正弦波相位，不使用 Burst 或外触发；Burst/调制已在频点配置时由 start_sine 关闭。"""
+    z_drive.set_phase(float(phase_deg))
 
 def read_demod_theta_deg(ctx, demod_idx=None):
     if demod_idx is None:
