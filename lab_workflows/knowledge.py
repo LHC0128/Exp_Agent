@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 import re
 from pathlib import Path
@@ -30,6 +31,8 @@ _STATUSES = ("confirmed", "recorded", "recalled")
 _BASES = ("theory", "historical", "measured")
 _SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 _METHOD_TITLE = "先估量级"
+# 事实卡里可按 query 收窄的分区与各自的条目键。
+_CARD_SECTIONS = {"focus": "id", "parameters": "id", "anchors": "name"}
 
 
 def _method(root: Path) -> dict[str, str] | None:
@@ -189,6 +192,39 @@ def _coil_view(root: Path, parameters: list[dict[str, Any]]) -> dict[str, Any] |
     )
 
 
+def _mentions(name: str, text: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) is not None
+
+
+def _narrow_card(card: dict[str, Any], query: str) -> dict[str, Any]:
+    """带 query 时事实卡只留匹配条目，再补一跳 id 关联，略去的条数记在 ``omitted``。
+
+    一跳关联指：说明里提到命中条目 id 的条目，以及命中条目说明里提到的条目。主要矛盾常记在
+    相邻参数的说明里（如回路电阻条目记着 β 不闭合），只按字面匹配会把它漏掉。
+    线圈台账只在留下的参数挂了线圈或回路、或 query 命中台账时附上。
+    """
+    text = {(section, entry[key]): json.dumps(entry, ensure_ascii=False, default=str)
+            for section, key in _CARD_SECTIONS.items() for entry in card[section]}
+    hits = {key for key, body in text.items() if _query_matches(query, body)}
+    kept = hits | {key for key, body in text.items() for hit in hits
+                   if _mentions(hit[1], body) or _mentions(key[1], text[hit])}
+    narrowed = dict(card)
+    omitted = {}
+    for section, key in _CARD_SECTIONS.items():
+        narrowed[section] = [entry for entry in card[section] if (section, entry[key]) in kept]
+        if dropped := len(card[section]) - len(narrowed[section]):
+            omitted[section] = dropped
+    if "coils" in card and not (
+        any("coil" in entry or "loop" in entry for entry in narrowed["parameters"])
+        or _query_matches(query, json.dumps(card["coils"], ensure_ascii=False))
+    ):
+        del narrowed["coils"]
+        omitted["coils"] = 1
+    if omitted:
+        narrowed["omitted"] = omitted
+    return narrowed
+
+
 def _notes(root: Path) -> list[tuple[str, Path, str]]:
     """发现带 frontmatter 的笔记，按文件名排序；无 frontmatter 的文件视为草稿。"""
     directory = root / "research"
@@ -215,6 +251,7 @@ def knowledge(
 
     未指定 ``topic`` 时顶层另附 ``method``：判读物理问题的「先估量级」三步法原文。
     指定 ``topic`` 时默认不附事实卡 ``current``（索引查询已给过），``with_card`` 为真才附。
+    带 ``query`` 时事实卡按 :func:`_narrow_card` 收窄，不带 query 返回全卡。
     """
     _validate_limit(limit)
     _validate_offset(offset)
@@ -265,6 +302,7 @@ def knowledge(
     if topic is None and (method := _method(root)) is not None:
         result["method"] = method
     if topic is None or with_card:
-        result["current"] = _load_card(root, active)
+        card = _load_card(root, active)
+        result["current"] = _narrow_card(card, query) if query and card is not None else card
     result.update(total=len(items), limit=limit, offset=offset, items=items[offset:offset + limit])
     return result

@@ -16,7 +16,7 @@
 | CLI 命令 | 用途 | 对应 HTTP（运行目录 GUI） | 性质 |
 | --- | --- | --- | --- |
 | `status` | GUI 健康状态与任务列表 | `GET /api/health` + `GET /api/jobs` | 只读 |
-| `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail] [--with-card]` | 当前装置事实卡（研究焦点、带来源参数、标明 `basis` 的量级锚点）、判读方法 `method` 与[研究笔记](../research/README.md)；`--topic` 只给笔记，`--with-card` 才附事实卡 | `GET /api/knowledge`（`--with-card` 加 `with_card=true`） | 只读 |
+| `knowledge [--query TEXT] [--topic ID] [--experiment-id EXP] [--category TYPE] [--detail] [--with-card]` | 当前装置事实卡（研究焦点、带来源参数、标明 `basis` 的量级锚点）、判读方法 `method` 与[研究笔记](../research/README.md)；`--query` 同时收窄事实卡（匹配条目加一跳 id 关联，略去条数见 `current.omitted`），`--topic` 只给笔记，`--with-card` 才附事实卡 | `GET /api/knowledge`（`--with-card` 加 `with_card=true`） | 只读 |
 | `capabilities [--category TYPE] [--query TEXT] [--limit N] [--offset N]` | 概览或搜索 experiments、instruments、components、development、scripts | `GET /api/capabilities` | 只读 |
 | `list [--all] [--query TEXT]` | 实验目录与筛选 | `GET /api/experiments?view=compact`（可选 `include_archived`/`query`） | 只读 |
 | `show EXP [--full]` | 默认旧紧凑字段；`--full` 加约束/枚举/分析步骤（`metrics` 恒为 `[]`，无固定指标表） | `GET /api/experiments/{id}?view=compact`（`--full` 带 `full=true`） | 只读 |
@@ -240,7 +240,7 @@
 
 ## 4. 输出格式
 
-- 0/1 时 stdout 为单个紧凑 JSON 对象（无缩进，人读时管道给 `python -m json.tool`；Windows 管道可用 `-X utf8` 指定编码）；MCP 文本结果同样无缩进；2/3 时只在 stderr 输出错误文本，不输出 JSON。
+- 0/1 时 stdout 为单个紧凑 JSON 对象（无缩进），直接读；只要一部分时用命令自带的筛选或 `python -c` 取字段，重新缩进会让输出约翻倍；Windows 管道可用 `-X utf8` 指定编码；MCP 文本结果同样无缩进；2/3 时只在 stderr 输出错误文本，不输出 JSON。
 - 参数解析/缺少必填参数由 argparse 以退出码 2 结束。
 - 退出码 0/1/2/3 的含义与安全处置统一见 [agent_quickstart.md](agent_quickstart.md)「退出码」，此处不再复述；本手册各命令只补充自身特有的拒绝条件与返回字段。
 

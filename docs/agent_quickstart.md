@@ -40,7 +40,7 @@
 | 2 | 开始前被拒绝或接口错误：参数/授权/预检失败、非运行模式或忙碌、归档实验、旧版 GUI、冲突、`wait` 超时（不取消）等 | stderr 文本，无 JSON；不绕过 |
 | 3 | 已请求取消但未在时限内确认安全收尾（含等待中版本不符） | stderr 文本，无 JSON；立即停止后续全部上机并请用户到 GUI 核查，不要重试 |
 
-- 0/1 时 stdout 为单个紧凑 JSON（无缩进，人读时管道给 `python -m json.tool`；Windows 管道可用 `python -X utf8`）；2/3 时只在 stderr 输出错误文本；缺少必填参数由 argparse 以退出码 2 结束。
+- 0/1 时 stdout 为单个紧凑 JSON（无缩进），直接读；只要一部分时用命令自带的筛选（`--parameter`、`--metric`、`--table`、`--columns`、`--limit`）或 `python -c` 取字段，重新缩进会让输出约翻倍。Windows 管道可用 `python -X utf8`；2/3 时只在 stderr 输出错误文本；缺少必填参数由 argparse 以退出码 2 结束。
 - `wait` 超时或中断返回 2 且明确「未请求取消」，任务仍由 GUI 持有；`job`/`jobs`/`wait` 查询成功即 0，即使任务 `failed`/`cancelled`。
 
 ## 授权与安全
@@ -56,7 +56,7 @@
 
 ## 知识层
 
-`knowledge`（HTTP `GET /api/knowledge`，MCP `lab_knowledge`）返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名检索研究笔记；事实卡是 [research/current.yaml](../research/current.yaml)。锚点的 `basis` 标明依据：`theory` 理论或换算参考，`historical` 历史装置、只当量级，`measured` 本装置实测、来源见 `parameters`。`--topic` 只给笔记，加 `--with-card` 才附事实卡。例：`knowledge --query 线圈`、`knowledge --topic pulse-area --category theory --detail`。
+`knowledge`（HTTP `GET /api/knowledge`，MCP `lab_knowledge`）返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名检索研究笔记；事实卡是 [research/current.yaml](../research/current.yaml)。锚点的 `basis` 标明依据：`theory` 理论或换算参考，`historical` 历史装置、只当量级，`measured` 本装置实测、来源见 `parameters`。带 `--query` 时事实卡只留匹配条目，外加说明里互相引用 id 的条目，略去的条数在 `current.omitted`；不带 query 返回全卡。`--topic` 只给笔记，加 `--with-card` 才附事实卡。例：`knowledge --query 线圈`、`knowledge --topic pulse-area --category theory --detail`。
 
 判读物理问题先估量级：一行写出主导关系，代入参数、锚点或运行数据得到量级；量级能区分候选解释或决定下一步测什么就停，直接给结论；不能，只展开会改变结论的那一项。原文在不带 `--topic` 的 `knowledge` 输出的 `method`（同 [research/README.md](../research/README.md)「先估量级」）。
 

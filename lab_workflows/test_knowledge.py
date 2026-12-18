@@ -115,6 +115,29 @@ def _card(tmp_path, text):
     (tmp_path / "research/current.yaml").write_text(text, encoding="utf-8")
 
 
+def test_query_narrows_card_and_keeps_one_hop_relations(tmp_path):
+    _card(tmp_path, """updated: 2026-12-18
+focus:
+  - {id: sine-main, question: 正弦控制提高相位灵敏度, experiments: [], since: 2026-12-14}
+  - {id: pulse, question: π 脉冲拖尾, experiments: [], since: 2026-11-18}
+parameters:
+  - {id: beta_per_vpp, quantity: 正弦控制 β 标定, value: 0.655, unit: 1/Vpp, status: recalled, note: J₁ 零点原位标定}
+  - {id: loop_r, quantity: 回路电阻, value: 72.8, unit: Ω, status: recalled, note: 按 beta_per_vpp 反推 K 不闭合}
+  - {id: fc, quantity: 响应截止, value: 130, unit: Hz, status: recalled, note: 用户口径}
+anchors:
+  - {name: gamma, value: 7, unit: Hz/nT, use: 换算, basis: theory}
+""")
+    full = knowledge(tmp_path)["current"]
+    assert "omitted" not in full and len(full["parameters"]) == 3
+    card = knowledge(tmp_path, query="正弦控制")["current"]
+    # loop_r 字面不含「正弦控制」，但说明里引用了命中的 beta_per_vpp，一跳关联带上。
+    assert [item["id"] for item in card["parameters"]] == ["beta_per_vpp", "loop_r"]
+    assert [item["id"] for item in card["focus"]] == ["sine-main"]
+    assert card["anchors"] == [] and card["omitted"] == {"focus": 1, "parameters": 1, "anchors": 1}
+    # 按主题查笔记时附的事实卡同样随 query 收窄。
+    assert knowledge(tmp_path, query="正弦控制", topic="x", with_card=True)["current"] == card
+
+
 @pytest.mark.parametrize("parameter, message", [
     ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recorded}", "source_run"),
     ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recalled}", "note"),
