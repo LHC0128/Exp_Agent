@@ -145,7 +145,7 @@ class CoilConstantCalibrationParams(ExperimentParams):
 
     # ---- Mx 条件 ----
     y_rf_amplitude_vpp: float = parameter(default=0.05, external_name="Y_RF_AMPLITUDE_VPP",
-        label="Y RF 扫频幅度", unit="Vpp", group="basic", minimum=0.0, safety_key="rf_coil")
+        label="Y RF 扫频幅度", unit="Vpp", group="basic", minimum=0.0, safety_key="Y_magnetic_field")
     frequency_duration_s: float = parameter(default=0.1, external_name="FREQUENCY_DURATION_S",
         label="频点采样时间", unit="s", group="basic", minimum=0.001)
     temp_switch_on_lag_s: float = parameter(default=1.0, external_name="TEMP_SWITCH_ON_LAG_S",

@@ -19,10 +19,13 @@ SOURCE_KEY = "Z_magnetic_field"
 
 SCOPE_KEY = "coil_current_scope"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
+# Y RF 只用普通正弦：DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。旧版本按别名 rf_coil 取同一端点。
+Y_FIELD_KEY = "Y_magnetic_field"
+DRIVE_REQUIREMENTS = {Y_FIELD_KEY: frozenset({"sine"})}
 REQUIRED_MAPPING_KEYS = (
     # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
     "main_magnetic_field", SOURCE_KEY, SCOPE_KEY,
-    "X_magnetic_field", "rf_coil", "Pump_laser_power", "Probe_laser_power",
+    "X_magnetic_field", Y_FIELD_KEY, "Pump_laser_power", "Probe_laser_power",
     "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0",
 )
 # raw/*.npz：DC 核对帧（time/sense_v/meta）、引导频扫与逐电流点频扫。
