@@ -341,6 +341,7 @@ def test_rf_source_switch_requires_new_session(rig):
     assert_safe(rig)
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_real_six_step_order_and_slow_disk(rig, monkeypatch):
     original = np.savez
 

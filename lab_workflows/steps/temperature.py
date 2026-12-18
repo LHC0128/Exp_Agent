@@ -1,10 +1,15 @@
-"""温控开关和温度稳定公共步骤。"""
+"""温控开关和温度稳定公共步骤。
+
+TEC（映射键 ``temperature``）是可选映射：TEC103 正在升级，温控暂由外部处理（另一台电脑监控），
+``params/mapping.yaml`` 没有该条目时实验不连接 TEC，运行记录写 ``mode="external"``；
+新 TEC 接回后恢复映射条目即重新程控。
+"""
 
 from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -14,17 +19,62 @@ from ..common import CancellationToken, ProgressCallback, emit, validate_safety_
 from .coil_drive_chain import SafetyAbort
 
 
+TEC_MAPPING_KEY = "temperature"
+TEC_INSTRUMENT = "tec_controller"
+EXTERNAL_TEMPERATURE_REASON = "温控为外部（TEC 升级中），未接入程控"
+
+
+def tec_mapping(mapping: Mapping[str, Any], models: set[str] | None = None) -> dict[str, Any] | None:
+    """映射里的 TEC 条目；没有 ``temperature`` 映射（温控为外部）时返回 None。
+
+    条目存在但仪器类别不是 ``tec_controller``、或型号不在 ``models`` 内时拒绝，避免把别的设备当 TEC 连接。
+    """
+    config = mapping.get(TEC_MAPPING_KEY)
+    if not config:
+        return None
+    instrument = str(config.get("instrument") or TEC_INSTRUMENT)
+    if instrument != TEC_INSTRUMENT:
+        raise ValueError(f"{TEC_MAPPING_KEY} 映射需要 {TEC_INSTRUMENT}，当前为 {instrument}")
+    if models and str(config.get("model", "")).upper() not in models:
+        raise ValueError(f"{TEC_MAPPING_KEY} 必须映射到 {'/'.join(sorted(models))}")
+    return dict(config)
+
+
+def tec_channel(mapping: Mapping[str, Any]) -> int:
+    """TEC 通道号；没有映射时取 1（只用于记录，不会写入设备）。"""
+    return int((tec_mapping(mapping) or {}).get("channel") or 1)
+
+
+def require_programmable_tec(mapping: Mapping[str, Any], what: str = "SET_TEC_TARGET") -> dict[str, Any]:
+    """要求程控 TEC 的设置在没有 ``temperature`` 映射时拒绝；返回 TEC 映射。"""
+    config = tec_mapping(mapping)
+    if config is None:
+        raise ValueError(f"{what}：{EXTERNAL_TEMPERATURE_REASON}；关闭该选项后由外部温控维持温度")
+    return config
+
+
 @dataclass(frozen=True, slots=True)
 class TemperatureControlStatus:
-    """一次实验的 TEC 控制状态。"""
+    """一次实验的 TEC 控制状态；``mode`` 为 ``program``（实验下发）或 ``external``（外部温控）。"""
 
     target_temperature_c: float
     actual_temperature_c: float | None
     controlled_by_experiment: bool
     control_source: str
+    mode: str = "program"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def external_temperature_record(target_c: float | None = None, *, readback: bool = False) -> dict[str, Any]:
+    """外部温控时写进运行记录的温度块：实验不下发目标，温度由外部维持。
+
+    ``readback`` 为真表示 TEC 已接入、实验只回读温度；为假表示没有 ``temperature`` 映射，实验不连接 TEC。
+    """
+    return dict(target_temperature_c=None if target_c is None else float(target_c), actual_temperature_c=None,
+                controlled_by_experiment=False, control_source="external", mode="external", readback=bool(readback),
+                reason="实验只回读 TEC 温度，不下发目标" if readback else EXTERNAL_TEMPERATURE_REASON)
 
 
 def _report_temperature_warning(
@@ -167,14 +217,17 @@ def configure_temperature_control(
     progress: ProgressCallback | None = None,
     stability_waiter: Callable[..., float] | None = None,
 ) -> TemperatureControlStatus:
-    """只下发目标温度；旧判稳关键字保留兼容，不启停 TEC 或等待温稳。"""
+    """只下发目标温度；旧判稳关键字保留兼容，不启停 TEC 或等待温稳。
+
+    ``tec`` 为 None（没有 ``temperature`` 映射或连接失败）时按外部温控记录、不中止。
+    """
     validate_safety_limit("temperature", float(target_c))
     if tec is None:
         _report_temperature_warning(
             progress,
             (
-                "TEC 未连接，已跳过目标温度设置；"
-                f"请确认外部温控软件维持 {target_c:.2f} °C。"
+                "TEC 未接入程控（温控为外部或未连接），已跳过目标温度设置；"
+                f"请确认外部温控维持 {target_c:.2f} °C。"
             ),
         )
         return TemperatureControlStatus(
@@ -182,6 +235,7 @@ def configure_temperature_control(
             actual_temperature_c=None,
             controlled_by_experiment=False,
             control_source="external_software",
+            mode="external",
         )
 
     tec.set_target_temperature(float(target_c), channel=channel)

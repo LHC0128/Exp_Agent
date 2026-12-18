@@ -9,6 +9,7 @@ from ...steps import (initialize_lockin_inputs, synchronize_connected_clocks,
     DGChannelShutdown, DisconnectTarget, ShutdownAction, STANDARD_PRESERVED_OUTPUTS,
     TemperatureSwitchRestore, configure_fixed_dc_field, configure_main_field,
     configure_temperature_control, set_temperature_switch, run_safety_shutdown)
+from ...steps.temperature import tec_channel, tec_mapping
 from ._helpers import sleep
 from .definition import validate_hardware
 from .run_format import EXPERIMENT_ID, REQUIRED_MAPPING_KEYS, DG_KEYS, OFF_KEYS
@@ -38,8 +39,8 @@ def connect_devices(session, mapping):
         lambda: create_lockin(config),
     )
     initialize_lockin_inputs(devices["hf2"])
-    config = mapping["temperature"]
-    devices["tec"] = session.connect_optional("tec", config["resource"], lambda: TECInstrument(port=config["resource"]), device_label="TEC103")
+    config = tec_mapping(mapping)
+    devices["tec"] = None if config is None else session.connect_optional("tec", config["resource"], lambda: TECInstrument(port=config["resource"]), device_label="TEC103")
     return devices
 
 
@@ -63,7 +64,7 @@ def configure_outputs(params, devices, channels, mapping, directory):
     clocks = configure_clocks(devices, mapping)
     configure_initial_outputs(params, devices, channels, mapping)
     temperature = configure_temperature_control(devices.get("tec"), params.temperature_c,
-        channel=mapping["temperature"]["channel"])
+        channel=tec_channel(mapping))
     configure_pump(params, devices, channels)
     actual_rate, snapshot = configure_response(params, devices)
     directory.update_config(clock_sources=clocks, temperature_control=temperature.to_dict(),

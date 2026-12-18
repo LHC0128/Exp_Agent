@@ -27,7 +27,7 @@ TEC_KEY = "temperature"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, X_KEY, RF_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-                         SCOPE_KEY, MAIN_FIELD_KEY, TEC_KEY)
+                         SCOPE_KEY, MAIN_FIELD_KEY)
 # raw/：scan.csv 每行一个读数；逐点文件保存该次读数的完整序列——单相位为 R_<width>_<repeat>.csv，
 # 多相位为 R_<width>_p<phase>_<repeat>.csv；phase_scan.csv 保存 A03 相位粗扫每个角度的读数；
 # 相位曲线在 results/ 下。

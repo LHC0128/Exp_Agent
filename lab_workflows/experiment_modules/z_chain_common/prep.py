@@ -24,11 +24,12 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       initialize_lockin_inputs, restore_main_field_state, run_safety_shutdown,
                       set_temperature_switch, snapshot_main_field_state, synchronize_connected_clocks)
 from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
+from ...steps.temperature import external_temperature_record, tec_mapping
 from . import pulse_shapes
 from .params import (ARB_POINTS, PulseChainParams, amps_per_drive_volt, estimated_peak_current_ma,
                      loop_resistance_ohm, pulse_vpp)
 from .keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, REQUIRED_MAPPING_KEYS, RF_KEY,
-                   SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
+                   SCOPE_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 
 if TYPE_CHECKING:
     from ...device_types import Lockin, Oscilloscope
@@ -164,9 +165,11 @@ def connect(ctx, *, experiment_id):
         main_field = mapping[MAIN_FIELD_KEY]
         devices["gs200"] = session.connect("gs200", str(main_field["resource"]),
                                            lambda: GS200Instrument(main_field["resource"]))
-        tec_config = mapping[TEC_KEY]
-        devices["tec"] = session.connect_optional(
+        # TEC 只回读温度；没有 temperature 映射（温控为外部）时不连接。
+        tec_config = tec_mapping(mapping)
+        devices["tec"] = None if tec_config is None else session.connect_optional(
             "tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC")
+        ctx.state["temperature"] = external_temperature_record(readback=devices["tec"] is not None)
         devices["optional_connection_errors"] = session.optional_connection_errors()
     except BaseException:
         session.cleanup_connection_failure()

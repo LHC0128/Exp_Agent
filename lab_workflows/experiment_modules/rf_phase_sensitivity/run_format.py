@@ -14,7 +14,7 @@ import yaml
 
 from ..z_chain_common.keys import (
     LOCKIN_KEY, MAIN_FIELD_KEY,
-    SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 from .models import RfPhaseSensitivityParams
 from ...common import atomic_write
@@ -22,7 +22,7 @@ from ...common import atomic_write
 # 1200B 已永久拆除：DG 直驱不再要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (
     SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-    MAIN_FIELD_KEY, TEC_KEY,
+    MAIN_FIELD_KEY,
 )
 
 EXPERIMENT_ID = "rf-phase-sensitivity"
@@ -62,7 +62,8 @@ def initial_metadata(p: RfPhaseSensitivityParams) -> dict[str, Any]:
                                         system_settle_s=p.system_settle_s, on_lag_s=p.temp_switch_on_lag_s,
                                         dynamic_on_lag_s=p.dynamic_temp_switch_on_lag_s),
                 temperature=dict(target_temperature_c=p.target_temperature_c if p.set_tec_target else None,
-                                 actual_temperature_c=None, controlled_by_experiment=False),
+                                 actual_temperature_c=None, controlled_by_experiment=False,
+                                 mode="program" if p.set_tec_target else "external"),
                 predicted=dict(z_pulse_vpp=p.pulse_vpp, pulse_period_us=p.pulse_period_us,
                                estimated_peak_current_ma=p.estimated_peak_current_ma,
                                z_drive_amplifier_enabled=False,

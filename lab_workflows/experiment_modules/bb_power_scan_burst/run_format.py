@@ -8,7 +8,7 @@ EXPERIMENT_ID = "bb-power-scan-burst"
 DATA_TYPE = "bb_rpump_power_scan_burst"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
-                         "Time_sequence", "Temp_Switch", "temperature", "scope_waveform")
+                         "Time_sequence", "Temp_Switch", "scope_waveform")
 
 
 def format_block_reason(config):

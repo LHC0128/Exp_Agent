@@ -99,6 +99,7 @@ ACQUISITION_CASES = {
 }
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 class DCScanTests(unittest.TestCase):
     def test_parameters_and_saved_defaults(self):
         saved = ADAPTER.defaults()

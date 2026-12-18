@@ -1,5 +1,6 @@
 """检测链频响独立验收：参数兼容、科学数值、资格与阶段产物。"""
 
+import pytest
 from pathlib import Path
 import shutil
 import tempfile
@@ -16,6 +17,7 @@ from .test_analysis import make_run
 from .test_workflow import ROOT, copy_config, fake_hardware, scan_params
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 class DetectionChainIndependentAcceptance(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="dcfr-independent-")

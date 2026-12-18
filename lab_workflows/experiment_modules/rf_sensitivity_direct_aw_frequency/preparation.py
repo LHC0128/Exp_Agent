@@ -12,6 +12,7 @@ from tec_controller import TECInstrument
 from sds_acquisition import SDSInstrument
 from functools import partial
 from lab_workflows.common import validate_safety_limit
+from ...steps.temperature import tec_mapping
 
 def settings(ctx):
     apply_runtime_params(vars(ctx), ctx.params)
@@ -88,8 +89,8 @@ def connect(ctx):
         ctx.dg_temp, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_temp', {'temp': ('Temp_Switch', ctx.dg_temp_cfg)}, logical_channels={'temp': 2})
         print(f'''温控 DG900 已连接: {ctx.dg_temp.idn()}''')
         ctx.devices['dg_temp'] = ctx.dg_temp
-        ctx.tec_cfg = ctx.MAPPING['temperature']
-        ctx.tec = ctx.session.connect_optional('tec', ctx.tec_cfg['resource'], lambda: TECInstrument(port=ctx.tec_cfg['resource']), device_label='TEC103')
+        ctx.tec_cfg = tec_mapping(ctx.MAPPING)
+        ctx.tec = None if ctx.tec_cfg is None else ctx.session.connect_optional('tec', ctx.tec_cfg['resource'], lambda: TECInstrument(port=ctx.tec_cfg['resource']), device_label='TEC103')
         ctx.devices['tec'] = ctx.tec
         ctx.dg_laser_cfg = ctx.MAPPING['Pump_laser_power']
         ctx.dg_laser, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_laser', {'pump': ('Pump_laser_power', ctx.dg_laser_cfg), 'probe': ('Probe_laser_power', ctx.MAPPING['Probe_laser_power'])}, logical_channels={'pump': 1, 'probe': 2})

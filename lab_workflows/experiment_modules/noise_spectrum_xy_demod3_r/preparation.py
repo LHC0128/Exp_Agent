@@ -12,6 +12,7 @@ from ...steps import (
     connect_signal_generator_routes, initialize_lockin_inputs, synchronize_connected_clocks,
     DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget, run_safety_shutdown,
 )
+from ...steps.temperature import tec_mapping
 from . import run_format
 
 SIGNALS = tuple(key for key in run_format.REQUIRED_MAPPING_KEYS
@@ -59,8 +60,8 @@ def connect(params, mapping, session, devices):
     devices["gs"] = session.connect("gs", str(cfg["resource"]), lambda: GS200Instrument(cfg["resource"]))
     devices["sg"], channels = connect_signal_generator_routes(session, "demod3",
         {key: (key, mapping[key]) for key in SIGNALS})
-    cfg = mapping["temperature"]
-    devices["tec"] = session.connect_optional("tec", str(cfg["resource"]),
+    cfg = tec_mapping(mapping)
+    devices["tec"] = None if cfg is None else session.connect_optional("tec", str(cfg["resource"]),
         lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
     cfg = mapping["lockin_demod0"]
     devices["lockin"] = session.connect("lockin", f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}',

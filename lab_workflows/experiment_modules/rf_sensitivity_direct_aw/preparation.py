@@ -16,6 +16,7 @@ from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
 from ...steps import (DeviceSession, connect_signal_generator_routes, configure_temperature_control,
     set_temperature_switch, DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget,
     STANDARD_PRESERVED_OUTPUTS, run_safety_shutdown)
+from ...steps.temperature import tec_channel, tec_mapping
 from ._helpers import wait
 from .waveform import load_envelope
 from .run_format import EXPERIMENT_ID
@@ -58,7 +59,9 @@ def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, conne
                 ("temp", "Temp_Switch"),
             )
         })
-        gs_config, hf_config, tec_config = (mapping[key] for key in ("main_magnetic_field", "lockin_demod0", "temperature"))
+        gs_config, hf_config = (mapping[key] for key in ("main_magnetic_field", "lockin_demod0"))
+        # 没有 temperature 映射（温控为外部）时不连接 TEC。
+        tec_config = tec_mapping(mapping) if connect_tec else None
         gs = session.connect("gs200", gs_config["resource"], lambda: GS200Instrument(gs_config["resource"]))
         hf2 = session.connect("hf2", f"hf2://{hf_config['host']}:{hf_config['port']}/{hf_config['device_id']}", lambda: create_lockin(hf_config))
         if hf2.model.upper() != hf_config.get("model", "HF2").upper():
@@ -67,7 +70,8 @@ def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, conne
         actual_mapping = mapping | {"lockin_demod0": hf_config | {"model": hf2.model, "capabilities": hf2.capabilities}}
         require_lockin_compatibility(experiment_id, params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(hf2)
-        tec = session.connect_optional("tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC") if connect_tec else None
+        tec = None if tec_config is None else session.connect_optional(
+            "tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC")
         return {"signals": signals, "channels": channels, "gs200": gs, "hf2": hf2, "tec": tec, "optional_connection_errors": session.optional_connection_errors()}
     except BaseException:
         session.cleanup_connection_failure()
@@ -104,7 +108,7 @@ def configure_initial_outputs(ctx):
 
 def configure_temperature(ctx):
     ctx.state["temperature_control"] = configure_temperature_control(aw_devices(ctx)["tec"],
-        ctx.params.temperature, channel=ctx.mapping["temperature"]["channel"],
+        ctx.params.temperature, channel=tec_channel(ctx.mapping),
         ).to_dict()
     ctx.state["optional_connection_errors"] = aw_devices(ctx)["optional_connection_errors"]
 

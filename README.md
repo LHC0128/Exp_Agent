@@ -342,6 +342,8 @@ XY 与 Detection Chain 原会话入口保留默认参数和命令行启动，各
 实验会警告并跳过设温与稳定等待，其他采集流程继续运行。此时请在外部软件中
 确认温度；TEC/PID 专项实验仍要求独占串口。详见
 [`docs/instruments/tec_controller.md`](docs/instruments/tec_controller.md)。
+TEC103 升级期间温控为外部：设备库与映射不登记 TEC，实验不连接 TEC、温度块记 `mode: external`，
+`SET_TEC_TARGET` 在预检拒绝；新 TEC 接回后恢复 `temperature` 映射即可。
 
 相关说明可见：
 

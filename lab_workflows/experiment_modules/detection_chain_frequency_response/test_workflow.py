@@ -1,5 +1,6 @@
 """分步执行、失效传播及真实命令子进程的无硬件回归。"""
 
+import pytest
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from io import StringIO
 from itertools import count
@@ -86,6 +87,7 @@ def fake_hardware(root):
         yield SimpleNamespace(devices=devices, clocks=clocks, rates=rates, acquire=acquire)
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 class DetectionChainWorkflowTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="dcfr-workflow-")

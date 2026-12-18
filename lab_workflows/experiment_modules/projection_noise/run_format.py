@@ -4,7 +4,7 @@ DATA_TYPE = "Projection_noise"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = (
     "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
-    "Pump_laser_power", "Probe_laser_power", "Temp_Switch", "temperature", "scope_waveform",
+    "Pump_laser_power", "Probe_laser_power", "Temp_Switch", "scope_waveform",
     # 只为保护保留通道而检查占用，不连接、不设置载波或门控。
     "Pump_modulation", "Time_sequence",
 )

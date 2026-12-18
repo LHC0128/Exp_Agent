@@ -19,6 +19,7 @@ from ...steps import (
     connect_signal_generator_routes, initialize_lockin_inputs, run_safety_shutdown,
     synchronize_connected_clocks,
 )
+from ...steps.temperature import tec_channel, tec_mapping
 from .acquisition import RuntimeCancellation, set_temp_switch, wait_for_settle
 from .phase import demod_config
 from lockin_amplifier import demod
@@ -69,8 +70,8 @@ def connect_devices(session, mapping):
     devices["hf2"] = session.connect(
         "hf2", f"hf2://{config.get('host', '127.0.0.1')}/{config['device_id']}", lambda: create_lockin(config))
     initialize_lockin_inputs(devices["hf2"])
-    config = mapping["temperature"]
-    devices["tec"] = session.connect_optional(
+    config = tec_mapping(mapping)
+    devices["tec"] = None if config is None else session.connect_optional(
         "tec", config["resource"], lambda: TECInstrument(port=config["resource"]), device_label="TEC103")
     return devices, channels
 
@@ -98,7 +99,7 @@ def configure_initial_outputs(ctx):
     gs.set_current(params.main_magnetic_field / 1000)
     gs.set_output(True)
     set_temp_switch(devices["dg_temp"], channels["Temp_Switch"], True)
-    channel = int(ctx.mapping["temperature"]["channel"])
+    channel = tec_channel(ctx.mapping)
     ctx.state["temperature_control"] = configure_temperature_control(
         devices["tec"], params.temperature, channel=channel).to_dict()
 

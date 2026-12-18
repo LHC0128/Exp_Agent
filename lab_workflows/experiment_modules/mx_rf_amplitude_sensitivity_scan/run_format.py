@@ -19,7 +19,7 @@ from ...common import atomic_write
 from .models import MxRfAmplitudeSensitivityScanParams
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 
 EXPERIMENT_ID = "mx-rf-amplitude-sensitivity-scan"
@@ -41,7 +41,7 @@ def chart_name(static_name: str) -> str:
 
 
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
-    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, TEC_KEY,
+    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
 )
 
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v")}

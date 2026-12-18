@@ -14,6 +14,7 @@ from ...lockin_compatibility import require_lockin_compatibility
 from ...experiment_runtime import check_cancelled
 from ...steps import DeviceSession, connect_signal_generator_routes, synchronize_connected_clocks, configure_temperature_control
 from ...steps.safety_shutdown import disconnect_device_mapping
+from ...steps.temperature import tec_mapping
 from .models import NoiseSpectrumXYParams
 from ._helpers import _RuntimeCancellation, set_temp_switch
 
@@ -128,8 +129,8 @@ def connect_instruments(mapping, *, on_failure=None):
         devices["dg_temp"] = dg_temp
 
         # ---- TEC103: 温度控制器 ----
-        tec_cfg = mapping["temperature"]
-        tec = session.connect_optional(
+        tec_cfg = tec_mapping(mapping)
+        tec = None if tec_cfg is None else session.connect_optional(
             "tec",
             tec_cfg["resource"],
             lambda: TECInstrument(port=tec_cfg["resource"]),

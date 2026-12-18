@@ -17,7 +17,7 @@ import yaml
 from .models import MxStandardRfPhaseSensitivityParams
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 from ..z_chain_common.mx_phase_frames import read_v1_frame
 
@@ -44,7 +44,7 @@ def chart_name(static_name: str) -> str:
 
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或关断，但必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
-    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, TEC_KEY,
+    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
 )
 
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v")}
@@ -115,7 +115,8 @@ def initial_metadata(params) -> dict:
                                 on_lag_s=params.temp_switch_on_lag_s,
                                 dynamic_on_lag_s=params.dynamic_temp_switch_on_lag_s),
         temperature=dict(target_temperature_c=params.target_temperature_c if params.set_tec_target else None,
-                         actual_temperature_c=None, controlled_by_experiment=False),
+                         actual_temperature_c=None, controlled_by_experiment=False,
+                         mode="program" if params.set_tec_target else "external"),
         calibration_formula=dict(k_hz_per_ma=params.cal_k_hz_per_ma, b_hz=params.cal_b_hz,
                                  main_field_current_ma=params.main_field_current_ma),
         carrier=dict(frequency_hz=params.y_rf_freq_hz, vpp=params.y_rf_vpp, vpk=params.y_carrier_vpk,

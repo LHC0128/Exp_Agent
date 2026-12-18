@@ -497,6 +497,7 @@ def test_acquisition_restore_and_config_failure_preserve_original_error(rig, mon
     assert not (ctx.directory.raw / "frequency_response.npz").exists()
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_tec_disconnect_failure_is_reported_without_claiming_disconnected(rig):
     ctx = workflow.Workflow(rig.params)
     ctx.execute(through("A07"))

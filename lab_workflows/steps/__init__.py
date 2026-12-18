@@ -81,9 +81,14 @@ from .safety_shutdown import (
 from .session import DeviceSession
 from .sync_output import arm_sync_output
 from .temperature import (
+    EXTERNAL_TEMPERATURE_REASON,
     TemperatureControlStatus,
     configure_temperature_control,
+    external_temperature_record,
+    require_programmable_tec,
     set_temperature_switch,
+    tec_channel,
+    tec_mapping,
     wait_for_temperature_stable,
     write_temperature_switch_verified,
 )
@@ -132,6 +137,11 @@ __all__ = [
     "configure_mx_z_optimal_control_workpoint",
     "configure_optimal_control_trigger",
     "configure_temperature_control",
+    "EXTERNAL_TEMPERATURE_REASON",
+    "external_temperature_record",
+    "require_programmable_tec",
+    "tec_channel",
+    "tec_mapping",
     "configure_z_optimal_control_output",
     "connect_signal_generator_routes",
     "create_run_directory",

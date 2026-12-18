@@ -628,6 +628,8 @@ def test_preflight_and_defaults():
     assert derived_skip["response_fc_hz_effective"] == pytest.approx(130.0)
     assert ADAPTER.preflight({"TARGET_TEMPERATURE_C": 200.0}) == []
     assert ADAPTER.preflight({"SET_TEC_TARGET": True, "TARGET_TEMPERATURE_C": 200.0})
+    # 温控为外部（TEC 升级中、映射里没有 temperature）：合法温度也拒绝程控下发。
+    assert any("温控为外部" in error for error in ADAPTER.preflight({"SET_TEC_TARGET": True, "TARGET_TEMPERATURE_C": 90.0}))
     fields = MxStandardRfPhaseSensitivityParams().schema(ROOT)["fields"]
     from . import stages
     owned = {key for stage in (*stages.ACQUISITION, *stages.ANALYSIS)

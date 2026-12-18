@@ -13,6 +13,7 @@ from ...steps import (DeviceSession, ScopeAutoRangeState, create_run_directory,
                       snapshot_main_field_state, restore_main_field_state, disconnect_device_mapping)
 from ...steps.main_field import require_main_field_state
 from lab_workflows.workflow_state import write_state
+from ...steps.temperature import tec_channel
 from . import preparation, acquisition
 from .models import ProjectionNoiseParams
 from .run_format import EXPERIMENT_ID, DATA_TYPE
@@ -203,7 +204,7 @@ class Workflow:
                 "Pump 光功率": f"{p.pump_laser_power_v:g} V DC", "Probe 光功率": f"{p.probe_laser_power_v:g} V DC"})
         elif item == "A05":
             status = preparation.configure_temperature_control(d.get("tec"), p.temperature_c,
-                                                               channel=int(self.mapping["temperature"].get("channel", 1)))
+                                                               channel=tec_channel(self.mapping))
             self.state.update(temperature_control=status.to_dict(), initial_temperature_c=status.actual_temperature_c)
         elif item == "A06":
             self.scope_config, snapshot = preparation.configure_scope(p, d)

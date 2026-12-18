@@ -9,6 +9,7 @@ from ...lockin_compatibility import require_lockin_compatibility
 from ...experiments.requirements import PROBE_AM_NOISE_SPECTRUM_XY
 from ...experiment_runtime import check_cancelled
 from ...steps import DeviceSession, connect_signal_generator_routes, synchronize_connected_clocks
+from ...steps.temperature import tec_mapping
 from ..noise_spectrum_xy.models import NoiseSpectrumXYParams
 from ..noise_spectrum_xy.preparation import build_target_scan_axes
 from ..noise_spectrum_xy.phase import validate_sine_peak
@@ -139,8 +140,8 @@ def connect_instruments(ctx):
         devices["dg_temp"] = dg_temp
 
         # ---- TEC103: 温度控制器 ----
-        tec_cfg = mapping["temperature"]
-        tec = session.connect_optional("tec", tec_cfg["resource"],
+        tec_cfg = tec_mapping(mapping)
+        tec = None if tec_cfg is None else session.connect_optional("tec", tec_cfg["resource"],
             lambda: TECInstrument(port=tec_cfg["resource"]), device_label="TEC103")
         devices["tec"] = tec
 

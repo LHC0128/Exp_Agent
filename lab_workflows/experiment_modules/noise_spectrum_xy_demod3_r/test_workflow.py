@@ -479,6 +479,7 @@ def test_invalid_parameters_stop_before_connection(rig, field, value):
     assert not rig.events
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_final_disconnect_failure_not_safe_success(rig):
     ctx = workflow.Workflow(rig.params)
     ctx.execute(through("A11"))

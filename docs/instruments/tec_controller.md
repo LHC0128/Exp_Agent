@@ -120,6 +120,15 @@ with TECInstrument("COM13") as tec:
 
 ## 实验中的可选连接
 
+**当前状态（2026-12-18 起）：温控为外部。** TEC103 正在升级，已接到另一台电脑，用户在那台电脑监控温度，本机不能下发目标也不能读温度。
+`params/devices.yaml` 与 `params/mapping.yaml` 已删除 TEC 条目；`temperature` 映射键与 `tec_controller` 仪器类别保留，新 TEC 接回后恢复映射条目即重新程控（驱动可能重写）。
+没有 `temperature` 映射时：
+
+- 实验不连接 TEC，温度块记 `mode: external`（`controlled_by_experiment: false`）；
+- `SET_TEC_TARGET` 为真的实验在预检拒绝「温控为外部（TEC 升级中），未接入程控」，参数保留；
+- 固定目标温度（`temperature`、`TEC_TEMPERATURE` 等）只做安全限值校验并原样记录为外部维持的目标；
+- 逐点回读温度的实验（`pi-width-scan`、`bperp-null`）温度列留空。
+
 普通气室实验连接成功时，只调用 `set_target_temperature()` 下发 UI 目标温度，不调用 TEC 启停或温度判稳；快照中的未知实测温度为 `null`。`Temp_Switch` 采集门控仍独立执行，详见[统一采集规范](../acquisition_timing.md)。
 
 正式实验会尝试连接 `params/mapping.yaml` 中配置的 TEC 串口（当前为 `COM13`）。若该串口

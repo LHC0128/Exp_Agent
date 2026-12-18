@@ -16,6 +16,7 @@ from ...common import find_project_root, load_mapping, validate_safety_limit
 from ...devices import create_signal_generator
 from ...experiment_runtime import check_cancelled, load_runtime_params
 from ...steps import DeferredAcquisitionWrites, acquisition_window, DGChannelShutdown, DeviceSession, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, SafetyShutdownReport, ShutdownAction, TemperatureSwitchRestore, configure_temperature_control, connect_signal_generator_routes, create_run_directory, run_safety_shutdown, set_temperature_switch, synchronize_connected_clocks, wait_for_temperature_stable
+from ...steps.temperature import tec_mapping
 from .models import T2CalibrationParams
 def safe_shutdown(devices: dict[str, Any], channels: dict[str, int], params: T2CalibrationParams) -> SafetyShutdownReport:
     """按参考工作流恢复安全状态，保持主磁场和 Pump/Probe 输出。"""
@@ -79,8 +80,8 @@ def _connect_devices(mapping: dict[str, dict[str, Any]], session: DeviceSession)
     hf_cfg = mapping['lockin_demod0']
     devices['hf2'] = session.connect('hf2', f'''hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}''', lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(devices['hf2'])
-    tec_cfg = mapping['temperature']
-    devices['tec'] = session.connect_optional('tec', tec_cfg['resource'], lambda: TECInstrument(port=tec_cfg['resource']), device_label='TEC103')
+    tec_cfg = tec_mapping(mapping)
+    devices['tec'] = None if tec_cfg is None else session.connect_optional('tec', tec_cfg['resource'], lambda: TECInstrument(port=tec_cfg['resource']), device_label='TEC103')
     return (devices, channels)
 
 def _configure_scope(params: T2CalibrationParams, devices: dict[str, Any], *, wait) -> tuple[AcquisitionConfig, dict[str, Any]]:

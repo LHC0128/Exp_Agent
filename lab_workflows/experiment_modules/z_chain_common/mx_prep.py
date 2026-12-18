@@ -38,8 +38,9 @@ from ...steps import (STANDARD_PRESERVED_OUTPUTS, DGChannelShutdown, ShutdownAct
                       initialize_lockin_inputs, restore_main_field_state, run_safety_shutdown,
                       set_temperature_switch, snapshot_main_field_state, synchronize_connected_clocks)
 from ...steps.coil_drive_chain import SafetyAbort
+from ...steps.temperature import require_programmable_tec, tec_channel, tec_mapping
 from . import basic_carrier, mx_carrier, prep, sine_control
-from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
+from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
 
 # 映射键必须落在这些设备类型上；型号取自设备库的实际配置。
 EXPECTED_MAPPING = {
@@ -49,8 +50,9 @@ EXPECTED_MAPPING = {
     TEMP_SWITCH_KEY: ("signal_generator", {"DG4000", "DG900"}),
     LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
     MAIN_FIELD_KEY: ("gs200", {"GS200"}),
-    TEC_KEY: ("tec_controller", {"TEC103"}),
 }
+# TEC（temperature）是可选映射：有映射时须为 TEC103；没有映射即温控为外部。
+TEC_MODELS = {"TEC103"}
 DG_ROLES = (SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY)
 DG_CHANNEL_NAMES = (("z", SOURCE_KEY), ("x", X_KEY), ("trigger", TRIGGER_KEY), ("temp", TEMP_SWITCH_KEY))
 # 解调相位回读容差（度）：设备按 1e-6 分辨率写，超过该差别即视为设定未生效。
@@ -118,6 +120,7 @@ def validate_mapping(root, required_keys, *, demod_idx: int = 3) -> dict:
         device = mapping.get(key, {})
         if device.get("instrument") != kind or str(device.get("model", "")).upper() not in models:
             raise ValueError(f"{key} 必须映射到 {'/'.join(sorted(models))}")
+    tec_mapping(mapping, TEC_MODELS)
     endpoints = {(mapping[key].get("resource"), mapping[key].get("channel")) for key in DG_ROLES}
     if len(endpoints) != len(DG_ROLES):
         raise ValueError("独立激励与温控量不能共用同一信号源端点")
@@ -162,7 +165,7 @@ def connect_devices(ctx, *, experiment_id: str) -> None:
             "gs200", str(main_field["resource"]), lambda: GS200Instrument(main_field["resource"]))
         devices["tec"] = None
         if ctx.params.set_tec_target:
-            tec_cfg = mapping[TEC_KEY]
+            tec_cfg = require_programmable_tec(mapping)
             devices["tec"] = session.connect_optional(
                 "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC")
         devices["optional_connection_errors"] = session.optional_connection_errors()
@@ -268,7 +271,7 @@ def configure_temperature(ctx) -> None:
     ctx.outputs["温控"] = "ON（5 V DC + 输出 ON，已回读）"
     if not ctx.params.set_tec_target:
         return
-    channel = int(ctx.mapping[TEC_KEY].get("channel", 1))
+    channel = tec_channel(ctx.mapping)
     try:
         status = configure_temperature_control(ctx.devices["tec"], ctx.params.target_temperature_c, channel=channel)
     except HardwareAccessDenied:

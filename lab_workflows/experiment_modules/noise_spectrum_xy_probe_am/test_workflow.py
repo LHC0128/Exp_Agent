@@ -1,4 +1,5 @@
 """Probe AM 会话、配对采集与收尾的无硬件回归。"""
+import pytest
 from contextlib import ExitStack, contextmanager, redirect_stdout
 from io import StringIO
 import json
@@ -59,6 +60,7 @@ def rig(root, *, inject=False):
             yield hw
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 class ProbeAMWorkflowTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="probe-am-workflow-")

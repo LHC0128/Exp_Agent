@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..steps.temperature import tec_mapping
 from ..steps import (connect_signal_generator_routes, initialize_lockin_inputs,
     synchronize_connected_clocks, DGChannelShutdown, ShutdownAction, TemperatureSwitchRestore,
     DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, run_safety_shutdown)
@@ -142,8 +143,8 @@ def connect_devices(mapping: dict[str, dict[str, Any]], session, *, factories: d
     initialize_lockin_inputs(devices["hf2"])
 
     if connect_tec:
-        tec_cfg = mapping["temperature"]
-        devices["tec"] = session.connect_optional(
+        tec_cfg = tec_mapping(mapping)
+        devices["tec"] = None if tec_cfg is None else session.connect_optional(
             "tec",
             tec_cfg["resource"],
             lambda: factories["tec"](port=tec_cfg["resource"]),

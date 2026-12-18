@@ -195,7 +195,8 @@ class Workflow:
                 self.config["temperature_control"] = dict(target_C=self.FIXED_PARAMS["temperature"],
                     actual_C=self.temperature_status.actual_temperature_c,
                     controlled_by_experiment=self.temperature_status.controlled_by_experiment,
-                    control_source=self.temperature_status.control_source)
+                    control_source=self.temperature_status.control_source,
+                    mode=self.temperature_status.mode)
             self.config.update(completion_status="running", parameters=self.run_parameters)
             self.directory.update_config(**self.config)
 

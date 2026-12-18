@@ -22,7 +22,8 @@ from ...steps import (configure_temperature_control, connect_signal_generator_ro
                       synchronize_connected_clocks)
 from ...steps.clock import normalize_clock_source
 from ...steps.coil_drive_chain import SafetyAbort, sleep
-from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY
+from ...steps.temperature import require_programmable_tec, tec_channel
+from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY
 
 if TYPE_CHECKING:
     from signal_generator import DG4000Instrument
@@ -94,7 +95,7 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
         )
         devices["tec"] = None
         if ctx.params.set_tec_target:
-            tec_cfg = mapping[TEC_KEY]
+            tec_cfg = require_programmable_tec(mapping)
             devices["tec"] = session.connect_optional(
                 "tec", tec_cfg["resource"], lambda: TECInstrument(tec_cfg["resource"]), device_label="TEC"
             )
@@ -237,7 +238,7 @@ def prepare_temperature(ctx, write_temperature: Callable[[object, bool], dict]) 
     ctx.outputs["温控"] = "ON（5 V，已回读）"
     if not ctx.params.set_tec_target:
         return
-    channel = int(ctx.mapping[TEC_KEY].get("channel", 1))
+    channel = tec_channel(ctx.mapping)
     try:
         status = configure_temperature_control(rf_devices(ctx)["tec"], ctx.params.target_temperature_c, channel=channel)
     except HardwareAccessDenied:

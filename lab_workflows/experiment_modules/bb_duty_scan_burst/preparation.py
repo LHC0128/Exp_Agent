@@ -12,6 +12,7 @@ from ...experiment_runtime import check_cancelled
 from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs, synchronize_connected_clocks,
     configure_temperature_control, set_temperature_switch, TemperatureSwitchRestore, DGChannelShutdown,
     DisconnectTarget, ShutdownAction, run_safety_shutdown)
+from ...steps.temperature import tec_channel, tec_mapping
 from . import run_format
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -94,8 +95,8 @@ def connect(ctx):
     cfg = m["scope_waveform"]
     d["scope"] = session.connect("scope", str(cfg["resource"]), lambda: SDSInstrument(cfg["resource"]))
     d["acquirer"] = session.bind("acquirer", SDSAcquisition(d["scope"], check_cancelled=check_cancelled))
-    cfg = m["temperature"]
-    d["tec"] = session.connect_optional("tec", str(cfg["resource"]), lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
+    cfg = tec_mapping(m)
+    d["tec"] = None if cfg is None else session.connect_optional("tec", str(cfg["resource"]), lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
     if ctx.params.use_hf2_monitor:
         cfg = m["lockin_demod0"]
         d["lockin"] = session.connect("lockin", f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}', lambda: create_lockin(cfg))
@@ -135,7 +136,7 @@ def initial_outputs(ctx):
         sg.setup_dc(value, channel=c[key])
         sg.set_output(True, channel=c[key])
     ctx.state["temperature_control"] = configure_temperature_control(d.get("tec"), p.tec_temperature,
-        channel=int(ctx.mapping["temperature"].get("channel", 1))).to_dict()
+        channel=tec_channel(ctx.mapping)).to_dict()
     ctx.state["initial_temperature_c"] = None
     set_temp(ctx, True, recovery_wait=False)
 

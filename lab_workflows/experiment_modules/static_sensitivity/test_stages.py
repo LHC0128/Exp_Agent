@@ -26,6 +26,7 @@ def through(last):
     return [stage.id for stage in ACQUISITION if stage.id <= last]
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_complete_and_staged_share_measurement_and_never_write_timing2(tmp_path):
     datasets=[]
     for index in range(2):

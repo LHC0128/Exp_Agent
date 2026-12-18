@@ -396,6 +396,7 @@ def test_protected_pump_channel_collision_rejected_before_connect(rig):
     assert not rig.events
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_sealed_tec_disconnect_failure_not_reported_as_safe_success(rig):
     ctx = workflow.Workflow(rig.params)
     ctx.execute(through("A08"))
