@@ -491,3 +491,25 @@ def test_new_connection_when_not_connected_and_error_without_session(mfli_root, 
 def test_sine_levels_cover_offset_and_peaks():
     assert field_drive.sine_levels(-0.4, 0.1) == (0.0, 0.1, pytest.approx(0.3), pytest.approx(-0.1))
     assert math.isclose(field_drive.select_mfli_output_range((0.0, 0.05, -0.12)), 1.0)
+
+
+# ---------------------------------------------------------------------------
+# 审查回归
+# ---------------------------------------------------------------------------
+
+
+def test_mfli_output_on_readback_mismatch_switches_off_and_later_off_still_writes(mfli_root):
+    """开输出后回读不符：先关输出再抛错；之后 set_output(False) 不因缓存跳过，照样写入并回读。"""
+    drive, d = mfli_drive(mfli_root)
+    drive.start_sine(30e3, 0.5, oscillator=0)
+    d.frozen.add(OUT + "offset")
+    d.nodes[OUT + "offset"] = 0.3  # 模拟仪器端偏置被改：开输出后的回读不符
+    with pytest.raises(FieldDriveError, match="回读不符"):
+        drive.set_output(True)
+    assert d.nodes[OUT + "on"] == 0
+    d.frozen.discard(OUT + "offset")
+    d.nodes[OUT + "offset"] = 0.0
+    d.nodes[OUT + "on"] = 1  # 仪器被外部重新打开
+    before = len(d.writes)
+    drive.set_output(False)
+    assert (OUT + "on", 0) in d.writes[before:] and d.nodes[OUT + "on"] == 0

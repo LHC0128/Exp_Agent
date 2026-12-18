@@ -12,7 +12,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -530,6 +531,8 @@ class MfliOutputDrive(_DriveBase):
         self._oscillator: int | None = None
         self._mixer: int | None = None
         self._range_v: float | None = None
+        # 缓存的命令状态与仪器一致（最近一次写入回读通过）；只在为真时才允许跳过重复写入。
+        self._trusted = False
 
     def _endpoint(self) -> dict[str, Any]:
         return {"kind": "signal_output", "index": self.output_index}
@@ -572,6 +575,22 @@ class MfliOutputDrive(_DriveBase):
         if int(self.device.get_int(self._out + "on")) != 0:
             raise FieldDriveError(f"{self.mapping_key} MFLI Signal Output 未回读为 OFF，禁止写电平")
 
+    @contextmanager
+    def _guard(self) -> Iterator[None]:
+        """写入与回读期间任何异常都先关输出再上抛（同 ``BasicCarrier._guard``），之后不再信任缓存状态。"""
+        try:
+            yield
+        except BaseException:
+            self._trusted = False
+            try:
+                self._switch_off()
+            except Exception as exc:  # noqa: BLE001 - 原异常优先上抛；关断失败记入回读并把输出记为未知
+                self._output = None
+                self.last_readback = dict(self.last_readback, switch_off_error=str(exc))
+            else:
+                self._output = False
+            raise
+
     def _require_plain_output(self) -> None:
         flags = {name: int(self.device.get_int(self._out + name)) for name in ("add", "diff", "imp50")}
         if any(flags.values()):
@@ -606,8 +625,12 @@ class MfliOutputDrive(_DriveBase):
         return got
 
     def _verify(self, output: bool) -> dict[str, Any]:
-        """写后回读：输出开关、量程、偏置、混频与频率逐项核对，回读电平也按限值复核。"""
+        """写后回读：输出开关、量程、偏置、混频与频率逐项核对，回读电平也按限值复核。
+
+        只在 :meth:`_guard` 内调用：不符即抛错，由 guard 关输出。
+        """
         got = self._readback()
+        self.last_readback = got
         expected_range = self._range_v or 0.0
         common = (
             got["output"] is bool(output) and not (got["add"] or got["diff"] or got["imp50"] or got["autorange"])
@@ -636,7 +659,7 @@ class MfliOutputDrive(_DriveBase):
         if not valid:
             raise FieldDriveError(f"{self.mapping_key} MFLI 信号输出写入回读不符：{got}")
         self._output = bool(output)
-        self.last_readback = got
+        self._trusted = True
         return got
 
     # -- 公共接口 --
@@ -697,8 +720,10 @@ class MfliOutputDrive(_DriveBase):
         if errors:
             record["errors"] = errors
             self.last_readback = record
+            self._trusted = False
             raise FieldDriveError(f"{self.mapping_key} MFLI 信号输出收尾未通过：{'；'.join(errors)}")
         self._set_off_state()
+        self._trusted = True
         self.last_readback = record
         return dict(backend=self.backend, mapping_key=self.mapping_key, **record)
 
@@ -709,17 +734,18 @@ class MfliOutputDrive(_DriveBase):
         self._check_levels(0.0, value)
         range_v = select_mfli_output_range((0.0, value))
         d, out = self.device, self._out
-        self._switch_off()
-        self._require_plain_output()
-        self._disable_mixers()
-        d.set_int(out + "autorange", 0)
-        d.set_double(out + "range", range_v)
-        d.set_double(out + "offset", value)
-        self._mode, self._amplitude_vpp, self._offset_v, self._range_v = "dc", 0.0, value, range_v
-        self._verify(False)
-        if value != 0.0:
-            d.set_int(out + "on", 1)
-            self._verify(True)
+        with self._guard():
+            self._switch_off()
+            self._require_plain_output()
+            self._disable_mixers()
+            d.set_int(out + "autorange", 0)
+            d.set_double(out + "range", range_v)
+            d.set_double(out + "offset", value)
+            self._mode, self._amplitude_vpp, self._offset_v, self._range_v = "dc", 0.0, value, range_v
+            self._verify(False)
+            if value != 0.0:
+                d.set_int(out + "on", 1)
+                self._verify(True)
 
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
@@ -742,24 +768,26 @@ class MfliOutputDrive(_DriveBase):
         range_v = select_mfli_output_range(levels)
         mixer = self._mixer_for(int(oscillator))
         d, out = self.device, self._out
-        self._switch_off()
-        self._require_plain_output()
-        self._disable_mixers()
-        self._mode, self._oscillator, self._mixer, self._range_v = "sine", int(oscillator), mixer, range_v
-        self._frequency_hz, self._amplitude_vpp, self._offset_v, self._phase_deg = frequency, amplitude, offset, base_phase
-        d.set_int(out + "autorange", 0)
-        d.set_double(out + "range", range_v)
-        d.set_double(out + "offset", offset)
-        d.set_double(self._osc(), frequency)
-        d.set_int(self._demod() + "oscselect", int(oscillator))
-        d.set_int(self._demod() + "harmonic", 1)
-        d.set_double(self._demod() + "phaseshift", _hardware_phase(base_phase, amplitude))
-        d.set_double(out + f"amplitudes/{mixer}", abs(amplitude) / 2.0)
-        d.set_int(out + f"enables/{mixer}", 1)
-        self._verify(False)
-        if output:
-            d.set_int(out + "on", 1)
-            self._verify(True)
+        with self._guard():
+            self._switch_off()
+            self._require_plain_output()
+            self._disable_mixers()
+            self._mode, self._oscillator, self._mixer, self._range_v = "sine", int(oscillator), mixer, range_v
+            self._frequency_hz, self._amplitude_vpp = frequency, amplitude
+            self._offset_v, self._phase_deg = offset, base_phase
+            d.set_int(out + "autorange", 0)
+            d.set_double(out + "range", range_v)
+            d.set_double(out + "offset", offset)
+            d.set_double(self._osc(), frequency)
+            d.set_int(self._demod() + "oscselect", int(oscillator))
+            d.set_int(self._demod() + "harmonic", 1)
+            d.set_double(self._demod() + "phaseshift", _hardware_phase(base_phase, amplitude))
+            d.set_double(out + f"amplitudes/{mixer}", abs(amplitude) / 2.0)
+            d.set_int(out + f"enables/{mixer}", 1)
+            self._verify(False)
+            if output:
+                d.set_int(out + "on", 1)
+                self._verify(True)
         return self.commanded()
 
     def set_frequency(self, freq_hz: float) -> None:
@@ -770,54 +798,61 @@ class MfliOutputDrive(_DriveBase):
         if not 0 < frequency <= max_hz:
             raise ValueError(f"MFLI 正弦频率 {frequency} 超出 (0, {max_hz:g}] Hz")
         self._check_current()
-        self.device.set_double(self._osc(), frequency)
-        self._frequency_hz = frequency
-        self._verify(bool(self._output))
+        with self._guard():
+            self.device.set_double(self._osc(), frequency)
+            self._frequency_hz = frequency
+            self._verify(bool(self._output))
 
     def set_amplitude(self, amplitude_vpp: float) -> None:
         """带符号幅度：负值相位加 180°。0 关输出并把混频幅度归零，之后须再 ``set_output(True)``。
 
-        幅度与相位都未变时不写入（MFLI 每次写入都要回读，扫描逐点重复设置时省去往返）。
+        幅度未变且上次写入回读通过时不写入（MFLI 每次写入都要回读，扫描逐点重复设置时省去往返）。
         """
         self._require_sine_mode("改幅度")
         amplitude = _finite("幅度", amplitude_vpp)
         d, out = self.device, self._out
         if amplitude == 0.0:
-            self._switch_off()
-            d.set_double(out + f"amplitudes/{self._mixer}", 0.0)
-            d.set_int(out + f"enables/{self._mixer}", 0)
-            self._amplitude_vpp = 0.0
-            self._verify(False)
+            with self._guard():
+                self._switch_off()
+                d.set_double(out + f"amplitudes/{self._mixer}", 0.0)
+                d.set_int(out + f"enables/{self._mixer}", 0)
+                self._amplitude_vpp = 0.0
+                self._verify(False)
             return
-        if amplitude == self._amplitude_vpp:
+        if amplitude == self._amplitude_vpp and self._trusted:
             return
         self._check_sine(amplitude, self._offset_v)
         range_v = select_mfli_output_range(sine_levels(amplitude, self._offset_v))
         widen = range_v > (self._range_v or 0.0)
-        if widen:
-            d.set_double(out + "range", range_v)
-        d.set_double(self._demod() + "phaseshift", _hardware_phase(self._phase_deg, amplitude))
-        d.set_double(out + f"amplitudes/{self._mixer}", abs(amplitude) / 2.0)
-        if not widen and range_v != self._range_v:
-            d.set_double(out + "range", range_v)
-        d.set_int(out + f"enables/{self._mixer}", 1)
-        self._amplitude_vpp, self._range_v = amplitude, range_v
-        self._verify(bool(self._output))
+        with self._guard():
+            if widen:
+                d.set_double(out + "range", range_v)
+            d.set_double(self._demod() + "phaseshift", _hardware_phase(self._phase_deg, amplitude))
+            d.set_double(out + f"amplitudes/{self._mixer}", abs(amplitude) / 2.0)
+            if not widen and range_v != self._range_v:
+                d.set_double(out + "range", range_v)
+            d.set_int(out + f"enables/{self._mixer}", 1)
+            self._amplitude_vpp, self._range_v = amplitude, range_v
+            self._verify(bool(self._output))
 
     def set_output(self, enabled: bool) -> None:
-        """开关信号输出并回读；状态未变时不写入。"""
-        if enabled:
-            self._check_output_allowed()
-        if self._output is bool(enabled):
+        """开关信号输出并回读。
+
+        关输出一律写入并回读，不看缓存；开输出仅在缓存可信且已开时跳过，回读不符先关输出再抛错。
+        """
+        if not enabled:
+            with self._guard():
+                self._switch_off()
+                if self._mode in ("dc", "sine"):
+                    self._verify(False)
+                self._output = False
             return
-        if enabled:
+        self._check_output_allowed()
+        if self._output is True and self._trusted:
+            return
+        with self._guard():
             self.device.set_int(self._out + "on", 1)
             self._verify(True)
-        else:
-            self._switch_off()
-            if self._mode in ("dc", "sine"):
-                self._verify(False)
-            self._output = False
 
     def require(self, capability: str) -> Any:
         """dc/sine 返回驱动本身；mfmod 核对实机 MF-MOD 选件后返回 :class:`MfliModHandle`。"""
