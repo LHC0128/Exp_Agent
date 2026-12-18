@@ -30,7 +30,7 @@ DEFINITION = ExperimentDefinition(
     execution_mode="typed_workflow",
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl.py",
     analysis_program="experiments/Noise_Spectrum_XY_Ctrl_plot.py",
-    wiring_notes=("Time_sequence_2 CH2 经三通连接 dg_comp CH1/CH2 Ext Trig；同时确认 X/Y 正弦输出、Pump 门控和 锁相放大器 输入接线。",),
+    wiring_notes=("Time_sequence_2 经三通连接 X/Y 所在 DG 通道的 Ext Trig（X/Y 需外触发无限 Burst，只能接 DG 通道，当前接法见「装置拓扑」页）；同时确认 X/Y 正弦输出、Pump 门控和 锁相放大器 输入接线。",),
     safety_notes=(
         "目标频率必须能由当前 K/B 标定和 X/Y 电压安全限值表达。",
         "校相和采集时温度开关设为 0 V DC、Output ON，测量后恢复开启电平与 Output ON；最终收尾恢复为 5 V DC + ON。",

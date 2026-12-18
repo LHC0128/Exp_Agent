@@ -92,7 +92,8 @@ DEFINITION = ExperimentDefinition(
     acquisition_program="experiments/MxSineControlFieldOptimization.py",
     analysis_program="experiments/MxSineControlFieldOptimization_plot.py",
     wiring_notes=(
-        "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈，输出连续载波；全程无 PM 边带。"
+        "Y_magnetic_field 按映射输出连续载波，全程无 PM 边带：接 MFLI Signal Output 时经串联大电阻进 Y 方向射频线圈；"
+        "索引 0 声明 sine，DG 通道或 MFLI 均可，索引 3 声明 mfmod，只有带 MF-MOD 的 MFLI 可用。"
         "MFLI Signal Input 1 接探测器，基础版共享 Osc 1，解调器索引 0；"
         "增强版使用 MF-MOD 与 Demod 4 / Osc 4。",
         "Z_magnetic_field 通道由 DG4000/DG900 直驱，1200B 功放已从实验系统拆除、不在链路中：Z 通道写连续正弦"

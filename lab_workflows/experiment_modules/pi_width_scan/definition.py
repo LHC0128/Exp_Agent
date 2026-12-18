@@ -67,7 +67,7 @@ DEFINITION = ExperimentDefinition(
         "写入幅度即开路电动势，回路电阻计入 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 固定 50 Ω）。",
         "Time_sequence_2 主输出（5 kHz 方波）接 Z 通道与 Y 射频的外触发输入；两条通道都用无限 burst，"
         "由同一个触发沿启动，射频相位只由 burst 相位决定。",
-        "Y_magnetic_field 输出 5 kHz 正弦驱动 Y 向射频场；MFLI Signal Input 1 接探测器输出，参考频率设为射频频率。",
+        "Y_magnetic_field 输出 5 kHz 正弦驱动 Y 向射频场（需外触发无限 Burst，只能接 DG 通道）；MFLI Signal Input 1 接探测器输出，参考频率设为射频频率。",
         "DHO900 接采样电阻用于人工核对脉冲波形，本实验不采集示波器数据。",
     ),
     safety_notes=(
