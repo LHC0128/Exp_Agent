@@ -12071,7 +12071,7 @@ export interface components {
             recorded_at?: string | null;
             /** Objects */
             objects?: components["schemas"]["WiringObject"][] | null;
-            current?: components["schemas"]["WiringPlan"] | null;
+            current?: components["schemas"]["WiringCurrent"] | null;
             /** Targets */
             targets?: {
                 [key: string]: components["schemas"]["WiringPlan"];
@@ -12354,6 +12354,8 @@ export interface components {
         /**
          * WiringBody
          * @description 保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。
+         *
+         *     ``current`` 不带 ``confirmed_on`` 时，连线与设置和已存一致则沿用已存确认日期，否则视为未确认。
          */
         WiringBody: {
             /** Base Revision */
@@ -12366,7 +12368,7 @@ export interface components {
             fragments?: {
                 [key: string]: components["schemas"]["WiringPlan"];
             };
-            current: components["schemas"]["WiringPlan"];
+            current: components["schemas"]["WiringCurrent"];
             /** Targets */
             targets?: {
                 [key: string]: components["schemas"]["WiringTarget"];
@@ -12414,6 +12416,18 @@ export interface components {
         WiringComparison: {
             diff: components["schemas"]["WiringDiff"];
             checklist: components["schemas"]["WiringChecklist"];
+        };
+        /**
+         * WiringCurrent
+         * @description 当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。
+         */
+        WiringCurrent: {
+            /** Links */
+            links?: components["schemas"]["WiringLink"][];
+            /** Settings */
+            settings?: components["schemas"]["WiringSetting"][];
+            /** Confirmed On */
+            confirmed_on?: string | null;
         };
         /**
          * WiringDiff
@@ -12511,7 +12525,7 @@ export interface components {
             fragments?: {
                 [key: string]: components["schemas"]["WiringPlan"];
             };
-            current: components["schemas"]["WiringPlan"];
+            current: components["schemas"]["WiringCurrent"];
             /** Targets */
             targets?: {
                 [key: string]: components["schemas"]["WiringTarget"];

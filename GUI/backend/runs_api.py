@@ -18,6 +18,7 @@ from lab_workflows.experiment_modules.noise_spectrum_xy_known_noise.analysis imp
 from lab_workflows.experiment_modules.static_sensitivity.analysis import analysis_block_reason as static_analysis_block_reason
 from lab_workflows.experiment_modules.static_sensitivity.run_format import format_block_reason as static_format_block_reason
 from lab_workflows.wiring import (
+    WiringCurrent,
     WiringFlatDocument,
     WiringObject,
     WiringPlan,
@@ -50,7 +51,7 @@ class RunWiringResponse(BaseModel):
     recorded_revision: str | None = None
     recorded_at: str | None = None
     objects: list[WiringObject] | None = None
-    current: WiringPlan | None = None
+    current: WiringCurrent | None = None
     targets: dict[str, WiringPlan] | None = None
     live_revision: str | None = None
     matches_live: bool | None = None
