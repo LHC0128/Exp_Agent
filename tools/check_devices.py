@@ -1,5 +1,9 @@
 """实验前设备连通性自检：逐台连接并查询身份，只读，不设置任何输出。
 
+同一台物理设备只连接一次：多个映射键指向同一设备（例如 2026-12-18 起 Y_magnetic_field、rf_coil 与
+lockin_demod0 都在同一台 MFLI 上）时，其余键复用首次结果。MFLI 刚断开就再次连接会报 DeviceInUseError，
+按键重复连接会把这种时序假象误报成设备故障。
+
 用途：把“连接超时、串口被占、VXI-11 挂死”这类环境故障在开实验前暴露出来，
 而不是等到 A02 才失败、白跑一次。
 
@@ -62,9 +66,19 @@ def _factory(config: dict[str, Any]) -> Callable[[], Any]:
     raise ValueError(f"自检不支持该设备类型: {kind}")
 
 
+def _device_identity(config: dict[str, Any]) -> tuple[str, ...] | None:
+    """物理设备身份：锁相按主机 + 设备 ID，其余按 VISA/串口资源；无地址时返回 None。"""
+    kind = str(config.get("instrument", "")).lower()
+    if kind == "lockin_amplifier" and config.get("device_id"):
+        return kind, str(config.get("host", "")).lower(), str(config["device_id"]).lower()
+    resource = config.get("resource")
+    return (kind, str(resource)) if resource else None
+
+
 def probe(mapping: dict[str, Any], keys: Iterable[str] | None = None) -> list[dict[str, Any]]:
-    """逐台连接并断开，返回每台的结果；不读取或写入任何输出量。"""
+    """逐台连接并断开，返回每个映射键的结果；同一物理设备只连接一次。不读取或写入任何输出量。"""
     results = []
+    probed: dict[tuple[str, ...], dict[str, Any]] = {}
     for key in (keys if keys is not None else sorted(mapping)):
         config = mapping.get(key) or {}
         kind, resource = config.get("instrument"), config.get("resource")
@@ -73,6 +87,13 @@ def probe(mapping: dict[str, Any], keys: Iterable[str] | None = None) -> list[di
         if not (resource or (kind == "lockin_amplifier" and config.get("device_id"))):
             if keys is not None:
                 results.append({**entry, "ok": False, "error": "指定映射不存在或缺少连接地址", "seconds": 0.})
+            continue
+        identity = _device_identity(config)
+        if identity is not None and identity in probed:
+            first = probed[identity]
+            results.append({**entry, **{name: first[name] for name in ("ok", "error") if name in first},
+                            **({"skipped": first["skipped"]} if first.get("skipped") else {}),
+                            "seconds": 0., "shared_with": first["key"]})
             continue
         started = time.monotonic()
         device = None
@@ -98,6 +119,8 @@ def probe(mapping: dict[str, Any], keys: Iterable[str] | None = None) -> list[di
                 except Exception:  # noqa: BLE001 - 断开失败不改变自检结论
                     pass
         results.append(entry)
+        if identity is not None:
+            probed[identity] = entry
     return results
 
 
@@ -127,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             mark = "OK  " if item["ok"] else "FAIL"
             detail = "" if item["ok"] else f"  {item['error']}"
+        if item.get("shared_with"):
+            detail += f"  同一设备，复用 {item['shared_with']} 的结果"
         print(f"{mark} {item['key']:26s} {item['seconds']:6.1f} s{detail}", flush=True)
     print(f"共 {len(results)} 台，失败 {len(failed)} 台", flush=True)
     return 0 if not failed else 1
