@@ -7,7 +7,7 @@ from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputCon
 
 from ...common import validate_safety_limit
 from .preparation import record_drives
-from .run_format import Y_FIELD_KEY
+from .run_format import Y_FIELD_KEY, Y_OUTPUT_MIXER
 
 
 def set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
@@ -38,7 +38,8 @@ def configure_response(ctx) -> float:
     p = ctx.params
     hf2 = ctx.devices["hf2"]
     initial = float(p.main_field_center_hz)
-    ctx.drives[Y_FIELD_KEY].start_sine(initial, p.y_rf_amplitude_vpp, output=False, oscillator=p.demod_osc_idx)
+    ctx.drives[Y_FIELD_KEY].start_sine(initial, p.y_rf_amplitude_vpp, output=False,
+                                       oscillator=p.demod_osc_idx, mixer=Y_OUTPUT_MIXER)
     record_drives(ctx)
     demod.configure_signal_input(
         hf2, SignalInputConfig(input_index=0, range=p.hf2_signal_range_v, diff=False))

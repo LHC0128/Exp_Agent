@@ -51,6 +51,8 @@ BACKEND_MFLI = "mfli_signal_output"
 
 MFLI_OUTPUT_RANGES_V = (0.01, 0.1, 1.0, 10.0)
 _MFLI_MOD_IDX = 0
+# MFLI 输出混频缺省用 Demod 2（索引 1），与 BasicCarrier 一致，留出读出 Demod 1（索引 0）。
+_DEFAULT_MIXER = 1
 _OFFSET_TOL_V = 1e-4
 _PHASE_TOL_DEG = 0.02
 _FREQ_REL_TOL = 1e-6
@@ -287,7 +289,7 @@ class FieldDrive(Protocol):
     def set_dc(self, volts: float) -> None: ...
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]: ...
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]: ...
     def set_frequency(self, freq_hz: float) -> None: ...
     def set_amplitude(self, amplitude_vpp: float) -> None: ...
     def set_output(self, enabled: bool) -> None: ...
@@ -447,8 +449,8 @@ class DgChannelDrive(_DriveBase):
 
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]:
-        """关 Burst/调制后写正弦，输出按 ``output`` 设置；``oscillator`` 只对 MFLI 有意义，DG 忽略。
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]:
+        """关 Burst/调制后写正弦，输出按 ``output`` 设置；``oscillator``、``mixer`` 只对 MFLI 有意义，DG 忽略。
 
         DG 不能输出 0 Vpp 正弦：零场用 ``safe_off()`` 或 ``set_output(False)``。
         """
@@ -514,10 +516,13 @@ class DgChannelDrive(_DriveBase):
 class MfliOutputDrive(_DriveBase):
     """MFLI 信号输出：offset 给直流，输出混频给普通正弦，MF-MOD 经 ``require("mfmod")`` 取用。
 
-    输出混频按 ``BasicCarrier`` 写法：无 MF-MD 时 ``sigouts/N/amplitudes/1`` 与 ``enables/1``，混频参考
-    ``demods/1``（与读出 ``demods/0`` 分开），振荡器只能是 0；有 MF-MD 时混频通道取 ``oscillator`` 同号的
-    解调器，相位写入该解调器 ``phaseshift``，实验不要把它同时用作读出。振荡器由实验经 ``oscillator=``
-    传入，驱动层不分配。与读出共用同一振荡器时，``set_frequency`` 一次即同时改读出频率。
+    输出混频按 ``BasicCarrier`` 写法：混频解调器 ``mixer`` 缺省为 1（``sigouts/N/amplitudes/1``、
+    ``enables/1`` 与 ``demods/1``），与常用读出 ``demods/0`` 分开。驱动只写混频解调器的
+    ``oscselect``/``harmonic``/``phaseshift``，不动其他解调器，所以混频解调器不能同时用作读出：
+    读出若用 Demod 2，实验须经 ``mixer=`` 另选。无 MF-MD 时混频只能是 1、振荡器只能是 0；有 MF-MD 时
+    混频与振荡器在 0–3 内任选。负幅度用混频解调器相位加 180° 表示（未核实 MFLI 是否接受负的
+    ``amplitudes`` 值，故不用负值）。振荡器由实验经 ``oscillator=`` 传入，驱动层不分配；与读出共用
+    同一振荡器时，``set_frequency`` 一次即同时改读出频率。
     """
 
     backend = BACKEND_MFLI
@@ -553,15 +558,22 @@ class MfliOutputDrive(_DriveBase):
         demods = int(self._caps.get("demodulators", 1))
         return (1,) if demods == 1 else tuple(range(demods))
 
-    def _mixer_for(self, oscillator: int) -> int:
+    def _mixer_for(self, oscillator: int, mixer: int | None) -> int:
+        """核对振荡器与混频解调器索引；混频缺省为 1。"""
         demods = int(self._caps.get("demodulators", 1))
+        oscillators = int(self._caps.get("oscillators", demods))
+        chosen = _DEFAULT_MIXER if mixer is None else int(mixer)
         if demods == 1:
             if oscillator != 0:
                 raise ValueError("无 MF-MD 的 MFLI 只有振荡器 0")
-            return 1
-        if not 0 <= oscillator < demods:
-            raise ValueError(f"MFLI 振荡器索引 {oscillator} 超出 0–{demods - 1}")
-        return oscillator
+            if chosen != _DEFAULT_MIXER:
+                raise ValueError(f"无 MF-MD 的 MFLI 只能用 Demod 2（mixer={_DEFAULT_MIXER}）作输出混频，收到 mixer={chosen}")
+            return chosen
+        if not 0 <= oscillator < oscillators:
+            raise ValueError(f"MFLI 振荡器索引 {oscillator} 超出 0–{oscillators - 1}")
+        if not 0 <= chosen < demods:
+            raise ValueError(f"MFLI 混频解调器 {chosen} 超出 0–{demods - 1}")
+        return chosen
 
     def _osc(self) -> str:
         return f"/{self.device_id}/oscs/{self._oscillator}/freq"
@@ -749,8 +761,11 @@ class MfliOutputDrive(_DriveBase):
 
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]:
-        """关输出后写量程、偏置、振荡器频率与混频，回读核对；``output=True`` 时再开输出并回读。"""
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]:
+        """关输出后写量程、偏置、振荡器频率与混频，回读核对；``output=True`` 时再开输出并回读。
+
+        ``mixer`` 为输出混频解调器索引，缺省 1；不得与实验的读出解调器相同（见类说明）。
+        """
         self._require_declared(SINE)
         if oscillator is None:
             raise ValueError("MFLI 普通正弦须由实验经 oscillator= 指定振荡器（驱动层不分配）")
@@ -766,7 +781,7 @@ class MfliOutputDrive(_DriveBase):
         self._check_sine(amplitude, offset)
         levels = sine_levels(amplitude, offset)
         range_v = select_mfli_output_range(levels)
-        mixer = self._mixer_for(int(oscillator))
+        mixer = self._mixer_for(int(oscillator), mixer)
         d, out = self.device, self._out
         with self._guard():
             self._switch_off()

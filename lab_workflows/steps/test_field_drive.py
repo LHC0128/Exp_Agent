@@ -381,8 +381,8 @@ def test_mfli_dc_from_offset(mfli_root):
 
 def test_mfli_safe_off_zeroes_and_reads_back(mfli_root):
     drive, d = mfli_drive(mfli_root, options=("MD", "MOD"))
-    drive.start_sine(30e3, 0.5, offset_v=0.1, output=True, oscillator=2)
-    assert d.nodes[OUT + "enables/2"] == 1  # 有 MF-MD 时混频取同号解调器
+    drive.start_sine(30e3, 0.5, offset_v=0.1, output=True, oscillator=2, mixer=2)
+    assert d.nodes[OUT + "enables/2"] == 1  # 有 MF-MD 时混频解调器由实验显式指定
     result = drive.safe_off()
     assert all(d.nodes.get(OUT + f"enables/{m}", 0) == 0 for m in range(4))
     assert all(d.nodes.get(OUT + f"amplitudes/{m}", 0) == 0 for m in range(4))
@@ -529,3 +529,26 @@ def test_module_declaration_merges_with_central_table_per_key(monkeypatch, mfli_
     assert any("需要 Z_magnetic_field 提供外触发无限 Burst（supports_infinite_burst）、任意波" in item
                for item in errors)
     assert not any("Y_magnetic_field" in item for item in errors)
+
+
+def test_mfli_md_default_mixer_leaves_readout_demod_untouched(mfli_root):
+    """有 MF-MD 时默认混频解调器是 1：振荡器 0 + 负幅度也不改读出 demod 0 的相位。"""
+    drive, d = mfli_drive(mfli_root, options=("MD",))
+    d.nodes["/dev32501/demods/0/phaseshift"] = 37.0  # 读出相位
+    drive.start_sine(30e3, -0.5, oscillator=0)
+    drive.set_amplitude(0.4)
+    assert d.nodes["/dev32501/demods/0/phaseshift"] == 37.0
+    assert not [path for path, _ in d.writes if path.startswith("/dev32501/demods/0/")]
+    assert d.nodes[OUT + "enables/1"] == 1 and d.nodes["/dev32501/demods/1/oscselect"] == 0
+    assert drive.snapshot()["output_mixer_idx"] == 1
+
+
+def test_mfli_explicit_mixer_selects_demod_and_is_checked(mfli_root):
+    drive, d = mfli_drive(mfli_root, options=("MD",))
+    drive.start_sine(30e3, 0.5, oscillator=3, mixer=2)
+    assert d.nodes[OUT + "enables/2"] == 1 and d.nodes["/dev32501/demods/2/oscselect"] == 3
+    with pytest.raises(ValueError, match="混频解调器 4 超出"):
+        drive.start_sine(30e3, 0.5, oscillator=0, mixer=4)
+    plain, _ = mfli_drive(mfli_root)
+    with pytest.raises(ValueError, match="无 MF-MD 的 MFLI 只能用 Demod 2"):
+        plain.start_sine(30e3, 0.5, oscillator=0, mixer=0)
