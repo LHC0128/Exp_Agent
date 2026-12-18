@@ -1,4 +1,4 @@
-"""按当前设备映射与已保存默认参数离线评估实验的硬件可用性。"""
+"""按当前设备映射与已保存默认参数离线评估实验的硬件可用性：线圈驱动能力与锁相预检。"""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from .common import find_project_root
+from .common import find_project_root, load_mapping
 from . import lockin_compatibility
 
 
@@ -77,6 +77,24 @@ def _default_values(experiment_id: str, definition: Any, root: Path) -> dict[str
     return values
 
 
+def _drive_errors(definition: Any, root: Path) -> list[str]:
+    """已映射的线圈驱动端点不具备实验声明能力时的报错；缺映射键由预检另行报告。"""
+    from .steps.field_drive import drive_requirement_errors, mapping_entry
+
+    requirements = definition.effective_drive_requirements()
+    if not requirements:
+        return []
+    mapping = load_mapping(root)
+    present = {}
+    for key, needs in requirements.items():
+        try:
+            mapping_entry(mapping, key)
+        except KeyError:
+            continue
+        present[key] = needs
+    return drive_requirement_errors(present, mapping)
+
+
 def _evaluate(experiment_id: str, root: Path) -> dict[str, Any] | None:
     from .experiments import get_experiment
     from .experiments.archived import ARCHIVED_EXPERIMENTS
@@ -91,7 +109,8 @@ def _evaluate(experiment_id: str, root: Path) -> dict[str, Any] | None:
         return None
     try:
         values = _default_values(experiment_id, definition, root)
-        errors = lockin_compatibility.lockin_preflight(experiment_id, values, root)
+        errors = _drive_errors(definition, root)
+        errors += lockin_compatibility.lockin_preflight(experiment_id, values, root)
     except Exception as exc:  # noqa: BLE001 - 单个实验预检异常降级为 unknown，不让整个列表失败
         return {"available": None, "reasons": [f"硬件预检异常: {type(exc).__name__}: {exc}"]}
     return {"available": not errors, "reasons": list(errors)}
@@ -106,7 +125,7 @@ def _copy(result: dict[str, Any] | None) -> dict[str, Any] | None:
 def hardware_availability(
     experiment_id: str, root: Path | None = None
 ) -> dict[str, Any] | None:
-    """离线评估实验在当前映射与默认参数下能否通过锁相预检。
+    """离线评估实验在当前映射与默认参数下能否通过线圈驱动能力与锁相预检。
 
     返回 ``{"available": bool | None, "reasons": [...]}``；归档实验、
     legacy_script 与未知实验返回 ``None``。预检抛异常时返回

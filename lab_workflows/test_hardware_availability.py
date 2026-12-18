@@ -219,3 +219,18 @@ def test_definition_public_exposes_hardware_availability():
         required_devices=(),
     )
     assert definition.public()["hardware_availability"] is None
+
+
+def test_drive_capability_mismatch_marks_experiment_unavailable(tmp_path):
+    """Y 映射到锁相信号输出时，需要 Y 任意波/无限 Burst 的实验在目录里显示为不可用并给出改法。"""
+    root = tmp_path / "y-on-mfli"
+    _write_params(root, ["MF-MD", "MF-DIG"])
+    mapping_path = root / "params" / "mapping.yaml"
+    config = yaml.safe_load(mapping_path.read_text(encoding="utf-8"))
+    config["mapping"]["Y_magnetic_field"] = {
+        "instrument": "lockin_amplifier", "device_id": "mfli_test",
+        "endpoint": {"kind": "signal_output", "index": 0}, "label": "Y方向磁场"}
+    mapping_path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    result = hw.hardware_availability("pi-width-scan", root)
+    assert result is not None and result["available"] is False
+    assert any("需要 Y_magnetic_field 提供" in reason and "改法" in reason for reason in result["reasons"])
