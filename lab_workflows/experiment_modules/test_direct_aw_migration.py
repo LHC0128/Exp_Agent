@@ -230,6 +230,7 @@ def core_arrays(directory):
     return result
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_real_full_and_stepwise_match(rig):
     full = rig.workflow.run(rig.params)
     expected = core_arrays(full)

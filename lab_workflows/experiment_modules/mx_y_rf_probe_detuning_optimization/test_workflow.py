@@ -352,7 +352,7 @@ def test_noise_second_segment_failure_keeps_response_and_prior_noise(rig, failur
 def test_mapping_drift_rejected_and_tec_mapping_is_not_required(rig, monkeypatch):
     path = rig.root / "params/mapping.yaml"
     mapping = yaml.safe_load(path.read_text(encoding="utf-8"))
-    mapping["mapping"].pop("temperature")
+    mapping["mapping"].pop("temperature", None)  # TEC 升级期间真实 params 已不登记 temperature
     path.write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     from .definition import ADAPTER
     monkeypatch.setattr(ADAPTER, "root", rig.root)

@@ -301,6 +301,7 @@ def test_quality_dependency_invalidation_and_no_prerequisite_finish(rig):
     assert set(empty.outputs.values()) == {"未知"}
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 def test_full_stepwise_same_values_rerun_and_draft_shutdown(rig):
     full = workflow.run(rig.params)
     ctx = workflow.Workflow(rig.params)
