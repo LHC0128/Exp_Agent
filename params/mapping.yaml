@@ -11,6 +11,7 @@ mapping:
     label: GS200 主磁场（王湾，网络）
     source_function: CURRent
     description: 王湾装置 Z 主磁场线圈电流源（TCPIP 192.168.124.41）；单位 mA，通过电流控制磁场强度
+    coil: main
   Z_magnetic_field:
     instrument: signal_generator
     device_id: dg4e261300744
@@ -19,6 +20,8 @@ mapping:
       index: 1
     label: Z方向磁场
     description: DG 高阻档直驱 Z 方向线圈（阻尼电阻 + 线圈 + 10 Ω 采样电阻，回路连同 50 Ω 源阻抗约 72 Ω）；Aigtek 1200B 已于 2026-12-18 前后永久拆除。高阻档开路电动势上限 ±10 V（约 ±139 mA）
+    coil: [z14, hh-z]
+    loop: z-dg-20261218
   Time_sequence_2:
     instrument: signal_generator
     device_id: dg4e261300744
@@ -95,6 +98,8 @@ mapping:
       index: 1
     label: X方向磁场
     description: 输出大小对应着X方向磁场，一般为任意波，范围-10到10 V
+    coil: [hh-x, cos-x]
+    loop: x-dg-20261218
   Y_magnetic_field:
     instrument: signal_generator
     device_id: dg4e261300664
@@ -103,6 +108,8 @@ mapping:
       index: 2
     label: Y方向磁场
     description: 输出大小对应着Y方向磁场，一般为任意波，范围-10到10 V
+    coil: [hh-y, cos-y]
+    loop: y-dg-20261218
   rf_coil:
     instrument: signal_generator
     device_id: dg4e261300664
@@ -111,6 +118,8 @@ mapping:
       index: 2
     label: RF 线圈 (Y方向)
     description: RF 线圈驱动（MORS 扫频 / T2 FID 脉冲），与 Y_magnetic_field 共用同一物理通道
+    coil: [hh-y, cos-y]
+    loop: y-dg-20261218
   Pump_modulation:
     instrument: signal_generator
     device_id: dg9q275000733

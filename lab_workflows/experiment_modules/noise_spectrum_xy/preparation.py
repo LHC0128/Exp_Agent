@@ -296,6 +296,7 @@ def build_run_config(params: NoiseSpectrumXYParams, project_root, clock_sources,
         "mapping_snapshot": instrument_snapshot["resolved_mapping"],
         "setup_id": instrument_snapshot["setup_id"],
         "setup_label": instrument_snapshot["setup_label"],
+        "coil_snapshot": instrument_snapshot["coils"],
         "scan_params": {
             "TARGET_NOISE_FREQ_START_HZ": params.target_noise_freq_start_hz,
             "TARGET_NOISE_FREQ_STOP_HZ": params.target_noise_freq_stop_hz,

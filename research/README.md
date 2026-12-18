@@ -21,10 +21,12 @@
 - 运行目录里的数据都可以直接拿来估算和判读，写明来源运行即可。同批配对比跨批比较可靠。
 - `parameters` 是整理过的数值：`confirmed` 经用户确认，`recorded` 有来源运行，`recalled` 是用户口述。
 - 历史运行来自多套系统，线圈换过多次。某个数值决定结论而它的装置归属不清时，最快的办法是重新测一次。
+- 线圈和驱动回路登记在 [params/coils.yaml](../params/coils.yaml)。2026-12-18 起，每次运行的 `experiment_config.yaml` 都在 `coil_snapshot` 里记下当时接的线圈与回路（串联电阻）。
 
 ## 怎么补充
 
 - 得到可信的实测结果，直接在 `current.yaml` 的 `parameters` 加一条 `recorded`，写明来源运行和日期；用户确认后改为 `confirmed`。换过部件后，旧条目保留，在 note 里写明它属于原部件。
+- 线圈相关的量写 `coil`，写法和测量时映射里的一致，未确认时写候选列表；随串联电阻变的量（I/V、回路电阻、Hz/V、β/Vpp）另写 `loop`。换线或换电阻后，查询结果会把旧条目标为 `applicable: false`。用户说换了电阻，就在台账里新增一条 loop，并把映射的 `loop` 改过去。
 - 研究进展更新到对应 `focus` 的 `now` 与 `next`；方法或模型的心得写进对应笔记的 `## 实验记录`，一句话即可。
 - 新课题直接新建一篇笔记，带 `experiments`、`quantities` 两个清单的 frontmatter，正文以 `# 标题`、下一行摘要开头，就会被检索到；不带 frontmatter 的文件视为草稿。
 

@@ -453,6 +453,39 @@ class InstrumentConfigTests(unittest.TestCase):
         )
         self.assertEqual(instrument_control._short_device_resource(device), "192.168.124.31")
 
+    def test_coil_marks_are_checked_on_save_and_reach_resolved_mapping_and_snapshot(self):
+        from datetime import date
+
+        self.write("coils.yaml", {"schema_version": 1, "coils": {
+            "z14": {"label": "Z 小线圈", "axis": "z", "description": "测试"},
+            "hh-z": {"label": "亥姆霍兹 z", "axis": "z", "description": "测试"},
+        }, "loops": {"z-a": {"label": "直驱", "series": [{"name": "采样电阻", "ohm": 10}],
+                             "status": "recorded", "since": date(2026, 12, 18)}}})
+        document = public_physical_mappings(self.root)
+        before = (self.root / "params" / "mapping.yaml").read_bytes()
+        for patch_fields, constraints in (
+            ({"Z_magnetic_field": {"coil": "z99"}}, document["constraints"]),
+            ({"Z_magnetic_field": {"coil": "z14", "loop": "z-b"}}, document["constraints"]),
+            ({"Z_magnetic_field": {"loop": "z-a"}}, document["constraints"]),
+            ({"sequence": {"coil": "z14"}}, document["constraints"]),
+        ):
+            proposed = deepcopy(document["mapping"])
+            for key, fields in patch_fields.items():
+                proposed[key].update(fields)
+            with self.assertRaises(ValueError):
+                save_physical_mappings(proposed, constraints, base_revision=document["revision"], root=self.root)
+        self.assertEqual((self.root / "params" / "mapping.yaml").read_bytes(), before)
+
+        proposed = deepcopy(document["mapping"])
+        proposed["Z_magnetic_field"].update(coil=["z14", "hh-z"], loop="z-a")
+        save_physical_mappings(proposed, document["constraints"], base_revision=document["revision"], root=self.root)
+        resolved = resolve_mapping(self.root)["Z_magnetic_field"]
+        self.assertEqual((resolved["coil"], resolved["loop"], resolved["channel"]), (["z14", "hh-z"], "z-a", 1))
+        coils = instrument_config.instrument_config_snapshot(self.root)["coils"]
+        self.assertEqual(coils["connections"], {
+            "Z_magnetic_field": {"coil": ["z14", "hh-z"], "loop": "z-a", "confirmed": False}})
+        self.assertEqual((set(coils["coils"]), set(coils["loops"]), coils["error"]), ({"z14", "hh-z"}, {"z-a"}, None))
+
 # 本模块用打桩的通信库测试驱动连接逻辑；开发目录门控默认拒绝，这里只放行门控本身。
 _HARDWARE_GATE = __import__("unittest.mock", fromlist=["patch"]).patch(
     "hardware_gate.denial_reason", return_value=None)

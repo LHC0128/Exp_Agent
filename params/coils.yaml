@@ -1,0 +1,82 @@
+schema_version: 1
+# 线圈台账：物理线圈的身份与设计参数（coils），驱动回路的串联电阻配置（loops）。
+#
+# - 映射条目用 coil 标当前接的线圈：确认的写一个 ID，未确认的写候选列表；信号源驱动的通道另用 loop 标回路。
+#   运行目录的 experiment_config.yaml 在 coil_snapshot 里记下当时的连接和所引用的台账条目。
+# - 实测标定值不写这里，写进 research/current.yaml 的 parameters，用 coil/loop 挂到这里的 ID。
+#   线圈固有量（K，Hz/mA）只挂 coil；随串联电阻变的量（I/V、回路电阻、Hz/V、β/Vpp）同时挂 loop。
+# - 换串联电阻：新增一条 loop（旧条目保留，供历史参数和运行快照引用），再把映射的 loop 改成新 ID。
+# - 「X/Y/Z 小场线圈」「Z 方向线圈」是对通道上所接线圈的统称，可能指亥姆霍兹、cosine 或 14 匝线圈，不当别名。
+#
+# coils 的数值是设计或建模值，不是实测值。来源：用户的线圈建模文档（桌面「磁场线圈建模」文件夹：
+# 磁场线圈参数总结.md，主磁场线圈组合.step，亥姆霍兹线圈.STEP，磁屏蔽桶.STEP），2026-12-18 摘录。
+coils:
+  main:
+    label: 主磁场线圈
+    aliases: [Z 主磁场线圈]
+    axis: z
+    turns: [94, 44, 24, 42, 42, 24, 44, 94]
+    description: 8 组线圈套在磁屏蔽桶外圆（Φ126/Φ116，长 300 mm），中心面 z = ±15/±45/±75/±105 mm，节距 30 mm；左右对称两两串联，各对电阻 10.0/4.7/2.6/4.5 Ω（约 0.053 Ω/匝），四对之间的接法未记录。中心气室为 10 mm 正方体。一般由 GS200 恒流驱动，偶尔改接小线圈。
+    design_K:
+      value: 11700
+      unit: Hz/mA
+      note: 文档工作点 150 mA → 2.5 G；按 8 组圆环几何（平均半径 63.9 mm）算约 10600 Hz/mA。
+  z14:
+    label: Z 向小线圈（14 匝）
+    axis: z
+    turns: 14
+    resistance_ohm: 0.47
+    description: 与主场同轴，单层密绕在磁屏蔽桶内壁（导线中心 R57.725 mm），z = ±15（各 2 匝）、±45（各 4 匝）、±75（各 1 匝），共 14 匝串联；Φ0.50 裸铜漆包线。用于 Z 方向快速脉冲场。按 Φ120 骨架设计时铜阻 0.47 Ω、电感 21.0 µH（不含引线）。
+    design_K:
+      value: 610
+      unit: Hz/mA
+      note: 87.13 µT/A，按贴桶内壁半径重算；Φ120 设计半径为 86.14 µT/A。
+  hh-x:
+    label: 亥姆霍兹线圈 x
+    axis: x
+    description: 三轴正交亥姆霍兹骨架中 x 轴的一对环：环外径 Φ90、内径 Φ75、轴向厚 8 mm，绕线槽 5 × 5 mm（槽底 R40），对环中心距 40 mm。匝数、线径、是否已绕线未知；按绕线半径 40–42.5 mm 估算，每环每匝约 155 Hz/mA。
+  hh-y:
+    label: 亥姆霍兹线圈 y
+    axis: y
+    description: 三轴正交亥姆霍兹骨架中 y 轴的一对环，尺寸同 hh-x。匝数、线径、是否已绕线未知；每环每匝约 155 Hz/mA。
+  hh-z:
+    label: 亥姆霍兹线圈 z
+    axis: z
+    description: 三轴正交亥姆霍兹骨架中 z 轴的一对环，尺寸同 hh-x。匝数、线径、是否已绕线未知；每环每匝约 155 Hz/mA，每环 4 匝时约 620 Hz/mA，与 z14 的设计值相当，单凭实测 K 区分不了两者。
+  cos-x:
+    label: Cosine 线圈 X
+    axis: x
+    description: 24 根轴向导线布在 Φ126 圆周（磁屏蔽桶外圆刻槽，槽宽 1 mm），每象限角度 10.6°/30°/33.5°/56.5°/60°/79.4°，端环闭合成余弦分布绕组，产生横向匀强场。线径、匝数、电阻、电流-磁场系数未知。
+  cos-y:
+    label: Cosine 线圈 Y
+    axis: y
+    description: 与 cos-x 相同的余弦分布绕组，方位差 90°。X、Y 是否共用同一组 24 槽未知。线径、匝数、电阻、电流-磁场系数未知。
+loops:
+  z-dg-20261218:
+    label: Z 通道 DG 高阻档直驱（1200B 拆除后）
+    series:
+    - name: DG 源阻抗（高阻档按开路电动势输出）
+      ohm: 50
+    - name: 阻尼电阻
+      ohm: 10
+    - name: 采样电阻（DHO900 测电流）
+      ohm: 10
+    status: recalled
+    since: 2026-12-18
+    note: 元件额定值，未实测；用户说明串联电阻调过几次，额定值不完全可信。连同线圈约 72 Ω，但 2026-12-18 由 J₁ 零点标定的 β/Vpp = 0.655，按 K ≈ 610–650 Hz/mA 反推回路约 93–99 Ω。coil-drive-characterization 实测后改为 recorded。
+  x-dg-20261218:
+    label: X 通道 DG 驱动
+    series:
+    - name: 串联电阻
+      ohm: null
+    status: recalled
+    since: 2026-12-18
+    note: 用户 2026-12-18 说明信号源驱动的线圈都串了电阻，用于测电流和减小电感影响，阻值调过几次；当前阻值未登记。
+  y-dg-20261218:
+    label: Y 通道 DG 驱动（兼 RF 线圈）
+    series:
+    - name: 串联电阻
+      ohm: null
+    status: recalled
+    since: 2026-12-18
+    note: 同 x-dg-20261218，当前阻值未登记。

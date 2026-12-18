@@ -14,6 +14,7 @@ import yaml
 
 from hardware_gate import require_hardware_access
 
+from .coil_registry import coil_snapshot, entry_coil_fields, validate_mapping_references
 from .common import WorkflowCancelled, atomic_write, find_project_root
 
 if TYPE_CHECKING:
@@ -375,6 +376,12 @@ def _validate_configuration(
                 raise ValueError(f"映射 {key} 不能属于多个共享通道组")
             shared_membership[key] = group_name
 
+    # 线圈标注在这里只校验写法；引用是否在台账里由保存入口核对，运行快照记下核对结果。
+    coil_fields = {key: entry_coil_fields(config, f"映射 {key}") for key, config in mappings.items()}
+    for group_name, members in constraints["shared_channel_groups"].items():
+        if len({coil_fields[key] for key in members}) != 1:
+            raise ValueError(f"共享通道组 {group_name} 的成员必须标同一线圈与回路")
+
     endpoints: dict[tuple[str, str, int], str] = {}
     for key, config in mappings.items():
         device_id = str(config.get("device_id", "")).strip()
@@ -528,6 +535,7 @@ def save_device_library(
             if physical_mapping_revision != _revision(mappings):
                 raise RevisionConflict("物理量映射已被其他操作修改，请刷新后重试")
             mappings = _normalize_mapping_document({**mappings, "mapping": mapping})
+            validate_mapping_references(mappings["mapping"], root)
         _validate_configuration(proposed, mappings)
         _validate_other_setups(proposed, root)
         library_path = device_library_path(root)
@@ -574,6 +582,7 @@ def save_physical_mappings(
             }
         )
         _validate_configuration(load_device_document(root), proposed)
+        validate_mapping_references(proposed["mapping"], root)
         _atomic_write(physical_mapping_path(root), proposed)
         return public_physical_mappings(root)
 
@@ -593,6 +602,7 @@ def instrument_config_snapshot(root: Path | None = None) -> dict[str, Any]:
         "resolved_mapping": _resolve_mapping_documents(devices, mappings),
         "setup_id": setup.id,
         "setup_label": setup.label,
+        "coils": coil_snapshot(mappings["mapping"], root),
     }
 
 
