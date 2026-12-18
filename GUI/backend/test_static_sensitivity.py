@@ -18,6 +18,7 @@ from lab_workflows.experiment_modules.static_sensitivity.test_dc_scan import mak
 from lab_workflows.experiment_modules.static_sensitivity.test_support import fake_rig
 from lab_workflows.experiment_modules.static_sensitivity.stages import definition
 from lab_workflows.experiment_modules.static_sensitivity.workflow import DATA_TYPE
+from test_support import scaled_timeout
 
 BASE="/api/experiments/static-sensitivity"
 
