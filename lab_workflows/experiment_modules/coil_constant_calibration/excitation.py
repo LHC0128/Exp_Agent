@@ -7,7 +7,7 @@ from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputCon
 
 from ...common import validate_safety_limit
 from .preparation import record_drives
-from .run_format import Y_FIELD_KEY
+from .run_format import Y_FIELD_KEY, Y_OUTPUT_MIXER
 
 
 def set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
@@ -38,8 +38,7 @@ def configure_response(ctx) -> float:
     p = ctx.params
     hf2 = ctx.devices["hf2"]
     initial = float(p.main_field_center_hz)
-    ctx.drives[Y_FIELD_KEY].start_sine(initial, p.y_rf_amplitude_vpp, output=False, oscillator=p.demod_osc_idx)
-    record_drives(ctx)
+    _start_y_rf(ctx)
     demod.configure_signal_input(
         hf2, SignalInputConfig(input_index=0, range=p.hf2_signal_range_v, diff=False))
     demod.configure_oscillator(hf2, OscillatorConfig(osc_index=p.demod_osc_idx, frequency=initial))
@@ -54,6 +53,20 @@ def configure_response(ctx) -> float:
         for_acquisition=True)
     ctx.outputs["Y RF"] = f"正弦 {initial:.6g} Hz，{p.y_rf_amplitude_vpp:g} Vpp（输出 OFF，待扫描）"
     return float(actual_rate)
+
+
+def _start_y_rf(ctx) -> None:
+    """按主场中心频率起 Y RF 正弦，输出保持关闭（扫描逐点再开）。"""
+    p = ctx.params
+    ctx.drives[Y_FIELD_KEY].start_sine(float(p.main_field_center_hz), p.y_rf_amplitude_vpp, output=False,
+                                       oscillator=p.demod_osc_idx, mixer=Y_OUTPUT_MIXER)
+    record_drives(ctx)
+
+
+def ensure_y_rf_sine(ctx) -> None:
+    """A08 开头：Y 驱动不在正弦模式（如 A09 收尾后重跑 A08）时按 A07 的设置重新起正弦。"""
+    if ctx.drives[Y_FIELD_KEY].commanded()["mode"] != "sine":
+        _start_y_rf(ctx)
 
 
 def set_y_rf_frequency(ctx, frequency_hz: float) -> None:

@@ -372,11 +372,13 @@ def _validate_configuration(
         for key, value in devices_document["devices"].items()
     }
     mappings = mappings_document["mapping"]
+    # 读出锁相全系统只用一台；signal_output 端点是线圈驱动的实际接线，可以留在另一台锁相上。
     lockin_ids = {config.get("device_id") for config in mappings.values()
                   if config.get("device_id") in devices
-                  and devices[config["device_id"]].instrument == "lockin_amplifier"}
+                  and devices[config["device_id"]].instrument == "lockin_amplifier"
+                  and (config.get("endpoint") or {}).get("kind") != "signal_output"}
     if len(lockin_ids) > 1:
-        raise ValueError("全系统锁相放大器映射必须使用同一台设备")
+        raise ValueError("全系统读出锁相放大器映射必须使用同一台设备")
     constraints = mappings_document["constraints"]
     shared_membership: dict[str, str] = {}
 
@@ -422,7 +424,11 @@ def _validate_configuration(
             # 设备库 channels 记的是解调器索引；信号输出按型号的主输出个数校验。
             if device.instrument != "lockin_amplifier":
                 raise ValueError(f"映射 {key} 的 signal_output 端点只能绑定锁相放大器，{device_id} 是 {device.instrument}")
-            outputs = _LOCKIN_SIGNAL_OUTPUTS[device.model.upper()]
+            outputs = _LOCKIN_SIGNAL_OUTPUTS.get(device.model.upper())
+            if outputs is None:
+                raise ValueError(
+                    f"映射 {key} 的 signal_output 端点绑定 {device_id}，锁相型号 {device.model} 未登记信号输出数；"
+                    f"可用型号 {sorted(_LOCKIN_SIGNAL_OUTPUTS)}")
             if not 0 <= endpoint.index < outputs:
                 raise ValueError(f"映射 {key} 的信号输出 {endpoint.index} 超出 {device.model} 的 {outputs} 路输出")
         else:
@@ -640,7 +646,10 @@ def instrument_config_snapshot(root: Path | None = None) -> dict[str, Any]:
 
 def select_lockin_device(device_id: str, *, device_library_revision: str,
                          physical_mapping_revision: str, root: Path | None = None) -> dict[str, Any]:
-    """一次原子更新全部锁相映射，保留每个物理量的解调器索引。"""
+    """一次原子更新全部锁相解调器映射，保留每个物理量的解调器索引。
+
+    signal_output 端点是接到线圈的实际接线，切换读出锁相不改变它，保留原设备。
+    """
     with _CONFIG_LOCK, _process_config_lock(root):
         devices = load_device_document(root)
         mappings = load_mapping_document(root)
@@ -651,7 +660,10 @@ def select_lockin_device(device_id: str, *, device_library_revision: str,
             raise ValueError("请选择设备库中的锁相放大器")
         for config in mappings["mapping"].values():
             existing = devices["devices"].get(config.get("device_id"), {})
-            if existing.get("instrument") == "lockin_amplifier":
+            endpoint = Endpoint.from_dict(config.get("endpoint"))
+            if existing.get("instrument") == "lockin_amplifier" and not (
+                endpoint is not None and endpoint.kind == "signal_output"
+            ):
                 config["device_id"] = device_id
         _validate_configuration(devices, mappings)
         _atomic_write(physical_mapping_path(root), mappings)

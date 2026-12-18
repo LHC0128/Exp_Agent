@@ -22,6 +22,8 @@ CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Y RF 只用普通正弦：DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。旧版本按别名 rf_coil 取同一端点。
 Y_FIELD_KEY = "Y_magnetic_field"
 DRIVE_REQUIREMENTS = {Y_FIELD_KEY: frozenset({"sine"})}
+# Y 在 MFLI 信号输出上时的输出混频解调器（Demod 2）；与读出 DEMOD_IDX 同机时两者不能相同。
+Y_OUTPUT_MIXER = 1
 REQUIRED_MAPPING_KEYS = (
     # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
     "main_magnetic_field", SOURCE_KEY, SCOPE_KEY,
