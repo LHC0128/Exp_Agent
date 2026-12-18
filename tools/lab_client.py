@@ -452,13 +452,18 @@ class LabClient:
 
     def knowledge(
         self, *, query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
-        category: str | None = None, detail: bool = False, limit: int = 10, offset: int = 0,
+        category: str | None = None, detail: bool = False, with_card: bool = False,
+        limit: int = 10, offset: int = 0,
     ) -> dict[str, Any]:
-        """查询研究方法，按需返回选中段落与来源。历史值的装置归属需另行核对。"""
-        if not isinstance(detail, bool):
-            raise LabClientError("detail 须为布尔值")
+        """查询研究方法，按需返回选中段落与来源。历史值的装置归属需另行核对。
+
+        指定 topic 时默认不附事实卡 ``current``，with_card=True 才附。
+        """
+        if not isinstance(detail, bool) or not isinstance(with_card, bool):
+            raise LabClientError("detail、with_card 须为布尔值")
         return self._catalog("knowledge", limit, offset, query=query, experiment_id=experiment_id,
-                             topic=topic, category=category, detail="true" if detail else None)
+                             topic=topic, category=category, detail="true" if detail else None,
+                             with_card="true" if with_card else None)
 
     def list_experiments(self, include_archived: bool = False, query: str | None = None) -> dict[str, Any]:
         """列出实验目录；query 在 id/title/description 上做不区分大小写子串筛选。"""
@@ -594,6 +599,7 @@ class LabClient:
         默认请求后端 view=compact，由服务端完成摘要/指标/参数投影，实验声明了 readout 时
         响应带头条物理量；full=True 读取原始摘要且与 metrics/parameters/table 互斥。
         table 另发一次 analysis 紧凑视图取记录表（limit/offset 用于该表分页），放在 ``table`` 键。
+        带 table 或 parameters 时 readout 用精简形（``_agent_views.brief_readout``）。
         """
         experiment_id = _require_path_segment(experiment_id, "实验 ID")
         base = f"/api/experiments/{quote(experiment_id, safe='')}/runs"
@@ -647,6 +653,8 @@ class LabClient:
                 raise LabClientError(f"GET {path} 返回格式不符合预期：{text}") from exc
             if table_query is not None:
                 report["table"] = self.analysis_state(experiment_id, run_id, **table_query)["table"]
+            if "readout" in report and (table_query is not None or parameter_names is not None):
+                report["readout"] = _agent_views.brief_readout(report["readout"])
             return report
         if metric_paths is not None or parameter_names is not None:
             raise LabClientError("--metric/--parameter 只能与 RUN 一起使用")
@@ -1354,11 +1362,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
-    knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点）与判读方法 method（先估量级三步法，不带 --topic 时），并按物理问题、实验或量名查研究笔记")
+    knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点）与判读方法 method（先估量级三步法），并按物理问题、实验或量名查研究笔记；--topic 只给笔记")
     knowledge.add_argument("--experiment-id")
-    knowledge.add_argument("--topic", help="研究笔记 ID，例如 mx-phase")
+    knowledge.add_argument("--topic", help="研究笔记 ID，例如 mx-phase；默认不附事实卡与 method")
     knowledge.add_argument("--category", choices=("theory", "evidence", "analysis", "questions"))
     knowledge.add_argument("--detail", action="store_true", help="附正文与来源，指定类别时只取该段")
+    knowledge.add_argument("--with-card", action="store_true", help="带 --topic 时仍附事实卡 current")
     for catalog in (capabilities, knowledge):
         catalog.add_argument("--query")
         catalog.add_argument("--limit", type=int, default=10)
@@ -1556,7 +1565,8 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
     if args.command == "knowledge":
         return EXIT_OK, client.knowledge(
             query=args.query, experiment_id=args.experiment_id, topic=args.topic,
-            category=args.category, detail=args.detail, limit=args.limit, offset=args.offset,
+            category=args.category, detail=args.detail, with_card=args.with_card,
+            limit=args.limit, offset=args.offset,
         )
     if args.command == "capabilities":
         return EXIT_OK, client.capabilities(category=args.category, query=args.query, limit=args.limit, offset=args.offset)

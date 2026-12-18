@@ -20,6 +20,7 @@ from .agent_views import (
     TABLE_LIMIT_DEFAULT,
     TABLE_LIMIT_MAX,
     analysis_block_reason,
+    brief_readout,
     validate_table_query,
 )
 from .experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
@@ -352,11 +353,12 @@ def compact_analysis(
     """分析状态紧凑视图：``project_analysis_payload`` 的身份与步骤投影 + 紧凑 summary。
 
     实验有声明时附 ``readout``（直接按当前 summary 求值，不做完成度门控），给了 ``table`` 时附
-    ``extract_table`` 结果；表或列不存在抛 LookupError，查询参数非法抛 ValueError。
+    ``extract_table`` 结果、readout 用精简形；表或列不存在抛 LookupError，查询参数非法抛 ValueError。
     """
     content: dict[str, Any] = {**projected, "summary": compact_summary(summary)}
     if readout is not None:
-        content["readout"] = evaluate_metrics(readout, summary, run=projected)
+        items = evaluate_metrics(readout, summary, run=projected)
+        content["readout"] = items if table is None else brief_readout(items)
     if table is not None:
         content["table"] = extract_table(summary, table, readout=readout, columns=columns,
                                          limit=limit, offset=offset)

@@ -35,7 +35,7 @@ python -m venv .cache\mcp-env
 | MCP 工具 | CLI 对应 | 关键参数（默认值） |
 | --- | --- | --- |
 | `lab_status` | `status` | 无 |
-| `lab_knowledge` | `knowledge` | `query`、`experiment_id`、`topic`、`category`、`detail=False`、`limit=10`、`offset=0` |
+| `lab_knowledge` | `knowledge` | `query`、`experiment_id`、`topic`、`category`、`detail=False`、`with_card=False`（带 `topic` 时才起作用：附事实卡 `current`）、`limit=10`、`offset=0` |
 | `lab_capabilities` | `capabilities` | `category`、`query`、`limit=10`、`offset=0` |
 | `lab_list_experiments` | `list` | `include_archived=False`、`query=None` |
 | `lab_show` | `show EXP [--full]` | `experiment_id`、`full=False` |
@@ -55,7 +55,7 @@ python -m venv .cache\mcp-env
 - 只读/写性质同 CLI：`lab_analyze` 写/覆盖分析产物；`lab_compose` 只读聚合跨实验源值与 schema 事实（不判断单位/质量/约束，不授权/预检/提交）；`lab_device_read` 检查空闲并申请短时硬件锁；`lab_run` 阻塞，`lab_submit`/`lab_analyze` 立即返回 `job_id` 用 `lab_wait`/`lab_job_summary` 跟踪，`lab_wait` 超时或中断返回 `exit_code=2` 且不请求取消。
 - 紧凑协议：只读投影与 CLI 共用服务端 `view=compact`，首次请求前核对 `/api/health` 的 `agent_api_version`（当前 1）与 `agent_capabilities` 含 `compact_views`（`lab_analysis` 紧凑视图另需 `readout`）；旧版 GUI 报「运行目录 GUI 版本过旧，需要发布」并返回 `exit_code=2`，不回退。`lab_cancel` 属安全路径：不经过版本协商，无条件 `POST /api/jobs/{job_id}/cancel` 后用原始 GET 等待，超时或版本不符返回 `exit_code=3`。
 - `metrics`/`parameters`/`steps` 等字段语义与输出形状同 CLI，见 `agent_lab.md` 对应命令章节。
-- 结果读回：先用 `lab_results`（指定 `run_id`）读 `readout` 头条量；要逐点数据再用 `lab_analysis` 的 `table`（取表与 `full` 互斥）。`lab_analysis` 默认紧凑视图，`full=True` 才返回原始分析状态。`readout` 非 `ok` 项按 `reason` 处理：`outdated` 表示分析版本旧于当前，`reason` 给出重跑命令；`at_edge` 表示最优点落在扫描网格端点。GUI 重启后首次读大运行要逐字节核对原始数据，单运行实测 103–230 s（客户端读超时 600 s），之后约 1–10 s；宿主工具超时留 ≥ 300 s，超时后再调一次即可，服务端已缓存。
+- 结果读回：先用 `lab_results`（指定 `run_id`）读 `readout` 头条量；要逐点数据再用 `lab_analysis` 的 `table`（取表与 `full` 互斥）。`lab_analysis` 默认紧凑视图，`full=True` 才返回原始分析状态。带 `table` 或 `parameters` 时 `readout` 每项只留 `name`、`value`、`unit`、`at`、`at_edge`、`status`、`reason`，含义与来源看 `lab_show`。`lab_results` 不带 `run_id` 时每个运行带已记录的 `analysis_status`、`analysis_version`，顶层 `analysis_version_current` 是当前版本，据此一次筛出要重算的运行。`readout` 非 `ok` 项按 `reason` 处理：`outdated` 表示分析版本旧于当前，`reason` 给出重跑命令；`at_edge` 表示最优点落在扫描网格端点。GUI 重启后首次读大运行要逐字节核对原始数据，单运行实测 103–230 s（客户端读超时 600 s），之后约 1–10 s；宿主工具超时留 ≥ 300 s，超时后再调一次即可，服务端已缓存。
 
 ## 返回格式
 

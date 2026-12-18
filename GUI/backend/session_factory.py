@@ -133,7 +133,8 @@ def history_router(service):
         offset: int = Query(0, ge=0),
         query: CompactViewQuery = Depends(compact_view_query),
     ):
-        value = list_history_runs(service, limit, offset, config_reader=config_reader)
+        value = list_history_runs(service, limit, offset, config_reader=config_reader,
+                                  analysis=query.view == "compact")
         compact = compact_run_list_response(
             service.adapter.id, value, query, limit=limit, offset=offset
         )

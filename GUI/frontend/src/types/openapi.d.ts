@@ -10576,7 +10576,7 @@ export interface paths {
         };
         /**
          * Research Notes
-         * @description 检索核心物理图像、研究记录、分析口径与后续问题。
+         * @description 检索核心物理图像、研究记录、分析口径与后续问题；指定 topic 时 with_card=true 才附事实卡。
          */
         get: operations["research_notes_api_knowledge_get"];
         put?: never;
@@ -33678,6 +33678,7 @@ export interface operations {
                 topic?: string | null;
                 category?: string | null;
                 detail?: boolean;
+                with_card?: boolean;
                 limit?: number;
                 offset?: number;
             };

@@ -377,11 +377,13 @@ def create_server(client: Any | None = None) -> Any:
     @server.tool(annotations=read_only)
     def lab_knowledge(
         query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
-        category: str | None = None, detail: bool = False, limit: int = 10, offset: int = 0,
+        category: str | None = None, detail: bool = False, with_card: bool = False,
+        limit: int = 10, offset: int = 0,
     ) -> CallToolResult:
-        """只读：返回当前装置事实卡 current（研究焦点、带来源与状态的参数、只给量级的锚点）和研究笔记；不带 topic 时另给 method（先估量级三步法原文）。判读物理问题按 method 用锚点估量级，能定结论就停。按主题 ID、实验或量名查笔记；detail 展开正文，category 选 theory/evidence/analysis/questions。"""
+        """只读：返回当前装置事实卡 current（研究焦点、带来源与状态的参数、标明依据 basis 的量级锚点）、method（先估量级三步法原文）和研究笔记。判读物理问题按 method 用锚点估量级，能定结论就停。按主题 ID、实验或量名查笔记；detail 展开正文，category 选 theory/evidence/analysis/questions；带 topic 时只给笔记，with_card=True 才另附 current。"""
         return result(call_knowledge(active, query=query, experiment_id=experiment_id, topic=topic,
-                                     category=category, detail=detail, limit=limit, offset=offset))
+                                     category=category, detail=detail, with_card=with_card,
+                                     limit=limit, offset=offset))
 
     @server.tool(annotations=read_only)
     def lab_capabilities(

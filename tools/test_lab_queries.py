@@ -2356,9 +2356,9 @@ def test_analysis_table_cli_mcp_and_client_share_one_compact_get(cli, client, ba
         "units": {"amplitude": "Vpp", "floor": "µrad/√Hz"}, "total": 3, "offset": 1,
         "rows": [[1.0, 1.6], [2.0, 3.2]],
     }
+    # 取表时 readout 用精简形，不含 meaning 与 source。
     assert payload["readout"][0] == {
-        "name": "best_floor", "value": 1.6, "unit": "µrad/√Hz", "meaning": "最低底噪",
-        "source": "min(amplitudes.floor)", "status": "ok", "at": {"amplitude": 1.0},
+        "name": "best_floor", "value": 1.6, "unit": "µrad/√Hz", "status": "ok", "at": {"amplitude": 1.0},
     }
     assert payload["summary"]["per_amplitude"] == {"_table": 3, "columns": ["amplitude", "floor", "mode"]}
     assert [request.url.params.multi_items() for request in backend.requests] == [[

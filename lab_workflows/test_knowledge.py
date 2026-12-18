@@ -94,7 +94,15 @@ def test_current_card_is_returned_with_sources():
             assert item["note"]
         else:
             assert item["source_run"] and item["date"]
-    assert knowledge(ROOT, topic="pulse-area")["current"] == card
+    assert {item["basis"] for item in card["anchors"]} <= {"theory", "historical", "measured"}
+    # 主线 focus.now 的核心数值都有两批幅扫作来源。
+    sources = {item["id"]: item.get("source_run") for item in card["parameters"]}
+    for name in ("standard_floor_min", "sine_floor_4vpp", "sine_slope_4vpp", "sine_band_plateau"):
+        assert sources[f"mx_amp_scan_{name}"] == [
+            f"mx_rf_amplitude_sensitivity_scan/{run}" for run in ("1216_162300_mx_rf_amp", "1215_203941_mx_rf_amp")]
+    # 按主题查笔记默认不重复附事实卡，with_card 才附。
+    assert "current" not in knowledge(ROOT, topic="pulse-area")
+    assert knowledge(ROOT, topic="pulse-area", with_card=True)["current"] == card
 
 
 def _card(tmp_path, text):
@@ -107,6 +115,8 @@ def _card(tmp_path, text):
     ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recalled}", "note"),
     ("{id: a, quantity: q, value: 1.0, unit: Hz, status: guessed}", "status"),
     ("{id: a, quantity: q, value: about 1, unit: Hz, status: recalled, note: n}", "数值"),
+    ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recorded, source_run: [], date: 2026-12-17}", "source_run"),
+    ("{id: a, quantity: q, value: 1.0, unit: Hz, status: recorded, source_run: [r, ''], date: 2026-12-17}", "source_run"),
 ])
 def test_card_rejects_entries_without_provenance(tmp_path, parameter, message):
     _card(tmp_path, f"updated: 2026-12-17\nparameters:\n  - {parameter}\n")
@@ -115,7 +125,9 @@ def test_card_rejects_entries_without_provenance(tmp_path, parameter, message):
 
 
 def test_new_note_is_discovered_without_code_change(tmp_path):
-    _card(tmp_path, "updated: 2026-12-17\nanchors:\n  - {name: g, value: 7.0, unit: Hz/nT, use: 换算}\n")
+    _card(tmp_path, "updated: 2026-12-17\nanchors:\n  - {name: g, value: 7.0, unit: Hz/nT, basis: theory, use: 换算}\n"
+                    "parameters:\n  - {id: a, quantity: q, value: 1.0, unit: Hz, status: recorded,"
+                    " source_run: [t/r1, t/r2], date: 2026-12-17}\n")
     (tmp_path / "research/new-topic.md").write_text(
         "---\nexperiments: []\nquantities: [x]\nupdated: 2026-12-17\n---\n# 新课题\n\n摘要。\n\n## 物理图像\n\n一句话。\n",
         encoding="utf-8",
@@ -123,7 +135,8 @@ def test_new_note_is_discovered_without_code_change(tmp_path):
     page = knowledge(tmp_path)
     assert [item["id"] for item in page["items"]] == ["new-topic"]
     assert page["items"][0]["updated"] == "2026-12-17"
-    assert page["current"]["anchors"][0]["value"] == 7.0 and page["current"]["parameters"] == []
+    assert page["current"]["anchors"][0]["value"] == 7.0
+    assert page["current"]["parameters"][0]["source_run"] == ["t/r1", "t/r2"]
 
 
 @pytest.mark.parametrize("text, message", [
@@ -132,6 +145,8 @@ def test_new_note_is_discovered_without_code_change(tmp_path):
     ("updated: yesterday\n", "日期"),
     ("updated: 2026-12-17\nfocus:\n  - {id: f, question: '  ', experiments: [], since: 2026-12-17}\n", "question"),
     ("updated: 2026-12-17\nanchors:\n  - {name: g, value: 7, unit: 3, use: u}\n", "unit"),
+    ("updated: 2026-12-17\nanchors:\n  - {name: g, value: 7, unit: Hz, use: u}\n", "basis"),
+    ("updated: 2026-12-17\nanchors:\n  - {name: g, value: 7, unit: Hz, basis: guess, use: u}\n", "basis"),
     ("updated: [2026-12-17\n", "YAML"),
 ])
 def test_card_rejects_malformed_values(tmp_path, text, message):
