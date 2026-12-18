@@ -1,10 +1,23 @@
-"""连续 Pump 激励、带符号 Y RF 与 R 解调模式配置。"""
+"""连续 Pump 激励、带符号 Y RF 与 R 解调模式配置。
+
+Y RF 经 ``devices["drives"]["Y_magnetic_field"]`` 驱动（DG 通道或 MFLI 信号输出，由映射决定）；
+在 MFLI 上时载波与读出共用 ``DEMOD_OSC_IDX`` 振荡器，输出混频固定用 Demod 2（预检拒绝读出也用它）。
+"""
 from __future__ import annotations
 from typing import Any
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 from ...common import validate_safety_limit
+from ...experiments.mx_preparation import field_drive
+from ...steps.field_drive import FieldDrive
 from .models import MxYRFParams
+from .run_format import Y_FIELD_KEY, Y_OUTPUT_MIXER
 from .scan import signed_amplitude_hardware
+
+
+def y_rf_drive(devices: dict[str, Any]) -> FieldDrive:
+    """本实验族的 Y RF 驱动。"""
+    return field_drive(devices, Y_FIELD_KEY)
+
 
 def _set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
     """保持通道既有阻抗，用通用 DC 接口保持 Pump 门控常开。"""
@@ -16,25 +29,23 @@ def _set_pump_gate_on(device: Any, channel: int, voltage_v: float) -> None:
 
 def _configure_y_rf_sine_source(
     params: MxYRFParams,
-    rf: Any,
-    channel: int,
+    drive: FieldDrive,
 ) -> None:
-    """把 Y RF 通道恢复为幅度扫描所需的正弦波状态。"""
+    """把 Y RF 恢复为幅度扫描所需的正弦波状态（输出关闭）。"""
     initial_amplitude = max(
         params.frequency_rf_amplitude_vpp,
         1e-6,
     )
-    validate_safety_limit("rf_coil", initial_amplitude)
-    rf.set_burst_state(False, channel=channel)
-    rf.set_mod_state(False, channel=channel)
-    rf.setup_sine(
-        params.y_rf_frequency_hz,
-        initial_amplitude,
-        offset=0.0,
-        phase=0.0,
-        channel=channel,
-    )
-    rf.set_output(False, channel=channel)
+    drive.start_sine(params.y_rf_frequency_hz, initial_amplitude, output=False,
+                     oscillator=params.demod_osc_idx, mixer=Y_OUTPUT_MIXER)
+
+def ensure_y_rf_sine(params: MxYRFParams, devices: dict[str, Any]) -> FieldDrive:
+    """扫频开头：Y 驱动不在正弦模式（如零 RF 噪声后直接重跑扫频）时按响应配置重新起正弦，输出保持关闭。"""
+    drive = y_rf_drive(devices)
+    if drive.commanded()["mode"] != "sine":
+        _configure_y_rf_sine_source(params, drive)
+    return drive
+
 
 def _configure_response_demodulator(
     params: MxYRFParams,
@@ -75,26 +86,20 @@ def _restore_response_acquisition_state(
     channels: dict[str, int],
 ) -> float:
     """在温控开启时完成响应采集配置。"""
-    _configure_y_rf_sine_source(params, devices['xy_field'], channels['y_rf'])
+    _configure_y_rf_sine_source(params, y_rf_drive(devices))
     return float(_configure_response_demodulator(params, devices['hf2']))
 
-def _set_signed_rf(device: Any, channel: int, signed_amplitude_vpp: float, *, output_zero: bool = False) -> dict[str, Any]:
+def _set_signed_rf(drive: FieldDrive, signed_amplitude_vpp: float) -> dict[str, Any]:
+    """带符号幅度：负值相位加 180°，零点关输出；驱动按映射端点做限值交集校验。"""
     amplitude, phase, output_on = signed_amplitude_hardware(signed_amplitude_vpp)
-    validate_safety_limit("rf_coil", amplitude)
+    drive.set_amplitude(float(signed_amplitude_vpp) if output_on else 0.0)
     if output_on:
-        device.set_phase_adjust(phase, channel=channel)
-        device.set_amplitude(amplitude, channel=channel)
-        device.set_output(True, channel=channel)
-    else:
-        device.set_output(bool(output_zero), channel=channel)
-    return {"hardware_amplitude_vpp": amplitude, "hardware_phase_deg": phase, "output_on": bool(output_on or output_zero)}
+        drive.set_output(True)
+    return {"hardware_amplitude_vpp": amplitude, "hardware_phase_deg": phase, "output_on": bool(output_on)}
 
-def _set_y_rf_zero_off(rf: Any, channel: int) -> None:
-    """噪声采集前将 Y RF 安全切换为 0 V DC 且关闭输出。"""
-    validate_safety_limit("rf_coil", 0.0)
-    rf.set_output(False, channel=channel)
-    rf.setup_dc(0.0, channel=channel)
-    rf.set_output(False, channel=channel)
+def _set_y_rf_zero_off(drive: FieldDrive) -> None:
+    """噪声采集前将 Y RF 安全切换为关输出、归零（DG 为 0 V DC，MFLI 为混频幅度与偏置归零）。"""
+    drive.safe_off()
 
 def _set_y_rf_zero_off_with_temperature_sequence(
     params: MxYRFParams,
@@ -102,10 +107,7 @@ def _set_y_rf_zero_off_with_temperature_sequence(
     channels: dict[str, int],
 ) -> None:
     """按标准温控时序把 Y RF 恢复为零输出。"""
-    if devices.get("temp_switch") is None or "temp_switch" not in channels:
-        _set_y_rf_zero_off(devices["xy_field"], channels["y_rf"])
-        return
-    _set_y_rf_zero_off(devices['xy_field'], channels['y_rf'])
+    _set_y_rf_zero_off(y_rf_drive(devices))
 
 def restore_mx_y_rf_laser_powers(
     devices: dict[str, Any],

@@ -13,11 +13,11 @@ from typing import Any, Callable
 import numpy as np
 from lockin_amplifier import OscillatorConfig, demod
 
-from ...common import validate_safety_limit
 from ...experiment_runtime import check_cancelled
 from ...steps import set_temperature_switch
 from ...steps.acquisition_window import DeferredAcquisitionWrites, acquisition_window
 from ..mx_y_rf_sensitivity.acquisition import acquire_r, summarize_r
+from ..mx_y_rf_sensitivity.excitation import y_rf_drive
 from ..mx_y_rf_sensitivity.workflow import RPointQualityError
 from .models import MxYRFFrequencyResponseParams
 
@@ -64,16 +64,16 @@ def _set_frequency_point(
     params: MxYRFFrequencyResponseParams,
     rf: Any,
     hf2: Any,
-    channel: int,
     frequency_hz: float,
     amplitude_vpp: float,
 ) -> None:
-    """设置 Y RF 通道频率、相位和幅度，并让锁相振荡器跟随频率。"""
-    validate_safety_limit("rf_coil", float(amplitude_vpp))
-    rf.set_frequency(float(frequency_hz), channel=channel)
-    rf.set_phase_adjust(0.0, channel=channel)
-    rf.set_amplitude(float(amplitude_vpp), channel=channel)
-    rf.set_output(True, channel=channel)
+    """设置 Y RF 驱动的频率与幅度并开输出，再让锁相读出振荡器跟随频率。
+
+    ``rf`` 为 Y 线圈驱动（DG 通道或 MFLI 信号输出）；驱动写入前按映射端点校验全部电压点。
+    """
+    rf.set_frequency(float(frequency_hz))
+    rf.set_amplitude(float(amplitude_vpp))
+    rf.set_output(True)
     demod.configure_oscillator(
         hf2,
         OscillatorConfig(
@@ -253,7 +253,7 @@ def _acquire_frequency_response(
         (amplitude_count, frequency_count),
         dtype=object,
     )
-    rf = devices["xy_field"]
+    rf = y_rf_drive(devices)
     hf2 = devices["hf2"]
     last_actual_rate = actual_rate
     for amplitude_index, amplitude in enumerate(amplitude_axis):
@@ -283,7 +283,6 @@ def _acquire_frequency_response(
                         params,
                         rf,
                         hf2,
-                        channels["y_rf"],
                         float(frequency),
                         float(amplitude),
                     )

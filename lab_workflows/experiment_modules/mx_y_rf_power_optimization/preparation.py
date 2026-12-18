@@ -4,12 +4,13 @@ from ...common import load_mapping
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import synchronize_connected_clocks
+from ...experiments import mx_preparation
 from ..mx_y_rf_sensitivity.workflow import connect_mx_y_rf_devices, snapshot_mx_y_rf_state
 from ..mx_y_rf_sensitivity.preparation import (
-    configure_initial_outputs, configure_temperature_control, safe_shutdown)
+    check_y_rf_drives, configure_initial_outputs, configure_temperature_control, safe_shutdown)
 from ..mx_y_rf_sensitivity.excitation import (
     configure_pump, configure_response, restore_mx_y_rf_laser_powers)
-from .run_format import EXPERIMENT_ID, DATA_TYPE, RAW_FORMAT_VERSION, REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, EXPERIMENT_ID, DATA_TYPE, RAW_FORMAT_VERSION, REQUIRED_MAPPING_KEYS
 
 
 def preflight(params, root):
@@ -17,14 +18,15 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    check_y_rf_drives(params, mapping, root, DRIVE_REQUIREMENTS)
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
     return params, mapping
 
 
 def synchronize_clocks(devices, mapping):
+    """同步已连接设备的参考时钟；线圈驱动的物理设备按 Mx 共享绑定参与并按设备去重。"""
     return synchronize_connected_clocks(devices, mapping, {
-        "z_field": "Z_magnetic_field", "xy_field": "rf_coil", "laser": "Pump_laser_power",
-        "pump_rf": "Pump_modulation", "temp_switch": "Temp_Switch", "hf2": "lockin_demod0"})
+        name: key for name, key in mx_preparation.CLOCK_BINDINGS.items() if name in devices})
 
 
 def initial_config(params) -> dict[str, Any]:

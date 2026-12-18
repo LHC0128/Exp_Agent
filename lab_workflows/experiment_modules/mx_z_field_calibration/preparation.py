@@ -1,7 +1,9 @@
 """无硬件预检、连接复用、时钟回读、初始输出与标准收尾。
 
 连接顺序、初态回读、时钟同步与标准收尾复用 Mx 系列共享准备骨架；本模块保留预检、
-Z 偏置设置、可选示波器与 TEC 控制差异。
+Z 偏置设置、可选示波器与 TEC 控制差异。本实验的 X/Y/Z 线圈经驱动路径按映射解析
+（``_connect_devices(..., drives=DRIVE_REQUIREMENTS)``）；``drives`` 缺省为旧 DG 路由，
+供尚未迁移的借用方（Z 最优控制族）继续使用。
 """
 from __future__ import annotations
 from typing import Any
@@ -18,7 +20,7 @@ from ...steps import (initialize_lockin_inputs, synchronize_connected_clocks,
     set_temperature_switch, configure_temperature_control)
 from ...experiments import mx_preparation
 from .models import MxZFieldCalibrationParams
-from .run_format import EXPERIMENT_ID, REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS, Y_FIELD_KEY, Y_OUTPUT_MIXER
 from .excitation import _set_z_dc_bias, _set_pump_gate_on, configure_pump, configure_response
 from ._helpers import _sleep
 
@@ -28,6 +30,12 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    # 按当前映射核对线圈驱动能力与全部电压点：Z 偏置两端、Y 扫频幅度（偏置 0）。
+    mx_preparation.check_field_drives(
+        DRIVE_REQUIREMENTS, mapping, root,
+        sine=((Y_FIELD_KEY, params.y_rf_amplitude_vpp, 0.0),),
+        dc=(("Z_magnetic_field", (params.z_bias_start_v, params.z_bias_stop_v)),))
+    mx_preparation.check_y_output_mixer(mapping, params.demod_idx, Y_OUTPUT_MIXER)
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
     return params, mapping
 
@@ -41,7 +49,9 @@ def _connect_devices(
     *,
     include_main_field: bool = True,
     include_scope: bool = False,
+    drives=None,
 ) -> tuple[dict[str, Any], dict[str, int]]:
+    """连接设备；``drives`` 给出 ``{映射键: 能力}`` 时 X/Y/Z 经驱动路径解析，缺省为旧 DG 路由。"""
     return mx_preparation.connect_devices(
         mapping, session,
         factories={"signal_generator": create_signal_generator, "lockin": create_lockin,
@@ -49,7 +59,7 @@ def _connect_devices(
                    "scope": SDSInstrument,
                    "acquirer": lambda scope: SDSAcquisition(scope)},
         include_main_field=include_main_field,
-        include_scope=include_scope)
+        include_scope=include_scope, drives=drives)
 
 
 def _initial_state_snapshot(
@@ -80,21 +90,9 @@ def safe_shutdown(
 
 
 def configure_initial_outputs(params, devices, channels, mapping):
-    z_field = devices["z_field"]
-    z_field.set_burst_state(False, channel=channels["z_field"])
-    z_field.set_mod_state(False, channel=channels["z_field"])
-    _set_z_dc_bias(
-        z_field,
-        channels["z_field"],
-        0.0,
-        output=False,
-    )
-    xy_field = devices["xy_field"]
-    validate_safety_limit("X_magnetic_field", 0.0)
-    xy_field.set_burst_state(False, channel=channels["x_field"])
-    xy_field.set_mod_state(False, channel=channels["x_field"])
-    xy_field.setup_dc(0.0, channel=channels["x_field"])
-    xy_field.set_output(False, channel=channels["x_field"])
+    # Z/X 写 0 V DC 并关输出（驱动关 Burst/调制并按映射键与端口限值校验）；Z 另回读波形与开关。
+    _set_z_dc_bias(mx_preparation.field_drive(devices, "Z_magnetic_field"), 0.0, output=False)
+    mx_preparation.field_drive(devices, "X_magnetic_field").set_dc(0.0)
     laser = devices["laser"]
     validate_safety_limit("Pump_laser_power", params.pump_laser_power_v)
     laser.setup_dc(params.pump_laser_power_v, channel=channels["pump_laser"])

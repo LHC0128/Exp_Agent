@@ -4,8 +4,15 @@ DATA_TYPE = "Mx_Main_Field_Calibration"
 RAW_FORMAT_VERSION = 1
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
+# Z/X 只写直流（保持 0 V），Y 只用普通正弦：DG 通道与 MFLI 信号输出都能驱动，RF_SOURCE=auto 时由映射决定。
+# 旧版本按别名 rf_coil 取 Y 的同一端点；历史运行读取不依赖本元组。
+DRIVE_REQUIREMENTS = {
+    "Z_magnetic_field": frozenset({"dc"}),
+    "X_magnetic_field": frozenset({"dc"}),
+    "Y_magnetic_field": frozenset({"sine"}),
+}
 REQUIRED_MAPPING_KEYS = (
-    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
+    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
     "Temp_Switch", "lockin_demod0",
 )

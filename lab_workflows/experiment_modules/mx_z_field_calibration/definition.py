@@ -3,7 +3,7 @@
 from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxZFieldCalibrationParams
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -28,6 +28,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Mx_Z_Field_Calibration",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Mx_Z_Field_Calibration.py",
     analysis_program="experiments/Mx_Z_Field_Calibration_plot.py",

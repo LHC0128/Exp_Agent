@@ -11,6 +11,7 @@ from ...experiment_runtime import check_cancelled, load_runtime_params, report_r
 from ...instrument_config import validate_mapping_usage  # noqa: F401  保留旧导入路径
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (create_run_directory, set_temperature_switch, DeviceSession)
+from ...experiments import mx_preparation
 from ...experiments.session_workflow import SessionWorkflow
 from . import acquisition, preparation, excitation, run_format
 from .models import MxZFieldCalibrationParams
@@ -57,6 +58,12 @@ class Workflow(SessionWorkflow):
     def _init_extra(self):
         self.pump_parameters = self.params
 
+    def save(self):
+        # 线圈驱动快照（后端、端点、线圈/回路、指令与回读）随每次保存刷新，收尾后反映关闭状态。
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
+        super().save()
+
     def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
@@ -75,7 +82,8 @@ class Workflow(SessionWorkflow):
         elif item == "A02":
             if not devices:
                 try:
-                    self.devices, self.channels = preparation._connect_devices(self.mapping, self.device_session)
+                    self.devices, self.channels = preparation._connect_devices(
+                        self.mapping, self.device_session, drives=run_format.DRIVE_REQUIREMENTS)
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise
@@ -193,6 +201,7 @@ def run_calibration(
                 mapping,
                 session,
                 include_scope=include_scope,
+                drives=run_format.DRIVE_REQUIREMENTS,
             )
         except Exception:
             session.cleanup_connection_failure()
@@ -260,6 +269,7 @@ def run_calibration(
                 completion_status=completion_status,
                 failure_reason=failure_reason,
                 safety_shutdown=shutdown_report.to_dict(),
+                drives=mx_preparation.drive_snapshots(devices),
                 device_disconnect={
                     "tec_disconnected": not shutdown_report.disconnect_errors,
                     "other_devices_preserved": True,

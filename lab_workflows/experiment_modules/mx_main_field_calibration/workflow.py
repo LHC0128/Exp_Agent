@@ -11,9 +11,11 @@ from ...experiment_runtime import check_cancelled, load_runtime_params, report_r
 from ...steps import (snapshot_main_field_state, restore_main_field_state, set_temperature_switch)
 from ...steps.main_field import require_main_field_state
 from ...steps.state import StateGuard
+from ...experiments import mx_preparation
 from ...experiments.session_workflow import SessionWorkflow
 from . import acquisition, preparation, excitation, run_format
-from .models import MFLI_CARRIER_OSC_IDX, MxMainFieldCalibrationParams
+from .models import MFLI_CARRIER_OSC_IDX, RF_SOURCE_MFLI, MxMainFieldCalibrationParams
+from .rf_source import resolve_rf_kind
 from .stages import ACQUISITION, FINISH_ID, invalidate, invalidated_stages, validate_selection
 # 旧导入继续可用，完整运行与分步运行共用下方业务编排。
 from ._helpers import _sleep, _uncancellable_sleep, _RuntimeCancellation
@@ -60,15 +62,23 @@ class Workflow(SessionWorkflow):
         self.main_field_guard = StateGuard()
         self.main_field_state = None
 
+    def save(self):
+        # 线圈驱动快照（后端、端点、线圈/回路、指令与回读）随每次保存刷新，收尾后反映关闭状态。
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
+        super().save()
+
     def _initial_state(self) -> dict[str, Any]:
+        # kind 记实际射频源（RF_SOURCE=auto 时按 Y_magnetic_field 映射解析为 DG4000/MFLI）。
+        kind = resolve_rf_kind(self.params.rf_source, self.mapping)
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
             raw_format_version=run_format.RAW_FORMAT_VERSION, completion_status="running",
             geometry={"main_field": "Z", "pump": "Z", "probe": "X", "rf_field": "Y",
                 "main_field_scan": "single_pass_increasing_current", "z_auxiliary_field": "0_V_output_off"},
-            rf_source={"kind": self.params.rf_source,
+            rf_source={"kind": kind,
                 "readout_demod_idx": self.params.demod_idx,
                 "readout_osc_idx": self.params.demod_osc_idx,
-                "carrier_osc_idx": MFLI_CARRIER_OSC_IDX if self.params.rf_is_mfli else None},
+                "carrier_osc_idx": MFLI_CARRIER_OSC_IDX if kind == RF_SOURCE_MFLI else None},
             analysis_during_acquisition=False, acquisition_signals=["R"],
             gyromagnetic_ratio_hz_per_nt=self.params.gyromagnetic_ratio_hz_per_nt,
             r_point_quality={"criterion": "std(R) <= threshold", "std_threshold_v": self.params.r_bad_point_std_threshold_v,
@@ -140,7 +150,7 @@ class Workflow(SessionWorkflow):
             self.outputs.update(GS200="最近扫描电流", **{"Y RF": "OFF", "温控": "ON"})
         elif item == "A09":
             report = preparation.safe_shutdown(devices, channels, self.pump_parameters, self.main_field_guard,
-                rf_source=self.rf_source, disconnect_tec=False)
+                disconnect_tec=False)
             self.state.update(safety_shutdown=report.to_dict(), main_field_restored=not self.main_field_guard.restore_errors)
             if not report.completed:
                 raise RuntimeError("安全收尾失败：" + "；".join(report.errors))
@@ -154,7 +164,7 @@ class Workflow(SessionWorkflow):
 
     def _shutdown(self, *, disconnect_tec=True):
         return safe_shutdown(self.devices, self.channels, self.pump_parameters,
-                             self.main_field_guard, rf_source=self.rf_source, disconnect_tec=disconnect_tec)
+                             self.main_field_guard, disconnect_tec=disconnect_tec)
 
     def _final_outputs(self, errors):
         self.outputs.update(GS200="运行前状态" if not errors else "未知",

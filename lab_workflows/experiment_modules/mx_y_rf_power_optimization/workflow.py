@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
+from ...experiments import mx_preparation
 from ...common import WorkflowCancelled, find_project_root
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...instrument_config import instrument_config_snapshot
@@ -70,6 +71,9 @@ class Workflow:
         report_runtime_progress(self.current_step or "waiting", message, data={"workflow_session": snapshot})
 
     def save(self):
+        # 线圈驱动快照（后端、端点、线圈/回路、指令与回读）随每次保存刷新，收尾后反映关闭状态。
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
         if self.directory and not self.round_sealed:
             self.directory.update_config(**self.state)
 

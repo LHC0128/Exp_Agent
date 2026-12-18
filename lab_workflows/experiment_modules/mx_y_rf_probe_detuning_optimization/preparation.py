@@ -187,6 +187,7 @@ def preflight(params, root: Path):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    rf_preparation.check_y_rf_drives(params, mapping, root, run_format.DRIVE_REQUIREMENTS)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
     return params, mapping
 

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import yaml
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, demod
-from ...common import validate_safety_limit, add_exception_note
+from ...common import add_exception_note
 from ...experiment_runtime import check_cancelled
 from .models import MxYRFParams
 from ...steps.acquisition_window import acquisition_window, DeferredAcquisitionWrites
@@ -15,7 +15,7 @@ from .acquisition import acquire_r, summarize_r
 from .analysis_core import fit_lorentzian_response
 from .scan import build_amplitude_axis, build_frequency_axis, signed_amplitude_hardware
 from .excitation import (_set_signed_rf, _restore_response_acquisition_state, _set_y_rf_zero_off,
-    _set_y_rf_zero_off_with_temperature_sequence)
+    _set_y_rf_zero_off_with_temperature_sequence, ensure_y_rf_sine, y_rf_drive)
 from ...steps import set_temperature_switch
 
 class RPointQualityError(RuntimeError):
@@ -147,24 +147,17 @@ def _acquire_frequency_scan(
     summaries: list[dict[str, float]] = []
     accepted_attempts: list[int] = []
     accepted_files: list[str] = []
-    rf = devices["xy_field"]
+    rf = ensure_y_rf_sine(params, devices)
     hf2 = devices["hf2"]
     for index, frequency in enumerate(axis):
         check_cancelled()
         print(f"模式1频率点 {index + 1}/{len(axis)}: {frequency:.3f} Hz")
 
         def set_frequency_point() -> None:
-            validate_safety_limit(
-                "rf_coil",
-                params.frequency_rf_amplitude_vpp,
-            )
-            rf.set_frequency(float(frequency), channel=channels["y_rf"])
-            rf.set_phase_adjust(0.0, channel=channels["y_rf"])
-            rf.set_amplitude(
-                params.frequency_rf_amplitude_vpp,
-                channel=channels["y_rf"],
-            )
-            rf.set_output(True, channel=channels["y_rf"])
+            # 驱动写入前按映射端点校验全部电压点（DG 另校验 Vpp）。
+            rf.set_frequency(float(frequency))
+            rf.set_amplitude(params.frequency_rf_amplitude_vpp)
+            rf.set_output(True)
             demod.configure_oscillator(
                 hf2,
                 OscillatorConfig(
@@ -230,7 +223,7 @@ def _acquire_amplitude_scan(
     hardware_records: list[dict[str, Any]] = []
     accepted_attempts: list[int] = []
     accepted_files: list[str] = []
-    rf = devices["xy_field"]
+    rf = y_rf_drive(devices)
     actual_rate = _restore_response_acquisition_state(
         params,
         devices,
@@ -262,11 +255,7 @@ def _acquire_amplitude_scan(
                 "signed_amplitude_vpp": np.float64(amplitude),
                 **hardware,
             },
-            set_y_rf=lambda amplitude=amplitude: _set_signed_rf(
-                rf,
-                channels["y_rf"],
-                float(amplitude),
-            ),
+            set_y_rf=lambda amplitude=amplitude: _set_signed_rf(rf, float(amplitude)),
             settle_time_s=params.system_settle_s,
             duration_s=params.response_duration_s,
             actual_rate=actual_rate,
@@ -308,7 +297,6 @@ def _acquire_noise(
     noise_label: str = "零 Y RF 噪声",
     settle_time_s: float = 0.0,
 ) -> float:
-    rf = devices["xy_field"]
     hf2 = devices["hf2"]
     actual_rate = demod.configure_demodulator(
         hf2,
@@ -324,8 +312,9 @@ def _acquire_noise(
             phase=float(hf2.get_double(f"{hf2.demod_path(params.demod_idx)}/phaseshift")),
         ),
      for_acquisition=True)
+    # 调用方未给零输出设置器时按本实验族的 Y 驱动安全关闭（借用方自带设置器，不要求 drives）。
     rf_off_setter = set_y_rf_off_state or (
-        lambda: _set_y_rf_zero_off(rf, channels["y_rf"])
+        lambda: _set_y_rf_zero_off(y_rf_drive(devices))
     )
     # 返回最后一段噪声回读的实际采样率；NOISE_N_AVG 的模型下限为 1。
     measured_rate = actual_rate

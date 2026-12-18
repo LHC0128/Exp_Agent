@@ -3,7 +3,7 @@
 from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFPowerOptimizationParams
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -28,6 +28,7 @@ DEFINITION = ExperimentDefinition(
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     execution_mode="typed_workflow",
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     acquisition_program="experiments/Mx_Y_RF_Power_Optimization.py",
     analysis_program="experiments/Mx_Y_RF_Power_Optimization_plot.py",
     wiring_notes=(

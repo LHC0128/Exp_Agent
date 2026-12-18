@@ -4,7 +4,7 @@ from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFProbeDetuningOptimizationParams
 from . import run_format
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -54,6 +54,7 @@ DEFINITION = ExperimentDefinition(
         "DLC_PRO",
     ),
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program=(
         "experiments/Mx_Y_RF_Probe_Detuning_Optimization.py"
