@@ -12,7 +12,7 @@ mapping_keys:
     role: fixed
   main_magnetic_field:
     role: fixed
-  rf_coil:
+  Y_magnetic_field:
     role: scan
   X_magnetic_field:
     role: fixed
