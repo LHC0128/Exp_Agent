@@ -106,7 +106,7 @@ class Workflow(SessionWorkflow):
             if not devices:
                 try:
                     self.devices, self.channels = preparation._connect_devices(
-                        self.mapping, self.device_session, self.params.rf_source)
+                        self.mapping, self.device_session, self.params.rf_source, self.params.demod_idx)
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise

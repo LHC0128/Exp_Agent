@@ -21,8 +21,9 @@ from ...steps.state import StateGuard
 from ...experiments import mx_preparation
 from .models import (
     MFLI_OUTPUT_MIXER_IDX,
+    MFLI_READOUT_CHOICES,
     MFLI_READOUT_DEMOD_IDX,
-    MFLI_READOUT_OSC_IDX,
+    MFLI_READOUT_RULE,
     MxMainFieldCalibrationParams,
     RF_SOURCE_AUTO,
     RF_SOURCE_MFLI,
@@ -50,9 +51,9 @@ def _validate_rf_source(params, mapping, root) -> str:
     mx_preparation.check_field_drives(DRIVE_REQUIREMENTS, mapping, root,
                                       sine=((Y_FIELD_KEY, params.y_rf_amplitude_vpp, 0.0),))
     if kind == RF_SOURCE_MFLI:
-        if params.demod_idx != MFLI_READOUT_DEMOD_IDX or params.demod_osc_idx != MFLI_READOUT_OSC_IDX:
-            raise ValueError("MFLI 射频源下原子读出固定 Demod 4 / Osc 4（DEMOD_IDX=DEMOD_OSC_IDX=3）")
-        if _readout_on_y_mfli(mapping):
+        if params.demod_idx not in MFLI_READOUT_CHOICES or params.demod_osc_idx != params.demod_idx:
+            raise ValueError(MFLI_READOUT_RULE)
+        if _readout_on_y_mfli(mapping) and params.demod_idx == MFLI_READOUT_DEMOD_IDX:
             require_mfli_declared_capabilities(mapping["lockin_demod0"].get("capabilities"))
         mx_preparation.check_y_output_mixer(mapping, params.demod_idx, MFLI_OUTPUT_MIXER_IDX)
     return kind
@@ -91,15 +92,16 @@ def _connect_devices(
     mapping: dict[str, dict[str, Any]],
     session,
     rf_source: str = RF_SOURCE_AUTO,
+    readout_demod_idx: int = MFLI_READOUT_DEMOD_IDX,
 ) -> tuple[dict[str, Any], dict[str, int]]:
-    """连接设备并按映射解析 X/Y/Z 线圈驱动；Y 与读出同在一台 MFLI 时按实机核对 MF-MD。"""
+    """连接设备并按映射解析 X/Y/Z 线圈驱动；Y 与读出同在一台 MFLI 且读出用 Demod 4 时按实机核对 MF-MD。"""
     kind = resolve_rf_kind(rf_source, mapping)
     devices, channels = mx_preparation.connect_devices(
         mapping, session,
         factories={"signal_generator": create_signal_generator, "lockin": create_lockin,
                    "gs200": GS200Instrument, "tec": TECInstrument},
         drives=DRIVE_REQUIREMENTS)
-    if kind == RF_SOURCE_MFLI and _readout_on_y_mfli(mapping):
+    if kind == RF_SOURCE_MFLI and _readout_on_y_mfli(mapping) and readout_demod_idx == MFLI_READOUT_DEMOD_IDX:
         require_mfli_connected_capabilities(devices["hf2"].capabilities)
     return devices, channels
 

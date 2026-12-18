@@ -2,8 +2,9 @@
 
 RF_SOURCE=auto 按映射决定后端，显式 DG4000/MFLI 必须与映射一致（预检拒绝不一致）。两种后端都输出
 普通正弦：DG 通道直接写 Vpp；MFLI 信号输出按峰值 Vpk = Vpp / 2 写输出混频幅度，由 Osc 1 经
-Demod 2（索引 0/1）产生。原子读出振荡器逐频点同步；Y 在 MFLI 上时读出固定 Demod 4 / Osc 4（索引 3/3），
-与输出混频不冲突。写入、限值交集校验、回读与安全收尾都由驱动完成。
+Demod 2（索引 0/1）产生。原子读出振荡器逐频点同步；Y 在 MFLI 上时读出用 Demod 1 / Osc 1（索引 0，基础版，
+与输出共用 Osc 1）或 Demod 4 / Osc 4（索引 3，需 MF-MD），都与输出混频 Demod 2 不冲突。写入、限值交集校验、
+回读与安全收尾都由驱动完成。
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ def resolve_rf_kind(rf_source: str, mapping: dict[str, dict[str, Any]]) -> str:
 
 
 def require_mfli_declared_capabilities(capabilities: dict | None) -> None:
-    """离线预检：读出在 MFLI 上时至少需要 MF-MD（④ 个解调器/振荡器中的 Demod 4 / Osc 4）。"""
+    """离线预检：读出用 Demod 4 / Osc 4 时需要 MF-MD（基础版只有 Demod 1 读出与 Demod 2 输出混频）。"""
     if "MD" not in installed_lockin_options(capabilities):
         raise ValueError("MFLI 射频源需要 MF-MD 选件（原子读出用 Demod 4 / Osc 4）")
 

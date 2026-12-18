@@ -12,6 +12,7 @@ from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
 from ..test_mapping_fixtures import declare_lockin, set_existing_lockin_demod_device_id
+from ..z_chain_common.drive_fixtures import y_on_dg_file, y_on_lockin_file
 from . import workflow, preparation, excitation, acquisition, _helpers
 from .models import MxMainFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
@@ -34,7 +35,13 @@ ACQUISITION_CASES = {
 }
 
 
-def copy_config(root, *, lockin="HF2"):
+ENHANCED_MFLI_OPTIONS = ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"]
+# 2026-12-14 起实验室为基础版 MFLI dev32501：无 MF-MD，读出 Demod 1 与输出混频 Demod 2 共用 Osc 1。
+BASIC_MFLI_OPTIONS: list[str] = []
+
+
+def copy_config(root, *, lockin="HF2", options=None):
+    """复制真实配置并把 Y 固定在 X 所在 DG 的 CH2（本模块 DG 用例的基准拓扑）；MFLI 选件默认带 MF-MD。"""
     source = find_project_root()
     (root / "params").mkdir(exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
@@ -47,25 +54,15 @@ def copy_config(root, *, lockin="HF2"):
         set_existing_lockin_demod_device_id(config, "mfli_dev30661")
         devices_path = root / "params/devices.yaml"
         devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
-        declare_lockin(devices, "mfli_dev30661", "MFLI", ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"])
+        declare_lockin(devices, "mfli_dev30661", "MFLI", ENHANCED_MFLI_OPTIONS if options is None else options)
         devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True), encoding="utf-8")
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    y_on_dg_file(root / "params")
 
 
 def use_y_on_mfli(root):
-    """把临时映射改成 Y 由读出 MFLI 的 Signal Output 1 驱动：删 rf_coil 与其共享组，Y 移出 XY 同机组。"""
-    path = root / "params/mapping.yaml"
-    config = yaml.safe_load(path.read_text(encoding="utf-8"))
-    mapping, constraints = config["mapping"], config["constraints"]
-    mapping.pop("rf_coil")
-    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
-                                       endpoint={"kind": "signal_output", "index": 0})
-    mapping["Y_magnetic_field"].pop("loop", None)
-    constraints["shared_channel_groups"].pop("y_field_rf")
-    members = [key for key in constraints["colocation_groups"].pop("xy_field") if key not in ("Y_magnetic_field", "rf_coil")]
-    if len(members) >= 2:
-        constraints["colocation_groups"]["xy_field"] = members
-    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    """Y 改由读出 MFLI 的 Signal Output 1 驱动（2026-12-18 起的现场接线）。"""
+    y_on_lockin_file(root / "params")
 
 
 class FakeSignal:
@@ -147,9 +144,9 @@ class FakeHF2(HF2Instrument):
 class FakeMFLI(FakeHF2):
     model = "MFLI"
 
-    def __init__(self, rig, **kwargs):
+    def __init__(self, rig, *, options=None, **kwargs):
         super().__init__(rig, **kwargs)
-        self.capabilities = lockin_capabilities("MFLI", ["MF-F5M", "MF-MD", "MF-MOD", "MF-DIG"])
+        self.capabilities = lockin_capabilities("MFLI", ENHANCED_MFLI_OPTIONS if options is None else options)
 
 
 class FakeGS200:
@@ -190,7 +187,7 @@ def small_params():
         system_settle_s=0.001, temp_switch_on_lag_s=0)
 
 
-def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2"):
+def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2", options=None):
     mapping = load_mapping(root)
     y_on_mfli = mapping["Y_magnetic_field"]["instrument"] == "lockin_amplifier"
     rig = SimpleNamespace(root=root, mapping=mapping, y_on_mfli=y_on_mfli, events=[], generators={}, captures=[],
@@ -207,7 +204,8 @@ def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2")
     lockin_class = FakeMFLI if lockin == "MFLI" else FakeHF2
 
     def make_lockin(config):
-        rig.lockin = lockin_class(rig, device_id=config["device_id"])
+        extra = {"options": options} if lockin == "MFLI" else {}
+        rig.lockin = lockin_class(rig, device_id=config["device_id"], **extra)
         return rig.lockin
 
     monkeypatch.setattr(preparation, "create_lockin", make_lockin)
@@ -242,7 +240,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2")
             frequency = rig.lockin.get_double(f"/{device}/oscs/0/freq")
             carrier_vpk = rig.lockin.get_double(f"/{device}/sigouts/0/amplitudes/1")
             output_on = bool(rig.lockin.get_int(f"/{device}/sigouts/0/on"))
-            demod_oscselect = rig.lockin.get_int(f"/{device}/demods/3/oscselect")
+            demod_oscselect = rig.lockin.get_int(f"/{device}/demods/{rig.params.demod_idx}/oscselect")
         else:
             rf_config = mapping["Y_magnetic_field"]
             generator = rig.generators[rf_config["resource"]]
@@ -280,6 +278,15 @@ def rig_mfli(tmp_path, monkeypatch):
     use_y_on_mfli(tmp_path)
     params = replace(small_params(), rf_source="auto", y_rf_amplitude_vpp=0.5)
     return install_rig(tmp_path, monkeypatch, params, lockin="MFLI")
+
+
+@pytest.fixture
+def rig_basic_mfli(tmp_path, monkeypatch):
+    """现场装置：基础版 MFLI（无 MF-MD），Y 由其 Signal Output 1 驱动，读出 Demod 1 / Osc 1，Y 0.5 Vpp。"""
+    copy_config(tmp_path, lockin="MFLI", options=BASIC_MFLI_OPTIONS)
+    use_y_on_mfli(tmp_path)
+    params = replace(small_params(), rf_source="auto", y_rf_amplitude_vpp=0.5, demod_idx=0, demod_osc_idx=0)
+    return install_rig(tmp_path, monkeypatch, params, lockin="MFLI", options=BASIC_MFLI_OPTIONS)
 
 
 def through(last):
@@ -360,6 +367,42 @@ def test_y_on_mfli_auto_source_full_run_ends_safe_off(rig_mfli):
         assert float(data["rf_amplitude_vpk"]) == 0.25
 
 
+def test_y_on_basic_mfli_readout_shares_carrier_osc_and_ends_safe_off(rig_basic_mfli):
+    """基础版 MFLI 全轮：Osc 1 同时驱动 Y（经 Demod 2 输出混频）与 Demod 1 读出，无需 MF-MD，逐点同频。"""
+    rig = rig_basic_mfli
+    directory = workflow.run(rig.params)
+    assert_safe_mfli(rig)
+    device, nodes = rig.lockin.device_id, rig.lockin.nodes
+    assert len(rig.captures) == 27
+    assert nodes[f"/{device}/demods/0/oscselect"] == 0
+    assert not any(path.startswith(f"/{device}/mods/") and value for path, value in nodes.items())
+    for item in rig.captures:
+        assert item["demod_oscselect"] == 0
+        assert item["readout_hz"] == item["frequency_hz"]
+        assert item["carrier_vpk"] == pytest.approx(0.25)
+        assert item["y_output_on"] is True
+    config = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
+    assert config["completion_status"] == "completed"
+    assert config["rf_source"]["kind"] == "MFLI"
+    assert (config["rf_source"]["readout_demod_idx"], config["rf_source"]["readout_osc_idx"]) == (0, 0)
+    assert config["rf_source"]["carrier_osc_idx"] == 0
+    assert config["drives"]["Y_magnetic_field"]["commanded"]["output"] is False
+
+
+def test_basic_mfli_readout_choice_is_checked_before_connection(tmp_path):
+    copy_config(tmp_path, lockin="MFLI", options=BASIC_MFLI_OPTIONS)
+    use_y_on_mfli(tmp_path)
+    base = replace(small_params(), rf_source="auto", y_rf_amplitude_vpp=0.5)
+    preparation.preflight(replace(base, demod_idx=0, demod_osc_idx=0), tmp_path)
+    # Demod 4 / Osc 4 读出在基础版上不存在；Demod 2 是 Y 的输出混频解调器。
+    with pytest.raises(ValueError, match="DEMOD_IDX=3 超出 MFLI 解调器范围"):
+        preparation.preflight(replace(base, demod_idx=3, demod_osc_idx=3), tmp_path)
+    with pytest.raises(ValueError):
+        preparation.preflight(replace(base, demod_idx=1, demod_osc_idx=1), tmp_path)
+    explicit = replace(base, rf_source="MFLI", demod_idx=2, demod_osc_idx=2)
+    assert any("Demod 1 / Osc 1" in error for error in explicit.validate_model())
+
+
 def test_dg_y_auto_source_resolves_dg4000(rig):
     rig.params = replace(rig.params, rf_source="auto")
     directory = workflow.run(rig.params)
@@ -392,7 +435,7 @@ def test_y_on_mfli_requires_declared_md_and_port_limit(tmp_path):
     devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
     declare_lockin(devices, "mfli_dev30661", "MFLI", ["MF-F5M", "MF-DIG"])
     devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True), encoding="utf-8")
-    # 无 MF-MD 时 Demod 4 / Osc 4 读出不存在，锁相兼容预检先拒绝。
+    # 无 MF-MD 时 Demod 4 / Osc 4 读出不存在，锁相兼容预检先拒绝（基础版改用 Demod 1 / Osc 1，见上一用例）。
     with pytest.raises(ValueError, match="DEMOD_IDX=3 超出 MFLI 解调器范围"):
         preparation.preflight(params, tmp_path)
     copy_config(tmp_path, lockin="MFLI")
