@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from copy import deepcopy
 from datetime import datetime
 import hashlib
+import os
 import json
 from pathlib import Path
 from typing import Any
@@ -13,16 +14,32 @@ from .workflow_state import read_state, write_state
 from .write_access import require_writable_run_directory
 
 
+# 进程内摘要缓存：键含绝对路径、字节数与纳秒修改时间，文件被改写时键随之变化而重新计算。
+# 只读查询分析状态时每次都要核对全部 raw 指纹，大运行逐字节重算要数秒。
+_DIGESTS: dict[tuple[str, int, int], str] = {}
+_DIGEST_LIMIT = 200_000
+
+
 def file_signature(path: Path | str) -> list[int | str] | None:
     """按内容识别文件，保持已发布的 ``[字节数, SHA256]`` 格式。"""
     path = Path(path)
     if not path.is_file():
         return None
+    before = path.stat()
+    key = (os.path.abspath(path), before.st_size, before.st_mtime_ns)
+    if (cached := _DIGESTS.get(key)) is not None:
+        return [before.st_size, cached]
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
-    return [path.stat().st_size, digest.hexdigest()]
+    after = path.stat()
+    value = digest.hexdigest()
+    if (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns):
+        if len(_DIGESTS) >= _DIGEST_LIMIT:
+            _DIGESTS.clear()
+        _DIGESTS[key] = value
+    return [after.st_size, value]
 
 
 def input_fingerprint(

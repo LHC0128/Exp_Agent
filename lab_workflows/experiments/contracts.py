@@ -86,6 +86,73 @@ class WorkflowApi:
     extra_router: Callable[..., Any] | None = None
 
 
+ReadoutReduce = Literal["min", "max", "first", "last"]
+ReadoutScalar = str | int | float | bool
+
+
+@dataclass(frozen=True, slots=True)
+class ReadoutMetric:
+    """agent 读一次运行时默认拿到的物理量，取自离线分析 summary。
+
+    两种来源二选一：``path`` 是 summary 中的点路径标量；或 ``table`` + ``column`` + ``reduce``
+    在 summary 的记录列表上按 ``where``（列等值，全部满足）筛行后归约，``at`` 列出归约所选行上
+    一并返回的列（如该点的幅度）。``scale`` 把 summary 原值换到 ``unit``（如 rad→µrad 写 1e6），
+    让不同实验的同类量同单位可比。
+    """
+
+    name: str
+    unit: str
+    meaning: str
+    path: str | None = None
+    table: str | None = None
+    column: str | None = None
+    reduce: ReadoutReduce | None = None
+    where: tuple[tuple[str, ReadoutScalar], ...] = ()
+    at: tuple[str, ...] = ()
+    scale: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not (self.name and self.unit and self.meaning):
+            raise ValueError("读出指标需要 name、unit、meaning")
+        scalar = self.path is not None
+        reduced = self.table is not None and self.column is not None and self.reduce is not None
+        if scalar == reduced or (scalar and (self.table or self.column or self.reduce
+                                             or self.where or self.at)):
+            raise ValueError(f"读出指标 {self.name} 只能声明 path，或 table+column+reduce")
+
+
+@dataclass(frozen=True, slots=True)
+class ReadoutTable:
+    """summary 中可按列取回的记录列表；``columns`` 是默认返回列，``units`` 给列单位。"""
+
+    name: str
+    path: str
+    columns: tuple[str, ...]
+    meaning: str
+    units: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        if not (self.name and self.path and self.columns and self.meaning):
+            raise ValueError("读出表需要 name、path、columns、meaning")
+
+
+@dataclass(frozen=True, slots=True)
+class AgentReadout:
+    """实验声明给 agent 的结果读出：默认物理量与可取回的表。"""
+
+    metrics: tuple[ReadoutMetric, ...] = ()
+    tables: tuple[ReadoutTable, ...] = ()
+
+    def __post_init__(self) -> None:
+        names = [item.name for item in (*self.metrics, *self.tables)]
+        if len(names) != len(set(names)):
+            raise ValueError("读出指标与表的 name 不能重复")
+        tables = {item.name for item in self.tables} | {item.path for item in self.tables}
+        for metric in self.metrics:
+            if metric.table is not None and metric.table not in tables:
+                raise ValueError(f"读出指标 {metric.name} 引用了未声明的表 {metric.table}")
+
+
 @dataclass(slots=True)
 class ExperimentDefinition:
     id: str
@@ -117,6 +184,7 @@ class ExperimentDefinition:
     analysis_runner: AnalysisRunner | None = field(default=None, repr=False)
     run_history: RunHistory | None = field(default=None, repr=False)
     workflow_api: WorkflowApi | None = field(default=None, repr=False)
+    readout: AgentReadout | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         # 归档卡片不加载实现，映射键只能由归档表兜底；在册实验一律自带声明。
@@ -240,6 +308,8 @@ class ExperimentDefinition:
         return result
 
     def public(self, *, required_devices: list[str] | None = None) -> dict[str, Any]:
+        from ..agent_readout import describe_readout
+
         return {
             "id": self.id,
             "title": self.title,
@@ -264,6 +334,7 @@ class ExperimentDefinition:
             "auto_analyze": self.auto_analyze and self.analysis_runner is not None,
             "can_analyze": self.analysis_runner is not None,
             "hardware_availability": hardware_availability(self.id),
+            "readout": describe_readout(self.readout),
         }
 
     def schema(self) -> dict[str, Any]:

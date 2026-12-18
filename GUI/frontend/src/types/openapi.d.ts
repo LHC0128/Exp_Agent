@@ -13318,7 +13318,15 @@ export interface operations {
     };
     analysis_state_api_experiments_noise_spectrum_xy_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -13645,7 +13653,15 @@ export interface operations {
     };
     analysis_state_api_experiments_noise_spectrum_xy_known_noise_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -13972,7 +13988,15 @@ export interface operations {
     };
     analysis_state_api_experiments_noise_spectrum_xy_uncontrolled_probe_am_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -14299,7 +14323,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_sensitivity_aw_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -14626,7 +14658,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_sensitivity_aw_known_noise_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -14953,7 +14993,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_control_scale_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -15348,7 +15396,15 @@ export interface operations {
     };
     analysis_state_api_experiments_static_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -15675,7 +15731,15 @@ export interface operations {
     };
     analysis_state_api_experiments_detection_chain_frequency_response_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -16002,7 +16066,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_y_rf_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -16397,7 +16469,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_y_rf_probe_detuning_optimization_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -16792,7 +16872,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_y_rf_power_optimization_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -17187,7 +17275,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_main_field_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -17582,7 +17678,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_main_field_scope_noise_spectrum_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -17977,7 +18081,15 @@ export interface operations {
     };
     analysis_state_api_experiments_noise_spectrum_xy_demod3_r_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -18372,7 +18484,15 @@ export interface operations {
     };
     analysis_state_api_experiments_projection_noise_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -18767,7 +18887,15 @@ export interface operations {
     };
     analysis_state_api_experiments_photon_shot_noise_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -19162,7 +19290,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_sensitivity_constxy_frequency_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -19557,7 +19693,15 @@ export interface operations {
     };
     analysis_state_api_experiments_t1_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -19952,7 +20096,15 @@ export interface operations {
     };
     analysis_state_api_experiments_t2_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -20381,7 +20533,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_sensitivity_direct_aw_frequency_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -20776,7 +20936,15 @@ export interface operations {
     };
     analysis_state_api_experiments_xy_direct_aw_dc_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -21171,7 +21339,15 @@ export interface operations {
     };
     analysis_state_api_experiments_bb_power_scan_burst_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -21566,7 +21742,15 @@ export interface operations {
     };
     analysis_state_api_experiments_bb_duty_scan_burst_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -21961,7 +22145,15 @@ export interface operations {
     };
     analysis_state_api_experiments_coil_drive_characterization_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -22356,7 +22548,15 @@ export interface operations {
     };
     analysis_state_api_experiments_coil_constant_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -22751,7 +22951,15 @@ export interface operations {
     };
     analysis_state_api_experiments_z_chain_stability_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -23180,7 +23388,15 @@ export interface operations {
     };
     analysis_state_api_experiments_pi_pulse_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -23609,7 +23825,15 @@ export interface operations {
     };
     analysis_state_api_experiments_pi_width_scan_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -24038,7 +24262,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_phase_response_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -24467,7 +24699,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_phase_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -24896,7 +25136,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_standard_rf_phase_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -25325,7 +25573,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_sine_control_rf_phase_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -25754,7 +26010,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_rf_amplitude_sensitivity_scan_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -26183,7 +26447,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_sine_control_field_optimization_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -26612,7 +26884,15 @@ export interface operations {
     };
     analysis_state_api_experiments_rf_phase_sensitivity_main_field_scan_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -27041,7 +27321,15 @@ export interface operations {
     };
     analysis_state_api_experiments_bperp_null_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -27470,7 +27758,15 @@ export interface operations {
     };
     analysis_state_api_experiments_z_field_bandwidth_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -27865,7 +28161,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_z_field_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -28260,7 +28564,15 @@ export interface operations {
     };
     analysis_state_api_experiments_bell_bloom_z_field_calibration_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -28587,7 +28899,15 @@ export interface operations {
     };
     analysis_state_api_experiments_scope_capture_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -28982,7 +29302,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_y_rf_frequency_response_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -29377,7 +29705,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_y_optimal_control_rf_frequency_response_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -29704,7 +30040,15 @@ export interface operations {
     };
     analysis_state_api_experiments_mx_z_optimal_control_rf_sensitivity_runs__run_id__analysis_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: "default" | "compact";
+                /** @description view=compact 时按声明表名或 summary 点路径取一张记录表 */
+                table?: string | null;
+                /** @description 取表的列，可重复；省略取声明列或全部列 */
+                columns?: string[] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path: {
                 run_id: string;

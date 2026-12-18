@@ -12,10 +12,11 @@
     python -m tools.lab_client job <任务ID> [--compact]
     python -m tools.lab_client jobs [--request-id ID] [--experiment-id ID] [--status ...] [--limit N]
     python -m tools.lab_client wait <任务ID> [--timeout 秒] [--compact]
-    python -m tools.lab_client results <实验ID> [运行ID] [--limit N] [--offset N] [--full]
+    python -m tools.lab_client results <实验ID> [运行ID] [--limit N] [--offset N] [--full] [--text]
+        [--table 表名 [--columns a,b]]
     python -m tools.lab_client compare <实验ID> <运行ID> [<运行ID> ...] [--budget N]
     python -m tools.lab_client compose <源实验ID> <运行ID> <目标实验ID> [--metric 目标字段=源指标路径]... [--parameter 目标字段=源历史参数名]...
-    python -m tools.lab_client analysis <实验ID> <运行ID>
+    python -m tools.lab_client analysis <实验ID> <运行ID> [--full | --table 表名 [--columns a,b] [--limit N] [--offset M]]
     python -m tools.lab_client analyze <实验ID> <运行ID> --revision N --steps B01,B02 [--param 名=值] [--request-id ID]
     python -m tools.lab_client run <实验ID> --allow <实验ID> \\
         --allow-param rf_amplitude=0.1:0.5 --param rf_amplitude=0.2 [--steps a,b] [--dry-run]
@@ -56,6 +57,9 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 FAILED_STEP_STATUSES = frozenset({"failed", "quality_failed", "cancelled"})
 ACTIVE_STATUSES = frozenset({"queued", "running"})
 JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
+# 读分析状态要逐字节核对原始数据指纹：GUI 进程内首次读取大运行（1216_162300，7780 个文件、2.4 GB）
+# 在系统文件缓存冷时实测 103 s，之后约 1 s。analysis 与带 readout 的紧凑摘要都按此放宽读超时。
+ANALYSIS_TIMEOUT_S = 300.0
 
 _agent_views = lab_metrics._agent_views
 EXIT_OK = _agent_views.EXIT_OK
@@ -271,6 +275,23 @@ def _normalize_selections(
         raise LabClientError(str(exc)) from exc
 
 
+def _table_query(
+    table: Any, columns: Any, limit: Any, offset: Any
+) -> dict[str, Any]:
+    """取表参数在发 HTTP 前按共享契约校验；limit/offset 缺省为 50/0。"""
+    query = {
+        "table": table,
+        "columns": list(columns) if isinstance(columns, tuple) else columns,
+        "limit": _agent_views.TABLE_LIMIT_DEFAULT if limit is None else limit,
+        "offset": 0 if offset is None else offset,
+    }
+    try:
+        _agent_views.validate_table_query(query["table"], query["columns"], query["limit"], query["offset"])
+    except ValueError as exc:
+        raise LabClientError(str(exc)) from exc
+    return query
+
+
 def _project_analysis_payload(
     experiment_id: str, run_id: str, path: str, payload: Any
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -299,16 +320,20 @@ class LabClient:
     ):
         self.http, self.poll_s, self.clock, self.sleep, self.log = http, poll_s, clock, sleep, log
         self.run_root = run_root
-        self._agent_api_ready = False
+        self._agent_capabilities: tuple[str, ...] | None = None
 
     # -- HTTP
 
-    def _request(self, method: str, path: str, body: Any = None) -> Any:
-        payload, _ = self._request_with_headers(method, path, body)
+    def _request(self, method: str, path: str, body: Any = None, *, timeout: float | None = None) -> Any:
+        payload, _ = self._request_with_headers(method, path, body, timeout=timeout)
         return payload
 
-    def _request_with_headers(self, method: str, path: str, body: Any = None) -> tuple[Any, Any]:
-        response = self.http.request(method, path, json=body)
+    def _request_with_headers(
+        self, method: str, path: str, body: Any = None, *, timeout: float | None = None
+    ) -> tuple[Any, Any]:
+        # 只在需要时传 timeout，其余请求沿用客户端默认，兼容只接受 json 的替身。
+        extra = {} if timeout is None else {"timeout": timeout}
+        response = self.http.request(method, path, json=body, **extra)
         headers = getattr(response, "headers", None)
         if response.status_code >= 400:
             try:
@@ -328,22 +353,27 @@ class LabClient:
         except ValueError as exc:
             raise LabClientError(f"{method} {path} 返回非 JSON 响应") from exc
 
-    def get(self, path: str) -> Any:
-        return self._request("GET", path)
+    def get(self, path: str, *, timeout: float | None = None) -> Any:
+        return self._request("GET", path, timeout=timeout)
 
     def post(self, path: str, body: Any = None) -> Any:
         return self._request("POST", path, body if body is not None else {})
 
-    def _negotiate_agent_api(self) -> None:
-        """首次请求紧凑视图前确认后端接入层版本；旧版 GUI 明确拒绝，不静默回退。"""
-        if self._agent_api_ready:
-            return
-        health = self.get("/api/health")
+    def _negotiate_agent_api(self, *required: str) -> None:
+        """首次请求紧凑视图前确认后端接入层版本；``required`` 为本次另需的能力。
+
+        能力列表只取一次并缓存；旧版 GUI 或缺少所需能力时明确拒绝，不静默回退。
+        """
+        if self._agent_capabilities is None:
+            health = self.get("/api/health")
+            try:
+                self._agent_capabilities = _agent_views.validate_agent_health(health)
+            except ValueError as exc:
+                raise LabClientError(str(exc)) from exc
         try:
-            _agent_views.validate_agent_health(health)
+            _agent_views.require_capabilities(self._agent_capabilities, required)
         except ValueError as exc:
             raise LabClientError(str(exc)) from exc
-        self._agent_api_ready = True
 
     # -- 只读查询
 
@@ -555,11 +585,14 @@ class LabClient:
         full: bool = False,
         metrics: list[str] | None = None,
         parameters: list[str] | None = None,
+        table: str | None = None,
+        columns: list[str] | None = None,
     ) -> dict[str, Any]:
         """查询实验历史运行列表或单个运行结果摘要；只读，不启动分析。
 
-        默认请求后端 view=compact，由服务端完成摘要/指标/参数投影（逐个请求
-        不额外读取 /analysis）；full=True 读取原始摘要且与 metrics/parameters 互斥。
+        默认请求后端 view=compact，由服务端完成摘要/指标/参数投影，实验声明了 readout 时
+        响应带头条物理量；full=True 读取原始摘要且与 metrics/parameters/table 互斥。
+        table 另发一次 analysis 紧凑视图取记录表（limit/offset 用于该表分页），放在 ``table`` 键。
         """
         experiment_id = _require_path_segment(experiment_id, "实验 ID")
         base = f"/api/experiments/{quote(experiment_id, safe='')}/runs"
@@ -570,8 +603,16 @@ class LabClient:
             raise LabClientError("--full 与 --metric/--parameter 互斥，不能同时请求")
         if run_id is not None:
             run_id = _require_path_segment(run_id, "运行 ID")
-            if limit is not None or offset is not None:
-                raise LabClientError("指定 RUN 时不能同时使用 --limit/--offset")
+            if table is None:
+                if columns is not None:
+                    raise LabClientError("--columns 需要同时指定 --table")
+                if limit is not None or offset is not None:
+                    raise LabClientError("指定 RUN 时不能同时使用 --limit/--offset（取表分页需 --table）")
+            elif full:
+                raise LabClientError("--full 与 --table 互斥，不能同时请求")
+            table_query = (
+                None if table is None else _table_query(table, columns, limit, offset)
+            )
             self._negotiate_agent_api()
             if full:
                 path = f"{base}/{quote(run_id, safe='')}/summary"
@@ -589,9 +630,9 @@ class LabClient:
             if parameter_names is not None:
                 params.extend(("parameters", name) for name in parameter_names)
             path = f"{base}/{quote(run_id, safe='')}/summary?{urlencode(params)}"
-            payload = self.get(path)
+            payload = self.get(path, timeout=ANALYSIS_TIMEOUT_S)
             try:
-                return _agent_views.validate_run_summary_projection(
+                report = _agent_views.validate_run_summary_projection(
                     payload,
                     experiment_id=experiment_id,
                     run_id=run_id,
@@ -603,8 +644,13 @@ class LabClient:
                 if "不一致" in text:
                     raise LabClientError(f"结果摘要生成失败：{text}") from exc
                 raise LabClientError(f"GET {path} 返回格式不符合预期：{text}") from exc
+            if table_query is not None:
+                report["table"] = self.analysis_state(experiment_id, run_id, **table_query)["table"]
+            return report
         if metric_paths is not None or parameter_names is not None:
             raise LabClientError("--metric/--parameter 只能与 RUN 一起使用")
+        if table is not None or columns is not None:
+            raise LabClientError("--table/--columns 只能与 RUN 一起使用")
         if full:
             raise LabClientError("--full 只能与 RUN 一起使用")
         if limit is None:
@@ -707,17 +753,59 @@ class LabClient:
         except ValueError as exc:
             raise LabClientError(str(exc)) from exc
 
-    def analysis_state(self, experiment_id: str, run_id: str) -> dict[str, Any]:
-        """只读查询运行目录的离线分析状态；仅发一个 GET，不触发分析或写文件。"""
+    def analysis_state(
+        self,
+        experiment_id: str,
+        run_id: str,
+        *,
+        full: bool = False,
+        table: str | None = None,
+        columns: list[str] | None = None,
+        limit: int | None = None,
+        offset: int | None = None,
+    ) -> dict[str, Any]:
+        """只读查询运行目录的离线分析状态；仅发一个 GET，不触发分析或写文件。
+
+        默认 view=compact：身份、步骤、紧凑 summary（记录列表折成 ``{_table, columns}``）与声明的
+        readout；``table`` 取一张记录表（``columns``、``limit`` 默认 50、``offset`` 默认 0）；
+        ``full=True`` 返回原始分析状态（大运行可达数 MB，仅排查时用）。
+        """
         experiment_id = _require_path_segment(experiment_id, "实验 ID")
         run_id = _require_path_segment(run_id, "运行 ID")
+        if not isinstance(full, bool):
+            raise LabClientError(f"full 必须是布尔值：{full!r}")
         path = (
             f"/api/experiments/{quote(experiment_id, safe='')}"
             f"/runs/{quote(run_id, safe='')}/analysis"
         )
-        payload = self.get(path)
-        projected, _ = _project_analysis_payload(experiment_id, run_id, path, payload)
-        return projected
+        if full:
+            if any(item is not None for item in (table, columns, limit, offset)):
+                raise LabClientError("--full 与 --table/--columns/--limit/--offset 互斥")
+            payload = self.get(path, timeout=ANALYSIS_TIMEOUT_S)
+            _project_analysis_payload(experiment_id, run_id, path, payload)
+            return payload
+        params: list[tuple[str, str]] = [("view", "compact")]
+        if table is None:
+            if any(item is not None for item in (columns, limit, offset)):
+                raise LabClientError("--columns/--limit/--offset 需要同时指定 --table")
+        else:
+            query = _table_query(table, columns, limit, offset)
+            params.append(("table", query["table"]))
+            params.extend(("columns", name) for name in query["columns"] or ())
+            params.extend((("limit", str(query["limit"])), ("offset", str(query["offset"]))))
+        self._negotiate_agent_api(_agent_views.READOUT_CAPABILITY)
+        path = f"{path}?{urlencode(params)}"
+        payload = self.get(path, timeout=ANALYSIS_TIMEOUT_S)
+        try:
+            return _agent_views.validate_analysis_compact(
+                payload, experiment_id=experiment_id, run_id=run_id,
+                table_requested=table is not None,
+            )
+        except ValueError as exc:
+            text = str(exc)
+            if "不一致" in text:
+                raise LabClientError(f"GET {path} 返回的 {text}") from exc
+            raise LabClientError(f"GET {path} 返回格式不符合预期：{text}") from exc
 
     def analyze(
         self,
@@ -1314,6 +1402,15 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help=f"{_agent_views.PARAMETERS_HELP}；可重复，仅与 RUN 一起使用且与 --full 互斥",
     )
+    results.add_argument(
+        "--table", metavar="NAME",
+        help=f"{_agent_views.TABLE_HELP}；仅与 RUN 一起使用，--limit/--offset 此时用于表分页",
+    )
+    results.add_argument("--columns", metavar="A,B", help="取表的列，逗号分隔；需 --table")
+    results.add_argument(
+        "--text", action="store_true",
+        help="仅与 RUN 一起使用：输出文本，每行一个头条物理量（名称 = 值 单位 (at 列=值)）",
+    )
     compare = sub.add_parser("compare", help="只读比较同一实验多次运行的精简状态（每唯一 RUN 一次 GET）")
     compare.add_argument("experiment_id")
     compare.add_argument("run_ids", nargs="+", metavar="RUN")
@@ -1357,9 +1454,17 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TARGET=NAME",
         help="将源运行历史参数快照键 NAME 映射到目标字段 TARGET，可重复；不使用 schema 默认值",
     )
-    analysis = sub.add_parser("analysis", help="只读查询运行目录的离线分析状态")
+    analysis = sub.add_parser(
+        "analysis",
+        help="只读查询离线分析状态（默认紧凑：步骤、紧凑 summary、readout；--table 取记录表）",
+    )
     analysis.add_argument("experiment_id")
     analysis.add_argument("run_id")
+    analysis.add_argument("--full", action="store_true", help="返回原始分析状态（大运行可达数 MB，仅排查时用）")
+    analysis.add_argument("--table", metavar="NAME", help=_agent_views.TABLE_HELP)
+    analysis.add_argument("--columns", metavar="A,B", help="取表的列，逗号分隔；需 --table")
+    analysis.add_argument("--limit", type=int, default=None, help="取表行数（1-500），默认 50；需 --table")
+    analysis.add_argument("--offset", type=int, default=None, help="取表起始行，默认 0；需 --table")
     analyze = sub.add_parser("analyze", help="提交离线分析任务（写分析产物，不等待；返回 job_id 后用 wait 跟踪）")
     analyze.add_argument("experiment_id")
     analyze.add_argument("run_id")
@@ -1399,6 +1504,32 @@ def build_parser() -> argparse.ArgumentParser:
     device = sub.add_parser("device-read", help="经 GUI 只读刷新设备状态")
     device.add_argument("device_id")
     return parser
+
+
+def format_results_text(report: dict[str, Any]) -> str:
+    """``results EXP RUN --text``：首行运行状态，其后每行一个头条物理量，再列指标、参数与表。"""
+    lines = [
+        f"{report['experiment_id']} {report['run_id']}: "
+        f"completion={report['completion_status']} "
+        f"analysis={json.dumps(report['analysis_status'], ensure_ascii=False)} "
+        f"criteria_pass={json.dumps(report['criteria_pass'])} "
+        f"artifacts={report['artifact_count']}"
+    ]
+    readout = report.get("readout")
+    if readout is None:
+        lines.append("（该实验未声明 readout；用 --metric PATH 或 analysis 查看 summary）")
+    else:
+        lines.extend(_agent_views.format_readout_line(item) for item in readout)
+    for item in report.get("metrics", []):
+        lines.append(_agent_views.format_readout_line({**item, "name": item["path"]}))
+    for item in report.get("parameters", []):
+        if item["status"] == "ok":
+            lines.append(f"{item['name']} = {json.dumps(item['value'], ensure_ascii=False)}")
+        else:
+            lines.append(f"{item['name']}: {item['status']}（{item.get('reason') or '无原因'}）")
+    if "table" in report:
+        lines.extend(_agent_views.format_table_lines(report["table"]))
+    return "\n".join(lines)
 
 
 def _authorization_request(args: argparse.Namespace) -> dict[str, Any]:
@@ -1458,7 +1589,9 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
                 _agent_views.wait_error_message(args.job_id, interrupted=True)
             ) from exc
     if args.command == "results":
-        return EXIT_OK, client.results(
+        if args.text and (args.run_id is None or args.full):
+            raise LabClientError("--text 只能与 RUN 一起使用，且与 --full 互斥")
+        report = client.results(
             args.experiment_id,
             args.run_id,
             limit=args.limit,
@@ -1466,9 +1599,20 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
             full=args.full,
             metrics=args.metrics,
             parameters=args.parameters,
+            table=args.table,
+            columns=_parse_steps(args.columns),
         )
+        return EXIT_OK, format_results_text(report) if args.text else report
     if args.command == "analysis":
-        return EXIT_OK, client.analysis_state(args.experiment_id, args.run_id)
+        return EXIT_OK, client.analysis_state(
+            args.experiment_id,
+            args.run_id,
+            full=args.full,
+            table=args.table,
+            columns=_parse_steps(args.columns),
+            limit=args.limit,
+            offset=args.offset,
+        )
     if args.command == "analyze":
         kwargs: dict[str, Any] = {
             "revision": args.revision,
@@ -1562,7 +1706,7 @@ def main(argv: list[str] | None = None, client: LabClient | None = None) -> int:
         assert outcome is not None
         _stderr(outcome[1])
         return outcome[0]
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    print(payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, indent=2))
     return code
 
 

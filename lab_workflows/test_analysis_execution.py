@@ -50,9 +50,25 @@ def test_content_fingerprint_and_explicit_extra_inputs(tmp_path):
         analysis_version="saved-v1", extra_inputs=("results/phase_calibration.yaml",))["raw_files"]
     old = source.stat()
     source.write_bytes(b"abd")
-    os.utime(source, ns=(old.st_atime_ns, old.st_mtime_ns))
+    os.utime(source, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000))
     assert file_signature(source) == [3, hashlib.sha256(b"abd").hexdigest()]
     assert input_fingerprint(tmp_path, config, analysis_version="saved-v1") != fingerprint
+
+
+def test_digest_cache_trusts_size_and_mtime_within_one_process(tmp_path, monkeypatch):
+    """进程内缓存按字节数与纳秒修改时间命中；新进程（空缓存）按内容重新识别。"""
+    from lab_workflows import analysis_execution
+
+    monkeypatch.setattr(analysis_execution, "_DIGESTS", {})
+    source = tmp_path / "data.bin"
+    source.write_bytes(b"abc")
+    first = file_signature(source)
+    old = source.stat()
+    source.write_bytes(b"abd")
+    os.utime(source, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert file_signature(source) == first
+    analysis_execution._DIGESTS.clear()
+    assert file_signature(source) == [3, hashlib.sha256(b"abd").hexdigest()]
 
 
 def test_run_state_owns_restore_prepare_and_product_records(tmp_path):

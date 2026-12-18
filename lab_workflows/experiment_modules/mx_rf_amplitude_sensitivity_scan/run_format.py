@@ -115,7 +115,7 @@ def initial_metadata(params) -> dict:
 def read_config(path) -> dict | None:
     """读取运行配置；损坏时返回 None 交给调用方判定。"""
     try:
-        return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+        return yaml.load(Path(path).read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     except (OSError, UnicodeError, yaml.YAMLError):
         return None
 

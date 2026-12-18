@@ -1,5 +1,7 @@
 """Mx 标准射频相位灵敏度测量的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
+from ...experiments.contracts import (
+    AgentReadout, ExperimentDefinition, ReadoutMetric, RunHistory, WorkflowApi,
+)
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -16,6 +18,40 @@ class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 MODULE = "lab_workflows.experiment_modules.mx_standard_rf_phase_sensitivity"
 ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxStandardRfPhaseSensitivityParams,
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
+_BAND = "3–50 Hz 带内中位"
+
+READOUT = AgentReadout(
+    metrics=(
+        ReadoutMetric(
+            "band_phase_noise_y_route", "µrad/√Hz",
+            f"{_BAND}相位噪声，Y 通道噪声除以工作点斜率（y/K 走线，主上报口径），不做响应带宽回补",
+            path="band_3_50_hz.y_over_slope_rad_per_sqrt_hz", scale=1e6),
+        ReadoutMetric(
+            "band_phase_noise_theta_route", "µrad/√Hz",
+            f"{_BAND}相位噪声，由解调相位角 theta 直接得到的走线，用于与 y/K 走线互校",
+            path="band_3_50_hz.theta_rad_per_sqrt_hz", scale=1e6),
+        ReadoutMetric(
+            "band_phase_noise_projected", "µrad/√Hz",
+            f"{_BAND}相位噪声，沿相图切线方向投影的走线",
+            path="band_3_50_hz.projected_rad_per_sqrt_hz", scale=1e6),
+        ReadoutMetric(
+            "theta_over_y_route_ratio", "1", "theta 走线与 y/K 走线在 3–50 Hz 的中位比值，接近 1 说明两条走线一致",
+            path="band_3_50_hz.theta_over_y_route_ratio"),
+        ReadoutMetric(
+            "mains_phase_noise_theta", "µrad/√Hz", "最近 50 Hz 频点 theta 走线的相位噪声，衡量工频污染",
+            path="band_3_50_hz.mains_theta_rad_per_sqrt_hz", scale=1e6),
+        ReadoutMetric(
+            "working_point_slope", "V/rad", "噪声采集工作点的 y 通道斜率，y/K 折算的分母",
+            path="working_point.noise_slope_v_per_rad"),
+        ReadoutMetric(
+            "tangent_median_slope", "V/rad", "相图逐段切线斜率中位数；圆模型下应等于圆半径",
+            path="diagram.tangent_median_v_per_rad"),
+        ReadoutMetric(
+            "response_fc", "Hz", "A05 频响拟合得到的 Lorentzian 半宽 fc；A05 跳过时为默认模型值或缺失",
+            path="transfer.fc_hz"),
+    ),
+)
+
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 标准射频相位灵敏度测量",
     category="measurement", family="z-chain", variant="mx-standard-no-pulse",
@@ -65,6 +101,7 @@ DEFINITION = ExperimentDefinition(
         "结束阶段先关输出再归零：关闭已启用的边带并将 Out1 偏置与载波幅值归零；"
         "随后 Z/X 归零回读、恢复温控与 GS200 原状态、"
         "停解调传输并断开设备；收尾失败不记为安全完成，也不覆盖原始采集错误。"),
+    readout=READOUT,
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
     workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,

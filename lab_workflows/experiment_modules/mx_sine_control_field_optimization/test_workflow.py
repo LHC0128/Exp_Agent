@@ -61,7 +61,8 @@ REGRESSION_CASES = {"mx-sine-control-field-optimization": {
         "sources": ["lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis_steps.py",
                     "lab_workflows/experiment_modules/mx_sine_control_field_optimization/analysis.py",
                     "experiments/MxSineControlFieldOptimization_plot.py"],
-        "tests": ["test_analysis_recomputes_slopes_and_fits_optimum"]}}}
+        "tests": ["test_analysis_recomputes_slopes_and_fits_optimum",
+                  "test_full_scan_amplitude_table_and_readout"]}}}
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = "lab_workflows.experiment_modules.mx_sine_control_field_optimization"
@@ -635,6 +636,20 @@ def test_full_phase_scan(tmp_path, monkeypatch, fine, span):
     report = json.loads((run / "results" / "summary.json").read_text(encoding="utf-8"))
     assert report["quality_passed"] and report["diagram_count"] == 4
     assert report["fine_phase_scan"] is fine
+    # 逐幅度表：假锁相给纯 +1 阶圆，c₋₁ 只剩噪声；网格差分与局部拟合都回到圆半径。
+    table = report[run_format.AMPLITUDE_TABLE]
+    assert [(row["frequency_hz"], row["vpp"]) for row in table] == [
+        (f, v) for f in p.frequencies_hz for v in (0.1, 0.11)]
+    step = math.radians(p.phase_grid_step_deg)
+    for row, diagram in zip(table, report["diagrams"], strict=True):
+        radius = radius_for(p, row["frequency_hz"], row["vpp"])
+        assert row["c_plus1_v"] == pytest.approx(radius, rel=1e-2) and row["c_minus1_v"] < 1e-2 * radius
+        assert row["kmax_v_per_rad"] == pytest.approx(radius * math.sin(step) / step, rel=1e-2)
+        if fine:
+            assert row["kmax_command_deg"] == diagram["detail_center_deg"]
+            assert row["local_slope_v_per_rad"] == pytest.approx(radius, rel=1e-2)
+        else:
+            assert row["local_slope_v_per_rad"] is None and row["local_at_edge"] is None
     count = 41 if span == 10 else 61
     assert len(list((run / "raw").glob("mx_sine_detail_*.npz"))) == (4 * count if fine else 0)
     if fine:
@@ -1197,6 +1212,217 @@ def test_analysis_flags_runtime_mismatch_and_grid_edge(tmp_path):
         assert optimum["optimum_vpp"] == pytest.approx(params.amplitude_grid(entry["frequency_hz"])[0])
     # 数据本身可用（每频点都采到幅度扫描、拟合可用），边界命中与记录值偏差只算告警。
     assert payload["result_status"] == "complete" and payload["quality_passed"] is False
+
+
+# 完整相图模式的合成相图：Z(φ) = Σ_m c_m e^{imφ}，c₋₁ 随控制幅度在 2.9 Vpp 取峰，另加小的二阶谐波
+# 打破 |dZ/dφ| 的 180° 对称；|Z| 处处远大于帧体检的 0.5 mV 直流下限。
+FULL_AMPLITUDES_VPP = [2.8, 2.9, 3.0]
+
+
+def full_scan_components(vpp: float) -> dict[int, complex]:
+    """合成相图的复谐波系数 {阶次: c_m}（V）。"""
+    minus = 6.0e-3 * math.exp(-((vpp - 2.9) / 0.15) ** 2)
+    return {0: 0.02 + 0.01j, 1: 4.0e-3 * np.exp(0.3j), -1: minus * np.exp(-0.8j), 2: 4.0e-4 * np.exp(1.1j)}
+
+
+def harmonic_phasor(components, phase_deg) -> np.ndarray:
+    phi = np.deg2rad(np.asarray(phase_deg, dtype=float))
+    return sum(c * np.exp(1j * m * phi) for m, c in components.items())
+
+
+def full_scan_params(**overrides):
+    """完整相图模式、5 kHz 单频、15° 整周网格、±10° 连续细扫的合成参数。"""
+    return fast_params(**dict(main_field_mode="fixed", demod_idx=0, frequencies_hz=[5000.0], full_phase_scan=True,
+                              fine_phase_scan=True, detail_span_deg=10, phase_grid_step_deg=15.0,
+                              amplitudes_vpp=list(FULL_AMPLITUDES_VPP)) | overrides)
+
+
+def write_full_scan_run(run_dir: Path, params, components=full_scan_components) -> Path:
+    """手工构造完整相图模式的已结束运行：整周帧、回采首点与（可选）连续细扫帧都按合成相图无噪声写入。
+
+    细扫中心取整周网格周期中心差分模最大处（与采集侧 detail_center 同一规则）。
+    """
+    (run_dir / "raw").mkdir(parents=True)
+    rate = float(params.demod_rate_sa_s)
+    t = np.arange(100) / rate
+    grid = list(params.phase_grid_deg)
+
+    def write(label, frequency, vpp, phase, z, **extra):
+        metadata = dict(rate_sa_s=rate, time_source="module_timestamp", source_mode=acquisition.SOURCE_SINE,
+                        lockin=dict(phase_deg=0.0, order=params.demod_order, time_constant_s=params.demod_tc_s,
+                                    stream_rate_sa_s=rate, oscillator_hz=frequency),
+                        frequency_hz=frequency, vpp=vpp, command_deg=phase % 360, **extra)
+        run_format.write_frame(run_dir, label, "xy", metadata, time_s=t,
+                               x_v=np.full(t.size, z.real), y_v=np.full(t.size, z.imag))
+
+    for fi, frequency in enumerate(params.frequencies_hz):
+        for ai, vpp in enumerate(params.amplitude_grid(frequency)):
+            model = components(vpp)
+            samples = harmonic_phasor(model, grid)
+            for pi, (phase, z) in enumerate(zip(grid, samples)):
+                write(f"mx_sine_full_{fi:02d}_{ai:02d}_{pi:02d}", frequency, vpp, phase, z)
+            write(f"mx_sine_scan_repeat_{fi:02d}_{ai:02d}", frequency, vpp, 0.0, samples[0] + 1.0e-4)
+            if params.fine_phase_scan:
+                center = analysis_steps.detail_center(grid, samples)
+                for pi, offset in enumerate(params.detail_offsets_deg):
+                    write(f"mx_sine_detail_{fi:02d}_{ai:02d}_{pi:02d}", frequency, vpp, center + offset,
+                          harmonic_phasor(model, center + offset), offset_deg=offset)
+    config = run_format.initial_metadata(params) | {
+        "completion_status": "completed", "schema_version": params.schema_version,
+        "parameters": params.to_external()}
+    (run_dir / "experiment_config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    return run_dir
+
+
+def expected_grid_slope(components, grid_deg):
+    """周期中心差分的闭式解：(Z(φ+Δ) − Z(φ−Δ))/(2Δ) = Σ_m i·c_m·sin(mΔ)/Δ·e^{imφ}。"""
+    step = np.deg2rad(grid_deg[1] - grid_deg[0])
+    phi = np.deg2rad(np.asarray(grid_deg, dtype=float))
+    slope = np.abs(sum(1j * c * np.sin(m * step) / step * np.exp(1j * m * phi) for m, c in components.items()))
+    return float(slope.max()), float(grid_deg[int(slope.argmax())])
+
+
+def expected_local_slope(components, center_deg, offsets_deg, half_deg=2.0):
+    """对称窗口复线性拟合的闭式解：slope = Σ_m i·c_m·e^{imφ}·Σx·sin(mx)/Σx²，取完整窗口上的最大模。"""
+    offsets = np.asarray(offsets_deg, dtype=float)
+    step = offsets[1] - offsets[0]
+    x = np.deg2rad(np.arange(-half_deg, half_deg + step / 2, step))
+    candidates = [i for i, value in enumerate(offsets)
+                  if value - offsets[0] >= half_deg - 1e-9 and offsets[-1] - value >= half_deg - 1e-9]
+    slopes = [abs(sum(1j * c * np.exp(1j * m * np.deg2rad(center_deg + offsets[i]))
+                      * np.sum(x * np.sin(m * x)) / np.sum(x * x) for m, c in components.items()))
+              for i in candidates]
+    best = int(np.argmax(slopes))
+    return slopes[best], float(offsets[candidates[best]]), best in (0, len(candidates) - 1)
+
+
+def test_phase_decomposition_recovers_ellipse_geometry():
+    """纯 ±1 阶椭圆：三分量、平衡度、轴比、长轴方向、相对相位与有向面积都有闭式值。"""
+    grid = [15.0 * index for index in range(24)]
+    plus, minus, offset = 3.0e-3 * np.exp(0.4j), 2.0e-3 * np.exp(-0.9j), 0.02 + 0.005j
+    components = {0: offset, 1: plus, -1: minus}
+    row = analysis_steps.phase_decomposition(grid, harmonic_phasor(components, grid))
+    assert (row["c0_v"], row["c_plus1_v"], row["c_minus1_v"]) == pytest.approx((abs(offset), 3.0e-3, 2.0e-3))
+    assert row["balanced_v"] == pytest.approx(4.0e-3) and row["eta"] == pytest.approx(2 / 3)
+    assert row["axis_ratio"] == pytest.approx(1 / 5)
+    assert row["major_axis_deg"] == pytest.approx(math.degrees((0.4 - 0.9) / 2) % 180)
+    assert row["relative_phase_deg"] == pytest.approx(math.degrees(1.3))
+    assert row["higher_rms_v"] == pytest.approx(0.0, abs=1e-12)
+    assert row["signed_area_v2"] == pytest.approx(12 * math.sin(math.radians(15)) * (9e-6 - 4e-6))
+    assert row["kmax_v_per_rad"] == pytest.approx(expected_grid_slope(components, grid)[0])
+    # 零响应：比值、方向与峰位都退化，写 None，不给伪值。
+    flat = analysis_steps.phase_decomposition(grid, np.full(24, 0.02 + 0.01j))
+    assert flat["kmax_v_per_rad"] == 0.0
+    assert all(flat[key] is None for key in ("kmax_command_deg", "eta", "axis_ratio", "major_axis_deg",
+                                             "relative_phase_deg"))
+    with pytest.raises(ValueError):
+        analysis_steps.phase_decomposition(grid[:5], np.ones(5))
+
+
+def test_local_slope_window_fit_and_edge_flag():
+    """±2° 复线性拟合取完整窗口上的最大模；峰在可选范围外时停在首末候选并标记边界。"""
+    offsets = np.arange(-10.0, 10.25, 0.5)
+    for peak, edge in ((3.0, False), (9.5, True), (-9.5, True)):
+        z = 0.02 + (1 + 2j) * 1e-3 * np.tanh(np.deg2rad(offsets - peak) * 10)
+        row = analysis_steps.local_slope(100.0, offsets, z)
+        assert row["local_offset_deg"] == np.clip(peak, -8.0, 8.0)
+        assert row["local_at_edge"] is edge
+        assert row["local_command_deg"] == pytest.approx((100.0 + row["local_offset_deg"]) % 360)
+    # 线性响应：斜率与残差都有精确值。
+    linear = 0.02 + (3 - 4j) * 1e-3 * np.deg2rad(offsets)
+    row = analysis_steps.local_slope(0.0, offsets, linear)
+    assert row["local_slope_v_per_rad"] == pytest.approx(5e-3)
+    assert row["local_fit_rms_v"] == pytest.approx(0.0, abs=1e-12)
+    with pytest.raises(ValueError):
+        analysis_steps.local_slope(0.0, [-1.0, 0.0, 1.0], np.ones(3))
+
+
+def test_full_scan_amplitude_table_and_readout(tmp_path):
+    """完整模式 B01 写逐幅度表：数值与闭式解一致，表进入 summary.json 与分析状态，读回声明全部可用。"""
+    from lab_workflows.agent_readout import evaluate_metrics, extract_table
+
+    from .definition import DEFINITION
+
+    params = full_scan_params()
+    run = write_full_scan_run(tmp_path / "full_run", params)
+    analysis.analyze(run)
+    payload = json.loads((run / "results" / run_format.SUMMARY).read_text(encoding="utf-8"))
+    state = json.loads((run / "analysis_state.json").read_text(encoding="utf-8"))["summary"]
+    # 原有键与结论文案保持不变，只新增表。
+    assert payload["analysis_version"] == analysis_steps.ANALYSIS_VERSION
+    assert payload["conclusion"] == "逐幅度整周帧核验通过，不推断最优幅度。"
+    assert payload["quality_passed"] and payload["diagram_count"] == 3 and "optimum_fit" not in payload
+    table = payload[run_format.AMPLITUDE_TABLE]
+    assert state[run_format.AMPLITUDE_TABLE] == table
+    assert [list(row) for row in table] == [[key for key, _ in run_format.AMPLITUDE_COLUMNS]] * 3
+    grid = list(params.phase_grid_deg)
+    for row, diagram in zip(table, payload["diagrams"], strict=True):
+        model = full_scan_components(row["vpp"])
+        assert (row["frequency_hz"], row["vpp"]) == (diagram["frequency_hz"], diagram["vpp"])
+        assert (row["c0_v"], row["c_plus1_v"], row["c_minus1_v"], row["higher_rms_v"]) == pytest.approx(
+            (abs(model[0]), abs(model[1]), abs(model[-1]), abs(model[2])), rel=1e-9)
+        low, high = sorted((abs(model[1]), abs(model[-1])))
+        assert (row["balanced_v"], row["eta"]) == pytest.approx((2 * low, low / high), rel=1e-9)
+        kmax, kmax_deg = expected_grid_slope(model, grid)
+        assert row["kmax_v_per_rad"] == pytest.approx(kmax, rel=1e-9)
+        assert row["kmax_command_deg"] == kmax_deg == diagram["detail_center_deg"]
+        slope, offset, edge = expected_local_slope(model, kmax_deg, params.detail_offsets_deg)
+        assert row["local_slope_v_per_rad"] == pytest.approx(slope, rel=1e-6)
+        assert (row["local_offset_deg"], row["local_at_edge"]) == (offset, edge)
+        assert row["local_command_deg"] == pytest.approx((kmax_deg + offset) % 360)
+        assert row["local_fit_rms_v"] < 1e-5
+        assert row["first_point_drift_v"] == pytest.approx(1e-4, rel=1e-6)
+        samples = harmonic_phasor(model, grid)
+        diameter = np.max(np.abs(samples[:, None] - samples[None, :]))
+        assert row["closure_pct"] == pytest.approx(100 * 1e-4 / diameter, rel=1e-6)
+    # 读回声明在分析状态与 summary.json 上都全部可用；斜率与平衡分量的峰都在 c₋₁ 峰所在的 2.9 Vpp。
+    for summary in (payload, state):
+        items = {item["name"]: item for item in evaluate_metrics(DEFINITION.readout, summary)}
+        assert {item["status"] for item in items.values()} == {"ok"}
+        assert items["max_grid_slope"]["at"]["vpp"] == items["max_balanced"]["at"]["vpp"] == 2.9
+        assert items["max_grid_slope"]["value"] == max(row["kmax_v_per_rad"] for row in table)
+        assert items["max_local_slope"]["at"]["local_command_deg"] == pytest.approx(
+            max(table, key=lambda row: row["local_slope_v_per_rad"])["local_command_deg"])
+    extracted = extract_table(state, "amplitudes", readout=DEFINITION.readout)
+    assert extracted["total"] == 3 and extracted["units"]["kmax_v_per_rad"] == "V/rad"
+    assert extracted["units"]["eta"] == "1" and None not in extracted["rows"][1]
+
+
+def test_full_scan_table_without_fine_scan_and_legacy_summary(tmp_path):
+    """未开细扫时 local_* 列为 null；v1 分析过的旧运行仍按原状态读取，重跑 B01 后才有表。"""
+    from lab_workflows.agent_readout import evaluate_metrics
+
+    from .definition import DEFINITION
+
+    run = write_full_scan_run(tmp_path / "coarse_run", full_scan_params(fine_phase_scan=False))
+    analysis.analyze(run)
+    results = run / "results" / run_format.SUMMARY
+    payload = json.loads(results.read_text(encoding="utf-8"))
+    table = payload[run_format.AMPLITUDE_TABLE]
+    assert all(row[key] is None for row in table for key in
+               ("local_slope_v_per_rad", "local_command_deg", "local_offset_deg", "local_fit_rms_v", "local_at_edge"))
+    items = {item["name"]: item["status"] for item in evaluate_metrics(DEFINITION.readout, payload)}
+    assert items.pop("max_local_slope") == "unavailable" and set(items.values()) == {"ok"}
+
+    # 模拟 v1 分析留下的状态：summary.json 与分析状态都没有逐幅度表，文件签名与状态一致。
+    legacy = {key: payload[key] for key in ("experiment_id", "full_phase_scan", "result_status", "quality_passed",
+                                            "diagram_count", "conclusion", "fine_phase_scan")}
+    legacy["analysis_version"] = "mx-sine-control-field-optimization-v1"
+    results.write_text(json.dumps(dict(legacy, diagrams=payload["diagrams"], grid_deg=payload["grid_deg"]),
+                                  ensure_ascii=False), encoding="utf-8")
+    state_path = run / "analysis_state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state["steps"]["B01"]["files"][run_format.SUMMARY] = analysis_steps.signature(results)
+    state["summary"] = dict(legacy, status="completed")
+    state_path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+    snapshot = analysis.AnalysisWorkflow(run).snapshot()
+    assert snapshot["steps"]["B01"]["status"] == "completed"
+    assert snapshot["summary"]["analysis_version"].endswith("-v1")
+    assert {item["status"] for item in evaluate_metrics(DEFINITION.readout, snapshot["summary"])} == {"unavailable"}
+    analysis.analyze(run)
+    rerun = json.loads(results.read_text(encoding="utf-8"))
+    assert rerun["analysis_version"] == analysis_steps.ANALYSIS_VERSION
+    assert rerun[run_format.AMPLITUDE_TABLE] == table
 
 
 def fake_main():

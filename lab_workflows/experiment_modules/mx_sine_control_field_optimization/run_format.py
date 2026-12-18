@@ -40,6 +40,21 @@ def chart_name(static_name: str) -> str:
     return Path(static_name).stem + CHART_SUFFIX
 
 
+# 完整模式 B01 summary 的逐幅度记录表：每个 (频率, 控制幅度) 一行，列按此顺序写出。
+# 单位 "1" 为无量纲；local_* 只在整周后连续细扫的运行有值，其余运行写 null。
+AMPLITUDE_TABLE = "amplitudes"
+AMPLITUDE_COLUMNS: tuple[tuple[str, str | None], ...] = (
+    ("frequency_hz", "Hz"), ("vpp", "Vpp"),
+    ("kmax_v_per_rad", "V/rad"), ("kmax_command_deg", "deg"),
+    ("c0_v", "V"), ("c_plus1_v", "V"), ("c_minus1_v", "V"),
+    ("balanced_v", "V"), ("eta", "1"), ("axis_ratio", "1"), ("major_axis_deg", "deg"),
+    ("relative_phase_deg", "deg"), ("higher_rms_v", "V"), ("signed_area_v2", "V^2"),
+    ("first_point_drift_v", "V"), ("closure_pct", "%"),
+    ("local_slope_v_per_rad", "V/rad"), ("local_command_deg", "deg"), ("local_offset_deg", "deg"),
+    ("local_fit_rms_v", "V"), ("local_at_edge", None),
+)
+
+
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或参与正弦写入，
 # 但都必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (

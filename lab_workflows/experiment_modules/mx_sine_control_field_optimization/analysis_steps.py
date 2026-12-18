@@ -9,6 +9,9 @@ A03 的圆拟合、工作点选择与 A04 的 |dY/dphi| 回归同时用作采集
 校验与标准 Mx 实验共用 z_chain_common.mx_phase；本实验的细扫斜率取指令相位口径（对圆心
 漂移不敏感），标准 Mx 取实测相位口径。绘图与标准 Mx 共用 lab_workflows.plotting 的样式，
 图中文字用英文。
+
+以上是快速模式。完整相图模式只核验帧，并按探索档相位整流分析的口径给出逐幅度表
+（整周三分量、周期差分最大斜率、细扫 ±2° 局部斜率），不推断最优幅度。
 """
 from __future__ import annotations
 
@@ -24,8 +27,8 @@ import yaml
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common import mx_phase
 from .models import FINE_SPAN_DEG, FINE_STEP_DEG
-from .run_format import (OPTIMUM_PLOT, SLOPE_PLOT, SUMMARY, parameters, read_frame,
-                         require_raw_format)
+from .run_format import (AMPLITUDE_COLUMNS, AMPLITUDE_TABLE, OPTIMUM_PLOT, SLOPE_PLOT, SUMMARY,
+                         parameters, read_frame, require_raw_format)
 
 # 帧体检、圆拟合、逐段切线指标与锁相回读校验与标准 Mx 实验共用 z_chain_common.mx_phase；
 # 模块级别名保持既有导入路径不变。
@@ -63,7 +66,11 @@ def load_frames(run_dir: Path, labels) -> list[dict]:
 RUNTIME_SLOPE_RTOL = 0.05
 # 同一频率内工作点实测相位角随幅度漂移的告警阈值（度）。
 WORKING_POINT_ANGLE_SPREAD_DEG = 2.0
-ANALYSIS_VERSION = "mx-sine-control-field-optimization-v1"
+# v2：完整模式 summary 新增逐幅度表 amplitudes；快速模式的算法与输出不变。
+ANALYSIS_VERSION = "mx-sine-control-field-optimization-v2"
+# 细扫局部斜率的复线性拟合半宽（度）与相位比较容差，取探索档 fine_grid 的口径。
+LOCAL_FIT_HALF_DEG = 2.0
+_PHASE_EPS_DEG = 1e-7
 FRAME_ERRORS = (OSError, ValueError, TypeError, KeyError, EOFError, np.linalg.LinAlgError)
 
 
@@ -308,10 +315,94 @@ def detail_center(grid, samples) -> float:
     return float(grid[np.argmax(np.abs(np.roll(z, -1) - np.roll(z, 1)))])
 
 
+def phase_decomposition(commands_deg, samples) -> dict:
+    """整周相量的等权复傅里叶三分量、相图几何量与周期中心差分最大斜率。
+
+    ``samples`` 是 0° 起、等步长、不含 360° 的逐帧直流相量 Z = X + iY。分解
+    Z(φ) = c₀ + c₊₁e^{iφ} + c₋₁e^{−iφ} + …，系数取 fft(Z)/N 的 0、+1、−1 阶，不对 X、Y 单独缩放；
+    ``kmax`` 是周期中心差分 |Z_{i+1} − Z_{i−1}|/(2Δφ) 的最大值，所在指令相位与采集侧细扫中心
+    （detail_center）同一选点。整周网格只用于定位，kmax 不等同于工作点局部斜率。
+    口径与探索档 scripts/mx_sine_control_field_optimization/20261214_phase_rectification/analyze.py
+    的 decompose 一致；退化量（圆、零响应等）写 None。
+    """
+    z = np.asarray(samples, dtype=complex)
+    grid = np.asarray(commands_deg, dtype=float)
+    if z.ndim != 1 or z.size < 6 or grid.shape != z.shape or not np.isfinite(z).all():
+        raise ValueError("整周分解需要与相位网格等长、至少六点的有限相量")
+    n = z.size
+    coeff = np.fft.fft(z) / n
+    centered = z - z.mean()
+    _, singular, axes = np.linalg.svd(np.column_stack((centered.real, centered.imag)), full_matrices=False)
+    slope = np.abs(np.roll(z, -1) - np.roll(z, 1)) / (4 * np.pi / n)
+    plus, minus = float(abs(coeff[1])), float(abs(coeff[-1]))
+    high, low = max(plus, minus), min(plus, minus)
+    eps = 32 * np.finfo(float).eps * float(np.max(np.abs(z)))
+    return dict(
+        kmax_v_per_rad=float(slope.max()),
+        kmax_command_deg=float(grid[int(slope.argmax())]) if np.ptp(slope) > eps else None,
+        c0_v=float(abs(coeff[0])), c_plus1_v=plus, c_minus1_v=minus,
+        balanced_v=2 * low, eta=low / high if high > eps else None,
+        axis_ratio=float(singular[1] / singular[0]) if singular[0] > eps else None,
+        major_axis_deg=(float(np.degrees(np.arctan2(axes[0, 1], axes[0, 0])) % 180)
+                        if singular[0] - singular[1] > eps else None),
+        relative_phase_deg=float(np.angle(coeff[1] * np.conj(coeff[-1]), deg=True)) if low > eps else None,
+        higher_rms_v=float(np.linalg.norm(coeff[2:-1])),
+        signed_area_v2=float(np.imag(np.vdot(centered, np.roll(centered, -1))) / 2),
+    )
+
+
+def closure_pct(samples, repeat) -> float | None:
+    """回采首点与整周首点之差占整周直径（相量两两最大距离）的百分比；无可辨响应时为 None。"""
+    z = np.asarray(samples, dtype=complex)
+    diameter = float(np.max(np.abs(z[:, None] - z[None, :])))
+    return 100.0 * float(abs(complex(repeat) - z[0])) / diameter if diameter > 0 else None
+
+
+def local_slope(center_deg, offsets_deg, samples, half_deg=LOCAL_FIT_HALF_DEG) -> dict:
+    """连续细扫上逐点做 ±half_deg 复线性拟合 dZ/dφ，取模最大的完整窗口。
+
+    只在两侧都能取满 ±half_deg 的细扫点上选峰，峰落在可选范围首末点时 local_at_edge=True，
+    提示真峰可能在细扫区间外。口径与探索档 fine_grid.local_peak（拟合见 fine_compare.fit）一致，
+    把其固定的 61 点 ±15° 推广到 DETAIL_SPAN_DEG 指定的任意半宽。
+    """
+    offsets = np.asarray(offsets_deg, dtype=float)
+    z = np.asarray(samples, dtype=complex)
+    if offsets.ndim != 1 or z.shape != offsets.shape or not np.isfinite(z).all():
+        raise ValueError("细扫局部拟合需要与偏移等长的有限相量")
+    candidates = np.flatnonzero((offsets - offsets[0] >= half_deg - _PHASE_EPS_DEG)
+                                & (offsets[-1] - offsets >= half_deg - _PHASE_EPS_DEG))
+    if not candidates.size:
+        raise ValueError(f"细扫区间不足以取 ±{half_deg:g}° 局部窗口")
+    fits = []
+    for index in candidates:
+        keep = np.abs(offsets - offsets[index]) <= half_deg + _PHASE_EPS_DEG
+        x = np.deg2rad(offsets[keep] - offsets[index])
+        slope, intercept = np.polyfit(x, z[keep], 1)
+        residual = z[keep] - intercept - slope * x
+        fits.append((float(abs(slope)), float(np.sqrt(np.mean(np.abs(residual) ** 2)))))
+    best = int(np.argmax([item[0] for item in fits]))
+    offset = float(offsets[candidates[best]])
+    return dict(local_slope_v_per_rad=fits[best][0], local_command_deg=float((center_deg + offset) % 360),
+                local_offset_deg=offset, local_fit_rms_v=fits[best][1],
+                local_at_edge=best in (0, candidates.size - 1))
+
+
+_NO_LOCAL_FIT = dict(local_slope_v_per_rad=None, local_command_deg=None, local_offset_deg=None,
+                     local_fit_rms_v=None, local_at_edge=None)
+_AMPLITUDE_NOTES = [
+    "amplitudes 每行一个 (频率, 控制幅度)：c0_v、c_plus1_v、c_minus1_v 为整周逐帧直流相量 fft/N 的 0、+1、−1 阶模；"
+    "balanced_v = 2·min(|c₊₁|,|c₋₁|)，eta 为两者小大之比，axis_ratio 为去中心相图短长轴奇异值比。",
+    "kmax_v_per_rad 为整周网格周期中心差分模的最大值，kmax_command_deg 为其指令相位（即细扫中心），只用于定位；"
+    "相图近线段时相隔 180° 的两处差分几乎相等，所在相位会在两者间跳。"
+    "local_slope_v_per_rad 为连续细扫上 ±2° 复线性拟合 |dZ/dφ| 的最大值，仅启用细扫的运行有值。",
+    "表中各量是实测扫描点上的数值，不做幅度插值或拟合，不推断最优幅度；closure_pct 为回采首点相对整周直径的闭合差。",
+]
+
+
 def _verify_full_scan(run_dir, params, config, results):
-    """逐幅度验证独立的完整相位网格；不将研究性指标用作正式判据。"""
+    """逐幅度验证独立的完整相位网格，并给出逐幅度表；不将研究性指标用作正式判据。"""
     commands = params.phase_grid_deg
-    rows = []
+    rows, table = [], []
     for fi, frequency in enumerate(params.frequencies_hz):
         for ai, vpp in enumerate(params.amplitude_grid(frequency)):
             check_cancelled()
@@ -324,26 +415,35 @@ def _verify_full_scan(run_dir, params, config, results):
                         ("frequency_hz", frequency), ("vpp", vpp), ("command_deg", phase))):
                     raise ValueError(f"{frame['label']} 频率、幅度或相位与整周网格不匹配")
             points = frame_phasors(frames)
+            drift = float(abs(points[-1] - points[0]))
             rows.append(dict(frequency_hz=frequency, vpp=vpp, labels=labels, repeat_label=repeat,
-                             first_point_drift_v=float(abs(points[-1] - points[0]))))
+                             first_point_drift_v=drift))
+            entry = dict(frequency_hz=frequency, vpp=vpp, **phase_decomposition(commands, points[:-1]),
+                         first_point_drift_v=drift, closure_pct=closure_pct(points[:-1], points[-1]),
+                         **_NO_LOCAL_FIT)
             if params.fine_phase_scan:
                 center = detail_center(commands, points[:-1])
                 offsets = params.detail_offsets_deg
                 detail = [f"mx_sine_detail_{fi:02d}_{ai:02d}_{pi:02d}" for pi in range(len(offsets))]
-                for delta, frame in zip(offsets, load_frames(run_dir, detail), strict=True):
+                detail_frames = load_frames(run_dir, detail)
+                for delta, frame in zip(offsets, detail_frames, strict=True):
                     meta = frame["metadata"]
                     if not all(math.isclose(float(meta[k]), value, abs_tol=1e-8) for k, value in (
                             ("frequency_hz", frequency), ("vpp", vpp), ("offset_deg", delta),
                             ("command_deg", (center + delta) % 360))):
                         raise ValueError(f"{frame['label']} 与连续细扫网格不匹配")
                 rows[-1].update(detail_center_deg=center, detail_labels=detail)
+                entry.update(local_slope(center, offsets, frame_phasors(detail_frames)))
+            table.append({key: entry[key] for key, _ in AMPLITUDE_COLUMNS})
     complete = config.get("completion_status") == "completed"
     report = dict(experiment_id=config["experiment_id"], analysis_version=ANALYSIS_VERSION,
                   fine_phase_scan=params.fine_phase_scan,
                   full_phase_scan=True, result_status="complete" if complete else "partial",
                   quality_passed=complete, diagram_count=len(rows),
                   conclusion="逐幅度整周帧核验通过，不推断最优幅度。")
-    (results / SUMMARY).write_text(json.dumps(dict(report, diagrams=rows, grid_deg=commands),
+    report[AMPLITUDE_TABLE] = table
+    (results / SUMMARY).write_text(json.dumps(dict(report, diagrams=rows, grid_deg=commands,
+                                                   method_notes=_AMPLITUDE_NOTES),
                                               ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     return report
 

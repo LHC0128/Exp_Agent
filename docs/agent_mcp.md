@@ -42,10 +42,10 @@ python -m venv .cache\mcp-env
 | `lab_job_summary` | `job [--compact]` | `job_id`、`compact=False` |
 | `lab_jobs` | `jobs` | `request_id`、`experiment_id`、`status`、`kind`、`setup_id`、`limit=20`、`offset=0` |
 | `lab_wait` | `wait [--compact]` | `job_id`、`timeout=3600.0`、`compact=False` |
-| `lab_results` | `results` | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None` |
+| `lab_results` | `results` | `experiment_id`、`run_id=None`、`limit=None`、`offset=None`、`full=False`、`metrics=None`、`parameters=None`、`table=None`、`columns=None` |
 | `lab_compare` | `compare` | `experiment_id`、`run_ids`（必填列表）、`budget=10`、`metrics=None`、`parameters=None` |
 | `lab_compose` | `compose` | `source_experiment_id`、`run_id`、`target_experiment_id`、`metrics=None`、`parameters=None`（目标字段→源指标路径/历史参数名） |
-| `lab_analysis` | `analysis` | `experiment_id`、`run_id` |
+| `lab_analysis` | `analysis` | `experiment_id`、`run_id`、`full=False`、`table=None`、`columns=None`、`limit=None`（服务端默认 50，上限 500）、`offset=None` |
 | `lab_analyze` | `analyze` | `experiment_id`、`run_id`、`revision`（必填）、`steps`（必填列表）、`analysis_parameters=None`、`request_id=None` |
 | `lab_run` | `run` | `experiment_id`、`allow`（必填列表）、`allow_param=None`、`params=None`、`steps=None`、`timeout=3600.0`、`cleanup_timeout=600.0`、`dry_run=False` |
 | `lab_submit` | `submit` | `experiment_id`、`allow`（必填列表）、`steps`（必填列表）、`allow_param=None`、`params=None`、`dry_run=False`、`request_id=None` |
@@ -53,8 +53,9 @@ python -m venv .cache\mcp-env
 | `lab_device_read` | `device-read` | `device_id` |
 
 - 只读/写性质同 CLI：`lab_analyze` 写/覆盖分析产物；`lab_compose` 只读聚合跨实验源值与 schema 事实（不判断单位/质量/约束，不授权/预检/提交）；`lab_device_read` 检查空闲并申请短时硬件锁；`lab_run` 阻塞，`lab_submit`/`lab_analyze` 立即返回 `job_id` 用 `lab_wait`/`lab_job_summary` 跟踪，`lab_wait` 超时或中断返回 `exit_code=2` 且不请求取消。
-- 紧凑协议：只读投影与 CLI 共用服务端 `view=compact`，首次请求前核对 `/api/health` 的 `agent_api_version`（当前 1）与 `agent_capabilities` 含 `compact_views`；旧版 GUI 报「运行目录 GUI 版本过旧，需要发布」并返回 `exit_code=2`，不回退。`lab_cancel` 属安全路径：不经过版本协商，无条件 `POST /api/jobs/{job_id}/cancel` 后用原始 GET 等待，超时或版本不符返回 `exit_code=3`。
+- 紧凑协议：只读投影与 CLI 共用服务端 `view=compact`，首次请求前核对 `/api/health` 的 `agent_api_version`（当前 1）与 `agent_capabilities` 含 `compact_views`（`lab_analysis` 紧凑视图另需 `readout`）；旧版 GUI 报「运行目录 GUI 版本过旧，需要发布」并返回 `exit_code=2`，不回退。`lab_cancel` 属安全路径：不经过版本协商，无条件 `POST /api/jobs/{job_id}/cancel` 后用原始 GET 等待，超时或版本不符返回 `exit_code=3`。
 - `metrics`/`parameters`/`steps` 等字段语义与输出形状同 CLI，见 `agent_lab.md` 对应命令章节。
+- 结果读回：先用 `lab_results`（指定 `run_id`）读 `readout` 头条量；要逐点数据再用 `lab_analysis` 的 `table`（取表与 `full` 互斥）。`lab_analysis` 默认紧凑视图，`full=True` 才返回原始分析状态。GUI 重启后首次读大运行要核对原始数据指纹，可能需 1–2 分钟（客户端读超时 300 s）；宿主工具超时应留足。
 
 ## 返回格式
 

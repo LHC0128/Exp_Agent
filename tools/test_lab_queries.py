@@ -12,6 +12,8 @@ from typing import Any
 import httpx
 import pytest
 
+from lab_workflows import agent_readout
+from lab_workflows.experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
 from tools import lab_client
 from tools.lab_client import EXIT_OK, EXIT_REFUSED, LabClient, LabClientError
 
@@ -343,6 +345,16 @@ ANALYSIS_EXPECTED = {
     ],
 }
 
+ANALYSIS_COMPACT_EXPECTED = {
+    **ANALYSIS_EXPECTED,
+    "summary": {
+        "status": "quality_failed",
+        "error": "拟合失败：残差不足",
+        "analysis_summary": {"huge": "x" * 240 + "…"},
+        "per_amplitude": {"_table": 1, "columns": ["amplitude"]},
+    },
+}
+
 JOBS = {
     "job-42": {
         "id": "job-42",
@@ -405,6 +417,12 @@ RUNS = [
     },
 ]
 
+RUNS_COMPACT = [
+    {key: value for key, value in run.items() if key != "artifacts"}
+    | {"artifact_count": len(run["artifacts"])}
+    for run in RUNS
+]
+
 RAW_SUMMARY = {
     "run_id": RUN,
     "timestamp": "2026-12-16 10:00:00",
@@ -450,8 +468,10 @@ class FakeQueryBackend:
         self.health: dict[str, Any] = {
             "status": "ok", "runtime_mode": "lab", "hardware_busy": False,
             "queued_hardware_jobs": 0, "agent_api_version": 1,
-            "agent_capabilities": ["compact_views"],
+            "agent_capabilities": ["compact_views", "readout"],
         }
+        # 自造的结果读回声明；None 表示实验未声明。
+        self.readout: AgentReadout | None = None
 
     def _compact_summary(self, run_id: str, raw: Any, request: httpx.Request) -> httpx.Response:
         views = lab_client._agent_views
@@ -465,7 +485,7 @@ class FakeQueryBackend:
             return httpx.Response(422, json={"detail": str(exc)})
         analysis = None
         analysis_error = None
-        if metric_paths is not None:
+        if metric_paths is not None or self.readout is not None:
             analysis_path = f"/api/experiments/{EXP}/runs/{run_id}/analysis"
             if analysis_path in self.errors:
                 status, detail = self.errors[analysis_path]
@@ -494,6 +514,34 @@ class FakeQueryBackend:
             )
         except ValueError as exc:
             return httpx.Response(500, json={"detail": f"运行摘要投影失败：{exc}"})
+        if self.readout is not None:
+            content["readout"] = agent_readout.run_readout(
+                self.readout, content, raw, analysis=analysis, analysis_error=analysis_error,
+            )
+        return httpx.Response(200, json=content)
+
+    def _compact_analysis(self, run_id: str, raw: Any, params: httpx.QueryParams) -> httpx.Response:
+        """与服务端 compact_analysis_response 同序：先校验查询（422），再投影（500），再取表（404）。"""
+        table = params.get("table")
+        columns = params.get_list("columns") or None
+        try:
+            limit = int(params.get("limit", "50"))
+            offset = int(params.get("offset", "0"))
+            if table is not None:
+                agent_readout.validate_table_query(table, columns, limit, offset)
+        except ValueError as exc:
+            return httpx.Response(422, json={"detail": str(exc)})
+        try:
+            projected, summary = lab_client._agent_views.project_analysis_payload(EXP, run_id, raw)
+        except ValueError as exc:
+            return httpx.Response(500, json={"detail": f"分析状态投影失败：{exc}"})
+        try:
+            content = agent_readout.compact_analysis(
+                projected, summary, readout=self.readout, table=table, columns=columns,
+                limit=limit, offset=offset,
+            )
+        except LookupError as exc:
+            return httpx.Response(404, json={"detail": str(exc)})
         return httpx.Response(200, json=content)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -574,10 +622,14 @@ class FakeQueryBackend:
         if path.startswith(analysis_prefix) and path.endswith("/analysis"):
             analysis_run = path[len(analysis_prefix):-len("/analysis")]
             if analysis_run in self.analysis_payloads:
-                return httpx.Response(200, json=self.analysis_payloads[analysis_run])
-            if analysis_run == RUN:
-                return httpx.Response(200, json=self.analysis_payload)
-            return httpx.Response(404, json={"detail": "未知分析路径"})
+                raw_analysis = self.analysis_payloads[analysis_run]
+            elif analysis_run == RUN:
+                raw_analysis = self.analysis_payload
+            else:
+                return httpx.Response(404, json={"detail": "未知分析路径"})
+            if params.get("view") == "compact":
+                return self._compact_analysis(analysis_run, raw_analysis, params)
+            return httpx.Response(200, json=raw_analysis)
         if path == f"/api/experiments/{EXP}":
             if params.get("view") == "compact":
                 try:
@@ -1202,19 +1254,21 @@ def test_analysis_cli_mcp_and_client_project_state_with_one_get(cli, client, bac
 
     code, payload, err = cli("analysis", EXP, RUN)
     assert code == EXIT_OK, err
-    assert payload == ANALYSIS_EXPECTED
+    assert payload == ANALYSIS_COMPACT_EXPECTED
+    assert "fingerprint" not in json.dumps(payload) and "readout" not in payload
     expected_requests = [("GET", ANALYSIS_PATH)]
     assert [(request.method, request.url.path) for request in backend.requests] == expected_requests
     assert all(not request.content for request in backend.requests)
+    assert dict(backend.requests[0].url.params) == {"view": "compact"}
 
     backend.requests.clear()
-    assert client.analysis_state(EXP, RUN) == ANALYSIS_EXPECTED
+    assert client.analysis_state(EXP, RUN) == ANALYSIS_COMPACT_EXPECTED
     assert [(request.method, request.url.path) for request in backend.requests] == expected_requests
 
     backend.requests.clear()
     assert lab_mcp_server.call_analysis(client, EXP, RUN) == {
         "exit_code": EXIT_OK,
-        "report": ANALYSIS_EXPECTED,
+        "report": ANALYSIS_COMPACT_EXPECTED,
     }
     assert [(request.method, request.url.path) for request in backend.requests] == expected_requests
 
@@ -1236,6 +1290,7 @@ def test_analysis_missing_summary_status_and_steps_project_null_and_empty(client
         "error": None,
         "options": {},
         "steps": [],
+        "summary": {"success": False},
     }
 
 
@@ -1264,10 +1319,11 @@ BAD_ANALYSIS_PAYLOADS = [
 ]
 
 
+@pytest.mark.parametrize("flags", [(), ("--full",)], ids=["compact", "full"])
 @pytest.mark.parametrize("bad", BAD_ANALYSIS_PAYLOADS)
-def test_analysis_rejects_malformed_payload_with_exit_2(cli, backend, bad):
+def test_analysis_rejects_malformed_payload_with_exit_2(cli, backend, bad, flags):
     backend.malformed[ANALYSIS_PATH] = bad
-    code, payload, err = cli("analysis", EXP, RUN)
+    code, payload, err = cli("analysis", EXP, RUN, *flags)
     assert code == EXIT_REFUSED
     assert payload is None and "拒绝" in err
     assert [(request.method, request.url.path) for request in backend.requests] == [
@@ -2035,8 +2091,9 @@ def test_results_list_defaults_and_pagination_params(cli, backend):
         "total": 7,
         "limit": 20,
         "offset": 0,
-        "runs": RUNS,
+        "runs": RUNS_COMPACT,
     }
+    assert [run["artifact_count"] for run in payload["runs"]] == [2, 0]
     assert [request.method for request in backend.requests] == ["GET"]
     assert [request.url.path for request in backend.requests] == [f"/api/experiments/{EXP}/runs"]
     assert backend.request_params == [{"view": "compact", "limit": "20", "offset": "0"}]
@@ -2047,7 +2104,7 @@ def test_results_list_defaults_and_pagination_params(cli, backend):
     assert payload["total"] == 7
     assert payload["limit"] == 2
     assert payload["offset"] == 3
-    assert payload["runs"] == RUNS
+    assert payload["runs"] == RUNS_COMPACT
     assert backend.request_params[-1] == {"view": "compact", "limit": "2", "offset": "3"}
 
     code, payload, err = cli("results", EXP, "--limit", "500", "--offset", "0")
@@ -2254,3 +2311,193 @@ def test_knowledge_invalid_before_http(client, backend, filters):
     with pytest.raises(LabClientError):
         client.knowledge(**filters)
     assert not backend.requests
+
+
+# ---------------------------------------------------------------- 结果读回：紧凑分析视图、取表与 readout
+
+READOUT = AgentReadout(
+    tables=(ReadoutTable("amplitudes", "per_amplitude", ("amplitude", "floor"), "逐幅度结果",
+                         units=(("amplitude", "Vpp"), ("floor", "µrad/√Hz"))),),
+    metrics=(
+        ReadoutMetric("best_floor", "µrad/√Hz", "最低底噪", table="amplitudes", column="floor",
+                      reduce="min", at=("amplitude",)),
+        ReadoutMetric("pressure", "Pa", "气压", path="pressure_pa"),
+    ),
+)
+TABLE_SUMMARY = {
+    "quality_passed": True,
+    "pressure_pa": 1.2345678,
+    "per_amplitude": [
+        {"amplitude": 0.1, "floor": 20.0, "mode": "sine"},
+        {"amplitude": 1.0, "floor": 1.6, "mode": "sine"},
+        {"amplitude": 2.0, "floor": 3.2, "mode": "standard"},
+    ],
+}
+
+
+def _completed_backend(backend):
+    backend.readout = READOUT
+    backend.raw_summary = {
+        "run_id": RUN, "completion_status": "completed", "analysis_status": "completed",
+        "artifacts": {},
+    }
+    backend.analysis_payload = _metric_analysis_payload(RUN, copy.deepcopy(TABLE_SUMMARY))
+
+
+def test_analysis_table_cli_mcp_and_client_share_one_compact_get(cli, client, backend):
+    from tools import lab_mcp_server
+
+    _completed_backend(backend)
+    code, payload, err = cli("analysis", EXP, RUN, "--table", "amplitudes", "--columns",
+                             "amplitude,floor", "--limit", "2", "--offset", "1")
+    assert code == EXIT_OK, err
+    assert payload["table"] == {
+        "name": "amplitudes", "path": "per_amplitude", "columns": ["amplitude", "floor"],
+        "units": {"amplitude": "Vpp", "floor": "µrad/√Hz"}, "total": 3, "offset": 1,
+        "rows": [[1.0, 1.6], [2.0, 3.2]],
+    }
+    assert payload["readout"][0] == {
+        "name": "best_floor", "value": 1.6, "unit": "µrad/√Hz", "meaning": "最低底噪",
+        "source": "min(amplitudes.floor)", "status": "ok", "at": {"amplitude": 1.0},
+    }
+    assert payload["summary"]["per_amplitude"] == {"_table": 3, "columns": ["amplitude", "floor", "mode"]}
+    assert [request.url.params.multi_items() for request in backend.requests] == [[
+        ("view", "compact"), ("table", "amplitudes"), ("columns", "amplitude"),
+        ("columns", "floor"), ("limit", "2"), ("offset", "1"),
+    ]]
+    kwargs = dict(table="amplitudes", columns=["amplitude", "floor"], limit=2, offset=1)
+    assert client.analysis_state(EXP, RUN, **kwargs) == payload
+    assert lab_mcp_server.call_analysis(client, EXP, RUN, **kwargs) == {"exit_code": EXIT_OK, "report": payload}
+    assert len(backend.requests) == 3
+
+    # summary 点路径与声明表名等价：沿用声明的默认列与单位。
+    code, by_path, err = cli("analysis", EXP, RUN, "--table", "per_amplitude")
+    assert code == EXIT_OK, err
+    assert by_path["table"]["name"] == "amplitudes" and by_path["table"]["columns"] == ["amplitude", "floor"]
+    backend.readout = None
+    code, undeclared, err = cli("analysis", EXP, RUN, "--table", "per_amplitude")
+    assert code == EXIT_OK, err
+    assert undeclared["table"]["columns"] == ["amplitude", "floor", "mode"] and undeclared["table"]["units"] == {}
+    assert "readout" not in undeclared
+    assert dict(backend.requests[-1].url.params) == {
+        "view": "compact", "table": "per_amplitude", "limit": "50", "offset": "0"}
+
+
+def test_analysis_table_errors_and_inputs_rejected_before_http(cli, backend):
+    _completed_backend(backend)
+    code, payload, err = cli("analysis", EXP, RUN, "--table", "pressure_pa")
+    assert code == EXIT_REFUSED and payload is None
+    assert "404" in err and "可取的表：amplitudes、per_amplitude" in err
+    code, _, err = cli("analysis", EXP, RUN, "--table", "amplitudes", "--columns", "nope")
+    assert code == EXIT_REFUSED and "现有列：amplitude、floor、mode" in err
+    backend.requests.clear()
+    for argv in (
+        ("--table", "../x"),
+        ("--table", "amplitudes", "--limit", "0"),
+        ("--table", "amplitudes", "--limit", "501"),
+        ("--table", "amplitudes", "--offset", "-1"),
+        ("--table", "amplitudes", "--columns", "a,a"),
+        ("--columns", "amplitude"),
+        ("--limit", "5"),
+        ("--full", "--table", "amplitudes"),
+    ):
+        code, payload, err = cli("analysis", EXP, RUN, *argv)
+        assert code == EXIT_REFUSED and payload is None and err, argv
+    assert not backend.requests
+
+
+def test_analysis_full_returns_raw_state_without_view(cli, backend):
+    code, payload, err = cli("analysis", EXP, RUN, "--full")
+    assert code == EXIT_OK, err
+    assert payload == ANALYSIS_PAYLOAD
+    assert [dict(request.url.params) for request in backend.requests] == [{}]
+
+
+def test_analysis_compact_requires_readout_capability_others_unaffected(http_client, backend, capsys):
+    backend.health["agent_capabilities"] = ["compact_views"]
+    lab = LabClient(http_client, log=lambda _: None)
+    code = lab_client.main(["analysis", EXP, RUN], client=lab)
+    captured = capsys.readouterr()
+    assert code == EXIT_REFUSED and captured.out == ""
+    assert "运行目录 GUI 版本过旧，需要发布" in captured.err and "readout" in captured.err
+    assert [request.url.path for request in backend.requests] == ["/api/health"]
+    assert lab.results(EXP)["total"] == 7
+    assert lab.analysis_state(EXP, RUN, full=True) == ANALYSIS_PAYLOAD
+    assert [request.url.path for request in backend.requests].count("/api/health") == 1
+
+
+def test_results_readout_json_text_compare_and_table(cli, client, backend):
+    from tools import lab_mcp_server
+
+    _completed_backend(backend)
+    code, payload, err = cli("results", EXP, RUN)
+    assert code == EXIT_OK, err
+    assert [item["status"] for item in payload["readout"]] == ["ok", "ok"]
+    assert payload["readout"][1]["value"] == 1.2345678
+    assert lab_mcp_server.call_results(client, EXP, RUN)["report"] == payload
+    compared = client.compare(EXP, [RUN])
+    assert compared["runs"][0]["readout"] == payload["readout"]
+
+    backend.requests.clear()
+    code, payload, err = cli("results", EXP, RUN, "--table", "amplitudes", "--limit", "1")
+    assert code == EXIT_OK, err
+    assert payload["table"]["rows"] == [[0.1, 20.0]] and payload["readout"][0]["status"] == "ok"
+    assert [request.url.path for request in backend.requests] == [
+        f"/api/experiments/{EXP}/runs/{RUN}/summary", ANALYSIS_PATH]
+    report = lab_mcp_server.call_results(client, EXP, RUN, table="amplitudes", limit=1)["report"]
+    assert report == payload
+
+    for argv in (
+        ("results", EXP, "--table", "amplitudes"),
+        ("results", EXP, RUN, "--full", "--table", "amplitudes"),
+        ("results", EXP, RUN, "--columns", "floor"),
+        ("results", EXP, RUN, "--limit", "1"),
+        ("results", EXP, "--text"),
+        ("results", EXP, RUN, "--full", "--text"),
+    ):
+        backend.requests.clear()
+        code, payload, err = cli(*argv)
+        assert code == EXIT_REFUSED and payload is None and err, argv
+        assert not backend.requests, argv
+
+
+def test_results_text_lines_list_headline_quantities(client, backend, capsys):
+    _completed_backend(backend)
+    assert lab_client.main(["results", EXP, RUN, "--text", "--metric", "pressure_pa",
+                            "--table", "amplitudes", "--limit", "2"], client=client) == EXIT_OK
+    lines = capsys.readouterr().out.splitlines()
+    assert lines == [
+        f"{EXP} {RUN}: completion=completed analysis=\"completed\" criteria_pass=null artifacts=0",
+        "best_floor = 1.6 µrad/√Hz (at amplitude=1)",
+        "pressure = 1.235 Pa",
+        "pressure_pa = 1.235",
+        "table amplitudes（第 1–2 行，共 3 行）",
+        "amplitude [Vpp]\tfloor [µrad/√Hz]",
+        "0.1\t20",
+        "1\t1.6",
+    ]
+
+
+def test_results_readout_blocked_when_analysis_not_ready(cli, backend):
+    _completed_backend(backend)
+    backend.errors[ANALYSIS_PATH] = (409, "本轮扫描仍在写入数据")
+    code, payload, err = cli("results", EXP, RUN)
+    assert code == EXIT_OK, err
+    assert [item["status"] for item in payload["readout"]] == ["blocked", "blocked"]
+    assert all(item["value"] is None and "HTTP 409" in item["reason"] for item in payload["readout"])
+    del backend.errors[ANALYSIS_PATH]
+    backend.raw_summary["analysis_status"] = "stale"
+    code, payload, err = cli("results", EXP, RUN)
+    assert code == EXIT_OK and {item["status"] for item in payload["readout"]} == {"blocked"}
+
+
+def test_show_passes_readout_description(cli, backend):
+    backend.show_experiment = {**backend.show_experiment,
+                               "readout": agent_readout.describe_readout(READOUT)}
+    code, payload, err = cli("show", EXP)
+    assert code == EXIT_OK, err
+    assert payload["readout"]["tables"][0] == {
+        "name": "amplitudes", "path": "per_amplitude", "columns": ["amplitude", "floor"],
+        "units": {"amplitude": "Vpp", "floor": "µrad/√Hz"}, "meaning": "逐幅度结果",
+    }
+    assert [m["name"] for m in payload["readout"]["metrics"]] == ["best_floor", "pressure"]
