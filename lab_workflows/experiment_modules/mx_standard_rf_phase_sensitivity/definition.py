@@ -23,23 +23,23 @@ _BAND = "3–50 Hz 带内中位"
 READOUT = AgentReadout(
     metrics=(
         ReadoutMetric(
-            "band_phase_noise_y_route", "rad/√Hz",
-            f"{_BAND}相位噪声，Y 通道噪声除以工作点斜率（y/K 走线，主上报口径），不做响应带宽回补；乘 1e6 得 µrad/√Hz",
-            path="band_3_50_hz.y_over_slope_rad_per_sqrt_hz"),
+            "band_phase_noise_y_route", "µrad/√Hz",
+            f"{_BAND}相位噪声，Y 通道噪声除以工作点斜率（y/K 走线，主上报口径），不做响应带宽回补",
+            path="band_3_50_hz.y_over_slope_rad_per_sqrt_hz", scale=1e6),
         ReadoutMetric(
-            "band_phase_noise_theta_route", "rad/√Hz",
+            "band_phase_noise_theta_route", "µrad/√Hz",
             f"{_BAND}相位噪声，由解调相位角 theta 直接得到的走线，用于与 y/K 走线互校",
-            path="band_3_50_hz.theta_rad_per_sqrt_hz"),
+            path="band_3_50_hz.theta_rad_per_sqrt_hz", scale=1e6),
         ReadoutMetric(
-            "band_phase_noise_projected", "rad/√Hz",
+            "band_phase_noise_projected", "µrad/√Hz",
             f"{_BAND}相位噪声，沿相图切线方向投影的走线",
-            path="band_3_50_hz.projected_rad_per_sqrt_hz"),
+            path="band_3_50_hz.projected_rad_per_sqrt_hz", scale=1e6),
         ReadoutMetric(
             "theta_over_y_route_ratio", "1", "theta 走线与 y/K 走线在 3–50 Hz 的中位比值，接近 1 说明两条走线一致",
             path="band_3_50_hz.theta_over_y_route_ratio"),
         ReadoutMetric(
-            "mains_phase_noise_theta", "rad/√Hz", "最近 50 Hz 频点 theta 走线的相位噪声，衡量工频污染",
-            path="band_3_50_hz.mains_theta_rad_per_sqrt_hz"),
+            "mains_phase_noise_theta", "µrad/√Hz", "最近 50 Hz 频点 theta 走线的相位噪声，衡量工频污染",
+            path="band_3_50_hz.mains_theta_rad_per_sqrt_hz", scale=1e6),
         ReadoutMetric(
             "working_point_slope", "V/rad", "噪声采集工作点的 y 通道斜率，y/K 折算的分母",
             path="working_point.noise_slope_v_per_rad"),

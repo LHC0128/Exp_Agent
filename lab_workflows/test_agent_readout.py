@@ -51,6 +51,20 @@ def test_metrics_reduce_over_filtered_rows_and_report_selected_row():
     assert evaluate_metrics(None, SUMMARY) == []
 
 
+def test_scale_converts_path_and_table_metrics_to_declared_unit():
+    scaled = AgentReadout(
+        tables=(ReadoutTable("points", "points", ("vpp",), "逐点"),),
+        metrics=(ReadoutMetric("coef", "Vpp·µrad", "系数", path="inverse_fit.coefficient_mvpp_urad", scale=1e-3),
+                 ReadoutMetric("floor", "nrad/√Hz", "底噪", table="points", column="floor_urad",
+                               reduce="min", scale=1e3),
+                 ReadoutMetric("text", "1", "文本", path="status", scale=2.0)))
+    items = {item["name"]: item for item in evaluate_metrics(scaled, SUMMARY)}
+    assert items["coef"]["value"] == pytest.approx(1.4225)
+    assert items["floor"]["value"] == pytest.approx(1600.0)
+    assert items["text"]["status"] == "unavailable"
+    assert items["coef"]["source"] == "inverse_fit.coefficient_mvpp_urad ×0.001"
+
+
 def test_declarations_reject_ambiguous_sources_and_unknown_tables():
     with pytest.raises(ValueError):
         ReadoutMetric("x", "V", "m", path="a", table="points", column="c", reduce="min")

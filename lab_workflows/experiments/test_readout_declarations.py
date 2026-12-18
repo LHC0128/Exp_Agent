@@ -98,7 +98,8 @@ def test_sine_synthetic():
 
 def test_standard_synthetic():
     got = _assert_all_ok(STANDARD, _standard_summary())
-    assert got["band_phase_noise_y_route"]["value"] == 1.0e-4
+    assert got["band_phase_noise_y_route"]["value"] == pytest.approx(100.0)
+    assert got["band_phase_noise_y_route"]["unit"] == "µrad/√Hz"
     assert got["theta_over_y_route_ratio"]["value"] == 1.01
     assert got["working_point_slope"]["value"] == 0.053
     assert got["response_fc"]["value"] == 147.

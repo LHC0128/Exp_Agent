@@ -96,7 +96,8 @@ class ReadoutMetric:
 
     两种来源二选一：``path`` 是 summary 中的点路径标量；或 ``table`` + ``column`` + ``reduce``
     在 summary 的记录列表上按 ``where``（列等值，全部满足）筛行后归约，``at`` 列出归约所选行上
-    一并返回的列（如该点的幅度）。
+    一并返回的列（如该点的幅度）。``scale`` 把 summary 原值换到 ``unit``（如 rad→µrad 写 1e6），
+    让不同实验的同类量同单位可比。
     """
 
     name: str
@@ -108,6 +109,7 @@ class ReadoutMetric:
     reduce: ReadoutReduce | None = None
     where: tuple[tuple[str, ReadoutScalar], ...] = ()
     at: tuple[str, ...] = ()
+    scale: float = 1.0
 
     def __post_init__(self) -> None:
         if not (self.name and self.unit and self.meaning):

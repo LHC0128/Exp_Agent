@@ -80,10 +80,11 @@ def _declared_table(readout: AgentReadout | None, name: str) -> ReadoutTable | N
 
 
 def _metric_source(metric: ReadoutMetric) -> str:
+    scale = "" if metric.scale == 1.0 else f" ×{metric.scale:g}"
     if metric.path is not None:
-        return metric.path
+        return metric.path + scale
     where = "".join(f" {key}={value}" for key, value in metric.where)
-    return f"{metric.reduce}({metric.table}.{metric.column}){where}"
+    return f"{metric.reduce}({metric.table}.{metric.column}){scale}{where}"
 
 
 def _evaluate(metric: ReadoutMetric, readout: AgentReadout, summary: Mapping[str, Any]):
@@ -95,6 +96,10 @@ def _evaluate(metric: ReadoutMetric, readout: AgentReadout, summary: Mapping[str
         value = _cell(raw)
         if value is None:
             return None, None, f"值不是有限标量（{type(raw).__name__}）"
+        if metric.scale != 1.0:
+            if _number(value) is None:
+                return None, None, "换算系数只用于数值"
+            value = value * metric.scale
         return value, None, None
     table = _declared_table(readout, metric.table)
     rows = _rows(summary, table.path)
@@ -113,7 +118,7 @@ def _evaluate(metric: ReadoutMetric, readout: AgentReadout, summary: Mapping[str
         pick = min if metric.reduce == "min" else max
         row = pick(selected, key=lambda item: item[metric.column])
     at = {key: _cell(row.get(key)) for key in metric.at} if metric.at else None
-    return row[metric.column], at, None
+    return row[metric.column] * metric.scale, at, None
 
 
 def evaluate_metrics(readout: AgentReadout | None, summary: Mapping[str, Any]) -> list[dict[str, Any]]:
