@@ -19,7 +19,7 @@ from ...common import atomic_write
 from .models import MxRfAmplitudeSensitivityScanParams
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 
 EXPERIMENT_ID = "mx-rf-amplitude-sensitivity-scan"
@@ -41,8 +41,14 @@ def chart_name(static_name: str) -> str:
 
 
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
-    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
+    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY,
 )
+# 双构型：Z 在正弦构型写连续正弦控制场；X 写 DC 偏置；Y 只用基础版普通正弦载波（DG 或 MFLI 均可）。
+DRIVE_REQUIREMENTS = {
+    SOURCE_KEY: frozenset({"dc", "sine"}),
+    X_KEY: frozenset({"dc"}),
+    RF_KEY: frozenset({"sine"}),
+}
 
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v")}
 _MAX_POINTS = 5_000_000

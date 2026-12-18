@@ -20,7 +20,8 @@ from ..z_chain_common import basic_carrier, mx_carrier, mx_prep, sine_control
 from ..z_chain_common.keys import (
     MAIN_FIELD_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
-from ..z_chain_common.rf_phase import mfli_sigout_safety_key, select_mfli_output_range
+from ..z_chain_common.drives import y_needs, y_preflight
+from ..z_chain_common.rf_phase import select_mfli_output_range
 from . import run_format
 from .models import MOD_CARRIER_OSC_IDX, READOUT_OSC_IDX
 
@@ -49,13 +50,12 @@ def preflight(params, root):
     if params.set_tec_target:
         require_programmable_tec(mapping)
     limits = load_safety_limits(root)
-    sigout_key = mfli_sigout_safety_key(mapping)
-    checked = [*mx_prep.DG_ROLES, sigout_key, MAIN_FIELD_KEY,
-               *((TEC_KEY,) if params.set_tec_target else ())]
+    checked = [*mx_prep.DG_ROLES, MAIN_FIELD_KEY, *((TEC_KEY,) if params.set_tec_target else ())]
     mx_prep.validate_limit_bounds(limits, checked)
+    # Y 按当前映射端点核对能力与全部限值键；本实验不开 PM 边带，包络即未调制载波。
+    y_preflight(mapping, limits, params, params.demod_idx)
     select_mfli_output_range(params)
     for key, values in (
-        (sigout_key, (0.0, params.y_bias_v, *params.y_output_envelope())),
         (X_KEY, (0.0, params.x_bias_v)),
         (TRIGGER_KEY, (0.0, mx_prep.TRIGGER_OFFSET_V - mx_prep.TRIGGER_VPP / 2.0,
                        mx_prep.TRIGGER_OFFSET_V + mx_prep.TRIGGER_VPP / 2.0)),
@@ -91,7 +91,9 @@ def clocks(ctx):
 
 def connect_and_synchronize(ctx):
     """A02 的第一步：连接（已连接则复用）并写入时钟同步回读结果。"""
-    mx_prep.connect_and_synchronize(ctx, connect_devices=_connect_devices, clocks=clocks)
+    mx_prep.connect_and_synchronize(ctx, connect_devices=_connect_devices, clocks=clocks,
+                                    drive_requirements=run_format.DRIVE_REQUIREMENTS,
+                                    y_needs=y_needs(ctx.params.demod_idx))
 
 
 _route = mx_prep.route
