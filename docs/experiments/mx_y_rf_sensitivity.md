@@ -5,7 +5,7 @@ scan_mode: point_by_point
 mapping_keys:
   main_magnetic_field:
     role: fixed
-  rf_coil:
+  Y_magnetic_field:
     role: scan
   X_magnetic_field:
     role: fixed
@@ -101,7 +101,9 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 ## 构型与信号链
 
 - 主磁场沿 Z，Pump 光沿 Z，Probe 光沿 X。
-- rf_coil 产生 Y 向 RF 场；X_magnetic_field 和 Z_magnetic_field 始终归零并关闭。
+- `Y_magnetic_field` 映射端点产生 Y 向 RF 场，可为 DG 通道或 MFLI Signal Output，由当前映射决定，同一份实验代码运行；X_magnetic_field 和 Z_magnetic_field 始终 0 V 并关闭。
+- Y 在读出 MFLI 的 Signal Output 上时，Y 载波与读出共用 `DEMOD_OSC_IDX` 振荡器，输出混频固定用 Demod 2，预检拒绝 `DEMOD_IDX=1`；Y 扫幅最大 |Vpp| 与模式 1 幅度在预检中按 `Y_magnetic_field` 与该端口限值（如 `mfli_dev30661_signal_output_0`）共同校验。
+- X/Y/Z 线圈输出只经驱动层写入，`experiment_config.yaml` 的 `drives` 记录各线圈的后端、端点、限值键、最后指令与回读，随每次保存刷新。
 - Pump AOM 载波频率与幅度读取参数文件；统一负载策略将 Pump_modulation CH1 设为 50 Ω、Time_sequence CH2 设为 High-Z；Time_sequence 固定为 5 V DC 且输出开启，使 Pump 光常开。
 - 锁相放大器 Demod0 使用 Input 1、DC 耦合、高阻、配置的输入量程，并以 Y RF 频率直接解调；DAQ 只订阅 R。
 - 参考时钟遵循 `params/devices.yaml` 中当前绑定设备的 `reference_clock`。实验在任何输出配置前设置并回读验证，任一设备不一致即停止。
@@ -111,7 +113,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 1. 模式 1 按 `FREQUENCY_START_HZ`、`FREQUENCY_STOP_HZ` 和 `FREQUENCY_POINTS` 扫频，并对 R 拟合带基线平方根洛伦兹幅度模型；门槛不合格时停止后续采集。
 2. 按 `Y_RF_AMP_START_VPP`、`Y_RF_AMP_STOP_VPP` 和 `Y_RF_AMP_POINTS` 扫描；负幅度通过硬件幅度取绝对值并增加 180° 相位实现。
 3. 每个幅度点和模式 1 频率点都要求 std(R) 不超过 `R_BAD_POINT_STD_THRESHOLD_V`；超限时完整保存该次原始 R 并重新采集，达到 `R_POINT_MAX_ATTEMPTS` 仍失败则停止后继。
-4. 先关闭 Y RF 输出，再将通道切换为 0 V DC 并再次确认 `Output OFF`，按 `NOISE_N_AVG` 和 `NOISE_DURATION_S` 采集 R 时间序列用于 PSD。每段噪声原始数据都记录 `y_rf_dc_v=0.0` 和 `y_rf_output_on=0`。
+4. 先关闭 Y RF 输出并归零（DG 切换为 0 V DC 并再次确认 `Output OFF`；MFLI 关输出后把混频幅度与偏置归零并回读），按 `NOISE_N_AVG` 和 `NOISE_DURATION_S` 采集 R 时间序列用于 PSD。每段噪声原始数据都记录 `y_rf_dc_v=0.0` 和 `y_rf_output_on=0`。
 
 每个扫频点、幅度点和 PSD 段都按“设置 Y RF → 关闭温控开关 → 等待稳定 → 采集 → 恢复温控开关为 5 V DC + ON → 等待”的顺序执行。重采和异常路径也会恢复温控开关。
 

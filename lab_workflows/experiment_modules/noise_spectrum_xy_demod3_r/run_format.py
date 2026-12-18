@@ -11,6 +11,13 @@ REQUIRED_MAPPING_KEYS = (
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
     "Temp_Switch", "lockin_demod0",
 )
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：X/Y 是外触发无限 Burst 任意波，
+# 只能接支持任意波与无限 Burst 的 DG 通道；Z 只置零关断，DG 通道或 MFLI 输出均可。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Y_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Z_magnetic_field": frozenset({"dc"}),
+}
 
 
 def format_block_reason(config):

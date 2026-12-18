@@ -65,7 +65,7 @@ def initialize_run_directory(ctx, data_type, *, for_scan=False):
                 suffix += 1
         (run_dir / "raw").mkdir()
         (run_dir / "results").mkdir()
-        config = build_run_config(ctx.params, ctx.root, ctx.clock_sources, timestamp, *ctx.axes)
+        config = build_run_config(ctx.params, ctx.root, ctx.clock_sources, timestamp, *ctx.axes, drives=ctx.drives)
         config.update(experiment_id=ctx.experiment_id, experiment_type=data_type,
                       completion_status="initializing", initial_temperature_c=None,
                       workflow_session_id=ctx.session_id)
@@ -89,7 +89,8 @@ def acquire_scan(ctx):
     run_dir = initialize_run_directory(ctx, EXPERIMENT_TYPE, for_scan=True)
     timestamp = run_dir.name[:9]
     raw_dir = run_dir / "raw"
-    config_saved = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, target_frequencies, envelopes)
+    config_saved = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, target_frequencies, envelopes,
+                                    drives=ctx.drives)
     config_saved["raw_format_version"] = RAW_FORMAT_VERSION
     config_saved["completion_status"] = "running"
     config_saved["workflow_session_id"] = ctx.session_id

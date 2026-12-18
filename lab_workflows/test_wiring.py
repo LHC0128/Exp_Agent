@@ -11,8 +11,9 @@ import yaml
 from lab_workflows.wiring import (
     RevisionConflict, WiringBody, WiringCurrent, WiringEndpoint, WiringFlatDocument, WiringLink, WiringObject,
     WiringPlan, WiringPortConflict, WiringResponse, WiringSetting, WiringSettingConflict, WiringSettingSpec,
-    WiringStorageError, WiringTarget, build_standard_plan, compare_wiring, describe_chain, diff_wiring, port_table, read_wiring,
-    read_wiring_revision, read_wiring_snapshot, render_checklist, render_port_table, save_wiring, wiring_catalog,
+    WiringStorageError, WiringTarget, build_standard_plan, compare_target_wiring, compare_wiring, describe_chain,
+    diff_wiring, port_table, read_wiring, read_wiring_revision, read_wiring_snapshot, render_checklist,
+    render_port_table, save_wiring, target_scope, wiring_catalog,
 )
 
 
@@ -680,6 +681,102 @@ class WiringPortTableTests(unittest.TestCase):
         self.assertIn("| 电阻 · B | 线圈 · 驱动输入 | 回路 | □ |", text)
         self.assertIn("## 内部信号（器件内部路由，不对照背板）\n\n- 锁相 / Signal Input / V → 锁相 / Signal Output / V · 内部", text)
         self.assertTrue(text.endswith("\n") and not text.endswith("\n\n"))
+
+
+class WiringObjectDeviceIdTests(unittest.TestCase):
+    """未建档器件可选标注设备库 ID，供装置拓扑把映射端点落到对象端口上。"""
+
+    LOCKIN = {"name": "MFLI 锁相放大器", "ports": ["Signal Output / V"], "settings": [], "device_id": "mfli_lab"}
+
+    def root(self, objects: list[dict]) -> WiringRoot:
+        root = WiringRoot(v4(document_data(objects=objects)), profiles=PROFILES)
+        self.addCleanup(root.close)
+        return root
+
+    def test_device_id_round_trips_and_is_omitted_when_absent(self):
+        root = self.root([*OBJECTS, self.LOCKIN])
+        response = read_wiring(root.root)
+        self.assertEqual(response.issues, [])
+        dumped = response.model_dump(mode="json")["objects"]
+        self.assertNotIn("device_id", dumped[0])
+        self.assertEqual(dumped[1]["device_id"], "mfli_lab")
+        save_wiring(root.root, {"base_revision": response.revision, **v4(document_data(objects=[*OBJECTS, self.LOCKIN]))})
+        written = yaml.safe_load((root.root / "params" / "wiring.yaml").read_text(encoding="utf-8"))["objects"]
+        self.assertEqual(written[1]["device_id"], "mfli_lab")
+        self.assertNotIn("device_id", written[0])
+        catalog, _ = wiring_catalog(root.root, response.objects)
+        self.assertEqual((catalog["MFLI 锁相放大器"].device_id, catalog["信号源"].device_id), ("mfli_lab", "lib-source"))
+
+    def test_device_id_already_linked_is_an_issue_that_blocks_save(self):
+        for clash in ("lib-source", "mfli_lab"):
+            with self.subTest(clash=clash):
+                other = {"name": "另一台", "ports": ["输出"], "settings": [], "device_id": clash}
+                root = self.root([*OBJECTS, self.LOCKIN, other])
+                response = read_wiring(root.root)
+                self.assertTrue(any(f"device_id {clash} 已由" in issue for issue in response.issues))
+                with self.assertRaises(WiringStorageError):
+                    save_wiring(root.root, {"base_revision": response.revision,
+                                            **v4(document_data(objects=[*OBJECTS, self.LOCKIN, other]))})
+
+
+class WiringTargetScopeTests(unittest.TestCase):
+    """实验目标只用部分片段时，只比较目标涉及的端口；同一分配的其他支路不要求拆除。"""
+
+    CLOCK = "时钟源"
+    FRAGMENTS = {
+        "时钟分配": {"links": [link("时钟源", "10 MHz 输出", "信号源z", "10 MHz"),
+                              link("时钟源", "10 MHz 输出", "信号源xy", "10 MHz")], "settings": []},
+        "线圈驱动台": {"links": [link("信号源z", "CH1 Output", "阻尼电阻", "A"),
+                               link("信号源z", "CH1 Output", "采样电阻", "B"),
+                               link("阻尼电阻", "B", "Z 方向线圈", "端 1")], "settings": []},
+        "小场线圈": {"links": [link("信号源xy", "CH1 Output", "X 小场线圈", "驱动输入")], "settings": []},
+    }
+
+    @staticmethod
+    def plan(*links: dict, settings: list[dict] | None = None) -> WiringPlan:
+        return WiringPlan.model_validate({"links": list(links), "settings": settings or []})
+
+    def fragments(self) -> list[WiringPlan]:
+        return [WiringPlan.model_validate(item) for item in self.FRAGMENTS.values()]
+
+    def current(self) -> WiringPlan:
+        links = [item for fragment in self.FRAGMENTS.values() for item in fragment["links"]]
+        return self.plan(*links, settings=[{"device": "信号源xy", "item": "10 MHz", "value": "外部"},
+                                           {"device": "信号源z", "item": "10 MHz", "value": "内部"}])
+
+    def test_partial_target_ignores_unrelated_links_and_other_distribution_branches(self):
+        target = self.plan(*self.FRAGMENTS["线圈驱动台"]["links"], link("时钟源", "10 MHz 输出", "信号源z", "10 MHz"),
+                           settings=[{"device": "信号源z", "item": "10 MHz", "value": "外部"}])
+        scoped = target_scope(self.current(), target, fragments=self.fragments())
+        self.assertEqual(len(scoped.links), 4)
+        self.assertEqual([(item.device, item.item) for item in scoped.settings], [("信号源z", "10 MHz")])
+        diff = diff_wiring(scoped, target)
+        self.assertEqual((diff.remove, diff.add, len(diff.keep)), ([], [], 4))
+        self.assertEqual([(change.current_value, change.target_value) for change in diff.settings], [("内部", "外部")])
+        # 完整比较会把时钟的另一支路和 X 线圈都列为待拆。
+        self.assertEqual(len(diff_wiring(self.current(), target).remove), 2)
+
+    def test_output_moved_to_another_load_still_requires_removal(self):
+        target = self.plan(link("信号源z", "CH1 Output", "Z 小场线圈", "驱动输入"))
+        diff = diff_wiring(target_scope(self.current(), target, fragments=self.fragments()), target)
+        # 线圈驱动台里这两路是同一输出的芯线与屏蔽层，不是目标那一路的分配支路。
+        self.assertEqual(sorted(item.b.device for item in diff.remove), ["采样电阻", "阻尼电阻"])
+        self.assertEqual([item.b.device for item in diff.add], ["Z 小场线圈"])
+
+    def test_link_between_two_target_ports_is_compared(self):
+        current = self.plan(link("信号源z", "CH1 Output", "X 小场线圈", "驱动输入"))
+        target = self.plan(link("信号源z", "CH1 Output", "阻尼电阻", "A"), link("信号源xy", "CH1 Output", "X 小场线圈", "驱动输入"))
+        diff = diff_wiring(target_scope(current, target, fragments=self.fragments()), target)
+        self.assertEqual([item.b.device for item in diff.remove], ["X 小场线圈"])
+
+    def test_compare_target_wiring_keeps_comparison_shape(self):
+        root = WiringRoot(profiles=PROFILES)
+        self.addCleanup(root.close)
+        target = self.plan(link("时钟源", "10 MHz 输出", "信号源z", "10 MHz"))
+        comparison = compare_target_wiring(root.root, [], self.current(), target, self.fragments())
+        self.assertEqual(comparison.checklist.groups, [])
+        self.assertEqual(len(comparison.diff.keep), 1)
+        self.assertEqual(set(comparison.model_dump()), {"diff", "checklist"})
 
 
 if __name__ == "__main__":

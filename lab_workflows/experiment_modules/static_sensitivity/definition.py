@@ -4,6 +4,7 @@ from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import STATIC_SENSITIVITY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import StaticSensitivityParams
+from .run_format import DRIVE_REQUIREMENTS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -25,6 +26,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Static_Magnetic_Field_Sensitivity",
     required_devices=("GS200", "DG900", "DG4000", "TEC103", "锁相放大器"),
     required_mapping_keys=STATIC_SENSITIVITY,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Static_Magnetic_Field_Sensitivity.py",
     analysis_program="experiments/Static_Magnetic_Field_Sensitivity_plot.py",
@@ -35,7 +37,7 @@ DEFINITION = ExperimentDefinition(
         "时序 2 保持当前状态；固定 X/Y DC 补偿按参数保持，不施加 XY 交流控制。"
     ),
     safety_notes=(
-        "Pump、光功率、主磁场、Z 偏置和温控输出均在写入前通过安全限值。",
+        "Pump、光功率、主磁场、Z 偏置和温控输出均在写入前通过安全限值；X/Y/Z 经驱动层按映射端点（DG 通道或 MFLI 信号输出）写入，MFLI 另校验端口限值。",
         "测量期间温控设为 0 V DC + ON，分组固定等待恢复；结束为 5 V DC + ON。",
         "正常、取消或异常时归零关闭 Z，保持时序 2 当前状态并恢复色散解调配置；保留主场、光功率、Pump 门控和固定 X/Y 补偿。"
     ),

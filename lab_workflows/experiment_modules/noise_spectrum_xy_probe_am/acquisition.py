@@ -27,7 +27,7 @@ def acquire_scan(ctx):
     run_dir = initialize_run_directory(ctx, DATA_TYPE, for_scan=True)
     timestamp = run_dir.name[:9]
     raw = run_dir / "raw"
-    config = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, targets, envelopes)
+    config = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, targets, envelopes, drives=ctx.drives)
     waveform, controlled = ctx.noise_waveform, ctx.z_waveform
     config.update(experiment_id=EXPERIMENT_ID, experiment_type=DATA_TYPE,
                   purpose="probe_am_uncontrolled_noise", completion_status="running",
@@ -74,7 +74,7 @@ def acquire_scan(ctx):
                  calibration_B_hz=params.xy_ctrl_b_hz)
         # Z 可控噪声在整段主扫描保持开启；输出回读不一致立即拒绝。
         z = ctx.devices["dg_sweep"]
-        z_channel = int(mapping["Z_magnetic_field"]["channel"])
+        z_channel = excitation.Z_CHANNEL
         z.set_output(controlled is not None, channel=z_channel)
         if bool(z.get_output(channel=z_channel)) != (controlled is not None):
             raise RuntimeError("Z 可控噪声输出状态回读与请求不一致")

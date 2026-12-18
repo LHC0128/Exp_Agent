@@ -40,6 +40,8 @@ class Workflow:
         self.revision = 0
         self.states = initial_states(self.stages)
         self.devices, self.channels = {}, {}
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
         self.device_session = DeviceSession()
         self.main_field_guard = StateGuard()
         self.main_field_state = None
@@ -116,7 +118,7 @@ class Workflow:
         self.round_sealed = False
         self.state = preparation.initial_state(self.params)
         for key in ("device_snapshot", "clock_sources", "temperature_control", "initial_temperature_c",
-                    "scope_configuration", "actual_rates"):
+                    "scope_configuration", "actual_rates", "drives"):
             if key in inherited:
                 self.state[key] = deepcopy(inherited[key])
         self.save()
@@ -168,6 +170,9 @@ class Workflow:
                         raise
         return self.snapshot()
 
+    def _record_drives(self):
+        self.state["drives"] = {key: drive.snapshot() for key, drive in self.drives.items()}
+
     def _execute_step(self, item):
         p, d, c = self.params, self.devices, self.channels
         if item == "A01":
@@ -175,26 +180,30 @@ class Workflow:
         elif item == "A02":
             if not d:
                 try:
-                    self.devices, self.channels = preparation._connect_devices(self.mapping, self.device_session)
+                    devices, channels = preparation._connect_devices(self.mapping, self.device_session)
+                    drives = preparation.resolve_field_drives(self.mapping, self.device_session, self.root)
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise
+                self.devices, self.channels, self.drives = devices, channels, drives
+                self._record_drives()
                 d, c = self.devices, self.channels
                 self.main_field_state = snapshot_main_field_state(d["gs200"])
                 self.main_field_guard.add("恢复 GS200 运行前状态",
                     lambda: restore_main_field_state(self.devices["gs200"], require_main_field_state(self.main_field_state)))
-            snapshot = preparation._device_snapshot(self.mapping, d, c)
+            snapshot = preparation._device_snapshot(self.mapping, d, c, self.drives)
             snapshot["main_field_before_configuration"] = asdict(require_main_field_state(self.main_field_state))
             self.state["device_snapshot"] = snapshot
         elif item == "A03":
             try:
-                self.state["clock_sources"] = preparation.configure_clocks(d, self.mapping)
+                self.state["clock_sources"] = preparation.configure_clocks(d, self.mapping, self.drives)
                 self.clock_failed = False
             except BaseException:
                 self.clock_failed = True
                 raise
         elif item == "A04":
-            preparation.configure_initial_outputs(p, d, c, self.mapping)
+            preparation.configure_initial_outputs(p, d, c, self.mapping, self.drives)
+            self._record_drives()
             self.outputs.update(GS200="初始扫描电流", Z="OFF", X=f"{p.x_dc_field_v} V DC", Y=f"{p.y_dc_field_v} V DC", **{"温控": "ON"})
         elif item == "A05":
             status = preparation.configure_temperature_control(d.get("tec"), p.temperature_c, channel=1)
@@ -232,14 +241,17 @@ class Workflow:
         if self.devices:
             try:
                 report = preparation.safe_shutdown(self.devices, self.channels, self.pump_parameters or self.params,
-                    self.main_field_guard, disconnect_tec=disconnect_tec,
+                    self.main_field_guard, drives=self.drives, disconnect_tec=disconnect_tec,
                     configure_pump=self.pump_parameters is not None, scope_channel=self.scope_channel)
+                self._record_drives()
                 self.state.update(safety_shutdown=report.to_dict(), main_field_restored=not self.main_field_guard.restore_errors)
                 errors.extend(report.errors)
             except Exception as exc:
                 errors.append(str(exc))
             if self.clock_failed:
-                errors.extend(disconnect_device_mapping(self.devices))
+                # 场驱动所在设备不在 devices 里，时钟失败时一并断开。
+                errors.extend(disconnect_device_mapping(
+                    self.devices | {f"drive:{key}": drive.device for key, drive in self.drives.items()}))
             self.outputs.update({key: "未知" if errors else value for key, value in
                 {"GS200": "运行前状态", "X": "OFF", "Y": "OFF", "Z": "OFF", "温控": "ON", "SDS": "STOP / DC"}.items()})
         if errors:

@@ -9,6 +9,7 @@
     python -m tools.lab_client status
     python -m tools.lab_client show <实验ID> [--full]
     python -m tools.lab_client doc <实验ID> [--section 标题]...
+    python -m tools.lab_client topology [--experiment <实验ID>] [--full]
     python -m tools.lab_client list [--all] [--query TEXT]
     python -m tools.lab_client job <任务ID> [--compact]
     python -m tools.lab_client jobs [--request-id ID] [--experiment-id ID] [--status ...] [--limit N]
@@ -443,6 +444,32 @@ class LabClient:
                 or not isinstance(payload.get("sections"), list):
             raise LabClientError(f"GET {path} 返回格式不符合预期")
         return payload
+
+    def topology(self, *, experiment_id: str | None = None, full: bool = False) -> dict[str, Any]:
+        """装置拓扑：每个物理量由哪台仪器哪个端口驱动、接到哪个线圈与回路、接线核对状态，以及各实验能否运行。
+
+        默认紧凑投影（见 :func:`project_topology`）；``experiment_id`` 只留该实验与它用到的物理量；
+        ``full`` 返回接口原样。只读映射与接线文件，不占硬件锁。
+        """
+        if experiment_id is not None:
+            experiment_id = _require_path_segment(experiment_id, "实验 ID")
+        if not isinstance(full, bool):
+            raise LabClientError(f"full 必须是布尔值：{full!r}")
+        path = "/api/setup-topology"
+        payload = self.get(path)
+        if not isinstance(payload, dict) or not isinstance(payload.get("quantities"), list) \
+                or not isinstance(payload.get("experiments"), list) \
+                or any(not isinstance(item, dict) or not isinstance(item.get("key"), str)
+                       or not isinstance(item.get("wiring"), dict) for item in payload["quantities"]) \
+                or any(not isinstance(item, dict) or not isinstance(item.get("id"), str)
+                       or not isinstance(item.get("runnable"), bool) for item in payload["experiments"]):
+            raise LabClientError(f"GET {path} 返回格式不符合预期")
+        if full and experiment_id is None:
+            return payload
+        try:
+            return project_topology(payload, experiment_id=experiment_id, full=full)
+        except KeyError as exc:
+            raise LabClientError(str(exc.args[0])) from exc
 
     def _catalog(self, endpoint: str, limit: int, offset: int, **filters: str | None) -> dict[str, Any]:
         if type(limit) is not int or not 1 <= limit <= 50 or type(offset) is not int or offset < 0:
@@ -1391,6 +1418,11 @@ def build_parser() -> argparse.ArgumentParser:
     doc.add_argument("experiment_id")
     doc.add_argument("--section", dest="sections", action="append",
                      help="章节标题子串，可重复；不带时返回章节大纲（标题与字节数）")
+    topology = sub.add_parser(
+        "topology", help="装置拓扑（只读）：物理量→仪器端口→线圈/回路、接线核对状态与各实验能否运行")
+    topology.add_argument("--experiment", dest="experiment_id", metavar="EXP",
+                          help="只看该实验：它用到的物理量与能否运行的完整原因")
+    topology.add_argument("--full", action="store_true", help="返回接口原样（含路径、对端与线圈标签）")
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
     knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点）与判读方法 method（先估量级三步法），并按物理问题、实验或量名查研究笔记；--topic 只给笔记")
@@ -1574,6 +1606,64 @@ def format_results_text(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _topology_line(item: dict[str, Any]) -> dict[str, Any]:
+    """一个物理量一条：驱动端点与接线端口、能力、线圈与回路 ID、核对状态；已确认的不附原因。"""
+    wiring = item["wiring"]
+    line: dict[str, Any] = {"key": item["key"], "drive": item.get("endpoint_text")}
+    port = wiring.get("port")
+    if isinstance(port, dict):
+        line["port"] = f"{port.get('device')} / {port.get('port')}"
+    if item.get("capabilities") is not None:
+        line["caps"] = item["capabilities"]
+    coils = [coil.get("id") for coil in item.get("coils") or []]
+    if coils:
+        line["coils"] = coils
+    if isinstance(item.get("loop"), dict):
+        line["loop"] = item["loop"].get("id")
+    line["wiring"] = wiring.get("status")
+    if wiring.get("status") != "confirmed":
+        line["reason"] = wiring.get("reason")
+    return line
+
+
+def project_topology(
+    payload: dict[str, Any], *, experiment_id: str | None = None, full: bool = False,
+) -> dict[str, Any]:
+    """装置拓扑的紧凑投影。
+
+    默认：物理量逐条一行，实验只给总数、能跑数与不能跑的实验及原因（警告多为接线未确认的重复，略去）。
+    指定实验：只留该实验用到的物理量，附该实验完整的 errors、warnings 与驱动能力差；``full`` 时物理量保留原样。
+    """
+    head = {
+        "setup": payload.get("setup_label") or payload.get("setup_id"),
+        "wiring_confirmed_on": payload.get("wiring_confirmed_on"),
+        "issues": payload.get("issues") or [],
+    }
+    quantities = payload["quantities"]
+    if experiment_id is None:
+        experiments = payload["experiments"]
+        return {
+            **head,
+            "quantities": [_topology_line(item) for item in quantities],
+            "experiments": {
+                "total": len(experiments),
+                "runnable": sum(item["runnable"] for item in experiments),
+                "blocked": [{"id": item["id"], "errors": item.get("errors") or []}
+                            for item in experiments if not item["runnable"]],
+            },
+        }
+    found = next((item for item in payload["experiments"] if item["id"] == experiment_id), None)
+    if found is None:
+        raise KeyError(f"装置拓扑里没有实验 {experiment_id}（未登记或已归档）")
+    keys = set(found.get("keys") or [])
+    selected = [item for item in quantities if item["key"] in keys or keys & set(item.get("aliases") or [])]
+    return {
+        **head,
+        "quantities": selected if full else [_topology_line(item) for item in selected],
+        "experiment": found,
+    }
+
+
 def _authorization_request(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "allowed_experiments": args.allow,
@@ -1596,6 +1686,8 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
         return EXIT_OK, client.show(args.experiment_id, full=args.full)
     if args.command == "doc":
         return EXIT_OK, client.doc(args.experiment_id, sections=args.sections)
+    if args.command == "topology":
+        return EXIT_OK, client.topology(experiment_id=args.experiment_id, full=args.full)
     if args.command == "knowledge":
         return EXIT_OK, client.knowledge(
             query=args.query, experiment_id=args.experiment_id, topic=args.topic,

@@ -32,9 +32,9 @@ def pump_and_trigger(ctx):
 
 
 def main_phase(ctx):
-    p, sg, ch = ctx.params, ctx.devices["sg"], ctx.channels
+    p = ctx.params
     for key in ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"):
-        sg.set_output(False, channel=ch[key])
+        ctx.drives[key].set_output(False)
     preparation.configure_main(ctx, calibration=True)
     try:
         with acquisition_window(lambda enabled: preparation.switch(ctx, enabled), wait, p.system_settle_s):

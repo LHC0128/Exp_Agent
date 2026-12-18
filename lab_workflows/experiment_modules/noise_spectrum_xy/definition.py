@@ -4,6 +4,7 @@ from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import NoiseSpectrumXYParams
+from .run_format import DRIVE_REQUIREMENTS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -25,6 +26,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Noise_Spectrum_XY_Ctrl",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     required_mapping_keys=NOISE_SPECTRUM_XY,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl.py",
     analysis_program="experiments/Noise_Spectrum_XY_Ctrl_plot.py",

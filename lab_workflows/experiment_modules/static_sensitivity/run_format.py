@@ -4,6 +4,9 @@ EXPERIMENT_ID = "static-sensitivity"
 RAW_FORMAT_VERSION = 3
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
+# Z 直流逐点扫描、X/Y 固定直流补偿：经 steps.field_drive 按映射取 DG 通道或 MFLI 信号输出。
+FIELD_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field")
+DRIVE_REQUIREMENTS = {key: frozenset({"dc"}) for key in FIELD_KEYS}
 
 
 def format_block_reason(config):

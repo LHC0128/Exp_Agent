@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Any, Callable
 import numpy as np
 from lockin_amplifier import OscillatorConfig, demod
-from ...common import validate_safety_limit
 from ...experiment_runtime import check_cancelled
 from ...steps import set_temperature_switch
 from ...steps.acquisition_window import acquisition_window, DeferredAcquisitionWrites
@@ -12,7 +11,9 @@ from ..mx_y_rf_sensitivity.acquisition import acquire_r, summarize_r
 from ._helpers import _sleep, _uncancellable_sleep
 from .models import MxZFieldCalibrationParams
 from .scan import build_frequency_axis, build_z_axis, predicted_center_hz
+from ...experiments.mx_preparation import field_drive
 from .excitation import _set_z_dc_bias
+from .run_format import Y_FIELD_KEY
 from ...current_feedback import validate_current_power
 from ...steps.scope_waveform import (ScopeAutoRangeState, ScopeCaptureSettings, acquire_autoranged_waveform, configure_fixed_rate_scope, read_complete_scope_record)
 import time
@@ -324,11 +325,10 @@ def _acquire_frequency_series(
             f"  频率点 {frequency_index + 1}/{len(frequency_axis)}: "
             f"{frequency:.3f} Hz"
         )
-        validate_safety_limit("rf_coil", params.y_rf_amplitude_vpp)
-        rf.set_frequency(float(frequency), channel=channels["y_rf"])
-        rf.set_phase_adjust(0.0, channel=channels["y_rf"])
-        rf.set_amplitude(params.y_rf_amplitude_vpp, channel=channels["y_rf"])
-        rf.set_output(True, channel=channels["y_rf"])
+        # Y 驱动写入前按映射端点校验全部电压点（DG 另校验 Vpp）。
+        rf.set_frequency(float(frequency))
+        rf.set_amplitude(params.y_rf_amplitude_vpp)
+        rf.set_output(True)
         demod.configure_oscillator(
             hf2,
             OscillatorConfig(
@@ -448,8 +448,8 @@ def _acquire_scan(
     ] | None = None,
 ) -> list[str]:
     z_axis, scan_directions = _build_z_scan_axis(params)
-    z_field = devices["z_field"]
-    rf = devices["xy_field"]
+    z_drive = field_drive(devices, "Z_magnetic_field")
+    rf = field_drive(devices, Y_FIELD_KEY)
     hf2 = devices["hf2"]
     summary_files: list[str] = []
     auxiliary_files: list[str] = []
@@ -466,8 +466,7 @@ def _acquire_scan(
             f"预测中心 {predicted:.3f} Hz"
         )
         commanded_z_bias = _set_z_dc_bias(
-            z_field,
-            channels["z_field"],
+            z_drive,
             float(z_bias),
             output=True,
         )
@@ -496,7 +495,7 @@ def _acquire_scan(
             actual_rate=actual_rate,
             device_id=device_id,
         )
-        rf.set_output(False, channel=channels["y_rf"])
+        rf.set_output(False)
 
         summary_path = point_dir / "frequency_scan.npz"
         _save_z_point_summary(
@@ -519,7 +518,7 @@ def _acquire_scan(
                 str((point_dir / "sense_current.npz").relative_to(run_dir.root)).replace("\\", "/")
             )
 
-    rf.set_output(False, channel=channels["y_rf"])
+    rf.set_output(False)
     _save_z_scan_index(
         run_dir.raw / "z_scan_index.npz",
         z_axis=z_axis,

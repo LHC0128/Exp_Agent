@@ -48,13 +48,18 @@ class Workflow(SessionWorkflow):
     hardware_excluded = ("A09",)
     rerun_step_ids = ("A08",)
     inherited_state_keys = ("clock_sources", "temperature_control", "actual_rates", "hf2_configuration",
-                            "response_config", "optional_connection_errors")
+                            "response_config", "optional_connection_errors", "drives")
     _invalidate = staticmethod(invalidate)
     _invalidated = staticmethod(invalidated_stages)
     _validate_selection = staticmethod(validate_selection)
 
     def _init_extra(self):
         self.pump_parameters = self.response_parameters = None
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
+
+    def _record_drives(self):
+        self.state["drives"] = {key: drive.snapshot() for key, drive in self.drives.items()}
 
     def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,
@@ -88,11 +93,16 @@ class Workflow(SessionWorkflow):
         elif item == "A02":
             if not devices:
                 try:
-                    self.devices = preparation.connect_devices(self.device_session, self.mapping)
+                    connected = preparation.connect_devices(self.device_session, self.mapping)
+                    drives = preparation.resolve_field_drives(self.device_session, self.mapping, self.root)
                     self.channels = {key: int(self.mapping[key]["channel"]) for key in run_format.DG_KEYS}
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise
+                # 场驱动所在设备按映射键并入，时钟同步与时钟失败断开都覆盖它们。
+                self.devices = connected | {key: drive.device for key, drive in drives.items()}
+                self.drives = drives
+                self._record_drives()
             self.state["optional_connection_errors"] = self.device_session.optional_connection_errors()
         elif item == "A03":
             try:
@@ -102,7 +112,8 @@ class Workflow(SessionWorkflow):
                 self.clock_failed = True
                 raise
         elif item == "A04":
-            preparation.configure_initial_outputs(params, devices, channels, self.mapping)
+            preparation.configure_initial_outputs(params, devices, channels, self.mapping, drives=self.drives)
+            self._record_drives()
             self.outputs.update(GS200="设置主场电流", X="OFF", Z="OFF", **{"温控": "ON"})
         elif item == "A05":
             status = preparation.configure_temperature_control(devices.get("tec"), params.temperature_c, channel=tec_channel(self.mapping))
@@ -121,7 +132,8 @@ class Workflow(SessionWorkflow):
             self.outputs["Pump 脉冲"] = "ON"
         elif item == "A08":
             self.state["data_files"] = acquisition.acquire_scan(params, devices, channels, self.directory,
-                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]))
+                self.state["actual_rates"]["response_sa_s"], str(self.mapping["lockin_demod0"]["device_id"]), drives=self.drives)
+            self._record_drives()
             self.outputs.update(Z="最近命令电压", **{"Pump 脉冲": "ON", "温控": "ON"})
         elif item == "A09":
             report = self._shutdown(disconnect_tec=False)
@@ -137,9 +149,11 @@ class Workflow(SessionWorkflow):
         self.save()
 
     def _shutdown(self, *, disconnect_tec=True):
-        return preparation.safe_shutdown(self.pump_parameters or self.params, self.devices, self.channels,
-            demod_params=self.response_parameters, disconnect_tec=disconnect_tec,
+        report = preparation.safe_shutdown(self.pump_parameters or self.params, self.devices, self.channels,
+            drives=self.drives, demod_params=self.response_parameters, disconnect_tec=disconnect_tec,
             restore_pump=self.pump_parameters is not None, restore_demod=self.response_parameters is not None)
+        self._record_drives()
+        return report
 
     # 旧公开名继续指向同一收尾实现。
     shutdown = _shutdown

@@ -136,8 +136,8 @@ def endpoint_capabilities(
 
     - DG 通道：dc、sine、burst、am 恒有；arbitrary、infinite_burst 按设备库 capabilities 的
       ``supports_arbitrary`` / ``supports_infinite_burst``，缺省视为不支持（沿用原预检判据）。
-    - MFLI Signal Output：dc（offset）、sine、mfmod。mfmod 离线视为可用；传入连接后驱动回读的
-      ``device_capabilities`` 时按实机选件核对 MF-MOD。
+    - MFLI Signal Output：dc（offset）、sine、mfmod。mfmod 按选件核对 MF-MOD：连接后用驱动回读的
+      ``device_capabilities``，离线用映射条目带出的设备库 ``capabilities.options``；两者都没有时视为可用。
     - 其他端点（含 HF2 信号输出）返回空集。
     """
     backend = endpoint_backend(entry)
@@ -151,7 +151,11 @@ def endpoint_capabilities(
             result.add(INFINITE_BURST)
         return frozenset(result)
     if backend == BACKEND_MFLI:
-        if device_capabilities is not None and "MOD" not in installed_lockin_options(device_capabilities):
+        assert entry is not None
+        registered = entry.get("capabilities") or {}
+        options_source = device_capabilities if device_capabilities is not None else (
+            registered if "options" in registered else None)
+        if options_source is not None and "MOD" not in installed_lockin_options(options_source):
             return frozenset({DC, SINE})
         return frozenset({DC, SINE, MFMOD})
     return frozenset()

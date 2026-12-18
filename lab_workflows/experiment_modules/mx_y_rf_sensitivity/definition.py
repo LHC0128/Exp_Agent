@@ -3,7 +3,7 @@
 from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxYRFParams
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -29,11 +29,12 @@ DEFINITION = ExperimentDefinition(
     data_type="Mx_Y_RF_Sensitivity",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Mx_Y_RF_Sensitivity.py",
     analysis_program="experiments/Mx_Y_RF_Sensitivity_plot.py",
     wiring_notes=(
-        "主磁场和 Pump 光沿 Z，Probe 光沿 X；rf_coil CH2 产生 Y 向 RF 场，X_magnetic_field CH1 保持关闭。",
+        "主磁场和 Pump 光沿 Z，Probe 光沿 X；Y_magnetic_field 映射端点（DG 通道或 MFLI Signal Output）产生 Y 向 RF 场，X_magnetic_field 保持 0 V 关闭。",
         "锁相放大器 Demod0 使用 Input 1，并以 Y RF 频率直接解调；DAQ 只订阅 R，不执行 X/Y 相位校准。",
         "时钟按 devices.yaml 中各设备的 reference_clock 设置，并在输出前回读验证。",
     ),

@@ -787,7 +787,7 @@
         "group": "basic",
         "minimum": null,
         "maximum": null,
-        "description": "作为 rf_coil 正弦/Burst 的 DC offset 叠加；Y RF 幅度为 0 时仍保持该 DC 补偿场。",
+        "description": "作为 Y_magnetic_field 正弦/Burst 的 DC offset 叠加；Y RF 幅度为 0 时仍保持该 DC 补偿场。",
         "read_only": false
       },
       {

@@ -59,7 +59,7 @@ class Workflow(NoiseXYScan):
         if item == "A03":
             self.clock_failed = False
             try:
-                self.clock_sources = preparation.synchronize_devices(self.devices, self.mapping)
+                self.clock_sources = preparation.synchronize_devices(self.devices, self.mapping, self.drives)
             except BaseException:
                 self.clock_failed = True
                 raise
@@ -115,7 +115,7 @@ class Workflow(NoiseXYScan):
                 int(self.mapping["Probe_AOM_AM"]["channel"]), self.noise_waveform, self.params, self.limits)
             if self.z_waveform is not None:
                 self.z_readback = excitation.verify_z_noise(self.devices["dg_sweep"],
-                    int(self.mapping["Z_magnetic_field"]["channel"]), self.z_waveform, self.params, self.limits)
+                    excitation.Z_CHANNEL, self.z_waveform, self.params, self.limits)
             acquisition.acquire_scan(self)
             run_dir = self.require_run_dir()
             self.states[item]["artifacts"] = ["experiment_config.yaml",

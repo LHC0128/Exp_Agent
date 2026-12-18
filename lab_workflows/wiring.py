@@ -19,7 +19,7 @@ from pathlib import Path
 import re
 import tempfile
 import threading
-from typing import Callable, Literal, Mapping
+from typing import Callable, Iterable, Literal, Mapping
 
 from pydantic import (
     BaseModel, ConfigDict, Field, ValidationError, field_validator, model_serializer, model_validator,
@@ -100,11 +100,16 @@ class WiringSettingSpec(_WiringModel):
 
 
 class WiringObject(_WiringModel):
-    """没有端口档案的器件：端口与可设置项在此声明一次。"""
+    """没有端口档案的器件：端口与可设置项在此声明一次。
+
+    ``device_id`` 可选，填设备库 ID（如 ``mfli_dev30661``），让映射端点能落到这个对象的端口上；
+    未填写时不写入 YAML 或 API，旧文件读写形状不变。
+    """
 
     name: NonEmptyString
     ports: list[NonEmptyString] = Field(default_factory=list)
     settings: list[WiringSettingSpec] = Field(default_factory=list)
+    device_id: NonEmptyString | None = None
 
     @model_validator(mode="after")
     def validate_object(self) -> WiringObject:
@@ -114,6 +119,13 @@ class WiringObject(_WiringModel):
         if len(names) != len(set(names)):
             raise ValueError("同一器件的设置项名不得重复")
         return self
+
+    @model_serializer(mode="wrap")
+    def omit_empty_device_id(self, handler: Callable[[WiringObject], dict[str, object]]) -> dict[str, object]:
+        data = handler(self)
+        if self.device_id is None:
+            data.pop("device_id", None)
+        return data
 
 
 class WiringSetting(_WiringModel):
@@ -244,11 +256,17 @@ class WiringSettingChange(_WiringModel):
 
 
 class WiringDiffBody(_WiringModel):
-    """比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。"""
+    """比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。
+
+    ``scope="target"`` 时只比较目标涉及的端口（见 :func:`target_scope`），``fragments`` 用来识别分配支路；
+    默认 ``full`` 按完整接线比较。
+    """
 
     current: WiringPlan
     target: WiringPlan
     objects: list[WiringObject] = Field(default_factory=list)
+    scope: Literal["full", "target"] = "full"
+    fragments: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
 
 
 class WiringDiff(_WiringModel):
@@ -378,6 +396,8 @@ class _CatalogDevice:
     instrument: bool = False
     directions: Mapping[str, str | None] = field(default_factory=dict)
     mode_directions: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    # 关联的设备库 ID：端口档案取 device_library_id，未建档器件取对象的 device_id。
+    device_id: str | None = None
 
 
 def _port_label(group: str, name: str) -> str:
@@ -400,6 +420,7 @@ def _profile_device(profile: DevicePortProfile) -> _CatalogDevice:
     return _CatalogDevice(
         profile.name, tuple(labels), lookup, modes, {},
         instrument=True, directions=directions, mode_directions=mode_directions,
+        device_id=profile.device_library_id,
     )
 
 
@@ -413,7 +434,7 @@ def _object_device(obj: WiringObject) -> _CatalogDevice:
         if sum(1 for other in obj.ports if other.endswith(f" / {bare}")) == 1:
             lookup.setdefault(bare, port)
     settings = {setting.name: tuple(setting.options) for setting in obj.settings}
-    return _CatalogDevice(obj.name, tuple(obj.ports), lookup, {}, settings)
+    return _CatalogDevice(obj.name, tuple(obj.ports), lookup, {}, settings, device_id=obj.device_id)
 
 
 def _build_catalog(
@@ -427,10 +448,18 @@ def _build_catalog(
             issues.append(f"器件名「{device.name}」在端口档案中重复，无法按名字引用。")
             continue
         catalog[device.name] = device
+    linked = {device.device_id: device.name for device in catalog.values() if device.device_id is not None}
     for obj in objects:
         if obj.name in catalog:
             issues.append(f"器件名「{obj.name}」与端口档案或已有器件重名，无法按名字引用。")
             continue
+        if obj.device_id is not None:
+            # 一个设备库 ID 只能落到一个器件上，否则映射端点对应哪组端口有歧义。
+            owner = linked.get(obj.device_id)
+            if owner is not None:
+                issues.append(f"器件「{obj.name}」的 device_id {obj.device_id} 已由「{owner}」关联，无法确定映射端点。")
+            else:
+                linked[obj.device_id] = obj.name
         catalog[obj.name] = _object_device(obj)
     return catalog, issues
 
@@ -702,6 +731,47 @@ def diff_wiring(current: WiringPlan, target: WiringPlan) -> WiringDiff:
     return diff
 
 
+_Port = tuple[str, str]
+
+
+def _peer_map(plan: WiringPlan) -> dict[_Port, set[_Port]]:
+    peers: dict[_Port, set[_Port]] = {}
+    for link in plan.links:
+        a, b = (link.a.device, link.a.port), (link.b.device, link.b.port)
+        peers.setdefault(a, set()).add(b)
+        peers.setdefault(b, set()).add(a)
+    return peers
+
+
+def target_scope(current: WiringPlan, target: WiringPlan, *, fragments: Iterable[WiringPlan] = ()) -> WiringPlan:
+    """当前接线里与目标相关的部分；实验目标常只用几个片段，与它无关的连线不进入比较。
+
+    - 连线：至少一端是目标里出现的端口才保留。例外是分配支路：某个片段让该端口同时连到
+      这一路对端与目标要求的全部对端（如 10 MHz 分配、共同外触发），说明这一路只是同一分配的
+      其他支路，不要求拆除。
+    - 设置：只保留目标给出的设置项。
+    """
+    target_peers = _peer_map(target)
+    distributions = [_peer_map(fragment) for fragment in fragments]
+
+    def branch(port: _Port, other: _Port) -> bool:
+        wanted = target_peers[port] | {other}
+        return any(wanted <= peers.get(port, set()) for peers in distributions)
+
+    links: list[WiringLink] = []
+    for link in current.links:
+        a, b = (link.a.device, link.a.port), (link.b.device, link.b.port)
+        if a in target_peers and b in target_peers:
+            links.append(link)
+        elif a in target_peers or b in target_peers:
+            port, other = (a, b) if a in target_peers else (b, a)
+            if not branch(port, other):
+                links.append(link)
+    items = {(setting.device, setting.item) for setting in target.settings}
+    settings = [setting for setting in current.settings if (setting.device, setting.item) in items]
+    return WiringPlan(links=links, settings=settings)
+
+
 def describe_chain(plan: WiringPlan, *, title: str) -> str:
     """按连线标签分组的链路文本，供人和 agent 直接阅读。"""
     cables = [link for link in plan.links if link.kind == "cable"]
@@ -797,6 +867,17 @@ def compare_wiring(
     """比较两份接线并给出按仪器分组的清单；端口档案不可用时清单仍按 a 端分组。"""
     diff = diff_wiring(current, target)
     catalog, _ = _catalog(Path(root), objects)
+    return WiringComparison(diff=diff, checklist=_build_checklist(diff, current, target, catalog))
+
+
+def compare_target_wiring(
+    root: str | Path, objects: list[WiringObject], current: WiringPlan, target: WiringPlan,
+    fragments: Iterable[WiringPlan],
+) -> WiringComparison:
+    """实验目标与当前接线比较：只比较目标涉及的端口（:func:`target_scope`），返回形状同 :func:`compare_wiring`。"""
+    diff = diff_wiring(target_scope(current, target, fragments=fragments), target)
+    catalog, _ = _catalog(Path(root), objects)
+    # 拆线项挂在哪一侧要看端口模式，按完整当前接线判定。
     return WiringComparison(diff=diff, checklist=_build_checklist(diff, current, target, catalog))
 
 

@@ -34,6 +34,7 @@ from lab_workflows.wiring import (
     WiringComparison,
     WiringRevision,
     WiringStorageError,
+    compare_target_wiring,
     compare_wiring,
     read_wiring,
     read_wiring_revision,
@@ -59,6 +60,7 @@ from lab_workflows.instrument_control import (
     read_control_targets,
     read_device,
 )
+from lab_workflows.instrument_control.targets import apply_control_target_lockin_output
 from lab_workflows.instrument_config import (
     RevisionConflict,
     discover_visa_devices,
@@ -118,6 +120,7 @@ from .rf_aw_extra_api import _rf_direct_aw_comparison_dir, create_router as rf_a
 from .updates import UpdatesService, create_router as updates_router
 from .script_jobs import create_router as script_jobs_router
 from .instrument_monitor import create_router as instrument_monitor_router
+from .setup_topology_api import create_router as setup_topology_router
 from .schemas import (
     ControlCurrentSourceBody,
     ControlEmissionBody,
@@ -131,6 +134,7 @@ from .schemas import (
     ControlTecBody,
     ControlLockinBody,
     ControlLockinCaptureBody,
+    ControlLockinOutputBody,
     LockinSelectionBody,
     CurrentSourceSettingsBody,
     DeviceSnapshot,
@@ -257,6 +261,7 @@ INSTANCE_ID = uuid4().hex
 z_arbitrary_service = ZArbitraryControlService(ROOT)
 app.include_router(script_jobs_router(manager, lambda: ROOT))
 app.include_router(instrument_monitor_router(manager, lambda: ROOT))
+app.include_router(setup_topology_router(lambda: ROOT))
 _mount_declared_workflows()
 updates_service = UpdatesService(lambda: ROOT, manager)
 app.include_router(updates_router(updates_service))
@@ -587,7 +592,9 @@ def update_wiring(body: WiringBody) -> WiringResponse:
 
 @app.post("/api/wiring/diff", response_model=WiringComparison)
 def wiring_diff(body: WiringDiffBody) -> WiringComparison:
-    """比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。"""
+    """比较传入的两份接线并给出按仪器分组的清单；scope=target 时只比较目标涉及的端口。只读端口档案，不写磁盘。"""
+    if body.scope == "target":
+        return compare_target_wiring(ROOT, body.objects, body.current, body.target, body.fragments.values())
     return compare_wiring(ROOT, body.objects, body.current, body.target)
 
 
@@ -602,6 +609,15 @@ def update_lockin_selection(body: LockinSelectionBody):
 @app.put("/api/control-targets/{mapping_key}/lockin", response_model=ControlTargetResponse)
 def update_control_lockin(mapping_key: str, body: ControlLockinBody):
     return _with_short_hardware_lock(lambda: apply_control_target_lockin(
+        mapping_key, body.device_library_revision, body.physical_mapping_revision,
+        body.settings.model_dump(exclude_unset=True),
+    ))
+
+
+@app.put("/api/control-targets/{mapping_key}/lockin-output", response_model=ControlTargetResponse)
+def update_control_lockin_output(mapping_key: str, body: ControlLockinOutputBody):
+    """锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。"""
+    return _with_short_hardware_lock(lambda: apply_control_target_lockin_output(
         mapping_key, body.device_library_revision, body.physical_mapping_revision,
         body.settings.model_dump(exclude_unset=True),
     ))
@@ -1040,7 +1056,7 @@ def experiment_wiring_diff(experiment_id: str) -> ExperimentWiringDiff:
         return ExperimentWiringDiff(
             target_id=target_id, available=False, reason=f"接线清单中没有目标 {target_id}",
         )
-    comparison = compare_wiring(ROOT, document.objects, document.current, target)
+    comparison = compare_target_wiring(ROOT, document.objects, document.current, target, document.fragments.values())
     return ExperimentWiringDiff(
         target_id=target_id, available=True, diff=comparison.diff, checklist=comparison.checklist,
     )

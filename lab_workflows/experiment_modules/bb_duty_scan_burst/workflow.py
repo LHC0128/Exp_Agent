@@ -15,7 +15,7 @@ class Workflow(StagedWorkflow):
     finish_id, run_id = FINISH_ID, RUN_ID
     run_format = run_format
     output_keys = ("主场", "光功率", "辅助场", "Pump", "SDS", "温控", "锁相")
-    inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c", "scope_actual")
+    inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c", "scope_actual", "drives")
     quality_errors = (acquisition.AcquisitionQualityError,)
     output_source = "最近成功模块的写入结果；SDS 与 Burst 关键设置回读，其余未经额外回读"
     finished_message = "会话已结束；Time_sequence 输出、Burst 和 SYNC 保持当前状态"
@@ -23,6 +23,8 @@ class Workflow(StagedWorkflow):
     def __init__(self, params, *, project_root=None, session_id=None):
         super().__init__(params, project_root=project_root, session_id=session_id)
         self.channels = {}
+        # 线圈驱动（映射键 → FieldDrive）：连接时就地填充，初始化、收尾与运行状态快照共用。
+        self.drives = {}
         self.device_session = DeviceSession()
         self.scope_config = None
         self.clock_failed = self.outputs_started = False
@@ -65,6 +67,7 @@ class Workflow(StagedWorkflow):
         errors = []
         if self.devices:
             report = preparation.shutdown(self, disconnect_tec=disconnect_tec)
+            preparation.record_drives(self)
             self.state["safety_shutdown"] = report.to_dict()
             errors.extend(report.errors)
             self.outputs.update(温控="未知" if errors else "5 V DC + ON", SDS="未知" if errors else "STOP",

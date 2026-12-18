@@ -20,7 +20,7 @@ class Workflow(StagedWorkflow):
     output_keys = ("主场", "光功率", "Pump", "XY", "Z", "温控", "锁相")
     inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c", "lockin_ready",
                             "measurement_ready", "demod_phase_calibration", "demod_phase_deg",
-                            "xy_carrier_phase_calibration", "xy_carrier", "pump_modulation")
+                            "xy_carrier_phase_calibration", "xy_carrier", "pump_modulation", "drives")
     output_source = "最近成功模块的写入结果；锁相设置经回读，其余未经额外回读"
     applied_message = "参数已应用；请显式重跑失效模块，不会自动修改输出"
     replaced_reason = "本轮被重跑替代，保留已有数据"
@@ -33,6 +33,8 @@ class Workflow(StagedWorkflow):
         self.clock_failed = self.outputs_started = False
         self.stream_rate = None
         self.connection_errors = []
+        # 线圈驱动（映射键 → FieldDrive）：连接时就地填充，运行状态写 drives 快照。
+        self.drives = {}
 
     def preflight(self, params):
         return preparation.preflight(params, self.root)
@@ -61,6 +63,7 @@ class Workflow(StagedWorkflow):
                         enumerate(self.device_session.unique_devices())}))
                     self.device_session = DeviceSession()
                     self.devices.clear()
+                    self.drives.clear()
                     raise
         elif item == "A03":
             try:
@@ -96,6 +99,7 @@ class Workflow(StagedWorkflow):
         errors = list(self.connection_errors)
         if self.devices:
             report = preparation.shutdown(self, disconnect_tec=disconnect_tec)
+            preparation.record_drives(self)
             self.state["safety_shutdown"] = report.to_dict()
             errors.extend(report.errors)
             self.outputs.update(温控="未知" if errors else "5 V DC + ON", XY="未知" if errors else "0 V DC + OFF", Z="未知" if errors else "0 V DC + OFF")

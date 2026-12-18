@@ -8,8 +8,13 @@ REQUIRED_MAPPING_KEYS = (
     "Probe_laser_power", "Pump_modulation", "Time_sequence",
     "Temp_Switch", "lockin_demod0",
 )
-DG_KEYS = tuple(key for key in REQUIRED_MAPPING_KEYS if key not in {"main_magnetic_field", "temperature", "lockin_demod0"})
-OFF_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field", "Time_sequence_2")
+# Z 直流扫描、X/Y 归零关闭：经 steps.field_drive 按映射取 DG 通道或 MFLI 信号输出。
+FIELD_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field")
+DRIVE_REQUIREMENTS = {key: frozenset({"dc"}) for key in FIELD_KEYS}
+# 直连信号源的映射键（不含场）；OFF_KEYS 为其中需归零关闭的非场通道。
+DG_KEYS = tuple(key for key in REQUIRED_MAPPING_KEYS
+                if key not in {"main_magnetic_field", "temperature", "lockin_demod0", *FIELD_KEYS})
+OFF_KEYS = ("Time_sequence_2",)
 
 
 def analysis_block_reason(config):

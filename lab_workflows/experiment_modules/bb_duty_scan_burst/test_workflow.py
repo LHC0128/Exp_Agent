@@ -12,7 +12,8 @@ import pytest
 import yaml
 from ...common import WorkflowCancelled, load_mapping
 from ... import staged_workflow
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
+from ...steps.test_field_drive import FakeMFLI
 from . import acquisition, preparation, excitation, workflow, stages, run_format
 from .models import BBDutyScanBurstParams
 
@@ -172,13 +173,16 @@ def install_rig(root, monkeypatch, params=None):
         events=[], duty=0.02, reads=0, cancel=False, cancel_after_read=False, restore_error=False,
         acquire_error=None, fail_at=2, clock_error=False, trigger_timeout=False, bad_record=False)
     rig.generators = {cfg["resource"]: FakeDG(rig, cfg["resource"]) for cfg in rig.mapping.values() if cfg["instrument"] == "signal_generator"}
-    rig.scope, rig.gs, rig.tec = FakeScope(rig), Mock(), Mock()
+    rig.scope, rig.gs, rig.tec, rig.mfli = FakeScope(rig), Mock(), Mock(), FakeMFLI()
     rig.tec.set_enable.side_effect = AssertionError("普通采集不能启停 TEC")
     rig.tec.get_temperature.side_effect = AssertionError("普通采集不能判稳")
     monkeypatch.setattr(preparation, "GS200Instrument", lambda *a: rig.gs)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "SDSInstrument", lambda *a: rig.scope)
-    monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    # 线圈驱动经 resolve_drive 首次连接时走 field_drive 的工厂：DG 按 resource 复用假仪器，锁相输出用假 MFLI。
+    for module in (routed_signal_generator, field_drive):
+        monkeypatch.setattr(module, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(field_drive, "create_lockin", lambda cfg: rig.mfli)
     original_check = staged_workflow.check_cancelled
     def check():
         original_check()
@@ -264,6 +268,40 @@ def test_each_shot_six_steps_real_files_and_locked_repeats(tmp_path, monkeypatch
     assert actual.get_sync_state(channel=gate["channel"]) and rig.enabled and rig.scope.stopped
     assert ctx.state["safety_shutdown"]["completed"]
     rig.tec.set_target_temperature.assert_called_once_with(rig.params.tec_temperature, channel=1)
+    assert_coils_off(rig, ctx)
+
+
+def assert_coils_off(rig, ctx):
+    """X/Y/Z 经驱动归零关闭：DG 通道 DC 0 V + OFF，MFLI 输出关闭且偏置归零；drives 快照为 off。"""
+    for key in run_format.DRIVE_REQUIREMENTS:
+        cfg = rig.mapping[key]
+        if cfg["instrument"] == "lockin_amplifier":
+            out = f'/{rig.mfli.device_id}/sigouts/{cfg["signal_output_idx"]}/'
+            assert rig.mfli.nodes[out + "on"] == 0 and rig.mfli.nodes[out + "offset"] == 0
+        else:
+            generator, channel = rig.generators[cfg["resource"]], cfg["channel"]
+            assert generator.values["dc", channel] == 0 and not generator.get_output(channel=channel)
+        assert ctx.state["drives"][key]["commanded"]["mode"] == "off"
+
+
+def test_y_on_mfli_runs_and_is_only_turned_off_through_drive(tmp_path, monkeypatch):
+    """本实验只需 Y 关断：Y 接 MFLI Signal Output 1 时预检放行，初始化与收尾经驱动关闭 MFLI 输出。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli
+    from .definition import DEFINITION
+
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    rig = install_rig(tmp_path, monkeypatch)
+    assert DEFINITION.effective_drive_requirements() == run_format.DRIVE_REQUIREMENTS
+    ctx = prepare(tmp_path, rig)
+    ctx.execute(["A07"])
+    ctx.finish()
+    assert ctx.drives["Y_magnetic_field"].backend == "mfli_signal_output"
+    assert "Y_magnetic_field" not in ctx.channels and rig.mfli.connects == 1
+    assert ctx.state["safety_shutdown"]["completed"] and rig.enabled
+    assert_coils_off(rig, ctx)
+    drives = yaml.safe_load((ctx.directory.root / "experiment_config.yaml").read_text(encoding="utf-8"))["drives"]
+    assert drives["Y_magnetic_field"]["backend"] == "mfli_signal_output"
 
 
 def test_cancel_after_read_keeps_frame_and_stops(tmp_path, rig):

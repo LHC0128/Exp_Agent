@@ -44,7 +44,7 @@ class MxYRFFrequencyResponseParams(MxYRFParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
     )
     rf_amplitude_stop_vpp: float = parameter(
         default=0.01,
@@ -53,7 +53,7 @@ class MxYRFFrequencyResponseParams(MxYRFParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
     )
     rf_amplitude_points: int = parameter(
         default=1,
@@ -74,7 +74,7 @@ class MxYRFFrequencyResponseParams(MxYRFParams):
         unit="Vpp",
         visible=False,
         minimum=0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
     )
     y_rf_amp_start_vpp: float = parameter(
         default=-0.2,

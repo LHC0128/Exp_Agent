@@ -171,7 +171,7 @@ def _acquire_scan(
                     "frequency_hz": np.float64(frequency),
                     "rf_amplitude_vpp": np.float64(params.y_rf_amplitude_vpp),
                     "rf_amplitude_vpk": np.float64(params.y_rf_amplitude_vpk),
-                    "rf_source": np.asarray(params.rf_source),
+                    "rf_source": np.asarray(rf_source.kind),
                 },
                 actual_rate=actual_rate,
                 device_id=device_id,
@@ -194,7 +194,7 @@ def _acquire_scan(
             accepted_attempt_index=accepted_attempts,
             accepted_file=np.asarray(accepted_files, dtype=str),
             actual_rate_sa_s=np.float64(summaries[0].get("actual_rate_sa_s", actual_rate)),
-            rf_source=np.asarray(params.rf_source),
+            rf_source=np.asarray(rf_source.kind),
             rf_amplitude_vpk=np.float64(params.y_rf_amplitude_vpk),
         )
         summary_files.append(

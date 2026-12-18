@@ -8,6 +8,9 @@ from ...steps import ArbitraryWaveformSpec, upload_arbitrary
 from ...experiment_runtime import check_cancelled
 from ..noise_spectrum_xy_known_noise.generation import generate_known_noise_waveform
 
+# Z 在 dg_sweep 路由里的逻辑通道（连接时由 Z 驱动句柄绑定，实际通道按映射），与 Time_sequence_2（逻辑 2）分开。
+Z_CHANNEL = 1
+
 
 def generate_probe_am_waveforms(params):
     """纯计算生成 AM 噪声与可选 Z 可控噪声波形；不访问硬件。"""
@@ -103,7 +106,7 @@ def prepare_noise(ctx):
         limits=ctx.limits)
     if controlled is not None:
         ctx.z_readback = upload_noise_waveform(ctx.devices["dg_sweep"],
-            int(mapping["Z_magnetic_field"]["channel"]), "Z_magnetic_field", controlled,
+            Z_CHANNEL, "Z_magnetic_field", controlled,
             repeat_freq_hz=params.z_noise_repeat_freq_hz, amplitude_vpp=params.z_noise_amplitude_vpp,
             limits=ctx.limits)
     else:

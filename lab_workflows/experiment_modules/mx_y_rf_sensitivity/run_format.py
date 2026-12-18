@@ -4,8 +4,18 @@ DATA_TYPE = "Mx_Y_RF_Sensitivity"
 RAW_FORMAT_VERSION = 1
 # 与分析结果静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
 CHART_SUFFIX = ".chart.json"
+Y_FIELD_KEY = "Y_magnetic_field"
+# Z/X 只写直流（保持 0 V），Y 只用普通正弦：DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。
+# 旧版本按别名 rf_coil 取 Y 的同一端点；历史运行读取不依赖本元组。
+DRIVE_REQUIREMENTS = {
+    "Z_magnetic_field": frozenset({"dc"}),
+    "X_magnetic_field": frozenset({"dc"}),
+    Y_FIELD_KEY: frozenset({"sine"}),
+}
+# Y 在 MFLI 信号输出上时的输出混频解调器（Demod 2）；与读出 DEMOD_IDX 同机时两者不能相同。
+Y_OUTPUT_MIXER = 1
 REQUIRED_MAPPING_KEYS = (
-    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "rf_coil",
+    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", Y_FIELD_KEY,
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
     "Temp_Switch", "lockin_demod0",
 )
