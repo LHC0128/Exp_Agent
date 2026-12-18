@@ -18,7 +18,6 @@ default_response_fc_hz 与 pm_frequencies_hz；这些键与标准 Mx 的 run_for
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -29,6 +28,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from ...analysis_execution import file_signature
 from ...experiment_runtime import check_cancelled
 from . import mx_phase, spectrum_plot, tone_fit, transfer, welch_psd
 
@@ -120,7 +120,7 @@ def output_path(run_dir, name):
 def load_config(spec: AnalysisSpec, run_dir: Path):
     """读取本轮 experiment_config.yaml 与参数快照，不使用当前默认值代替。"""
     with output_path(run_dir, "experiment_config.yaml").open(encoding="utf-8") as stream:
-        config = yaml.safe_load(stream)
+        config = yaml.load(stream, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     spec.run_format.require_raw_format(config)
     if config.get("completion_status") == "running":
         raise ValueError("本轮采集仍在写入")
@@ -136,14 +136,15 @@ def resolve_options(spec: AnalysisSpec, base, options):
 
 
 def signature(path):
-    return [path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()] if path.is_file() else None
+    return file_signature(path)
 
 
 def fingerprint(run_dir):
     """分析输入指纹：运行配置与全部原始帧的大小与摘要。"""
     root = Path(run_dir)
-    paths = [output_path(root, "experiment_config.yaml"), *sorted(output_path(root, "raw").glob("*.npz"))]
-    return {p.relative_to(root).as_posix(): signature(p) for p in paths}
+    result = {"experiment_config.yaml": signature(output_path(root, "experiment_config.yaml"))}
+    result.update(("raw/" + p.name, signature(p)) for p in sorted(output_path(root, "raw").glob("*.npz")))
+    return result
 
 
 def _number(value):
