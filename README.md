@@ -233,7 +233,7 @@ python -m tools.delivery_check --task dev-tools-audit --candidate tools/delivery
 
 | 轴 | 物理量 | 说明 |
 |----|--------|------|
-| **Z** | 主磁场 $B$ | 由实验指定的 GS200 或 Keithley 6221 独占控制，对应 Larmor 频率主轴 |
+| **Z** | 主磁场 $B$ | GS200 控制（Keithley 6221 已于 2026-12-18 退出，只保留驱动），对应 Larmor 频率主轴 |
 | **X** | 光传播方向 | Pump / Probe 光沿 X 传播 |
 | **Y** | RF / 横向控制方向 | 用于横向自旋激发、补偿场和调制控制 |
 

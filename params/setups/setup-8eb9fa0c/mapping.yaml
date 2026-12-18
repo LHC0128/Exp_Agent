@@ -1,10 +1,5 @@
 schema_version: 2
 mapping:
-  keithley_6221_main_field:
-    instrument: keithley_6221
-    device_id: keithley_6221_4503331
-    label: Keithley 6221 Z 小磁场
-    description: 6221 控制 Z 方向小磁场线圈的任意波电流，单位 mA；与 GS200 主磁场线圈独立
   main_magnetic_field:
     instrument: gs200
     device_id: gs200_90z631552

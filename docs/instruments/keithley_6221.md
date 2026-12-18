@@ -28,11 +28,10 @@ devices:
     capabilities: {}
 ```
 
-当前仓库已经配置设备实例 `keithley_6221_4503331`，并通过独立物理量
-`keithley_6221_main_field` 绑定到 Z 方向小磁场线圈用途；对应安全范围为 `-100 到 100 mA`。
-`main_magnetic_field` 仍保留给 GS200，用于独立的 Z 主磁场线圈。`mx-keithley-6221-main-field-calibration`
-仍是 6221 独占主线圈的历史标定实验；`mx-keithley-6221-optimal-control-rf-sensitivity`
-则允许 GS200 同时以非零电流驱动主磁场线圈。
+6221 已于 2026-12-18 退出实验系统，只保留本驱动：设备库不再登记 `keithley_6221_4503331`，
+两套装置的映射删除了 `keithley_6221_main_field`，`params/safety_limits.yaml` 删除了其 `-100 到 100 mA` 限值。
+`lab_workflows.steps.keithley_6221` 写电流前要求该键登记上下限，未登记即拒绝写入；重新接入时先登记设备、
+映射与限值。用到 6221 的四个实验（`mx-keithley-6221-*`）均已归档，代码在 `old/experiments/`。
 
 ## Python API
 
