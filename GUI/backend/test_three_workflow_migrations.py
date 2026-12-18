@@ -68,6 +68,7 @@ def client(request,tmp_path,monkeypatch):
     wait(lambda:all(j.status not in ("queued","running") for j in manager.jobs.values()))
 
 
+@pytest.mark.slow
 def test_real_session_dependencies_revision_and_lock(client):
     base=client.base
     flow=client.get(base+"/workflow").json()
@@ -129,6 +130,7 @@ def test_empty_session_finish_keeps_unconnected_outputs_unknown(client):
     wait(lambda:not client.manager.hardware_lock.locked())
 
 
+@pytest.mark.slow
 def test_background_selected_steps_auto_finish_without_manual_commands(client):
     base = client.base
     flow = client.get(base + "/workflow").json()
@@ -157,6 +159,7 @@ def test_background_selected_steps_auto_finish_without_manual_commands(client):
     wait(lambda: not client.manager.hardware_lock.locked())
 
 
+@pytest.mark.slow
 def test_analysis_binding_mutex_strict_requests_and_main_wiring(client,monkeypatch):
     base=client.base
     run=client.root/"data"/client.service.adapter.data_type/"historical"

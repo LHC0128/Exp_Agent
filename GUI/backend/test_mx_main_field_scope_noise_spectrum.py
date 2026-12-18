@@ -115,6 +115,7 @@ def test_cancel_eof_and_shutdown_restore_before_unlock(client, method):
     assert final["outputs"]["Y"] == "OFF"
 
 
+@pytest.mark.slow
 def test_history_readonly_snapshots_and_real_analysis_directory_isolation(client, monkeypatch):
     base = client.root / "data" / ADAPTER.data_type
     run = synthetic_run(base / "1018_test")

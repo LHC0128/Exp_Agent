@@ -76,6 +76,7 @@ def steps(client, session_id, selected):
     return state
 
 
+@pytest.mark.slow
 def test_child_lock_dependency_revision_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 8 and len(flow["analysis"]) == 3
@@ -99,6 +100,7 @@ def test_child_lock_dependency_revision_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_child_cancel_eof_and_backend_shutdown(client, method):
     session_id = create(client)
     state = steps(client, session_id, ["A01", "A02", "A03"])
@@ -118,6 +120,7 @@ def test_child_cancel_eof_and_backend_shutdown(client, method):
     assert config["main_field_restore"]["success"]
 
 
+@pytest.mark.slow
 def test_history_snapshot_analysis_isolation_and_readonly_result(client, monkeypatch):
     session_id = create(client)
     state = steps(client, session_id, [f"A{i:02}" for i in range(1, 8)])
@@ -185,6 +188,7 @@ def test_old_history_readable_but_unsupported_analysis_and_new_failure_wins(clie
     assert report.read_bytes() == before
 
 
+@pytest.mark.slow
 def test_finish_uses_executed_parameters_and_holds_lock_during_cleanup(client, monkeypatch):
     gate = client.root / "shutdown-release"
     monkeypatch.setenv("MX_Z_RF_TEST_SHUTDOWN_GATE", str(gate))

@@ -72,6 +72,7 @@ class KnownNoiseAPITest(unittest.TestCase):
         )
         return session_id
 
+    @pytest.mark.slow
     def test_waiting_refresh_dependency_revision_and_eof_shutdown(self):
         session_id = self.create()
         self.assertTrue(self.manager.hardware_lock.locked())
@@ -98,6 +99,7 @@ class KnownNoiseAPITest(unittest.TestCase):
             "noise-spectrum-xy-known-noise", lambda: self.root, self.manager)[0].active())
 
     @pytest.mark.timeout(600)
+    @pytest.mark.slow
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
         for action in ("cancel", "finish"):
             with self.subTest(action=action):
@@ -186,6 +188,7 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.assertEqual(json.loads((directory / "knownNoiseWorkflow.fixture.json").read_text(encoding="utf-8")),
                          json.loads(json.dumps(stages.definition(), ensure_ascii=False)))
 
+    @pytest.mark.slow
     def test_real_child_rejects_replayed_request_and_stale_revision(self):
         session_id = self.create()
         response = self.client.post(BASE+f"/sessions/{session_id}/steps", json={"revision": 0,
@@ -216,6 +219,7 @@ class KnownNoiseAPITest(unittest.TestCase):
         self.assertEqual(self.client.post(BASE+f"/sessions/{session_id}/finish", json={"revision": state["revision"]}).status_code, 200)
         self.wait(lambda: self.service.get(session_id)["status"] == "closed" and queued.status == "completed")
 
+    @pytest.mark.slow
     def test_stop_during_real_child_daq_keeps_lock_until_safety_shutdown(self):
         for action in ("cancel", "eof", "shutdown"):
             with self.subTest(action=action), patch.dict(os.environ, {"KNOWN_TEST_BLOCK_DAQ": "1", "KNOWN_TEST_BLOCK_SHUTDOWN": "1"}):

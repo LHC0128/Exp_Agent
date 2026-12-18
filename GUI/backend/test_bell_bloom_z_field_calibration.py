@@ -97,6 +97,7 @@ def test_preflight_accepts_dg900_and_dg4000_gate_mapping(tmp_path):
     assert mapping["Time_sequence"]["model"] == "DG4000"
 
 
+@pytest.mark.slow
 def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 10 and len(flow["analysis"]) == 4
@@ -132,6 +133,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 8)])
@@ -151,6 +153,7 @@ def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
     assert config["completion_status"] in ("cancelled", "failed")
 
 
+@pytest.mark.slow
 def test_history_snapshots_missing_results_and_analysis_isolation(client):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 10)])
@@ -183,6 +186,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client):
     assert client.get(f"{BASE}/runs/{run_id}/analysis").json()["options"]["LINEAR_R_SQUARED_MIN"] == 0.9999
 
 
+@pytest.mark.slow
 def test_legacy_reanalysis_uses_same_busy_guard_and_history_contract(client):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 10)])
@@ -219,6 +223,7 @@ def test_service_rejects_unsupported_raw_format_and_wrong_identity(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_active_scan_cancellation_preserves_real_partial_files_and_recovers(client, monkeypatch, method):
     monkeypatch.setenv("BB_Z_FIELD_TEST_SLOW", "1")
     session_id = create(client)
@@ -254,6 +259,7 @@ def test_main_app_exposes_this_service_without_overriding_legacy_summary():
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_real_child_keeps_hardware_lock_until_safety_shutdown_returns(client, monkeypatch, method):
     from threading import Thread
     monkeypatch.setenv("BB_Z_FIELD_TEST_SHUTDOWN_BARRIER", "1")
@@ -282,6 +288,7 @@ def test_real_child_keeps_hardware_lock_until_safety_shutdown_returns(client, mo
     assert client.service.get(session_id)["safety_shutdown"]["completed"]
 
 
+@pytest.mark.slow
 def test_real_child_parameter_patch_matches_impacts_without_executing_stale_modules(client):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 8)])

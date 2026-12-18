@@ -85,6 +85,7 @@ def steps(client, session_id, ids):
     return state
 
 
+@pytest.mark.slow
 def test_dependency_revision_global_lock_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 10 and len(flow["analysis"]) == 3
@@ -115,6 +116,7 @@ def test_dependency_revision_global_lock_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_and_backend_shutdown_restore_before_unlock(client, method):
     session_id = create(client)
     state = steps(client, session_id, [f"A{i:02d}" for i in range(1, 8)])
@@ -134,6 +136,7 @@ def test_cancel_eof_and_backend_shutdown_restore_before_unlock(client, method):
     assert config["laser_power_restore"]["success"]
 
 
+@pytest.mark.slow
 def test_real_history_analysis_read_only_options_and_mutual_exclusion(client, monkeypatch):
     session_id = create(client)
     state = steps(client, session_id, [f"A{i:02d}" for i in range(1, 9)])
@@ -177,6 +180,7 @@ def test_real_history_analysis_read_only_options_and_mutual_exclusion(client, mo
     assert client.post(f"{BASE}/runs/{run_id}/analysis", json=body).status_code == 409
 
 
+@pytest.mark.slow
 def test_cleanup_holds_hardware_lock_and_uses_executed_not_applied_draft(client, monkeypatch):
     gate = client.root / "cleanup-release"
     monkeypatch.setenv("MX_Y_RF_POWER_SHUTDOWN_GATE", str(gate))
@@ -221,6 +225,7 @@ def test_history_ignores_unknown_formats_and_preserves_valid_legacy_snapshots(cl
     assert client.get(BASE + "/runs/legacy/summary").json()["artifacts"] == {}
 
 
+@pytest.mark.slow
 def test_main_routes_complete_run_auto_analysis_and_reanalysis_use_same_temp_directory(client, monkeypatch):
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)

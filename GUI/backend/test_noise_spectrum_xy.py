@@ -315,6 +315,7 @@ class XYSessionAPITest(unittest.TestCase):
         self.assertIsNone(self.service.active())
 
     @pytest.mark.timeout(600)
+    @pytest.mark.slow
     def test_communication_eof_and_cancel_finish_before_unlock(self):
         for cancel in (False, True):
             session_id = self.create()

@@ -76,6 +76,7 @@ def steps(client,sid,ids):
     return state
 
 
+@pytest.mark.slow
 def test_dependencies_revision_global_lock_rerun_and_finish(client):
     flow=client.get(BASE+"/workflow").json()
     assert len(flow["acquisition"])==8 and len(flow["analysis"])==3
@@ -114,6 +115,7 @@ def test_cancel_eof_shutdown_restore_before_unlock(client,method):
     assert state["outputs"]["时序"]=="输出/Burst/SYNC 保持开启"
 
 
+@pytest.mark.slow
 def test_readonly_legacy_history_parameters_and_analysis_lock(client,monkeypatch):
     base=client.root/"data/bb_rpump_power_scan_burst"
     run=synthetic_run(base/"legacy",legacy=True); other=synthetic_run(base/"other")
@@ -159,6 +161,7 @@ def test_strict_requests_identity_and_format(client):
     assert client.post(BASE+"/sessions",json={"parameters":{},"unknown":1}).status_code==422
 
 
+@pytest.mark.slow
 def test_main_registration_complete_auto_and_shared_analysis_lock(client,monkeypatch):
     from . import main
     from lab_workflows import common

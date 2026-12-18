@@ -74,6 +74,7 @@ def steps(client, sid, ids):
     return state
 
 
+@pytest.mark.slow
 def test_dependencies_revision_global_lock_refresh_rerun_finish(client):
     definition = client.get(BASE+"/workflow").json()
     assert len(definition["acquisition"]) == 8 and len(definition["analysis"]) == 3
@@ -112,6 +113,7 @@ def test_cancel_eof_shutdown_restore_before_unlock(client, action):
     assert state["outputs"]["X"] == "0 V + OFF" and "SYNC ON" in state["outputs"]["门控"]
 
 
+@pytest.mark.slow
 def test_history_snapshot_missing_results_analysis_lock_and_immutability(client, monkeypatch):
     base = client.root/"data/T1_Calibration"
     run = synthetic_run(base/"legacy", legacy=True); synthetic_run(base/"other")
@@ -156,6 +158,7 @@ def test_strict_requests_identity_and_format(client):
     assert client.post(BASE+"/sessions", json={"parameters": {}, "unknown": 1}).status_code == 422
 
 
+@pytest.mark.slow
 def test_main_complete_autoanalysis_and_shared_reanalysis_lock(client, monkeypatch):
     from . import main
     from lab_workflows import common

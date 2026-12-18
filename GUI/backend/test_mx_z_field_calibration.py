@@ -78,6 +78,7 @@ def steps(client, session_id, ids):
     return value
 
 
+@pytest.mark.slow
 def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 10 and len(flow["analysis"]) == 4
@@ -122,6 +123,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown", "finish"])
+@pytest.mark.slow
 def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 8)])
@@ -190,6 +192,7 @@ def test_concurrent_api_commands_accept_only_one_revision(client):
     assert client.service.get(session_id)["revision"] == 1
 
 
+@pytest.mark.slow
 def test_history_snapshots_missing_results_and_analysis_isolation(client):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 10)])
@@ -220,6 +223,7 @@ def test_history_snapshots_missing_results_and_analysis_isolation(client):
     assert client.get(f"{BASE}/runs/{run_id}/analysis").json()["options"]["LINEAR_R_SQUARED_MIN"] == 0.9999
 
 
+@pytest.mark.slow
 def test_legacy_reanalysis_and_stage_api_share_the_same_directory_lock(client, monkeypatch):
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)

@@ -190,6 +190,7 @@ def test_workflow_diagram_and_strict_requests(workflow_client):
     assert client.post(BASE+"/runs/missing/analysis",json={"revision":0,"step_ids":["B01"]}).status_code==404
 
 
+@pytest.mark.slow
 def test_real_session_holds_lock_refreshes_applies_and_ends(workflow_client):
     client,service,manager,rig=workflow_client
     identifier=create_session(client,service,rig)
@@ -225,6 +226,7 @@ def test_real_session_holds_lock_refreshes_applies_and_ends(workflow_client):
     assert build_service("static-sensitivity", lambda:rig.root,manager)[0].active() is None
 
 
+@pytest.mark.slow
 def test_real_child_rejects_replayed_request_and_stale_revision(workflow_client):
     """重放协议帧，确认真实子进程也独立校验请求编号和修订。"""
     client,service,manager,rig=workflow_client
@@ -254,6 +256,7 @@ def test_real_child_rejects_replayed_request_and_stale_revision(workflow_client)
 
 
 @pytest.mark.parametrize("action",["eof","cancel","shutdown"])
+@pytest.mark.slow
 def test_eof_cancel_and_backend_shutdown_safely_restore(workflow_client,action):
     client,service,manager,rig=workflow_client
     identifier=create_session(client,service,rig)
@@ -277,6 +280,7 @@ def test_eof_cancel_and_backend_shutdown_safely_restore(workflow_client,action):
 
 
 @pytest.mark.parametrize("action",["cancel","eof","shutdown"])
+@pytest.mark.slow
 def test_stop_during_daq_restores_before_releasing_lock(workflow_client,monkeypatch,action):
     client,service,manager,rig=workflow_client
     monkeypatch.setenv("STATIC_TEST_BLOCK_NOISE","1")
@@ -308,6 +312,7 @@ def test_stop_during_daq_restores_before_releasing_lock(workflow_client,monkeypa
 
 
 @pytest.mark.parametrize("action",["cancel","eof","shutdown"])
+@pytest.mark.slow
 def test_true_child_keeps_hardware_lock_during_safety_shutdown(workflow_client,monkeypatch,action):
     client,service,manager,rig=workflow_client
     monkeypatch.setenv("STATIC_TEST_BLOCK_SHUTDOWN","1")

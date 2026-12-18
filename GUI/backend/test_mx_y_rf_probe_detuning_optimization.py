@@ -74,6 +74,7 @@ def steps(client, session_id, ids):
     return state
 
 
+@pytest.mark.slow
 def test_real_child_dependency_revision_refresh_and_global_lock(client):
     flow = client.get(BASE + "/workflow")
     assert flow.status_code == 200, flow.text
@@ -99,6 +100,7 @@ def test_real_child_dependency_revision_refresh_and_global_lock(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_and_shutdown_restore_pzt_before_unlock(client, method):
     session_id = create(client)
     state = steps(client, session_id, [f"A{i:02d}" for i in range(1, 7)])
@@ -116,6 +118,7 @@ def test_cancel_eof_and_shutdown_restore_pzt_before_unlock(client, method):
     assert final["outputs"]["Y RF"] == "OFF"
 
 
+@pytest.mark.slow
 def test_history_readonly_snapshots_and_real_analysis_directory_isolation(client, monkeypatch):
     base = client.root / "data" / ADAPTER.data_type
     run = synthetic_run(base / "1018_test")

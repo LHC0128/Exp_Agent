@@ -87,6 +87,7 @@ def test_real_history_normal_readonly_get_strict_json_and_download_bytes(monkeyp
         "sha_mtime_size_unchanged": True, "downloads": downloads}, ensure_ascii=False))
 
 
+@pytest.mark.slow
 def test_current_real_quality_failure_fingerprints_win_over_broken_legacy_json(tmp_path, monkeypatch):
     copy_config(tmp_path)
     directory = build_run(tmp_path, amplitudes=(0.01,), noise=0.02, seed=19)

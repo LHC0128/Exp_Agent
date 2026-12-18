@@ -82,6 +82,7 @@ def steps(client, sid, ids):
     return state
 
 
+@pytest.mark.slow
 def test_child_revision_dependencies_lock_rerun_and_finish(client):
     flow = client.get(BASE+"/workflow").json()
     assert len(flow["acquisition"]) == 8 and len(flow["analysis"]) == 3
@@ -109,6 +110,7 @@ def test_child_revision_dependencies_lock_rerun_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel","eof","shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_shutdown_restore_before_unlock(client, method):
     sid = create(client)
     state = steps(client, sid, [f"A{i:02d}" for i in range(1,7)])
@@ -125,6 +127,7 @@ def test_cancel_eof_shutdown_restore_before_unlock(client, method):
     assert final["outputs"]["温控"] == "5 V DC + ON" and final["outputs"]["Pump"] == "OFF"
 
 
+@pytest.mark.slow
 def test_history_parameters_readonly_real_analysis_and_directory_lock(client, monkeypatch):
     base = client.root / "data/Photon_shot_noise"
     run, other = synthetic_run(base / "legacy",legacy=True), synthetic_run(base / "other")
@@ -174,6 +177,7 @@ def test_identity_invalid_legacy_config_and_strict_request_rejected(client):
     assert client.post(BASE+"/sessions",json={"parameters":{"unknown":1}}).status_code == 422
 
 
+@pytest.mark.slow
 def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, monkeypatch):
     from . import main
     monkeypatch.setattr(main,"ROOT",client.root)

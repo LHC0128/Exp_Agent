@@ -548,6 +548,7 @@ def test_job_detail_shape_for_agent_job_summary(client, monkeypatch):
     assert client.get("/api/jobs/missing").status_code == 404
 
 
+@pytest.mark.slow
 def test_coil_analysis_to_metric_comparison(client, tmp_path, monkeypatch):
     """合成两组扫描，经过真实子进程分析和历史路由核对拟合结果。"""
     import shutil

@@ -83,6 +83,7 @@ def steps(client, session_id, selected):
     return state
 
 
+@pytest.mark.slow
 def test_child_lock_dependency_revision_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 7 and len(flow["analysis"]) == 3
@@ -113,6 +114,7 @@ def test_child_lock_dependency_revision_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_child_cancel_eof_and_backend_shutdown(client, method):
     session_id = create(client)
     state = steps(client, session_id, ["A01", "A02", "A03"])
@@ -127,6 +129,7 @@ def test_child_cancel_eof_and_backend_shutdown(client, method):
     assert client.service.get(session_id)["safety_shutdown"]["completed"]
 
 
+@pytest.mark.slow
 def test_independent_analysis_real_child_mutual_exclusion_and_history_snapshot(client, monkeypatch):
     session_id = create(client)
     state = steps(client, session_id, ["A01", "A02", "A03", "A04", "A05", "A06"])
@@ -166,6 +169,7 @@ def test_independent_analysis_real_child_mutual_exclusion_and_history_snapshot(c
     wait(lambda: client.service.get(session_id)["status"] == "closed")
 
 
+@pytest.mark.slow
 def test_child_holds_lock_until_shutdown_uses_executed_configuration(client, monkeypatch):
     gate = client.root / "shutdown-release"
     monkeypatch.setenv("MX_Y_OPTIMAL_FREQUENCY_SHUTDOWN_GATE", str(gate))

@@ -68,6 +68,7 @@ def steps(client, session_id, ids):
     return value
 
 
+@pytest.mark.slow
 def test_real_child_dependency_revision_refresh_and_hardware_lock(client):
     flow = client.get(BASE + "/workflow")
     assert flow.status_code == 200
@@ -108,6 +109,7 @@ def test_cancel_eof_shutdown_restore_before_unlock_and_never_touch_pump(client, 
     assert final["outputs"]["Pump 载波"] == "保持当前状态（本实验不写入）"
 
 
+@pytest.mark.slow
 def test_history_snapshots_readonly_and_actual_analysis_isolated_per_directory(client, monkeypatch):
     base = client.root / "data" / ADAPTER.data_type
     run, other = synthetic_run(base / "1024_test"), synthetic_run(base / "1024_other")
@@ -163,6 +165,7 @@ def test_legacy_hf2_history_and_current_model_migration_without_defaults(client)
     assert config.read_bytes() == before
 
 
+@pytest.mark.slow
 def test_main_registration_generic_reanalysis_and_shared_directory_lock(client, monkeypatch):
     from . import main
     paths = main.app.openapi()["paths"]

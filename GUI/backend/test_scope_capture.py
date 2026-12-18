@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 
 from lab_workflows.experiment_modules.scope_capture.definition import ADAPTER
@@ -101,6 +102,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.assertEqual(self.client.get(f"{BASE}/runs/xxx/files/../../params/devices.yaml").status_code, 404)
         self.assertFalse(self.manager.jobs)
 
+    @pytest.mark.slow
     def test_waiting_session_holds_lock_conflicts_and_parameters_invalidate_steps(self):
         identity = self.create()
         self.assertTrue(self.manager.hardware_lock.locked())
@@ -143,6 +145,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.assertFalse(self.manager.hardware_lock.locked())
         self.assertIsNone(self.service.active())
 
+    @pytest.mark.slow
     def test_cancel_eof_and_shutdown_finish_before_hardware_unlock(self):
         for ending in ("cancel", "eof", "shutdown"):
             with self.subTest(ending=ending):
@@ -174,6 +177,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.wait(entered.is_set)
         self.wait(lambda: queued.status == "completed")
 
+    @pytest.mark.slow
     def test_completed_capture_stays_completed_after_cancel_eof_and_shutdown(self):
         for ending in ("cancel", "eof", "shutdown"):
             with self.subTest(ending=ending):
@@ -227,6 +231,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
         self.assertEqual(self.client.get(f"{BASE}/runs/running/analysis").status_code, 409)
         self.assertFalse(self.manager.jobs)
 
+    @pytest.mark.slow
     def test_actual_main_history_routes_and_legacy_analysis_share_qualification_and_mutex(self):
         from . import main
         run = make_run(self.root / "data/Scope_Capture", "valid")
@@ -270,6 +275,7 @@ class ScopeCaptureSessionAPITests(unittest.TestCase):
                     self.assertEqual([item["run_id"] for item in listing], ["valid"])
                     self.assertEqual(client.get(f"{BASE}/runs/valid/analysis").status_code, 409)
 
+    @pytest.mark.slow
     def test_analysis_subprocess_real_chain_and_directory_mutex(self):
         identity = self.create()
         state = self.command(identity, ["A01", "A02", "A03", "A04"])
