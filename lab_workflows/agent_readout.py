@@ -1,25 +1,35 @@
 """把离线分析 summary 读成 agent 可直接用的物理量：声明指标求值、记录表取列、整体紧凑化。
 
-三个入口都只读已校验的 summary 映射，不碰运行目录与仪器：
+入口都只读已校验的 summary 映射，不碰运行目录与仪器：
 
 - ``evaluate_metrics``：按实验 ``AgentReadout`` 声明给出带单位的头条物理量；
 - ``extract_table``：从 summary 的记录列表（声明表名或点路径）按列分页取回；
-- ``compact_summary``：未声明的 summary 也能一眼看全结构，长列表折成表提示。
+- ``compact_summary``：未声明的 summary 也能一眼看全结构，长列表折成表提示；
+- ``compact_analysis`` / ``run_readout``：分析状态紧凑视图与结果摘要里的 readout。
+
+查询参数校验与表分页常量在 ``agent_views``（客户端共用的纯函数），此处原样复用。
 """
 
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .agent_views import (
+    TABLE_LIMIT_DEFAULT,
+    TABLE_LIMIT_MAX,
+    analysis_block_reason,
+    validate_table_query,
+)
 from .experiments.contracts import AgentReadout, ReadoutMetric, ReadoutTable
 
-TABLE_LIMIT_DEFAULT = 50
-TABLE_LIMIT_MAX = 500
-_COLUMN_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
-_TABLE_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")
+__all__ = [
+    "TABLE_LIMIT_DEFAULT", "TABLE_LIMIT_MAX", "blocked_metrics", "compact_analysis",
+    "compact_summary", "describe_readout", "evaluate_metrics", "extract_table", "run_readout",
+    "validate_table_query",
+]
+
 _MISSING = object()
 _TEXT_LIMIT = 240
 _SCALAR_LIST_LIMIT = 20
@@ -138,23 +148,6 @@ def describe_readout(readout: AgentReadout | None) -> dict[str, Any] | None:
     }
 
 
-def validate_table_query(table: Any, columns: Any, limit: Any, offset: Any) -> None:
-    """边界校验：表名或点路径、列名、分页；不合法抛 ValueError。"""
-    if not isinstance(table, str) or not _TABLE_RE.fullmatch(table):
-        raise ValueError(f"表名或点路径非法：{table!r}")
-    if columns is not None:
-        if not isinstance(columns, (list, tuple)) or not columns:
-            raise ValueError("columns 必须是非空列名列表")
-        if any(not isinstance(c, str) or not _COLUMN_RE.fullmatch(c) for c in columns):
-            raise ValueError(f"columns 含非法列名：{columns!r}")
-        if len(set(columns)) != len(columns):
-            raise ValueError("columns 不能重复")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= TABLE_LIMIT_MAX:
-        raise ValueError(f"limit 必须是 1–{TABLE_LIMIT_MAX} 的整数")
-    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
-        raise ValueError("offset 必须是非负整数")
-
-
 def extract_table(
     summary: Mapping[str, Any],
     table: str,
@@ -174,7 +167,9 @@ def extract_table(
     path = declared.path if declared is not None else table
     rows = _rows(summary, path)
     if rows is None:
-        raise LookupError(f"summary.{path} 不是记录列表")
+        known = list(dict.fromkeys([*(t.name for t in (readout.tables if readout else ())),
+                                    *_table_paths(summary)]))
+        raise LookupError(f"summary.{path} 不是记录列表；可取的表：{'、'.join(known) or '无'}")
     if columns is None:
         if declared is not None:
             columns = declared.columns
@@ -218,3 +213,69 @@ def compact_summary(summary: Mapping[str, Any], *, depth: int = 0) -> dict[str, 
         else:
             result[key] = _cell(value)
     return result
+
+
+def _table_paths(summary: Mapping[str, Any], prefix: str = "", depth: int = 0) -> list[str]:
+    """与 ``compact_summary`` 同深度可见的记录列表点路径。"""
+    paths: list[str] = []
+    for key, value in summary.items():
+        if not isinstance(key, str):
+            continue
+        if isinstance(value, list) and value and all(isinstance(row, Mapping) for row in value):
+            paths.append(prefix + key)
+        elif (isinstance(value, Mapping) and depth + 1 < _COMPACT_DEPTH
+              and len(value) <= _MAPPING_KEY_LIMIT):
+            paths.extend(_table_paths(value, f"{prefix}{key}.", depth + 1))
+    return paths
+
+
+def blocked_metrics(readout: AgentReadout, reason: str) -> list[dict[str, Any]]:
+    """分析不可取值时的 readout：各项 ``status=blocked``、``value=None`` 并给原因。"""
+    return [{"name": m.name, "value": None, "unit": m.unit, "meaning": m.meaning,
+             "source": _metric_source(m), "status": "blocked", "reason": reason}
+            for m in readout.metrics]
+
+
+def run_readout(
+    readout: AgentReadout,
+    run_summary: Mapping[str, Any],
+    raw_summary: Mapping[str, Any],
+    *,
+    analysis: Mapping[str, Any] | None,
+    analysis_error: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """结果摘要里的 readout：沿用 ``--metric`` 的完整性检查，通过才从分析 summary 求值。
+
+    ``run_summary`` 是六字段紧凑摘要，``analysis`` 为 ``{"state", "summary"}``，
+    ``analysis_error`` 为分析状态接口 409/422 的 ``{status, detail, error_code}``。
+    """
+    reason = analysis_block_reason(
+        run_summary, raw_summary=raw_summary, analysis=analysis, analysis_error=analysis_error,
+    )
+    if reason is not None:
+        return blocked_metrics(readout, reason)
+    return evaluate_metrics(readout, analysis["summary"])
+
+
+def compact_analysis(
+    projected: Mapping[str, Any],
+    summary: Mapping[str, Any],
+    *,
+    readout: AgentReadout | None = None,
+    table: str | None = None,
+    columns: Sequence[str] | None = None,
+    limit: int = TABLE_LIMIT_DEFAULT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """分析状态紧凑视图：``project_analysis_payload`` 的身份与步骤投影 + 紧凑 summary。
+
+    实验有声明时附 ``readout``（直接按当前 summary 求值，不做完成度门控），给了 ``table`` 时附
+    ``extract_table`` 结果；表或列不存在抛 LookupError，查询参数非法抛 ValueError。
+    """
+    content: dict[str, Any] = {**projected, "summary": compact_summary(summary)}
+    if readout is not None:
+        content["readout"] = evaluate_metrics(readout, summary)
+    if table is not None:
+        content["table"] = extract_table(summary, table, readout=readout, columns=columns,
+                                         limit=limit, offset=offset)
+    return content
