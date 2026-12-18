@@ -4,6 +4,7 @@ from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.requirements import PROBE_AM_NOISE_SPECTRUM_XY
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import NoiseSpectrumXYProbeAMParams
+from .preparation import DRIVE_REQUIREMENTS
 
 
 EXPERIMENT_ID = "noise-spectrum-xy-uncontrolled-probe-am"
@@ -35,6 +36,7 @@ DEFINITION = ExperimentDefinition(
     data_type=DATA_TYPE,
     required_devices=("GS200", "DG900", "DG4000", "HF2"),
     required_mapping_keys=PROBE_AM_NOISE_SPECTRUM_XY,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM.py",
     analysis_program="experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM_plot.py",

@@ -208,5 +208,40 @@ def fake_session_main():
               validate=stages.validate_selection, finish_id=stages.FINISH_ID)
 
 
+def test_y_on_mfli_rejected_at_preflight_before_connecting(tmp_path):
+    """X/Y 依赖 DG 外触发 Burst：Y 改接 MFLI 输出时预检拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import assert_y_capability_rejection, use_y_on_mfli
+    from .definition import DEFINITION
+
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    with patch.object(preparation, "connect_instruments") as connect, pytest.raises(ValueError) as caught:
+        workflow.Workflow(scan_params(), project_root=tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    connect.assert_not_called()
+    # Probe_AOM_AM 与 Z 的任意波要求随模块声明保留，中央表不再兜底。
+    assert DEFINITION.effective_drive_requirements() == preparation.DRIVE_REQUIREMENTS
+
+
+def test_z_routes_by_logical_channel_whatever_its_mapped_channel(tmp_path):
+    """Z 在 dg_sweep 路由里固定为逻辑通道 1，实际通道取自映射；对调 Z 与 Time_sequence_2 的通道也不串线。"""
+    copy_config(tmp_path)
+    path = tmp_path / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping = config["mapping"]
+    z, sequence = mapping["Z_magnetic_field"]["endpoint"], mapping["Time_sequence_2"]["endpoint"]
+    z["index"], sequence["index"] = sequence["index"], z["index"]
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    with rig(tmp_path):
+        ctx = workflow.Workflow(scan_params(), project_root=tmp_path)
+        ctx.execute(["A01", "A02"])
+        routes = ctx.devices["dg_sweep"].routes
+        assert routes[excitation.Z_CHANNEL].mapping_key == "Z_magnetic_field"
+        assert routes[excitation.Z_CHANNEL].actual_channel == int(ctx.mapping["Z_magnetic_field"]["channel"]) == 2
+        assert routes[2].mapping_key == "Time_sequence_2" and routes[2].actual_channel == 1
+        assert ctx.drives["Z_magnetic_field"].channel == 2
+        ctx.finish()
+
+
 if __name__ == "__main__":
     fake_session_main()

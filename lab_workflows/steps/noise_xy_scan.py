@@ -89,6 +89,8 @@ class NoiseXYScan:
         self.revision = 0
         self.states = initial_states(self.acquisition_stages)
         self.devices: dict[str, Any] = {}
+        # 线圈驱动（映射键 → FieldDrive）：连接节点就地填充，初始化、收尾与运行配置快照共用。
+        self.drives: dict[str, Any] = {}
         self.connection: Any = None
         self.clock_sources: dict[str, Any] = {}
         self.calibrated_phase: float | None = None

@@ -40,6 +40,8 @@ class Workflow:
         self.session_id, self.revision = session_id or uuid4().hex, 0
         self.states = initial_states(self.stages)
         self.devices, self.channels = {}, {}
+        # 线圈驱动（映射键 → FieldDrive）：连接时就地填充，初始化、收尾与运行状态快照共用。
+        self.drives: dict[str, Any] = {}
         self.device_session = DeviceSession()
         self.directory = self.run_parameters = self.current_step = None
         self.closed = self.round_sealed = self.clock_failed = self.outputs_started = False
@@ -120,7 +122,7 @@ class Workflow:
         self.run_parameters, self.round_sealed = self.params.to_external(), False
         self.state = self._initial_state()
         for key in ("clock_sources", "temperature_control", "initial_temperature_c", "demod0_phase",
-                    "xy_phase_calibration", "actual_rates", "hf2_snapshot"):
+                    "xy_phase_calibration", "actual_rates", "hf2_snapshot", "drives"):
             if key in inherited:
                 self.state[key] = deepcopy(inherited[key])
         self.save()
@@ -179,21 +181,25 @@ class Workflow:
         elif item == "A02":
             if not d:
                 try:
-                    self.channels = preparation.connect(p, self.mapping, self.device_session, d)
+                    self.channels = preparation.connect(p, self.mapping, self.device_session, d,
+                                                        self.drives, self.root)
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     d.clear()
+                    self.drives.clear()
                     raise
+                self.record_drives()
         elif item == "A03":
             try:
-                self.state["clock_sources"] = preparation.clocks(d, self.mapping)
+                self.state["clock_sources"] = preparation.clocks(d, self.mapping, self.drives)
                 self.clock_failed = False
             except BaseException:
                 self.clock_failed = True
                 raise
         elif item == "A04":
             self.outputs_started = True
-            preparation.initial_outputs(p, d, self.channels, self.mapping, self.root)
+            preparation.initial_outputs(p, d, self.channels, self.mapping, self.root, self.drives)
+            self.record_drives()
             excitation.set_temp(self, True)
             self.outputs.update(X="OFF", Y="OFF", Z="OFF", **{"双路外触发": "OFF", "温控": "ON"})
         elif item == "A05":
@@ -236,11 +242,17 @@ class Workflow:
             invalidate(self.stages, self.states, "A04")
         self.save()
 
+    def record_drives(self):
+        """线圈驱动快照（后端、端点、线圈/回路、限值键、最后命令状态）写入运行状态。"""
+        self.state["drives"] = {key: drive.snapshot() for key, drive in self.drives.items()}
+
     def _shutdown(self, *, disconnect_tec=True):
         errors = []
         if self.devices:
             if self.outputs_started:
-                report = preparation.shutdown(self.devices, self.channels, disconnect_tec=disconnect_tec)
+                report = preparation.shutdown(self.devices, self.channels, drives=self.drives,
+                                              disconnect_tec=disconnect_tec)
+                self.record_drives()
                 self.state["safety_shutdown"] = report.to_dict()
                 errors.extend(report.errors)
                 self.outputs.update({key: "未知" if errors else value for key, value in

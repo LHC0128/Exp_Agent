@@ -12,13 +12,13 @@ scan_mode: point_by_point
 mapping_keys:
   X_magnetic_field:
     role: sine_x
-    description: "按 X_magnetic_field 当前映射输出 X 控制正弦，型号和物理通道以设备库及运行快照为准"
+    description: "按 X_magnetic_field 当前映射输出 X 控制正弦（外触发无限 Burst，只能接 DG 通道；设备与通道经 resolve_drive 取自映射），型号和物理通道以设备库及运行快照为准"
   Y_magnetic_field:
     role: sine_y
-    description: "按 Y_magnetic_field 当前映射输出 Y 控制正弦，与 X 的相位差使用当轮 XY_CTRL_QUAD"
+    description: "按 Y_magnetic_field 当前映射输出 Y 控制正弦（外触发无限 Burst，只能接 DG 通道；Y 接 MFLI 输出时预检拒绝），与 X 的相位差使用当轮 XY_CTRL_QUAD"
   Z_magnetic_field:
     role: "off"
-    description: "按 Z_magnetic_field 当前映射初始化为 DC 0 V 并关闭，本实验不使用"
+    description: "按 Z_magnetic_field 当前映射经驱动 safe_off 归零关闭（DG 通道或 MFLI 输出均可），本实验不使用"
   Time_sequence_2:
     role: trigger
     description: "按当前映射输出方波，分路触发 X/Y 控制的 Ext Trig；使用当轮触发参数"
@@ -354,8 +354,8 @@ dg_comp（当前 X/Y 映射设备）:
 
 | 信号 | 仪器 | 通道 | 说明 |
 |------|------|------|------|
-| X 控制 | 当前 X/Y 映射信号源 | CH1 | 正弦模式，频率与 Pump 调制相同，扫描幅度为 `2·V_peak Vpp` |
-| Y 控制 | 当前 X/Y 映射信号源 | CH2 | 正弦模式，与 X 正交 90° |
+| X 控制 | 当前 X 映射 DG 通道 | 路由逻辑 CH1 | 正弦模式，频率与 Pump 调制相同，扫描幅度为 `2·V_peak Vpp` |
+| Y 控制 | 当前 Y 映射 DG 通道 | 路由逻辑 CH2 | 正弦模式，与 X 正交 90° |
 | Pump 调制 | DG4000 (DG4E222800868) | CH1+CH2 | RF 开关：100MHz 正弦 + 脉冲门控 |
 | X/Y 外触发 | 当前 Z / 触发映射信号源 | CH2 / Time_sequence_2 → 三通 → dg_comp CH1/CH2 Ext Trig | 校相前打开并初始化，之后持续输出 |
 | 主磁场 | GS200 | - | 恒流模式，电流见当轮参数快照 |

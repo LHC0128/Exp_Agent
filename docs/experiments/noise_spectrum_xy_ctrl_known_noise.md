@@ -18,13 +18,13 @@ scan_mode: point_by_point
 mapping_keys:
   X_magnetic_field:
     role: sine_x
-    description: DG4000 CH1，正弦模式输出 X 控制
+    description: 当前 X 映射 DG 通道（外触发无限 Burst），正弦模式输出 X 控制
   Y_magnetic_field:
     role: sine_y
-    description: 同一 DG4000 CH2，正弦模式输出 Y 控制，与 X 正交 90°
+    description: 当前 Y 映射 DG 通道（外触发无限 Burst；Y 接 MFLI 输出时预检拒绝），正弦模式输出 Y 控制，与 X 正交 90°
   Z_magnetic_field:
     role: noise_injection
-    description: Z 通道连续播放分段平顶谱任意波，采集阶段不测内置色散
+    description: Z 映射 DG 通道（需任意波）连续播放分段平顶谱任意波，采集阶段不测内置色散
   Time_sequence_2:
     role: trigger
     description: 同一台 DG4000 CH2，输出固定方波并经三通触发 dg_comp CH1/CH2 Ext Trig

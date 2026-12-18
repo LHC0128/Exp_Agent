@@ -32,7 +32,7 @@ def acquire_scan(ctx):
     run_dir = initialize_run_directory(ctx, DATA_TYPE, for_scan=True)
     timestamp = run_dir.name[:9]
     raw = run_dir / "raw"
-    config = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, targets, envelopes)
+    config = build_run_config(params, ctx.root, ctx.clock_sources, timestamp, targets, envelopes, drives=ctx.drives)
     waveform, calibration = ctx.noise_waveform, ctx.z_calibration
     config.update(experiment_id="noise-spectrum-xy-known-noise", experiment_type=DATA_TYPE,
                   purpose="known_noise_verification", completion_status="running", workflow_session_id=ctx.session_id)
