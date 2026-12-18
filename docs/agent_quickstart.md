@@ -21,6 +21,9 @@
 | 7. 分析 | `analysis EXP RUN [--table NAME [--columns a,b] [--limit N] [--offset M] \| --full]`（只读）；`analyze EXP RUN --revision N --steps B01,B02`（写分析产物） | `GET .../analysis?view=compact`（`--full` 不带 view）或 `POST /api/experiments/{id}/runs/{run_id}/analysis` | `lab_analysis`、`lab_analyze` |
 | 8. 取消 | `cancel JOB_ID` | `POST /api/jobs/{job_id}/cancel` 后 `GET /api/jobs/{job_id}` | `lab_cancel` |
 
+- `show` 带实验简介 `description`（测什么、各步骤做什么、怎样结束），了解实验先读它；`docs/experiments/` 正文给人看，只在要推导原理时按需查。
+- `run` 终态默认是紧凑报告：`status`、各步骤状态 `steps`、`safety_shutdown`、`run_dir` 与下一步读回命令 `next`；排查时加 `--full`（MCP `full=true`）取完整报告。`run`/`wait` 的进度日志写 stderr，状态或阶段变化记一行，同一阶段内每 10% 记一行。
+- 估运行耗时：`results EXP` 的运行条目带 `duration_s`（运行目录开始时刻到采集结束的秒数），按点数比例外推下一轮；运行中看 `wait`/`job` 的 `estimated_remaining_seconds`。
 - `run` 阻塞到终态（默认 `--timeout 3600`、`--cleanup-timeout 600`）；`submit` 与 `analyze` 立即返回 `job_id`，用 `wait` 跟踪，后台提交不自动分析。`--dry-run` 只预检不启动；`script-run PATH --allow-script PATH -- <参数>` 经 GUI 代跑脚本。
 - 任务查询成功（退出码 0）不代表实验成功：读 `status`、`error`、`completion_status`、`analysis_status`、`criteria_pass`；`completed` 不代表科学验收通过，`criteria_pass=null` 不等于通过。其他只读命令 `status`、`job`、`jobs`、`compare`、`compose`、`device-read` 及字段细节见 [agent_lab.md](agent_lab.md)。
 - 结果读回：实验声明了 `readout` 时，`show` 列出头条量与记录表（`readout.metrics`、`readout.tables`），`results EXP RUN` 附 `readout`（每项 `name`、`value`、`unit`、`status`，按表归约的量另有 `at` 坐标），`--text` 每行一个头条量；带 `--table` 或 `--parameter` 时每项只留 `name`、`value`、`unit`、`at`、`at_edge`、`status`、`reason`，含义与来源看 `show`；分析未完成或过期时各项 `status="blocked"` 并给 `reason`；运行的分析版本旧于当前、取不到的量为 `status="outdated"`，`reason` 给出重跑命令，照它补救；最优点落在扫描网格端点时附 `at_edge`。非 `ok` 项按 `reason` 处理，不用旧数据自行推算。要逐点数据用 `analysis EXP RUN --table 表名`（声明表名或 summary 点路径，默认 50 行、上限 500）；`analysis` 默认紧凑视图只给 summary 结构概览，`--full` 才取原始分析状态（可达 MB 级）。
@@ -37,13 +40,13 @@
 | 2 | 开始前被拒绝或接口错误：参数/授权/预检失败、非运行模式或忙碌、归档实验、旧版 GUI、冲突、`wait` 超时（不取消）等 | stderr 文本，无 JSON；不绕过 |
 | 3 | 已请求取消但未在时限内确认安全收尾（含等待中版本不符） | stderr 文本，无 JSON；立即停止后续全部上机并请用户到 GUI 核查，不要重试 |
 
-- 0/1 时 stdout 为单个 JSON（缩进 2，Windows 管道可用 `python -X utf8`）；2/3 时只在 stderr 输出错误文本；缺少必填参数由 argparse 以退出码 2 结束。
+- 0/1 时 stdout 为单个紧凑 JSON（无缩进，人读时管道给 `python -m json.tool`；Windows 管道可用 `python -X utf8`）；2/3 时只在 stderr 输出错误文本；缺少必填参数由 argparse 以退出码 2 结束。
 - `wait` 超时或中断返回 2 且明确「未请求取消」，任务仍由 GUI 持有；`job`/`jobs`/`wait` 查询成功即 0，即使任务 `failed`/`cancelled`。
 
 ## 授权与安全
 
 - `run`/`submit` 必须带 `--allow EXP`（可重复）；`script-run` 必须带与路径完全一致的 `--allow-script PATH`。
-- `--param 名=值` 覆盖参数时，必须用 `--allow-param 名=下限:上限`（可省略一端）或 `--allow-param 名=a|b` 授权；未授权、越界、类型不符或非 schema 字段在启动前以退出码 2 拒绝。
+- `--param 名=值` 覆盖参数时，必须用 `--allow-param 名=下限:上限`（可省略一端）或 `--allow-param 名=a|b` 授权；未授权、越界、类型不符或非 schema 字段在启动前以退出码 2 拒绝。值按 JSON 解析；列表参数的区间授权逐元素检查，例如 `--allow-param AMPLITUDES_VPP=0:6 --param "AMPLITUDES_VPP=[2.6,2.8,3.0]"`。
 - `--allow`/`--allow-param` 是本次操作记录，不是安全边界；安全限值、预检、队列/锁、取消检查点与安全收尾始终由 GUI 与 `lab_workflows` 强制执行。
 - 真机权限、上机前说明、结束报告与「失败即停」按仓库 `AGENTS.md` 执行（外部宿主同样遵守）；不要取消用户在 GUI 自行启动的任务，发现异常立即报告并请用户取消。
 - 退出码 3：立即停止后续全部上机，不重试，保留现场并请用户到 GUI 核查。退出码 2：报告原因，不绕过、不换路径重试。

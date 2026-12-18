@@ -975,6 +975,7 @@ def test_show_mcp_and_cli_share_projection_and_one_compact_get(capsys):
     baseline_expected = {
         "experiment_id": "demo",
         "title": "演示",
+        "description": "演示说明",
         "data_type": "Demo_Data",
         "mode": "session",
         "fields": [
@@ -1703,8 +1704,11 @@ def test_analyze_errors_map_to_exit_2_preserving_conflict_info():
 def test_run_exit_code_preserves_cli_semantics(report, expected):
     fake = FakeLabClient()
     fake.run_report = report
-    result = lab_mcp_server.call_run(fake, "noise-demo", allow=["noise-demo"])
+    result = lab_mcp_server.call_run(fake, "noise-demo", allow=["noise-demo"], full=True)
     assert result == {"exit_code": expected, "report": report}
+    compact = lab_mcp_server.call_run(fake, "noise-demo", allow=["noise-demo"])
+    assert compact["exit_code"] == expected
+    assert "step_states" not in compact["report"]
 
 
 @pytest.mark.parametrize(

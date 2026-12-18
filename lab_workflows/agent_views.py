@@ -23,13 +23,14 @@ TABLE_LIMIT_MAX = 500
 
 EXIT_CODE_HELP = "0 成功/预检通过；1 实验失败/取消/中断；2 拒绝/接口错误；3 安全收尾未确认"
 CLEANUP_UNCONFIRMED_HELP = "安全收尾未确认：立即停止后续上机，请用户到 GUI 核查，不要重试。"
-SHOW_HELP = "查看实验参数与步骤（默认旧紧凑字段；--full 查上下限/枚举/分析步骤）"
+SHOW_HELP = "查看实验简介、参数与步骤（--full 另查上下限/枚举/分析步骤）"
 SHOW_FULL_HELP = (
     "完整投影：含 description、字段上下限(0保留)、枚举 options、type/read_only、"
     "紧凑 analysis_steps；metrics 为空数组（无固定指标表，按实际 summary 显式点路径提取）"
 )
 JOB_COMPACT_HELP = "仅返回摘要投影，不含 events/result"
 WAIT_READ_ONLY_HELP = "只读等待任务进入终态并返回摘要（不取消任务）"
+RUN_FULL_HELP = "返回完整运行报告（解析后的全部参数、预检、原始 result 与各步骤产物清单），仅排查时用"
 WAIT_TIMEOUT_HELP = "等待上限（秒，正有限数），超时不取消任务"
 METRICS_HELP = (
     "按需提取 /analysis.summary 中实际存在的显式点路径标量（无固定指标表/单位映射，"
@@ -697,6 +698,40 @@ def project_job_summary(
     return report
 
 
+_RUN_COMPACT_KEYS = (
+    "experiment_id", "mode", "job_id", "session_id", "run_id", "status", "message", "error",
+    "step_error", "session_error", "interrupted", "overrides", "started_at", "finished_at", "run_dir",
+)
+
+
+def project_run_report(report: Mapping[str, Any]) -> dict[str, Any]:
+    """run 终态紧凑视图：身份、状态与错误、各步骤状态、安全收尾、数据目录与下一步读回命令。
+
+    dry_run 报告原样返回：解析后的参数正是预检要核对的内容。空值字段省略。
+    """
+    if report.get("status") == "dry_run":
+        return dict(report)
+    compact = {key: report[key] for key in _RUN_COMPACT_KEYS if report.get(key) not in (None, "", {}, [], False)}
+    steps = report.get("step_states") or {}
+    if steps:
+        compact["steps"] = {step_id: state.get("status") for step_id, state in steps.items()}
+        errors = {step_id: state["error"] for step_id, state in steps.items() if state.get("error")}
+        if errors:
+            compact["step_errors"] = errors
+    if "safety_shutdown" in report:
+        compact["safety_shutdown"] = report["safety_shutdown"]
+    warnings = (report.get("preflight") or {}).get("warnings")
+    if warnings:
+        compact["preflight_warnings"] = warnings
+    run_id = report.get("run_id") or (
+        str(report["run_dir"]).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] if report.get("run_dir") else None
+    )
+    experiment_id = report.get("experiment_id")
+    if run_id and experiment_id:
+        compact["next"] = [f"results {experiment_id} {run_id} --text", f"analysis {experiment_id} {run_id}"]
+    return compact
+
+
 def project_cancel_result(job_id: str, job: Any) -> dict[str, Any]:
     if not isinstance(job, Mapping):
         raise ValueError("任务结果必须是对象")
@@ -734,8 +769,9 @@ def project_show(
             if "options" in field:
                 item["options"] = field["options"]
         fields.append(item)
+    # 简介写明测什么、各步骤做什么、怎样结束，紧凑视图也给，免得 agent 为了解实验去通读说明文档。
     result: dict[str, Any] = {"experiment_id": experiment_id, "title": experiment.get("title")}
-    if full:
+    if full or experiment.get("description") is not None:
         result["description"] = experiment.get("description")
     result.update(
         {
@@ -974,6 +1010,11 @@ def project_run_list_entry(entry: Any, *, index: int = 1) -> dict[str, Any]:
         ):
             raise ValueError(f"第 {index} 个运行条目的 artifacts 必须是字符串数组")
         projected["artifact_count"] = len(artifacts)
+    if "duration_s" in entry:
+        duration = entry["duration_s"]
+        if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
+            raise ValueError(f"第 {index} 个运行条目的 duration_s 必须是非负有限秒数")
+        projected["duration_s"] = duration
     return projected
 
 

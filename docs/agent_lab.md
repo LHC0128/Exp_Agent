@@ -240,7 +240,7 @@
 
 ## 4. 输出格式
 
-- 0/1 时 stdout 为单个 JSON 对象（缩进 2，Windows 管道可用 `-X utf8` 指定编码）；2/3 时只在 stderr 输出错误文本，不输出 JSON。
+- 0/1 时 stdout 为单个紧凑 JSON 对象（无缩进，人读时管道给 `python -m json.tool`；Windows 管道可用 `-X utf8` 指定编码）；MCP 文本结果同样无缩进；2/3 时只在 stderr 输出错误文本，不输出 JSON。
 - 参数解析/缺少必填参数由 argparse 以退出码 2 结束。
 - 退出码 0/1/2/3 的含义与安全处置统一见 [agent_quickstart.md](agent_quickstart.md)「退出码」，此处不再复述；本手册各命令只补充自身特有的拒绝条件与返回字段。
 

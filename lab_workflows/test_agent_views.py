@@ -328,6 +328,7 @@ def test_project_show_baseline_full_and_job_mode():
     assert baseline == {
         "experiment_id": "exp",
         "title": "标题",
+        "description": "说明",
         "data_type": "demo",
         "mode": "session",
         "fields": [
@@ -487,6 +488,13 @@ def test_project_run_list_entry_and_response():
     }
     # 客户端校验紧凑响应：artifact_count 原样保留，投影幂等。
     assert project_run_list_response(compact, experiment_id="exp", limit=2, offset=1) == compact
+
+
+def test_project_run_list_entry_keeps_valid_duration():
+    assert project_run_list_entry({"run_id": "r1", "duration_s": 961}) == {"run_id": "r1", "duration_s": 961}
+    for bad in (-1, float("nan"), True, "961"):
+        with pytest.raises(ValueError, match="duration_s"):
+            project_run_list_entry({"run_id": "r1", "duration_s": bad})
     projected = project_run_list_response(
         {"experiment_id": "exp", "runs": [], "total": 0},
         experiment_id="exp", limit=20, offset=0,

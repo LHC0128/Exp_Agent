@@ -233,6 +233,7 @@ def call_run(
     timeout: float = 3600.0,
     cleanup_timeout: float = 600.0,
     dry_run: bool = False,
+    full: bool = False,
 ) -> dict[str, Any]:
     def action() -> Any:
         bounds = [ParamBound.parse(item) for item in (allow_param or [])]
@@ -247,7 +248,10 @@ def call_run(
             dry_run=dry_run,
         )
 
-    return _invoke(action, run=True)
+    outcome = _invoke(action, run=True)
+    if not full and "report" in outcome:
+        outcome["report"] = _agent_views.project_run_report(outcome["report"])
+    return outcome
 
 
 def call_submit(
@@ -333,7 +337,7 @@ def create_server(client: Any | None = None) -> Any:
             content=[
                 TextContent(
                     type="text",
-                    text=json.dumps(payload, ensure_ascii=False, indent=2),
+                    text=json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
                 )
             ],
             structured_content=payload,
@@ -615,8 +619,9 @@ def create_server(client: Any | None = None) -> Any:
         timeout: float = 3600.0,
         cleanup_timeout: float = 600.0,
         dry_run: bool = False,
+        full: bool = False,
     ) -> CallToolResult:
-        """按现有授权语义预检并运行实验（写操作）。experiment_id 必须在 allow 列表中；allow_param 为参数授权范围（如 "amp=0:0.5" 或 "mode=a|b"），params 只覆盖已授权且属于 schema 的字段；steps 仅用于分步会话；dry_run=True 只预检不启动。exit_code：0 完成/预检通过，1 失败/取消/中断，2 拒绝/预检失败，3 安全收尾未确认（立即停止并请用户到 GUI 核查，不要重试）。"""
+        """按现有授权语义预检并运行实验（写操作）。experiment_id 必须在 allow 列表中；allow_param 为参数授权范围（如 "amp=0:0.5" 或 "mode=a|b"），params 只覆盖已授权且属于 schema 的字段；steps 仅用于分步会话；dry_run=True 只预检不启动。终态默认返回紧凑报告（状态、各步骤状态、安全收尾、run_dir 与下一步读回命令），full=True 返回完整报告。exit_code：0 完成/预检通过，1 失败/取消/中断，2 拒绝/预检失败，3 安全收尾未确认（立即停止并请用户到 GUI 核查，不要重试）。"""
         return result(
             call_run(
                 active,
@@ -628,6 +633,7 @@ def create_server(client: Any | None = None) -> Any:
                 timeout=timeout,
                 cleanup_timeout=cleanup_timeout,
                 dry_run=dry_run,
+                full=full,
             )
         )
 

@@ -466,7 +466,8 @@ def test_dry_run_only_preflights_with_defaults_merged(lab, cli):
 
 
 def test_one_shot_run_completes_and_reports(lab, cli):
-    code, report, _ = cli("run", "one-shot", "--allow", "one-shot", "--allow-param", "amp=0:0.5", "--param", "amp=0.3")
+    code, report, _ = cli("run", "one-shot", "--allow", "one-shot", "--allow-param", "amp=0:0.5", "--param", "amp=0.3",
+                          "--full")
     assert code == EXIT_OK
     assert report["status"] == "completed" and report["mode"] == "job"
     assert report["parameters"]["amp"] == 0.3 and report["authorized_params"] == {"amp": "0:0.5"}
@@ -475,8 +476,31 @@ def test_one_shot_run_completes_and_reports(lab, cli):
     assert not [call for call in lab.calls if call[0] == "cancel"]
 
 
-def test_session_runs_selected_steps_then_safe_finish(lab, cli):
+def test_progress_log_records_stage_changes_and_ten_percent_steps():
+    lines: list[str] = []
+    client = LabClient(httpx.Client(base_url="http://unused"), log=lines.append)
+    record = client._progress_logger("job1")
+    for percent in range(0, 101):
+        record({"status": "running", "stage": "scan", "percent": percent, "message": f"点 {percent}"})
+    record({"status": "running", "stage": "save", "percent": 100})
+    record({"status": "completed", "stage": "complete", "percent": 100})
+    assert len(lines) == 11 + 2
+    assert lines[0].startswith("[job1] running scan 0%") and lines[-1].startswith("[job1] completed complete 100%")
+
+
+def test_run_terminal_output_is_compact_by_default(lab, cli):
     code, report, _ = cli("run", "session-exp", "--allow", "session-exp")
+    assert code == EXIT_OK and report["status"] == "completed" and report["mode"] == "session"
+    for key in ("parameters", "authorized_params", "preflight", "result", "step_states"):
+        assert key not in report
+    assert report["steps"] == {"prepare": "completed", "scan": "completed", "finish": "completed"}
+    assert report["safety_shutdown"]["ok"]
+    assert report["run_dir"] == str(Path(r"D:\Code\exp_agent_run") / "data" / "session-exp-data" / "run42")
+    assert report["next"] == ["results session-exp run42 --text", "analysis session-exp run42"]
+
+
+def test_session_runs_selected_steps_then_safe_finish(lab, cli):
+    code, report, _ = cli("run", "session-exp", "--allow", "session-exp", "--full")
     assert code == EXIT_OK and report["status"] == "completed" and report["mode"] == "session"
     names = [call[0] for call in lab.calls]
     assert names == ["preflight", "session", "steps", "finish"]
@@ -884,6 +908,7 @@ def test_show_lists_fields_and_steps(cli):
     assert code == EXIT_OK and report == {
         "experiment_id": "session-exp",
         "title": "session-exp",
+        "description": "session-exp 说明",
         "data_type": "session-exp-data",
         "mode": "session",
         "fields": [
@@ -966,7 +991,7 @@ def test_show_old_flow_without_analysis_and_job_mode(cli):
     ]
     assert report["finish_step_id"] == "finish"
     assert "analysis_steps" not in report
-    assert "description" not in report
+    assert report["description"] == "legacy-flow 说明"
 
     code, report, _ = cli("show", "legacy-flow", "--full")
     assert code == EXIT_OK and report["mode"] == "session"
@@ -975,7 +1000,7 @@ def test_show_old_flow_without_analysis_and_job_mode(cli):
 
     code, report, _ = cli("show", "one-shot")
     assert code == EXIT_OK and report["mode"] == "job"
-    assert set(report) == {"experiment_id", "title", "data_type", "mode", "fields"}
+    assert set(report) == {"experiment_id", "title", "description", "data_type", "mode", "fields"}
 
     code, report, _ = cli("show", "one-shot", "--full")
     assert code == EXIT_OK and report["mode"] == "job"
@@ -1633,7 +1658,7 @@ def test_agent_session_to_exact_run_summary(lab, analysis_status, criteria, expe
         result = mcp.call_run(client, exp, **args)
         assert result["exit_code"] == EXIT_OK
         report = result["report"]
-        assert report["parameters"] == preview["parameters"]
+        assert "parameters" not in report and report["overrides"] == {"amp": 0.2}
         assert report["safety_shutdown"]["ok"]
         job = mcp.call_job_summary(client, report["job_id"])["report"]
         assert job["status"] == "completed" and job["result"]["run_id"] == report["run_id"]

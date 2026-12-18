@@ -19,7 +19,7 @@
     python -m tools.lab_client analysis <实验ID> <运行ID> [--full | --table 表名 [--columns a,b] [--limit N] [--offset M]]
     python -m tools.lab_client analyze <实验ID> <运行ID> --revision N --steps B01,B02 [--param 名=值] [--request-id ID]
     python -m tools.lab_client run <实验ID> --allow <实验ID> \\
-        --allow-param rf_amplitude=0.1:0.5 --param rf_amplitude=0.2 [--steps a,b] [--dry-run]
+        --allow-param rf_amplitude=0.1:0.5 --param rf_amplitude=0.2 [--steps a,b] [--dry-run] [--full]
     python -m tools.lab_client submit <实验ID> --allow <实验ID> --steps a,b \\
         [--allow-param ...] [--param ...] [--dry-run] [--request-id ID]
     python -m tools.lab_client script-run scripts/<类型>/<脚本>.py \\
@@ -54,6 +54,7 @@ else:
 BASE_URL = "http://127.0.0.1:8000"
 RUN_ROOT = Path(r"D:\Code\exp_agent_run")
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
+PROGRESS_LOG_STEP = 10  # 同一阶段内进度每跨 10 个百分点记一行，状态或阶段变化另记
 FAILED_STEP_STATUSES = frozenset({"failed", "quality_failed", "cancelled"})
 ACTIVE_STATUSES = frozenset({"queued", "running"})
 JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
@@ -916,6 +917,27 @@ class LabClient:
 
     # -- 等待、取消
 
+    def _progress_logger(self, job_id: str) -> Callable[[dict[str, Any]], None]:
+        """返回任务进度记录器：状态或阶段变化必记一行，同一阶段内百分比按 PROGRESS_LOG_STEP 分档。"""
+        last: list[Any] = [None]
+
+        def record(job: dict[str, Any]) -> None:
+            percent = job.get("percent")
+            bucket = (
+                int(percent // PROGRESS_LOG_STEP)
+                if isinstance(percent, (int, float)) and not isinstance(percent, bool) and math.isfinite(percent)
+                else percent
+            )
+            marker = (job.get("status"), job.get("stage"), bucket)
+            if marker != last[0]:
+                last[0] = marker
+                self.log(
+                    f"[{job_id}] {job.get('status')} {job.get('stage')} "
+                    f"{percent}% {job.get('message', '')}"
+                )
+
+        return record
+
     def _wait(self, fetch: Callable[[], Any], done: Callable[[Any], bool], deadline: float) -> Any:
         while True:
             value = fetch()
@@ -943,18 +965,11 @@ class LabClient:
             or timeout <= 0
         ):
             raise LabClientError(f"timeout 必须为正的有限秒数：{timeout!r}")
-        last: tuple[Any, Any, Any] | None = None
+        progress = self._progress_logger(job_id)
 
         def fetch() -> dict[str, Any]:
-            nonlocal last
             summary = self.job_summary(job_id, compact=True) if compact else self.job_summary(job_id)
-            marker = (summary.get("status"), summary.get("stage"), summary.get("percent"))
-            if marker != last:
-                last = marker
-                self.log(
-                    f"[{job_id}] {summary.get('status')} {summary.get('stage')} "
-                    f"{summary.get('percent')}% {summary.get('message', '')}"
-                )
+            progress(summary)
             return summary
 
         return self._wait(
@@ -964,14 +979,11 @@ class LabClient:
         )
 
     def wait_job(self, job_id: str, deadline: float, *, compact: bool = False) -> dict[str, Any]:
-        last: dict[str, Any] = {"stage": None}
+        progress = self._progress_logger(job_id)
 
         def fetch():
             job = self.job(job_id, compact=True) if compact else self.job(job_id)
-            marker = (job.get("status"), job.get("stage"), job.get("percent"))
-            if marker != last["stage"]:
-                last["stage"] = marker
-                self.log(f"[{job_id}] {job.get('status')} {job.get('stage')} {job.get('percent')}% {job.get('message', '')}")
+            progress(job)
             return job
 
         return self._wait(fetch, lambda job: job.get("status") in TERMINAL_STATUSES, deadline)
@@ -994,18 +1006,11 @@ class LabClient:
         except LabApiError as exc:
             if exc.status != 400:  # 400：任务已结束
                 raise
-        last: tuple[Any, Any, Any] | None = None
+        progress = self._progress_logger(job_id)
 
         def fetch() -> dict[str, Any]:
-            nonlocal last
             job = self._raw_job(job_id)
-            marker = (job.get("status"), job.get("stage"), job.get("percent"))
-            if marker != last:
-                last = marker
-                self.log(
-                    f"[{job_id}] {job.get('status')} {job.get('stage')} "
-                    f"{job.get('percent')}% {job.get('message', '')}"
-                )
+            progress(job)
             return job
 
         try:
@@ -1290,6 +1295,8 @@ class LabClient:
         report["status"] = job.get("status")
         report["message"] = job.get("message")
         report["error"] = job.get("error")
+        report["started_at"] = job.get("started_at")
+        report["finished_at"] = job.get("finished_at")
         result = job.get("result")
         report["result"] = result
         run_dir = _result_run_dir(result)
@@ -1495,6 +1502,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--timeout", type=float, default=3600.0, help="运行时限（秒），超时即取消")
     run.add_argument("--cleanup-timeout", type=float, default=600.0, help="取消后等待安全收尾的时限（秒）")
     run.add_argument("--dry-run", action="store_true", help="只做 GUI 预检，不开始实验")
+    run.add_argument("--full", action="store_true", help=_agent_views.RUN_FULL_HELP)
     submit = sub.add_parser("submit", help="在授权范围内后台提交显式步骤并立即返回（不等待）")
     add_authorization_args(submit)
     submit.add_argument("--steps", help="必填：显式提交步骤，逗号分隔（非空、唯一、不含结束节点，不会隐式全选）")
@@ -1688,7 +1696,7 @@ def execute(argv: list[str], client: LabClient) -> tuple[int, Any]:
         cleanup_timeout=args.cleanup_timeout,
         dry_run=args.dry_run,
     )
-    return run_exit_code(report), report
+    return run_exit_code(report), (report if args.full else _agent_views.project_run_report(report))
 
 
 def main(argv: list[str] | None = None, client: LabClient | None = None) -> int:
@@ -1717,7 +1725,8 @@ def main(argv: list[str] | None = None, client: LabClient | None = None) -> int:
         assert outcome is not None
         _stderr(outcome[1])
         return outcome[0]
-    print(payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, indent=2))
+    # 紧凑 JSON：缩进会让输出多约三成，读者主要是 agent；人看时管道给 python -m json.tool。
+    print(payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     return code
 
 

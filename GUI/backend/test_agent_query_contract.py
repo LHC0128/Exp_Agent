@@ -156,7 +156,7 @@ def test_catalog_projection_exposes_agent_query_fields_and_archive_state(client)
     compact_show_body = compact_show.json()
     assert compact_show_body["experiment_id"] == sample.id
     assert compact_show_body["mode"] in {"session", "job"}
-    assert "description" not in compact_show_body
+    assert compact_show_body["description"] == "隔离描述"
     assert compact_show_body["hardware_availability"] == by_id[sample.id]["hardware_availability"]
     full_show = client.get(
         f"/api/experiments/{sample.id}", params={"view": "compact", "full": "true"}
@@ -953,3 +953,24 @@ def test_experiment_detail_and_show_expose_readout_declaration(client, readout_r
     other = next(item["id"] for item in listing.values()
                  if item["readout"] is None and not item["archived"])
     assert "readout" not in call_show(LabClient(client), other)["report"]
+
+
+def test_compact_run_list_attaches_acquisition_duration(tmp_path, monkeypatch):
+    """运行目录名的开始时刻到 acquisition_state.json 最后写入的秒数；没有状态文件的运行不附。"""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from . import workflow_history
+
+    run = tmp_path / "Demo_Data" / "1218_135204_demo"
+    run.mkdir(parents=True)
+    state = run / "acquisition_state.json"
+    state.write_text("{}", encoding="utf-8")
+    finished = datetime(2026, 12, 18, 14, 8, 5).timestamp()
+    os.utime(state, (finished, finished))
+    (tmp_path / "Demo_Data" / "1218_140000_old").mkdir()
+    monkeypatch.setattr(workflow_history, "data_root", lambda: tmp_path)
+    monkeypatch.setattr(workflow_history, "get_experiment", lambda _id: SimpleNamespace(data_type="Demo_Data"))
+    runs = [{"run_id": "1218_135204_demo"}, {"run_id": "1218_140000_old"}]
+    workflow_history._attach_durations("demo", runs)
+    assert runs == [{"run_id": "1218_135204_demo", "duration_s": 961}, {"run_id": "1218_140000_old"}]

@@ -289,6 +289,7 @@ SHOW_BASELINE_FIELDS = [
 SHOW_BASELINE_EXPECTED = {
     "experiment_id": EXP,
     "title": "XY 控制噪声谱",
+    "description": "正弦噪声谱测量：扫描频率并标定灵敏度",
     "data_type": "Noise_Spectrum_XY_Ctrl",
     "mode": "session",
     "fields": SHOW_BASELINE_FIELDS,
@@ -804,7 +805,7 @@ def test_show_default_and_full_cli_mcp_and_client_share_one_compact_get(
     code, payload, err = cli("show", EXP)
     assert code == EXIT_OK, err
     assert payload == SHOW_BASELINE_EXPECTED
-    assert "description" not in payload and "analysis_steps" not in payload
+    assert "analysis_steps" not in payload
     check_requests()
 
     backend.requests.clear()
@@ -856,6 +857,7 @@ def test_show_compatible_with_old_flow_without_analysis(client, backend):
     assert set(report) == {
         "experiment_id",
         "title",
+        "description",
         "data_type",
         "mode",
         "fields",
@@ -890,6 +892,7 @@ def test_show_job_mode_omits_workflow_fields_and_keeps_description(client, backe
     assert report == {
         "experiment_id": EXP,
         "title": "XY 控制噪声谱",
+        "description": "正弦噪声谱测量：扫描频率并标定灵敏度",
         "data_type": "Noise_Spectrum_XY_Ctrl",
         "mode": "job",
         "fields": SHOW_BASELINE_FIELDS,

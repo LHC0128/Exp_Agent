@@ -2,6 +2,7 @@
 
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -22,7 +23,7 @@ from lab_workflows.workflow_state import read_state
 
 from .file_responses import artifact_response
 from .schemas import StrictModel
-from lab_workflows.common import atomic_write, data_root
+from lab_workflows.common import DataRootNotConfigured, atomic_write, data_root
 
 
 class WorkflowRunItem(StrictModel):
@@ -129,7 +130,33 @@ def compact_run_list_response(
         )
     except ValueError as exc:
         raise HTTPException(500, f"运行列表投影失败：{exc}") from exc
+    _attach_durations(experiment_id, content.get("runs") or [])
     return JSONResponse(content=content)
+
+
+_RUN_START = re.compile(r"(\d{4}_\d{6})")
+
+
+def _attach_durations(experiment_id: str, runs: list[dict[str, Any]]) -> None:
+    """给运行条目附 duration_s：运行目录名里的开始时刻到 acquisition_state.json 最后写入的秒数。
+
+    采集会话在结束时写这份状态，间隔即采集耗时，供 agent 规划下一轮；没有状态文件的旧运行不附，
+    未配置数据根（开发目录）时没有运行目录可读，也不附。
+    """
+    try:
+        root = data_root() / get_experiment(experiment_id).data_type
+    except (KeyError, DataRootNotConfigured):
+        return
+    for entry in runs:
+        match = _RUN_START.match(entry["run_id"])
+        state = root / entry["run_id"] / "acquisition_state.json"
+        if match is None or not state.is_file():
+            continue
+        finished = datetime.fromtimestamp(state.stat().st_mtime)
+        started = datetime.strptime(f"{finished.year}{match.group(1)}", "%Y%m%d_%H%M%S")
+        seconds = (finished - started).total_seconds()
+        if seconds >= 0:
+            entry["duration_s"] = round(seconds)
 
 
 def _declared_readout(experiment_id: str) -> AgentReadout | None:
