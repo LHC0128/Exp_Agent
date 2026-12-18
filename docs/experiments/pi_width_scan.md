@@ -91,7 +91,7 @@ Z 通道链路与 π 脉冲面积标定完全一致：DG 的 Z 通道（高阻�
 
 ## 阶段
 
-- **A01** 参数、映射与安全限值预检（不连硬件）：脉宽列表由 start/stop/step 生成，逐项检查非空、不超过半个周期、不小于两倍沿宽；射频相位粗扫的起点/终点/步进必须能生成非空角度列表；`z_pulse_coil_current`、Z/Y 场电平、触发电平与电阻平均功耗全部在限内；检查 Z 信号源的任意波点数与 burst 能力。
+- **A01** 参数、映射与安全限值预检（不连硬件）：驱动能力 Z {arbitrary, infinite_burst}、X/Y 各 {dc, sine, infinite_burst}（射频可在任一轴，只有 DG 通道具备，Y 改接 MFLI 时拒绝）；脉宽列表由 start/stop/step 生成，逐项检查非空、不超过半个周期、不小于两倍沿宽；射频相位粗扫的起点/终点/步进必须能生成非空角度列表；`z_pulse_coil_current`、Z/Y 场电平、触发电平与电阻平均功耗全部在限内；检查 Z 信号源的任意波点数与 burst 能力。
 - **A02** 连接 DG、MFLI、DHO900、GS200 与 TEC（可选）：Z 通道停输出并配成高阻档（`INF`）；按 `X_BIAS_V` 在 X 通道加静态偏置、Y 射频叠加 `Y_BIAS_V` offset；按参数配置 MFLI 第 0 路解调器（量程、阶数、时间常数、采样率）并把参考频率设为射频频率，解调相位沿用库默认值并回读记录；射频与 Z 都按无限 burst 起振；关闭 GS200 主磁场输出并回读；DG 与 MFLI 参考时钟严格回读。
 - **A03** 射频相位粗扫（可勾选）：Z 脉冲串按 `PHASE_CHECK_WIDTH_US` 只写一次；逐角度按 DirectAW 顺序改射频 burst 相位，随后与 A04 一样按 `TEMP_GROUP_SIZE` 分组采集——组首关闭温控并等 `SYSTEM_SETTLE_S` 再读、组末恢复温控并等 `TEMP_SWITCH_ON_LAG_S` 后落盘，关温控窗口内不写文件；每角度读 `N_REPEAT` 次 R/θ，写 `raw/phase_scan.csv` 与 `results/phase_vs_phase.png`；取 R 峰，峰不在端点时用相邻三点抛物线插值给出亚步进精化角度；`chosen_deg`、`refined_deg`、`R_chosen`、`R_curve` 写进运行配置。`PHASE_CHECK_ENABLED=false` 或多相位模式（`SCAN_RF_PHASE_COUNT` ≥ 3）时本阶段整段跳过、不写任何文件，多相位跳过时 `phase_check` 记 `skipped: multi_phase`。
 - **A04** 扫脉宽（可勾选）：逐个宽度上传 ±π 双脉冲并 arm 无限 burst（每个宽度只上传一次）。

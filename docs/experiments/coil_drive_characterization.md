@@ -37,7 +37,7 @@ learned_notes:
 
 | 映射键 | 设备 | 用途 |
 |---|---|---|
-| `Z_magnetic_field` | DG4000 通道 | 高阻档直驱线圈回路；同步输出接示波器 |
+| `Z_magnetic_field` | DG4000 通道 | 高阻档直驱线圈回路；同步输出接示波器。驱动能力 `dc`、`sine`，经 `resolve_drive` 解析，快照写 `drives.Z_magnetic_field` |
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），`SCOPE_SYNC_CHANNEL` 接同步输出并作上升沿触发 |
 
 `Z_magnetic_field` 必须映射到 DG4000：A05 的脉宽钳位判断回读脉冲边沿（`get_pulse_leading`、`get_pulse_trailing`），这是 DG4000 专有命令，映射到其他型号时预检拒绝。

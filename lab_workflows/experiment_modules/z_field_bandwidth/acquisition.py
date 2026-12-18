@@ -8,7 +8,7 @@ import numpy as np
 from lockin_amplifier import DAQConfig, DemodulatorConfig, OscillatorConfig, demod, daq, result_rate, acquisition_metadata
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import acquisition_window, DeferredAcquisitionWrites
-from . import preparation
+from . import preparation, run_format
 from ...common import atomic_write
 
 
@@ -56,18 +56,14 @@ def verify_ready(ctx):
 
 
 def configure_point(ctx, frequency, record):
-    p, h, sg, ch = ctx.params, ctx.devices["lockin"], ctx.devices["sg"], ctx.channels
-    channel = ch["Z_magnetic_field"]
+    p, h, z = ctx.params, ctx.devices["lockin"], ctx.drives["Z_magnetic_field"]
     if frequency == 0:
-        preparation.checked(ctx, "Z_magnetic_field", 0)
-        sg.set_burst_state(False, channel=channel); sg.set_mod_state(False, channel=channel)
-        sg.setup_dc(0, channel=channel); sg.set_output(False, channel=channel)
+        z.safe_off()
         ctx.outputs["Z"] = "0 V DC + OFF（背景点）"
     else:
-        preparation.checked(ctx, "Z_magnetic_field", -p.z_drive_amplitude/2, p.z_drive_amplitude/2)
-        sg.set_mod_state(False, channel=channel)
-        sg.setup_sine(freq=float(frequency), amplitude=p.z_drive_amplitude, offset=0, phase=0, channel=channel)
-        sg.set_burst_state(False, channel=channel); sg.set_output(True, channel=channel)
+        # 驱动写入前按映射键（MFLI 另含端口键）校验全部电压点，并关闭 Burst/调制。
+        z.start_sine(float(frequency), p.z_drive_amplitude, offset_v=0, phase_deg=0, output=True,
+                     oscillator=run_format.Z_MFLI_OSCILLATOR, mixer=run_format.Z_MFLI_MIXER)
         ctx.outputs["Z"] = f"{frequency:g} Hz、{p.z_drive_amplitude:g} Vpp、连续正弦 ON"
         if p.acquisition_mode in ("demod_r", "both"):
             demod.configure_oscillator(h, OscillatorConfig(osc_index=p.demod_r_osc_idx, frequency=float(frequency)))

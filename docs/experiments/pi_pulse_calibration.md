@@ -38,8 +38,8 @@ learned_notes:
 
 ## 阶段
 
-- **A01** 参数、映射与安全限值预检（不连硬件）：`z_pulse_coil_current` 与 `Z_magnetic_field` 必须有有限上下界，峰值/偏置电平、电阻平均功耗全部在限内，DG 高阻档电平不超过 ±10 V。
-- **A02** 连接信号源、DHO900，Z 通道停输出并配成高阻档，参考时钟严格回读。
+- **A01** 参数、映射与安全限值预检（不连硬件）：`Z_magnetic_field` 按驱动能力 `dc`、`arbitrary` 核对映射端点（只有 DG 通道具备任意波，映射到锁相输出时拒绝）；`z_pulse_coil_current` 与 `Z_magnetic_field` 必须有有限上下界，峰值/偏置电平、电阻平均功耗全部在限内，DG 高阻档电平不超过 ±10 V。
+- **A02** 连接信号源、DHO900，Z 经 `resolve_drive` 按映射解析出设备与通道（快照写 `drives.Z_magnetic_field`），停输出并配成高阻档，参考时钟严格回读。
 - **A03** 扫宽度：每个宽度打 ±π 双脉冲，捕获 `SHOTS_PER_WIDTH` 次，每次存 `raw/scan_<width>_<shot>.npz`，逐发写 `raw/scan.csv`。实测电流越限或同步缺失即中止。
 - **A04** 安全结束：Z 通道 DC 0 V、关同步与输出（切断线圈电流），再停示波器并断开两台设备。
 - **B01** 离线分析：按宽度汇总 θ 的均值与标准误，对正负两支分别做加权线性拟合，求 θ = 目标角 的宽度，并由 ∫I dt 对宽度的斜率给出有效平顶电流；产出 `results/scan_summary.json` 与 `results/scan_fit.png`。

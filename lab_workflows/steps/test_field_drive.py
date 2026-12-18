@@ -42,10 +42,12 @@ Y_ON_MFLI = {"instrument": "lockin_amplifier", "device_id": "mfli_lab",
 DEMOD0 = {"instrument": "lockin_amplifier", "device_id": "mfli_lab", "endpoint": {"kind": "demod", "index": 0}}
 
 
-def write_root(root: Path, mapping: dict, *, constraints: dict | None = None, limits: dict | None = None) -> Path:
+def write_root(root: Path, mapping: dict, *, constraints: dict | None = None, limits: dict | None = None,
+               devices: dict | None = None) -> Path:
     params = root / "params"
     params.mkdir(parents=True, exist_ok=True)
-    (params / "devices.yaml").write_text(yaml.safe_dump({"devices": DEVICES}, allow_unicode=True), encoding="utf-8")
+    (params / "devices.yaml").write_text(yaml.safe_dump({"devices": devices or DEVICES}, allow_unicode=True),
+                                         encoding="utf-8")
     (params / "mapping.yaml").write_text(yaml.safe_dump(
         {"schema_version": 2, "mapping": mapping, "constraints": constraints or {}}, allow_unicode=True),
         encoding="utf-8")
@@ -62,6 +64,15 @@ def dg_root(tmp_path):
 @pytest.fixture
 def mfli_root(tmp_path):
     return write_root(tmp_path, {"X_magnetic_field": X_ON_DG, "Y_magnetic_field": Y_ON_MFLI, "lockin_demod0": DEMOD0})
+
+
+@pytest.fixture
+def mfli_mod_root(tmp_path):
+    """设备库登记了 MF-MD/MF-MOD 的 MFLI（当前实验室的基础版 MFLI 两者都没有）。"""
+    devices = {**DEVICES, "mfli_lab": {**DEVICES["mfli_lab"], "capabilities": {
+        "channels": [0, 1, 2, 3], "options": ["MF-MD", "MF-MOD"], "max_frequency_hz": 500000}}}
+    return write_root(tmp_path / "mod", {"X_magnetic_field": X_ON_DG, "Y_magnetic_field": Y_ON_MFLI,
+                                         "lockin_demod0": DEMOD0}, devices=devices)
 
 
 @pytest.fixture
@@ -168,7 +179,15 @@ def test_signal_output_endpoint_resolves_device_and_index(mfli_root):
     # 别名：映射里没有 rf_coil 时按 rf_coil 取到 Y 的条目。
     assert mapping["rf_coil"]["signal_output_idx"] == 0
     assert mapping["rf_coil"]["alias_of"] == "Y_magnetic_field"
+    # 设备库登记的选件里没有 MF-MOD（基础版 MFLI）：离线即不提供 mfmod，预检就能拒绝。
+    assert sorted(endpoint_capabilities(y)) == ["dc", "sine"]
+
+
+def test_registered_mod_option_offers_mfmod_offline(mfli_mod_root):
+    y = resolve_mapping(mfli_mod_root)["Y_magnetic_field"]
     assert sorted(endpoint_capabilities(y)) == ["dc", "mfmod", "sine"]
+    # 连接后按实机回读的选件核对，优先于设备库登记。
+    assert sorted(endpoint_capabilities(y, device_capabilities={"options": []})) == ["dc", "sine"]
 
 
 def test_y_on_dg_channel_and_alias(dg_root):
@@ -400,14 +419,18 @@ def test_mfli_safe_off_reports_unconfirmed_zero(mfli_root):
         drive.safe_off()
 
 
-def test_mfli_mfmod_handle_requires_connected_option(mfli_root):
-    drive, d = mfli_drive(mfli_root, needs=("sine", "mfmod"), options=("MD", "MOD"))
+def test_mfli_mfmod_handle_requires_connected_option(mfli_mod_root, mfli_root):
+    drive, d = mfli_drive(mfli_mod_root, needs=("sine", "mfmod"), options=("MD", "MOD"))
     handle = drive.require("mfmod")
     assert isinstance(handle, MfliModHandle) and handle.device is d
     assert handle.sigout_path == "/dev32501/sigouts/0" and handle.mod_path == "/dev32501/mods/0"
     assert handle.limit_keys == ("Y_magnetic_field", PORT_KEY)
+    # 设备库登记了 MF-MOD 但实机没有：连接后按实机选件拒绝。
     with pytest.raises(ValueError, match="MF-MOD.*实机选件"):
-        mfli_drive(mfli_root, needs=("sine", "mfmod"), options=())
+        mfli_drive(mfli_mod_root, needs=("sine", "mfmod"), options=())
+    # 设备库未登记 MF-MOD：解析时离线即拒绝，不看实机。
+    with pytest.raises(ValueError, match="MF-MOD"):
+        mfli_drive(mfli_root, needs=("sine", "mfmod"), options=("MD", "MOD"))
 
 
 # ---------------------------------------------------------------------------

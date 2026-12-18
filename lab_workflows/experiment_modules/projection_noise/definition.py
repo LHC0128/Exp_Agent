@@ -3,7 +3,7 @@
 from ...experiments.contracts import ExperimentDefinition, KEEP_HISTORY_PARAMETERS, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import ProjectionNoiseParams
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -44,6 +44,7 @@ DEFINITION = ExperimentDefinition(
     required_devices=("GS200", "DG900", "DG4000", "SDS"),
     execution_mode="typed_workflow",
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     acquisition_program="experiments/Projection_noise.py",
     analysis_program="experiments/Projection_noise_plot.py",
     wiring_notes=(
@@ -55,7 +56,7 @@ DEFINITION = ExperimentDefinition(
         "可选对照阶段保持 GS200 输出关闭；主场打开阶段的电流由固定 Mx 主场标定反算并逐次通过全局安全校验。",
         "每帧采集期间温控为 0 V DC + output ON，帧间和结束后恢复 5 V DC + output ON。",
         "正常、异常和取消均停止 SDS，并恢复 GS200 完整运行前状态。",
-        "XY、Z 辅助场在初始化和结束时归零关闭；Pump 载波与门控全程保持当前状态，"
+        "XY、Z 辅助场经驱动层按映射端点（DG 通道或 MFLI 信号输出）在初始化和结束时归零关闭；Pump 载波与门控全程保持当前状态，"
         "不连接其专用设备、不写其通道或参考时钟；运行前由用户确认状态。",
     ),
     workflow_api=WorkflowApi(history="history_router", gate="run_format", format_always=True,

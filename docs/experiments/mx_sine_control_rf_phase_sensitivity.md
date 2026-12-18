@@ -159,6 +159,7 @@ learned_notes:
 - **A01 参数、映射与安全预检**：不连接硬件。校验参数字段、映射设备类型、MFLI 选件、
   载波包络（含偏置与实测 A05 时的 2° 峰值边带）、X 偏置、共同触发电平、温控电平、所选模式的主场电流、
   Z 正弦控制场的 0 V 与 ±Vpp/2 峰值，以及所选解调器与频响模式的兼容性。
+  驱动能力：`Z_magnetic_field` {dc, sine}、`X_magnetic_field` {dc}、`Y_magnetic_field` {sine}（`DEMOD_IDX=3` 另需 `mfmod`，即带 `MF-MOD` 的 MFLI Signal Output），Y 的限值按驱动的全部限值键（映射键，MFLI 另加端口键）校验；基础版载波在 Y 接 DG 通道或 MFLI 信号输出时都可运行。
 - **A02 连接设备、时钟、主场与载波准备**：连接信号源、MFLI、GS200、可选 TEC；同步 10 MHz 并回读；
   温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；**在 Z 通道写连续正弦控制场**
   （频率 = 载波、偏置 0、相位 0、幅度 `Z_CTRL_SINE_VPP`）并逐项回读；配置所选解调器静态读出

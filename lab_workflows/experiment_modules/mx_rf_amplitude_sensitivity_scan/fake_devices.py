@@ -10,6 +10,9 @@ import numpy as np
 import pytest
 
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
+from ...common import load_mapping
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
+from ..z_chain_common.keys import LOCKIN_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, preparation
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -62,11 +65,18 @@ class FakeGenerator:
         self.channels[channel].update(shape="SQUare", frequency=float(freq), amplitude=float(amplitude),
                                       offset=float(offset), square_dcycle=float(dcycle))
 
-    def setup_sine(self, *, freq, amplitude, offset, phase, channel):
+    def setup_sine(self, freq, amplitude, *, offset, phase, channel):
         """正弦写入：真机 setup_sine 一键配波形并打开输出，这里按同一约定回读。"""
         self.events.append((self.name, channel, "setup_sine"))
         self.channels[channel].update(shape="SINusoid", frequency=float(freq), amplitude=float(amplitude),
-                                      offset=float(offset), sine_phase=float(phase), output=True)
+                                      offset=float(offset), sine_phase=float(phase), phase_adjust=float(phase),
+                                      output=True)
+
+    def set_phase_adjust(self, value, *, channel):
+        self.channels[channel]["phase_adjust"] = float(value)
+
+    def get_phase_adjust(self, *, channel):
+        return self.channels[channel].get("phase_adjust", 0.0)
 
     def get_frequency(self, *, channel):
         return self.channels[channel]["frequency"]
@@ -225,7 +235,9 @@ class FakeLockin:
     device_id = "dev30661"
     acquisition_mode = "daq"
 
-    def __init__(self, events):
+    def __init__(self, events, device_id=None):
+        if device_id is not None:  # 与映射里读出锁相的 LabOne ID 一致，驱动层按型号 + ID 复用
+            self.device_id = device_id
         self.events = events
         self.connected = True
         # 写入流水：用于断言哪些节点被写过（例如跳过频响时不得写 mods/0/carrier/*）。
@@ -322,13 +334,22 @@ class FakeLockin:
         return float(self.values[f"/{self.device_id}/demods/1/phaseshift"])
 
 
-def install_rig(root: Path, monkeypatch, params):
+def _prepare_drive_mapping(root: Path, y_on_mfli: bool) -> dict:
+    """临时映射：``y_on_mfli`` 为真时 Y 接读出 MFLI 的 Signal Output 1（现场接线），否则沿用 DG 通道。"""
+    if y_on_mfli:
+        y_on_lockin_file(root / "params")
+    return load_mapping(root)
+
+
+def install_rig(root: Path, monkeypatch, params, *, y_on_mfli=True):
     (root / "params").mkdir(parents=True, exist_ok=True)
     if not (root / "params" / "mapping.yaml").is_file():
         shutil.copytree(ROOT / "params", root / "params", dirs_exist_ok=True)
     events = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
-    lockin = FakeLockin(events)
+    mapping = _prepare_drive_mapping(root, y_on_mfli)
+    lockin = FakeLockin(events, device_id=mapping[LOCKIN_KEY]["device_id"])
+    tag_resources(mapping, ((SOURCE_KEY, zgen), (X_KEY, xgen), (TEMP_SWITCH_KEY, tempgen)))
     gs200 = FakeGS200()
     channels = dict(z=1, trigger=2, x=3, temp=4)
     proxy = RoutedSignalGenerator({index: SignalGeneratorRoute(device, channel, name)
@@ -359,10 +380,16 @@ def install_rig(root: Path, monkeypatch, params):
             assert ch["shape"].upper().startswith("SIN")
             assert ch["amplitude"] == pytest.approx(params.z_ctrl_sine_vpp)
             assert ch["frequency"] == pytest.approx(params.y_rf_freq_hz)
-        out = f"/{dev}/sigouts/0"
-        assert lockin.values[out + "/on"] and lockin.values[out + "/enables/1"]
-        vpp = lockin.values[out + "/amplitudes/1"] * 2
-        rig.acquisitions.append((mode, vpp, gs200.get_current() * 1000, lockin.command_deg))
+        y_entry = mapping[RF_KEY]
+        if y_entry["instrument"] == "signal_generator":  # Y 接 DG：载波即该通道的正弦
+            ych = xgen.channels[int(y_entry["channel"])]
+            assert ych["output"] and ych["shape"].upper().startswith("SIN")
+            vpp, command_deg = ych["amplitude"], ych.get("phase_adjust", 0.0)
+        else:
+            out = f"/{dev}/sigouts/0"
+            assert lockin.values[out + "/on"] and lockin.values[out + "/enables/1"]
+            vpp, command_deg = lockin.values[out + "/amplitudes/1"] * 2, lockin.command_deg
+        rig.acquisitions.append((mode, vpp, gs200.get_current() * 1000, command_deg))
         if rig.cancel_at == len(rig.acquisitions):
             (root / "cancel.flag").touch()
         if rig.fault == "restore":
@@ -371,7 +398,7 @@ def install_rig(root: Path, monkeypatch, params):
             raise RuntimeError("注入采集失败")
         cols = config.grid_cols
         t = np.arange(cols) / rate
-        theta = math.radians(lockin.command_deg + 2.9)
+        theta = math.radians(command_deg + 2.9)
         z = vpp * (np.exp(1j * theta) if mode == "standard" else (1.6 + 1.2j) * np.sin(theta))
         # 加小的静态偏置，避免正弦过零时直流信号被模拟噪声完全淹没。
         z += 0.004 + 0.0005j

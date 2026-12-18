@@ -68,6 +68,7 @@ DEFINITION = ExperimentDefinition(
     family="z-chain", variant="rf-phase-response", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("DG4000", "DG900/DG4000（温控开关）", "MFLI", "GS200", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=RfPhaseResponseParams.schema_version,
     acquisition_program="experiments/RfPhaseResponse.py",
     analysis_program="experiments/RfPhaseResponse_plot.py",

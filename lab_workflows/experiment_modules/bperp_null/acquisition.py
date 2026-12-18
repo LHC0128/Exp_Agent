@@ -218,8 +218,10 @@ def measure_grid(ctx):
             for axis, key, value in (("x", X_KEY, x_v), ("y", Y_KEY, y_v)):
                 if axis in armed:
                     _write_retry(lambda: preparation.set_xy_offset(ctx, axis, value))
-                else:
+                elif axis in channels:
                     _write_retry(lambda: configure_fixed_dc_field(signals, channels[axis], key, value))
+                else:  # 不在信号源路由里的轴（MFLI offset）经驱动层写直流
+                    _write_retry(lambda: preparation.write_dc_bias(ctx, axis, value))
             for repeat in range(p.n_repeat):
                 check_cancelled()
                 if done % p.temp_group_size == 0:

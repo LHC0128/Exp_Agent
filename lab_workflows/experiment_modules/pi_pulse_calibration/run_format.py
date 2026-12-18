@@ -18,6 +18,8 @@ SCOPE_KEY = "coil_current_scope"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, SCOPE_KEY)
+# Z 写 DC 基线与 ±π 双脉冲任意波（同步输出触发示波器），任意波只有 DG 通道具备。
+DRIVE_REQUIREMENTS = {SOURCE_KEY: frozenset({"dc", "arbitrary"})}
 # raw/：scan.csv 为逐发结果；scan_<width>_<shot>.npz 为原始帧。
 FRAME_KINDS = ("scan",)
 

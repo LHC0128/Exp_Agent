@@ -138,8 +138,13 @@ def rf_levels(p: PulseChainParams, role: str | None = None) -> tuple[float, ...]
     return (0.0, bias, bias + p.y_rf_vpp / 2.0, bias - p.y_rf_vpp / 2.0)
 
 
-def connect(ctx, *, experiment_id):
-    """连接所有设备；失败时断开已连接设备，不留半开会话。"""
+def connect(ctx, *, experiment_id, drive_requirements):
+    """连接所有设备并按 ``drive_requirements`` 解析 Z/X/Y 驱动；失败时断开已连接设备，不留半开会话。
+
+    Z/X/Y 的写法（任意波、无限 burst、burst 相位）依赖 DG 通道，驱动端点必须与信号源路由一致。
+    """
+    from . import drives
+
     mapping, devices, session = ctx.mapping, zc_devices(ctx), ctx.device_session
     try:
         signals, channels = connect_signal_generator_routes(session, "signals", {
@@ -149,6 +154,8 @@ def connect(ctx, *, experiment_id):
             )
         })
         devices["signals"], devices["channels"] = signals, channels
+        devices["drives"] = drives.bind_route_drives(
+            ctx, signals, channels, {"z": SOURCE_KEY, "x": X_KEY, "y": RF_KEY}, drive_requirements)
         lockin_config = mapping[LOCKIN_KEY]
         devices["hf2"] = session.connect(
             "hf2", f"mfli://{lockin_config.get('host')}:{lockin_config.get('port')}/{lockin_config['device_id']}",

@@ -181,9 +181,9 @@ def test_chains_for_dg_mfli_series_and_current_source(tmp_path):
     assert endpoint_text(x.wiring.port) == "王湾xy / ch1 / CH1 Output"
     assert [endpoint_text(item) for item in x.wiring.path] == ["X 小场线圈 / 驱动输入"]
 
-    # MFLI 没有端口档案，靠接线对象的 device_id 落到「Signal Output / V」。
+    # MFLI 没有端口档案，靠接线对象的 device_id 落到「Signal Output / V」；设备库未登记 MF-MOD，不给 mfmod。
     y = items["Y_magnetic_field"]
-    assert y.backend == "mfli_signal_output" and y.capabilities == ["dc", "sine", "mfmod"]
+    assert y.backend == "mfli_signal_output" and y.capabilities == ["dc", "sine"]
     assert y.aliases == ["rf_coil"] and y.endpoint_text.startswith("MFLI mfli_lab Signal Output 1")
     assert endpoint_text(y.wiring.port) == "MFLI 锁相放大器 / Signal Output / V"
     assert y.wiring.status == "confirmed"
@@ -308,14 +308,14 @@ def test_runnability_combines_mapping_capabilities_and_wiring(tmp_path, monkeypa
     result = {item.id: item for item in report.experiments}
     assert result["sine-y"].runnable is True and result["sine-y"].errors == []
     assert result["sine-y"].drives[0].model_dump() == {
-        "key": "Y_magnetic_field", "needs": ["sine"], "have": ["dc", "sine", "mfmod"], "missing": []}
+        "key": "Y_magnetic_field", "needs": ["sine"], "have": ["dc", "sine"], "missing": []}
     burst = result["burst-y"]
     assert burst.runnable is False
     assert burst.drives[0].missing == ["infinite_burst", "arbitrary"]
     assert any("Y_magnetic_field" in error and "改法" in error for error in burst.errors)
     assert result["missing"].errors == ["实验缺少物理量映射: Probe_AOM_AM"]
     assert report.capability_labels["mfmod"] == "MF-MOD 调相"
-    assert by_key(report)["Y_magnetic_field"].capabilities == ["dc", "sine", "mfmod"]
+    assert by_key(report)["Y_magnetic_field"].capabilities == ["dc", "sine"]
 
 
 def test_runnability_reports_wiring_mismatch_as_blocker(tmp_path):

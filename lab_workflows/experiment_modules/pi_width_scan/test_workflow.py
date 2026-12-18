@@ -20,7 +20,9 @@ import yaml
 from ... import common
 from ...experiment_runtime import WorkflowCancelled
 from ...steps import DeviceSession
+from ..z_chain_common import drives as zc_drives
 from ..z_chain_common import prep as shared_prep
+from ..z_chain_common.drive_fixtures import y_on_lockin_file
 from . import acquisition, analysis, analysis_steps, models, phase_scan, preparation, run_format, stages
 
 ACQUISITION_CASES = {
@@ -724,8 +726,17 @@ class PreparationTest(unittest.TestCase):
             root=self.root, params=params, devices={}, outputs={},
             device_session=DeviceSession(), state=run_format.initial_metadata(params),
             mapping=None, main_field_state=None)
+        # 本夹具的信号源代理把五个逻辑通道合到一台假 DG 上，没有按 resource 区分的物理设备；
+        # 驱动端点与路由的核对由 z_chain_common 的路由族测试覆盖，这里只记录 connect 传入的角色与能力。
+        self.bound_drives = []
+
+        def bind(ctx, signals, channels, roles, requirements):
+            self.bound_drives.append((dict(roles), requirements))
+            return {}
+
         patches = [
             patch.object(shared_prep, "connect_signal_generator_routes", side_effect=routes),
+            patch.object(zc_drives, "bind_route_drives", side_effect=bind),
             patch.object(shared_prep, "create_lockin", side_effect=lambda config: fakes["lockin"]),
 
             patch.object(shared_prep, "create_oscilloscope", side_effect=lambda config: fakes["scope"]),
@@ -742,6 +753,8 @@ class PreparationTest(unittest.TestCase):
         params = fast_params()
         ctx, fakes = self.build_context(params)
         preparation.connect(ctx)
+        self.assertEqual(self.bound_drives, [({"z": "Z_magnetic_field", "x": "X_magnetic_field",
+                                               "y": "Y_magnetic_field"}, run_format.DRIVE_REQUIREMENTS)])
         self.assertEqual(ctx.mapping["lockin_demod0"]["model"], "MFLI")
         clocks = preparation.clocks(ctx)
         self.assertTrue(all(record["ok"] for record in clocks.values()))
@@ -795,6 +808,12 @@ class PreparationTest(unittest.TestCase):
         preparation.shutdown(ctx)
         # 收尾把 X 通道归零并关输出；假对象按通道去重，改用输出摘要核对。
         self.assertTrue(ctx.outputs["X 偏置"].startswith("OFF"))
+
+    def test_preflight_rejects_y_on_lockin_output(self):
+        """射频与偏置都靠 DG 无限 burst：Y 改接 MFLI 信号输出时预检按驱动能力拒绝。"""
+        y_on_lockin_file(self.root / "params")
+        with self.assertRaisesRegex(ValueError, "Y_magnetic_field.*无限 burst|Y_magnetic_field.*infinite_burst"):
+            preparation.preflight(fast_params(), self.root)
 
     def test_main_field_must_read_back_off(self):
         params = fast_params()

@@ -87,6 +87,7 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_sine_control_field_optimization.md",
     required_devices=("MFLI", "GS200", "DG4000/DG900", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=MxSineControlFieldOptimizationParams.schema_version,
     acquisition_program="experiments/MxSineControlFieldOptimization.py",
     analysis_program="experiments/MxSineControlFieldOptimization_plot.py",

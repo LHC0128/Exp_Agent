@@ -204,6 +204,9 @@ def test_full_run_then_analysis_recovers_circuit(tmp_path, rig):
                                                  ("sg_output", True)]
     assert config["predicted"]["z_drive_amplifier_enabled"] is False
     assert config["predicted"]["loop_resistance_ohm"] == pytest.approx(LOOP_OHM)
+    drive = config["drives"]["Z_magnetic_field"]
+    assert drive["backend"] == "dg_channel" and drive["endpoint"] == {"kind": "channel", "index": 1}
+    assert drive["needs"] == ["dc", "sine"]
     assert_shutdown_order(rig.events)
 
     summary = analysis.analyze(directory)

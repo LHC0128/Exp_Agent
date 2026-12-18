@@ -19,6 +19,8 @@ SCOPE_KEY = "coil_current_scope"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, SCOPE_KEY)
+# Z 写 DC、正弦与 DG4000 脉冲波形；脉冲不在能力词表内，由预检的 DG4000 型号要求保证。
+DRIVE_REQUIREMENTS = {SOURCE_KEY: frozenset({"dc", "sine"})}
 # raw/*.npz：time(s)、sense_v(V)、sync_v(V)、meta(JSON 字符串：kind 与该帧激励)。
 # 零偏与增益核对帧只开采样电阻通道，sync_v 为空数组；2026-11-16 之前的运行这些帧也存了同步波形。
 FRAME_KINDS = ("zero_off", "zero_on", "gain_check", "sine", "pulse")

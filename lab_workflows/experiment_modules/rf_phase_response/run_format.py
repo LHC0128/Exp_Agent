@@ -18,7 +18,8 @@ from zipfile import BadZipFile
 import numpy as np
 import yaml
 
-from ..z_chain_common.keys import (LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
+from ..z_chain_common.keys import (LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY,
+                                   X_KEY)
 from .models import RfPhaseResponseParams
 from ...common import atomic_write
 
@@ -30,7 +31,13 @@ RAW_FORMAT_VERSION = 3
 SUPPORTED_RAW_FORMAT_VERSIONS = (1, 2, 3)
 # 射频由 MFLI Out1 提供，不再要求 Y 通道、功放与示波器映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-                         MAIN_FIELD_KEY)
+                         MAIN_FIELD_KEY, RF_KEY)
+# Y 由 MF-MOD 相干载波驱动（只有带 MF-MOD 的 MFLI 信号输出具备）；Z 写任意波并 arm 无限 burst，X 只写 DC 偏置。
+DRIVE_REQUIREMENTS = {
+    SOURCE_KEY: frozenset({"arbitrary", "infinite_burst"}),
+    X_KEY: frozenset({"dc"}),
+    RF_KEY: frozenset({"mfmod"}),
+}
 
 PHASE_RESPONSE_FILE = "raw/phase_response.csv"
 PHASE_RESPONSE_PLOT = "results/phase_response.png"

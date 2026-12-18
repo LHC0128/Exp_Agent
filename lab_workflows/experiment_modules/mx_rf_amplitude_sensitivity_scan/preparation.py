@@ -5,7 +5,8 @@ from ...experiment_runtime import check_cancelled
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import basic_carrier, mx_prep, sine_control
 from ..z_chain_common.keys import MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
-from ..z_chain_common.rf_phase import mfli_output_levels, mfli_sigout_safety_key, select_mfli_output_range
+from ..z_chain_common.drives import y_needs, y_preflight
+from ..z_chain_common.rf_phase import select_mfli_output_range
 from . import run_format
 
 
@@ -17,8 +18,7 @@ def preflight(params, root):
         raise ValueError("双构型仅用基础解调，不允许设置 TEC")
     mapping = mx_prep.validate_mapping(root, run_format.REQUIRED_MAPPING_KEYS, demod_idx=0)
     limits = load_safety_limits(root)
-    sigout = mfli_sigout_safety_key(mapping)
-    mx_prep.validate_limit_bounds(limits, (*mx_prep.DG_ROLES, sigout, MAIN_FIELD_KEY))
+    mx_prep.validate_limit_bounds(limits, (*mx_prep.DG_ROLES, MAIN_FIELD_KEY))
     mx_prep.validate_levels(limits, TEMP_SWITCH_KEY, (0.0, mx_prep.TEMP_SWITCH_ON_V))
     mx_prep.validate_levels(limits, TRIGGER_KEY, (0.0, mx_prep.TRIGGER_OFFSET_V - mx_prep.TRIGGER_VPP / 2,
                                                  mx_prep.TRIGGER_OFFSET_V + mx_prep.TRIGGER_VPP / 2))
@@ -26,8 +26,9 @@ def preflight(params, root):
     mx_prep.validate_levels(limits, SOURCE_KEY, (0.0,))
     for point in params.plan():
         p = params.for_point(point)
+        # 每点幅度不同：逐点按 Y 当前映射端点核对 sine 能力与全部限值键。
+        y_preflight(mapping, limits, p, 0)
         select_mfli_output_range(p)
-        mx_prep.validate_levels(limits, sigout, mfli_output_levels(p))
         mx_prep.validate_levels(limits, MAIN_FIELD_KEY, (point.current_ma,))
         if point.mode == "sine":
             mx_prep.validate_levels(limits, SOURCE_KEY, sine_control.sine_levels(p.z_ctrl_sine_vpp))
@@ -43,7 +44,8 @@ wait = mx_prep.wait
 
 
 def connect_and_synchronize(ctx):
-    mx_prep.connect_and_synchronize(ctx, connect_devices=_connect_devices, clocks=clocks)
+    mx_prep.connect_and_synchronize(ctx, connect_devices=_connect_devices, clocks=clocks,
+                                    drive_requirements=run_format.DRIVE_REQUIREMENTS, y_needs=y_needs(0))
 
 
 def _verify_off(device, channel):

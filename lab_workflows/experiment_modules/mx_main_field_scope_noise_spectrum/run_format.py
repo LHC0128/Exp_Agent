@@ -7,6 +7,9 @@ REQUIRED_MAPPING_KEYS = (
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
     "Temp_Switch", "scope_waveform",
 )
+# Z 归零关闭、X/Y 固定直流补偿：经 steps.field_drive 按映射取 DG 通道或 MFLI 信号输出。
+FIELD_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field")
+DRIVE_REQUIREMENTS = {key: frozenset({"dc"}) for key in FIELD_KEYS}
 
 
 def format_block_reason(config):

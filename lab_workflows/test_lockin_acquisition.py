@@ -319,7 +319,8 @@ def test_mx_frequency_aggregate_keeps_scope_rate(tmp_path):
     with patch.object(workflow, "build_rf_amplitude_axis", return_value=np.array([0.1])), \
          patch.object(workflow, "build_frequency_axis", return_value=np.array([3000, 4000])), \
          patch.object(workflow, "_temperature_gated_acquire", side_effect=lambda *args, acquire, **kwargs: acquire()):
-        workflow._acquire_frequency_response(params, tmp_path, {"hf2": instr, "xy_field": Mock()}, {"y_rf": 1}, 50000, instr.device_id)
+        workflow._acquire_frequency_response(params, tmp_path, {"hf2": instr, "drives": {"Y_magnetic_field": Mock()}},
+                                             {}, 50000, instr.device_id)
     with np.load(tmp_path / "frequency_response.npz", allow_pickle=True) as saved:
         assert saved["actual_rate_sa_s"] == 234375
         assert saved["r_mean_v"].shape == (1, 2)

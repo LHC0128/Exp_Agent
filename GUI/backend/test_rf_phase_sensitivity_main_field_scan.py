@@ -18,6 +18,8 @@ from lab_workflows.setups import SETUP_ENV_VAR
 
 from . import main
 from .jobs import JobManager
+from lab_workflows.experiment_modules.z_chain_common.drive_fixtures import y_on_lockin_file
+
 from .conftest import ENHANCED_MFLI, pin_lockin
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +36,7 @@ def client(tmp_path, monkeypatch):
     for filename in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(ROOT / "params" / filename, config_dir / filename)
     pin_lockin(config_dir, ENHANCED_MFLI)
+    y_on_lockin_file(config_dir)  # MF-MOD 载波要求 Y 接在该 MFLI 的 Signal Output 上
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / "fake_runs"))

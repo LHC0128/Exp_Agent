@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, TypedDict, cast
 
@@ -16,14 +16,14 @@ from signal_generator.types import normalize_output_load
 from tec_controller import TECInstrument
 
 from ...common import load_safety_limits, validate_safety_limit
-from ...devices import create_lockin
+from ...devices import create_lockin, lockin_resource
 from ...lockin_compatibility import require_lockin_compatibility
 from ...steps import (configure_temperature_control, connect_signal_generator_routes, initialize_lockin_inputs,
                       synchronize_connected_clocks)
 from ...steps.clock import normalize_clock_source
 from ...steps.coil_drive_chain import SafetyAbort, sleep
 from ...steps.temperature import require_programmable_tec, tec_channel
-from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY
+from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY, SOURCE_KEY
 
 if TYPE_CHECKING:
     from signal_generator import DG4000Instrument
@@ -41,6 +41,7 @@ class RfPhaseDevices(TypedDict):
     gs200: GS200Instrument
     tec: TECInstrument | None
     optional_connection_errors: dict[str, str]
+    drives: dict[str, Any]
 
 
 def rf_devices(ctx) -> RfPhaseDevices:
@@ -65,27 +66,32 @@ def require_finite_limit_bounds(limits: dict, key: str) -> None:
 
 
 def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str, str]],
-                    require_capabilities: Callable[[dict | None], None]) -> None:
-    """连接 DG 路由、MFLI、GS200 与可选 TEC；连接失败统一清理会话后上抛。
+                    require_capabilities: Callable[[dict | None], None],
+                    drive_requirements: Mapping[str, frozenset[str]], y_needs: frozenset[str]) -> None:
+    """连接 DG 路由、MFLI、GS200 与可选 TEC，并解析线圈驱动；连接失败统一清理会话后上抛。
 
-    ``require_capabilities`` 校验锁相实际选件，``experiment_id`` 用于锁相兼容性检查。
+    ``require_capabilities`` 校验锁相实际选件，``experiment_id`` 用于锁相兼容性检查。路由里声明了
+    驱动能力的物理量（Z、X）经 ``resolve_drive`` 核对端点；Y 在读出锁相连上后按 ``y_needs`` 解析
+    （DG 复用已连信号源，MFLI 复用读出锁相）。
     """
+    from .drives import bind_route_drives, resolve_y_drive
+
     mapping, devices, session = ctx.mapping, rf_devices(ctx), ctx.device_session
     try:
         signals, channels = connect_signal_generator_routes(
             session, "signals", {name: (key, mapping[key]) for name, key in route_specs}
         )
         devices["signals"], devices["channels"] = signals, channels
+        devices["drives"] = bind_route_drives(
+            ctx, signals, channels, {name: key for name, key in route_specs if key in drive_requirements},
+            drive_requirements)
         lockin_cfg = mapping[LOCKIN_KEY]
-        devices["hf2"] = session.connect(
-            "hf2",
-            f"mfli://{lockin_cfg.get('host')}:{lockin_cfg.get('port')}/{lockin_cfg['device_id']}",
-            lambda: create_lockin(lockin_cfg),
-        )
+        devices["hf2"] = session.connect("hf2", lockin_resource(lockin_cfg), lambda: create_lockin(lockin_cfg))
         mfli = devices["hf2"]
         if str(mfli.model).upper() != str(lockin_cfg.get("model", "MFLI")).upper():
             raise ValueError("已连接锁相型号与设备库不一致，禁止启动输出")
         require_capabilities(mfli.capabilities)
+        resolve_y_drive(ctx, y_needs)
         actual_mapping = mapping | {LOCKIN_KEY: lockin_cfg | {"model": mfli.model, "capabilities": mfli.capabilities}}
         require_lockin_compatibility(experiment_id, ctx.params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(mfli)
@@ -106,13 +112,13 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
 
 
 def clocks(ctx):
-    """DG4000/DG900 与 MFLI 的公共 10 MHz 参考时钟严格回读。"""
-    return synchronize_connected_clocks(
-        {"signals": rf_devices(ctx)["signals"], "hf2": rf_devices(ctx)["hf2"]},
-        ctx.mapping,
-        {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY},
-        settle_wait=sleep,
-    )
+    """DG4000/DG900 与 MFLI 的公共 10 MHz 参考时钟严格回读；Y 驱动所在设备一并同步（按实例去重）。"""
+    devices = {"signals": rf_devices(ctx)["signals"], "hf2": rf_devices(ctx)["hf2"]}
+    assignments = {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}
+    y = (rf_devices(ctx).get("drives") or {}).get(RF_KEY)
+    if y is not None:
+        devices["y_drive"], assignments["y_drive"] = y.device, RF_KEY
+    return synchronize_connected_clocks(devices, ctx.mapping, assignments, settle_wait=sleep)
 
 
 def route(ctx, name) -> tuple[DG4000Instrument, int]:

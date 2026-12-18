@@ -40,7 +40,7 @@ from ...steps import (STANDARD_PRESERVED_OUTPUTS, DGChannelShutdown, ShutdownAct
 from ...steps.coil_drive_chain import SafetyAbort
 from ...steps.temperature import require_programmable_tec, tec_channel, tec_mapping
 from . import basic_carrier, mx_carrier, prep, sine_control
-from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
+from .keys import LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY
 
 # 映射键必须落在这些设备类型上；型号取自设备库的实际配置。
 EXPECTED_MAPPING = {
@@ -175,19 +175,40 @@ def connect_devices(ctx, *, experiment_id: str) -> None:
 
 
 def clocks(ctx) -> dict:
-    """DG4000 / DG900 与 MFLI 的公共 10 MHz 参考时钟严格回读。"""
-    return synchronize_connected_clocks(
-        {"signals": ctx.devices["signals"], "hf2": ctx.devices["hf2"]}, ctx.mapping,
-        {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}, settle_wait=prep.sleep)
+    """DG4000 / DG900 与 MFLI 的公共 10 MHz 参考时钟严格回读；Y 驱动所在设备一并同步（按实例去重）。"""
+    devices = {"signals": ctx.devices["signals"], "hf2": ctx.devices["hf2"]}
+    assignments = {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}
+    y = (ctx.devices.get("drives") or {}).get(RF_KEY)
+    if y is not None:
+        devices["y_drive"], assignments["y_drive"] = y.device, RF_KEY
+    return synchronize_connected_clocks(devices, ctx.mapping, assignments, settle_wait=prep.sleep)
 
 
-def connect_and_synchronize(ctx, *, connect_devices, clocks) -> None:
-    """A02 的第一步：连接（已连接则复用）并写入时钟同步回读结果。
+def bind_drives(ctx, drive_requirements, y_needs: frozenset[str]) -> None:
+    """连接后解析线圈驱动：Z/X 核对信号源路由端点，Y 按本轮载波路径的能力复用已连设备。
+
+    解析失败按连接失败处理：清理会话后上抛，不留半开会话。
+    """
+    from .drives import bind_route_drives, resolve_y_drive
+
+    try:
+        ctx.devices["drives"] = bind_route_drives(
+            ctx, ctx.devices["signals"], ctx.devices["channels"], {"z": SOURCE_KEY, "x": X_KEY}, drive_requirements)
+        resolve_y_drive(ctx, y_needs)
+    except BaseException:
+        ctx.device_session.cleanup_connection_failure()
+        raise
+
+
+def connect_and_synchronize(ctx, *, connect_devices, clocks, drive_requirements, y_needs: frozenset[str]) -> None:
+    """A02 的第一步：连接（已连接则复用）、解析线圈驱动并写入时钟同步回读结果。
 
     连接与时钟入口由实验模块传入，保持各自的测试替换点与模块级公开函数不变。
     """
     if not ctx.device_session.unique_devices():
         connect_devices(ctx)
+    if RF_KEY not in (ctx.devices.get("drives") or {}):
+        bind_drives(ctx, drive_requirements, y_needs)
     ctx.state["clock_sources"] = clocks(ctx)
     ctx.state["optional_connection_errors"] = ctx.device_session.optional_connection_errors()
 

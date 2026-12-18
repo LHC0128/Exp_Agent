@@ -24,6 +24,7 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/rf_phase_sensitivity_main_field_scan.md",
     required_devices=("DG4000", "MFLI", "GS200", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=RfPhaseSensitivityMainFieldScanParams.schema_version,
     acquisition_program="experiments/RfPhaseSensitivityMainFieldScan.py",
     analysis_program="experiments/RfPhaseSensitivityMainFieldScan_plot.py",
