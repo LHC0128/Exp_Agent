@@ -221,13 +221,14 @@ fragments:
       kind: cable
       label: X 磁场
     - a:
-        device: 王湾xy
-        port: ch2 / CH2 Output
+        device: MFLI 锁相放大器
+        port: Signal Output / V
       b:
         device: Y 小场线圈
         port: 驱动输入
       kind: cable
-      label: Y 磁场 / RF 驱动
+      label: Y 磁场 / RF 驱动（经串联电阻）
+      note: 串联电阻阻值未知；Y 直流偏置也由此输出的 offset 提供
     settings: []
   光功率:
     links:
