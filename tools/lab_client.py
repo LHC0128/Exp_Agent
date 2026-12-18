@@ -57,8 +57,9 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 FAILED_STEP_STATUSES = frozenset({"failed", "quality_failed", "cancelled"})
 ACTIVE_STATUSES = frozenset({"queued", "running"})
 JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
-# 大运行首次读取分析状态冷启动约 7 s（计算输入指纹）；analysis GET 单独放宽读超时。
-ANALYSIS_TIMEOUT_S = 60.0
+# 读分析状态要逐字节核对原始数据指纹：GUI 进程内首次读取大运行（1216_162300，7780 个文件、2.4 GB）
+# 在系统文件缓存冷时实测 103 s，之后约 1 s。analysis 与带 readout 的紧凑摘要都按此放宽读超时。
+ANALYSIS_TIMEOUT_S = 300.0
 
 _agent_views = lab_metrics._agent_views
 EXIT_OK = _agent_views.EXIT_OK
@@ -629,7 +630,7 @@ class LabClient:
             if parameter_names is not None:
                 params.extend(("parameters", name) for name in parameter_names)
             path = f"{base}/{quote(run_id, safe='')}/summary?{urlencode(params)}"
-            payload = self.get(path)
+            payload = self.get(path, timeout=ANALYSIS_TIMEOUT_S)
             try:
                 report = _agent_views.validate_run_summary_projection(
                     payload,

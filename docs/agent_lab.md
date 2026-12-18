@@ -356,7 +356,7 @@
 ### `analysis EXP RUN [--full | --table NAME [--columns a,b] [--limit N] [--offset M]]`
 
 - 调用 `LabClient.analysis_state(...)`，只读查询 `GET /api/experiments/{id}/runs/{run_id}/analysis?view=compact`：
-  固定 1 个 GET（读超时 60 s，冷启动需读完整分析状态），不 POST、不触发分析执行、不写盘、不占硬件锁。
+  固定 1 个 GET（读超时 300 s：GUI 进程内首次读取大运行要逐字节核对原始数据指纹，系统文件缓存冷时约 1–2 分钟，之后约 1 s），不 POST、不触发分析执行、不写盘、不占硬件锁。
 - 默认紧凑视图：`experiment_id`、`run_id`、`revision`（非负整数）、`status`/`error`（取 `summary.status`/`summary.error`，缺失为 `null`）、
   `options`（分析选项对象）、`steps`（每项 `id`、`status`、`error`、`artifact_count`）、`summary`（结构概览：标量原样，
   长文本截到 240 字符，记录列表折成 `{"_table": 行数, "columns": [...]}`，过深或过大的对象折成 `{"_keys": 键数}`，
