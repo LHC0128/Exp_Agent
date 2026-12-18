@@ -383,7 +383,7 @@ def test_defaults_and_preflight(tmp_path, monkeypatch):
     assert p.y_output_envelope(pm_enabled=True) == pytest.approx(
         (p.y_bias_v - (1 + math.radians(2.0)) * 0.25, p.y_bias_v + (1 + math.radians(2.0)) * 0.25))
     # 功放物理旁路：DG 直驱电压设定与回路电阻估算，拖尾补偿默认关闭。
-    assert p.z_drive_amplifier_enabled is False and p.z_tail_comp_enabled is False
+    assert p.z_tail_comp_enabled is False
     assert p.z_pulse_vpp == pytest.approx(20.0) and p.z_pulse_width_us == pytest.approx(9.0)
     assert p.pulse_vpp == pytest.approx(20.0)
     assert p.loop_resistance_ohm == pytest.approx(10.0 + 10.0 + 2.0 + 50.0)
@@ -408,7 +408,9 @@ def test_defaults_and_preflight(tmp_path, monkeypatch):
     assert ADAPTER.preflight({"Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.5})
     assert ADAPTER.preflight({"Y_BIAS_V": 9.99})
     assert ADAPTER.preflight({"Y_RF_FREQ_HZ": 6000.0})
-    assert ADAPTER.preflight({"Z_PULSE_VPP": 12.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0}) == []
+    # 源阻抗记 0 Ω 时回路 22 Ω：8 Vpp 估算 0.182 A 在 ±0.2 A 内，10 Vpp 估算 0.227 A 超限。
+    assert ADAPTER.preflight({"Z_PULSE_VPP": 8.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0}) == []
+    assert ADAPTER.preflight({"Z_PULSE_VPP": 10.0, "Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.0})
 
 
 def test_legacy_v1_v2_configs_migrate_to_demod4():
@@ -454,7 +456,7 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
     (config / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     _pin_lockin(config, ENHANCED_MFLI)
     params, loaded = preparation.preflight(RfPhaseResponseParams(), tmp_path)
-    assert params.z_drive_amplifier_enabled is False
+    assert "coil_drive_amplifier" not in loaded
     assert "coil_current_scope" not in run_format.REQUIRED_MAPPING_KEYS
     assert "Y_magnetic_field" not in run_format.REQUIRED_MAPPING_KEYS
 

@@ -10,9 +10,8 @@ FINISH_ID = "A04"
 RUN_ID = "A03"
 ANALYSIS_KEYS: tuple[str, ...] = ()
 # A02 建立链路、锁相、触发与初始 X/Y 偏置。
-CHAIN = ("X_BIAS_MV", "Y_BIAS_MV", "MAIN_FIELD_ENABLED", "MAIN_FIELD_CURRENT_MA", "PULSE_FREQ_HZ", "AMPLIFIER_GAIN_DB",
-         "AMPLIFIER_INPUT_IMPEDANCE_OHM", "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-         "AMPLIFIER_WRITE_SETTINGS", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM",
+CHAIN = ("X_BIAS_MV", "Y_BIAS_MV", "MAIN_FIELD_ENABLED", "MAIN_FIELD_CURRENT_MA", "PULSE_FREQ_HZ",
+         "Z_DRIVE_SOURCE_IMPEDANCE_OHM", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM",
          "COIL_RESISTANCE_OHM", "RESISTOR_RATED_W", "DEMOD0_IDX", "DEMOD1_IDX",
          "DEMOD_HARMONIC_2F", "DEMOD_PHASE_DEG", "DEMOD0_ORDER", "DEMOD_TC",
          "DEMOD_RATE", "DEMOD0_SIGNAL_RANGE")
@@ -27,12 +26,13 @@ SCAN = ("X_SCAN_START_MV", "X_SCAN_STOP_MV", "X_SCAN_STEP_MV",
 ACQUISITION = (
     Stage("A01", "参数、映射与安全限值预检", "准备", (), ("RUN_TAG",), display_parameters=("RUN_TAG",),
           quality_gates=("不连接硬件；脉宽不超过半个周期且不小于两倍沿宽；X/Y 网格非空；"
-                         "X_magnetic_field、Y_magnetic_field、Z 通道电平与 z_pulse_coil_current 全部在限内；"
+                         "X_magnetic_field、Y_magnetic_field、Z 通道电平与 z_pulse_coil_current 全部在限内，"
+                         "Z 脉冲峰谷不超过 DG 高阻档 ±10 V；"
                          "两路解调器同速率且走 DAQ，MFLI 至少有 2 个解调器；"
                          "用波形文件时校验 16384 点、有限、最大绝对值 1、首尾连续、period_us 与脉冲周期一致、"
                          "width_us 与 Z_PULSE_WIDTH_US 一致，电阻功耗按文件 mean(v²) 计算",)),
-    Stage("A02", "连接 DG、MFLI、1200B、GS200 并同步时钟", "准备", ("A01",), CHAIN,
-          quality_gates=("连接前过硬件门控；写 1200B 增益/阻抗并配平 Z 通道负载；"
+    Stage("A02", "连接 DG、MFLI、GS200 并同步时钟", "准备", ("A01",), CHAIN,
+          quality_gates=("连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；"
                          "振荡器 0 = 脉冲频率，第 0 路谐波 1、第 1 路谐波 2，相位均 0 并回读；"
                          "按 X_BIAS_MV/Y_BIAS_MV 给 X、Y 线圈加 DC，Y 通道不出射频；"
                          "GS200 主磁场：MAIN_FIELD_ENABLED 关闭时输出回读为 OFF 才继续，开启时按 MAIN_FIELD_CURRENT_MA 设电流并回读电流与输出；DG 与 MFLI 参考时钟严格回读一致",)),
@@ -44,7 +44,7 @@ ACQUISITION = (
                          "温控关闭窗口内只读不写盘，每 TEMP_GROUP_SIZE 个读数恢复温控后再落盘；"
                          "取消保留已完成点",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
-          quality_gates=("先关 1200B，Z 通道 DC 0 V 并关 burst/sync、X/Y 归零关输出、停两路解调传输，"
+          quality_gates=("先将 Z 通道 DC 0 V 并关 burst/sync/输出（切断线圈电流），X/Y 归零关输出、停两路解调传输，"
                          "再恢复温控与 GS200 原状态并断开全部设备",)),
 )
 ANALYSIS = (

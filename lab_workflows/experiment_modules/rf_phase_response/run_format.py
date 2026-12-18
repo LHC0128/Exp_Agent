@@ -111,7 +111,7 @@ def initial_metadata(p: RfPhaseResponseParams) -> dict[str, Any]:
                            "demod0_idx": p.demod0_idx, "pulse_vpp": p.pulse_vpp,
                            "pulse_period_us": p.pulse_period_us,
                            "estimated_peak_current_ma": p.estimated_peak_current_ma,
-                           "z_drive_amplifier_enabled": p.z_drive_amplifier_enabled,
+                           "z_drive_amplifier_enabled": False,
                            "z_drive_source_impedance_ohm": p.z_drive_source_impedance_ohm,
                            "loop_resistance_ohm": p.loop_resistance_ohm,
                            "main_field_current_ma": p.main_field_current_ma,

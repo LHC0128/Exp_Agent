@@ -1,6 +1,7 @@
-"""线圈驱动链路的共享步骤：信号源 DC、1200B 设置与安全回调、DHO900 帧配置。
+"""线圈驱动链路的共享步骤：信号源 DC、DG 高阻档直驱配置与电平上限、DHO900 帧配置。
 
-由 ``coil_drive_characterization`` 与 ``coil_constant_calibration`` 共用，只含无实验语义的
+Z 线圈由 DG4000/DG900 高阻档直驱（Aigtek 1200B 已永久拆除）：信号源 → 阻尼电阻 → Z 线圈 →
+采样电阻 → 信号源返回端。由线圈驱动链与线圈常数标定等实验共用，只含无实验语义的
 器件操作与波形配置；实验的预检、计划电平与收尾仍留在各实验模块。导入不连接仪器。
 """
 from __future__ import annotations
@@ -16,6 +17,12 @@ from ..experiment_runtime import check_cancelled
 
 # 垂直方向半屏格数；1-2-5 档位按峰值留 25% 余量后覆盖该格数。
 VERTICAL_HALF_DIVISIONS = 4.0
+# Z 线圈由 DG4000/DG900 高阻档直驱：开路电动势上限 ±10 V（20 Vpp），源阻抗固定 50 Ω。
+DG_HIGH_Z_MAX_VPP = 20.0
+DEFAULT_DRIVE_SOURCE_IMPEDANCE_OHM = 50.0
+# Aigtek 1200B 已永久拆除；旧参数快照里的功放设置键在迁移时丢弃，原始 YAML 保持不动。
+LEGACY_AMPLIFIER_KEYS = ("AMPLIFIER_GAIN_DB", "AMPLIFIER_INPUT_IMPEDANCE_OHM", "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
+                         "AMPLIFIER_WRITE_SETTINGS")
 
 
 class SafetyAbort(RuntimeError):
@@ -32,12 +39,20 @@ def sleep(seconds, *, cancellable=True):
 
 
 def current_limit(limits):
-    """线圈电流规则必须存在且上下界均为有限数（单位 A），否则拒绝开启功放。"""
+    """线圈电流规则必须存在且上下界均为有限数（单位 A），否则拒绝驱动 Z 线圈。"""
     rule = limits.get("z_pulse_coil_current") or {}
     low, high = rule.get("min"), rule.get("max")
     if low is None or high is None or not (math.isfinite(low) and math.isfinite(high)):
-        raise ValueError("params/safety_limits.yaml 缺少 z_pulse_coil_current 的有限上下界（单位 A），拒绝开启功放")
+        raise ValueError("params/safety_limits.yaml 缺少 z_pulse_coil_current 的有限上下界（单位 A），拒绝驱动 Z 线圈")
     return float(low), float(high)
+
+
+def require_dg_high_z(volts, what="Z 通道电平"):
+    """高阻档下 DG 的开路电动势上限为 ±10 V（20 Vpp）；计划电平超出时拒绝。"""
+    limit = DG_HIGH_Z_MAX_VPP / 2.0
+    for value in volts:
+        if not math.isfinite(value) or abs(value) > limit + 1e-9:
+            raise ValueError(f"{what} {value:+.4g} V 超过 DG 高阻档 ±{limit:g} V（{DG_HIGH_Z_MAX_VPP:g} Vpp）上限")
 
 
 def nice_up(value):
@@ -76,56 +91,22 @@ def capture_config(p, window_s, current_scale, *, sync=False):
         channels=channels, trigger=trigger)
 
 
-def amplifier_safety_check(ctx, preflight):
-    """1200B safety_check 回调：放行关闭输出与本次参数里的增益/阻抗写入，开启输出前重做整次预检。"""
-    def check(operation, value):
-        if operation == "output":
-            if value is not False:
-                preflight(ctx.params, ctx.root)
-            return
-        if operation not in {"gain_db", "input_impedance_ohms", "output_impedance_ohms"}:
-            raise ValueError(f"本实验不修改功放 {operation}")
-        if ctx.state.get("amp_output_on"):
-            raise ValueError("功放输出开启时不允许修改增益或阻抗；先关闭输出并确认面板")
-        preflight(ctx.params, ctx.root)
-    return check
+def configure_direct_drive(ctx):
+    """Z 通道停输出并配成高阻档：写入幅度即开路电动势，线圈电流由回路电阻（含 DG 源阻抗）决定。
 
-
-def configure_amplifier(ctx):
-    """按参数写入 1200B 的增益与输入/输出阻抗，并把信号源输出负载配成与输入阻抗一致。
-
-    1200B 没有增益与阻抗回读，写入值就是预测电流的依据；顺序是上游停输出 → 功放停输出 →
-    写输入/输出阻抗 → 写增益 → 配信号源负载。写入值连同回路电阻与预测 I/V 记入运行状态。
-    ``AMPLIFIER_WRITE_SETTINGS`` 为 false 时不写硬件，只按声明值预测。
+    回路电阻与预测 I/V 记入 ``ctx.state["amplifier"]``：键名沿用历史运行格式，
+    ``enabled=False`` 表示链路里没有功放。
     """
-    p, sg, amp = ctx.params, ctx.devices["sg"], ctx.devices["amp"]
+    p, sg = ctx.params, ctx.devices["sg"]
     sg.set_output(False)
-    amp.set_output(False)
-    ctx.state["amp_output_on"] = False
-    if p.amplifier_write_settings:
-        amp.set_input_impedance(p.amplifier_input_impedance_ohm)
-        amp.set_output_impedance(p.amplifier_output_impedance_ohm)
-        amp.set_gain_db(p.amplifier_gain_db)
-    load = "INF" if p.amplifier_input_impedance_ohm >= 1e6 else 50
+    load = "INF"
     sg.set_output_load(load)
-    written = "已写入，未回读" if p.amplifier_write_settings else "未写入，需面板一致"
-    ctx.state["amplifier"] = dict(gain_db=p.amplifier_gain_db,
-                                  input_impedance_ohm=p.amplifier_input_impedance_ohm,
-                                  output_impedance_ohm=p.amplifier_output_impedance_ohm,
-                                  source_output_load=load,
-                                  written=bool(p.amplifier_write_settings),
+    ctx.state["amplifier"] = dict(enabled=False, gain_db=0.0, source_output_load=load,
+                                  source_impedance_ohm=p.z_drive_source_impedance_ohm,
                                   loop_resistance_ohm=p.loop_resistance_ohm,
                                   predicted_amps_per_volt=p.amps_per_drive_volt)
-    ctx.outputs["功放"] = (f"{p.amplifier_gain_db:g} dB、输入 {p.amplifier_input_impedance_ohm:g} Ω、"
-                           f"输出 {p.amplifier_output_impedance_ohm:g} Ω（{written}）")
+    ctx.outputs["Z 驱动"] = f"DG 高阻档直驱（无功放），回路 {p.loop_resistance_ohm:g} Ω"
     ctx.outputs["Z 通道"] = f"输出 OFF，负载 {load}"
-
-
-def set_amp_output(ctx, enabled):
-    """开/关 1200B 输出并登记状态；安全回调据此拒绝带载改增益或阻抗。"""
-    ctx.devices["amp"].set_output(enabled)
-    ctx.state["amp_output_on"] = enabled
-    ctx.outputs["功放"] = "ON（已发送 AON，未回读）" if enabled else "OFF（已发送 AOF，未回读）"
 
 
 def set_dc(ctx, volts, safety_key):

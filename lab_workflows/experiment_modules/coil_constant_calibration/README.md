@@ -1,6 +1,6 @@
 <!-- 由 python -m tools.gen_module_readme 生成，勿手改 -->
 
-# Z 小线圈线圈常数（Aigtek）标定
+# Z 小线圈线圈常数标定
 
 实验 ID：`coil-constant-calibration`
 
@@ -15,4 +15,4 @@
 - 默认参数：`params/experiments/coil-constant-calibration.yaml`
 
 ## 相关仪器
-设备：GS200、DG4000、Aigtek 1200B、DHO900、DG900、锁相放大器。型号说明与协议见 `docs/instruments/`。
+设备：GS200、DG4000、DHO900、DG900、锁相放大器。型号说明与协议见 `docs/instruments/`。

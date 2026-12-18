@@ -39,9 +39,11 @@ class FakeSignalGenerator:
         self.arb = None
         self.output = False
         self.sync = False
+        self.output_log: list[bool] = []
 
     def set_output(self, value):
         self.output = value
+        self.output_log.append(bool(value))
 
     def set_sync_state(self, value):
         self.sync = value
@@ -53,16 +55,14 @@ class FakeSignalGenerator:
         pass
 
     def setup_dc(self, volts):
+        # 与 DG4000/DG900 驱动一致：写 DC 电平后打开输出。
         self.voltage, self.arb = volts, None
+        self.set_output(True)
 
     def setup_arbitrary(self, values, freq, amplitude, offset, output=False):
         self.arb = (np.asarray(values, float), freq, amplitude, offset)
         self.voltage, self.output = offset, output
 
-
-class FakeAmplifier:
-    def set_output(self, value):
-        pass
 
 
 class FakeResult:
@@ -111,7 +111,7 @@ class FakeContext:
         self.directory = SimpleNamespace(root=root / "run")
         (self.directory.root / "raw").mkdir(parents=True, exist_ok=True)
         sg = FakeSignalGenerator()
-        self.devices = {"sg": sg, "amp": FakeAmplifier()}
+        self.devices = {"sg": sg}
         self.devices["acquirer"] = FakeAcquirer(sg, params)
         self.state = {"data_files": []}
         self.outputs = {}
@@ -151,6 +151,10 @@ class AcquisitionTest(unittest.TestCase):
         self.assertNotIn("iv_fit", ctx.state)
         self.assertFalse(list((ctx.directory.root / "raw").glob("iv_check_*.npz")))
         self.assertEqual(ctx.state["zero_offset"]["offset_current_a"], 0.0)
+        # DG 直驱：零偏按信号源输出关（回路断开）/开（DC 0 V）两态测，不经功放。
+        self.assertEqual(ctx.devices["sg"].output_log[:3], [True, False, True])
+        self.assertTrue(list((ctx.directory.root / "raw").glob("zero_off_*.npz")))
+        self.assertTrue(list((ctx.directory.root / "raw").glob("zero_on_*.npz")))
 
     def test_saves_every_frame_when_enabled(self):
         params = fast_params(zero_save_all_frames=True)
@@ -175,7 +179,7 @@ class AcquisitionTest(unittest.TestCase):
     def test_zero_log_remembers_escalated_scale(self):
         params = fast_params()
         ctx = FakeContext(self.root, params)
-        ctx.devices["sg"].voltage = 0.05  # 68.5 mV 采样电阻电压：5 mV/div 削顶，需爬两档
+        ctx.devices["sg"].voltage = 0.5  # 直驱 70 Ω 回路约 71 mV 采样电阻电压：5 mV/div 削顶，需爬两档
         acquisition._log_zero(ctx, "dg0", 0.0, stage="A03", duration_s=0.15, interval_s=0.05,
                               save_frames=False, raw_interval_s=0.0, scale=0.005)
         scales = ctx.devices["acquirer"].scales
@@ -371,7 +375,9 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(summary["source"], "raw/pulse_*.npz")
         self.assertEqual(summary["captures"], 3)
         self.assertEqual(summary["rows"], 24)
-        self.assertAlmostEqual(summary["plus"]["mean"], 0.588, places=2)
+        # θ/π = 2·K·I·(宽度 − 沿宽)：150 mA、默认 6.9 µs 宽 1 µs 沿约 1.157π。
+        expected = 2 * params.coil_constant_hz_per_ma * 150.0 * (params.pulse_width_us - params.pulse_edge_us) * 1e-6
+        self.assertAlmostEqual(summary["plus"]["mean"], expected, places=2)
         self.assertAlmostEqual(summary["asymmetry_pi"], 0.0, places=2)
         self.assertTrue((self.run_dir / "results" / "pulse_angles.csv").is_file())
         self.assertTrue((self.run_dir / "results" / "pulse_hist_plus.png").is_file())

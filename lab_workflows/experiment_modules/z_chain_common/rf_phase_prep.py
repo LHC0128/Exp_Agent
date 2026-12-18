@@ -65,7 +65,7 @@ def require_finite_limit_bounds(limits: dict, key: str) -> None:
 
 def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str, str]],
                     require_capabilities: Callable[[dict | None], None]) -> None:
-    """连接 DG 路由、MFLI、1200B 与可选 TEC；连接失败统一清理会话后上抛。
+    """连接 DG 路由、MFLI、GS200 与可选 TEC；连接失败统一清理会话后上抛。
 
     ``require_capabilities`` 校验锁相实际选件，``experiment_id`` 用于锁相兼容性检查。
     """
@@ -88,7 +88,6 @@ def connect_devices(ctx, *, experiment_id: str, route_specs: Iterable[tuple[str,
         actual_mapping = mapping | {LOCKIN_KEY: lockin_cfg | {"model": mfli.model, "capabilities": mfli.capabilities}}
         require_lockin_compatibility(experiment_id, ctx.params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(mfli)
-        # 1200B 已物理旁路：DG4000 直驱 Z 线圈，不建立功放会话。
         main_field = mapping[MAIN_FIELD_KEY]
         devices["gs200"] = session.connect(
             "gs200", str(main_field["resource"]), lambda: GS200Instrument(main_field["resource"])

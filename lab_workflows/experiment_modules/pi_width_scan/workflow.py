@@ -20,13 +20,13 @@ class Workflow(StagedWorkflow):
     stages = ACQUISITION
     finish_id, run_id = FINISH_ID, RUN_ID
     run_format = run_format
-    output_keys = ("功放", "X 偏置", "Z 通道", "Y 射频", "共同触发", "温控", "MFLI", "主磁场", "DHO900",
+    output_keys = ("Z 驱动", "X 偏置", "Z 通道", "Y 射频", "共同触发", "温控", "MFLI", "主磁场", "DHO900",
                    "相位粗扫")
     hardware_free = ("A01", "A02")
     seal_after_run = False
     quality_errors = (preparation.SafetyAbort,)
-    output_source = "最近成功写入的命令；1200B 无状态查询，主磁场关闭与参考时钟经回读"
-    finished_message = "会话已结束；功放 OFF、Z 通道 0 V、Y 射频 OFF，温控与 GS200 已恢复"
+    output_source = "最近成功写入的命令；主磁场关闭与参考时钟经回读"
+    finished_message = "会话已结束；Z 通道 0 V、Y 射频 OFF，温控与 GS200 已恢复"
 
     def __init__(self, params, *, project_root=None, session_id=None):
         super().__init__(params, project_root=project_root, session_id=session_id)

@@ -13,71 +13,15 @@
       "read_only": false
     },
     {
-      "name": "AMPLIFIER_GAIN_DB",
-      "label": "功放增益",
-      "type": "number",
-      "default": 20.0,
-      "unit": "dB",
-      "group": "basic",
-      "minimum": 0,
-      "maximum": 20,
-      "description": "连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算",
-      "read_only": false
-    },
-    {
-      "name": "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-      "label": "功放输入阻抗",
-      "type": "number",
-      "default": 1000000.0,
-      "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1000000.0,
-          "label": "1 MΩ"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-      "label": "功放输出阻抗",
+      "name": "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+      "label": "DG 源阻抗",
       "type": "number",
       "default": 50.0,
       "unit": "Ω",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
-      "read_only": false,
-      "options": [
-        {
-          "value": 50.0,
-          "label": "50 Ω"
-        },
-        {
-          "value": 1.0,
-          "label": "1 Ω"
-        }
-      ]
-    },
-    {
-      "name": "AMPLIFIER_WRITE_SETTINGS",
-      "label": "连接时写入功放设置",
-      "type": "boolean",
-      "default": true,
-      "unit": "",
-      "group": "basic",
-      "minimum": null,
-      "maximum": null,
-      "description": "",
+      "group": "advanced",
+      "minimum": 0.0,
+      "maximum": 1000000.0,
+      "description": "DG 直驱时计入回路的信号源输出阻抗；DG4000/DG900 固定 50 Ω。",
       "read_only": false
     },
     {
@@ -247,17 +191,17 @@
       "label": "扫描的单脉冲宽度",
       "type": "array",
       "default": [
-        4.6,
-        4.8,
-        5.0,
-        5.2,
-        5.4
+        6.5,
+        6.7,
+        6.9,
+        7.1,
+        7.3
       ],
       "unit": "µs",
       "group": "advanced",
       "minimum": null,
       "maximum": null,
-      "description": "从这几个宽度里找 θ = π；每个宽度内部再重复 SHOTS_PER_WIDTH 次",
+      "description": "从这几个宽度里找 θ = π；每个宽度内部再重复 SHOTS_PER_WIDTH 次。默认围绕 130 mA 的面积预测 6.9 µs 取 ±6%",
       "read_only": false
     },
     {
@@ -276,12 +220,12 @@
       "name": "PULSE_PEAK_CURRENT_MA",
       "label": "脉冲峰值电流",
       "type": "number",
-      "default": 190.0,
+      "default": 130.0,
       "unit": "mA",
       "group": "advanced",
       "minimum": 0.1,
       "maximum": null,
-      "description": "相对基线的 +π 峰值；−π 取相反号",
+      "description": "相对基线的 +π 峰值；−π 取相反号。DG 高阻档直驱，写入幅度 Vpp = 2·I·R_loop，叠加偏置后须在 ±10 V 内（72 Ω 回路约 139 mA）。",
       "read_only": false
     },
     {
@@ -386,21 +330,18 @@
           "RUN_TAG"
         ],
         "quality_gates": [
-          "不连接硬件；z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界，脉冲峰值、偏置电平与电阻功耗全部在限内"
+          "不连接硬件；z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界，脉冲峰值、偏置电平与电阻功耗全部在限内，DG 高阻档电平不超过 ±10 V"
         ]
       },
       {
         "id": "A02",
-        "title": "连接信号源、1200B、DHO900 并同步时钟",
+        "title": "连接信号源、DHO900 并同步时钟",
         "group": "准备",
         "dependencies": [
           "A01"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -415,10 +356,7 @@
         ],
         "artifacts": [],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -432,7 +370,7 @@
           "MAX_MEMORY_DEPTH"
         ],
         "quality_gates": [
-          "连接前过硬件门控；按参数写入 1200B 增益与输入/输出阻抗，并把信号源输出负载配成一致；Z 信号源参考时钟严格回读，失败不开启任何输出"
+          "连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；Z 信号源参考时钟严格回读，失败不开启任何输出"
         ]
       },
       {
@@ -443,10 +381,7 @@
           "A02"
         ],
         "parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -475,10 +410,7 @@
           "raw/scan_*.npz"
         ],
         "display_parameters": [
-          "AMPLIFIER_GAIN_DB",
-          "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-          "AMPLIFIER_WRITE_SETTINGS",
+          "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
           "SENSE_RESISTOR_OHM",
           "DAMPING_RESISTOR_OHM",
           "COIL_RESISTANCE_OHM",
@@ -515,7 +447,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "先关闭 1200B 输出，再将 Z 通道 DC 0 V、关闭同步与输出，停止 DHO900 并断开三台设备"
+          "先将 Z 通道 DC 0 V、关闭同步与输出（切断线圈电流），再停止 DHO900 并断开两台设备"
         ]
       }
     ],
@@ -543,19 +475,7 @@
           "A02",
           "A03"
         ],
-        "AMPLIFIER_GAIN_DB": [
-          "A02",
-          "A03"
-        ],
-        "AMPLIFIER_INPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03"
-        ],
-        "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": [
-          "A02",
-          "A03"
-        ],
-        "AMPLIFIER_WRITE_SETTINGS": [
+        "Z_DRIVE_SOURCE_IMPEDANCE_OHM": [
           "A02",
           "A03"
         ],

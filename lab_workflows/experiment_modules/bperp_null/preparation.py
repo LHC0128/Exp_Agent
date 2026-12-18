@@ -11,7 +11,6 @@ import math
 from typing import TYPE_CHECKING, Any, TypedDict
 
 import numpy as np
-from aigtek_1200b import Aigtek1200BInstrument
 from gs200 import GS200Instrument
 from lockin_amplifier import DemodulatorConfig, OscillatorConfig, SignalInputConfig, demod
 from tec_controller import TECInstrument
@@ -25,10 +24,10 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       disconnect_device_mapping, initialize_lockin_inputs, restore_main_field_state,
                       run_safety_shutdown, set_temperature_switch, snapshot_main_field_state,
                       synchronize_connected_clocks)
-from ...steps.coil_drive_chain import SafetyAbort, current_limit, set_amp_output, sleep
+from ...steps.coil_drive_chain import SafetyAbort, current_limit, require_dg_high_z, sleep
 from . import z_waveform
 from .models import ARB_POINTS, BperpNullParams
-from .run_format import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
+from .run_format import (CURRENT_LIMIT_KEY, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
                          REQUIRED_MAPPING_KEYS, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY, Y_KEY)
 
 if TYPE_CHECKING:
@@ -42,7 +41,6 @@ class BperpNullDevices(TypedDict):
     signals: RoutedSignalGenerator
     channels: dict[str, int]
     hf2: Lockin
-    amp: Aigtek1200BInstrument
     gs200: GS200Instrument
     tec: TECInstrument | None
     optional_connection_errors: dict[str, str]
@@ -54,7 +52,7 @@ def bn_devices(ctx) -> BperpNullDevices:
 
 
 __all__ = [
-    "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "amplifier_safety_check",
+    "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort",
     "arm_pulse", "arm_xy_tail", "set_xy_offset", "xy_extremes", "xy_tail_shape", "clocks", "configure_bias", "configure_chain", "configure_lockin", "configure_trigger",
     "configure_main_field", "configure_z_idle", "connect", "current_limit", "disable_main_field", "enable_temperature_switch",
     "plan", "preflight", "resistor_power_w", "shutdown", "sleep", "z_output_text", "z_wave",
@@ -162,20 +160,6 @@ def set_xy_offset(ctx, axis: str, bias_v: float) -> float:
     return bias_v
 
 
-def amplifier_safety_check(ctx):
-    """1200B 安全回调：只放行关闭输出与本次参数里的增益/阻抗写入，其余一律拒绝。"""
-    def check(operation, value):
-        if operation == "output":
-            if value is not False:
-                preflight(ctx.params, ctx.root)
-            return
-        if operation not in {"gain_db", "input_impedance_ohms", "output_impedance_ohms"}:
-            raise ValueError(f"本实验不修改功放 {operation}")
-        if ctx.state.get("amp_output_on"):
-            raise ValueError("功放输出开启时不允许修改增益或阻抗；先关闭输出并确认面板")
-        preflight(ctx.params, ctx.root)
-    return check
-
 
 def _daq_selected(params: BperpNullParams, mapping) -> bool:
     """两路解调器必须在同一 DAQ 采集里同时读；请求速率落在 Scope 区间时预检拒绝。"""
@@ -203,7 +187,6 @@ def preflight(params: BperpNullParams, root):
         Y_KEY: ("signal_generator", None), TRIGGER_KEY: ("signal_generator", None),
         TEMP_SWITCH_KEY: ("signal_generator", None),
         LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
-        AMPLIFIER_KEY: ("power_amplifier", {"1200B"}),
         MAIN_FIELD_KEY: ("gs200", None), TEC_KEY: ("tec_controller", None),
     }
     for key, (kind, models) in expected.items():
@@ -223,6 +206,7 @@ def preflight(params: BperpNullParams, root):
     levels = plan(params)
     for value in (0.0, levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
+    require_dg_high_z((levels["pulse_max_v"], levels["pulse_min_v"]), "Z 脉冲峰谷电平")
     for key in (X_KEY, Y_KEY):
         validate_safety_limit(key, 0.0, limits)
     amps = params.xy_tail_amplitudes_v()
@@ -301,10 +285,6 @@ def connect(ctx):
                                                                 "capabilities": mfli.capabilities}}
         require_lockin_compatibility(EXPERIMENT_ID, ctx.params.to_external(), mapping=actual_mapping)
         initialize_lockin_inputs(mfli)
-        amp = mapping[AMPLIFIER_KEY]
-        devices["amp"] = _connect_labeled(session, "amp", str(amp["resource"]), lambda: Aigtek1200BInstrument(
-            amp["resource"], serial_number=str((amp.get("connection") or {}).get("serial_number", "0001")),
-            safety_check=amplifier_safety_check(ctx)))
         main_field = mapping[MAIN_FIELD_KEY]
         devices["gs200"] = _connect_labeled(session, "gs200", str(main_field["resource"]),
                                             lambda: GS200Instrument(main_field["resource"]))
@@ -328,24 +308,18 @@ def clocks(ctx):
 
 
 def configure_chain(ctx):
-    """写 1200B 增益与阻抗、配平信号源负载；1200B 无回读，写入值即预测依据。"""
+    """Z 通道停输出并配成高阻档：DG 直驱线圈回路（1200B 已拆除），写入电平即开路电动势。"""
     p = ctx.params
-    signals, channels, amp = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"], bn_devices(ctx)["amp"]
+    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     signals.set_output(False, channel=channels["z"])
     signals.set_burst_state(False, channel=channels["z"])
     signals.set_mod_state(False, channel=channels["z"])
-    set_amp_output(ctx, False)
-    if p.amplifier_write_settings:
-        amp.set_input_impedance(p.amplifier_input_impedance_ohm)
-        amp.set_output_impedance(p.amplifier_output_impedance_ohm)
-        amp.set_gain_db(p.amplifier_gain_db)
-    load = "INF" if p.amplifier_input_impedance_ohm >= 1e6 else 50
-    signals.set_output_load(load, channel=channels["z"])
-    ctx.state["amplifier"] = dict(gain_db=p.amplifier_gain_db,
-                                  input_impedance_ohm=p.amplifier_input_impedance_ohm,
-                                  output_impedance_ohm=p.amplifier_output_impedance_ohm,
-                                  source_output_load=load)
-    ctx.outputs["功放"] = f"{p.amplifier_gain_db:g} dB，Z 通道负载 {load}"
+    signals.set_output_load("INF", channel=channels["z"])
+    ctx.state["amplifier"] = dict(enabled=False, gain_db=0.0, source_output_load="INF",
+                                  source_impedance_ohm=p.z_drive_source_impedance_ohm,
+                                  loop_resistance_ohm=p.loop_resistance_ohm,
+                                  predicted_amps_per_volt=p.amps_per_drive_volt)
+    ctx.outputs["Z 驱动"] = f"DG 高阻档直驱（无功放），回路 {p.loop_resistance_ohm:g} Ω"
 
 
 def configure_lockin(ctx):
@@ -482,13 +456,14 @@ def enable_temperature_switch(ctx):
 
 
 def arm_pulse(ctx):
-    """上传本轮 Z 任意波（内置 ±π 双脉冲或波形文件）并 arm 无限 burst；打开 1200B 输出。"""
+    """上传本轮 Z 任意波（内置 ±π 双脉冲或波形文件）并 arm 无限 burst；打开 Z 通道输出直驱线圈。"""
     p = ctx.params
     signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
     levels = plan(p)
     limits = load_safety_limits(ctx.root)
     for value in (0.0, levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
+    require_dg_high_z((levels["pulse_max_v"], levels["pulse_min_v"]), "Z 脉冲峰谷电平")
     wave, record = z_wave(p, ctx.root)
     ctx.state["z_waveform"] = record
     signals.set_output(False, channel=channels["z"])
@@ -500,7 +475,6 @@ def arm_pulse(ctx):
     signals.set_burst_phase(0.0, channel=channels["z"])
     signals.set_burst_state(True, channel=channels["z"])
     signals.set_output(True, channel=channels["z"])
-    set_amp_output(ctx, True)
     ctx.outputs["Z 通道"] = z_output_text(p, record)
 
 
@@ -508,7 +482,7 @@ def z_output_text(p: BperpNullParams, record: dict) -> str:
     shape = (f"波形文件 {record['file']}" if record.get("source") == "file"
              else f"±π 双脉冲，宽 {p.z_pulse_width_us:g} µs")
     return (f"{shape}连续输出，周期 {p.pulse_period_us:g} µs、峰值 {p.z_peak_current_ma:g} mA、"
-            f"外触发 {p.pulse_freq_hz:g} Hz")
+            f"{p.pulse_vpp:.3g} Vpp 直驱、外触发 {p.pulse_freq_hz:g} Hz")
 
 
 def _unique_source_routes(ctx):
@@ -519,17 +493,13 @@ def _unique_source_routes(ctx):
 
 
 def shutdown(ctx):
-    """先断线圈电流，再把 Z 归零并关输出，随后恢复温控与 GS200 原状态并断开全部设备。"""
+    """先把 Z 归零并关 burst/sync/输出（切断线圈电流），X/Y 归零，随后恢复温控与 GS200 原状态并断开全部设备。"""
     devices, params = bn_devices(ctx), ctx.params
     if not devices:
         return list(disconnect_device_mapping({str(index): device
                                                for index, device in enumerate(ctx.device_session.unique_devices())}))
     channels = devices.get("channels") or {}
     signals = devices.get("signals")
-    first = run_safety_shutdown(
-        extra_actions=([ShutdownAction("发送 1200B 关闭命令", lambda: devices["amp"].set_output(False))]
-                       if devices.get("amp") else ()),
-        preserved_outputs=())
     actions = []
     main_field_state = getattr(ctx, "main_field_state", None)
     if devices.get("gs200") and main_field_state is not None:
@@ -548,19 +518,19 @@ def shutdown(ctx):
     if signals is not None and "y" in channels:
         dg_channels.append(DGChannelShutdown(signals, channels["y"], Y_KEY, "Y 静态偏置"))
     disconnect_targets = [
-        DisconnectTarget("1200B", devices.get("amp")), DisconnectTarget("MFLI", devices.get("hf2")),
+        DisconnectTarget("MFLI", devices.get("hf2")),
         DisconnectTarget("GS200", devices.get("gs200")), DisconnectTarget("TEC", devices.get("tec")),
         *[DisconnectTarget(label, device) for label, device in _unique_source_routes(ctx)],
     ]
-    second = run_safety_shutdown(
+    report = run_safety_shutdown(
         dg_channels=dg_channels,
         temperature_switch=(TemperatureSwitchRestore(signals, channels["temp"])
                             if signals is not None and "temp" in channels else None),
         extra_actions=actions,
         disconnect_targets=disconnect_targets,
         preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, TRIGGER_KEY))
-    ctx.outputs.update({"功放": "OFF（已发送 AOF）", "X 偏置": "OFF，已归零", "Y 偏置": "OFF，已归零",
+    ctx.outputs.update({"X 偏置": "OFF，已归零", "Y 偏置": "OFF，已归零",
                         "Z 通道": "DC 0 V + OFF，burst/sync OFF", "温控": "ON（已恢复）",
                         "MFLI": "已停止解调传输", "Y 射频": "OFF（本实验未使用）",
                         **({"主磁场": "已恢复原状态"} if main_field_state else {})})
-    return first.action_errors + second.action_errors, second.disconnect_errors
+    return report.action_errors, report.disconnect_errors

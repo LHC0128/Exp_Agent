@@ -145,15 +145,6 @@ class FakeSignals:
         return 25.0
 
 
-class FakeAmp:
-    """1200B 假对象：只记录 AON/AOF。"""
-
-    def __init__(self):
-        self.states = []
-
-    def set_output(self, enabled):
-        self.states.append(bool(enabled))
-
 
 class FakeDirectory:
     """不落盘的运行目录替身；记录配置更新的时刻是否已恢复温控。"""
@@ -223,7 +214,7 @@ class FakeContext:
         self.mapping = {"temperature": {"channel": 1}}
         signals = FakeSignals()
         self.devices = {"signals": signals, "channels": dict(CHANNELS), "hf2": SimpleNamespace(device_id="dev1"),
-                        "tec": None, "amp": FakeAmp()}
+                        "tec": None}
         self.directory = FakeDirectory(root / "run", signals)
         self.state = {"data_files": [], "actual_rates": {"demod0_Sa_s": 1000.0}}
         self.outputs = {}
@@ -430,8 +421,8 @@ class AcquisitionTest(unittest.TestCase):
         with patch.object(acquisition, "_arm_width", record):
             self.run_phase_scan(ctx)
         self.assertEqual(armed, [4.7])
-        # 打脉冲前必须发 AON，否则脉冲到不了线圈。
-        self.assertEqual(ctx.devices["amp"].states, [True])
+        # DG 直驱：写入幅度按目标峰值电流与回路电阻换算，不经功放。
+        self.assertIn("直驱", ctx.outputs["Z 通道"])
 
     def test_phase_scan_groups_temperature_like_scan(self):
         params = fast_params(scan_rf_phase_count=1)
@@ -666,23 +657,6 @@ class PreparationTest(unittest.TestCase):
             def sync(self):
                 pass
 
-        class FakeAmp(outer.FakeDevice):
-            def __init__(self):
-                super().__init__("amp")
-                self.output, self.settings = None, {}
-
-            def set_output(self, state):
-                self.output = state
-
-            def set_gain_db(self, value):
-                self.settings["gain_db"] = value
-
-            def set_input_impedance(self, value):
-                self.settings["input_impedance_ohms"] = value
-
-            def set_output_impedance(self, value):
-                self.settings["output_impedance_ohms"] = value
-
         class FakeScope(outer.FakeDevice):
             def __init__(self):
                 super().__init__("scope")
@@ -734,7 +708,7 @@ class PreparationTest(unittest.TestCase):
             def get_temperature(self, channel=1):
                 return 25.0
 
-        return dict(dg=FakeDG(), signals=FakeSignals, lockin=FakeLockin(), amp=FakeAmp(),
+        return dict(dg=FakeDG(), signals=FakeSignals, lockin=FakeLockin(),
                     scope=FakeScope(), gs=FakeGS(), tec=FakeTec())
 
     def build_context(self, params):
@@ -753,7 +727,7 @@ class PreparationTest(unittest.TestCase):
         patches = [
             patch.object(shared_prep, "connect_signal_generator_routes", side_effect=routes),
             patch.object(shared_prep, "create_lockin", side_effect=lambda config: fakes["lockin"]),
-            patch.object(shared_prep, "Aigtek1200BInstrument", side_effect=lambda *a, **k: fakes["amp"]),
+
             patch.object(shared_prep, "create_oscilloscope", side_effect=lambda config: fakes["scope"]),
             patch.object(shared_prep, "GS200Instrument", side_effect=lambda *a, **k: fakes["gs"]),
             patch.object(shared_prep, "TECInstrument", side_effect=lambda *a, **k: fakes["tec"]),
@@ -776,8 +750,11 @@ class PreparationTest(unittest.TestCase):
         self.assertFalse(fakes["gs"].output)
         self.assertFalse(ctx.state["main_field"]["output_after"])
         preparation.configure_chain(ctx)
-        self.assertEqual(fakes["amp"].output, False)
-        self.assertEqual(fakes["amp"].settings["gain_db"], params.amplifier_gain_db)
+        # DG 高阻档直驱：Z 通道配 INF 负载，电流按 72 Ω 回路估算，链路里没有功放。
+        self.assertIn(("load", None, "INF"), fakes["dg"].calls)
+        self.assertEqual(ctx.state["amplifier"]["enabled"], False)
+        self.assertAlmostEqual(ctx.state["amplifier"]["loop_resistance_ohm"], 72.0)
+        self.assertAlmostEqual(params.pulse_vpp, 2 * params.z_peak_current_ma * 1e-3 * 72.0)
         preparation.configure_lockin(ctx)
         # 100 kSa/s 超过 MFLI 自动选模阈值：走解调 Scope，传输率保持原值，参数只记录请求值。
         self.assertEqual(ctx.state["lockin"]["requested_rate_Sa_s"], params.demod0_rate_sa_s)
@@ -796,7 +773,6 @@ class PreparationTest(unittest.TestCase):
         action_errors, disconnect_errors = preparation.shutdown(ctx)
         self.assertEqual((action_errors, disconnect_errors), ((), ()))
         self.assertTrue(fakes["gs"].output)
-        self.assertEqual(fakes["amp"].output, False)
         self.assertTrue(fakes["scope"].stopped)
         # 收尾把 Z 通道归零并关输出，随后恢复温控（温控开关输出保持 ON）。
         self.assertIn(("dc", None, 0.0), fakes["dg"].calls)
@@ -908,7 +884,7 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(point["c0"]["abs_v"], abs(c0), delta=5e-5)
         self.assertAlmostEqual(point["c_plus1"]["abs_v"], abs(cp), delta=5e-5)
         self.assertAlmostEqual(point["c_minus1"]["abs_v"], abs(cm), delta=5e-5)
-        self.assertAlmostEqual(summary["ratio_to_electrical"], summary["tau_pi_us"] / 5.122, places=9)
+        self.assertAlmostEqual(summary["ratio_to_electrical"], summary["tau_pi_us"] / 6.9, places=9)
         self.assertTrue((self.run_dir / "results" / "r_vs_width.png").is_file())
         chart = json.loads((self.run_dir / "results" / "r_vs_width.chart.json").read_text(encoding="utf-8"))
         self.assertEqual(chart["schema_version"], 1)
@@ -986,8 +962,8 @@ class AnalysisTest(unittest.TestCase):
         self.assertAlmostEqual(summary["tau_pi_us"], TRUE_TAU_PI_US, places=4)
         self.assertAlmostEqual(summary["fit"]["tau0_us"], TRUE_TAU0_US, places=3)
         self.assertAlmostEqual(summary["fit"]["r_max_v"], TRUE_R_MAX_V, places=4)
-        self.assertAlmostEqual(summary["ratio_to_electrical"], TRUE_TAU_PI_US / 5.122, places=6)
-        self.assertEqual(summary["electrical_pi_width_us"], 5.122)
+        self.assertAlmostEqual(summary["ratio_to_electrical"], TRUE_TAU_PI_US / 6.9, places=6)
+        self.assertEqual(summary["electrical_pi_width_us"], 6.9)
         self.assertEqual(summary["fit_quality"], "good")
         self.assertTrue(summary["keep"])
         self.assertTrue(all(item["keep"] for item in summary["points"]))
@@ -1087,6 +1063,27 @@ class ParamsTest(unittest.TestCase):
         self.assertEqual(derived["acquisition_count"], len(p.widths_us()) * p.n_repeat * 4)
         self.assertEqual(derived["scan_phases_deg"], p.scan_phases_deg())
 
+    def test_schema_2_snapshot_with_amplifier_keys_migrates_to_direct_drive(self):
+        # 1200B 拆除前的快照带 AMPLIFIER_*：迁移时丢弃，回路按 DG 源阻抗 50 Ω 计 72 Ω。
+        legacy = models.PiWidthScanParams.from_external(
+            {"RUN_TAG": "old", "Z_PEAK_CURRENT_MA": 100.0, "AMPLIFIER_GAIN_DB": 20.0,
+             "AMPLIFIER_INPUT_IMPEDANCE_OHM": 1e6, "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": 50.0,
+             "AMPLIFIER_WRITE_SETTINGS": True}, schema_version=2)
+        self.assertAlmostEqual(legacy.z_drive_source_impedance_ohm, 50.0)
+        self.assertAlmostEqual(legacy.loop_resistance_ohm, 72.0)
+        self.assertAlmostEqual(legacy.pulse_vpp, 2 * 0.1 * 72.0)
+        self.assertNotIn("AMPLIFIER_GAIN_DB", legacy.to_external())
+        with self.assertRaises(ValueError):
+            models.PiWidthScanParams.from_external({"AMPLIFIER_GAIN_DB": 20.0},
+                                                   schema_version=models.PiWidthScanParams.schema_version)
+
+    def test_direct_drive_rejects_peak_current_beyond_dg_high_z(self):
+        # 72 Ω 回路下 20 Vpp 对应 138.9 mA：139 mA 需 20.02 Vpp，预检拒绝。
+        self.assertEqual([e for e in models.PiWidthScanParams(z_peak_current_ma=138.0).validate()
+                          if "Z_PEAK_CURRENT_MA" in e], [])
+        errors = models.PiWidthScanParams(z_peak_current_ma=139.0).validate()
+        self.assertTrue(any("20 Vpp" in error for error in errors), errors)
+
     def test_preflight_rejects_two_phases(self):
         for count in (0, 2, 13):
             errors = models.PiWidthScanParams(scan_rf_phase_count=count).validate()
@@ -1109,7 +1106,7 @@ class ParamsTest(unittest.TestCase):
 
     def test_predicted_width_uses_coil_constant(self):
         p = models.PiWidthScanParams()
-        self.assertAlmostEqual(p.predicted_width_us(), 1.0 + 1e6 / (2 * 653.79 * 190.0), places=9)
+        self.assertAlmostEqual(p.predicted_width_us(), 1.0 + 1e6 / (2 * 653.79 * 130.0), places=9)
 
     def test_rf_phase_grid_and_offset(self):
         p = models.PiWidthScanParams()
@@ -1122,7 +1119,7 @@ class ParamsTest(unittest.TestCase):
         self.assertEqual(q.rf_phase_angles_deg()[-1], 100.0)
         self.assertEqual(len(q.rf_phase_angles_deg()), 6)
         # 粗扫脉宽由参数给定，与扫描网格无关。
-        self.assertEqual(p.phase_check_width_us, 5.0)
+        self.assertEqual(p.phase_check_width_us, 7.0)
 
     def test_preflight_rejects_invalid_phase_check_width(self):
         zero = models.PiWidthScanParams(phase_check_width_us=0.0)

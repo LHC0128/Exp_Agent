@@ -18,6 +18,21 @@ def test_default_yaml_round_trip():
     assert params.validate() == []
 
 
+def test_schema_1_snapshot_drops_amplifier_keys_and_uses_direct_drive():
+    """1200B 拆除后 v1 快照的功放设置删掉；预测 I/V = 1/(采样 + 阻尼 + 线圈 + DG 源阻抗)。"""
+    legacy = CoilConstantCalibrationParams().to_external()
+    legacy.pop("Z_DRIVE_SOURCE_IMPEDANCE_OHM")
+    legacy.update({"AMPLIFIER_GAIN_DB": 20.0, "AMPLIFIER_INPUT_IMPEDANCE_OHM": 1e6,
+                   "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": 50.0, "AMPLIFIER_WRITE_SETTINGS": True,
+                   "COIL_RESISTANCE_OHM": 2.0})
+    params = CoilConstantCalibrationParams.from_external(legacy, schema_version=1)
+    assert "AMPLIFIER_GAIN_DB" not in params.to_external()
+    assert params.loop_resistance_ohm == pytest.approx(72.0)
+    assert params.amps_per_drive_volt == pytest.approx(1 / 72.0)
+    with pytest.raises(ValueError, match="AMPLIFIER_GAIN_DB"):
+        CoilConstantCalibrationParams.from_external({"AMPLIFIER_GAIN_DB": 20.0}, schema_version=2)
+
+
 def test_missing_main_field_flag_is_inferred_from_current():
     external = CoilConstantCalibrationParams().to_external()
     external.pop("MAIN_FIELD_ENABLED")
@@ -32,7 +47,8 @@ def test_current_axis_is_bidirectional_without_repeating_endpoints():
     forward = params.forward_currents_ma()
     targets = params.current_targets_ma()
     directions = params.current_directions()
-    assert forward == [-200.0, -150.0, -100.0, -50.0, 0.0, 50.0, 100.0, 150.0, 200.0]
+    # DG 直驱默认 ±100 mA（70 Ω 回路约 7 V，留在高阻档 ±10 V 内）。
+    assert forward == [-100.0, -75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0, 100.0]
     assert targets == [*forward, *forward[-2::-1]]
     assert directions.count("reverse") == len(forward) - 1
     assert replace(params, bidirectional_scan=False).current_targets_ma() == forward
@@ -49,7 +65,9 @@ def test_anchor_geometry():
 
 
 @pytest.mark.parametrize("changes, message", [
-    ({"amplifier_gain_db": 7.3}, "0.5 dB"),
+    ({"z_drive_source_impedance_ohm": -1.0}, "Z_DRIVE_SOURCE_IMPEDANCE_OHM"),
+    ({"current_start_ma": -150.0, "current_stop_ma": 150.0}, "高阻档"),
+    ({"dc_check_currents_ma": [-150.0, 0.0, 150.0]}, "高阻档"),
     ({"prediction_polarity": "unselected"}, "PREDICTION_POLARITY"),
     ({"current_step_ma": 0.0}, "CURRENT_STEP_MA"),
     ({"dc_check_currents_ma": [0.0, 10.0]}, "至少需要 3"),
@@ -64,7 +82,7 @@ def test_validation_rejects_unsupported_plans(changes, message):
 def test_schema_keeps_stable_external_keys_and_units():
     schema = CoilConstantCalibrationParams().schema()
     fields = {field["name"]: field for field in schema["fields"]}
-    assert fields["AMPLIFIER_GAIN_DB"]["unit"] == "dB"
+    assert fields["Z_DRIVE_SOURCE_IMPEDANCE_OHM"]["unit"] == "Ω"
     assert fields["CURRENT_STEP_MA"]["unit"] == "mA"
     assert fields["MAIN_FIELD_MA"]["unit"] == "mA"
     assert fields["MAIN_FIELD_CENTER_HZ"]["unit"] == "Hz"
@@ -77,4 +95,4 @@ def test_derive_preview_reports_geometry():
     assert derived["crossing_inside"] is False and derived["linear_case"] is True
     assert derived["anchor_center_hz"] == pytest.approx(150_000.0)
     assert len(derived["predicted_centers_hz"]) == 17
-    assert derived["predicted_amps_per_volt"] == pytest.approx(10.0 ** (10.0 / 20.0) / 70.0)
+    assert derived["predicted_amps_per_volt"] == pytest.approx(1.0 / 70.0)

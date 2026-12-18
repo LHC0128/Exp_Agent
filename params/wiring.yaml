@@ -85,15 +85,9 @@ objects:
   - AuxOut2 内部值
   - RF 解调器输入（索引 1）
   settings: []
-- name: Aigtek 1200B 线圈驱动功放
-  ports:
-  - Input
-  - Output +
-  - Output − / GND
-  settings: []
 - name: 阻尼电阻
   ports:
-  - A（功放侧）
+  - A（驱动侧）
   - B（线圈侧）
   settings: []
 - name: Z 方向线圈
@@ -326,10 +320,10 @@ fragments:
         device: 王湾z
         port: ch1 / CH1 Output
       b:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Input
+        device: 阻尼电阻
+        port: A（驱动侧）
       kind: cable
-      label: Z 驱动
+      label: Z 直驱（BNC 芯线，高阻档）
       cable: BNC
     - a:
         device: 王湾z
@@ -340,14 +334,6 @@ fragments:
       kind: cable
       label: 同步触发
       cable: BNC
-    - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output +
-      b:
-        device: 阻尼电阻
-        port: A（功放侧）
-      kind: cable
-      label: 功放输出 +
     - a:
         device: 阻尼电阻
         port: B（线圈侧）
@@ -365,13 +351,14 @@ fragments:
       kind: cable
       label: 线圈电流
     - a:
-        device: Aigtek 1200B 线圈驱动功放
-        port: Output − / GND
+        device: 王湾z
+        port: ch1 / CH1 Output
       b:
         device: 采样电阻
         port: B（返回地侧）
       kind: cable
-      label: 返回地
+      label: 返回地（BNC 屏蔽层）
+      cable: BNC
     - a:
         device: 采样电阻
         port: A（采样点）

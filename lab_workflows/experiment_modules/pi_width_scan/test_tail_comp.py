@@ -60,10 +60,11 @@ class TailWaveformTest(unittest.TestCase):
         self.assertAlmostEqual(record["scale"], scale)
         self.assertAlmostEqual(float(np.max(np.abs(wave))), 1.0)
         self.assertLess(record["antisymmetry_error"], 1e-9)
-        # 7.93 µs 的精确尾与 10_tail_compensation 的工作波形一致（A = 0.1139，约 −21.6 mA）。
+        # 7.93 µs 的精确尾与 10_tail_compensation 的工作波形一致（A = 0.1139，190 mA 时约 −21.6 mA）；
+        # 尾起点电流随峰值电流线性缩放。
         record_793 = preparation.pulse_wave(p, 7.93)[1]
         self.assertAlmostEqual(record_793["tail_a"], 0.1139, places=3)
-        self.assertAlmostEqual(record_793["tail_start_current_ma"], -21.6, delta=0.2)
+        self.assertAlmostEqual(record_793["tail_start_current_ma"], -21.6 * p.z_peak_current_ma / 190.0, delta=0.2)
         # 尾幅随脉宽单调增大。
         amplitudes = [preparation.pulse_wave(p, w)[1]["tail_a"] for w in (4.0, 6.0, 8.0, 10.0, 12.0)]
         self.assertEqual(amplitudes, sorted(amplitudes))
@@ -84,9 +85,9 @@ class TailPreflightTest(unittest.TestCase):
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
 
     def test_power_check_uses_waveform_mean_square(self):
-        # 额定 0.5 W：矩形占空比与真实波形都在限内（约 0.04 W），mean(v²) = 1 时 0.36 W 超过一半额定。
+        # 130 mA、额定 0.3 W：矩形占空比与真实波形都在限内（约 0.02 W），mean(v²) = 1 时 0.169 W 超过一半额定。
         p = fast_params(z_tail_comp_enabled=True, z_pulse_width_start_us=4.0, z_pulse_width_stop_us=12.0,
-                        resistor_rated_w=0.5)
+                        resistor_rated_w=0.3)
         preparation.preflight(p, self.root)
         real = preparation.pulse_wave
         seen = []

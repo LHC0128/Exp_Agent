@@ -19,7 +19,7 @@ from ..z_chain_common.keys import (
 from .models import RfPhaseSensitivityParams
 from ...common import atomic_write
 
-# 1200B 已物理旁路：DG 直驱不再要求 coil_drive_amplifier 映射。
+# 1200B 已永久拆除：DG 直驱不再要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (
     SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
     MAIN_FIELD_KEY, TEC_KEY,
@@ -65,7 +65,7 @@ def initial_metadata(p: RfPhaseSensitivityParams) -> dict[str, Any]:
                                  actual_temperature_c=None, controlled_by_experiment=False),
                 predicted=dict(z_pulse_vpp=p.pulse_vpp, pulse_period_us=p.pulse_period_us,
                                estimated_peak_current_ma=p.estimated_peak_current_ma,
-                               z_drive_amplifier_enabled=p.z_drive_amplifier_enabled,
+                               z_drive_amplifier_enabled=False,
                                z_drive_source_impedance_ohm=p.z_drive_source_impedance_ohm,
                                loop_resistance_ohm=p.loop_resistance_ohm,
                                pm_sweep_order_hz=p.sweep_order_hz,

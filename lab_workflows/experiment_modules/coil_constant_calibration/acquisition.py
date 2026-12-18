@@ -1,6 +1,6 @@
 """零偏/直流核对、引导与主扫描；每个原子采集窗口先恢复温控再写盘。
 
-纯电学帧（功放零偏、直流 I–V 核对、逐点采样电阻电流）不进温控窗口：读电流不需要关温控，
+纯电学帧（驱动零偏、直流 I–V 核对、逐点采样电阻电流）不进温控窗口：读电流不需要关温控，
 关一次只会让 TEC 断供一次长传输。只有原子 R 频点按普通气室六步时序门控，文件在恢复温控后保存。
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ from ...experiment_runtime import check_cancelled
 from ...steps import set_temperature_switch
 from ...steps.acquisition_window import DeferredAcquisitionWrites, acquisition_window
 from ...steps.coil_drive_chain import (VERTICAL_HALF_DIVISIONS, SafetyAbort, capture_config,
-                                       scale_for, set_amp_output, set_dc, sleep)
+                                       require_dg_high_z, scale_for, set_dc, sleep)
 from ..mx_y_rf_sensitivity.acquisition import acquire_r, summarize_r
 from . import scan
 from .run_format import SOURCE_KEY
@@ -127,13 +127,21 @@ def _measure_current_point(ctx, path, meta) -> dict:
 
 # ---- A04 零偏与直流 I–V 核对 ----
 def measure_zero_and_dc_check(ctx) -> dict:
+    """DG 输出关/开两态（DC 0 V）测零偏，再按 DC_CHECK_CURRENTS_MA 实测直驱回路 I–V。
+
+    输出 OFF 时回路断开，给出示波器读数基线；帧名 ``zero_off``/``zero_on`` 沿用历史格式。
+    """
     p, root = ctx.params, ctx.directory.root
-    set_amp_output(ctx, False)
+    sg = ctx.devices["sg"]
     set_dc(ctx, 0.0, SOURCE_KEY)
+    sg.set_output(False)
+    ctx.outputs["Z 通道"] = "DC 0 V + OFF（零偏基线）"
+    sleep(p.settle_s)
     config = capture_config(p, p.zero_window_s, 0.01)
     off_means = [_dc_sample(ctx, config, root / "raw" / f"zero_off_{index:02d}.npz",
                             {"kind": "zero_off"})[0] for index in range(p.zero_frames)]
-    set_amp_output(ctx, True)
+    sg.set_output(True)
+    ctx.outputs["Z 通道"] = "DC 0 V + ON（直驱线圈）"
     sleep(p.settle_s)
     on_means, noises = [], []
     for index in range(p.zero_frames):
@@ -148,6 +156,7 @@ def measure_zero_and_dc_check(ctx) -> dict:
     for index, target_ma in enumerate(p.dc_check_currents_ma):
         volts = float(target_ma) * 1e-3 / p.amps_per_drive_volt
         validate_safety_limit(SOURCE_KEY, volts)
+        require_dg_high_z((volts,), "直流 I–V 核对电平")
         set_dc(ctx, volts, SOURCE_KEY)
         sleep(p.settle_s)
         scale = _dc_scale(abs(float(target_ma)) * 1e-3, p.sense_resistor_ohm)
@@ -283,6 +292,8 @@ def measure_scan(ctx) -> dict:
             volts = scan.drive_voltage_for_current(p, target_ma, amps_per_drive_volt=dc_check["k_a_per_v"],
                                                    offset_a=dc_check["offset_fit_a"])
             validate_safety_limit(SOURCE_KEY, volts)
+            # 按 A04 实测 k 换算；k 偏低时电平可能超出预检时按 1/R_loop 估的范围，写入前再按高阻档上限拦截。
+            require_dg_high_z((volts,), f"电流 {target_ma:g} mA 的 Z 驱动电平")
             set_dc(ctx, volts, SOURCE_KEY)
             sleep(p.current_settle_time_s)
             point_dir = raw / f"current_{index:03d}"

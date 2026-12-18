@@ -1,4 +1,4 @@
-"""零偏/增益、正弦扫频、脉冲阶跃三段测量；每帧采集后立即保存到 raw/。
+"""零偏/I-V 核对、正弦扫频、脉冲阶跃三段测量；每帧采集后立即保存到 raw/。
 
 纯电学工具，不连接 TEC、不操作温控开关，因此不适用普通气室的关温控采集窗口。
 """
@@ -15,7 +15,7 @@ from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import arm_sync_output
 from . import processing
 from .preparation import (VERTICAL_HALF_DIVISIONS, SafetyAbort, capture_config, current_limit, plan,
-                          pulse_window_s, scale_for, set_amp_output, set_dc, sleep)
+                          pulse_window_s, scale_for, set_dc, sleep)
 from .run_format import SOURCE_KEY
 from ...experiments.coil_drive_preparation import coil_devices
 
@@ -104,19 +104,25 @@ def _progress(stage, label, index, total, started):
 
 
 def measure_zero_and_gain(ctx):
-    """功放关/开两态、信号源 DC 0 V 下的平均采样电压之差为零偏；再用小直流核对增益。"""
-    p = ctx.params
-    set_amp_output(ctx, False)
+    """DG 输出关/开两态、DC 0 V 下的平均采样电压之差为零偏；再用小直流核对回路 I/V。
+
+    DG 直驱：输出 OFF 时回路断开，给出示波器读数基线；输出 ON 且 DC 0 V 时读到信号源零偏。
+    帧名 ``zero_off``/``zero_on`` 沿用历史格式。
+    """
+    p, sg = ctx.params, coil_devices(ctx)["sg"]
     set_dc(ctx, 0.0)
-    coil_devices(ctx)["sg"].set_sync_state(True)
-    ctx.outputs["Z 通道"] = "DC 0 V + ON，同步 ON"
+    sg.set_sync_state(True)
+    sg.set_output(False)
+    ctx.outputs["Z 通道"] = "DC 0 V + OFF，同步 ON"
+    sleep(p.settle_s)
     config = capture_config(p, p.zero_window_s, 0.01)
     means = {"zero_off": [], "zero_on": []}
     noise = []
     total, started = 2 * p.zero_frames + 1, time.monotonic()
     for kind in ("zero_off", "zero_on"):
         if kind == "zero_on":
-            set_amp_output(ctx, True)
+            sg.set_output(True)
+            ctx.outputs["Z 通道"] = "DC 0 V + ON，同步 ON"
             sleep(p.settle_s)
         for index in range(p.zero_frames):
             _, sense = capture(ctx, f"{kind}_{index:02d}", config, {"kind": kind})
@@ -141,14 +147,14 @@ def measure_zero_and_gain(ctx):
     ctx.state["gain_check"] = dict(drive_v=drive, measured_amps_per_volt=measured,
                                    predicted_amps_per_volt=p.amps_per_drive_volt,
                                    ratio=measured / p.amps_per_drive_volt)
-    _progress("A03", "增益核对", total, total, started)
+    _progress("A03", "I/V 核对", total, total, started)
     if measured > p.gain_tolerance * p.amps_per_drive_volt:
-        raise SafetyAbort(f"实测 I/V={measured:.4g} A/V 超过按 {p.amplifier_gain_db:g} dB、"
-                          f"{p.amplifier_output_impedance_ohm:g} Ω 输出阻抗与 {p.loop_resistance_ohm:g} Ω 回路预测的 "
-                          f"{p.amps_per_drive_volt:.4g} A/V 的 {p.gain_tolerance:g} 倍；核对功放增益与阻抗是否生效")
+        raise SafetyAbort(f"实测 I/V={measured:.4g} A/V 超过按 {p.loop_resistance_ohm:g} Ω 回路（含 DG 源阻抗 "
+                          f"{p.z_drive_source_impedance_ohm:g} Ω）预测的 {p.amps_per_drive_volt:.4g} A/V 的 "
+                          f"{p.gain_tolerance:g} 倍；核对 DG 负载档位（应为高阻）与回路是否短路")
     if measured < p.gain_lower_ratio * p.amps_per_drive_volt:
         raise SafetyAbort(f"实测 I/V={measured:.4g} A/V 低于同一预测值 {p.amps_per_drive_volt:.4g} A/V 的 "
-                          f"{p.gain_lower_ratio:g} 倍；核对功放增益、输入/输出阻抗是否生效与回路接线")
+                          f"{p.gain_lower_ratio:g} 倍；核对回路接线、阻尼/采样电阻与 DG 输出是否打开")
 
 
 def measure_transfer(ctx):

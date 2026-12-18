@@ -18,7 +18,7 @@ focus:
     why: 论文主线「周期控制突破静态 Mx 的相位斜率天花板」的实验实现。±π 脉冲受 Z 线圈慢拖尾和面积不对称拖累、噪声大，主线改为正弦控制，π 脉冲放附录。
     picture: 整流有效场 ∝ J₁(β)·Ω_rf·sinφ。β = 1.84 时斜率最大，为理想 π 的 0.84，且 ∝ Ω_rf/Γ，直到 Ω_rf 接近载频为止。
     now: 5 kHz 同批配对两次复现。标准构型最佳底噪约 27 µrad/√Hz；正弦 4 Vpp 底噪 0.71 µrad/√Hz、斜率 14.6 V/rad。1–1000 Hz 频段自 2 Vpp 起停在约 1.6 µrad/√Hz，疑似源相噪地板。
-    next: 测 DG 与 MFLI 的相对相位噪声；撤掉 1200B 后 Z 幅度扫过 J₁ 零点，原位标定 β。
+    next: 测 DG 与 MFLI 的相对相位噪声；1200B 已永久拆除、Z 改由 DG 直驱，在直驱下让 Z 幅度扫过 J₁ 零点，原位标定 β。
   - id: pi-pulse-z-tail
     question: Z 脉冲的实测 π 宽为什么偏离面积预测，Z 场慢拖尾占多少
     experiments: [pi-width-scan, pi-pulse-calibration, z-chain-stability]
@@ -56,7 +56,16 @@ parameters:
     date: 2026-12-14
     setup: default
     status: recorded
-    note: Y 0.05 Vpp、主场 −25.2 µA，2.8–3.0 Vpp 平顶；Y 0.5 Vpp 的 5×5 网格也在 2.9 Vpp 取最大。当日设备映射仍登记 1200B，是否经功放未记录，撤掉 1200B 复测后更新。
+    note: Y 0.05 Vpp、主场 −25.2 µA，2.8–3.0 Vpp 平顶；Y 0.5 Vpp 的 5×5 网格也在 2.9 Vpp 取最大。当日设备映射仍登记 1200B，是否经功放未记录；1200B 已永久拆除（见 z_drive_loop_resistance），DG 直驱下复测后更新。
+  - id: z_drive_loop_resistance
+    quantity: Z 线圈 DG 直驱回路总电阻（DG 源阻抗 50 + 阻尼 10 + 线圈约 2 + 采样 10）
+    value: 72
+    unit: Ω
+    source_run: null
+    date: null
+    setup: default
+    status: recalled
+    note: Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。72 Ω 是实验默认参数里各元件额定值之和，未实测；预测 I/V ≈ 1/72 A/V，高阻档 ±10 V 约 ±139 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。coil-drive-characterization 实测直驱回路后改为 recorded。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
 
 anchors:
   - name: gyromagnetic_ratio
@@ -70,7 +79,7 @@ anchors:
   - name: z_coil
     value: 650
     unit: Hz/mA
-    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，I = 190 mA 时约 4 µs，加上沿宽才是实测脉宽。历史上有多个 Z 线圈。
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史上有多个 Z 线圈。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms

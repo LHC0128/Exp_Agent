@@ -22,13 +22,13 @@ class Workflow(StagedWorkflow):
     stages = ACQUISITION
     finish_id, run_id = FINISH_ID, RUN_ID
     run_format = run_format
-    output_keys = ("功放", "Z 通道", "DHO900")
+    output_keys = ("Z 驱动", "Z 通道", "DHO900")
     hardware_free = ("A01", "A02")
     seal_after_run = False
     new_directory_on_rerun = False
     quality_errors = (preparation.SafetyAbort,)
-    output_source = "最近成功写入的命令；1200B 无状态查询，信号源与示波器未额外回读"
-    finished_message = "会话已结束；功放 OFF、Z 通道 0 V 并关闭输出"
+    output_source = "最近成功写入的命令；信号源与示波器未额外回读"
+    finished_message = "会话已结束；Z 通道 0 V 并关闭输出"
 
     def __init__(self, params, *, project_root=None, session_id=None):
         super().__init__(params, project_root=project_root, session_id=session_id)
@@ -71,8 +71,7 @@ class Workflow(StagedWorkflow):
         action_errors, disconnect_errors = preparation.shutdown(self)
         errors = [*action_errors, *disconnect_errors]
         self.state["safety_shutdown"] = dict(completed=not errors, errors=errors)
-        self.outputs.update({"功放": "未知" if action_errors else "OFF（已发送 AOF）",
-                             "Z 通道": "未知" if action_errors else "DC 0 V + OFF，同步 OFF",
+        self.outputs.update({"Z 通道": "未知" if action_errors else "DC 0 V + OFF，同步 OFF",
                              "DHO900": "未知" if action_errors else "STOP，已断开"})
         return errors
 

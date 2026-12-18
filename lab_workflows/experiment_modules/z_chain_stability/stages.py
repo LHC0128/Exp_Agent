@@ -8,8 +8,7 @@ from .run_format import EXPERIMENT_ID
 FINISH_ID = "A06"
 RUN_ID = "A05"
 ANALYSIS_KEYS: tuple[str, ...] = ()
-CHAIN = ("AMPLIFIER_GAIN_DB", "AMPLIFIER_INPUT_IMPEDANCE_OHM", "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-         "AMPLIFIER_WRITE_SETTINGS", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM", "COIL_RESISTANCE_OHM",
+CHAIN = ("Z_DRIVE_SOURCE_IMPEDANCE_OHM", "SENSE_RESISTOR_OHM", "DAMPING_RESISTOR_OHM", "COIL_RESISTANCE_OHM",
          "RESISTOR_RATED_W", "SETTLE_S", "SCOPE_ACQUIRE_DELAY_S", "SCOPE_CURRENT_CHANNEL",
          "SCOPE_SYNC_CHANNEL", "SYNC_TRIGGER_LEVEL_V", "SYNC_SCALE_V_DIV", "MAX_MEMORY_DEPTH")
 ZERO = ("ZERO_WINDOW_S", "ZERO_FRAMES", "ZERO_LOG_INTERVAL_S", "ZERO_LOG_DURATION_S",
@@ -21,13 +20,13 @@ PULSE = ("PULSE_PERIOD_US", "PULSE_WIDTH_US", "PULSE_EDGE_US", "PULSE_PEAK_CURRE
 ACQUISITION = (
     Stage("A01", "参数、映射与安全限值预检", "准备", (), ("RUN_TAG",), display_parameters=("RUN_TAG",),
           quality_gates=("不连接硬件；z_pulse_coil_current 与 Z_magnetic_field 必须有有限上下界，"
-                         "计划电流、基线电压、脉冲峰谷与电阻功耗全部在限内",)),
-    Stage("A02", "连接信号源、1200B、DHO900 并同步时钟", "准备", ("A01",), CHAIN,
-          quality_gates=("连接前过硬件门控；按参数写入 1200B 增益与输入/输出阻抗，并把信号源输出负载配成一致；"
+                         "计划电流、基线电压、脉冲峰谷与电阻功耗全部在限内，DG 高阻档电平不超过 ±10 V",)),
+    Stage("A02", "连接信号源、DHO900 并同步时钟", "准备", ("A01",), CHAIN,
+          quality_gates=("连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；"
                          "Z 信号源参考时钟严格回读，失败不开启任何输出",)),
     Stage("A03", "DG 0 V 零点（可勾选）", "测量", ("A02",), (*CHAIN, *ZERO),
           ("raw/zero_dg0.csv", "raw/zero_dg0_*.npz", "raw/zero_off_*.npz", "raw/zero_on_*.npz"),
-          quality_gates=("功放关/开两态、DG 0 V 测零偏；长记逐点追加 CSV，默认每帧原始波形另存 NPZ；"
+          quality_gates=("DG 输出关/开两态、DC 0 V 测零偏；长记逐点追加 CSV，默认每帧原始波形另存 NPZ；"
                          "不写任何 I–V 电压",)),
     Stage("A04", "目标电流与手动换算基线（可勾选）", "测量", ("A02",), (*CHAIN, *ZERO, *BASELINE),
           ("raw/zero_baseline.csv", "raw/zero_baseline_*.npz", "raw/baseline_setup.npz"),
@@ -35,10 +34,10 @@ ACQUISITION = (
                          "设置后测实际电流再开始长记；不做 I–V 拟合",)),
     Stage(RUN_ID, "±π 双脉冲角分布（可勾选）", "测量", ("A02",), (*CHAIN, *PULSE),
           ("raw/pulse_angles.csv", "raw/pulse_*.npz"),
-          quality_gates=("100 µs 周期、两个 4 µs 反号脉冲连续输出；同步沿触发、触发居中；"
+          quality_gates=("PULSE_PERIOD_US 周期、两个 PULSE_WIDTH_US 宽的反号脉冲连续输出；同步沿触发、触发居中；"
                          "按间隔捕获短窗并逐脉冲积分，θ = 2π·K·∫I dt",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
-          quality_gates=("先关闭 1200B 输出，再将 Z 通道 DC 0 V、关闭同步与输出，停止 DHO900 并断开三台设备",)),
+          quality_gates=("先将 Z 通道 DC 0 V、关闭同步与输出（切断线圈电流），再停止 DHO900 并断开两台设备",)),
 )
 ANALYSIS = (
     Stage("B01", "零点漂移、Allan、窗口内噪声与电流/场换算", "独立分析", (), artifacts=(

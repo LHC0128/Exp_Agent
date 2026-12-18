@@ -1,6 +1,6 @@
 """独立相位灵敏度实验的参数。基带频率、载波相位与锁相相位分别定义。
 
-1200B 功放已物理旁路，DG4000 直驱 Z 线圈：Z 脉冲按 ``Z_PULSE_VPP`` 设电压（默认 20 Vpp，
+Aigtek 1200B 已永久拆除，DG4000 直驱 Z 线圈：Z 脉冲按 ``Z_PULSE_VPP`` 设电压（默认 20 Vpp，
 DG 高阻档上限），线圈峰值电流按已知回路电阻估算、不是直接测量值；``Z_PEAK_CURRENT_MA``
 与 ``AMPLIFIER_*`` 只保留用于读取旧配置和历史快照。拖尾补偿默认关闭（只发原升余弦 ±脉冲）。
 
@@ -36,8 +36,6 @@ DEFAULT_RESPONSE_FC_HZ = 130.0
 @dataclass
 class RfPhaseSensitivityParams(ExperimentParams):
     schema_version: ClassVar[int] = 5
-    # 本实验的 1200B 已物理旁路：DG4000 直驱 Z 线圈，不连接也不开关功放。
-    z_drive_amplifier_enabled: ClassVar[bool] = False
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
 
@@ -153,7 +151,6 @@ class RfPhaseSensitivityParams(ExperimentParams):
         description="只下发目标；不启停 TEC、不判稳。未启用时保留现场设定。")
 
     # 公共 Z 链的固定协议，不由本实验参数覆盖。
-    amplifier_write_settings: ClassVar[bool] = True
     y_rf_phase_deg: ClassVar[float] = 0.
 
     @property
@@ -172,7 +169,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
 
     @property
     def loop_resistance_ohm(self) -> float:
-        """Z 回路总电阻：采样 + 阻尼 + 线圈 + 末级输出阻抗（直驱时为 DG 源阻抗）。"""
+        """Z 回路总电阻：采样 + 阻尼 + 线圈 + DG 源阻抗。"""
         return chain_params.loop_resistance_ohm(self)
 
     @property
@@ -181,7 +178,7 @@ class RfPhaseSensitivityParams(ExperimentParams):
 
     @property
     def pulse_vpp(self) -> float:
-        """写入信号源的幅度：DG 直驱即 Z_PULSE_VPP，经功放时按目标峰值电流换算。"""
+        """写入信号源的幅度：DG 直驱即 Z_PULSE_VPP。"""
         return chain_params.pulse_vpp(self)
 
     @property
@@ -248,20 +245,16 @@ class RfPhaseSensitivityParams(ExperimentParams):
             errors.append("RUN_TAG 必须是非空且可作目录名的标签")
         if type(self.noise_n_avg) is not int or self.noise_n_avg < 1:
             errors.append("NOISE_N_AVG 必须为不少于 1 的整数")
-        if chain_params.amplifier_enabled(self):
-            amplifier_values = (self.z_peak_current_ma, self.amplifier_gain_db)
-        else:
-            # DG 直驱：电压设定必须有限且不超过 DG4000 高阻档上限，旧功放键不再参与校验。
-            amplifier_values = ()
-            if not math.isfinite(self.z_pulse_vpp) or self.z_pulse_vpp <= 0.0:
-                errors.append("Z_PULSE_VPP 必须是有限正值")
-            elif self.z_pulse_vpp > chain_params.DG_HIGH_Z_MAX_VPP:
-                errors.append(f"无放大器时 Z_PULSE_VPP={self.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
-                              f"{chain_params.DG_HIGH_Z_MAX_VPP:g} Vpp")
-            if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0.0:
-                errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
+        # DG 直驱：电压设定必须有限且不超过 DG4000 高阻档上限，旧功放键不参与校验。
+        if not math.isfinite(self.z_pulse_vpp) or self.z_pulse_vpp <= 0.0:
+            errors.append("Z_PULSE_VPP 必须是有限正值")
+        elif self.z_pulse_vpp > chain_params.DG_HIGH_Z_MAX_VPP:
+            errors.append(f"无放大器时 Z_PULSE_VPP={self.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
+                          f"{chain_params.DG_HIGH_Z_MAX_VPP:g} Vpp")
+        if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0.0:
+            errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
         if any(not math.isfinite(v) for v in (self.x_bias_v, self.y_bias_v, self.main_field_current_ma,
-                self.z_pulse_width_us, self.z_pulse_edge_us, *amplifier_values,
+                self.z_pulse_width_us, self.z_pulse_edge_us,
                 self.sense_resistor_ohm, self.damping_resistor_ohm, self.coil_resistance_ohm, self.resistor_rated_w,
                 self.demod0_rate_sa_s, self.demod0_tc_s, self.demod0_dynamic_rate_sa_s, self.demod0_dynamic_tc_s,
                 self.demod0_signal_range_v, self.local_span_deg,
@@ -285,9 +278,6 @@ class RfPhaseSensitivityParams(ExperimentParams):
                 and math.isfinite(self.noise_duration_s) and math.isfinite(self.welch_segment_s)
                 and self.welch_segment_s > 0 and self._noise_welch_segments() < 2):
             errors.append("总 Welch 分段数不足 2 段，请增大 NOISE_N_AVG 或 NOISE_DURATION_S")
-        if chain_params.amplifier_enabled(self) and math.isfinite(self.amplifier_gain_db) and not math.isclose(
-                self.amplifier_gain_db * 2, round(self.amplifier_gain_db * 2), abs_tol=1e-9):
-            errors.append("1200B 增益须为 0.5 dB 的整数倍")
         if self.skip_frequency_response and (not math.isfinite(self.default_response_fc_hz)
                                              or self.default_response_fc_hz <= 0):
             errors.append("跳过基带频响时 DEFAULT_RESPONSE_FC_HZ 必须是有限正数")

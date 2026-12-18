@@ -112,7 +112,7 @@ def test_session_steps_analysis_history_and_finish(client):
     wait(lambda: not client.manager.hardware_lock.locked())
     final = client.service.get(sid)
     assert final["steps"]["A06"]["status"] == "completed" and final["safety_shutdown"]["completed"]
-    assert final["outputs"]["功放"].startswith("OFF")
+    assert final["outputs"]["Z 通道"].startswith("DC 0 V + OFF") and "功放" not in final["outputs"]
     runs = client.get(BASE + "/runs?limit=50&offset=0").json()
     assert runs["total"] == 1
     summary = client.get(f"{BASE}/runs/{run_id}/summary").json()

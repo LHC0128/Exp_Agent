@@ -40,7 +40,7 @@ from ..z_chain_common.keys import (
     TRIGGER_KEY,
     X_KEY,
 )
-from ..z_chain_common.params import DG_HIGH_Z_MAX_VPP, amplifier_enabled
+from ..z_chain_common.params import DG_HIGH_Z_MAX_VPP
 from ..z_chain_common.rf_phase import (
     _MFLI_OUTPUT_RANGES_V,
     mfli_output_levels,
@@ -51,7 +51,7 @@ from . import run_format
 from .models import (MFLI_MAX_SIGOUT_V, MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS,
                      READOUT_DEMOD_IDX)
 
-# 1200B 已物理旁路：本实验不要求 coil_drive_amplifier 映射。
+# 1200B 已永久拆除：本实验不要求 coil_drive_amplifier 映射。
 _EXPECTED = {
     SOURCE_KEY: ("signal_generator", {"DG4000"}),
     X_KEY: ("signal_generator", {"DG4000"}),
@@ -132,13 +132,12 @@ def preflight(params, root):
     ):
         for value in values:
             validate_safety_limit(key, value, limits)
-    if not amplifier_enabled(params):
-        # DG 直驱：幅度设定受高阻档上限约束，线圈电流按已知回路电阻估算并单独过电流限值。
-        if params.z_pulse_vpp > DG_HIGH_Z_MAX_VPP:
-            raise ValueError(f"无放大器时 Z_PULSE_VPP={params.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
-                             f"{DG_HIGH_Z_MAX_VPP:g} Vpp")
-        for value in (-levels["estimated_peak_current_ma"] * 1e-3, levels["estimated_peak_current_ma"] * 1e-3):
-            validate_safety_limit(CURRENT_LIMIT_KEY, value, limits)
+    # DG 直驱：幅度设定受高阻档上限约束，线圈电流按已知回路电阻估算并单独过电流限值。
+    if params.z_pulse_vpp > DG_HIGH_Z_MAX_VPP:
+        raise ValueError(f"无放大器时 Z_PULSE_VPP={params.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
+                         f"{DG_HIGH_Z_MAX_VPP:g} Vpp")
+    for value in (-levels["estimated_peak_current_ma"] * 1e-3, levels["estimated_peak_current_ma"] * 1e-3):
+        validate_safety_limit(CURRENT_LIMIT_KEY, value, limits)
     if not 2 * params.z_pulse_edge_us < params.z_pulse_width_us <= params.pulse_period_us / 2:
         raise ValueError("Z 单脉冲须宽于两倍沿宽且不超过半个周期")
     _, pulse = prep.pulse_wave(params, params.z_pulse_width_us)
@@ -324,8 +323,7 @@ def _arm_z(ctx):
     if actual["load"] != "INF":
         actual["load"] = float(actual["load"])
     # DG 直驱固定用高阻档：写入幅度即开路电动势，电流由回路电阻估算。
-    expected_load = ("INF" if not amplifier_enabled(p) or p.amplifier_input_impedance_ohm >= 1e6 else 50.)
-    if (actual["shape"].upper() not in {"USER", "ARB", "ARBITRARY", "CUSTOM"} or actual["load"] != expected_load
+    if (actual["shape"].upper() not in {"USER", "ARB", "ARBITRARY", "CUSTOM"} or actual["load"] != "INF"
             or actual["points"] != wave.size or actual["burst_mode"].upper() not in {"INF", "INFINITY"}
             or not actual["burst"] or actual["modulation"] or dg_output(source, channel)
             or actual["trigger"].upper() not in {"EXT", "EXTERNAL"} or actual["slope"].upper() not in {"POS", "POSITIVE"}
@@ -339,8 +337,6 @@ def _arm_z(ctx):
     if not dg_output(source, channel):
         raise SafetyAbort("Z 无法确认信号源输出 ON，拒绝开始采集")
     check_cancelled()
-    if amplifier_enabled(p):
-        prep.set_amp_output(ctx, True)
     ctx.state["z_waveform"] = record
     ctx.outputs["Z 通道"] = (f"外触发 ±π 双脉冲（DG 直驱，无放大器；波形与电平回读，"
                              f"估算峰值电流 {z['estimated_peak_current_ma']:.1f} mA，"
@@ -376,7 +372,7 @@ def _prepare_trigger(ctx):
 
 
 def prepare_measurement(ctx, *, main_field_current_ma=None):
-    """在启动输出前核对信号源（经功放时先关功放），再配置 Z/X/共同触发/MFLI 载波。
+    """在启动输出前核对信号源，再配置 Z/X/共同触发/MFLI 载波。
 
     ``main_field_current_ma`` 覆盖写入的主场电流；省略时沿用 ``ctx.params.main_field_current_ma``。
     """
@@ -384,8 +380,6 @@ def prepare_measurement(ctx, *, main_field_current_ma=None):
     _verify_generators(ctx)
     check_cancelled()
     ctx.active = True
-    if amplifier_enabled(ctx.params):
-        prep.set_amp_output(ctx, False)
     _prepare_temperature(ctx)
     prep.configure_chain(ctx)
     current_ma = ctx.params.main_field_current_ma if main_field_current_ma is None else float(main_field_current_ma)
@@ -506,16 +500,12 @@ def park(ctx, *, hold_main_field_ma=None):
     if not ctx.active:
         return []
     devices = _rf_devices(ctx)
-    actions = []
-    if amplifier_enabled(ctx.params):
-        actions.append(ShutdownAction("关 1200B 输出", lambda: prep.set_amp_output(ctx, False)))
-    else:
-        ctx.outputs["功放"] = "DG 直驱（无放大器）"
-    actions.extend((
+    ctx.outputs["Z 驱动"] = "DG 直驱（无放大器）"
+    actions = [
         ShutdownAction("Z_magnetic_field 关闭并归零", lambda: _off_and_zero(ctx, "z", SOURCE_KEY)),
         ShutdownAction("MFLI Y 射频关闭并归零", lambda: _stop_mfli_rf(ctx)),
         ShutdownAction("X_magnetic_field 关闭并归零", lambda: _off_and_zero(ctx, "x", X_KEY)),
-    ))
+    ]
 
     def restore_temperature():
         ctx.state.setdefault("shutdown_readbacks", {})[TEMP_SWITCH_KEY] = write_temperature(ctx, True)

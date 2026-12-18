@@ -1,8 +1,10 @@
 # Aigtek 1200B 基础控制库
 
-本包负责 1200B 放大器的串口与已核验指令，不生成波形，不把磁场换算成电压或电流；实验经映射 `coil_drive_amplifier` 显式接入。任意波仍由上游信号发生器生成。
+本包负责 1200B 放大器的串口与已核验指令，不生成波形，不把磁场换算成电压或电流。任意波仍由上游信号发生器生成。
 
-- 设备库：[设备定义](../../params/devices.yaml)，稳定 ID `aigtek_1200b_cp210x_0001`，类型 `power_amplifier`，型号 `1200B`。
+**1200B 已于 2026-12-18 前后从系统永久拆除**：Z 线圈改由 Z 通道信号源高阻档直驱，设备库、映射 `coil_drive_amplifier` 与接线图都已删除，没有正式实验再接入本包。驱动与假串口测试保留，供日后重新接入或核对历史运行时参考。
+
+- 设备库（拆除前）：稳定 ID `aigtek_1200b_cp210x_0001`，类型 `power_amplifier`，型号 `1200B`；条目原文保留在 `lab_workflows/test_aigtek_1200b.py` 的合成设备库里。
 - 已知串口：`COM3`，适配器名称 `Silicon Labs CP210x USB to UART Bridge`，VID/PID `10C4:EA60`，适配器序列号 `0001`。这些是现场连接记录，不是放大器身份回读。
 - 协议及现场核验依据：[编程手册](../../docs/instruments/aigtek_1200b_programming.md)。
 
@@ -48,7 +50,7 @@ from aigtek_1200b import Aigtek1200BInstrument, AmplifierCommandError
 3. 改增益或阻抗前，关闭并人工确认放大器输出；改输入阻抗前还需关闭上游信号或断开输入线。发送过 AOF 不能替代面板确认。
 4. 保存前确认当前设置可以持久化；SAV 的具体范围及开机输出状态仍待厂家/现场验证。
 
-本包不提供空操作安全回调或带载自动开启示例。物理量映射 `coil_drive_amplifier` 与线圈电流限值 `z_pulse_coil_current` 由实验 `coil-drive-characterization` 使用：其回调只放行 `output=True` 并在开启前重做整次预检，不修改增益与阻抗。没有 GUI 实时控制。
+本包不提供空操作安全回调或带载自动开启示例。拆除前，物理量映射 `coil_drive_amplifier` 与线圈电流限值 `z_pulse_coil_current` 由实验 `coil-drive-characterization` 使用：其回调只放行 `output=True` 并在开启前重做整次预检，不修改增益与阻抗。现在 `z_pulse_coil_current` 按 DG 直驱口径（±0.2 A）校验线圈电流。没有 GUI 实时控制。
 
 ## 仅关闭输出的调用示例
 

@@ -1,10 +1,11 @@
 """把 Z 脉冲控制场打开并保持（供示波器观察）；--off 关闭并恢复。
 
-打开时：沿用 rf-phase-sensitivity 的准备步骤（时钟、温控、1200B、GS200 脉冲工作点、5 kHz 共同触发
-与 Z 通道突发脉冲），随后关闭 MFLI 射频，开 Z 信号源与 1200B 输出并回读确认；脚本退出后**保持脉冲
-输出**，供在示波器上观察 CH3 触发与线圈电流/光学信号。
+打开时：沿用 rf-phase-sensitivity 的准备步骤（时钟、温控、Z 通道高阻档直驱、GS200 脉冲工作点、5 kHz 共同触发
+与 Z 通道突发脉冲），随后关闭 MFLI 射频，开 Z 信号源输出并回读确认；脚本退出后**保持脉冲
+输出**，供在示波器上观察 CH3 触发与线圈电流/光学信号。Z 线圈由 DG 直驱（Aigtek 1200B 已于
+2026-12-18 前后永久拆除）。
 
-关闭时（--off）：关 1200B、关闭 Z 信号源输出、恢复 X/Y 偏置、执行安全收尾并回读。
+关闭时（--off）：关闭 Z 信号源输出（切断线圈电流）、恢复 X/Y 偏置、执行安全收尾并回读。
 
 用法（在运行目录经 GUI 代跑，脚本内不调用任何客户端接口）：
     scripts/_devices/z_pulse_on_hold.py            # 打开并保持脉冲
@@ -129,7 +130,6 @@ def _pulse_state(ctx: _Ctx) -> dict[str, Any]:
         z_dg_frequency_hz=float(z_dev.get_frequency(channel=z_ch)),
         z_dg_vpp=float(z_dev.get_amplitude(channel=z_ch)),
         z_dg_burst=bool(z_dev.get_burst_state(channel=z_ch)),
-        amp_output_on=bool(ctx.state.get("amp_output_on")),
         temp_switch=preparation.write_temperature(ctx, True),
     )
 
@@ -156,7 +156,6 @@ def main(argv: list[str] | None = None) -> int:
             z_dev, z_ch = preparation._route(ctx, "z")  # noqa: SLF001
             if args.fourier_harmonics > 0:
                 wave, wave_record = _fourier_pulse_wave(params, int(args.fourier_harmonics))
-                z_prep.set_amp_output(ctx, False)
                 z_dev.set_output(False, channel=z_ch)
                 z_dev.set_burst_state(False, channel=z_ch)
                 if preparation.dg_output(z_dev, z_ch):
@@ -184,16 +183,14 @@ def main(argv: list[str] | None = None) -> int:
                 z_dev.wait_for_operation_complete()
                 if not preparation.dg_output(z_dev, z_ch):
                     raise SafetyAbort("Z 信号源输出未回读为 ON")
-            z_prep.set_amp_output(ctx, True)
             state = _pulse_state(ctx)
-            if not (state["z_dg_output"] and state["amp_output_on"]):
+            if not state["z_dg_output"]:
                 raise SafetyAbort(f"脉冲链未进入预期状态：{state}")
             print("[脉冲已开] " + "，".join(f"{k}={v}" for k, v in state.items()), flush=True)
             print("脚本退出后保持脉冲输出；观察结束请用 --off 关闭。", flush=True)
             keep_outputs = True
             return 0
         # --off：关闭脉冲链并安全收尾
-        z_prep.set_amp_output(ctx, False)
         z_dev, z_ch = preparation._route(ctx, "z")  # noqa: SLF001
         if preparation.dg_output(z_dev, z_ch):
             z_dev.set_output(False, channel=z_ch)

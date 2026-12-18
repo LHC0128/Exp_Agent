@@ -159,8 +159,7 @@ class UploadAndRecordTest(unittest.TestCase):
                                                 z_pulse_width_us=WIDTH)
             ctx.devices["signals"] = FakeArbSignals()
             limits = common.load_safety_limits(common.find_project_root())
-            with patch.object(preparation, "load_safety_limits", lambda _root: limits), \
-                 patch.object(preparation, "set_amp_output", lambda _ctx, _on: None):
+            with patch.object(preparation, "load_safety_limits", lambda _root: limits):
                 preparation.arm_pulse(ctx)
             uploads = [e for e in ctx.devices["signals"].events if e[0] == "setup_arbitrary"]
             self.assertEqual(len(uploads), 1)

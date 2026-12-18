@@ -9,11 +9,10 @@ from ...common import load_mapping, load_safety_limits, validate_safety_limit
 from ...devices import signal_generator_max_arb_points
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
-from ...steps.coil_drive_chain import SafetyAbort, current_limit, set_amp_output, sleep
+from ...steps.coil_drive_chain import SafetyAbort, current_limit, sleep
 from ..z_chain_common import prep as _prep
-from ..z_chain_common.keys import (AMPLIFIER_KEY, CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
-                                   REQUIRED_MAPPING_KEYS, RF_KEY, SCOPE_KEY, SOURCE_KEY, TEC_KEY,
-                                   TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
+from ..z_chain_common.keys import (CURRENT_LIMIT_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, REQUIRED_MAPPING_KEYS, RF_KEY,
+                                   SCOPE_KEY, SOURCE_KEY, TEC_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY)
 from ..z_chain_common.params import ARB_POINTS
 from ..z_chain_common.prep import (ARB_SAMPLE_RATE_CHECK, BURST_NCYCLES, TEMP_SWITCH_ON_V,
                                    TRIGGER_DUTY, TRIGGER_OFFSET_V, TRIGGER_VPP, clocks,
@@ -26,10 +25,10 @@ from .run_format import EXPERIMENT_ID
 
 __all__ = [
     "ARB_POINTS", "ARB_SAMPLE_RATE_CHECK", "BURST_NCYCLES", "SafetyAbort", "TEMP_SWITCH_ON_V",
-    "TRIGGER_DUTY", "TRIGGER_OFFSET_V", "TRIGGER_VPP", "amplifier_safety_check", "clocks",
+    "TRIGGER_DUTY", "TRIGGER_OFFSET_V", "TRIGGER_VPP", "clocks",
     "configure_chain", "configure_lockin", "configure_rf", "configure_trigger", "configure_x_bias",
     "configure_z_idle", "connect", "current_limit", "disable_main_field", "enable_temperature_switch",
-    "plan", "preflight", "pulse_wave", "rf_levels", "set_amp_output", "set_rf_phase", "shutdown", "sleep",
+    "plan", "preflight", "pulse_wave", "rf_levels", "set_rf_phase", "shutdown", "sleep",
 ]
 
 
@@ -49,7 +48,6 @@ def preflight(params: PiWidthScanParams, root):
         TRIGGER_KEY: ("signal_generator", None),
         TEMP_SWITCH_KEY: ("signal_generator", None),
         LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
-        AMPLIFIER_KEY: ("power_amplifier", {"1200B"}),
         SCOPE_KEY: ("oscilloscope", {"DHO900", "DHO914", "DHO914S", "DHO924", "DHO924S"}),
         MAIN_FIELD_KEY: ("gs200", None),
         TEC_KEY: ("tec_controller", None),
@@ -107,9 +105,4 @@ def preflight(params: PiWidthScanParams, root):
 
 def connect(ctx):
     """连接所有设备；失败时断开已连接设备，不留半开会话。"""
-    return _prep.connect(ctx, experiment_id=EXPERIMENT_ID, preflight_fn=preflight)
-
-
-def amplifier_safety_check(ctx):
-    """1200B 安全回调：只放行关闭输出与本次参数里的增益/阻抗写入，其余一律拒绝。"""
-    return _prep.amplifier_safety_check(ctx, preflight)
+    return _prep.connect(ctx, experiment_id=EXPERIMENT_ID)

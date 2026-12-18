@@ -39,8 +39,6 @@ class MxRfAmplitudeSensitivityScanParams(ExperimentParams):
     pm_frequencies_hz: ClassVar[tuple[float, ...]] = (0.0,)  # 基础版载波，无调相边带
     tangent_mode: ClassVar[bool] = True
     set_tec_target: ClassVar[bool] = False
-    z_drive_amplifier_enabled: ClassVar[bool] = False
-    amplifier_write_settings: ClassVar[bool] = False
     y_rf_phase_deg: ClassVar[float] = 0.0
 
     run_tag: str = parameter(default="mx_rf_amp", external_name="RUN_TAG", label="运行标签", group="basic")

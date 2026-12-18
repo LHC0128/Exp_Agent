@@ -4,7 +4,7 @@
    "name": "RUN_TAG",
    "label": "运行标签",
    "type": "string",
-   "default": "coil_const",
+   "default": "coil_const_fine",
    "unit": "",
    "group": "basic",
    "minimum": null,
@@ -28,71 +28,15 @@
    }
   },
   {
-   "name": "AMPLIFIER_GAIN_DB",
-   "label": "功放增益",
-   "type": "number",
-   "default": 10.0,
-   "unit": "dB",
-   "group": "basic",
-   "minimum": 0,
-   "maximum": 20,
-   "description": "连接时写入 1200B（0–20 dB，0.5 dB 步进）；预测电流按此值计算",
-   "read_only": false
-  },
-  {
-   "name": "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-   "label": "功放输入阻抗",
-   "type": "number",
-   "default": 1000000.0,
-   "unit": "Ω",
-   "group": "basic",
-   "minimum": null,
-   "maximum": null,
-   "description": "连接时写入 1200B，并把信号源输出负载配成一致（1 MΩ→高阻，50 Ω→50 Ω）",
-   "read_only": false,
-   "options": [
-    {
-     "value": 50.0,
-     "label": "50 Ω"
-    },
-    {
-     "value": 1000000.0,
-     "label": "1 MΩ"
-    }
-   ]
-  },
-  {
-   "name": "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-   "label": "功放输出阻抗",
+   "name": "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
+   "label": "DG 源阻抗",
    "type": "number",
    "default": 50.0,
    "unit": "Ω",
    "group": "basic",
-   "minimum": null,
-   "maximum": null,
-   "description": "连接时写入 1200B；与线圈回路串联，直接参与回路电阻与预测电流",
-   "read_only": false,
-   "options": [
-    {
-     "value": 1.0,
-     "label": "1 Ω"
-    },
-    {
-     "value": 50.0,
-     "label": "50 Ω"
-    }
-   ]
-  },
-  {
-   "name": "AMPLIFIER_WRITE_SETTINGS",
-   "label": "连接时写入功放设置",
-   "type": "boolean",
-   "default": true,
-   "unit": "",
-   "group": "basic",
-   "minimum": null,
-   "maximum": null,
-   "description": "true 时按上面三项发送 1200B 命令；false 时只按声明值预测，要求面板与声明一致",
+   "minimum": 0.0,
+   "maximum": 1000000.0,
+   "description": "DG 直驱时与线圈回路串联的信号源输出阻抗，直接参与回路电阻与预测电流；DG4000/DG900 固定 50 Ω",
    "read_only": false
   },
   {
@@ -135,7 +79,7 @@
    "name": "COIL_RESISTANCE_OHM",
    "label": "线圈直流电阻",
    "type": "number",
-   "default": 0.0,
+   "default": 2.0,
    "unit": "Ω",
    "group": "advanced",
    "minimum": 0,
@@ -212,12 +156,12 @@
    "name": "MAX_MEMORY_DEPTH",
    "label": "最大存储深度上限",
    "type": "integer",
-   "default": 1000000,
+   "default": 10000,
    "unit": "点",
    "group": "advanced",
    "minimum": null,
    "maximum": null,
-   "description": "示波器深度为 AUTO；超过此点数时改用此上限深度，实际采样率与点数随帧保存",
+   "description": "本实验只采直流帧（20 ms 窗口取均值）：1 000 点即 50 kSa/s、每个工频周期 50 点。AUTO 深度在本时基会给 625 000 点、单帧约 10 MB、传输十几秒，A04 与逐个电流点都被拖慢；1 000 点仍在驱动的一次 10 000 点分块内，单帧传输按一个分块计。需要更长记录窗时才提高此上限，实际采样率与点数随帧保存",
    "read_only": false,
    "options": [
     {
@@ -275,7 +219,7 @@
    "name": "MAIN_FIELD_ENABLED",
    "label": "开启主磁场",
    "type": "boolean",
-   "default": true,
+   "default": false,
    "unit": "",
    "group": "basic",
    "minimum": null,
@@ -299,7 +243,7 @@
    "name": "MAIN_FIELD_CENTER_HZ",
    "label": "主场对应的拉莫尔频率",
    "type": "number",
-   "default": 150000.0,
+   "default": 1550.0,
    "unit": "Hz",
    "group": "basic",
    "minimum": 0.0,
@@ -311,7 +255,7 @@
    "name": "CURRENT_START_MA",
    "label": "电流起点",
    "type": "number",
-   "default": -200.0,
+   "default": -100.0,
    "unit": "mA",
    "group": "basic",
    "minimum": null,
@@ -323,7 +267,7 @@
    "name": "CURRENT_STOP_MA",
    "label": "电流终点",
    "type": "number",
-   "default": 200.0,
+   "default": 100.0,
    "unit": "mA",
    "group": "basic",
    "minimum": null,
@@ -335,7 +279,7 @@
    "name": "CURRENT_STEP_MA",
    "label": "电流步进",
    "type": "number",
-   "default": 50.0,
+   "default": 25.0,
    "unit": "mA",
    "group": "basic",
    "minimum": 0.001,
@@ -347,7 +291,7 @@
    "name": "BIDIRECTIONAL_SCAN",
    "label": "正反向电流扫描",
    "type": "boolean",
-   "default": true,
+   "default": false,
    "unit": "",
    "group": "basic",
    "minimum": null,
@@ -371,7 +315,7 @@
    "name": "INITIAL_HZ_PER_MA",
    "label": "预测频率斜率",
    "type": "number",
-   "default": 602.0,
+   "default": 653.8,
    "unit": "Hz/mA",
    "group": "basic",
    "minimum": 0.001,
@@ -409,7 +353,7 @@
    "name": "FREQUENCY_HALF_WIDTH_HZ",
    "label": "细扫半宽",
    "type": "number",
-   "default": 4000.0,
+   "default": 3000.0,
    "unit": "Hz",
    "group": "basic",
    "minimum": 0.001,
@@ -421,7 +365,7 @@
    "name": "FREQUENCY_STEP_HZ",
    "label": "细扫步进",
    "type": "number",
-   "default": 100.0,
+   "default": 200.0,
    "unit": "Hz",
    "group": "basic",
    "minimum": 0.001,
@@ -433,7 +377,7 @@
    "name": "NEAR_ZERO_SCAN_FLOOR_HZ",
    "label": "零场不扫频下限",
    "type": "number",
-   "default": 8000.0,
+   "default": 3000.0,
    "unit": "Hz",
    "group": "basic",
    "minimum": 0.0,
@@ -481,7 +425,7 @@
    "name": "TEMP_SWITCH_ON_LAG_S",
    "label": "每频点温控恢复等待",
    "type": "number",
-   "default": 1.0,
+   "default": 2.0,
    "unit": "s",
    "group": "basic",
    "minimum": 0.0,
@@ -493,7 +437,7 @@
    "name": "R_BAD_POINT_STD_THRESHOLD_V",
    "label": "R 坏点标准差阈值",
    "type": "number",
-   "default": 0.01,
+   "default": 0.02,
    "unit": "V",
    "group": "advanced",
    "minimum": 0.0,
@@ -505,7 +449,7 @@
    "name": "R_POINT_MAX_ATTEMPTS",
    "label": "R 点最大采集次数",
    "type": "integer",
-   "default": 3,
+   "default": 5,
    "unit": "",
    "group": "advanced",
    "minimum": 1,
@@ -625,7 +569,7 @@
    "name": "FIXED_PARAMS.Pump_laser_power",
    "label": "Pump 光功率",
    "type": "number",
-   "default": 0.5,
+   "default": 0.01,
    "unit": "V",
    "group": "basic",
    "minimum": null,
@@ -637,7 +581,7 @@
    "name": "FIXED_PARAMS.Probe_laser_power",
    "label": "Probe 光功率",
    "type": "number",
-   "default": 0.3,
+   "default": 0.01,
    "unit": "V",
    "group": "basic",
    "minimum": null,
@@ -735,21 +679,18 @@
      "RUN_TAG"
     ],
     "quality_gates": [
-     "不连接硬件；主磁场电流与参考频率、预测扫频窗为正、限值与锁相能力有效，过零几何预览成文"
+     "不连接硬件；主磁场电流与参考频率、预测扫频窗为正、限值与锁相能力有效，计划电流的 Z 驱动电平不超过 DG 高阻档 ±10 V，过零几何预览成文"
     ]
    },
    {
     "id": "A02",
-    "title": "连接设备、写入功放设置并记录 GS200 初态",
+    "title": "连接设备、Z 通道配高阻档并记录 GS200 初态",
     "group": "准备",
     "dependencies": [
      "A01"
     ],
     "parameters": [
-     "AMPLIFIER_GAIN_DB",
-     "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_WRITE_SETTINGS",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "SENSE_RESISTOR_TOLERANCE_PERCENT",
      "DAMPING_RESISTOR_OHM",
@@ -762,10 +703,7 @@
     ],
     "artifacts": [],
     "display_parameters": [
-     "AMPLIFIER_GAIN_DB",
-     "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_WRITE_SETTINGS",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "SENSE_RESISTOR_TOLERANCE_PERCENT",
      "DAMPING_RESISTOR_OHM",
@@ -777,7 +715,7 @@
      "MAX_MEMORY_DEPTH"
     ],
     "quality_gates": [
-     "连接前过硬件门控；功放输出关闭时写入增益与输入/输出阻抗，信号源负载随输入阻抗配置；记录 GS200 运行前源模式/电流/输出/量程/限值"
+     "连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；记录 GS200 运行前源模式/电流/输出/量程/限值"
     ]
    },
    {
@@ -796,16 +734,13 @@
    },
    {
     "id": "A04",
-    "title": "功放零偏与直流 I–V 核对",
+    "title": "零偏与直流 I–V 核对",
     "group": "基线",
     "dependencies": [
      "A03"
     ],
     "parameters": [
-     "AMPLIFIER_GAIN_DB",
-     "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_WRITE_SETTINGS",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "SENSE_RESISTOR_TOLERANCE_PERCENT",
      "DAMPING_RESISTOR_OHM",
@@ -824,10 +759,7 @@
      "raw/dc_check_*.npz"
     ],
     "display_parameters": [
-     "AMPLIFIER_GAIN_DB",
-     "AMPLIFIER_INPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-     "AMPLIFIER_WRITE_SETTINGS",
+     "Z_DRIVE_SOURCE_IMPEDANCE_OHM",
      "SENSE_RESISTOR_OHM",
      "SENSE_RESISTOR_TOLERANCE_PERCENT",
      "DAMPING_RESISTOR_OHM",
@@ -842,7 +774,7 @@
      "ZERO_WINDOW_S"
     ],
     "quality_gates": [
-     "功放关/开两态、信号源 0 V 测零偏；多点直流核对实测驱动电压→电流关系与线性，只记录 k 与零偏、不设判据"
+     "DG 输出关/开两态、DC 0 V 测零偏；多点直流核对实测驱动电压→电流关系与线性，只记录 k 与零偏、不设判据"
     ]
    },
    {
@@ -987,7 +919,7 @@
     "artifacts": [],
     "display_parameters": [],
     "quality_gates": [
-     "先关 1200B 输出，再把 Z 通道归零关闭、Y RF 关、X 归零、温控恢复 5 V ON、停止 DHO900；保持 GS200 本次设定与光路/Pump；失败不得标记安全完成"
+     "先把 Z 通道归零关闭（切断线圈电流），再 Y RF 关、X 归零、温控恢复 5 V ON、停止 DHO900；保持 GS200 本次设定与光路/Pump；失败不得标记安全完成"
     ]
    },
    {
@@ -1078,7 +1010,16 @@
      "coil_constant_calibration.png",
      "coil_voltage_response.png",
      "coil_constant_residuals.png",
-     "dc_iv_check.png"
+     "dc_iv_check.png",
+     "frequency_response_fits.pdf",
+     "coil_constant_calibration.pdf",
+     "coil_voltage_response.pdf",
+     "coil_constant_residuals.pdf",
+     "dc_iv_check.pdf",
+     "coil_constant_calibration.chart.json",
+     "coil_voltage_response.chart.json",
+     "coil_constant_residuals.chart.json",
+     "dc_iv_check.chart.json"
     ],
     "display_parameters": [],
     "quality_gates": []
@@ -1097,37 +1038,7 @@
      "A08",
      "A09"
     ],
-    "AMPLIFIER_GAIN_DB": [
-     "A02",
-     "A03",
-     "A04",
-     "A05",
-     "A06",
-     "A07",
-     "A08",
-     "A09"
-    ],
-    "AMPLIFIER_INPUT_IMPEDANCE_OHM": [
-     "A02",
-     "A03",
-     "A04",
-     "A05",
-     "A06",
-     "A07",
-     "A08",
-     "A09"
-    ],
-    "AMPLIFIER_OUTPUT_IMPEDANCE_OHM": [
-     "A02",
-     "A03",
-     "A04",
-     "A05",
-     "A06",
-     "A07",
-     "A08",
-     "A09"
-    ],
-    "AMPLIFIER_WRITE_SETTINGS": [
+    "Z_DRIVE_SOURCE_IMPEDANCE_OHM": [
      "A02",
      "A03",
      "A04",

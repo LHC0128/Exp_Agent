@@ -17,7 +17,7 @@ const layout = () => ({ basic: fields.filter(f => f.group === "basic").map(f => 
 const old = { run_id: "1113_old", timestamp: "1113", run_tag: "old", completion_status: "completed" };
 let current: any, preflightOk: boolean;
 const makeSession = () => ({ session_id: "coil-session", job_id: "coil-job", status: "waiting", revision: 0,
-  parameters: parameters(), pending_request: null, outputs: { 功放: "OFF", "Z 通道": "未知" },
+  parameters: parameters(), pending_request: null, outputs: { "Z 驱动": "DG 高阻档直驱（无功放）", "Z 通道": "未知" },
   steps: Object.fromEntries(flow.acquisition.map(s => [s.id, { status: "pending", error: "" }])) });
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (url, options) => {
     const body = options?.body ? JSON.parse(String(options.body)) : {};
-    if (url === BASE) return { id: ID, title: "线圈驱动链路电学特性", description: "功放零偏、传递函数与脉冲阶跃", wiring_notes: [] } as never;
+    if (url === BASE) return { id: ID, title: "线圈驱动链路电学特性", description: "DG 直驱回路零偏、传递函数与脉冲阶跃", wiring_notes: [] } as never;
     if (url === `${BASE}/schema`) return { fields, parameter_layout_saved: true, parameter_layout: layout() } as never;
     if (url === "/api/jobs") return [] as never;
     if (url === "/api/jobs/coil-job") return { id: "coil-job", kind: `session:${ID}`, status: "running", events: [] } as never;
@@ -34,7 +34,7 @@ beforeEach(() => {
     if (url === `${BASE}/sessions/active`) return current as never;
     if (url === `${BASE}/sessions` && options?.method === "POST") return current = makeSession();
     if (url === `${BASE}/sessions/coil-session/steps`) {
-      if (body.step_ids.includes("A04") && !body.step_ids.includes("A03")) throw new Error("A04 正弦扫频传递函数 缺少前置模块：A03 功放零偏与增益核对");
+      if (body.step_ids.includes("A04") && !body.step_ids.includes("A03")) throw new Error("A04 正弦扫频传递函数 缺少前置模块：A03 零偏与回路 I/V 核对");
       return current = { ...current, revision: current.revision + 1,
         steps: Object.fromEntries(flow.acquisition.map(s => [s.id,
           { status: body.step_ids.includes(s.id) ? "completed" : "pending", error: "" }])) };

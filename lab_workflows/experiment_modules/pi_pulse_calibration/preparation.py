@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-from aigtek_1200b import Aigtek1200BInstrument
 from oscilloscope import create_oscilloscope, create_scope_acquisition
 
 from ...common import validate_safety_limit
@@ -16,25 +15,21 @@ from ...steps.coil_drive_chain import (
     VERTICAL_HALF_DIVISIONS,
     SafetyAbort,
     capture_config,
-    configure_amplifier,
+    configure_direct_drive,
     current_limit,
     nice_up,
+    require_dg_high_z,
     scale_for,
-    set_amp_output,
     set_dc as _chain_set_dc,
     sleep,
 )
-from .run_format import AMPLIFIER_KEY, CURRENT_LIMIT_KEY, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
+from .run_format import CURRENT_LIMIT_KEY, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
 
 __all__ = [
-    "VERTICAL_HALF_DIVISIONS", "SafetyAbort", "amplifier_safety_check", "baseline_scale", "capture_config",
-    "clocks", "configure_amplifier", "connect", "current_limit", "nice_up", "plan", "preflight",
-    "pulse_scale", "scale_for", "set_amp_output", "set_dc", "shutdown", "sleep",
+    "VERTICAL_HALF_DIVISIONS", "SafetyAbort", "baseline_scale", "capture_config",
+    "clocks", "configure_direct_drive", "connect", "current_limit", "nice_up", "plan", "preflight",
+    "pulse_scale", "scale_for", "set_dc", "shutdown", "sleep",
 ]
-
-
-def amplifier_safety_check(ctx):
-    return shared.amplifier_safety_check(ctx, preflight)
 
 
 def plan(p):
@@ -66,11 +61,11 @@ def set_dc(ctx, volts):
 
 def preflight(params, root):
     mapping, limits = shared.preflight_common(
-        params, root, required_keys=REQUIRED_MAPPING_KEYS, source_key=SOURCE_KEY,
-        amplifier_key=AMPLIFIER_KEY, scope_key=SCOPE_KEY)
+        params, root, required_keys=REQUIRED_MAPPING_KEYS, source_key=SOURCE_KEY, scope_key=SCOPE_KEY)
     levels = plan(params)
     for value in (levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
+    require_dg_high_z((levels["pulse_max_v"], levels["pulse_min_v"]), "Z 脉冲电平")
     for current_a in (levels["pulse_peak_current_a"], -levels["pulse_peak_current_a"]):
         validate_safety_limit(CURRENT_LIMIT_KEY, current_a, limits)
     duty = 2.0 * max(params.pulse_widths_us) / params.pulse_period_us
@@ -84,10 +79,10 @@ def preflight(params, root):
 
 def connect(ctx):
     return shared.connect(
-        ctx, source_key=SOURCE_KEY, amplifier_key=AMPLIFIER_KEY, scope_key=SCOPE_KEY,
+        ctx, source_key=SOURCE_KEY, scope_key=SCOPE_KEY,
         create_signal_generator=create_signal_generator, create_oscilloscope=create_oscilloscope,
-        create_scope_acquisition=create_scope_acquisition, amplifier_class=Aigtek1200BInstrument,
-        check_cancelled=check_cancelled, preflight=preflight, configure_amplifier=configure_amplifier)
+        create_scope_acquisition=create_scope_acquisition, check_cancelled=check_cancelled,
+        configure_drive=configure_direct_drive)
 
 
 def clocks(ctx):
@@ -95,5 +90,5 @@ def clocks(ctx):
 
 
 def shutdown(ctx):
-    """先关功放去掉线圈电流，再把 Z 通道归零、关闭同步/输出、停止示波器，最后断开。"""
+    """先把 Z 通道归零、关闭同步/输出（切断线圈电流），再停止示波器，最后断开。"""
     return shared.shutdown(ctx, source_key=SOURCE_KEY)

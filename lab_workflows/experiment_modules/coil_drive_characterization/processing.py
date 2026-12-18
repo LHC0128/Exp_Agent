@@ -1,4 +1,4 @@
-"""线圈驱动链路（信号源 → 功放 → 阻尼电阻 → 线圈 → 采样电阻）的科学算法与绘图，不连接仪器。"""
+"""线圈驱动链路（信号源 → 阻尼电阻 → 线圈 → 采样电阻；1200B 时代中间经功放）的科学算法与绘图，不连接仪器。"""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class SineTrace:
 def point_from_fit(fit: SineFit, frequency_hz: float, drive_peak_v: float) -> TransferPoint:
     """把电流拟合结果折算成传递点。
 
-    相位以同步沿（示波器 t=0）为参考，包含信号源同步与功放的固定延迟。
+    相位以同步沿（示波器 t=0）为参考，包含信号源同步（历史运行还含功放）的固定延迟。
     """
     current = fit.amplitude
     return TransferPoint(frequency_hz, drive_peak_v, current, current / drive_peak_v,
@@ -218,7 +218,7 @@ def step_metrics(time_s: np.ndarray, current_a: np.ndarray, width_s: float) -> S
 def pulse_area_table(metrics: Sequence[StepMetrics]) -> list[dict[str, float]]:
     """以最宽脉冲的平台电流为名义电流，比较 ∫I dt（含拖尾）与 I_plateau·width。
 
-    线性 RL 回路里含拖尾的面积守恒，面积偏差反映功放压摆/非线性与截断；脉冲是否到达平台另看 peak_fraction。
+    线性 RL 回路里含拖尾的面积守恒，面积偏差反映驱动源压摆/非线性与截断；脉冲是否到达平台另看 peak_fraction。
     短脉冲未到平台时，rise/fall 以本脉冲自身末段为参照，只作诊断；上升时间以最宽脉冲为准。
     """
     reference = max(metrics, key=lambda item: item.width_s)

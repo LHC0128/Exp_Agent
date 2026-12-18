@@ -1,4 +1,4 @@
-"""Z 小线圈线圈常数（Aigtek）标定的唯一执行、编辑归属和失效清单。"""
+"""Z 小线圈线圈常数标定的唯一执行、编辑归属和失效清单。"""
 from dataclasses import asdict
 
 from lab_workflows.workflow_stages import Stage, bind_rules, stages_definition
@@ -11,8 +11,7 @@ ANALYSIS_KEYS = ("LINEAR_R_SQUARED_MIN", "GYROMAGNETIC_RATIO_HZ_PER_NT", "MIN_AC
                  "MIN_BRANCH_POINTS", "BRANCH_SLOPE_TOLERANCE", "NEAR_ZERO_FIT_FLOOR_HZ")
 
 # 链路器件与帧配置：改动后从 A02 起全部失效。
-CHAIN = ("AMPLIFIER_GAIN_DB", "AMPLIFIER_INPUT_IMPEDANCE_OHM", "AMPLIFIER_OUTPUT_IMPEDANCE_OHM",
-         "AMPLIFIER_WRITE_SETTINGS", "SENSE_RESISTOR_OHM", "SENSE_RESISTOR_TOLERANCE_PERCENT",
+CHAIN = ("Z_DRIVE_SOURCE_IMPEDANCE_OHM", "SENSE_RESISTOR_OHM", "SENSE_RESISTOR_TOLERANCE_PERCENT",
          "DAMPING_RESISTOR_OHM", "COIL_RESISTANCE_OHM", "RESISTOR_RATED_W",
          "SETTLE_S", "SCOPE_ACQUIRE_DELAY_S", "SCOPE_CURRENT_CHANNEL", "MAX_MEMORY_DEPTH")
 DC_CHECK = ("DC_CHECK_CURRENTS_MA", "ZERO_FRAMES", "ZERO_WINDOW_S")
@@ -24,15 +23,16 @@ MX_SHARED = ("Y_RF_AMPLITUDE_VPP", "FREQUENCY_DURATION_S", "SYSTEM_SETTLE_S", "T
 ACQUISITION = (
     Stage("A01", "参数、映射与安全限值预检", "准备", (), ("RUN_TAG",),
           quality_gates=("不连接硬件；主磁场电流与参考频率、预测扫频窗为正、限值与锁相能力有效，"
+                         "计划电流的 Z 驱动电平不超过 DG 高阻档 ±10 V，"
                          "过零几何预览成文",)),
-    Stage("A02", "连接设备、写入功放设置并记录 GS200 初态", "准备", ("A01",), CHAIN,
-          quality_gates=("连接前过硬件门控；功放输出关闭时写入增益与输入/输出阻抗，信号源负载随输入阻抗配置；"
+    Stage("A02", "连接设备、Z 通道配高阻档并记录 GS200 初态", "准备", ("A01",), CHAIN,
+          quality_gates=("连接前过硬件门控；Z 通道停输出并配成高阻档（DG 直驱，无功放）；"
                          "记录 GS200 运行前源模式/电流/输出/量程/限值",)),
     Stage("A03", "参考时钟同步与严格回读", "准备", ("A02",),
           quality_gates=("全部已连接时钟设备先写入再统一回读并严格校验；失败不开启任何输出",)),
-    Stage("A04", "功放零偏与直流 I–V 核对", "基线", ("A03",), (*CHAIN, *DC_CHECK),
+    Stage("A04", "零偏与直流 I–V 核对", "基线", ("A03",), (*CHAIN, *DC_CHECK),
           ("raw/zero_*.npz", "raw/dc_check_*.npz"),
-          quality_gates=("功放关/开两态、信号源 0 V 测零偏；多点直流核对实测驱动电压→电流关系与线性，"
+          quality_gates=("DG 输出关/开两态、DC 0 V 测零偏；多点直流核对实测驱动电压→电流关系与线性，"
                          "只记录 k 与零偏、不设判据",)),
     Stage("A05", "初始输出：主磁场、辅助场归零与光功率", "初始条件", ("A04",),
           ("MAIN_FIELD_ENABLED", "MAIN_FIELD_MA", "MAIN_FIELD_CENTER_HZ",
@@ -53,7 +53,7 @@ ACQUISITION = (
                          "主磁场开启时全程不过零，关闭时按 |K(I−I0)| 过零处理；"
                          "预测 |中心| 低于零场下限的点只测电流；R 坏点超门槛重采；需要粗测时把半宽/步进调大单独跑一轮",)),
     Stage("A09", "本轮安全收尾与封存", "结束", ("A08",),
-          quality_gates=("先关 1200B 输出，再把 Z 通道归零关闭、Y RF 关、X 归零、温控恢复 5 V ON、停止 DHO900；"
+          quality_gates=("先把 Z 通道归零关闭（切断线圈电流），再 Y RF 关、X 归零、温控恢复 5 V ON、停止 DHO900；"
                          "保持 GS200 本次设定与光路/Pump；失败不得标记安全完成",)),
     Stage(FINISH_ID, "安全结束会话", "结束", (),
           quality_gates=("正常、取消与异常路径均断开 TEC 与其余设备；未连接时不宣称输出已恢复",)),

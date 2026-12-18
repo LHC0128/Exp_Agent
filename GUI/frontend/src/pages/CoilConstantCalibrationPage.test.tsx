@@ -17,7 +17,7 @@ const layout = () => ({ basic: fields.filter(f => f.group === "basic").map(f => 
 const old = { run_id: "1116_old", timestamp: "1116", run_tag: "old", completion_status: "completed" };
 let current: any, preflightOk: boolean;
 const makeSession = () => ({ session_id: "coil-const-session", job_id: "coil-const-job", status: "waiting", revision: 0,
-  parameters: parameters(), pending_request: null, outputs: { 主场: "OFF", 功放: "OFF", "Z 通道": "未知" },
+  parameters: parameters(), pending_request: null, outputs: { 主场: "OFF", "Z 驱动": "DG 高阻档直驱（无功放），回路 70 Ω", "Z 通道": "未知" },
   steps: Object.fromEntries(flow.acquisition.map(s => [s.id, { status: "pending", error: "" }])) });
 
 beforeEach(() => {
@@ -25,7 +25,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (url, options) => {
     const body = options?.body ? JSON.parse(String(options.body)) : {};
-    if (url === BASE) return { id: ID, title: "Z 小线圈线圈常数（Aigtek）标定", description: "电流→场常数与过零标定", wiring_notes: [] } as never;
+    if (url === BASE) return { id: ID, title: "Z 小线圈线圈常数标定", description: "电流→场常数与过零标定", wiring_notes: [] } as never;
     if (url === `${BASE}/schema`) return { fields, parameter_layout_saved: true, parameter_layout: layout() } as never;
     if (url === "/api/jobs") return [] as never;
     if (url === "/api/jobs/coil-const-job") return { id: "coil-const-job", kind: `session:${ID}`, status: "running", events: [] } as never;
@@ -34,7 +34,7 @@ beforeEach(() => {
     if (url === `${BASE}/sessions/active`) return current as never;
     if (url === `${BASE}/sessions` && options?.method === "POST") return current = makeSession();
     if (url === `${BASE}/sessions/coil-const-session/steps`) {
-      if (body.step_ids.includes("A04") && !body.step_ids.includes("A03")) throw new Error("A04 功放零偏与直流 I–V 核对 缺少前置模块：A03 参考时钟同步与严格回读");
+      if (body.step_ids.includes("A04") && !body.step_ids.includes("A03")) throw new Error("A04 零偏与直流 I–V 核对 缺少前置模块：A03 参考时钟同步与严格回读");
       return current = { ...current, revision: current.revision + 1,
         steps: Object.fromEntries(flow.acquisition.map(s => [s.id,
           { status: body.step_ids.includes(s.id) ? "completed" : "pending", error: "" }])) };

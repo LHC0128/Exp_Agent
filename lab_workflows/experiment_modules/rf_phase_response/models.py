@@ -2,7 +2,7 @@
 
 射频由 MFLI Signal Output 1 的 MF-MOD 无调制载波输出（Osc 2 载波），经串联大电阻接 Y 射频
 线圈；解调读出固定 Demod 4（索引 3）、参考 Osc 2，与信号源共用 10 MHz 外部参考。Z 通道仍由
-DG4000 直驱 ±π 脉冲（1200B 已物理旁路），X 静态偏置由 DG X 通道给出。``Y_RF_PHASE_START/
+DG4000 直驱 ±π 脉冲（1200B 已永久拆除），X 静态偏置由 DG X 通道给出。``Y_RF_PHASE_START/
 STOP/STEP_DEG`` 给出整周相位网格，共享扫描把 Demod 4 解调相位转到实测工作点。
 
 旧键 ``Y_RF_PHASE_DEG``、``RF_DIRECTION``、``N_REPEAT``、``TEMP_GROUP_SIZE``、
@@ -31,8 +31,6 @@ READOUT_DEMOD_IDX = 3
 @dataclass
 class RfPhaseResponseParams(ExperimentParams):
     schema_version: ClassVar[int] = 3
-    # 本实验的 1200B 已物理旁路：DG4000 直驱 Z 线圈，不连接也不开关功放。
-    z_drive_amplifier_enabled: ClassVar[bool] = False
     # 新实验没有历史短等待键；保留声明以便普通气室采集的迁移规则统一适用。
     system_settle_legacy_defaults: ClassVar[dict[str, float]] = {}
     removed_temperature_keys: ClassVar[tuple[str, ...]] = ()
@@ -188,13 +186,8 @@ class RfPhaseResponseParams(ExperimentParams):
         return [float(self.y_rf_freq_hz)]
 
     @property
-    def gain(self) -> float:
-        """驱动链路电压增益：DG 直驱为 1，经功放为 10^(增益/20)。"""
-        return chain_params.drive_gain(self)
-
-    @property
     def loop_resistance_ohm(self) -> float:
-        """Z 回路总电阻：采样 + 阻尼 + 线圈 + 末级输出阻抗（直驱时为 DG 源阻抗）。"""
+        """Z 回路总电阻：采样 + 阻尼 + 线圈 + DG 源阻抗。"""
         return chain_params.loop_resistance_ohm(self)
 
     @property
@@ -203,7 +196,7 @@ class RfPhaseResponseParams(ExperimentParams):
 
     @property
     def pulse_vpp(self) -> float:
-        """写入信号源的幅度：DG 直驱即 Z_PULSE_VPP，经功放时按目标峰值电流换算。"""
+        """写入信号源的幅度：DG 直驱即 Z_PULSE_VPP。"""
         return chain_params.pulse_vpp(self)
 
     @property
@@ -261,15 +254,14 @@ class RfPhaseResponseParams(ExperimentParams):
             errors.append("Z 单脉冲须宽于两倍沿宽且不超过半个周期")
         if max(abs(value) for value in self.y_output_envelope(pm_enabled=True)) > MFLI_MAX_SIGOUT_V:
             errors.append(f"Y 射频与偏置总包络超出 MFLI Signal Output 1 的 ±{MFLI_MAX_SIGOUT_V:g} V 安全范围")
-        if not chain_params.amplifier_enabled(self):
-            # DG 直驱：电压设定必须有限且不超过 DG4000 高阻档上限，旧功放键不再参与校验。
-            if not math.isfinite(self.z_pulse_vpp) or self.z_pulse_vpp <= 0.0:
-                errors.append("Z_PULSE_VPP 必须是有限正值")
-            elif self.z_pulse_vpp > chain_params.DG_HIGH_Z_MAX_VPP:
-                errors.append(f"无放大器时 Z_PULSE_VPP={self.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
-                              f"{chain_params.DG_HIGH_Z_MAX_VPP:g} Vpp")
-            if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0.0:
-                errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
+        # DG 直驱：电压设定必须有限且不超过 DG4000 高阻档上限，旧功放键不参与校验。
+        if not math.isfinite(self.z_pulse_vpp) or self.z_pulse_vpp <= 0.0:
+            errors.append("Z_PULSE_VPP 必须是有限正值")
+        elif self.z_pulse_vpp > chain_params.DG_HIGH_Z_MAX_VPP:
+            errors.append(f"无放大器时 Z_PULSE_VPP={self.z_pulse_vpp:g} Vpp 超过 DG4000 高阻档上限 "
+                          f"{chain_params.DG_HIGH_Z_MAX_VPP:g} Vpp")
+        if not math.isfinite(self.z_drive_source_impedance_ohm) or self.z_drive_source_impedance_ohm < 0.0:
+            errors.append("Z_DRIVE_SOURCE_IMPEDANCE_OHM 必须是有限非负数")
         try:
             self.phase_angles_deg()
         except ValueError as exc:

@@ -68,11 +68,16 @@ def load_frames(run_dir, kinds):
 
 
 def transfer(run_dir, params):
-    """B01：零偏、增益核对与正弦传递函数（扫频帧可缺省）。"""
+    """B01：零偏、I/V 核对与正弦传递函数（扫频帧可缺省）。
+
+    预测 I/V 取运行时记录值：1200B 时代的运行按当时的功放增益预测，DG 直驱运行为 1/R_loop。
+    """
     r = params.sense_resistor_ohm
+    predicted = run_format.predicted_amps_per_volt(run_format.read_config(output_path(run_dir, "experiment_config.yaml")),
+                                                   params)
     zero = {kind: [float(np.mean(v)) for _, _, _, v in load_frames(run_dir, {kind})] for kind in ("zero_off", "zero_on")}
     if not zero["zero_off"] or not zero["zero_on"]:
-        raise AnalysisQualityError("缺少零偏帧（功放关/开两态），请先完成 A03")
+        raise AnalysisQualityError("缺少零偏帧（驱动关/开两态），请先完成 A03")
     noise = [float(np.std(v)) for _, _, _, v in load_frames(run_dir, {"zero_on"})]
     baseline = float(np.mean(zero["zero_off"]))
     offset = (float(np.mean(zero["zero_on"])) - baseline) / r
@@ -84,8 +89,8 @@ def transfer(run_dir, params):
         _, meta, _, v = gain[0]
         measured = ((float(np.mean(v)) - baseline) / r - offset) / meta["drive_v"]
         result["gain_check"] = dict(drive_v=meta["drive_v"], measured_amps_per_volt=measured,
-                                    predicted_amps_per_volt=params.amps_per_drive_volt,
-                                    ratio=measured / params.amps_per_drive_volt)
+                                    predicted_amps_per_volt=predicted,
+                                    ratio=measured / predicted)
     points, traces = [], []
     for _, meta, t, v in load_frames(run_dir, {"sine"}):
         current = v / r

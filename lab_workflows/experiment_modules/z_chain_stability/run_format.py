@@ -14,10 +14,11 @@ EXPERIMENT_ID = "z-chain-stability"
 DATA_TYPE = "z_chain_stability"
 RAW_FORMAT_VERSION = 1
 SOURCE_KEY = "Z_magnetic_field"
-AMPLIFIER_KEY = "coil_drive_amplifier"
+
 SCOPE_KEY = "coil_current_scope"
 CURRENT_LIMIT_KEY = "z_pulse_coil_current"
-REQUIRED_MAPPING_KEYS = (SOURCE_KEY, AMPLIFIER_KEY, SCOPE_KEY)
+# Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
+REQUIRED_MAPPING_KEYS = (SOURCE_KEY, SCOPE_KEY)
 # raw/：zero_*.csv / pulse_angles.csv 为长记与逐脉冲汇总；*.npz 为原始帧（默认逐帧保存）。
 FRAME_KINDS = ("zero_off", "zero_on", "zero_dg0", "zero_baseline", "baseline_setup", "pulse")
 
@@ -49,6 +50,7 @@ def initial_metadata(p: ZChainStabilityParams) -> dict[str, Any]:
                 execution_mode="typed_workflow", raw_format_version=RAW_FORMAT_VERSION,
                 completion_status="running", data_files=[],
                 temperature_gating={"scope": "none", "reason": "纯电学工具，不连接气室温控"},
-                predicted={"amps_per_drive_volt": p.amps_per_drive_volt,
-                           "loop_resistance_ohm": p.loop_resistance_ohm, "gain": p.gain,
+                predicted={"z_drive_amplifier_enabled": False,
+                           "amps_per_drive_volt": p.amps_per_drive_volt,
+                           "loop_resistance_ohm": p.loop_resistance_ohm, "gain": 1.0,
                            "pulse_angle_pi": p.pulse_angle_pi(), "pulse_vpp": p.pulse_vpp})
