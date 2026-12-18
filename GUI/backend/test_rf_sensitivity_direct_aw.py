@@ -410,6 +410,7 @@ def test_workflow_manifest_diagram_and_strict_requests(workflow_client, rig):
     wait_for(lambda: service.get(session_id)["status"] == "closed")
 
 
+@pytest.mark.slow
 def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(workflow_client, rig):
     client, service, manager = workflow_client
     session_id = create_session(client, service, rig)
@@ -442,6 +443,7 @@ def test_real_session_holds_hardware_lock_seals_run_and_analyzes_independently(w
 
 
 @pytest.mark.timeout(600)
+@pytest.mark.slow
 def test_eof_and_cancel_both_finish_with_safety_report(workflow_client, rig):
     client, service, manager = workflow_client
     session_id = create_session(client, service, rig)

@@ -126,6 +126,7 @@ def test_cancel_eof_shutdown_restore_before_unlock(client, method):
     assert final["outputs"]["温控"] == "5 V DC + ON" and final["outputs"]["SDS"] == "STOP"
 
 
+@pytest.mark.slow
 def test_history_parameters_readonly_real_analysis_and_directory_lock(client, monkeypatch):
     base = client.root / "data/bb_rpump_duty_scan_burst"
     run, other = legacy_numpy_run(base / "legacy"), synthetic_run(base / "other")
@@ -176,6 +177,7 @@ def test_identity_invalid_legacy_config_and_strict_request_rejected(client):
     assert client.post(BASE+"/sessions",json={"parameters":{"unknown":1}}).status_code == 422
 
 
+@pytest.mark.slow
 def test_main_discovery_lifespan_generic_analysis_lock_and_full_auto(client, monkeypatch):
     from . import main
     monkeypatch.setattr(main,"ROOT",client.root)

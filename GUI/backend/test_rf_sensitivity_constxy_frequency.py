@@ -76,6 +76,7 @@ def steps(client,sid,ids):
     return state
 
 
+@pytest.mark.slow
 def test_child_dependencies_revision_lock_rerun_and_finish(client):
     flow=client.get(BASE+"/workflow").json()
     assert len(flow["acquisition"])==11 and len(flow["analysis"])==3
@@ -102,6 +103,7 @@ def test_child_dependencies_revision_lock_rerun_and_finish(client):
 
 
 @pytest.mark.parametrize("method",["cancel","eof","shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_shutdown_restore_before_unlock(client,method):
     sid=create(client); state=steps(client,sid,[f"A{i:02d}" for i in range(1,10)])
     if method=="cancel": client.manager.get(state["job_id"]).cancellation.cancel()
@@ -114,6 +116,7 @@ def test_cancel_eof_shutdown_restore_before_unlock(client,method):
     assert final["outputs"]["XY"]=="0 V DC + OFF"
 
 
+@pytest.mark.slow
 def test_readonly_history_options_types_and_real_analysis_lock(client,monkeypatch):
     base=client.root/"data/RF_Field_Sensitivity_ConstXY_FreqSweep"
     run=synthetic_run(base/"legacy",legacy=True); other=synthetic_run(base/"other")
@@ -160,6 +163,7 @@ def test_strict_requests_identity_and_unsupported_format(client):
     assert client.post(BASE+"/sessions",json={"parameters":{},"unknown":1}).status_code==422
 
 
+@pytest.mark.slow
 def test_main_registration_full_auto_and_shared_analysis_lock(client,monkeypatch):
     from . import main
     from lab_workflows import common

@@ -45,11 +45,31 @@ def pytest_xdist_auto_num_workers(config):
 
 
 def pytest_configure(config):
-    """未显式指定 `--basetemp` 时分配独立系统临时目录，避免并发 pytest 进程互删 `pytest-of-<user>`。"""
-    if not hasattr(config, "workerinput") and not getattr(config.option, "basetemp", None):
+    """主控进程：未显式指定 `--basetemp` 时分配独立系统临时目录，避免并发 pytest 进程互删 `pytest-of-<user>`；
+    `-n` 的 load 调度未显式指定 `--maxschedchunk` 时每次只派一个用例。
+
+    xdist 默认把相邻的几十个用例整块派给同一 worker，同文件的真实子进程用例会压在一个 worker 上，
+    收尾阶段只剩它在跑。逐个派发配合 `slow` 用例先收集（见 `pytest_collection_modifyitems`），
+    让慢用例先在各 worker 间摊开、快用例填尾。
+    """
+    if hasattr(config, "workerinput"):
+        return
+    if not getattr(config.option, "basetemp", None):
         temp_dir = TemporaryDirectory(prefix="exp-agent-pytest-")
         config.option.basetemp = str(Path(temp_dir.name) / "tmp")
         config._exp_agent_basetemp = temp_dir
+    if getattr(config.option, "dist", "no") == "load" and getattr(config.option, "maxschedchunk", 0) is None:
+        config.option.maxschedchunk = 1
+
+
+def pytest_collection_modifyitems(config, items):
+    """xdist worker 上把标记 `slow` 的用例稳定地移到最前，供主控逐个优先派发；单进程运行保持原顺序。
+
+    各 worker 收集顺序必须一致，这里只做确定的稳定分组，不按耗时或随机排序。
+    """
+    if not hasattr(config, "workerinput"):
+        return
+    items[:] = sorted(items, key=lambda item: item.get_closest_marker("slow") is None)
 
 
 def pytest_unconfigure(config):

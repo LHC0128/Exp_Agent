@@ -88,6 +88,7 @@ def test_registered_in_main_app():
     assert main.workflow_services[ID] in main._workflow_session_services()
 
 
+@pytest.mark.slow
 def test_session_steps_analysis_history_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert [stage["id"] for stage in flow["acquisition"]] == [
@@ -125,6 +126,7 @@ def test_session_steps_analysis_history_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof"])
+@pytest.mark.slow
 def test_cancel_or_eof_shuts_down_before_unlock(client, method):
     sid = create(client)
     state = steps(client, sid, ["A01", "A02", "A03"])

@@ -10,6 +10,7 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import numpy as np
+import pytest
 import yaml
 
 from lab_workflows.experiment_modules.detection_chain_frequency_response.definition import ADAPTER
@@ -115,6 +116,7 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         self.assertFalse(self.manager.hardware_lock.locked())
         self.assertIsNone(self.service.active())
 
+    @pytest.mark.slow
     def test_communication_eof_and_cancel_finish_before_unlock(self):
         for cancel in (False, True):
             session_id = self.create()
@@ -240,6 +242,7 @@ class DetectionChainSessionAPITest(unittest.TestCase):
         config = yaml.safe_load((base / rerun["run_id"] / "experiment_config.yaml").read_text(encoding="utf-8"))
         self.assertEqual(config["parameters"]["HF2_OSC_FREQ_HZ"], 90500.0)
 
+    @pytest.mark.slow
     def test_eof_cancel_shutdown_hold_lock_until_real_child_safety_snapshot(self):
         for mode in ("eof", "cancel", "shutdown"):
             with self.subTest(mode=mode):

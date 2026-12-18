@@ -118,3 +118,38 @@ def test_root_conftest_blas_threads_and_isolated_basetemp(tmp_path):
     assert explicit.option.basetemp == "C:/explicit/tmp"
     assert not hasattr(explicit, "_exp_agent_basetemp")
     root_conftest.pytest_unconfigure(explicit)
+
+
+@pytest.mark.parametrize("dist, given, expected", [
+    ("load", None, 1),        # -n 的默认 load 调度：逐个派发
+    ("load", 8, 8),           # 显式 --maxschedchunk 照常生效
+    ("loadfile", None, None), # 其它调度方式不改
+    ("no", None, None),       # 未并行不改
+])
+def test_root_conftest_dispatches_load_one_by_one_unless_given(dist, given, expected):
+    config = SimpleNamespace(option=SimpleNamespace(basetemp="C:/explicit/tmp", dist=dist, maxschedchunk=given))
+    root_conftest.pytest_configure(config)
+    assert config.option.maxschedchunk == expected
+    worker = SimpleNamespace(workerinput={}, option=SimpleNamespace(basetemp=None, dist="load", maxschedchunk=None))
+    root_conftest.pytest_configure(worker)
+    assert worker.option.maxschedchunk is None and worker.option.basetemp is None
+
+
+def test_root_conftest_moves_slow_items_first_only_on_xdist_workers():
+    class Item:
+        def __init__(self, name, slow):
+            self.name, self.slow = name, slow
+
+        def get_closest_marker(self, name):
+            return object() if name == "slow" and self.slow else None
+
+    def collected():
+        return [Item("a", False), Item("b", True), Item("c", False), Item("d", True)]
+
+    items = collected()
+    root_conftest.pytest_collection_modifyitems(SimpleNamespace(workerinput={}), items)
+    # 稳定分组：慢用例在前且保持原相对顺序，各 worker 得到一致的收集顺序。
+    assert [item.name for item in items] == ["b", "d", "a", "c"]
+    items = collected()
+    root_conftest.pytest_collection_modifyitems(SimpleNamespace(), items)
+    assert [item.name for item in items] == ["a", "b", "c", "d"]

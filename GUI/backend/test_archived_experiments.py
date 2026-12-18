@@ -36,6 +36,7 @@ def test_archive_source_files_preserve_pre_move_bytes():
         assert sha256(archived.read_bytes()).hexdigest() == digest, original
 
 
+@pytest.mark.slow
 def test_gui_startup_does_not_import_archived_implementations():
     code = """
 import sys

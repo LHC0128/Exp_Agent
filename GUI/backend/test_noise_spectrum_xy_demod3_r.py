@@ -70,6 +70,7 @@ def steps(client, session_id, ids):
     return state
 
 
+@pytest.mark.slow
 def test_child_revision_dependencies_lock_rerun_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 12 and len(flow["analysis"]) == 3
@@ -97,6 +98,7 @@ def test_child_revision_dependencies_lock_rerun_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_shutdown_restores_before_unlock(client, method):
     sid = create(client)
     state = steps(client, sid, [f"A{i:02d}" for i in range(1, 11)])
@@ -113,6 +115,7 @@ def test_cancel_eof_shutdown_restores_before_unlock(client, method):
     assert final["outputs"]["双路外触发"] == "OFF" and final["outputs"]["温控"] == "ON"
 
 
+@pytest.mark.slow
 def test_history_readonly_analysis_child_directory_isolation_and_lock(client, monkeypatch):
     base = client.root / "data" / ADAPTER.data_type
     run, other = synthetic_run(base / "old"), synthetic_run(base / "other")
@@ -170,6 +173,7 @@ def test_legacy_snapshot_migration_and_identity_rejection(client):
     assert client.get(BASE + "/runs").json()["total"] == 0
 
 
+@pytest.mark.slow
 def test_main_discovery_lifespan_preflight_and_legacy_analysis_lock(client, monkeypatch):
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)

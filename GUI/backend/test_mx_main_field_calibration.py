@@ -76,6 +76,7 @@ def steps(client, session_id, ids):
     return value
 
 
+@pytest.mark.slow
 def test_real_child_dependency_revision_lock_refresh_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert len(flow["acquisition"]) == 10 and len(flow["analysis"]) == 4
@@ -107,6 +108,7 @@ def test_real_child_dependency_revision_lock_refresh_and_finish(client):
 
 
 @pytest.mark.parametrize("method", ["cancel", "eof", "shutdown"])
+@pytest.mark.slow
 def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 8)])
@@ -126,6 +128,7 @@ def test_cancel_eof_backend_shutdown_safely_close_real_child(client, method):
     assert config["completion_status"] in ("cancelled", "failed")
 
 
+@pytest.mark.slow
 def test_history_snapshots_missing_results_and_analysis_isolation(client):
     session_id = create(client)
     state = steps(client, session_id, [f"A{index:02d}" for index in range(1, 10)])
@@ -179,6 +182,7 @@ def test_concurrent_commands_and_global_hardware_queue(client):
 
 
 @pytest.mark.parametrize("first", ["stepwise", "legacy"])
+@pytest.mark.slow
 def test_stepwise_and_legacy_analysis_share_directory_lock(client, monkeypatch, first):
     from . import main
     monkeypatch.setattr(main, "ROOT", client.root)

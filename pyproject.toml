@@ -80,6 +80,10 @@ norecursedirs = [
 # pytest-timeout：单个用例超过 300 s 视为卡死，打印线程栈后终止（Windows 只支持 thread 方式）。
 timeout = 300
 timeout_method = "thread"
+# slow 只影响 `-n` 时的派发顺序（根 conftest 让它们先派），不改变默认测试集合。
+markers = [
+  "slow: 启动真实子进程或真实离线分析、单例通常超过 3 s 的用例；-n 并行时优先派发",
+]
 
 [tool.setuptools.packages.find]
 where = ["src", "."]

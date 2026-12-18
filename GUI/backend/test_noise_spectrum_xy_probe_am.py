@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+import pytest
 import yaml
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.definition import ADAPTER
 from lab_workflows.experiment_modules.noise_spectrum_xy_probe_am.test_workflow import copy_config, scan_params
@@ -88,6 +89,7 @@ class ProbeAMAPITest(unittest.TestCase):
         self.assertIsNone(build_service(
             "noise-spectrum-xy-uncontrolled-probe-am", lambda: self.root, self.manager)[0].active())
 
+    @pytest.mark.slow
     def test_cancel_and_explicit_finish_release_hardware_after_shutdown(self):
         for action in ("cancel", "finish"):
             with self.subTest(action=action):
@@ -102,6 +104,7 @@ class ProbeAMAPITest(unittest.TestCase):
                 self.assertEqual(self.service.get(session_id)["steps"]["A16"]["status"], "completed")
                 self.assertFalse(self.manager.hardware_lock.locked())
 
+    @pytest.mark.slow
     def test_child_rejects_replayed_and_stale_commands_and_shutdown_waits(self):
         session_id = self.create()
         job = self.manager.get(self.service.get(session_id)["job_id"])
@@ -182,6 +185,7 @@ class ProbeAMAPITest(unittest.TestCase):
                     "step_ids": ["B01"], "analysis_parameters": parameters}).status_code, 422)
         self.assertFalse(self.manager.jobs)
 
+    @pytest.mark.slow
     def test_real_scientific_analysis_subprocess_and_shared_reanalysis_lock(self):
         from . import main
         directory = synthetic_run(self.root, "scientific")

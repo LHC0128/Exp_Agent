@@ -87,6 +87,7 @@ def test_registered_in_main_app():
     assert ID in main.WORKFLOW_RUN_FORMATS and main.workflow_services[ID] in main._workflow_session_services()
 
 
+@pytest.mark.slow
 def test_session_steps_analysis_history_and_finish(client):
     flow = client.get(BASE + "/workflow").json()
     assert [s["id"] for s in flow["acquisition"]] == ["A01", "A02", "A03", "A04", "A05", "A06"]
