@@ -9268,6 +9268,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/control-targets/{mapping_key}/lockin-output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Control Lockin Output
+         * @description 锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。
+         */
+        put: operations["update_control_lockin_output_api_control_targets__mapping_key__lockin_output_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/control-targets/{mapping_key}/lockin-capture": {
         parameters: {
             query?: never;
@@ -10693,7 +10713,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "channel" | "demod" | "laser_channel";
+            kind: "channel" | "demod" | "laser_channel" | "signal_output";
             /** Index */
             index: number;
         };
@@ -10729,6 +10749,14 @@ export interface components {
             physical_mapping_revision: string;
             settings: components["schemas"]["LockinCaptureSettings"];
         };
+        /** ControlLockinOutputBody */
+        ControlLockinOutputBody: {
+            /** Device Library Revision */
+            device_library_revision: string;
+            /** Physical Mapping Revision */
+            physical_mapping_revision: string;
+            settings: components["schemas"]["LockinOutputSettings"];
+        };
         /** ControlRevisionBody */
         ControlRevisionBody: {
             /** Device Library Revision */
@@ -10756,7 +10784,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "generator" | "current_source" | "laser" | "scope" | "tec" | "hf2";
+            kind: "generator" | "current_source" | "laser" | "scope" | "tec" | "hf2" | "lockin_output";
             /** Device Id */
             device_id: string;
             /** Device Label */
@@ -10779,7 +10807,7 @@ export interface components {
         ControlTargetBulkItem: {
             target: components["schemas"]["ControlTarget"];
             /** Snapshot */
-            snapshot?: (components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"]) | null;
+            snapshot?: (components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"]) | null;
             /** Read At */
             read_at?: string | null;
             /** Error */
@@ -10803,7 +10831,7 @@ export interface components {
         ControlTargetResponse: {
             target: components["schemas"]["ControlTarget"];
             /** Snapshot */
-            snapshot: components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+            snapshot: components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
             /** Read At */
             read_at: string;
         };
@@ -11577,6 +11605,87 @@ export interface components {
             harmonic?: number | null;
             /** Enabled */
             enabled?: boolean | null;
+        };
+        /** LockinOutputMixerSnapshot */
+        LockinOutputMixerSnapshot: {
+            /** Index */
+            index: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Amplitude Peak V */
+            amplitude_peak_v: number;
+            /** Oscillator */
+            oscillator: number;
+            /** Frequency Hz */
+            frequency_hz: number;
+        };
+        /**
+         * LockinOutputSettings
+         * @description 锁相信号输出（线圈驱动）只开放直流偏置与输出开关；组合规则由后端控制服务校验。
+         */
+        LockinOutputSettings: {
+            /** Offset V */
+            offset_v?: number | null;
+            /** Output */
+            output?: boolean | null;
+        };
+        /**
+         * LockinOutputSnapshot
+         * @description 映射为物理量的锁相信号输出（如 Y 线圈驱动）；只回读输出节点，不含解调读出。
+         */
+        LockinOutputSnapshot: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Resource */
+            resource: string;
+            /** Short Resource */
+            short_resource: string;
+            /** Options */
+            options?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "LOCKIN_SIGNAL_OUTPUT";
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "HF2" | "MFLI";
+            /** Mapping Key */
+            mapping_key: string;
+            /** Output Index */
+            output_index: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Offset V */
+            offset_v: number;
+            /** Range V */
+            range_v: number;
+            /** Autorange */
+            autorange: boolean | null;
+            /** Load */
+            load: string;
+            /** Differential */
+            differential: boolean;
+            /** Add */
+            add: boolean;
+            /** Mixers */
+            mixers: components["schemas"]["LockinOutputMixerSnapshot"][];
+            /** Amplitude Vpp */
+            amplitude_vpp: number;
+            /** Frequency Hz */
+            frequency_hz: number | null;
+            /** Mod Enabled */
+            mod_enabled: boolean | null;
+            /** Safety Keys */
+            safety_keys: string[];
+            /** Writable */
+            writable: boolean;
         };
         /** LockinSelectionBody */
         LockinSelectionBody: {
@@ -31242,6 +31351,41 @@ export interface operations {
             };
         };
     };
+    update_control_lockin_output_api_control_targets__mapping_key__lockin_output_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mapping_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlLockinOutputBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlTargetResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     acquire_control_lockin_api_control_targets__mapping_key__lockin_capture_post: {
         parameters: {
             query?: never;
@@ -31488,7 +31632,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -31524,7 +31668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -31559,7 +31703,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -31594,7 +31738,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -31629,7 +31773,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
@@ -31664,7 +31808,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"];
+                    "application/json": components["schemas"]["GeneratorDeviceSnapshot"] | components["schemas"]["ScopeDeviceSnapshot"] | components["schemas"]["CurrentSourceDeviceSnapshot"] | components["schemas"]["Keithley6221DeviceSnapshot"] | components["schemas"]["LaserDeviceSnapshot"] | components["schemas"]["TecDeviceSnapshot"] | components["schemas"]["Hf2DeviceSnapshot"] | components["schemas"]["LockinOutputSnapshot"];
                 };
             };
             /** @description Validation Error */
