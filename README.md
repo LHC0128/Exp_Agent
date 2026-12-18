@@ -676,7 +676,10 @@ mapping:
 可直接传入 `"Z_magnetic_field"` 等物理量键，也兼容配置字典及原 resource 调用，
 由当前设备库绑定选择 DG4000 或 DG900 Pro 驱动。更换信号发生器时，在 GUI
 整组修改绑定即可。新模式不硬编码驱动型号。同一 resource 自动复用连接，
-不同 resource 的配对物理量由通道路由代理分别转发。详细规则见
+不同 resource 的配对物理量由通道路由代理分别转发。X/Y/Z 线圈按物理量经
+`lab_workflows.steps.field_drive.resolve_drive()` 驱动，端点可为 DG 通道或 MFLI Signal Output
+（`endpoint: {kind: signal_output, index: 0}`），`rf_coil` 是 `Y_magnetic_field` 的历史别名；各实验在
+`drive_requirements` 声明所需能力，预检按当前映射核对。当前接法看 GUI「装置拓扑」页（`/topology`）。详细规则见
 `docs/instrument_mapping.md`。
 
 新模式连接后调用 `synchronize_connected_clocks()` 的约定见 [AGENTS.md](AGENTS.md)「硬件安全红线」；它按 `params/devices.yaml`

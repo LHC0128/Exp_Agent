@@ -72,7 +72,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 f_0(V_Z)=K_Z V_Z+f_{0V}.
 \]
 
-主场与 Pump 光沿 Z，Probe 光沿 X；`Y_magnetic_field` 沿 Y，锁相放大器使用 `DEMOD_IDX` 所选解调器，只采集 R。Z/X/Y 线圈经驱动层按当前映射解析：Z 需直流、X 保持 0 V、Y 只需普通正弦，Y 可在 DG 通道或 MFLI Signal Output 上；Y 在读出 MFLI 上时载波与读出共用 `DEMOD_OSC_IDX` 振荡器，输出混频固定用 Demod 2，预检拒绝 `DEMOD_IDX=1`。预检按映射键与端口限值核对 Z 偏置两端和 Y 扫频幅度，`experiment_config.yaml` 的 `drives` 记录各线圈驱动快照。主场、零偏预测中心和初始斜率均读取参数文件。`Z_INITIAL_HZ_PER_V` 只用于确定每个 Z 电压的局部扫频窗口，不作为最终标定结论。
+主场与 Pump 光沿 Z，Probe 光沿 X；`Y_magnetic_field` 沿 Y，锁相放大器使用 `DEMOD_IDX` 所选解调器，只采集 R。Z/X/Y 线圈经驱动层按当前映射解析：Z 需直流、X 保持 0 V、Y 只需普通正弦，Y 可在 DG 通道或 MFLI Signal Output 上；Y 在读出 MFLI 上时载波与读出共用 `DEMOD_OSC_IDX` 振荡器，输出混频固定用 Demod 2，预检拒绝 `DEMOD_IDX=1`。预检按映射键与端口限值核对 Z 偏置两端和 Y 扫频幅度，`experiment_config.yaml` 的 `drives` 记录各线圈驱动快照。**驱动能力**（`drive_requirements`）：`Z_magnetic_field`、`X_magnetic_field` 需 {dc}，`Y_magnetic_field` 需 {sine}，均可由 DG 通道或 MFLI Signal Output 提供；不满足时预检以退出码 2 拒绝，当前接法见 GUI「装置拓扑」页。主场、零偏预测中心和初始斜率均读取参数文件。`Z_INITIAL_HZ_PER_V` 只用于确定每个 Z 电压的局部扫频窗口，不作为最终标定结论。
 
 `FIXED_PARAMS.main_magnetic_field` 与 `ZERO_BIAS_CENTER_FREQUENCY_HZ` 均允许设置为 `0`。当零偏预测中心为 `0 Hz` 时，采集前使用首个 Z 扫描点的预测中心初始化 Y RF 与 锁相放大器；所有实际扫频点仍必须大于 `0 Hz`，否则预检会拒绝运行。
 

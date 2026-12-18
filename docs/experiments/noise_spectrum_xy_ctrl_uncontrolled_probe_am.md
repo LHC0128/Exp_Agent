@@ -81,12 +81,12 @@ Probe AM 注入频带相对 锁相放大器 解调频率的差频落入 Y 信号
 
 ## 设备与接线
 
-- Probe 光路透射光仍作为测量 Probe 光。专用 DG4000 CH1 输出 AOM 射频载波，50 Ω 负载、外部 AM 源为 EXT；频率、幅度与 AM 深度读取[默认参数文件](../../params/experiments/noise-spectrum-xy-uncontrolled-probe-am.yaml)及单次运行快照。
-- 同一 DG4000 的 CH2 输出零偏置任意波，连接到该机背板 `Mod/FSK/Trig` 外部 AM 输入。设备手册规定该输入范围为 ±2.5 V，预检和上传前均按映射安全限值校验。[RIGOL DG4000 用户手册](https://www.rigol.com/dam/global/downloads/brochures/en/user-manual/waveform-generators/DG4000_UserGuide_EN.pdf)
+- Probe 光路透射光仍作为测量 Probe 光。`Probe_AOM_Carrier` 映射的专用 DG4000 通道输出 AOM 射频载波，50 Ω 负载、外部 AM 源为 EXT；频率、幅度与 AM 深度读取[默认参数文件](../../params/experiments/noise-spectrum-xy-uncontrolled-probe-am.yaml)及单次运行快照。
+- `Probe_AOM_AM` 映射到同一台 DG4000 的另一通道（同机组 `probe_aom_am`），输出零偏置任意波，连接到该机背板 `Mod/FSK/Trig` 外部 AM 输入。设备手册规定该输入范围为 ±2.5 V，预检和上传前均按映射安全限值校验。[RIGOL DG4000 用户手册](https://www.rigol.com/dam/global/downloads/brochures/en/user-manual/waveform-generators/DG4000_UserGuide_EN.pdf)
 - Probe AM 与 Z 可控噪声各有独立的 16384 点周期伪随机波形、谱段、重复频率、输出幅度和种子。设计 PSD 是参考值；实际电压谱按归一化波形及输出幅度计算，运行快照记录完整参数。当前 Probe AM 默认注入谱经锁相解调后落在分析频带内；具体数值以保存的参数文件为准。
-- `Z_magnetic_field` 使用参考实验的 Z 小线圈注入链路，与 `Time_sequence_2` 分别占用同一 DG4000 的 CH1/CH2。后者经三通触发 X/Y 控制信号源。即使本次不注入 Z 噪声，CH1 也明确保持关闭并纳入安全收尾。
-- 本实验同时需要 Probe AOM 与 Z/时序两组独立通道，不能把它们绑定到同一设备的同一 CH1/CH2。设备库允许跨实验复用；运行本实验前需在 Resource 下拉恢复独立绑定并点击“保存设备库”，冲突会在连接前被预检拒绝。
-- X/Y 控制场须接 DG 通道（外触发无限 Burst），Z 可控噪声与 Probe_AOM_AM 须接支持任意波的 DG 通道；能力不满足（如 Y 接 MFLI 输出）时预检按「需要 / 当前 / 改法」拒绝。Z 在 `dg_sweep` 路由里固定为逻辑通道 1，实际通道取自映射。
+- `Z_magnetic_field` 使用参考实验的 Z 小线圈注入链路，与 `Time_sequence_2` 按同机组 `z_sequence` 映射在同一台 DG 的两个通道上。后者经三通触发 X/Y 控制信号源。即使本次不注入 Z 噪声，Z 通道也明确保持关闭并纳入安全收尾。
+- 本实验同时需要 Probe AOM 与 Z/时序两组独立通道，不能把它们绑定到同一设备的同一通道。设备库允许跨实验复用；运行本实验前需在 Resource 下拉恢复独立绑定并点击“保存设备库”，冲突会在连接前被预检拒绝。
+- **驱动能力**（`drive_requirements`）：`X_magnetic_field`、`Y_magnetic_field` 各需 {sine, burst, infinite_burst}，外触发无限 Burst 只有 DG 通道具备；`Z_magnetic_field` 与 `Probe_AOM_AM` 需 {arbitrary}，只有设备库声明 `supports_arbitrary` 的 DG 通道具备。能力不满足（如 Y 接 MFLI 输出）时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页。Z 在 `dg_sweep` 路由里固定为逻辑通道 1，实际通道取自映射。
 - 其余 GS200、Pump、Probe 光功率、Pump 门控、温控和 锁相放大器 映射沿用现有 XY 测量配置。
 
 ## 采集流程
@@ -144,8 +144,8 @@ Probe AM 注入频带相对 锁相放大器 解调频率的差频落入 Y 信号
 | `NOISE_BAND_STARTS_HZ` / `NOISE_BAND_STOPS_HZ` | 设计噪声谱段边界 | Hz；与 PSD 数组等长、不重叠且位于 Nyquist 内 |
 | `NOISE_BAND_PSDS_V2_PER_HZ` | 设计参考 PSD | V²/Hz；正值；实际谱以缩放波形的计算结果为准 |
 | `NOISE_REPEAT_FREQ_HZ` | 任意波重复频率 | Hz；正值，决定采样率与谱线间距 |
-| `NOISE_AMPLITUDE_VPP` | CH2 输出幅度 | Vpp；正值，峰值须位于外部 AM 安全范围内 |
-| `PROBE_AOM_CARRIER_FREQ_HZ` / `PROBE_AOM_CARRIER_VPP` | CH1 载波频率与幅度 | Hz、Vpp；幅度为 0–0.05 Vpp，受安全限值约束 |
+| `NOISE_AMPLITUDE_VPP` | `Probe_AOM_AM` 输出幅度 | Vpp；正值，峰值须位于外部 AM 安全范围内 |
+| `PROBE_AOM_CARRIER_FREQ_HZ` / `PROBE_AOM_CARRIER_VPP` | `Probe_AOM_Carrier` 载波频率与幅度 | Hz、Vpp；幅度为 0–0.05 Vpp，受安全限值约束 |
 | `PROBE_AOM_AM_DEPTH_PERCENT` | 外部 AM 深度 | %；0–120 |
 | `SYSTEM_SETTLE_S` | 每态切换后的稳定等待 | s；非负 |
 | `NOISE_SEED` | 固定随机种子 | 非负整数 |
@@ -166,7 +166,7 @@ Probe AM 注入频带相对 锁相放大器 解调频率的差频落入 Y 信号
      → 选择注入时上传 Z 任意波并保持输出关闭 → 保存运行配置、映射快照和原始波形
      → 校相并配置 XY 与 锁相放大器 DAQ → 按开关开启 Z 噪声或保持关闭，扫描中不切换
      → 每个 XY 点设置控制幅度，温控窗口内按 OFF→ON / ON→OFF 交替采集
-     → 每态只切换 Probe AM CH2，等待、采样、保存波形与时序并报告 ETA
+     → 每态只切换 Probe_AOM_AM，等待、采样、保存波形与时序并报告 ETA
      → finally：关闭 Probe AM、载波和 Z 通道，执行共享安全收尾
 
 分析：使用记录的实际采样率计算两态 PSD → 对齐成对有效控制点

@@ -19,7 +19,7 @@ defaults_file: params/experiments/mx-rf-amplitude-sensitivity-scan.yaml
 
 ## 接线与切换
 
-- Y 射频按 `Y_magnetic_field` 当前映射的端口输出（驱动层解析，声明 {sine}）：现场为基础版 MFLI Out1，也可改接 DG 通道（DG 写正弦，读出 Osc 1 跟随载波频率）；MFLI In1 读探测器。Z 声明 {dc, sine}，X 声明 {dc}。固定解调参考，改变射频指令相位。`Y_RF_FREQ_HZ` 是共同频率，X、Y 直流偏置对两个构型共用。
+- Y 射频按 `Y_magnetic_field` 当前映射的端口输出（驱动层解析，声明 {sine}）：可为 MFLI Signal Output 或 DG 通道（DG 写正弦，读出 Osc 1 跟随载波频率），当前接法见 GUI「装置拓扑」页；MFLI In1 读探测器。Z 声明 {dc, sine}，X 声明 {dc}。固定解调参考，改变射频指令相位。`Y_RF_FREQ_HZ` 是共同频率，X、Y 直流偏置对两个构型共用。
 - 标准 Mx：关闭并核对 Z 时变输出，GS200 按 `(Y_RF_FREQ_HZ − CAL_B_HZ) / CAL_K_HZ_PER_MA` 反算电流（mA）。
 - 正弦控制：GS200 使用 `SINE_CURRENT_MA`，Z 由 DG4000/DG900 直驱同频连续正弦，幅度为 `Z_CTRL_SINE_VPP`。不使用 π 脉冲或调相边带。
 

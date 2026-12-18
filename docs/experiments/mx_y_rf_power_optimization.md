@@ -72,6 +72,8 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 在主磁场和 Pump 光沿 Z、Probe 光沿 X、待测 RF 场沿 Y 的 Mx 构型下，二维扫描 DG900 的 Pump/Probe 光功率控制电压。每个功率组合执行一次完整的 Y RF 幅度响应和零 RF 噪声测量，以校准后的平坦频段灵敏度中位数寻找最优工作点。
 
+线圈驱动与 [Mx Y 向 RF 场灵敏度](mx_y_rf_sensitivity.md) 相同，经驱动层按当前映射解析。**驱动能力**（`drive_requirements`）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`X_magnetic_field`、`Z_magnetic_field` 需 {dc}，保持 0 V 关闭。不满足时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页，`experiment_config.yaml` 的 `drives` 记录线圈驱动快照。
+
 ## 模块化入口与交互流程
 
 本实验清单显式声明 `run_step_id=A08`、`finish_step_id=A10`，不按编号或位置猜测角色。旧服务缺字段时阻止新分步执行，仍可恢复任务、取消和安全结束；“执行完成”不代表科学质量合格，诊断提示不新增硬件阻断。产物只按执行记录展示，不补造链接或回写历史元数据。共享参数失效、多参数合并及历史草稿隔离规则见 [GUI 分步契约](../../GUI/README.md#分步流程契约与兼容)。

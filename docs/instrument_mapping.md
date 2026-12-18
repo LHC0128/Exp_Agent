@@ -88,8 +88,9 @@ DG900 使用 `INF` 写入高阻并回读验证，负载不匹配则报告该设�
 ## 物理量绑定
 
 每个 mapping key 保存期望设备类型、`device_id`、类型化 `endpoint`、标签和说明。
-端点类型包括信号源/TEC 的 `channel`、锁相放大器的 `demod` 和 DLC pro 的
-`laser_channel`。`load_mapping()` 仍返回带 `instrument`、`model`、`resource`、
+端点类型包括信号源/TEC 的 `channel`、锁相放大器的 `demod`（解调读出）与
+`signal_output`（信号输出，MFLI 1 路、HF2 2 路，写作 `endpoint: {kind: signal_output, index: n}`，
+展开为 `signal_output_idx`）和 DLC pro 的 `laser_channel`。`load_mapping()` 仍返回带 `instrument`、`model`、`resource`、
 `channel`、`demod_idx` 等字段的展开结构，供旧脚本兼容读取。展开结构中的
 `device_library_id` 保留设备库逻辑 ID；`device_id` 是驱动实际使用的连接 ID，
 例如 HF2 的 `dev18246`，避免把逻辑 ID `hf2_dev18246` 误用于 LabOne 节点路径。
@@ -113,6 +114,34 @@ GUI 更换设备时沿同机组和共享通道组的重叠成员联动整个组�
 `create_signal_generator("Z_magnetic_field")` 按当前绑定返回对应 DG4000/DG900
 未连接实例，默认通道取该物理量端点；原配置字典和 resource 字符串调用保持兼容，
 显式 `channel=` 仍可覆盖默认值。连接失败直接报错，不自动更换设备。
+
+### 线圈驱动与能力声明
+
+X/Y/Z 线圈（`X_magnetic_field`、`Y_magnetic_field`、`Z_magnetic_field`）按物理量写入：实验调用
+`lab_workflows.steps.field_drive.resolve_drive(key, needs=...)`，由当前映射端点选出驱动后端，
+实验代码不写死仪器或通道。`rf_coil` 是 `Y_magnetic_field` 的历史别名：解析、限值与快照一律换成本名，
+映射中本名缺失时才读别名条目；历史运行里的 `rf_coil` 数据键继续可读。
+
+| 端点 | 映射写法 | 可提供的能力 |
+| --- | --- | --- |
+| DG 通道 | `signal_generator`，`endpoint: {kind: channel, index: n}` | `dc`、`sine`、`burst`、`am` 恒有；`arbitrary`、`infinite_burst` 按设备库 `capabilities.supports_arbitrary` / `supports_infinite_burst` |
+| MFLI Signal Output | `lockin_amplifier`，`endpoint: {kind: signal_output, index: 0}` | `dc`（offset）、`sine`；`mfmod` 需设备库 `capabilities.options` 含 `MF-MOD`，连接后按实机选件复核 |
+
+`burst`、`infinite_burst`（外触发无限 Burst）、`arbitrary`（任意波）、`am`（AM 调制）只有 DG 通道具备；
+`mfmod`（MF-MOD 调相）只有带 `MF-MOD` 的 MFLI 具备，基础版 MFLI 只有 `dc` 与 `sine`。HF2 的信号输出可登记为
+映射端点，但驱动层不把它当线圈驱动（能力为空）。
+
+每个实验在 `definition.py` 的 `drive_requirements` 声明 `{映射键: 能力集合}`；`effective_drive_requirements()`
+再与 `lab_workflows/experiments/requirements.py` 的兜底表 `ARBITRARY_MAPPING_KEYS`、
+`INFINITE_BURST_MAPPING_KEYS` 按键取并集。预检不连接仪器，按当前映射逐键核对；未声明的线圈键仍要求映射到
+信号源 `channel` 端点。不满足时预检拒绝（`lab_client` 退出码 2），每个键给一句
+「需要 … 提供…；当前 … → 端点，不支持；改法：…」。
+
+写入前按驱动的全部限值键校验所有可能出现的电压点（正弦为 0、offset、offset ± Vpk）：映射键本名
+（如 `Y_magnetic_field`）一律参与，MFLI 端点另加端口键 `<设备库ID>_signal_output_<n>`
+（如 `mfli_dev30661_signal_output_0`），两者取交集，任一键缺失或越界都拒绝写入；MFLI 输出量程上限 10 V。
+收尾调用驱动的 `safe_off()`：关闭输出、幅度与偏置归零并回读。驱动快照（后端、端点、限值键、最后指令与回读）
+写入运行 `experiment_config.yaml` 的 `drives.<映射键>`。
 
 信号发生器连接时按本次物理量及其同机/共享通道组应用负载策略：`Pump_modulation`
 所在通道为 `50 Ω`，其余通道为 `High-Z`，包括 `Probe_AOM_Carrier`。同一端点跨实验复用时，
@@ -160,7 +189,7 @@ HF2 与 MFLI 合并显示为单张“锁相放大器”卡片，全系统选择�
 保留各绑定的 `demod` 索引。信号源、主磁场 GS200 和锁相选择均在点击“保存设备库”后与设备配置一起
 生效；页面提示未保存更改，失败保留草稿。硬件活动/排队时允许编辑草稿，禁止保存。
 逐行映射不再提供另一处锁相设备选择。
-卡片显示当前设备的 `connection.device_id` 和数据服务器 `host:port`，MFLI 说明同时覆盖 USB RNDIS 与网口。当前 `dev30661` 使用电脑本地服务器 `127.0.0.1:8004`，服务器经 USB RNDIS 地址 `192.168.150.246` 访问仪器，实际报告的 `connection.interface` 为 `1GbE`；设备库标签标明 USB RNDIS，标签本身不选择物理链路。访问仪器内置服务器时，接口才为内部 `PCIe`。扫描使用 `/zi/devices` 中的实际 `INTERFACE`，不按型号或接线名称推断；不要仅为更改显示而将当前接口改成 `USB`。两线同时连接时固定 USB 的服务器启动参数见 [锁相连接说明](instruments/lockin_amplifier.md#同时连接-usb-与网线)。
+卡片显示当前设备的 `connection.device_id` 和数据服务器 `host:port`，MFLI 说明同时覆盖 USB RNDIS 与网口。当前设备库条目 `mfli_dev30661` 实际连接基础版 MFLI `dev32501`（无 `MF-MD`/`MF-MOD`，单解调器），访问仪器内置服务器 `192.168.124.163:8004`，接口为内部 `PCIe`；连接参数以 [设备库](../params/devices.yaml) 为准。经电脑本地服务器 `127.0.0.1:8004` 转 USB RNDIS 访问时，实际报告的接口为 `1GbE`；设备库标签本身不选择物理链路。扫描使用 `/zi/devices` 中的实际 `INTERFACE`，不按型号或接线名称推断；不要仅为更改显示而将当前接口改成 `USB`。两线同时连接时固定 USB 的服务器启动参数见 [锁相连接说明](instruments/lockin_amplifier.md#同时连接-usb-与网线)。
 
 配置接口为：
 
@@ -177,7 +206,8 @@ HF2 与 MFLI 合并显示为单张“锁相放大器”卡片，全系统选择�
 
 控制页严格按映射顺序以多列网格显示物理量，支持逐项读取和顺序读取全部。批量读取允许
 部分设备失败，并在对应面板显示错误。`rf_coil` 是 `Y_magnetic_field` 的历史别名，控制页
-只显示“Y方向磁场”并采用 `-10～10 V` 安全范围。信号源只读取目标通道；
+只显示“Y方向磁场”。映射到锁相 `signal_output` 端点的物理量单独成卡（`lockin_output`），经
+`PUT .../{mapping_key}/lockin-output` 由驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。信号源只读取目标通道；
 非 Vpp 状态允许回读和关闭输出，其余写入必须先切换为 Vpp 并重新读取。TEC 只开放目标
 温度写入，使能、输出模式、电阻和 PID 不提供写入口。
 
@@ -204,11 +234,26 @@ GUI 的设备库 PUT 同时提交 `mapping` 和 `physical_mapping_revision`，�
 配置进程锁内检查设备库与映射两份修订，再校验整批配置。映射写入失败会恢复设备库原始
 内容，成功响应附带 `physical_mappings` 及新修订号。旧 PUT 未提供 `mapping` 时只保存设备库。
 
+## 装置拓扑
+
+`lab_workflows.setup_topology` 把物理量映射（`params/mapping.yaml`）、线圈台账（`params/coils.yaml`）与当前接线
+（`params/wiring.yaml`）拼成每个物理量的一条链：物理量 → 线圈（映射条目的 `coil`/`loop`）→ 回路串联元件 →
+驱动端点 → 接线端口，并核对三份记录是否一致；同时按当前映射与接线列出各在用实验能否运行及缺什么能力。
+只读，不连接仪器、不写文件。接线核对状态：
+
+- `confirmed`：接线已确认，驱动端口能沿接线到达线圈对象；
+- `unconfirmed`：接线仍是草稿，是否与映射一致另记在 `matches_current`；
+- `mismatch`：接线已确认，但驱动端口没有连线或连到别的对象；
+- `unprofiled`：端点对应不到接线端口（无端口档案、端点类型不对应端口或接线清单不可读）。
+
+入口：GUI「装置拓扑」页（`/topology`）、`GET /api/setup-topology`、`python tools/lab_client.py topology`、
+MCP 工具 `lab_topology`。某个物理量当前接在哪台仪器、哪个端口，以这里为准；实验文档只写物理量与能力要求。
+
 ## 实验契约与快照
 
 `typed_workflow` 通过 `ExperimentDefinition.required_mapping_keys` 声明物理量依赖。
-预检和运行开始时重新解析配置，并在连接前验证设备类型、端点及任意波/无限 Burst
-能力。每次运行的 `experiment_config.yaml` 保存设备库和映射修订、两个原始配置文档、
+预检和运行开始时重新解析配置，并在连接前按 `effective_drive_requirements()` 验证设备类型、
+端点与线圈驱动能力（见上文「线圈驱动与能力声明」）。每次运行的 `experiment_config.yaml` 保存设备库和映射修订、两个原始配置文档、
 完整解析映射、安全限值及工作流实际设备状态，历史数据不依赖之后修改的全局映射。
 
 锁相预检还检查所选型号的频率、解调器和振荡器范围；双主电压回采实验选择 MFLI 时拒绝启动。不会自动降频、改接线或回退 HF2，具体清单见 [锁相实验兼容性](legacy_lockin_experiments.md)。

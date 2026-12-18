@@ -33,9 +33,10 @@ DEFINITION = ExperimentDefinition(
     acquisition_program="experiments/Mx_Main_Field_Calibration.py",
     analysis_program="experiments/Mx_Main_Field_Calibration_plot.py",
     wiring_notes=(
-        "主场和 Pump 光沿 Z、Probe 光沿 X；GS200 提供扫描主场，Z_magnetic_field CH1 保持 0 V OFF。",
-        "Y 向射频由 Y_magnetic_field 映射端点输出普通正弦：MFLI Signal Output 1 经串联电阻送入 Y 线圈时，"
-        "Osc 1 经 Demod 2 输出混频产生载波，原子读出用 Demod 1 / Osc 1（基础版，DEMOD_IDX=0）或 Demod 4 / Osc 4（需 MF-MD，DEMOD_IDX=3）；DG4000 通道模式按 DEMOD_IDX/DEMOD_OSC_IDX 读出。",
+        "主场和 Pump 光沿 Z、Probe 光沿 X；GS200 提供扫描主场，Z_magnetic_field 按映射保持 0 V OFF。",
+        "Y 向射频由 Y_magnetic_field 映射端点输出普通正弦：映射到 MFLI Signal Output 时经串联电阻送入 Y 线圈，"
+        "Osc 1 经 Demod 2 输出混频产生载波，原子读出用 Demod 1 / Osc 1（基础版，DEMOD_IDX=0）或 Demod 4 / Osc 4"
+        "（需 MF-MD，DEMOD_IDX=3）；映射到 DG 通道时按 DEMOD_IDX/DEMOD_OSC_IDX 读出。当前接法见「装置拓扑」页。",
     ),
     safety_notes=(
         "每个频点关闭温控并统一等待一次；完成后恢复温控 5 V ON。",

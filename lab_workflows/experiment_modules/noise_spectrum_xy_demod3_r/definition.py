@@ -45,7 +45,7 @@ DEFINITION = ExperimentDefinition(
     analysis_program="experiments/Noise_Spectrum_XY_Demod3_R_plot.py",
     wiring_notes=(
         "确认 Demod0 Y → AuxOut2 → Signal Input 2 DC → Demod3 物理回环。",
-        "确认 DirectAW X/Y、双路外触发、Pump 门控和 HF2 输入接线。",
+        "确认 DirectAW X/Y（X_magnetic_field/Y_magnetic_field 映射的支持任意波的 DG 通道）、双路外触发、Pump 门控和 HF2 输入接线。",
     ),
     safety_notes=(
         "控制频率必须能由当前 K/B 标定和固定 AW 输出安全表达。",

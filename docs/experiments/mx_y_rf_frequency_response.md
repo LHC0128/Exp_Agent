@@ -81,6 +81,7 @@ std(R) 质量门控、温控开关时序），RF 幅度本身可作为可选的�
 - 主磁场沿 Z，Pump 光沿 Z，Probe 光沿 X，`Y_magnetic_field` 映射端点（DG 通道或 MFLI Signal Output）产生 Y 向 RF 场；
   X_magnetic_field 和 Z_magnetic_field 始终 0 V 并关闭。Y 在读出 MFLI 上时载波与读出共用振荡器，接线约定与 mx-y-rf-sensitivity 相同；
   RF 幅度轴最大点在预检中按 `Y_magnetic_field` 与映射端口限值校验，`drives` 记录线圈驱动快照。
+- **驱动能力**（`drive_requirements`）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`X_magnetic_field`、`Z_magnetic_field` 需 {dc}。不满足时预检以退出码 2 拒绝；当前接法见 GUI「装置拓扑」页。
 - Pump AOM 载波频率与幅度读取参数文件；Time_sequence 保持 5 V DC 且输出开启，使 Pump 光常开。
 - 锁相放大器 Demod0 使用 Input 1、DC 耦合、高阻、配置的输入量程，振荡器跟随当前 Y RF 频率直接解调；
   时序采集只订阅 R，DAQ 或 Scope 由设备库能力与请求选择。

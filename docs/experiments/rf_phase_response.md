@@ -58,8 +58,8 @@ Y(φ) = Y0 + A·v / (1 + v²),   v = v0 + r·sin(φ − φc)
 
 ## 链路
 
-- **Y 向射频**：MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈；MF-MOD 用 `Osc 2`（索引 1）作 5 kHz 载波、`Osc 3`（索引 2）作 2° 峰值边带调制的基带振荡器。本实验只输出无调制载波，上下边带保持关闭，但调制深度 `mods/0/index = 2°` 仍写入并回读。不再使用 DG4000 Y 通道。
-- **驱动映射**：Y 经驱动层按物理量 `Y_magnetic_field` 解析，需 `mfmod` 能力，即映射须指向带 `MF-MOD` 的 MFLI Signal Output 且与读出锁相为同一台；仍接 DG 时 A01 拒绝并提示改接。`Z_magnetic_field` 需 `arbitrary` + `infinite_burst`，`X_magnetic_field` 需 `dc`。驱动快照写入 `experiment_config.yaml` 的 `drives`，Y 收尾回读仍记在 `shutdown_readbacks.<设备库ID>_signal_output_0`。
+- **Y 向射频**：MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈；MF-MOD 用 `Osc 2`（索引 1）作 5 kHz 载波、`Osc 3`（索引 2）作 2° 峰值边带调制的基带振荡器。本实验只输出无调制载波，上下边带保持关闭，但调制深度 `mods/0/index = 2°` 仍写入并回读。DG 通道不能提供 MF-MOD 调相，Y 不能接 DG。
+- **驱动映射**：Y 经驱动层按物理量 `Y_magnetic_field` 解析，需 `mfmod` 能力，即映射须指向带 `MF-MOD` 的 MFLI Signal Output 且与读出锁相为同一台；Y 接 DG 通道或无 `MF-MOD` 的基础版 MFLI 时 A01 拒绝并提示改法。`Z_magnetic_field` 需 `arbitrary` + `infinite_burst`，`X_magnetic_field` 需 `dc`。驱动快照写入 `experiment_config.yaml` 的 `drives`，Y 收尾回读仍记在 `shutdown_readbacks.<设备库ID>_signal_output_0`。
 - **读出**：MFLI Signal Input 1 接探测器，`Demod 4`（`DEMOD0_IDX = 3`）参考 `Osc 2` 连续输出同步 `sample.x/sample.y`。启用 MF-MOD 后 `Demod 1–3` 被调制器固定占用，不能用它们做原子读出。
 - **Z 通道**：`Z_magnetic_field` 由 DG4000 直驱 Z 线圈，1200B 已永久拆除；DG 负载配成高阻（`INF`），写入的 `Z_PULSE_VPP` 即开路电动势，回路电阻计 `Z_DRIVE_SOURCE_IMPEDANCE_OHM`（DG4000 固定 50 Ω）+ 阻尼 + 线圈 + 采样。`X_magnetic_field` 只给静态 DC 偏置。拖尾补偿默认关闭，只发原升余弦 ±π 双脉冲。
 - **共同触发**：`Time_sequence_2` 主输出 5 kHz 方波接 Z 外触发端；Z 通道用无限 burst、burst 相位固定 0，射频相位只由 MFLI 载波指令角决定。DG4000 与 MFLI 共用 10 MHz 外部参考。

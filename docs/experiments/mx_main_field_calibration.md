@@ -33,7 +33,7 @@ required_devices:
   - 锁相放大器
 learned_notes:
   - TEC103 为可选控制设备；串口连接失败时告警跳过设温，本实验不执行温度判稳。
-  - Y 射频源默认 RF_SOURCE=auto，按 Y_magnetic_field 映射端点选择 MFLI Signal Output 1 普通正弦（Osc 1 经 Demod 2 输出混频）或 DG4000 通道正弦；显式 MFLI/DG4000 与映射不符时预检拒绝。MFLI 模式原子读出固定 Demod 4 / Osc 4。
+  - Y 射频源默认 RF_SOURCE=auto，按 Y_magnetic_field 映射端点选择 MFLI Signal Output 1 普通正弦（Osc 1 经 Demod 2 输出混频）或 DG4000 通道正弦；显式 MFLI/DG4000 与映射不符时预检拒绝。MFLI 模式原子读出用 Demod 1 / Osc 1（基础版，与输出共用 Osc 1）或 Demod 4 / Osc 4（需 MF-MD）。
   - 扫描范围应不跨越总场零点，使用普通线性模型。
   - 设置主场电流后不单独等待；首个频点的温控关闭统一等待同时覆盖主场稳定。
   - 频率到磁场使用可配置的 GYROMAGNETIC_RATIO_HZ_PER_NT，取值见参数文件。
@@ -43,7 +43,7 @@ defaults_file: params/experiments/mx-main-field-calibration.yaml
 
 # Mx 主磁场（GS200）频率标定
 
-本实验在 Mx 构型下扫描 GS200 主场电流并逐点寻找 Y 向射频共振中心，离线给出 Hz/mA 与 nT/mA。Y 向射频由 `Y_magnetic_field` 映射端点输出普通正弦：`RF_SOURCE=auto`（默认）按映射选择 MFLI Signal Output 1 或 DG4000 通道，显式填写 MFLI/DG4000 时须与映射一致，否则预检拒绝。MFLI 模式下正弦由 Osc 1 经 Demod 2 输出混频产生，原子读出固定 Demod 4 / Osc 4；`rf_source.kind` 记录解析后的实际射频源，`drives` 记录 X/Y/Z 线圈驱动的后端、端点与最终指令。
+本实验在 Mx 构型下扫描 GS200 主场电流并逐点寻找 Y 向射频共振中心，离线给出 Hz/mA 与 nT/mA。Y 向射频由 `Y_magnetic_field` 映射端点输出普通正弦：`RF_SOURCE=auto`（默认）按映射选择 MFLI Signal Output 1 或 DG4000 通道，显式填写 MFLI/DG4000 时须与映射一致，否则预检拒绝。MFLI 模式下正弦由 Osc 1 经 Demod 2 输出混频产生，原子读出用 Demod 1 / Osc 1（基础版，与输出共用 Osc 1）或 Demod 4 / Osc 4（需 MF-MD）；`rf_source.kind` 记录解析后的实际射频源，`drives` 记录 X/Y/Z 线圈驱动的后端、端点与最终指令。
 
 ## 采集时序与系统稳定
 
@@ -54,7 +54,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 ## 锁相采集方式与实际速率
 
-扫频使用 `RESPONSE_RATE_SA_S` 请求率、`FREQUENCY_DURATION_S` 时长和 `DEMOD_IDX` 解调器。射频源与读出按 Demod n ↔ Osc n 编号：MFLI 射频模式必须使用 Demod 4 / Osc 4（索引 3/3），DG4000 模式默认同样使用 Demod 4 / Osc 4；`DEMOD_IDX` 与 `DEMOD_OSC_IDX` 必须一致。单次样本读取保持原行为；有可选阶段时，仅预检本轮启用的时序采集。
+扫频使用 `RESPONSE_RATE_SA_S` 请求率、`FREQUENCY_DURATION_S` 时长和 `DEMOD_IDX` 解调器。射频源与读出按 Demod n ↔ Osc n 编号：MFLI 射频模式使用 Demod 1 / Osc 1（索引 0/0，基础版 MFLI 唯一可用的读出，与 Y 输出共用 Osc 1，读出与驱动同频）或 Demod 4 / Osc 4（索引 3/3，需 MF-MD），Demod 2 是 Y 的输出混频解调器，不能兼作读出；DG4000 模式默认使用 Demod 4 / Osc 4；`DEMOD_IDX` 与 `DEMOD_OSC_IDX` 必须一致。单次样本读取保持原行为；有可选阶段时，仅预检本轮启用的时序采集。
 
 时序复用设备库全局 `acquisition_mode`：自动时 HF2 用 DAQ，MFLI 请求 ≤70 kSa/s 用 DAQ、>70 kSa/s 用 Scope；显式模式优先。解调 Scope 需要 MF-DIG，限无触发、单解调器、单段及设备内存；不支持的要求在输出启动前拒绝。Scope 档位按最近值选择，分析使用返回的最终实际率和真实时间轴。原文件名、信号键和目录保留，NPZ 新增模块/速率/时长/派生关系快照，`.npy` 配套 `_acquisition.npz` 旁文件；旧数据缺新字段时沿用原运行快照。预检与日志显示模块及速率，停流恢复和量程规则见[公共采集说明](../instruments/lockin_amplifier.md#解调时序的模块选择)。
 
@@ -64,7 +64,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 ## 锁相设备与启动检查
 
-本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，原子读出使用 Demod 4 / Osc 4。启动前检查频率与通道能力；Y 映射到读出 MFLI 的信号输出时，离线预检要求声明 MF-MD，连接后再按实机核对 MF-MD（普通正弦不需要 MF-MOD），EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
+本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，原子读出按 `DEMOD_IDX` / `DEMOD_OSC_IDX`。启动前检查频率与通道能力；Y 映射到读出 MFLI 的信号输出且读出选 Demod 4 / Osc 4 时，离线预检要求声明 MF-MD，连接后再按实机核对 MF-MD；读出选 Demod 1 / Osc 1 不需要 MF-MD（普通正弦都不需要 MF-MOD），EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
 
 ## 目标和构型
 
@@ -76,7 +76,9 @@ f(I)=K_f I+f_0,
 B(I)=\frac{f(I)}{\gamma}=K_B I+B_0.
 \]
 
-主场与 Pump 光沿 Z，Probe 光沿 X，`Y_magnetic_field` 沿 Y。Y 映射到 MFLI 时 Signal Output 1 经串联电阻驱动 Y 线圈，正弦由 Osc 1 经 Demod 2 输出混频产生，读出 Demod 4 参考 Osc 4；Y 映射到 DG4000 时由该通道输出正弦，读出按 DEMOD_IDX/DEMOD_OSC_IDX。两者的物理驱动幅度不同：MFLI 模式按峰值 `Vpk = Y_RF_AMPLITUDE_VPP / 2` 写入输出混频幅度，DG4000 模式直接写 `Y_RF_AMPLITUDE_VPP`；Y 幅度按 `Y_magnetic_field` 与端点限值（MFLI 另查 `{设备库ID}_signal_output_0`）共同校验。DG4000 `Z_magnetic_field` 在整个实验中固定为 0 V 且 Output OFF，避免辅助 Z 场混入 GS200 标定。
+主场与 Pump 光沿 Z，Probe 光沿 X，`Y_magnetic_field` 沿 Y。Y 映射到 MFLI 时 Signal Output 1 经串联电阻驱动 Y 线圈，正弦由 Osc 1 经 Demod 2 输出混频产生，读出用 Demod 1 / Osc 1（基础版，与输出共用 Osc 1）或 Demod 4 / Osc 4（需 MF-MD）；Y 映射到 DG4000 时由该通道输出正弦，读出按 DEMOD_IDX/DEMOD_OSC_IDX。两者的物理驱动幅度不同：MFLI 模式按峰值 `Vpk = Y_RF_AMPLITUDE_VPP / 2` 写入输出混频幅度，DG4000 模式直接写 `Y_RF_AMPLITUDE_VPP`；Y 幅度按 `Y_magnetic_field` 与端点限值（MFLI 另查 `{设备库ID}_signal_output_0`）共同校验。`Z_magnetic_field` 在整个实验中固定为 0 V 且 Output OFF，避免辅助 Z 场混入 GS200 标定。
+
+**驱动能力**（`drive_requirements`）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`Z_magnetic_field`、`X_magnetic_field` 需 {dc}。另有本实验自身的约束：MFLI 模式读出选 Demod 4 / Osc 4 时需要 `MF-MD` 选件，预检与连接后各核对一次；基础版 MFLI（无 MF-MD）上读出改用 Demod 1 / Osc 1（`DEMOD_IDX=DEMOD_OSC_IDX=0`）。能力不满足时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页。
 
 ## 扫描和采集
 

@@ -41,10 +41,10 @@ DEFINITION = ExperimentDefinition(
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM.py",
     analysis_program="experiments/Noise_Spectrum_XY_Ctrl_Uncontrolled_Probe_AM_plot.py",
     wiring_notes=(
-        "Probe 光路 AOM 使用新 DG4000：CH1 正弦载波连接 AOM 射频输入；CH2 任意波连接同机背板 Mod/FSK/Trig 外部 AM 输入。",
-        "Z_magnetic_field 与 Time_sequence_2 共用另一台 DG4000 的 CH1/CH2；选择可控噪声时，CH1 任意波连接 Z 小线圈并在 Probe AM 两态采集期间持续输出。",
+        "Probe 光路 AOM 使用专用 DG4000：Probe_AOM_Carrier 正弦载波连接 AOM 射频输入；同机 Probe_AOM_AM 任意波连接背板 Mod/FSK/Trig 外部 AM 输入。",
+        "Z_magnetic_field 与 Time_sequence_2 按映射占另一台 DG 的两个通道；选择可控噪声时，Z 任意波连接 Z 小线圈并在 Probe AM 两态采集期间持续输出。",
         "确认 Probe AOM 的射频输入与调制极性后再运行；设备手册规定外部 AM 输入范围为 ±2.5 V。",
-        "Time_sequence_2 CH2 经三通连接 XY 控制信号源 CH1/CH2 外触发。",
+        "Time_sequence_2 经三通连接 X/Y 所在 DG 通道的外触发；当前接法见「装置拓扑」页。",
     ),
     safety_notes=(
         "载波幅度由 Probe_AOM_Carrier 限值约束；AM 任意波两个峰值均按 Probe_AOM_AM 限值校验。",
