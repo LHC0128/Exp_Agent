@@ -1,5 +1,7 @@
 """双构型逐幅配对测量的无硬件注册入口。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
+from ...experiments.contracts import (
+    AgentReadout, ExperimentDefinition, ReadoutMetric, ReadoutTable, RunHistory, WorkflowApi,
+)
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -16,6 +18,60 @@ class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 MODULE = "lab_workflows.experiment_modules.mx_rf_amplitude_sensitivity_scan"
 ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxRfAmplitudeSensitivityScanParams,
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
+_FLOOR = "1–1000 Hz 内按 1 Hz 分箱取最低若干箱的相位噪声（含 √Lorentzian 回补）"
+_BAND = "3–50 Hz 带内中位相位噪声（含 √Lorentzian 回补，fc 取各构型固定模型值 130 Hz，非实测频响）"
+
+READOUT = AgentReadout(
+    metrics=(
+        ReadoutMetric(
+            "standard_floor_min", "urad/sqrt(Hz)", f"标准构型各幅度点中最低的底噪：{_FLOOR}",
+            table="points", column="floor_urad", reduce="min", where=(("mode", "standard"),),
+            at=("vpp", "repeat")),
+        ReadoutMetric(
+            "sine_floor_min", "urad/sqrt(Hz)", f"正弦控制各幅度点中最低的底噪：{_FLOOR}",
+            table="points", column="floor_urad", reduce="min", where=(("mode", "sine"),),
+            at=("vpp", "repeat")),
+        ReadoutMetric(
+            "standard_band_min", "urad/sqrt(Hz)", f"标准构型各幅度点中最低的{_BAND}",
+            table="points", column="band_urad", reduce="min", where=(("mode", "standard"),),
+            at=("vpp", "repeat")),
+        ReadoutMetric(
+            "sine_band_min", "urad/sqrt(Hz)", f"正弦控制各幅度点中最低的{_BAND}",
+            table="points", column="band_urad", reduce="min", where=(("mode", "sine"),),
+            at=("vpp", "repeat")),
+        ReadoutMetric(
+            "sine_slope_max", "V/rad", "正弦控制各幅度点中最大的工作点局部切向斜率（解调输出对相位的响应）",
+            table="points", column="slope_v_per_rad", reduce="max", where=(("mode", "sine"),),
+            at=("vpp", "repeat")),
+        ReadoutMetric(
+            "sine_floor_inverse_coefficient", "mVpp*urad/sqrt(Hz)",
+            "正弦控制底噪按 floor = 系数 / Vpp（Vpp 以 mVpp 计，指数固定 -1）在拟合幅度区间内的几何平均系数",
+            path="inverse_fit.coefficient_mvpp_urad"),
+        ReadoutMetric(
+            "sine_floor_inverse_log_se", "1",
+            "上述系数的自然对数标准误，约等于系数的相对不确定度",
+            path="inverse_fit.log_se"),
+    ),
+    tables=(
+        ReadoutTable(
+            "points", "points",
+            ("mode", "repeat", "vpp", "slope_v_per_rad", "floor_urad", "band_urad", "static_band_urad",
+             "voltage_uv"),
+            "逐构型、逐 Y 射频幅度、逐轮的测量点；band 与 floor 含模型回补，static_band 不含回补，"
+            "voltage 为带内输出电压噪声；另有 *_se_urad 标准误、quality_passed 等列可按名取回",
+            (("vpp", "Vpp"), ("slope_v_per_rad", "V/rad"), ("floor_urad", "urad/sqrt(Hz)"),
+             ("band_urad", "urad/sqrt(Hz)"), ("static_band_urad", "urad/sqrt(Hz)"),
+             ("voltage_uv", "uV/sqrt(Hz)"))),
+        ReadoutTable(
+            "gains", "gains",
+            ("repeat", "vpp", "floor_gain", "band_gain", "voltage_gain", "slope_gain"),
+            "同一轮同一幅度下标准与正弦的配对比值：floor、band、voltage 为 标准/正弦（大于 1 表示正弦噪声更低），"
+            "slope 为 正弦/标准（大于 1 表示正弦斜率更大）",
+            (("vpp", "Vpp"), ("floor_gain", "1"), ("band_gain", "1"), ("voltage_gain", "1"),
+             ("slope_gain", "1"))),
+    ),
+)
+
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 射频幅度与相位灵敏度扫描",
     category="measurement", family="z-chain", variant="mx-rf-amplitude",
@@ -36,6 +92,7 @@ DEFINITION = ExperimentDefinition(
     safety_notes=(
         "执行前校验整个计划的主场和输出包络；同一时刻只施加一种构型，切换前核对关断。",
         "温控恢复后写盘；取消或异常时关控制场及射频，恢复温控与主场并检查断开结果。"),
+    readout=READOUT,
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
     workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,

@@ -1,5 +1,7 @@
 """Mx 正弦控制射频相位灵敏度测量的注册定义；导入不连接设备。"""
-from ...experiments.contracts import ExperimentDefinition, RunHistory, WorkflowApi
+from ...experiments.contracts import (
+    AgentReadout, ExperimentDefinition, ReadoutMetric, RunHistory, WorkflowApi,
+)
 from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowDefaultsMixin
 from . import run_format
@@ -16,6 +18,38 @@ class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 MODULE = "lab_workflows.experiment_modules.mx_sine_control_rf_phase_sensitivity"
 ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxSineControlRfPhaseSensitivityParams,
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
+_BAND = "3–50 Hz 带内中位"
+
+READOUT = AgentReadout(
+    metrics=(
+        ReadoutMetric(
+            "band_phase_noise_model", "urad/sqrt(Hz)",
+            f"{_BAND}相位噪声，输出电压噪声除以工作点局部斜率后再乘 sqrt(1+(f/fc)^2) 回补响应带宽，"
+            "fc 为默认模型值而非实测频响；论文口径的相位灵敏度",
+            path="band_3_50_hz.model_urad_sqrt_hz"),
+        ReadoutMetric(
+            "band_phase_noise_static", "urad/sqrt(Hz)",
+            f"{_BAND}相位噪声，仅除以 ±2° 窗局部斜率、不做响应带宽回补；与 model 之差即带宽回补量",
+            path="band_3_50_hz.static_urad_sqrt_hz"),
+        ReadoutMetric(
+            "band_output_noise", "V/sqrt(Hz)", f"{_BAND}解调输出电压噪声（折算前）",
+            path="band_3_50_hz.output_v_sqrt_hz"),
+        ReadoutMetric(
+            "working_point_slope", "V/rad", "工作点局部切向斜率（X、Y 斜率的合成），噪声折算的分母",
+            path="working_point.slope_v_per_rad"),
+        ReadoutMetric(
+            "working_point_command", "deg", "所选工作点的相位命令角（整周扫描中的输出相位）",
+            path="working_point.command_deg"),
+        ReadoutMetric(
+            "mains_50hz_phase_noise_model", "urad/sqrt(Hz)",
+            "最近 50 Hz 频点的相位噪声（model 折算口径），衡量工频污染",
+            path="mains_50_hz.model_urad_sqrt_hz"),
+        ReadoutMetric(
+            "response_fc", "Hz", "折算所用响应半宽 fc；transfer_skipped 为真时是默认模型值",
+            path="response_fc_hz"),
+    ),
+)
+
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 正弦控制射频相位灵敏度",
     category="measurement", family="z-chain", variant="mx-sine-control",
@@ -69,6 +103,7 @@ DEFINITION = ExperimentDefinition(
         "结束阶段先关输出再归零：先停 Z 正弦控制场（sine_control.disable），再关闭已启用的边带并将"
         "Out1 偏置与载波幅值归零；随后 Z/X 归零回读、恢复温控与 GS200 原状态、"
         "停解调传输并断开设备；收尾失败不记为安全完成，也不覆盖原始采集错误。"),
+    readout=READOUT,
     run_history=RunHistory(run_format=run_format, historical_parameters=run_format.recorded_parameters),
     workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),
     schema_provider=ADAPTER.schema, defaults_saver=ADAPTER.save_defaults, preflight_runner=ADAPTER.preflight,
