@@ -22,7 +22,8 @@ focus:
     why: 论文主线「周期控制突破静态 Mx 的相位斜率天花板」的实验实现。±π 脉冲受 Z 线圈慢拖尾和面积不对称拖累、噪声大，主线改为正弦控制，π 脉冲放附录。
     picture: 整流有效场 ∝ J₁(β)·Ω_rf·sinφ。β = 1.84 时斜率最大，为理想 π 的 0.84，且 ∝ Ω_rf/Γ，直到 Ω_rf 接近载频为止。
     now: 5 kHz 同批配对两次复现（数值与来源见 parameters 的 mx_amp_scan_*）。标准构型最佳底噪约 27 µrad/√Hz；正弦 4 Vpp 底噪约 0.70 µrad/√Hz、斜率 14.6 V/rad。3–50 Hz 频段自 2 Vpp 起停在约 1.6 µrad/√Hz，疑似源相噪地板。
-    next: 测 DG 与 MFLI 的相对相位噪声；1200B 已永久拆除、Z 改由 DG 直驱，在直驱下让 Z 幅度扫过 J₁ 零点，原位标定 β。
+      2026-12-18 DG 直驱复测：斜率峰 2.92 Vpp 是 J₁ 极大（β≈1.91），不是 J₀ 零点；J₁ 零点 5.85 Vpp 原位标定 β/Vpp = 0.655（见 parameters 的 sine_control_*）。
+    next: 测 DG 与 MFLI 的相对相位噪声；查残余横场：峰偏高 4% 与线形反推 b/Γ ≈ 0.6–0.7，最优幅度处 J₀ 小、几乎不受影响，标准构型（β=0）斜率却会降到约 0.7，正弦/标准增益里可能有这一部分，需标定 X/Y 线圈并做横场补平后在同一残余横场下对比。
   - id: pi-pulse-z-tail
     question: Z 脉冲的实测 π 宽为什么偏离面积预测，Z 场慢拖尾占多少
     experiments: [pi-width-scan, pi-pulse-calibration, z-chain-stability]
@@ -52,15 +53,25 @@ parameters:
     status: recalled
     note: 用户 2026-12-17 回忆实测都在约 130 Hz。−60 Hz 失谐下单极点拟合曾得约 55 Hz（docs/experiments/mx_standard_rf_phase_sensitivity.md），fc 随失谐和功率展宽变化。
   - id: sine_control_z_vpp_opt_5khz
-    quantity: 5 kHz 下正弦控制使斜率最大的 Z 幅度（DG 输出端）
-    value: 2.9
-    uncertainty: 0.1
+    quantity: 5 kHz 下正弦控制使斜率最大的 Z 幅度（DG 直驱，DG 输出端）
+    value: 2.92
+    uncertainty: 0.03
     unit: Vpp
-    source_run: mx_sine_control_field_optimization/1214_183127_mx_sine_ctrl_opt
-    date: 2026-12-14
+    source_run: mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero
+    date: 2026-12-18
     setup: default
     status: recorded
-    note: Y 0.05 Vpp、主场 −25.2 µA，2.8–3.0 Vpp 平顶；Y 0.5 Vpp 的 5×5 网格也在 2.9 Vpp 取最大。当日设备映射仍登记 1200B，是否经功放未记录；1200B 已永久拆除（见 z_drive_loop_resistance），DG 直驱下复测后更新。
+    note: Y 0.05 Vpp、主场 fixed −25.2 µA、30° 全相图；|c₋₁|、balanced、kmax 都在 2.9 Vpp 取最大，三点抛物线顶点 2.92 Vpp，按 sine_control_beta_per_vpp_5khz 为 β ≈ 1.91，即 J₁ 极大（1.84）偏高约 4%。12-14 的 2.9 Vpp（1214_183127）与此一致，当时也应是直驱。所用 Z 线圈未登记编号。
+  - id: sine_control_beta_per_vpp_5khz
+    quantity: 5 kHz 正弦控制 Z 幅度到调制指数 β 的换算（DG 直驱，J₁ 零点 β = 3.832 原位标定）
+    value: 0.655
+    uncertainty: 0.008
+    unit: 1/Vpp
+    source_run: [mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero, mx_sine_control_field_optimization/1218_141427_mx_sine_beta_j1zero_r2]
+    date: 2026-12-18
+    setup: default
+    status: recorded
+    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。与 K/(2Rf) = 650 Hz/mA ÷ (2 × 100 Ω × 5 kHz) ≈ 0.65 一致。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。所用 Z 线圈未登记编号。外部 agent 上机评测测得，父会话独立复算一致。
   - id: mx_amp_scan_standard_floor_min
     quantity: 5 kHz 标准 Mx 构型的最低相位底噪（readout standard_floor_min，口径见 show）
     value: 26.9
