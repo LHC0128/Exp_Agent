@@ -12,6 +12,7 @@ from pathlib import Path
 from ...common import find_project_root
 from ...experiment_runtime import check_cancelled, load_runtime_params, report_runtime_progress
 from ...steps import set_temperature_switch
+from ...experiments import mx_preparation
 from ...experiments.session_workflow import SessionWorkflow
 from . import preparation, excitation, acquisition_steps, run_format
 from .models import MxYRFParams
@@ -71,6 +72,12 @@ class Workflow(SessionWorkflow):
     def _init_extra(self):
         # 收尾只使用已执行配置，首次配置前沿用会话初始基线。
         self.pump_parameters = self.response_parameters = self.params
+
+    def save(self):
+        # 线圈驱动快照（后端、端点、线圈/回路、指令与回读）随每次保存刷新，收尾后反映关闭状态。
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
+        super().save()
 
     def _initial_state(self) -> dict[str, Any]:
         return dict(experiment_id=EXPERIMENT_ID, data_type=DATA_TYPE, execution_mode=EXECUTION_MODE,

@@ -1,7 +1,8 @@
 """Mx Y RF 无硬件预检、设备连接、初始条件与安全收尾。
 
 连接顺序、初态回读、时钟同步与标准收尾复用 Mx 系列共享准备骨架；本模块保留预检、
-光功率与 TEC 控制差异。
+光功率与 TEC 控制差异。X/Y/Z 线圈经驱动路径（``mx_preparation.connect_devices(drives=...)``）
+按映射解析，Y RF 在 DG 通道与 MFLI 信号输出上同一份代码运行。
 """
 from __future__ import annotations
 from typing import Any
@@ -16,9 +17,28 @@ from ...steps import (initialize_lockin_inputs, synchronize_connected_clocks,
     TemperatureSwitchRestore, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, SafetyShutdownReport,
     run_safety_shutdown)
 from ...experiments import mx_preparation
-from .excitation import _set_pump_gate_on, _set_y_rf_zero_off, configure_pump, configure_response
+from ...steps.field_drive import BACKEND_MFLI, endpoint_backend, mapping_entry
+from .excitation import _set_pump_gate_on, _set_y_rf_zero_off, configure_pump, configure_response, y_rf_drive
 from ._helpers import _sleep
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS, Y_FIELD_KEY, Y_OUTPUT_MIXER
+
+
+def check_y_rf_drives(params, mapping, root, requirements=DRIVE_REQUIREMENTS, *, peak_vpp=None) -> None:
+    """按当前映射核对线圈驱动能力与 Y RF 全部电压点（偏置 0）。
+
+    ``peak_vpp`` 缺省取扫幅最大 |Vpp| 与模式1幅度。Y 与读出同在一台 MFLI 时，输出混频解调器
+    会改自身相位，不能兼作读出解调器。
+    """
+    if peak_vpp is None:
+        peak_vpp = max(abs(params.y_rf_amp_start_vpp), abs(params.y_rf_amp_stop_vpp),
+                       params.frequency_rf_amplitude_vpp)
+    mx_preparation.check_field_drives(requirements, mapping, root, sine=((Y_FIELD_KEY, peak_vpp, 0.0),))
+    y_entry = mapping_entry(mapping, Y_FIELD_KEY)
+    if (endpoint_backend(y_entry) == BACKEND_MFLI
+            and params.demod_idx == Y_OUTPUT_MIXER
+            and y_entry.get("device_id") == mapping["lockin_demod0"].get("device_id")):
+        raise ValueError(f"Y RF 由同一台 MFLI 的信号输出驱动，Demod {Y_OUTPUT_MIXER + 1} 用作输出混频；"
+                         f"DEMOD_IDX 不能为 {Y_OUTPUT_MIXER}")
 
 
 def preflight(params, root):
@@ -27,6 +47,7 @@ def preflight(params, root):
     if errors:
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    check_y_rf_drives(params, mapping, root)
     require_lockin_compatibility("mx-y-rf-sensitivity", params.to_external(), mapping=mapping)
     return params, mapping
 
@@ -53,12 +74,14 @@ def _connect_devices(
     session,
     *,
     connect_tec: bool = True,
+    drives=DRIVE_REQUIREMENTS,
 ) -> tuple[dict[str, Any], dict[str, int]]:
+    """连接设备并按 ``drives`` 解析 X/Y/Z 线圈驱动（存于 ``devices["drives"]``）。"""
     return mx_preparation.connect_devices(
         mapping, session,
         factories={"signal_generator": create_signal_generator, "lockin": create_lockin,
                    "gs200": GS200Instrument, "tec": TECInstrument},
-        connect_tec=connect_tec)
+        connect_tec=connect_tec, drives=drives)
 
 
 def safe_shutdown(
@@ -102,21 +125,10 @@ def _configure_temperature_control(
 
 def configure_initial_outputs(params, devices, channels, mapping):
     """归零辅助场并设置主场与光功率，保持温控开启。"""
-    z_field = devices["z_field"]
-    validate_safety_limit("Z_magnetic_field", 0.0)
-    z_field.set_burst_state(False, channel=channels["z_field"])
-    z_field.set_mod_state(False, channel=channels["z_field"])
-    z_field.setup_dc(0.0, channel=channels["z_field"])
-    z_field.set_output(False, channel=channels["z_field"])
-
-    xy_field = devices["xy_field"]
-    validate_safety_limit("X_magnetic_field", 0.0)
-    xy_field.set_burst_state(False, channel=channels["x_field"])
-    xy_field.set_mod_state(False, channel=channels["x_field"])
-    xy_field.setup_dc(0.0, channel=channels["x_field"])
-    xy_field.set_output(False, channel=channels["x_field"])
-    validate_safety_limit("rf_coil", 0.0)
-    _set_y_rf_zero_off(xy_field, channels['y_rf'])
+    # Z/X 写 0 V DC 并关输出（驱动按映射键与端口限值校验）；Y RF 关输出归零。
+    mx_preparation.field_drive(devices, "Z_magnetic_field").set_dc(0.0)
+    mx_preparation.field_drive(devices, "X_magnetic_field").set_dc(0.0)
+    _set_y_rf_zero_off(y_rf_drive(devices))
 
     laser = devices["laser"]
     validate_safety_limit("Pump_laser_power", params.pump_laser_power_v)
