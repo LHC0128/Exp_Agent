@@ -79,6 +79,10 @@ def call_capabilities(client: Any, **filters: Any) -> dict[str, Any]:
     return _invoke(lambda: client.capabilities(**filters))
 
 
+def call_topology(client: Any, experiment_id: str | None = None, full: bool = False) -> dict[str, Any]:
+    return _invoke(lambda: client.topology(experiment_id=experiment_id, full=full))
+
+
 def call_list_experiments(
     client: Any, include_archived: bool = False, query: str | None = None
 ) -> dict[str, Any]:
@@ -403,6 +407,11 @@ def create_server(client: Any | None = None) -> Any:
     ) -> CallToolResult:
         """只读能力概览，按需检索 experiments、instruments、components、development（新建入口）、scripts。"""
         return result(call_capabilities(active, category=category, query=query, limit=limit, offset=offset))
+
+    @server.tool(annotations=read_only)
+    def lab_topology(experiment_id: str | None = None, full: bool = False) -> CallToolResult:
+        """只读装置拓扑：每个物理量（映射键）由哪台仪器哪个端口驱动、驱动能力 caps、线圈 coils 与回路 loop、接线核对状态 wiring（confirmed 已确认一致 / unconfirmed 接线未确认 / mismatch 已确认但与映射不一致 / unprofiled 端口未建档无法核对，非 confirmed 附 reason），以及各实验能否运行（blocked 列出缺什么与改法）。experiment_id 只看该实验用到的物理量并附完整 errors/warnings/drives；full=True 返回接口原样。"""
+        return result(call_topology(active, experiment_id=experiment_id, full=full))
 
     @server.tool(annotations=read_only)
     def lab_list_experiments(
