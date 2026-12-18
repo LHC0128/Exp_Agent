@@ -621,6 +621,18 @@ def test_connect_failure_after_xy_still_zeroes_x_and_y(tmp_path, rig, monkeypatc
         assert xy.dc.get(channel) == 0.0 and xy.output.get(channel) is False
 
 
+def test_rerun_scan_after_round_shutdown_restarts_y_sine(tmp_path, rig):
+    """A09 收尾把 Y 驱动置为 off；之后重跑 A08 先重新起正弦，再逐点换频。"""
+    ctx = workflow.Workflow(small_params(), project_root=tmp_path)
+    ctx.execute([stage.id for stage in stages.ACQUISITION if stage.id != stages.FINISH_ID])
+    assert ctx.drives["Y_magnetic_field"].commanded()["mode"] == "off"
+    ctx.update_parameters({"CURRENT_STEP_MA": 50.0})
+    ctx.execute(["A08"])
+    assert ctx.states["A08"]["status"] == "completed"
+    assert (ctx.directory.root / "raw" / "current_scan_index.npz").is_file()
+    ctx.finish()
+
+
 @pytest.mark.parametrize("changes, message", [
     ({"current_start_ma": 200.0, "current_stop_ma": 100.0}, "必须小于"),
     ({"current_step_ma": 30.0}, "整数个步进"),
