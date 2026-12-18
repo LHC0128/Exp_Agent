@@ -38386,7 +38386,7 @@
           "current": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WiringPlan"
+                "$ref": "#/components/schemas/WiringCurrent"
               },
               {
                 "type": "null"
@@ -39290,7 +39290,7 @@
             "title": "Fragments"
           },
           "current": {
-            "$ref": "#/components/schemas/WiringPlan"
+            "$ref": "#/components/schemas/WiringCurrent"
           },
           "targets": {
             "patternProperties": {
@@ -39312,7 +39312,7 @@
           "current"
         ],
         "title": "WiringBody",
-        "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。"
+        "description": "保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。\n\n``current`` 不带 ``confirmed_on`` 时，连线与设置和已存一致则沿用已存确认日期，否则视为未确认。"
       },
       "WiringChecklist": {
         "properties": {
@@ -39424,6 +39424,39 @@
         ],
         "title": "WiringComparison",
         "description": "一次比较的两种视图：逐条差异与按仪器分组的清单。"
+      },
+      "WiringCurrent": {
+        "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/WiringLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/WiringSetting"
+            },
+            "type": "array",
+            "title": "Settings"
+          },
+          "confirmed_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WiringCurrent",
+        "description": "当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。"
       },
       "WiringDiff": {
         "properties": {
@@ -39663,7 +39696,7 @@
             "title": "Fragments"
           },
           "current": {
-            "$ref": "#/components/schemas/WiringPlan"
+            "$ref": "#/components/schemas/WiringCurrent"
           },
           "targets": {
             "patternProperties": {

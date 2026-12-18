@@ -4,15 +4,19 @@
 ``params/device_ports.yaml`` 的端口档案；未建档的器件在 ``objects`` 里声明一次。
 片段是可复用的一组连线与设置（一个子系统），实验目标按顺序使用若干片段，再加本实验
 独有的连线与设置；展开后与当前接线比较。v3 文件按无片段读取，保存时写为 v4。
+全部片段合并去重得到「标准接线」，可按仪器列成端口表，供对照背板确认后写入当前接线；
+当前接线的 ``confirmed_on`` 记人工确认日期。
 本模块不连接仪器，记录也不代表硬件实际状态。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime
 import hashlib
 import os
 from pathlib import Path
+import re
 import tempfile
 import threading
 from typing import Callable, Literal, Mapping
@@ -130,6 +134,38 @@ class WiringPlan(_WiringModel):
     settings: list[WiringSetting] = Field(default_factory=list)
 
 
+class WiringCurrent(WiringPlan):
+    """当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。"""
+
+    confirmed_on: str | None = None
+
+    @field_validator("confirmed_on", mode="before")
+    @classmethod
+    def accept_yaml_date(cls, value: object) -> object:
+        # 手改 YAML 时不加引号的日期会被读成 date 对象，按 ISO 文本收下。
+        if isinstance(value, date) and not isinstance(value, datetime):
+            return value.isoformat()
+        return value
+
+    @field_validator("confirmed_on")
+    @classmethod
+    def validate_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("confirmed_on 必须是 YYYY-MM-DD 日期或 null")
+        date.fromisoformat(value)
+        return value
+
+    @model_serializer(mode="wrap")
+    def omit_unconfirmed(self, handler: Callable[[WiringCurrent], dict[str, object]]) -> dict[str, object]:
+        """未确认时 API 与运行快照不输出该字段，保持原有形状；写文件时由 _write_document 显式写出。"""
+        data = handler(self)
+        if self.confirmed_on is None:
+            data.pop("confirmed_on", None)
+        return data
+
+
 class WiringTarget(_WiringModel):
     """实验目标：按顺序使用的片段，加本实验独有的连线与设置。"""
 
@@ -152,7 +188,7 @@ class WiringFlatDocument(_WiringModel):
 
     schema_version: Literal[3]
     objects: list[WiringObject] = Field(default_factory=list)
-    current: WiringPlan
+    current: WiringCurrent
     targets: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
 
 
@@ -160,18 +196,21 @@ class WiringDocument(_WiringModel):
     schema_version: Literal[4]
     objects: list[WiringObject] = Field(default_factory=list)
     fragments: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
-    current: WiringPlan
+    current: WiringCurrent
     targets: dict[NonEmptyString, WiringTarget] = Field(default_factory=dict)
 
 
 class WiringBody(_WiringModel):
-    """保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。"""
+    """保存请求：整份清单加基础修订；schema_version 由服务端固定写 4。
+
+    ``current`` 不带 ``confirmed_on`` 时，连线与设置和已存一致则沿用已存确认日期，否则视为未确认。
+    """
 
     base_revision: NonEmptyString
     schema_version: Literal[4] | None = None
     objects: list[WiringObject] = Field(default_factory=list)
     fragments: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
-    current: WiringPlan
+    current: WiringCurrent
     targets: dict[NonEmptyString, WiringTarget] = Field(default_factory=dict)
 
 
@@ -193,7 +232,7 @@ class WiringSnapshot(_WiringModel):
     schema_version: Literal[3] = 3
     revision: NonEmptyString
     objects: list[WiringObject] = Field(default_factory=list)
-    current: WiringPlan
+    current: WiringCurrent
     targets: dict[NonEmptyString, WiringPlan] = Field(default_factory=dict)
 
 
@@ -250,6 +289,75 @@ class WiringComparison(_WiringModel):
 
     diff: WiringDiff
     checklist: WiringChecklist
+
+
+class WiringPeerSource(_WiringModel):
+    """冲突端口的一个对端及给出这条连线的片段。"""
+
+    peer: WiringEndpoint
+    fragments: list[NonEmptyString]
+
+
+class WiringPortConflict(_WiringModel):
+    """同一端口在不同片段里连到不同对端，且没有一个片段同时给出全部对端。"""
+
+    kind: Literal["port"] = "port"
+    port: WiringEndpoint
+    peers: list[WiringPeerSource]
+
+    def text(self) -> str:
+        peers = "；".join(f"{item.peer.device} / {item.peer.port}（{'、'.join(item.fragments)}）" for item in self.peers)
+        return f"端口 {self.port.device} / {self.port.port} 在不同片段连到不同对端：{peers}"
+
+
+class WiringValueSource(_WiringModel):
+    """冲突设置的一个取值及给出该取值的片段。"""
+
+    value: NonEmptyString
+    fragments: list[NonEmptyString]
+
+
+class WiringSettingConflict(_WiringModel):
+    """同一设置项在不同片段里取值不同。"""
+
+    kind: Literal["setting"] = "setting"
+    device: NonEmptyString
+    item: NonEmptyString
+    values: list[WiringValueSource]
+
+    def text(self) -> str:
+        values = "；".join(f"{item.value}（{'、'.join(item.fragments)}）" for item in self.values)
+        return f"设置 {self.device} / {self.item} 在不同片段取值不同：{values}"
+
+
+WiringConflict = WiringPortConflict | WiringSettingConflict
+
+
+class WiringPortRow(_WiringModel):
+    """端口表的一行：仪器端口及其对端；peer 为 None 表示该端口在这份接线里未接。"""
+
+    port: NonEmptyString
+    peer: WiringEndpoint | None = None
+    label: str = ""
+    cable: NonEmptyString | None = None
+    note: NonEmptyString | None = None
+
+
+class WiringPortGroup(_WiringModel):
+    """一台仪器的全部端口（含未接端口）与该仪器上的设置。"""
+
+    device: NonEmptyString
+    rows: list[WiringPortRow] = Field(default_factory=list)
+    settings: list[WiringSetting] = Field(default_factory=list)
+
+
+class WiringPortTable(_WiringModel):
+    """按仪器分组的端口表；两端都不是仪器的连线、非仪器设置与内部信号各单列。"""
+
+    instruments: list[WiringPortGroup] = Field(default_factory=list)
+    others: list[WiringLink] = Field(default_factory=list)
+    other_settings: list[WiringSetting] = Field(default_factory=list)
+    internal: list[WiringLink] = Field(default_factory=list)
 
 
 class WiringStorageError(RuntimeError):
@@ -420,7 +528,7 @@ def _read_document(path: Path) -> tuple[WiringDocument, str]:
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
-        return WiringDocument(schema_version=4, current=WiringPlan()), hashlib.sha256(b"").hexdigest()
+        return WiringDocument(schema_version=4, current=WiringCurrent()), hashlib.sha256(b"").hexdigest()
     except OSError as exc:
         raise WiringStorageError(f"接线清单读取失败：{exc}") from exc
     try:
@@ -448,7 +556,8 @@ def _resolve_document(
 ) -> tuple[WiringDocument, dict[str, WiringPlan], list[str]]:
     """规范化各部分并展开全部目标；重复只在展开后的目标与未被使用的片段里检查一次。"""
     catalog, issues = _catalog(root, document.objects)
-    current, current_issues = _resolve_plan(document.current, catalog, "当前接线")
+    plan, current_issues = _resolve_plan(document.current, catalog, "当前接线")
+    current = WiringCurrent(links=plan.links, settings=plan.settings, confirmed_on=document.current.confirmed_on)
     current_issues.extend(_duplicate_issues(current, "当前接线"))
     fragments: dict[str, WiringPlan] = {}
     for name, plan in document.fragments.items():
@@ -507,7 +616,10 @@ def read_wiring_snapshot(root: str | Path) -> WiringSnapshot:
 
 
 def _write_document(path: Path, document: WiringDocument, expected_revision: str) -> bytes:
-    content = yaml.safe_dump(document.model_dump(mode="json"), allow_unicode=True, sort_keys=False).encode("utf-8")
+    data = document.model_dump(mode="json")
+    # 确认日期总在 current 开头显式写出（未确认为 null），对照背板后直接改这一行。
+    data["current"] = {"confirmed_on": document.current.confirmed_on, **data["current"]}
+    content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False).encode("utf-8")
     temporary: Path | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -531,6 +643,13 @@ def _write_document(path: Path, document: WiringDocument, expected_revision: str
     return content
 
 
+def _carry_confirmation(stored: WiringPlan, confirmed_on: str | None, requested: WiringCurrent) -> WiringCurrent:
+    """请求没写确认日期时：连线与设置和已存相同（不计顺序与标签）则沿用，改过即视为未确认。"""
+    diff = diff_wiring(stored, requested)
+    unchanged = not (diff.remove or diff.add or diff.internal_remove or diff.internal_add or diff.settings)
+    return requested.model_copy(update={"confirmed_on": confirmed_on if unchanged else None})
+
+
 def save_wiring(root: str | Path, body: WiringBody | Mapping[str, object]) -> WiringResponse:
     """整份替换接线清单；存在未解析的器件、端口或设置时拒绝写入。"""
     request = WiringBody.model_validate(body)
@@ -547,6 +666,10 @@ def save_wiring(root: str | Path, body: WiringBody | Mapping[str, object]) -> Wi
         resolved, expanded, issues = _resolve_document(requested, root)
         if issues:
             raise WiringStorageError("接线清单存在未解决的问题，未保存：" + "；".join(issues))
+        if "confirmed_on" not in request.current.model_fields_set:
+            stored, _ = _resolve_plan(document.current, _catalog(root, document.objects)[0], "当前接线")
+            resolved = resolved.model_copy(update={"current": _carry_confirmation(
+                stored, document.current.confirmed_on, resolved.current)})
         content = _write_document(path, resolved, revision)
         return _response(resolved, expanded, revision=hashlib.sha256(content).hexdigest(), issues=[])
 
@@ -693,3 +816,133 @@ def render_checklist(comparison: WiringComparison) -> str:
         lines.extend(f"  移除 {link.text()}" for link in diff.internal_remove)
         lines.extend(f"  新增 {link.text()}" for link in diff.internal_add)
     return "\n".join(lines)
+
+
+def build_standard_plan(document: WiringDocument) -> tuple[WiringPlan, list[WiringConflict]]:
+    """按片段顺序合并全部片段并去重，得到标准接线；传入已解析（端口为规范写法）的清单。
+
+    同一端口有多个对端时，只要有一个片段同时给出全部对端（如 10 MHz 分配、共同外触发）就是扇出，
+    否则记为冲突；同一设置项取值不同也记为冲突。冲突不替用户挑选：各方连线与取值都留在结果里，
+    该结果只供展示，不应写入当前接线。重复连线保留首次出现的标签、线缆与备注。
+    """
+    links: dict[tuple[str, frozenset[tuple[str, str]]], WiringLink] = {}
+    peers: dict[tuple[str, str], dict[tuple[str, str], list[str]]] = {}
+    settings: dict[tuple[str, str, str], WiringSetting] = {}
+    values: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for name, fragment in document.fragments.items():
+        for link in fragment.links:
+            links.setdefault(link.key(), link)
+            for end, other in ((link.a, link.b), (link.b, link.a)):
+                sources = peers.setdefault((end.device, end.port), {}).setdefault((other.device, other.port), [])
+                if name not in sources:
+                    sources.append(name)
+        for setting in fragment.settings:
+            settings.setdefault((setting.device, setting.item, setting.value), setting)
+            sources = values.setdefault((setting.device, setting.item), {}).setdefault(setting.value, [])
+            if name not in sources:
+                sources.append(name)
+    conflicts: list[WiringConflict] = []
+    for (device, port), by_peer in peers.items():
+        if len(by_peer) > 1 and not set.intersection(*(set(names) for names in by_peer.values())):
+            conflicts.append(WiringPortConflict(
+                port=WiringEndpoint(device=device, port=port),
+                peers=[WiringPeerSource(peer=WiringEndpoint(device=peer[0], port=peer[1]), fragments=names)
+                       for peer, names in by_peer.items()],
+            ))
+    for (device, item), by_value in values.items():
+        if len(by_value) > 1:
+            conflicts.append(WiringSettingConflict(
+                device=device, item=item,
+                values=[WiringValueSource(value=value, fragments=names) for value, names in by_value.items()],
+            ))
+    return WiringPlan(links=list(links.values()), settings=list(settings.values())), conflicts
+
+
+def wiring_catalog(root: str | Path, objects: list[WiringObject]) -> tuple[dict[str, _CatalogDevice], list[str]]:
+    """端口档案加未建档器件的目录；端口档案不可用时只含 objects，并给出提示。"""
+    return _catalog(Path(root), objects)
+
+
+def port_table(plan: WiringPlan, catalog: Mapping[str, _CatalogDevice]) -> WiringPortTable:
+    """按仪器列出「端口 → 对端」；仪器指端口档案里建档的器件，按目录顺序排列。
+
+    出现在这份接线里的仪器连同未接端口一起列出，便于对照背板逐口核对；两端都是仪器的连线在两台仪器下
+    各列一次。两端都不是仪器的连线与非仪器设置单列，内部信号不是线缆，另列。
+    """
+    def instrument(name: str) -> bool:
+        device = catalog.get(name)
+        return device is not None and device.instrument
+
+    rows: dict[str, list[WiringPortRow]] = {}
+    settings: dict[str, list[WiringSetting]] = {}
+    table = WiringPortTable()
+    for link in plan.links:
+        if link.kind == "internal":
+            table.internal.append(link)
+            continue
+        ends = [(end, peer) for end, peer in ((link.a, link.b), (link.b, link.a)) if instrument(end.device)]
+        if not ends:
+            table.others.append(link)
+        for end, peer in ends:
+            rows.setdefault(end.device, []).append(WiringPortRow(
+                port=end.port, peer=peer, label=link.label, cable=link.cable, note=link.note))
+    for setting in plan.settings:
+        if instrument(setting.device):
+            settings.setdefault(setting.device, []).append(setting)
+        else:
+            table.other_settings.append(setting)
+    for name, device in catalog.items():
+        if name not in rows and name not in settings:
+            continue
+        connected = rows.get(name, [])
+        used = {row.port for row in connected}
+        order = {port: index for index, port in enumerate(device.ports)}
+        group_rows = connected + [WiringPortRow(port=port) for port in device.ports if port not in used]
+        group_rows.sort(key=lambda row: (
+            order.get(row.port, len(order)), row.port, f"{row.peer.device} / {row.peer.port}" if row.peer else ""))
+        table.instruments.append(WiringPortGroup(
+            device=name, rows=group_rows, settings=sorted(settings.get(name, []), key=lambda item: item.item)))
+    table.others.sort(key=lambda item: item.text())
+    table.other_settings.sort(key=lambda item: item.text())
+    table.internal.sort(key=lambda item: item.text())
+    return table
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|")
+
+
+def _extras(label: str, cable: str | None, note: str | None) -> str:
+    return " · ".join(part for part in (label, f"线缆 {cable}" if cable else "", note or "") if part)
+
+
+def render_port_table(table: WiringPortTable) -> str:
+    """markdown 端口表：每台仪器一节「端口 | 对端设备 · 端口 | 说明 | 核对」，再列非仪器连线与内部信号。"""
+    lines: list[str] = []
+    for group in table.instruments:
+        lines += [f"## {group.device}", "", "| 端口 | 对端设备 · 端口 | 说明 | 核对 |", "| --- | --- | --- | --- |"]
+        for row in group.rows:
+            peer = f"{row.peer.device} · {row.peer.port}" if row.peer else "—（未接）"
+            lines.append(f"| {_cell(row.port)} | {_cell(peer)} | {_cell(_extras(row.label, row.cable, row.note))} | □ |")
+        if group.settings:
+            lines += ["", "设置："]
+            lines.extend(f"- □ {setting.item} = {setting.value}" for setting in group.settings)
+        lines.append("")
+    if table.others or table.other_settings:
+        lines += ["## 非仪器对象（无端口档案的器件）之间的连线", ""]
+        if table.others:
+            lines += ["| 端 A | 端 B | 说明 | 核对 |", "| --- | --- | --- | --- |"]
+            lines.extend(
+                f"| {_cell(f'{link.a.device} · {link.a.port}')} | {_cell(f'{link.b.device} · {link.b.port}')} "
+                f"| {_cell(_extras(link.label, link.cable, link.note))} | □ |"
+                for link in table.others
+            )
+        if table.other_settings:
+            lines += ["", "设置："]
+            lines.extend(f"- □ {setting.text()}" for setting in table.other_settings)
+        lines.append("")
+    if table.internal:
+        lines += ["## 内部信号（器件内部路由，不对照背板）", ""]
+        lines.extend(f"- {link.text()}" for link in table.internal)
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
