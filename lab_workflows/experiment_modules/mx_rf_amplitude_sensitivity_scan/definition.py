@@ -24,19 +24,19 @@ _BAND = "3–50 Hz 带内中位相位噪声（含 √Lorentzian 回补，fc 取�
 READOUT = AgentReadout(
     metrics=(
         ReadoutMetric(
-            "standard_floor_min", "urad/sqrt(Hz)", f"标准构型各幅度点中最低的底噪：{_FLOOR}",
+            "standard_floor_min", "µrad/√Hz", f"标准构型各幅度点中最低的底噪：{_FLOOR}",
             table="points", column="floor_urad", reduce="min", where=(("mode", "standard"),),
             at=("vpp", "repeat")),
         ReadoutMetric(
-            "sine_floor_min", "urad/sqrt(Hz)", f"正弦控制各幅度点中最低的底噪：{_FLOOR}",
+            "sine_floor_min", "µrad/√Hz", f"正弦控制各幅度点中最低的底噪：{_FLOOR}",
             table="points", column="floor_urad", reduce="min", where=(("mode", "sine"),),
             at=("vpp", "repeat")),
         ReadoutMetric(
-            "standard_band_min", "urad/sqrt(Hz)", f"标准构型各幅度点中最低的{_BAND}",
+            "standard_band_min", "µrad/√Hz", f"标准构型各幅度点中最低的{_BAND}",
             table="points", column="band_urad", reduce="min", where=(("mode", "standard"),),
             at=("vpp", "repeat")),
         ReadoutMetric(
-            "sine_band_min", "urad/sqrt(Hz)", f"正弦控制各幅度点中最低的{_BAND}",
+            "sine_band_min", "µrad/√Hz", f"正弦控制各幅度点中最低的{_BAND}",
             table="points", column="band_urad", reduce="min", where=(("mode", "sine"),),
             at=("vpp", "repeat")),
         ReadoutMetric(
@@ -44,7 +44,7 @@ READOUT = AgentReadout(
             table="points", column="slope_v_per_rad", reduce="max", where=(("mode", "sine"),),
             at=("vpp", "repeat")),
         ReadoutMetric(
-            "sine_floor_inverse_coefficient", "mVpp*urad/sqrt(Hz)",
+            "sine_floor_inverse_coefficient", "mVpp·µrad/√Hz",
             "正弦控制底噪按 floor = 系数 / Vpp（Vpp 以 mVpp 计，指数固定 -1）在拟合幅度区间内的几何平均系数",
             path="inverse_fit.coefficient_mvpp_urad"),
         ReadoutMetric(
@@ -59,9 +59,9 @@ READOUT = AgentReadout(
              "voltage_uv"),
             "逐构型、逐 Y 射频幅度、逐轮的测量点；band 与 floor 含模型回补，static_band 不含回补，"
             "voltage 为带内输出电压噪声；另有 *_se_urad 标准误、quality_passed 等列可按名取回",
-            (("vpp", "Vpp"), ("slope_v_per_rad", "V/rad"), ("floor_urad", "urad/sqrt(Hz)"),
-             ("band_urad", "urad/sqrt(Hz)"), ("static_band_urad", "urad/sqrt(Hz)"),
-             ("voltage_uv", "uV/sqrt(Hz)"))),
+            (("vpp", "Vpp"), ("slope_v_per_rad", "V/rad"), ("floor_urad", "µrad/√Hz"),
+             ("band_urad", "µrad/√Hz"), ("static_band_urad", "µrad/√Hz"),
+             ("voltage_uv", "µV/√Hz"))),
         ReadoutTable(
             "gains", "gains",
             ("repeat", "vpp", "floor_gain", "band_gain", "voltage_gain", "slope_gain"),

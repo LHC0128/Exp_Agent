@@ -23,16 +23,16 @@ _BAND = "3–50 Hz 带内中位"
 READOUT = AgentReadout(
     metrics=(
         ReadoutMetric(
-            "band_phase_noise_model", "urad/sqrt(Hz)",
+            "band_phase_noise_model", "µrad/√Hz",
             f"{_BAND}相位噪声，输出电压噪声除以工作点局部斜率后再乘 sqrt(1+(f/fc)^2) 回补响应带宽，"
             "fc 为默认模型值而非实测频响；论文口径的相位灵敏度",
             path="band_3_50_hz.model_urad_sqrt_hz"),
         ReadoutMetric(
-            "band_phase_noise_static", "urad/sqrt(Hz)",
+            "band_phase_noise_static", "µrad/√Hz",
             f"{_BAND}相位噪声，仅除以 ±2° 窗局部斜率、不做响应带宽回补；与 model 之差即带宽回补量",
             path="band_3_50_hz.static_urad_sqrt_hz"),
         ReadoutMetric(
-            "band_output_noise", "V/sqrt(Hz)", f"{_BAND}解调输出电压噪声（折算前）",
+            "band_output_noise", "V/√Hz", f"{_BAND}解调输出电压噪声（折算前）",
             path="band_3_50_hz.output_v_sqrt_hz"),
         ReadoutMetric(
             "working_point_slope", "V/rad", "工作点局部切向斜率（X、Y 斜率的合成），噪声折算的分母",
@@ -41,7 +41,7 @@ READOUT = AgentReadout(
             "working_point_command", "deg", "所选工作点的相位命令角（整周扫描中的输出相位）",
             path="working_point.command_deg"),
         ReadoutMetric(
-            "mains_50hz_phase_noise_model", "urad/sqrt(Hz)",
+            "mains_50hz_phase_noise_model", "µrad/√Hz",
             "最近 50 Hz 频点的相位噪声（model 折算口径），衡量工频污染",
             path="mains_50_hz.model_urad_sqrt_hz"),
         ReadoutMetric(
