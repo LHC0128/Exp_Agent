@@ -58,6 +58,7 @@ DEFINITION = ExperimentDefinition(
     family="z-chain", variant="pi-width-atomic", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("DG4000", "MFLI", "DHO900", "GS200", "TEC103"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=PiWidthScanParams.schema_version,
     acquisition_program="experiments/PiWidthScan.py",
     analysis_program="experiments/PiWidthScan_plot.py",

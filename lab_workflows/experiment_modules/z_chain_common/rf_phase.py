@@ -13,12 +13,14 @@ import time
 import numpy as np
 from lockin_amplifier import DAQConfig, daq, demod
 
-from ...common import load_safety_limits, validate_safety_limit
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import DeferredAcquisitionWrites, acquisition_window
 from ...steps.coil_drive_chain import SafetyAbort, sleep
 from . import signal_fit
+from .drives import y_safety_key
 from .keys import LOCKIN_KEY
+# 量程选择与 MF-MOD 载波的唯一实现在 mx_carrier；旧导入路径保留。
+from .mx_carrier import MFLI_MAX_SIGOUT_V, MfModCarrier, mfli_output_levels, select_mfli_output_range  # noqa: F401
 
 # MFLI MF-MOD 固定占用：MOD 0 的载波接 Osc 2（索引 1），上下边带共用 Osc 3（索引 2）。
 MOD_IDX = 0
@@ -28,8 +30,6 @@ MOD_SIDEBAND_OSC_IDX = 2
 PM_DEPTH_DEG = 2.0
 # 基带调相频率表与每档采集时长：两个实验共用同一张表，频响结果可直接对比。
 PM_TONE_DURATION_S = 4.0
-MFLI_MAX_SIGOUT_V = 10.0
-_MFLI_OUTPUT_RANGES_V = (0.01, 0.1, 1.0, 10.0)
 DEFAULT_STATIC_GRID_DEG = tuple(range(0, 360, 15))
 # 局部标定：中心 → 在 ±跨度内等分加密细扫 → 中心；首尾中心用于核对工作点漂移。
 LOCAL_STEPS_PER_SIDE = 16
@@ -74,139 +74,48 @@ def mfli_sigout_safety_key(mapping: dict) -> str:
     return f"{device_id}_signal_output_0"
 
 
-def mfli_output_levels(params) -> tuple[float, ...]:
-    """返回 MFLI Signal Output 1 需经限值校验的全部电压点（包含 2° PM 边带包络）。"""
-    y_min, y_max = params.y_output_envelope(pm_enabled=True)
-    return (0.0, float(params.y_bias_v), y_min, y_max)
+class Carrier(MfModCarrier):
+    """RF 相位族的 MF-MOD 载波：实现即 :class:`mx_carrier.MfModCarrier`，这里只保留旧接口名。
 
-
-def select_mfli_output_range(params) -> float:
-    """选择能完整容纳直流偏置与调相边带包络的最小 MFLI Signal Output 1 量程。"""
-    peak = max(abs(value) for value in mfli_output_levels(params))
-    for option in _MFLI_OUTPUT_RANGES_V:
-        if peak <= option + 1e-12:
-            return float(option)
-    raise ValueError(f"Y 射频与偏置总包络峰值 {peak:g} V 超出 MFLI Signal Output 1 最大 {MFLI_MAX_SIGOUT_V:g} V 量程")
-
-
-class Carrier:
-    """控制 MFLI Signal Output 1 与 MF-MOD 调制器，并作全量节点回读验证。"""
+    会话存在实例上（工作流把本对象放在 ``ctx.carrier``），不写 ``state["carrier"]``；偏置回读容差随量程放宽。
+    """
 
     def __init__(self, ctx):
-        self.ctx = ctx
-        self.device = ctx.devices["hf2"]
-        self.dev = self.device.device_id
-        self.safety_key = mfli_sigout_safety_key(ctx.mapping)
-        self.carrier_osc_idx, self.sideband_osc_idxs, self.readout_osc_idx = oscillator_layout(ctx)
-        self.command_deg = 0.0
-        self.fm_hz = float(ctx.params.sweep_order_hz[0])
-        self.sidebands_enabled = False
-        self.output_range_v = select_mfli_output_range(ctx.params)
+        carrier_osc, sideband_oscs, readout_osc = oscillator_layout(ctx)
+        p = ctx.params
+        super().__init__(ctx, carrier_osc_idx=carrier_osc, sideband_osc_idxs=sideband_oscs,
+                         readout_osc_idx=readout_osc, pm_supported=True, pm_depth_rad=float(p.y_pm_depth_rad),
+                         frequency_hz=float(p.y_rf_freq_hz), verify_error="MFLI MF-MOD 仪器回读不符",
+                         range_scaled_offset_tol=True, session_in_ctx=False, record_state=False)
 
-    def _sigout(self, node: str) -> str:
-        return f"/{self.dev}/sigouts/0/{node}"
+    @property
+    def dev(self) -> str:
+        return self.device_id
 
-    def _mod(self, node: str) -> str:
-        return f"/{self.dev}/mods/{MOD_IDX}/{node}"
+    @property
+    def safety_key(self) -> str:
+        return y_safety_key(self.drive)
 
-    def _safe(self, *, pm_enabled: bool):
-        check_cancelled()
-        limits = load_safety_limits(self.ctx.root)
-        y_min, y_max = self.ctx.params.y_output_envelope(pm_enabled=pm_enabled)
-        for v in (0.0, float(self.ctx.params.y_bias_v), y_min, y_max):
-            validate_safety_limit(self.safety_key, v, limits)
+    @property
+    def carrier_osc_idxs(self) -> tuple[int, tuple[int, ...], int]:
+        return self.carrier_osc_idx, self.sideband_osc_idxs, self.readout_osc_idx
 
-    def _verify(self, *, output: bool, sidebands: bool):
-        self.device.sync()
-        p = self.ctx.params
-        carrier_osc, sideband_oscs, readout_osc = (
-            self.carrier_osc_idx, self.sideband_osc_idxs, self.readout_osc_idx)
-        got = dict(
-            extclk=bool(self.device.get_extclk()),
-            output=bool(self.device.get_int(self._sigout("on"))),
-            range_v=float(self.device.get_double(self._sigout("range"))),
-            offset_v=float(self.device.get_double(self._sigout("offset"))),
-            add_enabled=bool(self.device.get_int(self._sigout("add"))),
-            mod_enable=bool(self.device.get_int(self._mod("enable"))),
-            mode=int(self.device.get_int(self._mod("mode"))),
-            freqdevenable=int(self.device.get_int(self._mod("freqdevenable"))),
-            mod_output=int(self.device.get_int(self._mod("output"))),
-            carrier_enable=bool(self.device.get_int(self._mod("carrier/enable"))),
-            carrier_osc=int(self.device.get_int(self._mod("carrier/oscselect"))),
-            carrier_hz=float(self.device.get_double(f"{self.device.osc_path(carrier_osc)}/freq")),
-            carrier_vpk=float(self.device.get_double(self._mod("carrier/amplitude"))),
-            command_deg=float(self.device.get_double(self._mod("carrier/phaseshift"))),
-            sideband0_enable=bool(self.device.get_int(self._mod("sidebands/0/enable"))),
-            sideband1_enable=bool(self.device.get_int(self._mod("sidebands/1/enable"))),
-            sideband0_osc=int(self.device.get_int(self._mod("sidebands/0/oscselect"))),
-            sideband1_osc=int(self.device.get_int(self._mod("sidebands/1/oscselect"))),
-            mod_index_rad=float(self.device.get_double(self._mod("index"))),
-            fm_hz=float(self.device.get_double(f"{self.device.osc_path(sideband_oscs[0])}/freq")),
-            readout_osc_hz=float(self.device.get_double(f"{self.device.osc_path(readout_osc)}/freq")),
-        )
-        valid = (
-            got["extclk"]
-            and got["output"] is output
-            and not got["add_enabled"]
-            and got["range_v"] >= max(abs(v) for v in p.y_output_envelope(pm_enabled=sidebands)) - 1e-9
-            # MFLI 偏置回读按输出量程量化；10 V 挡位实测偏差可达 0.125 mV，
-            # 因此容差随量程放宽，同时保留 1 V 及以下挡位原有的 0.1 mV 判据。
-            and math.isclose(got["offset_v"], p.y_bias_v, abs_tol=max(1e-4, got["range_v"] * 2e-5))
-            and got["mod_enable"]
-            and got["mode"] == 1
-            and got["freqdevenable"] == 0
-            and got["mod_output"] == 1
-            and got["carrier_enable"]
-            and got["carrier_osc"] == carrier_osc
-            and math.isclose(got["carrier_hz"], p.y_rf_freq_hz, rel_tol=1e-6)
-            and math.isclose(got["carrier_vpk"], p.y_carrier_vpk, abs_tol=1e-5)
-            and abs(signal_fit.wrap_deg(got["command_deg"] - self.command_deg)) <= 0.02
-            and got["sideband0_osc"] == sideband_oscs[0]
-            and got["sideband1_osc"] == sideband_oscs[1]
-            and got["sideband0_enable"] is sidebands
-            and got["sideband1_enable"] is sidebands
-            and math.isclose(got["mod_index_rad"], p.y_pm_depth_rad, abs_tol=1e-4)
-            and math.isclose(got["readout_osc_hz"], p.y_rf_freq_hz, rel_tol=1e-6)
-        )
-        if sidebands:
-            valid = valid and math.isclose(got["fm_hz"], self.fm_hz, abs_tol=1e-3)
-        if not valid:
-            mode_name = "pm" if sidebands else "carrier"
-            raise SafetyAbort(f"MFLI MF-MOD {mode_name} 仪器回读不符：{got}")
-        return got
+    @property
+    def command_deg(self) -> float:
+        return float(self._session().get("command_deg", 0.0))
+
+    @property
+    def fm_hz(self) -> float:
+        return float(self._session().get("fm_hz", self.ctx.params.sweep_order_hz[0]))
+
+    @property
+    def sidebands_enabled(self) -> bool:
+        return bool(self._session().get("pm_enabled"))
 
     def begin_carrier(self):
         """先停输出并配置 MF-MOD（FM index 模式，闭环载波，初始关闭边带），再开启 Out1。"""
-        self._safe(pm_enabled=False)
-        if int(self.device.get_int(self._sigout("add"))) != 0:
-            raise SafetyAbort("MFLI Signal Output 1 开启了外部 Add 叠加，无法确保总电压安全")
         p = self.ctx.params
-        self.command_deg = 0.0
-        self.fm_hz = float(p.sweep_order_hz[0])
-        self.sidebands_enabled = False
-        self.device.set_int(self._sigout("on"), 0)
-        self.device.set_int(self._mod("enable"), 0)
-        self.device.set_double(self._sigout("range"), self.output_range_v)
-        self.device.set_double(self._sigout("offset"), float(p.y_bias_v))
-        self.device.set_int(self._mod("mode"), 1)
-        self.device.set_int(self._mod("freqdevenable"), 0)
-        self.device.set_int(self._mod("carrier/oscselect"), self.carrier_osc_idx)
-        self.device.set_double(f"{self.device.osc_path(self.carrier_osc_idx)}/freq", float(p.y_rf_freq_hz))
-        self.device.set_int(self._mod("sidebands/0/oscselect"), self.sideband_osc_idxs[0])
-        self.device.set_int(self._mod("sidebands/1/oscselect"), self.sideband_osc_idxs[1])
-        for index in self.sideband_osc_idxs:
-            self.device.set_double(f"{self.device.osc_path(index)}/freq", self.fm_hz)
-        self.device.set_double(f"{self.device.osc_path(self.readout_osc_idx)}/freq", float(p.y_rf_freq_hz))
-        self.device.set_double(self._mod("index"), float(p.y_pm_depth_rad))
-        self.device.set_double(self._mod("carrier/amplitude"), float(p.y_carrier_vpk))
-        self.device.set_double(self._mod("carrier/phaseshift"), 0.0)
-        self.device.set_int(self._mod("carrier/enable"), 1)
-        self.device.set_int(self._mod("sidebands/0/enable"), 0)
-        self.device.set_int(self._mod("sidebands/1/enable"), 0)
-        self.device.set_int(self._mod("output"), 1)
-        self.device.set_int(self._mod("enable"), 1)
-        self.device.set_int(self._sigout("on"), 1)
-        self._verify(output=True, sidebands=False)
+        self.begin(initial_pm_frequency_hz=float(p.sweep_order_hz[0]))
         self.ctx.outputs["Y 射频"] = (
             f"MFLI Out1 连续载波（MOD 无调制），{p.y_carrier_vpk:g} Vpk，"
             f"偏置 {p.y_bias_v:+g} V，指令相位 0°"
@@ -215,56 +124,38 @@ class Carrier:
 
     def set_phase(self, phase_deg):
         """在输出开启状态下连续改写 MOD 载波相移并回读确认。"""
-        self._safe(pm_enabled=self.sidebands_enabled)
-        self.command_deg = float(phase_deg) % 360.0
-        self.device.set_double(self._mod("carrier/phaseshift"), self.command_deg)
-        self._verify(output=True, sidebands=self.sidebands_enabled)
+        command = super().set_phase(phase_deg)
         tag = f"PM {self.fm_hz:g} Hz" if self.sidebands_enabled else "MOD 无调制"
-        self.ctx.outputs["Y 射频"] = f"MFLI Out1（{tag}），指令相位 {self.command_deg:g}°"
-        return self.command_deg
+        self.ctx.outputs["Y 射频"] = f"MFLI Out1（{tag}），指令相位 {command:g}°"
+        return command
 
     def phase_adjust(self, phase_deg):
         """微调载波相移并返回完整回读字典。"""
-        self._safe(pm_enabled=self.sidebands_enabled)
-        self.command_deg = float(phase_deg) % 360.0
-        self.device.set_double(self._mod("carrier/phaseshift"), self.command_deg)
-        return self._verify(output=True, sidebands=self.sidebands_enabled)
+        super().set_phase(phase_deg)
+        return self.last_readback
 
     def begin_pm(self):
         """保持载波与相移不变，使能 2° 峰值相干边带 PM。"""
-        self._safe(pm_enabled=True)
-        self.fm_hz = float(self.ctx.params.sweep_order_hz[0])
-        self.sidebands_enabled = True
-        for index in self.sideband_osc_idxs:
-            self.device.set_double(f"{self.device.osc_path(index)}/freq", self.fm_hz)
-        self.device.set_double(self._mod("index"), float(self.ctx.params.y_pm_depth_rad))
-        self.device.set_int(self._mod("sidebands/0/enable"), 1)
-        self.device.set_int(self._mod("sidebands/1/enable"), 1)
-        return self._verify(output=True, sidebands=True)
+        return super().begin_pm(pm_frequency_hz=float(self.ctx.params.sweep_order_hz[0]))
 
     def frequency(self, f_hz):
-        """切换 Osc 3 调制基带频率并回读确认。"""
-        self._safe(pm_enabled=True)
-        if f_hz != self.fm_hz:
-            self.fm_hz = float(f_hz)
-            for index in self.sideband_osc_idxs:
-                self.device.set_double(f"{self.device.osc_path(index)}/freq", self.fm_hz)
+        """切换边带振荡器的调制基带频率并回读确认。"""
+        got = self.set_pm_frequency(f_hz)
         self.ctx.outputs["Y 射频"] = f"MFLI MF-MOD 相干边带 PM {self.fm_hz:g} Hz，深度 {PM_DEPTH_DEG:g}° 峰值"
-        return self._verify(output=True, sidebands=True)
+        return got
 
     def stop_pm(self):
         """关闭上下边带回到无调制连续载波，保持相移与幅值不变。"""
-        self._safe(pm_enabled=False)
-        self.sidebands_enabled = False
-        self.device.set_int(self._mod("sidebands/0/enable"), 0)
-        self.device.set_int(self._mod("sidebands/1/enable"), 0)
+        got = super().stop_pm()
         self.ctx.outputs["Y 射频"] = (
             f"MFLI Out1 连续载波（MOD 无调制），{self.ctx.params.y_carrier_vpk:g} Vpk，指令相位 {self.command_deg:g}°"
         )
-        return self._verify(output=True, sidebands=False)
+        return got
 
     def verify_unmodulated(self):
-        return self._verify(output=True, sidebands=False)
+        if self.sidebands_enabled:
+            raise SafetyAbort("MFLI MF-MOD 边带仍开启，不是无调制连续载波")
+        return self.verify(output=True)
 
 
 def lockin_readback(ctx, *, dynamic: bool = False):

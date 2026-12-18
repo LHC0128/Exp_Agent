@@ -13,7 +13,7 @@ import numpy as np
 import yaml
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY,
     SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 from .models import RfPhaseSensitivityParams
@@ -22,8 +22,15 @@ from ...common import atomic_write
 # 1200B 已永久拆除：DG 直驱不再要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (
     SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY,
-    MAIN_FIELD_KEY,
+    MAIN_FIELD_KEY, RF_KEY,
 )
+# Y 的静态声明是两种载波路径的共同下限 sine（DG 通道或 MFLI 信号输出均可）；DEMOD0_IDX=3 的 MF-MOD 载波
+# 另需 mfmod，由模块预检按参数核对。Z 写任意波并 arm 无限 burst，X 只写 DC 偏置。
+DRIVE_REQUIREMENTS = {
+    SOURCE_KEY: frozenset({"arbitrary", "infinite_burst"}),
+    X_KEY: frozenset({"dc"}),
+    RF_KEY: frozenset({"sine"}),
+}
 
 EXPERIMENT_ID = "rf-phase-sensitivity"
 DATA_TYPE = "rf_phase_sensitivity"

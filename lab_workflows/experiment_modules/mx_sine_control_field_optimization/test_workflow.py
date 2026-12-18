@@ -27,10 +27,12 @@ import numpy as np
 import pytest
 import yaml
 
-from ...common import WorkflowCancelled
+from ...common import WorkflowCancelled, load_mapping
 from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
+from ..z_chain_common.keys import LOCKIN_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, analysis, analysis_steps, models, preparation, run_format, workflow
 from .definition import ADAPTER
 from .models import (MOD_CARRIER_OSC_IDX, READOUT_DEMOD_IDX, READOUT_OSC_IDX,
@@ -129,11 +131,18 @@ class FakeGenerator:
             raise IOError("注入温控恢复失败")
         self.channels[channel].update(shape="DC", dc_level=float(value), offset=float(value))
 
-    def setup_sine(self, *, freq, amplitude, offset, phase, channel):
+    def setup_sine(self, freq, amplitude, *, offset, phase, channel):
         """正弦写入：真机 setup_sine 一键配波形并打开输出，这里按同一约定回读。"""
         self.channels[channel].update(shape="SINE", frequency=float(freq), amplitude=float(amplitude),
-                                      offset=float(offset), burst_phase=float(phase), output=True)
+                                      offset=float(offset), burst_phase=float(phase), phase_adjust=float(phase),
+                                      output=True)
         self.sine_writes.append(("configure", channel, float(freq), float(amplitude)))
+
+    def set_phase_adjust(self, value, *, channel):
+        self.channels[channel]["phase_adjust"] = float(value)
+
+    def get_phase_adjust(self, *, channel):
+        return self.channels[channel].get("phase_adjust", 0.0)
 
     def setup_square(self, *, freq, amplitude, offset, dcycle, phase, channel):
         self.channels[channel].update(shape="SQUare", frequency=float(freq), amplitude=float(amplitude),
@@ -316,7 +325,9 @@ class FakeLockin:
     device_id = "dev30661"
     acquisition_mode = "daq"
 
-    def __init__(self):
+    def __init__(self, device_id=None):
+        if device_id is not None:  # 与映射里读出锁相的 LabOne ID 一致，驱动层按型号 + ID 复用
+            self.device_id = device_id
         self.connected = True
         self.capabilities = {
             "model": "MFLI",
@@ -435,7 +446,14 @@ def fast_params(**overrides):
     return replace(base, **overrides)
 
 
-def install_rig(root: Path, monkeypatch, params=None):
+def _prepare_drive_mapping(root: Path, y_on_mfli: bool) -> dict:
+    """临时映射：``y_on_mfli`` 为真时 Y 接读出 MFLI 的 Signal Output 1（现场接线），否则沿用 DG 通道。"""
+    if y_on_mfli:
+        y_on_lockin_file(root / "params")
+    return load_mapping(root)
+
+
+def install_rig(root: Path, monkeypatch, params=None, *, y_on_mfli=True):
     """在无硬件环境下装配假仪器并替换硬件边界；返回可断言的 rig。"""
     params = params or fast_params()
     (root / "params").mkdir(parents=True, exist_ok=True)
@@ -445,7 +463,9 @@ def install_rig(root: Path, monkeypatch, params=None):
     monkeypatch.setenv(PROGRESS_PROTOCOL_ENV, "jsonl")
     events: list[tuple] = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
-    lockin, gs200, tec = FakeLockin(), FakeGS200(), FakeTEC()
+    mapping = _prepare_drive_mapping(root, y_on_mfli)
+    lockin, gs200, tec = FakeLockin(device_id=mapping[LOCKIN_KEY]["device_id"]), FakeGS200(), FakeTEC()
+    tag_resources(mapping, ((SOURCE_KEY, zgen), (X_KEY, xgen), (TEMP_SWITCH_KEY, tempgen)))
     channels = dict(z=1, trigger=2, x=3, temp=4)
     if params.demod_idx == 0:
         lockin.capabilities.update(options=[], demodulators=1, oscillators=1, max_frequency_hz=500000)
@@ -456,9 +476,13 @@ def install_rig(root: Path, monkeypatch, params=None):
         load = preparation.mx_prep.load_mapping
 
         def enhanced_mapping(path):
+            # 模拟带 MF-MD/MF-MOD 的 MFLI：读出锁相与接在其信号输出上的 Y 都按假锁相的选件登记。
             mapping = load(path)
             cfg = mapping["lockin_demod0"]
-            return mapping | {"lockin_demod0": cfg | {"capabilities": lockin.capabilities}}
+            result = mapping | {"lockin_demod0": cfg | {"capabilities": lockin.capabilities}}
+            if mapping[RF_KEY].get("instrument") == "lockin_amplifier":
+                result[RF_KEY] = mapping[RF_KEY] | {"capabilities": lockin.capabilities}
+            return result
 
         monkeypatch.setattr(preparation.mx_prep, "load_mapping", enhanced_mapping)
     proxy = RoutedSignalGenerator({index: SignalGeneratorRoute(device, channel, name)

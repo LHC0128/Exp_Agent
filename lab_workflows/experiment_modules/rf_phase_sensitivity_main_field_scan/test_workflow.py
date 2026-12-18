@@ -23,6 +23,9 @@ from ..rf_phase_sensitivity import preparation as point_preparation
 from ..rf_phase_sensitivity import run_format as point_run_format
 from ..rf_phase_sensitivity.models import (MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS, READOUT_DEMOD_IDX,
                                            READOUT_OSC_IDX)
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin
+from ..z_chain_common.drives import bind_route_drives, resolve_y_drive, y_needs
+from ..z_chain_common.keys import SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, analysis, preparation, run_format
 from .definition import ADAPTER, DEFINITION
 from .models import RfPhaseSensitivityMainFieldScanParams
@@ -230,13 +233,27 @@ def rig(monkeypatch, tmp_path, mod_mapping):
     proxy = RoutedSignalGenerator({i: SignalGeneratorRoute(dev, c, name) for i, (name, dev, c) in enumerate(
         (("x", xygen, 1), ("z", zgen, 1), ("trigger", zgen, 2), ("temp", temp, 2)), 1)})
     devices = dict(hf2=lockin, gs200=gs, signals=proxy, channels=channels, tec=tec)
+    load = point_preparation.load_mapping
+
+    def mapping_with_y_on_lockin(root):
+        # 现场接线：Y 由读出 MFLI 的 Signal Output 1 驱动（MF-MOD 载波只能由它输出）。
+        mapping = load(root)
+        y_on_lockin(mapping, lockin)
+        return mapping
+
+    monkeypatch.setattr(point_preparation, "load_mapping", mapping_with_y_on_lockin)
 
     def connect(ctx, **kwargs):
+        """替换连接编排里的工厂部分；驱动解析（Z/X 路由核对、Y 复用读出锁相）走真实逻辑。"""
         point_preparation._require_mfli_capabilities(lockin.capabilities, require_mod_option=True)
         for name, device in (("xy", xygen), ("z", zgen), ("temp", temp), ("hf2", lockin),
                              ("gs200", gs), ("tec", tec)):
             ctx.device_session.connect(name, name, lambda device=device: device)
         ctx.devices.update(devices)
+        tag_resources(ctx.mapping, ((X_KEY, xygen), (SOURCE_KEY, zgen), (TEMP_SWITCH_KEY, temp)))
+        ctx.devices["drives"] = bind_route_drives(ctx, proxy, channels, {"x": X_KEY, "z": SOURCE_KEY},
+                                                  run_format.DRIVE_REQUIREMENTS)
+        resolve_y_drive(ctx, y_needs(ctx.params.demod0_idx))
 
     monkeypatch.setattr(point_preparation, "_connect_devices", connect)
     monkeypatch.setattr(point_preparation, "clocks", lambda ctx: {"fake": "EXT"})

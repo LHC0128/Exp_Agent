@@ -30,6 +30,7 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/rf_phase_sensitivity.md",
     required_devices=("DG4000", "MFLI", "GS200", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=RfPhaseSensitivityParams.schema_version,
     acquisition_program="experiments/RfPhaseSensitivity.py", analysis_program="experiments/RfPhaseSensitivity_plot.py",
     wiring_notes=("Time_sequence_2 接入 Z 外触发端，并与 MFLI 共用 10 MHz 外部参考时钟（不使用 DHO924 示波器）。",

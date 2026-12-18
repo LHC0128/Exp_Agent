@@ -140,6 +140,7 @@ I_mA = (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA
 - **A01 参数、映射与安全预检**：不连接硬件。校验参数字段、映射设备类型、
   载波包络（含偏置）、X 偏置、共同触发电平、温控电平、反算主场电流、Z 通道 0 V 与
   所选解调器与频响模式的兼容性。
+  驱动能力：`Z_magnetic_field` {dc}（只保持关断）、`X_magnetic_field` {dc}、`Y_magnetic_field` {sine}（`DEMOD_IDX=3` 另需 `mfmod`，即带 `MF-MOD` 的 MFLI Signal Output），Y 的限值按驱动的全部限值键（映射键，MFLI 另加端口键）校验；基础版载波在 Y 接 DG 通道或 MFLI 信号输出时都可运行。
 - **A02 连接设备、时钟、主场与载波准备**：连接信号源、MFLI、GS200、可选 TEC；同步 10 MHz 并回读；
   温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；Z 通道保持脉冲链关闭
   （burst、调制、SYNC 与输出逐项回读为 OFF）；

@@ -100,6 +100,7 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_rf_amplitude_sensitivity_scan.md",
     required_devices=("MFLI", "GS200", "DG4000/DG900"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=MxRfAmplitudeSensitivityScanParams.schema_version,
     acquisition_program="experiments/MxRfAmplitudeSensitivityScan.py", analysis_program="experiments/MxRfAmplitudeSensitivityScan_plot.py",
     wiring_notes=(
