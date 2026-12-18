@@ -48,7 +48,7 @@ Bell-Bloom 建立和暗弛豫，计算有效泵浦率
 3. PD → 独立的 `SDS_PD_CHANNEL`；只读取 PD，SYNC 通道只触发、不保存其波形。
    Burst 结束由配置的 `BURST_CYCLES / MODULATION_FREQUENCY_HZ` 确定，不冒充实测边沿。
 4. `Pump_laser_power` 与 `Probe_laser_power` 是 DC 控制电压；主场由 GS200 电流模式提供。
-   映射中已配置的 X/Y/Z 及 AM 辅助场在本实验关闭；`rf_coil` 是 Y 通道别名，不作为独立输出再次占用。
+   X/Y/Z 线圈在本实验只确保归零关闭：三者经 `resolve_drive` 按映射解析，初始化与收尾调用驱动 `safe_off()`，DG 通道或 MFLI Signal Output 均可（Y 接 MFLI 输出时照常运行）；`drive_requirements` 声明为 `dc`，未映射时预检拒绝。映射中已配置的 X/Y AM 辅助通道仍按信号源路由关闭；`rf_coil` 是 Y 通道别名，不作为独立输出再次占用。运行配置 `drives` 记录各线圈驱动快照。
 5. `USE_HF2_MONITOR` 仅决定是否连接所选 HF2/MFLI 并初始化主电压输入为高阻、DC，不配置解调、不采集锁相数据。
    未启用时不要求或连接锁相。
 6. 全部已连接时钟设备按设备库同步并严格回读；连接失败不切换仪器。

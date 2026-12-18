@@ -11,6 +11,15 @@ REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Pump_laser_power", "Probe_laser
     "Pump_modulation", "Time_sequence", "scope_waveform", "Temp_Switch")
 UNUSED_FIELDS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field",
                  "X_magnetic_field_AM", "Y_magnetic_field_AM")
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：本实验不用 X/Y/Z 场，只确保它们归零关闭，
+# 经驱动 safe_off() 按映射端点执行，DG 通道或 MFLI 输出均可。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"dc"}),
+    "Y_magnetic_field": frozenset({"dc"}),
+    "Z_magnetic_field": frozenset({"dc"}),
+}
+# 经信号源路由关输出的非线圈辅助通道（X/Y AM），按映射可选。
+ROUTED_UNUSED_FIELDS = tuple(key for key in UNUSED_FIELDS if key not in DRIVE_REQUIREMENTS)
 LEGACY_SECTIONS = {
     "burst_pump": {"modulation_freq_Hz": "MODULATION_FREQUENCY_HZ", "duty_cycle_list": "DUTY_CYCLE_LIST",
         "burst_cycles": "BURST_CYCLES", "burst_period_s": "BURST_BURST_PERIOD_S",

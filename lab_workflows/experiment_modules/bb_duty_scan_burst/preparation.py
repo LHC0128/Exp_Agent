@@ -6,12 +6,13 @@ from gs200 import GS200Instrument
 from tec_controller import TECInstrument
 from sds_acquisition import SDSInstrument, SDSAcquisition, AcquisitionConfig, ChannelConfig, TriggerConfig
 from ...common import load_mapping, load_safety_limits, validate_safety_limit
-from ...devices import create_lockin, require_signal_generator_model
+from ...devices import create_lockin, lockin_resource, require_signal_generator_model
 from ...instrument_config import validate_mapping_usage
 from ...experiment_runtime import check_cancelled
 from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs, synchronize_connected_clocks,
     configure_temperature_control, set_temperature_switch, TemperatureSwitchRestore, DGChannelShutdown,
     DisconnectTarget, ShutdownAction, run_safety_shutdown)
+from ...steps.field_drive import drive_requirement_errors, resolve_drive
 from ...steps.temperature import tec_channel, tec_mapping
 from . import run_format
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -57,6 +58,9 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    # 线圈只需关断：端点须能归零（DG 通道或 MFLI 输出），报错写明需要什么、当前接在哪、怎么改。
+    if errors := drive_requirement_errors(run_format.DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
     keys = (*run_format.REQUIRED_MAPPING_KEYS, *(k for k in run_format.UNUSED_FIELDS if k in mapping))
     if params.use_hf2_monitor:
         keys += ("lockin_demod0",)
@@ -89,9 +93,13 @@ def connect(ctx):
     m, d, session = ctx.mapping, burst_devices(ctx), ctx.device_session
     cfg = m["main_magnetic_field"]
     d["gs"] = session.connect("gs", str(cfg["resource"]), lambda: GS200Instrument(cfg["resource"]))
-    signals = [key for key in (*run_format.REQUIRED_MAPPING_KEYS, *run_format.UNUSED_FIELDS)
+    signals = [key for key in (*run_format.REQUIRED_MAPPING_KEYS, *run_format.ROUTED_UNUSED_FIELDS)
                if key in m and m[key]["instrument"] == "signal_generator"]
     d["sg"], ctx.channels = connect_signal_generator_routes(session, "bb_duty", {key: (key, m[key]) for key in signals})
+    # X/Y/Z 线圈按映射解析驱动：DG 通道或 MFLI 输出均可，同一台设备在会话内只连一次。
+    for key, needs in run_format.DRIVE_REQUIREMENTS.items():
+        ctx.drives[key] = resolve_drive(key, mapping=m, needs=needs, session=session, root=ctx.root)
+    record_drives(ctx)
     cfg = m["scope_waveform"]
     d["scope"] = session.connect("scope", str(cfg["resource"]), lambda: SDSInstrument(cfg["resource"]))
     d["acquirer"] = session.bind("acquirer", SDSAcquisition(d["scope"], check_cancelled=check_cancelled))
@@ -99,8 +107,14 @@ def connect(ctx):
     d["tec"] = None if cfg is None else session.connect_optional("tec", str(cfg["resource"]), lambda: TECInstrument(port=cfg["resource"]), device_label="TEC103")
     if ctx.params.use_hf2_monitor:
         cfg = m["lockin_demod0"]
-        d["lockin"] = session.connect("lockin", f'{cfg["model"]}://{cfg["device_id"]}@{cfg.get("host")}:{cfg.get("port")}', lambda: create_lockin(cfg))
+        # 会话键与驱动层一致：Y 接同一台 MFLI 输出时复用这条连接。
+        d["lockin"] = session.connect("lockin", lockin_resource(cfg), lambda: create_lockin(cfg))
         initialize_lockin_inputs(d["lockin"])
+
+
+def record_drives(ctx) -> None:
+    """线圈驱动快照（后端、端点、线圈/回路、限值键、最后命令状态）写入运行状态。"""
+    ctx.state["drives"] = {key: drive.snapshot() for key, drive in ctx.drives.items()}
 
 
 def clocks(ctx):
@@ -108,6 +122,10 @@ def clocks(ctx):
                                 for route in burst_devices(ctx)["sg"].iter_physical_routes()}
     if lockin := burst_devices(ctx).get("lockin"):
         physical["lockin_demod0"] = lockin
+    # 线圈驱动所在设备一并同步；与路由或读出锁相同台时按物理设备去重，不重复写入。
+    for key, drive in ctx.drives.items():
+        if all(device is not drive.device for device in physical.values()):
+            physical[key] = drive.device
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical}, settle_wait=sleep)
 
 
@@ -120,10 +138,14 @@ def set_temp(ctx, enabled, *, recovery_wait=True):
 def initial_outputs(ctx):
     p, d, c = ctx.params, burst_devices(ctx), ctx.channels
     sg, limits = d["sg"], load_safety_limits(ctx.root)
-    for key in run_format.UNUSED_FIELDS:
+    for key in run_format.ROUTED_UNUSED_FIELDS:
         if key in c:
             validate_safety_limit(key, 0, limits)
             sg.set_output(False, channel=c[key])
+    for key, drive in ctx.drives.items():
+        validate_safety_limit(key, 0, limits)
+        drive.safe_off()
+    record_drives(ctx)
     validate_safety_limit("main_magnetic_field", p.z_field_setpoint, limits)
     d["gs"].set_source_function(ctx.mapping["main_magnetic_field"]["source_function"])
     d["gs"].set_current_limit(max(abs(limits["main_magnetic_field"]["min"]), abs(limits["main_magnetic_field"]["max"])) / 1000)
@@ -169,8 +191,10 @@ def prepare_scope(ctx):
 def shutdown(ctx, *, disconnect_tec=True):
     sg, c = burst_devices(ctx).get("sg"), ctx.channels
     return run_safety_shutdown(
-        dg_channels=[DGChannelShutdown(sg, c[key], key, key) for key in run_format.UNUSED_FIELDS if key in c],
+        dg_channels=[DGChannelShutdown(sg, c[key], key, key) for key in run_format.ROUTED_UNUSED_FIELDS if key in c],
         temperature_switch=TemperatureSwitchRestore(sg, c["Temp_Switch"]) if sg else None,
-        extra_actions=(ShutdownAction("停止 SDS 触发失败", burst_devices(ctx)["scope"].trigger_stop),) if burst_devices(ctx).get("scope") else (),
+        # 线圈经驱动按映射端点归零关闭，与停 SDS 一起排在温控恢复之前。
+        extra_actions=(*(ShutdownAction(f"{key} 归零关闭失败", drive.safe_off) for key, drive in ctx.drives.items()),
+                       *((ShutdownAction("停止 SDS 触发失败", burst_devices(ctx)["scope"].trigger_stop),) if burst_devices(ctx).get("scope") else ())),
         disconnect_targets=(DisconnectTarget("TEC", burst_devices(ctx).get("tec")),) if disconnect_tec else (),
     )
