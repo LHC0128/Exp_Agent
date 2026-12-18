@@ -27,6 +27,8 @@ DATA_TYPE = "mx_rf_amplitude_sensitivity_scan"
 RAW_FORMAT_VERSION = 1
 
 SUMMARY = "summary.json"
+# 写入 summary 的分析版本；读回声明按它判断运行的分析是否过期。
+ANALYSIS_VERSION = "paired-tangent-v1"
 COMPARISON_PLOT = "comparison.png"
 VOLTAGE_PLOT = "voltage.png"
 GAIN_PLOT = "gain.png"

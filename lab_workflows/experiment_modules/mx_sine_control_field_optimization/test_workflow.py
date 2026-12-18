@@ -1418,7 +1418,12 @@ def test_full_scan_table_without_fine_scan_and_legacy_summary(tmp_path):
     snapshot = analysis.AnalysisWorkflow(run).snapshot()
     assert snapshot["steps"]["B01"]["status"] == "completed"
     assert snapshot["summary"]["analysis_version"].endswith("-v1")
-    assert {item["status"] for item in evaluate_metrics(DEFINITION.readout, snapshot["summary"])} == {"unavailable"}
+    identity = {"experiment_id": run_format.EXPERIMENT_ID, "run_id": run.name, "revision": snapshot["revision"]}
+    legacy_items = evaluate_metrics(DEFINITION.readout, snapshot["summary"], run=identity)
+    assert {item["status"] for item in legacy_items} == {"outdated"}
+    reason = legacy_items[0]["reason"]
+    assert "-v1 与当前 " + analysis_steps.ANALYSIS_VERSION in reason and "amplitudes" in reason
+    assert f"analyze {run_format.EXPERIMENT_ID} {run.name} --revision {snapshot['revision']} --steps B01" in reason
     analysis.analyze(run)
     rerun = json.loads(results.read_text(encoding="utf-8"))
     assert rerun["analysis_version"] == analysis_steps.ANALYSIS_VERSION

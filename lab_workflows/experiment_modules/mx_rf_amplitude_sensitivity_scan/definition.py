@@ -26,23 +26,36 @@ READOUT = AgentReadout(
         ReadoutMetric(
             "standard_floor_min", "µrad/√Hz", f"标准构型各幅度点中最低的底噪：{_FLOOR}",
             table="points", column="floor_urad", reduce="min", where=(("mode", "standard"),),
-            at=("vpp", "repeat")),
+            at=("vpp", "repeat"), edge=("vpp",)),
         ReadoutMetric(
             "sine_floor_min", "µrad/√Hz", f"正弦控制各幅度点中最低的底噪：{_FLOOR}",
             table="points", column="floor_urad", reduce="min", where=(("mode", "sine"),),
-            at=("vpp", "repeat")),
+            at=("vpp", "repeat"), edge=("vpp",)),
         ReadoutMetric(
             "standard_band_min", "µrad/√Hz", f"标准构型各幅度点中最低的{_BAND}",
             table="points", column="band_urad", reduce="min", where=(("mode", "standard"),),
-            at=("vpp", "repeat")),
+            at=("vpp", "repeat"), edge=("vpp",)),
         ReadoutMetric(
             "sine_band_min", "µrad/√Hz", f"正弦控制各幅度点中最低的{_BAND}",
             table="points", column="band_urad", reduce="min", where=(("mode", "sine"),),
-            at=("vpp", "repeat")),
+            at=("vpp", "repeat"), edge=("vpp",)),
+        ReadoutMetric(
+            "standard_slope_max", "V/rad", "标准构型各幅度点中最大的工作点局部切向斜率（解调输出对相位的响应）",
+            table="points", column="slope_v_per_rad", reduce="max", where=(("mode", "standard"),),
+            at=("vpp", "repeat"), edge=("vpp",)),
         ReadoutMetric(
             "sine_slope_max", "V/rad", "正弦控制各幅度点中最大的工作点局部切向斜率（解调输出对相位的响应）",
             table="points", column="slope_v_per_rad", reduce="max", where=(("mode", "sine"),),
-            at=("vpp", "repeat")),
+            at=("vpp", "repeat"), edge=("vpp",)),
+        ReadoutMetric(
+            "best_floor_gain", "1", "控制收益（底噪）：同批两构型各取最佳底噪之比 标准/正弦，大于 1 表示正弦更低",
+            ratio=("standard_floor_min", "sine_floor_min")),
+        ReadoutMetric(
+            "best_band_gain", "1", "控制收益（3–50 Hz 频段）：同批两构型各取最佳频段噪声之比 标准/正弦",
+            ratio=("standard_band_min", "sine_band_min")),
+        ReadoutMetric(
+            "best_slope_gain", "1", "控制收益（斜率）：同批两构型各取最大斜率之比 正弦/标准",
+            ratio=("sine_slope_max", "standard_slope_max")),
         ReadoutMetric(
             "sine_floor_inverse_coefficient", "mVpp·µrad/√Hz",
             "正弦控制底噪按 floor = 系数 / Vpp（Vpp 以 mVpp 计，指数固定 -1）在拟合幅度区间内的几何平均系数",
@@ -66,10 +79,13 @@ READOUT = AgentReadout(
             "gains", "gains",
             ("repeat", "vpp", "floor_gain", "band_gain", "voltage_gain", "slope_gain"),
             "同一轮同一幅度下标准与正弦的配对比值：floor、band、voltage 为 标准/正弦（大于 1 表示正弦噪声更低），"
-            "slope 为 正弦/标准（大于 1 表示正弦斜率更大）",
+            "slope 为 正弦/标准（大于 1 表示正弦斜率更大）。同幅度比值含标准构型在高幅度下的功率展宽，"
+            "不是控制收益；控制收益用 best_*_gain（同批各取最佳）",
             (("vpp", "Vpp"), ("floor_gain", "1"), ("band_gain", "1"), ("voltage_gain", "1"),
              ("slope_gain", "1"))),
     ),
+    analysis_version=run_format.ANALYSIS_VERSION,
+    rerun_steps=("B01",),
 )
 
 DEFINITION = ExperimentDefinition(

@@ -126,7 +126,8 @@
   旧版 GUI 缺紧凑协议字段时直接报「运行目录 GUI 版本过旧，需要发布」并退出码 2，不再分别请求定义/schema/workflow
   或回退旧路径。`show` 只读，不申请硬件锁、不触发预检或运行。
 - 实验声明了结果读回时，两种模式都附 `readout`：`metrics`（每项 `name`、`unit`、`meaning`、`source`）与 `tables`
-  （每项 `name`、`path`、`columns`、`units`、`meaning`）；未声明时省略。HTTP 原始目录与详情（不带 `view`）同名键为 `null`。
+  （每项 `name`、`path`、`columns`、`units`、`meaning`），声明了当前分析版本时另有 `analysis_version` 与
+  `rerun_steps`（旧版本运行要重跑的步骤）；未声明时省略。HTTP 原始目录与详情（不带 `view`）同名键为 `null`。
 - `status` 返回 `{"health": ..., "jobs": ...}`；`health` 含 `status`、`instance_id`、
   `hardware_busy`、`queued_hardware_jobs`、`runtime_mode`、`active_data_types` 与紧凑协议字段
   `agent_api_version`、`agent_capabilities`。`jobs` 是新到旧的摘要数组。
@@ -291,7 +292,10 @@
   （`ok`/`missing`/`unavailable`）与必要的 `reason`；快照缺该键时 `status="missing"`、`value=null`，绝不回退到 schema
   当前默认值；`parameters` 缺失或不是对象时 `status="unavailable"`。参数列表与指标状态相互独立，指标被阻塞时仍返回参数。
 - 实验声明了 `readout` 时，紧凑摘要附 `readout` 列表（与 `metrics` 同一完整性检查，无需 `--metric`）：每项 `name`、`value`、
-  `unit`、`meaning`、`source`、`status`（`ok`/`unavailable`/`blocked`），按表归约的量另有 `at`（取值处的坐标列），非 `ok` 时附 `reason`。
+  `unit`、`meaning`、`source`、`status`（`ok`/`unavailable`/`outdated`/`blocked`），按表归约的量另有 `at`（取值处的坐标列），
+  非 `ok` 时附 `reason`。`outdated`：运行的分析版本与 `show` 给出的 `analysis_version` 不同且该量取不到，`reason` 写明版本差与
+  重跑命令（`analyze EXP RUN --revision N --steps B01`，或 GUI 历史页重跑）；照 `reason` 补救，不用旧版本数据自行推算。
+  最优点落在扫描网格端点时另附 `at_edge`（端点所在的列），提示极值可能在网格外。`best_*_gain` 一类比值量取两构型各自最佳点之比。
   `--text` 改为文本输出：首行身份与状态，其后每行一个量 `名称 = 值 单位 (at 列=值)`（4 位有效数字），再接 `--metric`/`--parameter`/取表各行。
 - `--table NAME [--columns a,b] [--limit N] [--offset M]` 在摘要后另发 1 次 `analysis` 取表请求，结果放在 `table`；与 `--full` 互斥，
   `--columns`/`--limit`/`--offset` 必须与 `--table` 同用。
@@ -356,7 +360,9 @@
 ### `analysis EXP RUN [--full | --table NAME [--columns a,b] [--limit N] [--offset M]]`
 
 - 调用 `LabClient.analysis_state(...)`，只读查询 `GET /api/experiments/{id}/runs/{run_id}/analysis?view=compact`：
-  固定 1 个 GET（读超时 300 s：GUI 进程内首次读取大运行要逐字节核对原始数据指纹，系统文件缓存冷时约 1–2 分钟，之后约 1 s），不 POST、不触发分析执行、不写盘、不占硬件锁。
+  固定 1 个 GET（读超时 600 s：GUI 进程内首次读取大运行要逐字节核对原始数据指纹，系统文件缓存冷时单运行实测 103–230 s，
+  `compare` 两个大运行首调 234 s，之后约 1–10 s），不 POST、不触发分析执行、不写盘、不占硬件锁。宿主把命令转后台或先超时，
+  服务端仍会算完并缓存，再调一次即可。
 - 默认紧凑视图：`experiment_id`、`run_id`、`revision`（非负整数）、`status`/`error`（取 `summary.status`/`summary.error`，缺失为 `null`）、
   `options`（分析选项对象）、`steps`（每项 `id`、`status`、`error`、`artifact_count`）、`summary`（结构概览：标量原样，
   长文本截到 240 字符，记录列表折成 `{"_table": 行数, "columns": [...]}`，过深或过大的对象折成 `{"_keys": 键数}`，

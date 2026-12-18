@@ -736,6 +736,11 @@ def test_show_carries_readout_description_only_when_declared():
             validate_readout_description(bad)
         with pytest.raises(ValueError):
             validate_show_projection({**shown, "readout": bad}, experiment_id="exp")
+    versioned = {**READOUT_DESCRIPTION, "analysis_version": "v2", "rerun_steps": ["B01"]}
+    assert validate_readout_description(versioned) == versioned
+    for bad in ({**versioned, "analysis_version": ""}, {**versioned, "rerun_steps": "B01"}):
+        with pytest.raises(ValueError):
+            validate_readout_description(bad)
 
 
 def _compact_analysis(**extra):
@@ -771,6 +776,8 @@ def test_validate_analysis_compact_keeps_known_fields_and_checks_table():
         (_compact_analysis(readout=[{**READOUT_ITEMS[1], "value": 1.0}]), False),
         (_compact_analysis(readout=[{**READOUT_ITEMS[0], "value": float("nan")}]), False),
         (_compact_analysis(readout=[{**READOUT_ITEMS[0], "status": "maybe"}]), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[0], "at_edge": ["freq"]}]), False),
+        (_compact_analysis(readout=[{**READOUT_ITEMS[0], "at_edge": []}]), False),
         (_compact_analysis(), True),
         (_compact_analysis(table=table), False),
         (_compact_analysis(table={**table, "rows": [[1.0]]}), True),
@@ -786,7 +793,9 @@ def test_run_summary_projection_and_compare_keep_readout():
         "analysis_status": "completed", "criteria_pass": None, "artifact_count": 2,
     }
     blocked = [{**READOUT_ITEMS[0], "value": None, "status": "blocked", "reason": "过期"}]
-    for readout in (READOUT_ITEMS, blocked):
+    outdated = [{**READOUT_ITEMS[1], "status": "outdated", "reason": "分析版本 v1 与当前 v2 不同"},
+                {**READOUT_ITEMS[0], "at_edge": ["vpp"]}]
+    for readout in (READOUT_ITEMS, blocked, outdated):
         validated = validate_run_summary_projection(
             {**core, "readout": readout}, experiment_id="exp", run_id="r1")
         assert validated["readout"] == readout
@@ -800,6 +809,8 @@ def test_readout_and_table_text_lines_use_four_significant_digits():
     assert format_readout_line({**READOUT_ITEMS[0], "value": 1.234567}) == "best = 1.235 µrad/√Hz (at vpp=1)"
     assert format_readout_line({"name": "n", "value": 1422.5483, "unit": "", "status": "ok"}) == "n = 1423"
     assert format_readout_line(READOUT_ITEMS[1]) == "coef: unavailable（summary 缺少该路径）"
+    assert format_readout_line({**READOUT_ITEMS[0], "at_edge": ["vpp"]}) == (
+        "best = 1.6 µrad/√Hz (at vpp=1) [vpp 在扫描网格端点，极值可能在网格外]")
     table = {"name": "points", "columns": ["mode", "vpp"], "units": {"vpp": "Vpp"},
              "total": 9, "offset": 2, "rows": [["sine", 0.123456], ["standard", None]]}
     assert format_table_lines(table) == [

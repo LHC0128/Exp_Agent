@@ -94,10 +94,12 @@ ReadoutScalar = str | int | float | bool
 class ReadoutMetric:
     """agent 读一次运行时默认拿到的物理量，取自离线分析 summary。
 
-    两种来源二选一：``path`` 是 summary 中的点路径标量；或 ``table`` + ``column`` + ``reduce``
+    三种来源选一：``path`` 是 summary 中的点路径标量；或 ``table`` + ``column`` + ``reduce``
     在 summary 的记录列表上按 ``where``（列等值，全部满足）筛行后归约，``at`` 列出归约所选行上
-    一并返回的列（如该点的幅度）。``scale`` 把 summary 原值换到 ``unit``（如 rad→µrad 写 1e6），
-    让不同实验的同类量同单位可比。
+    一并返回的列（如该点的幅度）；或 ``ratio=(分子, 分母)`` 取此前声明的两个指标之比（如两构型
+    各取最佳的增益）。``scale`` 把 summary 原值换到 ``unit``（如 rad→µrad 写 1e6），让不同实验的
+    同类量同单位可比。``edge`` 是 ``at`` 中的扫描轴：min/max 选中的点落在该轴网格（同 ``where``
+    的全部行）端点时，结果附 ``at_edge``，提示极值可能在网格外。
     """
 
     name: str
@@ -110,15 +112,22 @@ class ReadoutMetric:
     where: tuple[tuple[str, ReadoutScalar], ...] = ()
     at: tuple[str, ...] = ()
     scale: float = 1.0
+    ratio: tuple[str, str] | None = None
+    edge: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not (self.name and self.unit and self.meaning):
             raise ValueError("读出指标需要 name、unit、meaning")
         scalar = self.path is not None
         reduced = self.table is not None and self.column is not None and self.reduce is not None
-        if scalar == reduced or (scalar and (self.table or self.column or self.reduce
-                                             or self.where or self.at)):
-            raise ValueError(f"读出指标 {self.name} 只能声明 path，或 table+column+reduce")
+        ratio = self.ratio is not None
+        table_fields = bool(self.table or self.column or self.reduce or self.where or self.at)
+        if scalar + reduced + ratio != 1 or (not reduced and table_fields):
+            raise ValueError(f"读出指标 {self.name} 只能声明 path、table+column+reduce 或 ratio 之一")
+        if ratio and (len(self.ratio) != 2 or self.scale != 1.0):
+            raise ValueError(f"读出指标 {self.name} 的 ratio 需要（分子, 分母）两个指标名，且不换算")
+        if self.edge and (self.reduce not in ("min", "max") or not set(self.edge) <= set(self.at)):
+            raise ValueError(f"读出指标 {self.name} 的 edge 只用于 min/max 归约，且须是 at 中的列")
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,19 +147,32 @@ class ReadoutTable:
 
 @dataclass(frozen=True, slots=True)
 class AgentReadout:
-    """实验声明给 agent 的结果读出：默认物理量与可取回的表。"""
+    """实验声明给 agent 的结果读出：默认物理量与可取回的表。
+
+    ``analysis_version`` 是当前分析版本（与 summary 的 ``analysis_version`` 比对），``rerun_steps``
+    是补齐旧版本分析要重跑的步骤；旧版本运行取不到的量标 ``outdated`` 并给出重跑办法。
+    """
 
     metrics: tuple[ReadoutMetric, ...] = ()
     tables: tuple[ReadoutTable, ...] = ()
+    analysis_version: str | None = None
+    rerun_steps: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         names = [item.name for item in (*self.metrics, *self.tables)]
         if len(names) != len(set(names)):
             raise ValueError("读出指标与表的 name 不能重复")
         tables = {item.name for item in self.tables} | {item.path for item in self.tables}
+        earlier: set[str] = set()
         for metric in self.metrics:
             if metric.table is not None and metric.table not in tables:
                 raise ValueError(f"读出指标 {metric.name} 引用了未声明的表 {metric.table}")
+            if metric.ratio is not None and not set(metric.ratio) <= earlier:
+                raise ValueError(f"读出指标 {metric.name} 的 ratio 只能引用此前声明的非比值指标")
+            if metric.ratio is None:
+                earlier.add(metric.name)
+        if self.rerun_steps and not self.analysis_version:
+            raise ValueError("声明 rerun_steps 时须同时声明 analysis_version")
 
 
 @dataclass(slots=True)

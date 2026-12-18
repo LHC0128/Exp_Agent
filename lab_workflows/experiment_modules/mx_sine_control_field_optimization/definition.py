@@ -18,9 +18,9 @@ class Adapter(WorkflowDefaultsMixin, TypedWorkflowAdapter):
 _TABLE = run_format.AMPLITUDE_TABLE
 
 
-def _table_metric(name, unit, meaning, column, reduce, *at):
+def _table_metric(name, unit, meaning, column, reduce, *at, edge=("vpp",)):
     return ReadoutMetric(name, unit, meaning, table=_TABLE, column=column, reduce=reduce,
-                         at=("vpp", "frequency_hz", *at))
+                         at=("vpp", "frequency_hz", *at), edge=edge)
 
 
 # 读回声明只覆盖完整相图模式（FULL_PHASE_SCAN=true）的逐幅度表；快速模式 summary 没有该表，
@@ -53,8 +53,10 @@ READOUT = AgentReadout(
                       "axis_ratio", "min"),
         _table_metric("max_closure", "%",
                       "回采首点相对整周首点之差占整周直径的最大百分比，衡量单幅度整周内的漂移；偏大时该幅度的"
-                      "斜率与分量不可靠。", "closure_pct", "max"),
+                      "斜率与分量不可靠。", "closure_pct", "max", edge=()),
     ),
+    analysis_version=run_format.ANALYSIS_VERSION,
+    rerun_steps=("B01",),
 )
 
 MODULE = "lab_workflows.experiment_modules.mx_sine_control_field_optimization"

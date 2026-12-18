@@ -363,8 +363,8 @@ def create_server(client: Any | None = None) -> Any:
             f"（{_agent_views.METRICS_HELP}；{_agent_views.PARAMETERS_HELP}）；"
             f"结果类工具自动带 readout：{_agent_views.READOUT_HELP}；lab_show 的 readout 列出可读指标与表；"
             "lab_compose 只读聚合源值与 schema 事实（不判断单位/质量/约束策略），"
-            "不授权/不预检/不提交。判读物理问题先调 lab_knowledge 读研究主线与量级锚点，"
-            "先估量级再决定展开到哪一步；用数据时写明来源运行，关键数值归属不清就重新测。"
+            "不授权/不预检/不提交。判读物理问题先调 lab_knowledge（不带 topic）读研究主线、量级锚点与 method"
+            "（先估量级三步法），按它估量级再决定展开到哪一步；用数据时写明来源运行，关键数值归属不清就重新测。"
         ),
     )
     read_only = ToolAnnotations(read_only_hint=True)
@@ -379,7 +379,7 @@ def create_server(client: Any | None = None) -> Any:
         query: str | None = None, experiment_id: str | None = None, topic: str | None = None,
         category: str | None = None, detail: bool = False, limit: int = 10, offset: int = 0,
     ) -> CallToolResult:
-        """只读：返回当前装置事实卡 current（研究焦点、带来源与状态的参数、只给量级的锚点）和研究笔记。判读物理问题先用锚点估量级，能定结论就停。按主题 ID、实验或量名查笔记；detail 展开正文，category 选 theory/evidence/analysis/questions。"""
+        """只读：返回当前装置事实卡 current（研究焦点、带来源与状态的参数、只给量级的锚点）和研究笔记；不带 topic 时另给 method（先估量级三步法原文）。判读物理问题按 method 用锚点估量级，能定结论就停。按主题 ID、实验或量名查笔记；detail 展开正文，category 选 theory/evidence/analysis/questions。"""
         return result(call_knowledge(active, query=query, experiment_id=experiment_id, topic=topic,
                                      category=category, detail=detail, limit=limit, offset=offset))
 

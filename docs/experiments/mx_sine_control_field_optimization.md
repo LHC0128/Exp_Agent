@@ -192,8 +192,8 @@ learned_notes:
 
 - 表中都是实测扫描点上的值，不插值、不拟合，不推断最优幅度。
 - `kmax` 只用于定位：15° 网格把局部斜率平均掉，1214_223132（Y 0.5 Vpp）上 kmax 约 1.09 V/rad，同运行 ±2° 局部斜率约 2.85 V/rad。比较斜率用 `local_slope_v_per_rad`。相图近线段时相隔 180° 的两处差分几乎相等，`kmax_command_deg` 会在两者间跳。
-- 实验定义声明了 agent 读回：表 `amplitudes`，指标 `max_grid_slope`、`max_local_slope`、`max_balanced`、`max_closure`（各取全表最大）与 `min_axis_ratio`，均回带所在 `vpp`、`frequency_hz`。快速模式 summary 没有该表，指标报不可用。
-- `analysis_version` 自 v2 起含该表。v1 分析过的历史运行保持原状态与原 summary，不自动失效；在历史页重跑 B01 后生成表。
+- 实验定义声明了 agent 读回：表 `amplitudes`，指标 `max_grid_slope`、`max_local_slope`、`max_balanced`、`max_closure`（各取全表最大）与 `min_axis_ratio`，均回带所在 `vpp`、`frequency_hz`；除 `max_closure` 外，所在 `vpp` 是扫描网格端点时附 `at_edge`。快速模式 summary 没有该表，指标报不可用。
+- `analysis_version` 自 v2 起含该表。v1 分析过的历史运行保持原状态与原 summary，不自动失效；agent 读回时这些指标报 `outdated`，原因里给出重跑 B01 的命令，在历史页重跑 B01 同样生成表。
 
 ## 快速模式判据与拟合口径
 

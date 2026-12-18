@@ -279,7 +279,7 @@ def analyze_data(run_dir, config, params):
     out = output_path(run_dir, "results")
     _write(out / "points.csv", rows, rows[0].keys())
     _write(out / "gains.csv", pairs, ("repeat", "vpp", "floor_gain", "band_gain", "voltage_gain", "slope_gain"))
-    summary = dict(experiment_id=run_format.EXPERIMENT_ID, analysis_version="paired-tangent-v1",
+    summary = dict(experiment_id=run_format.EXPERIMENT_ID, analysis_version=run_format.ANALYSIS_VERSION,
                    total_points=n, completed_points=len(rows), partial=partial, quality_passed=not partial,
                    completed_pairs=len(pairs), points=rows, gains=pairs, inverse_fit=fit,
                    options={k: params.to_external()[k] for k in ANALYSIS_KEYS},

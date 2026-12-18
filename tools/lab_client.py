@@ -57,9 +57,10 @@ TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 FAILED_STEP_STATUSES = frozenset({"failed", "quality_failed", "cancelled"})
 ACTIVE_STATUSES = frozenset({"queued", "running"})
 JOB_STATUSES = ("queued", "running", "completed", "failed", "cancelled")
-# 读分析状态要逐字节核对原始数据指纹：GUI 进程内首次读取大运行（1216_162300，7780 个文件、2.4 GB）
-# 在系统文件缓存冷时实测 103 s，之后约 1 s。analysis 与带 readout 的紧凑摘要都按此放宽读超时。
-ANALYSIS_TIMEOUT_S = 300.0
+# 读分析状态要逐字节核对原始数据指纹：GUI 进程内首次读取大运行在系统文件缓存冷时实测
+# 103 s（1216_162300，7780 个文件、2.4 GB）到约 230 s（1215_203941），之后约 1–10 s。
+# analysis 与带 readout 的紧凑摘要都按此放宽读超时，留一倍余量。
+ANALYSIS_TIMEOUT_S = 600.0
 
 _agent_views = lab_metrics._agent_views
 EXIT_OK = _agent_views.EXIT_OK
@@ -1353,7 +1354,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     capabilities = sub.add_parser("capabilities", help="发现已有能力和新建入口")
     capabilities.add_argument("--category", help="experiments / instruments / components / development / scripts")
-    knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点），并按物理问题、实验或量名查研究笔记")
+    knowledge = sub.add_parser("knowledge", help="返回当前装置事实卡（研究焦点、带来源参数、量级锚点）与判读方法 method（先估量级三步法，不带 --topic 时），并按物理问题、实验或量名查研究笔记")
     knowledge.add_argument("--experiment-id")
     knowledge.add_argument("--topic", help="研究笔记 ID，例如 mx-phase")
     knowledge.add_argument("--category", choices=("theory", "evidence", "analysis", "questions"))

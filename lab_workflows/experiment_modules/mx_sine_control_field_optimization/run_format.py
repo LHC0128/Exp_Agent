@@ -40,6 +40,10 @@ def chart_name(static_name: str) -> str:
     return Path(static_name).stem + CHART_SUFFIX
 
 
+# 写入 summary 的分析版本；读回声明按它判断运行的分析是否过期。
+# v2：完整模式 summary 新增逐幅度表 amplitudes；快速模式的算法与输出不变。
+ANALYSIS_VERSION = "mx-sine-control-field-optimization-v2"
+
 # 完整模式 B01 summary 的逐幅度记录表：每个 (频率, 控制幅度) 一行，列按此顺序写出。
 # 单位 "1" 为无量纲；local_* 只在整周后连续细扫的运行有值，其余运行写 null。
 AMPLITUDE_TABLE = "amplitudes"

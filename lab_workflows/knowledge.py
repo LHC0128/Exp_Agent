@@ -1,5 +1,6 @@
-"""按需查询仓库公开研究知识：当前装置事实卡加研究笔记。
+"""按需查询仓库公开研究知识：判读方法、当前装置事实卡加研究笔记。
 
+判读方法取 research/README.md「先估量级」一节原文，只用 MCP/HTTP 的宿主也能拿到同一条规则。
 事实卡 research/current.yaml 只收带来源或明确标注状态的条目；笔记按 frontmatter 自动发现，
 不带 frontmatter 的文件视为草稿。运行关联只取笔记里手工选入的记录，不从历史目录推断当前装置参数。
 """
@@ -19,6 +20,18 @@ from .capabilities import _active_experiments, _query_matches, _validate_limit, 
 _SECTIONS = {"theory": "物理图像", "evidence": "实验记录", "analysis": "分析口径", "questions": "下一步"}
 _STATUSES = ("confirmed", "recorded", "recalled")
 _SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+_METHOD_TITLE = "先估量级"
+
+
+def _method(root: Path) -> dict[str, str] | None:
+    """README「先估量级」一节原文（判读物理问题的三步法）；没有该节时返回 None。"""
+    readme = root / "research" / "README.md"
+    if not readme.is_file():
+        return None
+    _, found, rest = readme.read_text(encoding="utf-8").partition(f"\n## {_METHOD_TITLE}\n")
+    if not found:
+        return None
+    return dict(title=_METHOD_TITLE, text=rest.split("\n## ", 1)[0].strip(), path="research/README.md")
 
 
 def _sources(root: Path, note: Path, body: str) -> list[str]:
@@ -138,7 +151,10 @@ def knowledge(
     topic: str | None = None, category: str | None = None, detail: bool = False,
     limit: int = 10, offset: int = 0,
 ) -> dict[str, Any]:
-    """返回事实卡与匹配的笔记，标记归档实验，不从历史目录推断当前装置的参数。"""
+    """返回事实卡与匹配的笔记，标记归档实验，不从历史目录推断当前装置的参数。
+
+    未指定 ``topic`` 时顶层另附 ``method``：判读物理问题的「先估量级」三步法原文。
+    """
     _validate_limit(limit)
     _validate_offset(offset)
     if category is not None and category not in _SECTIONS:
@@ -184,5 +200,8 @@ def knowledge(
         if detail:
             item.update(text=selected, sources=_sources(root, note, selected))
         items.append(item)
-    return dict(current=_load_card(root, active), total=len(items), limit=limit, offset=offset,
-                items=items[offset:offset + limit])
+    result = dict(current=_load_card(root, active), total=len(items), limit=limit, offset=offset,
+                  items=items[offset:offset + limit])
+    if topic is None and (method := _method(root)) is not None:
+        result = dict(method=method, **result)
+    return result

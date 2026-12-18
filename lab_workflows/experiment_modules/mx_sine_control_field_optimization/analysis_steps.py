@@ -27,8 +27,8 @@ import yaml
 from ...experiment_runtime import check_cancelled
 from ..z_chain_common import mx_phase
 from .models import FINE_SPAN_DEG, FINE_STEP_DEG
-from .run_format import (AMPLITUDE_COLUMNS, AMPLITUDE_TABLE, OPTIMUM_PLOT, SLOPE_PLOT, SUMMARY,
-                         parameters, read_frame, require_raw_format)
+from .run_format import (AMPLITUDE_COLUMNS, AMPLITUDE_TABLE, ANALYSIS_VERSION, OPTIMUM_PLOT, SLOPE_PLOT,
+                         SUMMARY, parameters, read_frame, require_raw_format)
 
 # 帧体检、圆拟合、逐段切线指标与锁相回读校验与标准 Mx 实验共用 z_chain_common.mx_phase；
 # 模块级别名保持既有导入路径不变。
@@ -66,8 +66,6 @@ def load_frames(run_dir: Path, labels) -> list[dict]:
 RUNTIME_SLOPE_RTOL = 0.05
 # 同一频率内工作点实测相位角随幅度漂移的告警阈值（度）。
 WORKING_POINT_ANGLE_SPREAD_DEG = 2.0
-# v2：完整模式 summary 新增逐幅度表 amplitudes；快速模式的算法与输出不变。
-ANALYSIS_VERSION = "mx-sine-control-field-optimization-v2"
 # 细扫局部斜率的复线性拟合半宽（度）与相位比较容差，取探索档 fine_grid 的口径。
 LOCAL_FIT_HALF_DEG = 2.0
 _PHASE_EPS_DEG = 1e-7

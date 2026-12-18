@@ -47,4 +47,4 @@ A01 预检整份计划 → A02 核验续测来源、连接与同步 → A03 按�
 
 ## 结果
 
-`points.csv` 逐点列出切向斜率、标准圆半径、底噪和频段中位数；`gains.csv` 只比较已配对的数据。`comparison.png` 为灵敏度与斜率双图，`voltage.png` 为未回补电压噪声，`spectra.png` 为分构型频谱。`summary.json` 标识已完成点数和是否为部分结果。
+`points.csv` 逐点列出切向斜率、标准圆半径、底噪和频段中位数；`gains.csv` 只比较已配对的数据：同幅度比值含标准构型在高幅度下的功率展宽，不是控制收益。控制收益取同批两构型各自最佳点之比，agent 读回为 `best_floor_gain`、`best_band_gain`、`best_slope_gain`，各最佳点落在扫描网格端点时附 `at_edge`。`comparison.png` 为灵敏度与斜率双图，`voltage.png` 为未回补电压噪声，`spectra.png` 为分构型频谱。`summary.json` 标识已完成点数和是否为部分结果。

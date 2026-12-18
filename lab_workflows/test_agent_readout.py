@@ -80,6 +80,74 @@ def test_declarations_reject_ambiguous_sources_and_unknown_tables():
                               ReadoutMetric("x", "V", "m", path="b")))
 
 
+COMPARISON = AgentReadout(
+    tables=(ReadoutTable("points", "points", ("mode", "vpp"), "逐点"),),
+    metrics=(
+        ReadoutMetric("std_floor", "µrad/√Hz", "标准最佳", table="points", column="floor_urad",
+                      reduce="min", where=(("mode", "standard"),), at=("vpp",), edge=("vpp",)),
+        ReadoutMetric("sine_floor", "µrad/√Hz", "正弦最佳", table="points", column="floor_urad",
+                      reduce="min", where=(("mode", "sine"),), at=("vpp",), edge=("vpp",)),
+        ReadoutMetric("sine_slope", "V/rad", "正弦最大斜率", table="points", column="slope_v_per_rad",
+                      reduce="max", where=(("mode", "sine"),), at=("vpp",), edge=("vpp",)),
+        ReadoutMetric("floor_gain", "1", "各取最佳之比", ratio=("std_floor", "sine_floor")),
+    ),
+    analysis_version="v2", rerun_steps=("B01",),
+)
+
+
+def test_ratio_of_best_points_and_grid_edge_flag():
+    summary = {**SUMMARY, "analysis_version": "v2"}
+    items = {item["name"]: item for item in evaluate_metrics(COMPARISON, summary)}
+    assert items["floor_gain"] == {"name": "floor_gain", "value": pytest.approx(2.2 / 1.6), "unit": "1",
+                                   "meaning": "各取最佳之比", "source": "std_floor / sine_floor", "status": "ok"}
+    # 正弦网格 0.1/1/2 Vpp：最低底噪在内点 1 Vpp，最大斜率在端点 2 Vpp；标准只有两个幅度，不判端点。
+    assert "at_edge" not in items["sine_floor"] and "at_edge" not in items["std_floor"]
+    assert items["sine_slope"]["at_edge"] == ["vpp"]
+    no_standard = {**summary, "points": [row for row in SUMMARY["points"] if row["mode"] == "sine"]}
+    gain = {item["name"]: item for item in evaluate_metrics(COMPARISON, no_standard)}["floor_gain"]
+    assert (gain["status"], gain["value"], gain["reason"]) == ("unavailable", None, "依赖 std_floor 为 unavailable")
+
+
+def test_outdated_analysis_version_marks_missing_metrics_with_rerun_command():
+    legacy = {"analysis_version": "v1", "status": "completed"}
+    run = {"experiment_id": "exp", "run_id": "r1", "revision": 3}
+    items = {item["name"]: item for item in evaluate_metrics(COMPARISON, legacy, run=run)}
+    assert {item["status"] for item in items.values()} == {"outdated"}
+    assert items["std_floor"]["reason"] == (
+        "分析版本 v1 与当前 v2 不同，summary 没有 points 表；"
+        "重跑 B01 后可读：`analyze exp r1 --revision 3 --steps B01`，或在 GUI 历史页重跑")
+    assert items["floor_gain"]["reason"] == "依赖 std_floor 为 outdated"
+    unrecorded = evaluate_metrics(COMPARISON, {"status": "completed"})[0]
+    assert unrecorded["reason"].startswith("分析版本 未记录 与当前 v2 不同")
+    assert "`analyze EXP RUN --revision N --steps B01`" in unrecorded["reason"]
+    # 版本一致或未声明当前版本时，缺数据仍是 unavailable。
+    assert evaluate_metrics(COMPARISON, {"analysis_version": "v2"})[0]["status"] == "unavailable"
+    assert {item["status"] for item in evaluate_metrics(READOUT, legacy)} == {"unavailable"}
+
+
+def test_describe_readout_lists_current_version_and_rerun_steps():
+    described = describe_readout(COMPARISON)
+    assert (described["analysis_version"], described["rerun_steps"]) == ("v2", ["B01"])
+    assert described["metrics"][-1]["source"] == "std_floor / sine_floor"
+    assert "analysis_version" not in describe_readout(READOUT)
+
+
+def test_declarations_reject_bad_ratio_edge_and_rerun():
+    floor = ReadoutMetric("floor", "V", "m", path="a")
+    with pytest.raises(ValueError):
+        ReadoutMetric("g", "1", "m", path="a", ratio=("floor", "floor"))
+    with pytest.raises(ValueError):
+        ReadoutMetric("g", "1", "m", ratio=("floor", "floor"), scale=2.0)
+    with pytest.raises(ValueError):
+        AgentReadout(metrics=(ReadoutMetric("g", "1", "m", ratio=("floor", "other")), floor))
+    with pytest.raises(ValueError):
+        ReadoutMetric("x", "V", "m", table="points", column="c", reduce="min", at=("vpp",), edge=("freq",))
+    with pytest.raises(ValueError):
+        ReadoutMetric("x", "V", "m", table="points", column="c", reduce="first", at=("vpp",), edge=("vpp",))
+    with pytest.raises(ValueError):
+        AgentReadout(metrics=(floor,), rerun_steps=("B01",))
+
+
 def test_table_by_declared_name_or_path_with_columns_and_paging():
     table = extract_table(SUMMARY, "points", readout=READOUT, limit=2, offset=1)
     assert table["columns"] == ["mode", "vpp", "floor_urad"]

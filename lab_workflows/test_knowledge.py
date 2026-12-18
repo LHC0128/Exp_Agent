@@ -24,6 +24,17 @@ def test_notes_and_sources():
             assert (ROOT / reference).is_file()
 
 
+def test_method_is_readme_section_and_only_on_index_queries():
+    method = knowledge(ROOT)["method"]
+    assert (method["title"], method["path"]) == ("先估量级", "research/README.md")
+    readme = (ROOT / "research" / "README.md").read_text(encoding="utf-8")
+    assert method["text"] in readme and method["text"].startswith("回答物理问题")
+    assert all(f"{step}. " in method["text"] for step in (1, 2, 3)) and "\n## " not in method["text"]
+    assert len(method["text"].encode()) < 1500
+    assert knowledge(ROOT, query="线圈")["method"] == method
+    assert "method" not in knowledge(ROOT, topic="mx-phase")
+
+
 def test_runs_live_in_evidence_notes():
     """运行目录与脚本链接写在带「实验记录」小节的笔记里。"""
     for card in knowledge(ROOT, detail=True)["items"]:

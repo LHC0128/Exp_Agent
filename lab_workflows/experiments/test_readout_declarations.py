@@ -33,7 +33,8 @@ def _point(mode, repeat, vpp, floor, band, slope):
 
 def _amp_summary():
     points = [_point("standard", 0, 0.01, 150., 160., 0.05), _point("sine", 0, 0.01, 140., 150., 0.06),
-              _point("standard", 0, 0.5, 30., 31., 0.5), _point("sine", 0, 0.5, 3., 3.5, 4.0)]
+              _point("standard", 0, 0.5, 30., 31., 0.5), _point("sine", 0, 0.5, 3., 3.5, 4.0),
+              _point("sine", 0, 1.0, 5., 6., 3.0)]
     gains = [{"repeat": 0, "vpp": 0.01, "floor_gain": 1.07, "band_gain": 1.07, "voltage_gain": 0.9,
               "slope_gain": 1.2},
              {"repeat": 0, "vpp": 0.5, "floor_gain": 10., "band_gain": 8.9, "voltage_gain": 1.1,
@@ -82,8 +83,19 @@ def test_amp_synthetic():
     assert got["standard_band_min"]["value"] == 31.
     assert got["sine_band_min"]["value"] == 3.5
     assert got["sine_slope_max"]["value"] == 4.0
+    assert (got["standard_slope_max"]["value"], got["standard_slope_max"]["at"]) == (0.5, {"vpp": 0.5, "repeat": 0})
     assert got["sine_floor_inverse_coefficient"]["value"] == 1422.
     assert got["sine_floor_inverse_log_se"]["value"] == 0.0146
+    # 各取最佳的控制收益，与 gains 表的同幅度比值是两种口径。
+    assert got["best_floor_gain"]["value"] == pytest.approx(10.)
+    assert got["best_band_gain"]["value"] == pytest.approx(31. / 3.5)
+    assert got["best_slope_gain"]["value"] == pytest.approx(8.)
+    # 正弦网格 0.01/0.5/1 Vpp 的最优在内点；标准只有两个幅度，不判端点。
+    assert not any("at_edge" in item for item in got.values())
+    edge_summary = _amp_summary()
+    edge_summary["points"][-1]["floor_urad"] = 2.
+    edged = _by_name(evaluate_metrics(AMP, edge_summary))
+    assert (edged["sine_floor_min"]["at"]["vpp"], edged["sine_floor_min"]["at_edge"]) == (1.0, ["vpp"])
 
 
 def test_sine_synthetic():

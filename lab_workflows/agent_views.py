@@ -1070,7 +1070,7 @@ def project_analysis_payload(
 
 _TABLE_COLUMN_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$")
 _TABLE_NAME_RE = re.compile(r"^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")
-_READOUT_STATUSES = ("ok", "unavailable", "blocked")
+_READOUT_STATUSES = ("ok", "unavailable", "outdated", "blocked")
 
 
 def validate_table_query(table: Any, columns: Any, limit: Any, offset: Any) -> None:
@@ -1143,7 +1143,13 @@ def validate_readout_description(value: Any) -> dict[str, Any]:
             "units": _string_map(item.get("units", {}), f"readout.tables 第 {index} 项 units"),
             "meaning": item["meaning"],
         })
-    return {"metrics": clean_metrics, "tables": clean_tables}
+    described: dict[str, Any] = {"metrics": clean_metrics, "tables": clean_tables}
+    if "analysis_version" in value:
+        if not isinstance(value["analysis_version"], str) or not value["analysis_version"]:
+            raise ValueError("readout.analysis_version 必须是非空字符串")
+        described["analysis_version"] = value["analysis_version"]
+        described["rerun_steps"] = _string_list(value.get("rerun_steps"), "readout.rerun_steps")
+    return described
 
 
 def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
@@ -1172,6 +1178,11 @@ def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
         ):
             raise ValueError(f"readout 第 {index} 项的 at 必须是标量对象")
         projected["at"] = dict(at)
+    if "at_edge" in item:
+        edges = _string_list(item["at_edge"], f"readout 第 {index} 项的 at_edge")
+        if not edges or not set(edges) <= set(projected.get("at", {})):
+            raise ValueError(f"readout 第 {index} 项的 at_edge 必须是 at 中的列名")
+        projected["at_edge"] = edges
     if "reason" in item:
         if not isinstance(item["reason"], str):
             raise ValueError(f"readout 第 {index} 项的 reason 必须是字符串")
@@ -1180,7 +1191,7 @@ def _validate_readout_item(index: int, item: Any) -> dict[str, Any]:
 
 
 def validate_readout_items(items: Any) -> list[dict[str, Any]]:
-    """校验 readout 求值结果列表（ok/unavailable/blocked）。"""
+    """校验 readout 求值结果列表（ok/unavailable/outdated/blocked）。"""
     if not isinstance(items, list):
         raise ValueError("readout 必须是数组")
     return [_validate_readout_item(index, item) for index, item in enumerate(items, start=1)]
@@ -1289,6 +1300,8 @@ def format_readout_line(item: Mapping[str, Any]) -> str:
     at = item.get("at")
     if at:
         text += " (at " + ", ".join(f"{key}={_format_value(value)}" for key, value in at.items()) + ")"
+    if item.get("at_edge"):
+        text += f" [{'、'.join(item['at_edge'])} 在扫描网格端点，极值可能在网格外]"
     return text
 
 
