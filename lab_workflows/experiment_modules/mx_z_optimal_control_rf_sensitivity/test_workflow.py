@@ -111,6 +111,7 @@ def through(last):
     return ids[:ids.index(last) + 1]
 
 
+@pytest.mark.usefixtures("tec_mapping_present")
 @pytest.mark.parametrize("residual", [False, True])
 def test_full_order_slow_disk_and_real_modes(rig, monkeypatch, residual):
     if residual:
