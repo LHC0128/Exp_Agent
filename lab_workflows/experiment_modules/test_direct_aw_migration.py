@@ -150,8 +150,12 @@ def install_fake(module, root, monkeypatch):
                 if state["fault"] == "cancel": cancel.touch()
             return {"x": np.array([.1]), "y": np.array([0.0]), "timestamp": np.array([1])}
 
+    from ..steps import field_drive
     from ..steps import routed_signal_generator as routes
     monkeypatch.setattr(routes, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
+    # 线圈驱动层自行新连 DG/MFLI，同样换成替身，避免子进程走到硬件门控。
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
+    monkeypatch.setattr(field_drive, "create_lockin", lambda *args: Lockin())
     if hasattr(prep, "create_signal_generator"):
         monkeypatch.setattr(prep, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
     monkeypatch.setattr(prep, "GS200Instrument", lambda *args: Generator("GS200"))
