@@ -484,7 +484,7 @@ def test_new_connection_when_not_connected_and_error_without_session(mfli_root, 
     session = DeviceSession()
     drive = resolve_drive("Y_magnetic_field", mapping=resolve_mapping(mfli_root), needs={"sine"}, session=session)
     assert drive.device is created and created.connects == 1
-    with pytest.raises(ValueError, match="未连接"):
+    with pytest.raises(field_drive.DriveNotConnected, match="未连接"):
         resolve_drive("Y_magnetic_field", mapping=resolve_mapping(mfli_root), needs={"sine"}, devices={})
 
 

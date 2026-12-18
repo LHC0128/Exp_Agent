@@ -17,8 +17,8 @@ from ...steps import (DGChannelShutdown, DisconnectTarget, ShutdownAction, STAND
                       set_temperature_switch, synchronize_connected_clocks, configure_temperature_control,
                       disconnect_devices, initialize_lockin_inputs)
 from ...steps.coil_drive_chain import SafetyAbort, configure_direct_drive, current_limit, set_dc, sleep
-from ...steps.field_drive import (BACKEND_MFLI, check_sine_limits, drive_requirement_errors, endpoint_backend,
-                                  mapping_entry, resolve_drive)
+from ...steps.field_drive import (BACKEND_MFLI, DriveNotConnected, check_sine_limits, drive_requirement_errors,
+                                  endpoint_backend, mapping_entry, resolve_drive)
 from ...steps.temperature import tec_channel, tec_mapping
 from .models import MAIN_FIELD_LIMIT_A, CoilConstantCalibrationParams
 from .run_format import (CURRENT_LIMIT_KEY, DRIVE_REQUIREMENTS, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS,
@@ -111,6 +111,10 @@ def connect(ctx):
     acquirer.use_auto_depth(ctx.params.max_memory_depth)
     d["acquirer"] = session.bind("acquirer", acquirer)
 
+    d["xy_field"], routed = connect_signal_generator_routes(
+        session, "xy_field", {"x_field": ("X_magnetic_field", m["X_magnetic_field"])})
+    channels.update(routed)
+
     pump_cfg, probe_cfg = m["Pump_laser_power"], m["Probe_laser_power"]
     d["laser"], routed = connect_signal_generator_routes(
         session, "laser",
@@ -132,11 +136,8 @@ def connect(ctx):
     d["hf2"] = session.connect("hf2", lockin_resource(hf_cfg), lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(d["hf2"])
 
-    # XY 信号源紧接 Y 驱动解析连接：Y 在 DG 上时，其通道一连上就进入收尾清单（与迁移前同样会被归零）。
-    d["xy_field"], routed = connect_signal_generator_routes(
-        session, "xy_field", {"x_field": ("X_magnetic_field", m["X_magnetic_field"])})
-    channels.update(routed)
-    # Y RF 按映射解析：在 DG 上复用 X 的连接，在 MFLI 信号输出上复用读出锁相的连接。
+    # Y RF 按映射解析：在 DG 上复用上面已连的 XY 信号源，在 MFLI 信号输出上复用读出锁相的连接。
+    # 之前的连接失败时 Y 尚未解析，由 safe_shutdown 按已连接设备补建驱动归零。
     ctx.drives[Y_FIELD_KEY] = resolve_drive(Y_FIELD_KEY, session=session, mapping=m,
                                             needs=DRIVE_REQUIREMENTS[Y_FIELD_KEY], root=ctx.root)
     record_drives(ctx)
@@ -231,6 +232,21 @@ def configure_temperature(ctx):
                                          channel=tec_channel(ctx.mapping))
 
 
+def _y_drive_for_shutdown(ctx):
+    """收尾用的 Y 驱动：已解析的直接用；连接中途失败时按已连接设备补建（不新建连接）。
+
+    Y 所在设备尚未连上时本轮没写过它，无需归零，返回 None。
+    """
+    drive = ctx.drives.get(Y_FIELD_KEY)
+    if drive is not None or not ctx.devices:
+        return drive
+    try:
+        return resolve_drive(Y_FIELD_KEY, mapping=ctx.mapping, needs=DRIVE_REQUIREMENTS[Y_FIELD_KEY],
+                             devices=ctx.devices, root=ctx.root)
+    except DriveNotConnected:
+        return None
+
+
 def safe_shutdown(ctx) -> list[str]:
     """先把 Z 通道归零关闭（切断线圈电流），再归零关闭辅助场、恢复温控与 Pump，最后停止示波器；保留 GS200 本次设定。"""
     d, ch, p = ctx.devices, ctx.channels, ctx.params
@@ -242,7 +258,7 @@ def safe_shutdown(ctx) -> list[str]:
         dg_channels.append(DGChannelShutdown(d["xy_field"], ch["x_field"], "X_magnetic_field", "X 磁场"))
 
     extra: list[ShutdownAction] = []
-    y_drive = ctx.drives.get(Y_FIELD_KEY)
+    y_drive = _y_drive_for_shutdown(ctx)
     if y_drive is not None:
         # 驱动按映射端点收尾（DG 通道或 MFLI 信号输出），排在其他保留输出动作之前。
         extra.append(ShutdownAction("Y RF 场归零关闭失败", y_drive.safe_off))

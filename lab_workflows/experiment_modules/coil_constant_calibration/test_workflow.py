@@ -79,6 +79,7 @@ def small_params(**changes):
 class FakeSignal:
     def __init__(self, resource, rig):
         self.resource, self.rig = resource, rig
+        self.resource_string = resource  # 与 DG 驱动同名属性：驱动解析层按它认出已连接的 DG
         self.output, self.amplitude, self.phase, self.frequency, self.dc = {}, {}, {}, {}, {}
         self.clock = "INT"
 
@@ -604,6 +605,20 @@ def test_stepwise_rerun_inherits_dc_check(tmp_path, rig):
     assert (second / "raw" / "dc_check_00.npz").is_file()
     assert (second / "raw" / "current_scan_index.npz").is_file()
     ctx.finish()
+
+
+def test_connect_failure_after_xy_still_zeroes_x_and_y(tmp_path, rig, monkeypatch):
+    """读出锁相连接失败（XY 信号源已连上、Y 驱动尚未解析）：收尾仍把 X 与 Y 通道归零关输出。"""
+    def broken_lockin(config):
+        raise RuntimeError("模拟锁相连接失败")
+
+    monkeypatch.setattr(preparation, "create_lockin", broken_lockin)
+    with pytest.raises(Exception, match="模拟锁相连接失败"):
+        run(tmp_path, small_params())
+    xy = rig.generators[str(rig.mapping["X_magnetic_field"]["resource"])]
+    x_channel = int(rig.mapping["X_magnetic_field"]["channel"])
+    for channel in (x_channel, rig.rf_channel):
+        assert xy.dc.get(channel) == 0.0 and xy.output.get(channel) is False
 
 
 @pytest.mark.parametrize("changes, message", [

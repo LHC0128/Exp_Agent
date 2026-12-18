@@ -62,6 +62,10 @@ class FieldDriveError(RuntimeError):
     """驱动写入回读、能力取用或安全收尾不符合预期。"""
 
 
+class DriveNotConnected(ValueError):
+    """端点所在设备尚未连接，且调用方没有给 ``DeviceSession``（只查已连接设备、不新建连接）。"""
+
+
 # ---------------------------------------------------------------------------
 # 映射键、端点与能力（离线，无硬件）
 # ---------------------------------------------------------------------------
@@ -950,7 +954,7 @@ def _connect_signal_generator(key: str, entry: Mapping[str, Any], session: Devic
         if getattr(device, "resource_string", None) == resource:
             return device
     if session is None:
-        raise ValueError(f"{key} 所需信号源 {resource} 未连接，且未提供 DeviceSession")
+        raise DriveNotConnected(f"{key} 所需信号源 {resource} 未连接，且未提供 DeviceSession")
     # 会话按 resource 去重：与 connect_signal_generator_routes 用同一键，同一台 DG 只连一次。
     return session.connect(f"drive:{key}", resource, lambda: create_signal_generator(entry))
 
@@ -965,7 +969,7 @@ def _connect_lockin(key: str, entry: Mapping[str, Any], session: DeviceSession |
                 and isinstance(candidate_model, str) and candidate_model.upper() == model):
             return device
     if session is None:
-        raise ValueError(f"{key} 所需锁相 {model} {device_id} 未连接，且未提供 DeviceSession")
+        raise DriveNotConnected(f"{key} 所需锁相 {model} {device_id} 未连接，且未提供 DeviceSession")
     # 与实验连读出锁相同一个键（lockin_resource）：驱动先连时，实验随后连读出直接复用。
     return session.connect(f"drive:{key}", lockin_resource(entry), lambda: create_lockin(entry))
 
