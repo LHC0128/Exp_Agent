@@ -5,7 +5,7 @@ scan_mode: nested_scan
 mapping_keys:
   main_magnetic_field:
     role: fixed
-  rf_coil:
+  Y_magnetic_field:
     role: scan
   X_magnetic_field:
     role: fixed
