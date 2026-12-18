@@ -473,6 +473,13 @@ def test_preflight_rejects_y_on_mfli_without_port_limit(tmp_path):
         preparation.preflight(small_params(), tmp_path)
 
 
+def test_preflight_rejects_readout_demod_shared_with_y_output_mixer(tmp_path):
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    with pytest.raises(ValueError, match="DEMOD_IDX 不能为 1"):
+        preparation.preflight(small_params(demod_idx=1), tmp_path)
+
+
 def test_main_field_disabled_only_turns_output_off(tmp_path, rig):
     directory = run(tmp_path, small_params(main_field_enabled=False))
     assert not [value for name, value in rig.gs200.calls if name == "current"]

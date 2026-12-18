@@ -42,6 +42,14 @@ def create_lockin(config: Mapping[str, Any], *, acquisition_requests=()) -> Lock
     return instrument
 
 
+def lockin_resource(config: Mapping[str, Any]) -> str:
+    """同一台锁相在 ``DeviceSession`` 里的连接键：沿用多数实验的 ``hf2://<host>/<device_id>``（MFLI 也用此前缀）。
+
+    线圈驱动解析层与实验连读出锁相用同一个键，谁先连都只建立一次连接。
+    """
+    return f"hf2://{config.get('host', '127.0.0.1')}/{config['device_id']}"
+
+
 SIGNAL_GENERATOR_DRIVERS = {
     "DG4000": DG4000Instrument,
     "DG900": DG900Instrument,

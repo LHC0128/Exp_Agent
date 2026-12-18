@@ -12,13 +12,14 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from ..common import load_safety_limits, validate_safety_limits, validate_zero_write
-from ..devices import create_lockin, create_signal_generator
+from ..devices import create_lockin, create_signal_generator, lockin_resource
 from ..instrument_config import MAPPING_KEY_ALIASES
 from .routed_signal_generator import RoutedSignalGenerator, SignalGeneratorRoute
 
@@ -50,6 +51,8 @@ BACKEND_MFLI = "mfli_signal_output"
 
 MFLI_OUTPUT_RANGES_V = (0.01, 0.1, 1.0, 10.0)
 _MFLI_MOD_IDX = 0
+# MFLI 输出混频缺省用 Demod 2（索引 1），与 BasicCarrier 一致，留出读出 Demod 1（索引 0）。
+_DEFAULT_MIXER = 1
 _OFFSET_TOL_V = 1e-4
 _PHASE_TOL_DEG = 0.02
 _FREQ_REL_TOL = 1e-6
@@ -94,6 +97,8 @@ def normalize_needs(needs: Iterable[str]) -> frozenset[str]:
     if isinstance(needs, str):
         raise TypeError("needs 必须是能力名集合，不能是单个字符串")
     result = frozenset(str(item) for item in needs)
+    if not result:
+        raise ValueError(f"needs 至少声明一项驱动能力；可选 {list(CAPABILITY_ORDER)}")
     if unknown := result - CAPABILITIES:
         raise ValueError(f"未知驱动能力 {sorted(unknown)}；可选 {list(CAPABILITY_ORDER)}")
     return result
@@ -286,9 +291,10 @@ class FieldDrive(Protocol):
     def set_dc(self, volts: float) -> None: ...
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]: ...
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]: ...
     def set_frequency(self, freq_hz: float) -> None: ...
     def set_amplitude(self, amplitude_vpp: float) -> None: ...
+    def set_phase(self, phase_deg: float) -> None: ...
     def set_output(self, enabled: bool) -> None: ...
     def snapshot(self) -> dict[str, Any]: ...
     def require(self, capability: str) -> Any: ...
@@ -367,6 +373,12 @@ class _DriveBase:
             raise FieldDriveError(f"{self.mapping_key} 正弦幅度为 0，开输出前先 set_amplitude() 设非零幅度")
         self._check_current()
 
+    def _validate_zero(self) -> None:
+        """按实验根目录的限值校验收尾归零（未登记的键由 ``validate_zero_write`` 记日志放行）。"""
+        limits = self._limits()
+        for key in self.limit_keys:
+            validate_zero_write(key, limits)
+
     def _set_off_state(self) -> None:
         self._mode, self._amplitude_vpp, self._offset_v, self._output = "off", 0.0, 0.0, False
 
@@ -410,16 +422,13 @@ class DgChannelDrive(_DriveBase):
         device, channel = self.device, self.channel
         errors: list[str] = []
 
-        def zero() -> None:
-            for key in self.limit_keys:
-                validate_zero_write(key)
-            device.setup_dc(0.0, channel=channel)
-
         for label, action in (
             ("关闭输出", lambda: device.set_output(False, channel=channel)),
             ("关闭 Burst", lambda: device.set_burst_state(False, channel=channel)),
             ("关闭调制", lambda: device.set_mod_state(False, channel=channel)),
-            ("归零", zero),
+            # 归零是安全态：限值读取或校验失败只记错，照常写 DC 0 V。
+            ("归零限值校验", self._validate_zero),
+            ("归零", lambda: device.setup_dc(0.0, channel=channel)),
             ("关闭输出", lambda: device.set_output(False, channel=channel)),
         ):
             try:
@@ -446,8 +455,8 @@ class DgChannelDrive(_DriveBase):
 
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]:
-        """关 Burst/调制后写正弦，输出按 ``output`` 设置；``oscillator`` 只对 MFLI 有意义，DG 忽略。
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]:
+        """关 Burst/调制后写正弦，输出按 ``output`` 设置；``oscillator``、``mixer`` 只对 MFLI 有意义，DG 忽略。
 
         DG 不能输出 0 Vpp 正弦：零场用 ``safe_off()`` 或 ``set_output(False)``。
         """
@@ -493,6 +502,14 @@ class DgChannelDrive(_DriveBase):
         self.device.set_amplitude(abs(amplitude), channel=self.channel)
         self._amplitude_vpp = amplitude
 
+    def set_phase(self, phase_deg: float) -> None:
+        """改基础相位，不动输出开关与幅度；幅度为负时硬件相位 = 基础相位 + 180°。"""
+        self._require_sine_mode("改相位")
+        phase = _finite("相位", phase_deg)
+        self._check_current()
+        self.device.set_phase_adjust(_hardware_phase(phase, self._amplitude_vpp), channel=self.channel)
+        self._phase_deg = phase
+
     def set_output(self, enabled: bool) -> None:
         if enabled:
             self._check_output_allowed()
@@ -513,10 +530,13 @@ class DgChannelDrive(_DriveBase):
 class MfliOutputDrive(_DriveBase):
     """MFLI 信号输出：offset 给直流，输出混频给普通正弦，MF-MOD 经 ``require("mfmod")`` 取用。
 
-    输出混频按 ``BasicCarrier`` 写法：无 MF-MD 时 ``sigouts/N/amplitudes/1`` 与 ``enables/1``，混频参考
-    ``demods/1``（与读出 ``demods/0`` 分开），振荡器只能是 0；有 MF-MD 时混频通道取 ``oscillator`` 同号的
-    解调器，相位写入该解调器 ``phaseshift``，实验不要把它同时用作读出。振荡器由实验经 ``oscillator=``
-    传入，驱动层不分配。与读出共用同一振荡器时，``set_frequency`` 一次即同时改读出频率。
+    输出混频按 ``BasicCarrier`` 写法：混频解调器 ``mixer`` 缺省为 1（``sigouts/N/amplitudes/1``、
+    ``enables/1`` 与 ``demods/1``），与常用读出 ``demods/0`` 分开。驱动只写混频解调器的
+    ``oscselect``/``harmonic``/``phaseshift``，不动其他解调器，所以混频解调器不能同时用作读出：
+    读出若用 Demod 2，实验须经 ``mixer=`` 另选。无 MF-MD 时混频只能是 1、振荡器只能是 0；有 MF-MD 时
+    混频与振荡器在 0–3 内任选。负幅度用混频解调器相位加 180° 表示（未核实 MFLI 是否接受负的
+    ``amplitudes`` 值，故不用负值）。振荡器由实验经 ``oscillator=`` 传入，驱动层不分配；与读出共用
+    同一振荡器时，``set_frequency`` 一次即同时改读出频率。
     """
 
     backend = BACKEND_MFLI
@@ -530,6 +550,8 @@ class MfliOutputDrive(_DriveBase):
         self._oscillator: int | None = None
         self._mixer: int | None = None
         self._range_v: float | None = None
+        # 缓存的命令状态与仪器一致（最近一次写入回读通过）；只在为真时才允许跳过重复写入。
+        self._trusted = False
 
     def _endpoint(self) -> dict[str, Any]:
         return {"kind": "signal_output", "index": self.output_index}
@@ -550,15 +572,22 @@ class MfliOutputDrive(_DriveBase):
         demods = int(self._caps.get("demodulators", 1))
         return (1,) if demods == 1 else tuple(range(demods))
 
-    def _mixer_for(self, oscillator: int) -> int:
+    def _mixer_for(self, oscillator: int, mixer: int | None) -> int:
+        """核对振荡器与混频解调器索引；混频缺省为 1。"""
         demods = int(self._caps.get("demodulators", 1))
+        oscillators = int(self._caps.get("oscillators", demods))
+        chosen = _DEFAULT_MIXER if mixer is None else int(mixer)
         if demods == 1:
             if oscillator != 0:
                 raise ValueError("无 MF-MD 的 MFLI 只有振荡器 0")
-            return 1
-        if not 0 <= oscillator < demods:
-            raise ValueError(f"MFLI 振荡器索引 {oscillator} 超出 0–{demods - 1}")
-        return oscillator
+            if chosen != _DEFAULT_MIXER:
+                raise ValueError(f"无 MF-MD 的 MFLI 只能用 Demod 2（mixer={_DEFAULT_MIXER}）作输出混频，收到 mixer={chosen}")
+            return chosen
+        if not 0 <= oscillator < oscillators:
+            raise ValueError(f"MFLI 振荡器索引 {oscillator} 超出 0–{oscillators - 1}")
+        if not 0 <= chosen < demods:
+            raise ValueError(f"MFLI 混频解调器 {chosen} 超出 0–{demods - 1}")
+        return chosen
 
     def _osc(self) -> str:
         return f"/{self.device_id}/oscs/{self._oscillator}/freq"
@@ -571,6 +600,22 @@ class MfliOutputDrive(_DriveBase):
         self.device.sync()
         if int(self.device.get_int(self._out + "on")) != 0:
             raise FieldDriveError(f"{self.mapping_key} MFLI Signal Output 未回读为 OFF，禁止写电平")
+
+    @contextmanager
+    def _guard(self) -> Iterator[None]:
+        """写入与回读期间任何异常都先关输出再上抛（同 ``BasicCarrier._guard``），之后不再信任缓存状态。"""
+        try:
+            yield
+        except BaseException:
+            self._trusted = False
+            try:
+                self._switch_off()
+            except Exception as exc:  # noqa: BLE001 - 原异常优先上抛；关断失败记入回读并把输出记为未知
+                self._output = None
+                self.last_readback = dict(self.last_readback, switch_off_error=str(exc))
+            else:
+                self._output = False
+            raise
 
     def _require_plain_output(self) -> None:
         flags = {name: int(self.device.get_int(self._out + name)) for name in ("add", "diff", "imp50")}
@@ -606,8 +651,12 @@ class MfliOutputDrive(_DriveBase):
         return got
 
     def _verify(self, output: bool) -> dict[str, Any]:
-        """写后回读：输出开关、量程、偏置、混频与频率逐项核对，回读电平也按限值复核。"""
+        """写后回读：输出开关、量程、偏置、混频与频率逐项核对，回读电平也按限值复核。
+
+        只在 :meth:`_guard` 内调用：不符即抛错，由 guard 关输出。
+        """
         got = self._readback()
+        self.last_readback = got
         expected_range = self._range_v or 0.0
         common = (
             got["output"] is bool(output) and not (got["add"] or got["diff"] or got["imp50"] or got["autorange"])
@@ -636,7 +685,7 @@ class MfliOutputDrive(_DriveBase):
         if not valid:
             raise FieldDriveError(f"{self.mapping_key} MFLI 信号输出写入回读不符：{got}")
         self._output = bool(output)
-        self.last_readback = got
+        self._trusted = True
         return got
 
     # -- 公共接口 --
@@ -646,10 +695,13 @@ class MfliOutputDrive(_DriveBase):
         errors: list[str] = []
         record: dict[str, Any] = {}
         mixers = self._all_mixers()
+        # 关输出、归零校验、归零写入各自独立尝试：前一步失败也照常把幅度与偏置归零（归零是安全态）。
+        for label, action in (("关闭输出", self._switch_off), ("归零限值校验", self._validate_zero)):
+            try:
+                action()
+            except Exception as exc:  # noqa: BLE001 - 收尾逐项尝试，错误汇总后统一抛出
+                errors.append(f"{label}: {exc}")
         try:
-            self._switch_off()
-            for key in self.limit_keys:
-                validate_zero_write(key)
             for mixer in mixers:
                 d.set_double(out + f"amplitudes/{mixer}", 0.0)
                 d.set_int(out + f"enables/{mixer}", 0)
@@ -697,8 +749,10 @@ class MfliOutputDrive(_DriveBase):
         if errors:
             record["errors"] = errors
             self.last_readback = record
+            self._trusted = False
             raise FieldDriveError(f"{self.mapping_key} MFLI 信号输出收尾未通过：{'；'.join(errors)}")
         self._set_off_state()
+        self._trusted = True
         self.last_readback = record
         return dict(backend=self.backend, mapping_key=self.mapping_key, **record)
 
@@ -709,22 +763,26 @@ class MfliOutputDrive(_DriveBase):
         self._check_levels(0.0, value)
         range_v = select_mfli_output_range((0.0, value))
         d, out = self.device, self._out
-        self._switch_off()
-        self._require_plain_output()
-        self._disable_mixers()
-        d.set_int(out + "autorange", 0)
-        d.set_double(out + "range", range_v)
-        d.set_double(out + "offset", value)
-        self._mode, self._amplitude_vpp, self._offset_v, self._range_v = "dc", 0.0, value, range_v
-        self._verify(False)
-        if value != 0.0:
-            d.set_int(out + "on", 1)
-            self._verify(True)
+        with self._guard():
+            self._switch_off()
+            self._require_plain_output()
+            self._disable_mixers()
+            d.set_int(out + "autorange", 0)
+            d.set_double(out + "range", range_v)
+            d.set_double(out + "offset", value)
+            self._mode, self._amplitude_vpp, self._offset_v, self._range_v = "dc", 0.0, value, range_v
+            self._verify(False)
+            if value != 0.0:
+                d.set_int(out + "on", 1)
+                self._verify(True)
 
     def start_sine(self, freq_hz: float, amplitude_vpp: float, *, offset_v: float = 0.0,
                    phase_deg: float = 0.0, output: bool = False,
-                   oscillator: int | None = None) -> dict[str, Any]:
-        """关输出后写量程、偏置、振荡器频率与混频，回读核对；``output=True`` 时再开输出并回读。"""
+                   oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]:
+        """关输出后写量程、偏置、振荡器频率与混频，回读核对；``output=True`` 时再开输出并回读。
+
+        ``mixer`` 为输出混频解调器索引，缺省 1；不得与实验的读出解调器相同（见类说明）。
+        """
         self._require_declared(SINE)
         if oscillator is None:
             raise ValueError("MFLI 普通正弦须由实验经 oscillator= 指定振荡器（驱动层不分配）")
@@ -740,26 +798,28 @@ class MfliOutputDrive(_DriveBase):
         self._check_sine(amplitude, offset)
         levels = sine_levels(amplitude, offset)
         range_v = select_mfli_output_range(levels)
-        mixer = self._mixer_for(int(oscillator))
+        mixer = self._mixer_for(int(oscillator), mixer)
         d, out = self.device, self._out
-        self._switch_off()
-        self._require_plain_output()
-        self._disable_mixers()
-        self._mode, self._oscillator, self._mixer, self._range_v = "sine", int(oscillator), mixer, range_v
-        self._frequency_hz, self._amplitude_vpp, self._offset_v, self._phase_deg = frequency, amplitude, offset, base_phase
-        d.set_int(out + "autorange", 0)
-        d.set_double(out + "range", range_v)
-        d.set_double(out + "offset", offset)
-        d.set_double(self._osc(), frequency)
-        d.set_int(self._demod() + "oscselect", int(oscillator))
-        d.set_int(self._demod() + "harmonic", 1)
-        d.set_double(self._demod() + "phaseshift", _hardware_phase(base_phase, amplitude))
-        d.set_double(out + f"amplitudes/{mixer}", abs(amplitude) / 2.0)
-        d.set_int(out + f"enables/{mixer}", 1)
-        self._verify(False)
-        if output:
-            d.set_int(out + "on", 1)
-            self._verify(True)
+        with self._guard():
+            self._switch_off()
+            self._require_plain_output()
+            self._disable_mixers()
+            self._mode, self._oscillator, self._mixer, self._range_v = "sine", int(oscillator), mixer, range_v
+            self._frequency_hz, self._amplitude_vpp = frequency, amplitude
+            self._offset_v, self._phase_deg = offset, base_phase
+            d.set_int(out + "autorange", 0)
+            d.set_double(out + "range", range_v)
+            d.set_double(out + "offset", offset)
+            d.set_double(self._osc(), frequency)
+            d.set_int(self._demod() + "oscselect", int(oscillator))
+            d.set_int(self._demod() + "harmonic", 1)
+            d.set_double(self._demod() + "phaseshift", _hardware_phase(base_phase, amplitude))
+            d.set_double(out + f"amplitudes/{mixer}", abs(amplitude) / 2.0)
+            d.set_int(out + f"enables/{mixer}", 1)
+            self._verify(False)
+            if output:
+                d.set_int(out + "on", 1)
+                self._verify(True)
         return self.commanded()
 
     def set_frequency(self, freq_hz: float) -> None:
@@ -770,54 +830,77 @@ class MfliOutputDrive(_DriveBase):
         if not 0 < frequency <= max_hz:
             raise ValueError(f"MFLI 正弦频率 {frequency} 超出 (0, {max_hz:g}] Hz")
         self._check_current()
-        self.device.set_double(self._osc(), frequency)
-        self._frequency_hz = frequency
-        self._verify(bool(self._output))
+        with self._guard():
+            self.device.set_double(self._osc(), frequency)
+            self._frequency_hz = frequency
+            self._verify(bool(self._output))
 
     def set_amplitude(self, amplitude_vpp: float) -> None:
         """带符号幅度：负值相位加 180°。0 关输出并把混频幅度归零，之后须再 ``set_output(True)``。
 
-        幅度与相位都未变时不写入（MFLI 每次写入都要回读，扫描逐点重复设置时省去往返）。
+        幅度未变且上次写入回读通过时不写入（MFLI 每次写入都要回读，扫描逐点重复设置时省去往返）。
         """
         self._require_sine_mode("改幅度")
         amplitude = _finite("幅度", amplitude_vpp)
         d, out = self.device, self._out
         if amplitude == 0.0:
-            self._switch_off()
-            d.set_double(out + f"amplitudes/{self._mixer}", 0.0)
-            d.set_int(out + f"enables/{self._mixer}", 0)
-            self._amplitude_vpp = 0.0
-            self._verify(False)
+            with self._guard():
+                self._switch_off()
+                d.set_double(out + f"amplitudes/{self._mixer}", 0.0)
+                d.set_int(out + f"enables/{self._mixer}", 0)
+                self._amplitude_vpp = 0.0
+                self._verify(False)
             return
-        if amplitude == self._amplitude_vpp:
+        if amplitude == self._amplitude_vpp and self._trusted:
             return
         self._check_sine(amplitude, self._offset_v)
         range_v = select_mfli_output_range(sine_levels(amplitude, self._offset_v))
         widen = range_v > (self._range_v or 0.0)
-        if widen:
-            d.set_double(out + "range", range_v)
-        d.set_double(self._demod() + "phaseshift", _hardware_phase(self._phase_deg, amplitude))
-        d.set_double(out + f"amplitudes/{self._mixer}", abs(amplitude) / 2.0)
-        if not widen and range_v != self._range_v:
-            d.set_double(out + "range", range_v)
-        d.set_int(out + f"enables/{self._mixer}", 1)
-        self._amplitude_vpp, self._range_v = amplitude, range_v
-        self._verify(bool(self._output))
+        with self._guard():
+            if widen:
+                d.set_double(out + "range", range_v)
+            d.set_double(self._demod() + "phaseshift", _hardware_phase(self._phase_deg, amplitude))
+            d.set_double(out + f"amplitudes/{self._mixer}", abs(amplitude) / 2.0)
+            if not widen and range_v != self._range_v:
+                d.set_double(out + "range", range_v)
+            d.set_int(out + f"enables/{self._mixer}", 1)
+            self._amplitude_vpp, self._range_v = amplitude, range_v
+            self._verify(bool(self._output))
+
+    def set_phase(self, phase_deg: float) -> None:
+        """改基础相位（写混频解调器 phaseshift），不动输出开关与幅度；幅度为负时硬件相位 = 基础相位 + 180°。
+
+        幅度为 0 时只记基础相位、不写入，下次 ``set_amplitude`` 设非零幅度时一并写出。
+        """
+        self._require_sine_mode("改相位")
+        phase = _finite("相位", phase_deg)
+        self._check_current()
+        if self._amplitude_vpp == 0.0:
+            self._phase_deg = phase
+            return
+        with self._guard():
+            self._phase_deg = phase
+            self.device.set_double(self._demod() + "phaseshift", _hardware_phase(phase, self._amplitude_vpp))
+            self._verify(bool(self._output))
 
     def set_output(self, enabled: bool) -> None:
-        """开关信号输出并回读；状态未变时不写入。"""
-        if enabled:
-            self._check_output_allowed()
-        if self._output is bool(enabled):
+        """开关信号输出并回读。
+
+        关输出一律写入并回读，不看缓存；开输出仅在缓存可信且已开时跳过，回读不符先关输出再抛错。
+        """
+        if not enabled:
+            with self._guard():
+                self._switch_off()
+                if self._mode in ("dc", "sine"):
+                    self._verify(False)
+                self._output = False
             return
-        if enabled:
+        self._check_output_allowed()
+        if self._output is True and self._trusted:
+            return
+        with self._guard():
             self.device.set_int(self._out + "on", 1)
             self._verify(True)
-        else:
-            self._switch_off()
-            if self._mode in ("dc", "sine"):
-                self._verify(False)
-            self._output = False
 
     def require(self, capability: str) -> Any:
         """dc/sine 返回驱动本身；mfmod 核对实机 MF-MOD 选件后返回 :class:`MfliModHandle`。"""
@@ -883,8 +966,8 @@ def _connect_lockin(key: str, entry: Mapping[str, Any], session: DeviceSession |
             return device
     if session is None:
         raise ValueError(f"{key} 所需锁相 {model} {device_id} 未连接，且未提供 DeviceSession")
-    resource = f"lockin://{model}/{device_id}@{entry.get('host', '127.0.0.1')}:{entry.get('port', '')}"
-    return session.connect(f"drive:{key}", resource, lambda: create_lockin(entry))
+    # 与实验连读出锁相同一个键（lockin_resource）：驱动先连时，实验随后连读出直接复用。
+    return session.connect(f"drive:{key}", lockin_resource(entry), lambda: create_lockin(entry))
 
 
 def resolve_drive(
@@ -906,16 +989,20 @@ def resolve_drive(
     - MFLI 连接后按实机选件复核能力（mfmod 需 MF-MOD）。
     - ``root`` 决定写入时读取哪份 ``params/safety_limits.yaml``，缺省按当前目录定位项目根。
     """
-    needs = normalize_needs(needs)
     canonical = canonical_key(key)
     try:
         entry = mapping_entry(mapping, key)
     except KeyError:
         raise ValueError(f"缺少物理量映射：{canonical}") from None
+    backend = endpoint_backend(entry)
+    if backend is None:
+        raise ValueError(f"{canonical} → {describe_endpoint(entry)}，驱动层不支持该端点；"
+                         f"改法：把 {canonical} 映射到 DG 通道或 MFLI Signal Output")
+    needs = normalize_needs(needs)
     offline = endpoint_capabilities(entry)
     if missing := needs - offline:
         raise ValueError(capability_error(canonical, entry, missing))
-    if endpoint_backend(entry) == BACKEND_DG:
+    if backend == BACKEND_DG:
         device = _connect_signal_generator(canonical, entry, session, devices)
         return DgChannelDrive(canonical, entry, device, capabilities=offline, needs=needs, root=root)
     device = _connect_lockin(canonical, entry, session, devices)
