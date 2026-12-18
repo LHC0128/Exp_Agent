@@ -6,6 +6,7 @@ import json
 import runpy
 import shutil
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -15,10 +16,12 @@ from fastapi.testclient import TestClient
 import lab_workflows.experiment_modules as modules
 from tools import lab_scaffold as scaffold
 
+# 会话按 definition.workflow_api 自动挂载、页面按清单渲染；复制这两份只为核对脚手架不改动它们。
+GUI_WIRING = (Path("GUI/backend/main.py"), Path("GUI/frontend/src/pages/experimentPageRegistry.tsx"))
+
 
 def _repo(tmp_path):
-    for rel in (scaffold.BACKEND / "main.py", scaffold.PAGES / "experimentPageRegistry.tsx",
-                scaffold.registry.ORDER_RELATIVE):
+    for rel in (*GUI_WIRING, scaffold.registry.ORDER_RELATIVE):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(scaffold.ROOT / rel, tmp_path / rel)
     return tmp_path
@@ -35,26 +38,24 @@ def test_preview_and_service_contract(tmp_path):
         with pytest.raises(ValueError, match="expcodegen"):
             scaffold.generate(root, _experiment())
         return
-    import GUI.backend as backend
     from GUI.backend.jobs import JobManager
+    from GUI.backend.session_factory import service_for
 
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
     preview = scaffold.generate(root, _experiment(False))
-    assert not preview["written"] and len(preview["create"]) == 18
+    assert not preview["written"] and len(preview["create"]) == 16 and preview["update"] == []
+    assert not [path for path in preview["create"] if path.startswith("GUI/")]
     assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
     report = scaffold.generate(root, _experiment())
     assert report == dict(preview, written=True)
-    assert "scaffold_demo_sessions = _register_session(" in (root / scaffold.BACKEND / "main.py").read_text("utf8")
-    registry = (root / scaffold.PAGES / "experimentPageRegistry.tsx").read_text("utf8")
-    assert registry.count('<ScaffoldDemoPage />') == 1
-    assert 'workflowPage("scaffold-demo")' in (root / scaffold.PAGES / "ScaffoldDemoPage.tsx").read_text("utf8")
+    assert all((root / rel).read_bytes() == before[root / rel] for rel in GUI_WIRING)
     with (patch.object(modules, "__path__", [str(root / scaffold.registry.MODULES_RELATIVE), *modules.__path__]),
-          patch.object(backend, "__path__", [str(root / scaffold.BACKEND), *backend.__path__]),
           patch.dict(sys.modules)):
-        api = importlib.import_module("GUI.backend.scaffold_demo")
+        definition = importlib.import_module("lab_workflows.experiment_modules.scaffold_demo.definition").DEFINITION
         manager = JobManager()
-        service = api.ScaffoldDemoSessionService(lambda: root, manager)
-        identity = api.DEFINITION.run_history.run_format
+        # 与 main._mount_declared_workflows 同一装配入口。
+        service, router = service_for(definition, lambda: root, manager)
+        identity = definition.run_history.run_format
         config = dict(experiment_id="scaffold-demo", data_type="ScaffoldDemo", parameters={},
                       raw_format_version=1, completion_status="running")
         assert not identity.format_block_reason(config)
@@ -62,7 +63,7 @@ def test_preview_and_service_contract(tmp_path):
         assert identity.format_block_reason(config | {"raw_format_version": True})
         assert identity.format_block_reason(config | {"data_type": "other"})
         app = FastAPI()
-        app.include_router(api.create_router(service))
+        app.include_router(router)
         with TestClient(app) as client:
             base = "/api/experiments/scaffold-demo"
             assert client.get(base + "/workflow").json()["finish_step_id"] == "A04"
@@ -80,21 +81,29 @@ def test_conflict_or_anchor_drift_prevents_partial_writes(tmp_path):
         scaffold.generate(root, argparse.Namespace(**vars(_experiment()) | {"id": "pi-width-scan"}))
     with pytest.raises(ValueError):
         scaffold.generate(root, argparse.Namespace(**vars(_experiment()) | {"id": "../bad"}))
-    with pytest.raises(FileExistsError):
-        scaffold._gui(root, "xy", "Example", "xy")
-    path = root / scaffold.PAGES / "experimentPageRegistry.tsx"
-    path.write_text("导出位置已改变", encoding="utf-8")
-    with pytest.raises(ValueError, match="定位"):
-        scaffold._gui(root, "abc", "Abc", "abc")
-    assert path.read_text("utf8") == "导出位置已改变"
+
+    def drifted(stage, exp, cls, **_):
+        # 模板 definition 的导入与字段位置已改变，接线锚点找不到。
+        path = stage / scaffold.registry.MODULES_RELATIVE / "scaffold_demo" / "definition.py"
+        path.parent.mkdir(parents=True)
+        path.write_text("导入位置已改变", encoding="utf-8")
+        return [path]
+
+    with (patch.object(scaffold, "TEMPLATE", Path(__file__)),
+          patch.object(scaffold.runpy, "run_path", return_value={"scaffold": drifted})):
+        with pytest.raises(ValueError, match="定位"):
+            scaffold.generate(root, _experiment())
+    assert not (root / scaffold.registry.MODULES_RELATIVE).exists()
     assert not (root / "params").exists()
 
 
 def test_late_conflict(tmp_path):
     root = _repo(tmp_path)
-    target = root / scaffold.PAGES / "ScaffoldDemoPage.tsx"
+    relative = Path("docs/experiments/scaffold_demo.md")
+    target = root / relative
+    target.parent.mkdir(parents=True)
     target.write_text("保留", encoding="utf-8")
-    with patch.object(scaffold, "experiment", return_value=({scaffold.PAGES / target.name: "新页面"}, {})):
+    with patch.object(scaffold, "experiment", return_value=({relative: "新说明"}, {})):
         with pytest.raises(FileExistsError):
             scaffold.generate(root, _experiment())
     assert target.read_text("utf8") == "保留"

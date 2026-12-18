@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 import pytest
-import yaml
+from test_support import BASIC_MFLI, ENHANCED_MFLI, pin_lockin  # noqa: F401  后端用例经 .conftest 导入
 
 
 def service(experiment_id, root, manager):
@@ -17,23 +16,6 @@ def service(experiment_id, root, manager):
 
     return service_for(get_experiment(experiment_id), root, manager)
 
-
-# 测试自带的 MFLI 声明。开发目录 params/devices.yaml 跟随实验室装置（2026-12-14 起为基础版
-# dev32501，无 MF-MD）；预检按声明选件判读出链，测试固定选件才不随装置更换而失败。
-BASIC_MFLI = {"channels": [0], "options": []}
-ENHANCED_MFLI = {"channels": [0, 1, 2, 3], "options": ["MF-MD", "MF-MOD"]}
-
-
-def pin_lockin(params_dir, lockin, mapping_key="lockin_demod0"):
-    """把临时 params 目录里 ``mapping_key`` 所指锁相的通道与选件改成测试声明。"""
-    params_dir = Path(params_dir)
-    mapping = yaml.safe_load((params_dir / "mapping.yaml").read_text(encoding="utf-8"))
-    device_id = mapping["mapping"][mapping_key]["device_id"]
-    path = params_dir / "devices.yaml"
-    devices = yaml.safe_load(path.read_text(encoding="utf-8"))
-    devices["devices"][device_id]["capabilities"].update(
-        channels=list(lockin["channels"]), options=list(lockin["options"]))
-    path.write_text(yaml.safe_dump(devices, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 # `backend/__main__.main()` 会把硬件策略写入模块级 `manager` 单例；测试里调用启动入口后
 # 必须恢复，否则同一 worker 的后续用例被 `_dev_backend()` 判成开发后端，历史运行改名、
