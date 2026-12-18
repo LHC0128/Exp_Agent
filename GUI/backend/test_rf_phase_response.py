@@ -5,6 +5,7 @@ from pathlib import Path
 
 from lab_workflows.experiment_modules.rf_phase_response import stages
 from lab_workflows.experiment_modules.rf_phase_response.definition import ADAPTER
+from lab_workflows.experiment_modules.z_chain_common.drive_fixtures import y_on_lockin_file
 
 from . import main
 from .conftest import ENHANCED_MFLI, pin_lockin
@@ -37,5 +38,6 @@ def test_session_snapshot_matches_strict_model(tmp_path):
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(Path(__file__).resolve().parents[2] / "params" / name, config / name)
     pin_lockin(config, ENHANCED_MFLI)
+    y_on_lockin_file(config)  # MF-MOD 载波要求 Y 接在该 MFLI 的 Signal Output 上
     workflow = Workflow(RfPhaseResponseParams(), project_root=tmp_path, session_id="snapshot-test")
     XYSession.model_validate(dict(workflow.snapshot(), job_id="job-test"))
