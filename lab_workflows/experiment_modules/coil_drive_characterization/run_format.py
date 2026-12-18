@@ -20,6 +20,7 @@ CURRENT_LIMIT_KEY = "z_pulse_coil_current"
 # Z 线圈由 DG 直驱，Aigtek 1200B 已永久拆除，不要求 coil_drive_amplifier 映射。
 REQUIRED_MAPPING_KEYS = (SOURCE_KEY, SCOPE_KEY)
 # raw/*.npz：time(s)、sense_v(V)、sync_v(V)、meta(JSON 字符串：kind 与该帧激励)。
+# 零偏与增益核对帧只开采样电阻通道，sync_v 为空数组；2026-11-16 之前的运行这些帧也存了同步波形。
 FRAME_KINDS = ("zero_off", "zero_on", "gain_check", "sine", "pulse")
 
 

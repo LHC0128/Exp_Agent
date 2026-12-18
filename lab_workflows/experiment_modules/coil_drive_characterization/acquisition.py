@@ -70,13 +70,15 @@ def _capture_frame(ctx, name, config, meta):
     for _ in range(12):
         check_cancelled()
         results = {result.channel: result for result in coil_devices(ctx)["acquirer"].acquire_all(config)}
-        sense, sync = results[p.scope_current_channel], results[p.scope_sync_channel]
+        sense = results[p.scope_current_channel]
+        # 直流帧（零偏、增益核对）只开采样电阻通道；同步通道只在波形帧（NORMal 触发）里存在。
+        sync_v = results[p.scope_sync_channel].voltage if config.trigger.mode == "NORMal" else np.array([])
         channel = next(c for c in config.channels if c.number == p.scope_current_channel)
         _guard_current(ctx, sense.voltage / p.sense_resistor_ohm)
         # NORMal 触发依赖同步信号；DG4000 同步只在输出边沿锁存成功时输出，状态位不可靠，
         # 用同帧实测同步幅度判定。缺失即丢帧重采，避免把无同步触发的帧当有效数据。
         if config.trigger.mode == "NORMal":
-            sync_peak = float(np.max(sync.voltage) - np.min(sync.voltage))
+            sync_peak = float(np.max(sync_v) - np.min(sync_v))
             if sync_peak < SYNC_MIN_PEAK_V:
                 raise MissingSync(name, sync_peak)
         if float(np.max(np.abs(sense.voltage - channel.offset))) < 0.98 * VERTICAL_HALF_DIVISIONS * channel.scale:
@@ -90,7 +92,7 @@ def _capture_frame(ctx, name, config, meta):
     path = ctx.directory.root / "raw" / f"{name}.npz"
     path.parent.mkdir(exist_ok=True)
     # preamble 是时间轴来源（XORigin/XINCrement）与读取窗口起点的原始依据，随帧保存以便事后审计。
-    np.savez(path, time=sense.time, sense_v=sense.voltage, sync_v=sync.voltage,
+    np.savez(path, time=sense.time, sense_v=sense.voltage, sync_v=sync_v,
              meta=json.dumps({**meta, "scope": sense.config_snapshot, "preamble": sense.preamble_dict},
                              default=str, ensure_ascii=False))
     ctx.state["data_files"].append(f"raw/{path.name}")
