@@ -37,6 +37,7 @@ DEFINITION = ExperimentDefinition(
     family="z-chain", variant="pi-area", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("信号发生器", "DHO900"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     acquisition_exception=True,
     execution_mode="typed_workflow", schema_version=PiPulseCalibrationParams.schema_version,
     acquisition_program="experiments/PiPulseCalibration.py",

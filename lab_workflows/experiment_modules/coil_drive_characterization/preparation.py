@@ -24,7 +24,7 @@ from ...steps.coil_drive_chain import (
     set_dc as _chain_set_dc,
     sleep,
 )
-from .run_format import CURRENT_LIMIT_KEY, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
+from .run_format import CURRENT_LIMIT_KEY, DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS, SCOPE_KEY, SOURCE_KEY
 
 __all__ = [
     "VERTICAL_HALF_DIVISIONS", "SafetyAbort", "capture_config",
@@ -61,7 +61,8 @@ SOURCE_DG4000_METHODS = ("get_pulse_leading", "get_pulse_trailing")
 
 def preflight(params, root):
     mapping, limits = shared.preflight_common(
-        params, root, required_keys=REQUIRED_MAPPING_KEYS, source_key=SOURCE_KEY, scope_key=SCOPE_KEY)
+        params, root, required_keys=REQUIRED_MAPPING_KEYS, source_key=SOURCE_KEY, scope_key=SCOPE_KEY,
+        drive_requirements=DRIVE_REQUIREMENTS)
     require_signal_generator_model(mapping, (SOURCE_KEY,), "DG4000", methods=SOURCE_DG4000_METHODS)
     levels = plan(params)
     planned_v = (levels["sine_drive_peak_v"], -levels["sine_drive_peak_v"], levels["pulse_drive_v"],
@@ -89,7 +90,7 @@ def preflight(params, root):
 
 def connect(ctx):
     return shared.connect(
-        ctx, source_key=SOURCE_KEY, scope_key=SCOPE_KEY,
+        ctx, source_key=SOURCE_KEY, scope_key=SCOPE_KEY, drive_requirements=DRIVE_REQUIREMENTS,
         create_signal_generator=create_signal_generator, create_oscilloscope=create_oscilloscope,
         create_scope_acquisition=create_scope_acquisition, check_cancelled=check_cancelled,
         configure_drive=configure_direct_drive)

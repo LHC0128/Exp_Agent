@@ -261,6 +261,25 @@ class PreflightTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "高阻档"):
             preparation.preflight(fast_params(pulse_peak_current_ma=140.0), self.root)
 
+    def test_preflight_rejects_z_on_lockin_output(self):
+        """Z 映射到 MFLI 信号输出时没有任意波能力，预检按 drive_requirements 拒绝，不连接设备。"""
+        path = self.root / "params" / "mapping.yaml"
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        z = config["mapping"]["Z_magnetic_field"]
+        z.update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                 endpoint={"kind": "signal_output", "index": 0})
+        z.pop("loop", None)
+        groups = config["constraints"]["colocation_groups"]
+        for name, members in list(groups.items()):
+            kept = [key for key in members if key != "Z_magnetic_field"]
+            if len(kept) >= 2:
+                groups[name] = kept
+            else:
+                groups.pop(name)
+        path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Z_magnetic_field.*arbitrary"):
+            preparation.preflight(fast_params(), self.root)
+
 
 if __name__ == "__main__":
     unittest.main()
