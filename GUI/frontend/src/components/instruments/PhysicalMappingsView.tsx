@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../api";
 import { useSetups } from "../setups/SetupContext";
-import { deviceOptionLabel, endpointLabel, linkedMappingKeys, switchMappingDevice } from "./mappingDevices";
+import {
+  aliasKeys, deviceOptionLabel, endpointIndices, endpointKinds, endpointLabel, linkedMappingKeys,
+  MAPPING_KEY_ALIASES, switchMappingDevice, visibleMappings,
+} from "./mappingDevices";
 import type {
   DeviceLibraryDocument,
+  EndpointKind,
   MappingConstraints,
   PhysicalMappingConfig,
   PhysicalMappingsDocument as MappingDocument,
@@ -12,12 +16,9 @@ import type {
 
 type PhysicalMappingsDocument = MappingDocument & { setup_id: string; setup_label: string };
 const clone = <T,>(value: T): T => structuredClone(value);
-
-function endpointKind(instrument: string) {
-  if (instrument === "lockin_amplifier") return "demod" as const;
-  if (instrument === "toptica_dlc_pro") return "laser_channel" as const;
-  return "channel" as const;
-}
+const ENDPOINT_KIND_LABELS: Record<EndpointKind, string> = {
+  channel: "通道", demod: "解调读出", laser_channel: "激光通道", signal_output: "信号输出",
+};
 
 export function PhysicalMappingsView() {
   const { setupEpoch } = useSetups();
@@ -31,6 +32,7 @@ export function PhysicalMappingsView() {
   const [newKey, setNewKey] = useState("");
   const [newInstrument, setNewInstrument] = useState("signal_generator");
   const [newDeviceId, setNewDeviceId] = useState("");
+  const [newEndpointKind, setNewEndpointKind] = useState<EndpointKind>("channel");
   const [newEndpointIndex, setNewEndpointIndex] = useState("");
   const [newDescription, setNewDescription] = useState("");
 
@@ -55,8 +57,17 @@ export function PhysicalMappingsView() {
   const updateMapping = (key: string, update: Partial<PhysicalMappingConfig>) => {
     if (!document) return;
     const next = clone(document);
-    next.mapping[key] = { ...next.mapping[key], ...update };
+    // 别名与本名必须绑定同一端点，隐藏的别名条目随本名一起改。
+    for (const member of [key, ...aliasKeys(document, key)]) next.mapping[member] = { ...next.mapping[member], ...update };
     setDocument(next);
+  };
+  const updateEndpointKind = (key: string, kind: EndpointKind) => {
+    const config = document?.mapping[key];
+    if (!config || !library) return;
+    const [index] = endpointIndices(library.devices[config.device_id], kind);
+    if (index === undefined) { setError(`设备 ${config.device_id} 没有可用的 ${ENDPOINT_KIND_LABELS[kind]}`); return; }
+    updateMapping(key, { endpoint: { kind, index } });
+    setError("");
   };
   const switchDevice = (key: string, deviceId: string) => {
     if (!document || !library) return;
@@ -89,12 +100,13 @@ export function PhysicalMappingsView() {
     if (!document || !library) return;
     const key = newKey.trim();
     if (!key) { setError("请填写物理量键名"); return; }
+    if (MAPPING_KEY_ALIASES[key]) { setError(`${key} 是 ${MAPPING_KEY_ALIASES[key]} 的别名，不单独建映射`); return; }
     if (document.mapping[key]) { setError(`物理量 ${key} 已存在`); return; }
     const device = library.devices[newDeviceId];
     if (!device) { setError("请选择设备"); return; }
     const endpointIndex = Number(newEndpointIndex);
     const endpoint = newEndpointIndex !== "" && Number.isFinite(endpointIndex) && endpointIndex >= 0
-      ? { kind: endpointKind(newInstrument), index: endpointIndex }
+      ? { kind: newEndpointKind, index: endpointIndex }
       : undefined;
     const next = clone(document);
     next.mapping[key] = {
@@ -156,7 +168,7 @@ export function PhysicalMappingsView() {
         <div className="section-head"><h3>新增物理量</h3></div>
         <div className="mapping-add-form">
           <label><span>物理量键</span><input value={newKey} placeholder="例如 probe_detuning" onChange={(event) => setNewKey(event.target.value)} /></label>
-          <label><span>设备类型</span><select value={newInstrument} onChange={(event) => { setNewInstrument(event.target.value); setNewDeviceId(""); setNewEndpointIndex(""); }}>
+          <label><span>设备类型</span><select value={newInstrument} onChange={(event) => { setNewInstrument(event.target.value); setNewDeviceId(""); setNewEndpointKind(endpointKinds(event.target.value)[0]); setNewEndpointIndex(""); }}>
             <option value="signal_generator">信号发生器</option>
             <option value="gs200">Yokogawa GS200</option>
             <option value="keithley_6221">Keithley 6221</option>
@@ -171,10 +183,13 @@ export function PhysicalMappingsView() {
               .filter(([, device]) => device.instrument === newInstrument)
               .map(([id, device]) => <option key={id} value={id}>{deviceOptionLabel(device)}</option>)}
           </select></label>
+          {endpointKinds(newInstrument).length > 1 && <label><span>端点类型</span><select value={newEndpointKind} onChange={(event) => { setNewEndpointKind(event.target.value as EndpointKind); setNewEndpointIndex(""); }}>
+            {endpointKinds(newInstrument).map((kind) => <option key={kind} value={kind}>{ENDPOINT_KIND_LABELS[kind]}</option>)}
+          </select></label>}
           <label><span>端点（可选）</span><select value={newEndpointIndex} onChange={(event) => setNewEndpointIndex(event.target.value)}>
             <option value="">设备级</option>
-            {(((library.devices[newDeviceId]?.capabilities.channels) as number[] | undefined) || []).map((channel) => (
-              <option key={channel} value={channel}>{endpointLabel(endpointKind(newInstrument), channel)}</option>
+            {endpointIndices(library.devices[newDeviceId], newEndpointKind).map((index) => (
+              <option key={index} value={index}>{endpointLabel(newEndpointKind, index)}</option>
             ))}
           </select></label>
           <label><span>说明</span><input value={newDescription} onChange={(event) => setNewDescription(event.target.value)} /></label>
@@ -183,20 +198,26 @@ export function PhysicalMappingsView() {
       </section>
       <div className="mapping-table">
         <div className="mapping-row mapping-header"><span>物理量</span><span>设备</span><span>端点</span><span>说明</span></div>
-        {Object.entries(document.mapping).map(([key, config]) => {
+        {visibleMappings(document.mapping).map(([name, key, config]) => {
           const candidates = Object.entries(library.devices).filter(([, device]) => device.instrument === config.instrument);
           const selected = library.devices[config.device_id];
-          const channels = (selected?.capabilities.channels as number[] | undefined) || [];
+          const kinds = endpointKinds(config.instrument);
+          const indices = config.endpoint ? endpointIndices(selected, config.endpoint.kind) : [];
           return (
             <div className="mapping-row" key={key}>
-              <div><strong>{config.label || key}</strong><small>{key}</small></div>
-              <select aria-label={`${key} 设备`} value={config.device_id} disabled={config.instrument === "lockin_amplifier"} title={config.instrument === "lockin_amplifier" ? "在设备库的锁相放大器卡片中统一切换" : undefined} onChange={event => switchDevice(key, event.target.value)}>
+              <div><strong>{config.label || name}</strong><small>{name}</small></div>
+              <select aria-label={`${name} 设备`} value={config.device_id} disabled={config.instrument === "lockin_amplifier"} title={config.instrument === "lockin_amplifier" ? "在设备库的锁相放大器卡片中统一切换" : undefined} onChange={event => switchDevice(key, event.target.value)}>
                 {candidates.map(([id, device]) => <option value={id} key={id}>{deviceOptionLabel(device)}</option>)}
               </select>
               {config.endpoint ? (
-                <select aria-label={`${key} 端点`} value={config.endpoint.index} onChange={(event) => updateMapping(key, { endpoint: { ...config.endpoint!, index: Number(event.target.value) } })}>
-                  {channels.map((channel) => <option value={channel} key={channel}>{endpointLabel(config.endpoint!.kind, channel)}</option>)}
-                </select>
+                <span className="mapping-endpoint">
+                  {kinds.length > 1 && <select aria-label={`${name} 端点类型`} value={config.endpoint.kind} onChange={(event) => updateEndpointKind(key, event.target.value as EndpointKind)}>
+                    {kinds.map((kind) => <option value={kind} key={kind}>{ENDPOINT_KIND_LABELS[kind]}</option>)}
+                  </select>}
+                  <select aria-label={`${name} 端点`} value={config.endpoint.index} onChange={(event) => updateMapping(key, { endpoint: { ...config.endpoint!, index: Number(event.target.value) } })}>
+                    {indices.map((index) => <option value={index} key={index}>{endpointLabel(config.endpoint!.kind, index)}</option>)}
+                  </select>
+                </span>
               ) : <span className="muted">无端点</span>}
               <p>{config.description || ""}</p>
             </div>
