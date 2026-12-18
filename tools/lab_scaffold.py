@@ -17,8 +17,6 @@ from . import gen_script_index as scripts
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / ".agents/skills/expcodegen/scripts/scaffold_experiment.py"
-BACKEND = Path("GUI/backend")
-PAGES = Path("GUI/frontend/src/pages")
 
 
 def _insert(text: str, anchor: str, addition: str) -> str:
@@ -27,48 +25,12 @@ def _insert(text: str, anchor: str, addition: str) -> str:
     return text.replace(anchor, addition + anchor)
 
 
-def _gui(root: Path, exp: str, cls: str, module: str) -> tuple[dict[Path, str], dict[Path, str]]:
-    main = BACKEND / "main.py"
-    pages = PAGES / "experimentPageRegistry.tsx"
-    backend = registry.read_text(root / main)
-    frontend = registry.read_text(root / pages)
-    if (f'"{exp}"' in frontend or f"{cls}Page" in frontend or f"{cls}SessionService" in backend
-            or re.search(rf"\b{module}_(?:router|sessions)\b", backend) or f"from .{module} import " in backend):
-        raise FileExistsError(f"实验 ID、服务或页面已登记：{exp}")
-    backend = _insert(backend, "from .schemas import (",
-                      f"from .{module} import {cls}SessionService, create_router as {module}_router\n")
-    backend = _insert(backend, "updates_service = UpdatesService(",
-                      f"{module}_sessions = _register_session({cls}SessionService, {module}_router)\n")
-    frontend = _insert(frontend, "\nexport type ExperimentPageRoute =",
-                       f'import {{ {cls}Page }} from "./{cls}Page";\n')
-    frontend = _insert(frontend, "\n};", f'\n  "{exp}": () => <{cls}Page />,')
-    return {
-        BACKEND / f"{module}.py": f'''"""{cls} 的分步会话。"""
-
-from lab_workflows.experiment_modules.{module}.definition import DEFINITION
-
-from .session_factory import DeclaredSessionService
-from .workflow_history import RunHistoryGate, add_history_routes
-from .workflow_sessions import create_router as workflow_router
-
-
-class {cls}SessionService(RunHistoryGate, DeclaredSessionService):
-    experiment = "{module}"
-    run_history = DEFINITION.run_history
-
-
-def create_router(service):
-    return add_history_routes(workflow_router(service), service)
-''',
-        PAGES / f"{cls}Page.tsx": f'''import {{ workflowPage }} from "./workflowPage";
-
-export const {cls}Page = workflowPage("{exp}");
-''',
-    }, {main: backend, pages: frontend}
-
-
 def experiment(root: Path, exp: str, cls: str, mode: str):
-    """复用本地 expcodegen，先在临时目录渲染全部骨架。"""
+    """复用本地 expcodegen，先在临时目录渲染全部骨架。
+
+    GUI 不另写文件：后端按 definition 的 workflow_api 自动挂载会话与历史路由，
+    前端未登记自定义页面的实验按清单渲染分步页面。
+    """
     from lab_workflows.experiments.archived import ARCHIVED_EXPERIMENTS
 
     module = exp.replace("-", "_")
@@ -87,9 +49,10 @@ def experiment(root: Path, exp: str, cls: str, mode: str):
     package = registry.MODULES_RELATIVE / module
     definition = package / "definition.py"
     new[definition] = _insert(new[definition], "from ...experiments.typed import",
-                              "from ...experiments.contracts import RunHistory\nfrom . import run_format\n")
+                              "from ...experiments.contracts import RunHistory, WorkflowApi\nfrom . import run_format\n")
     new[definition] = _insert(new[definition], "    schema_provider=",
-                              "    run_history=RunHistory(run_format=run_format),\n")
+                              "    run_history=RunHistory(run_format=run_format),\n"
+                              '    workflow_api=WorkflowApi(history="add_history_routes", gate="run_history"),\n')
     new[package / "run_format.py"] += f"""
 
 
@@ -110,9 +73,8 @@ def analysis_block_reason(config):
         return reason
     return "采集尚未完成" if config.get("completion_status") == "running" else ""
 """
-    extra, updates = _gui(root, exp, cls, module)
     # 顺序文件和注册表由 gen_experiment_registry 同时生成，沿用其追加规则。
-    return new | extra, updates
+    return new, {}
 
 
 def script(root: Path, data_type: str, name: str, question: str):
