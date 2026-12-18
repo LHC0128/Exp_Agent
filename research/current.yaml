@@ -71,10 +71,10 @@ parameters:
     source_run: mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero
     date: 2026-12-18
     setup: default
-    coil: [z14, hh-z]
+    coil: z14
     loop: z-dg-20261218
     status: recorded
-    note: Y 0.05 Vpp、主场 fixed −25.2 µA、30° 全相图；|c₋₁|、balanced、kmax 都在 2.9 Vpp 取最大，三点抛物线顶点 2.92 Vpp，按 sine_control_beta_per_vpp_5khz 为 β ≈ 1.91，即 J₁ 极大（1.84）偏高约 4%。12-14 的 2.9 Vpp（1214_183127）与此一致，当时也应是直驱。Z 通道接的是 z14 还是 hh-z 未确认。
+    note: Y 0.05 Vpp、主场 fixed −25.2 µA、30° 全相图；|c₋₁|、balanced、kmax 都在 2.9 Vpp 取最大，三点抛物线顶点 2.92 Vpp，按 sine_control_beta_per_vpp_5khz 为 β ≈ 1.91，即 J₁ 极大（1.84）偏高约 4%。12-14 的 2.9 Vpp（1214_183127）与此一致，当时也应是直驱。Z 通道接的是 z14（用户 2026-12-18 确认）。
   - id: sine_control_beta_per_vpp_5khz
     quantity: 5 kHz 正弦控制 Z 幅度到调制指数 β 的换算（DG 直驱，J₁ 零点 β = 3.832 原位标定）
     value: 0.655
@@ -83,10 +83,10 @@ parameters:
     source_run: [mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero, mx_sine_control_field_optimization/1218_141427_mx_sine_beta_j1zero_r2]
     date: 2026-12-18
     setup: default
-    coil: [z14, hh-z]
+    coil: z14
     loop: z-dg-20261218
     status: recorded
-    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。与 K/(2Rf) = 650 Hz/mA ÷ (2 × 100 Ω × 5 kHz) ≈ 0.65 一致；按回路额定 72 Ω 则应为 0.85–0.90，见 z_drive_loop_resistance。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。Z 通道接的是 z14 还是 hh-z 未确认。外部 agent 上机评测测得，父会话独立复算一致。
+    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。与 K/(2Rf) = 650 Hz/mA ÷ (2 × 100 Ω × 5 kHz) ≈ 0.65 一致；按回路额定 72 Ω 则应为 0.85–0.90，见 z_drive_loop_resistance。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。Z 通道接的是 z14（用户 2026-12-18 确认）。外部 agent 上机评测测得，父会话独立复算一致。
   - id: mx_amp_scan_standard_floor_min
     quantity: 5 kHz 标准 Mx 构型的最低相位底噪（readout standard_floor_min，口径见 show）
     value: 26.9
@@ -133,7 +133,7 @@ parameters:
     source_run: null
     date: null
     setup: default
-    coil: [z14, hh-z]
+    coil: z14
     loop: z-dg-20261218
     status: recalled
     note: 与 β 不闭合：sine_control_beta_per_vpp_5khz 的 0.655/Vpp 按 K ≈ 610–650 Hz/mA 反推回路约 93–99 Ω，用户说明串联电阻调过几次，72 Ω 可能已过时；按 72 Ω 估的电流偏大约 30%，方向偏安全。z14 设计铜阻 0.47 Ω，不是 2 Ω。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。72 Ω 是实验默认参数里各元件额定值之和，未实测；预测 I/V ≈ 1/72 A/V，高阻档 ±10 V 约 ±139 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。coil-drive-characterization 实测直驱回路后改为 recorded。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
