@@ -128,6 +128,7 @@ with TECInstrument("COM13") as tec:
 - `SET_TEC_TARGET` 为真的实验在预检拒绝「温控为外部（TEC 升级中），未接入程控」，参数保留；
 - 固定目标温度（`temperature`、`TEC_TEMPERATURE` 等）只做安全限值校验并原样记录为外部维持的目标；
 - 逐点回读温度的实验（`pi-width-scan`、`bperp-null`）温度列留空。
+- `Temp_Switch` 仍接加热回路（用户 2026-12-18 确认），采集时序的温控关闭窗口照常起作用。
 
 普通气室实验连接成功时，只调用 `set_target_temperature()` 下发 UI 目标温度，不调用 TEC 启停或温度判稳；快照中的未知实测温度为 `null`。`Temp_Switch` 采集门控仍独立执行，详见[统一采集规范](../acquisition_timing.md)。
 
