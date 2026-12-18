@@ -298,10 +298,15 @@ class RFSensitivityDirectAWSingleParams(ExperimentParams):
         errors = super(RFSensitivityDirectAWSingleParams, self).validate(root)
         if errors:
             return errors
+        from ...steps.field_drive import drive_requirement_errors
         from .waveform import load_envelope, synthesize_xy
         try:
             mapping = load_mapping(root)
-            max_points = min(signal_generator_max_arb_points(mapping[key]) for key in ("X_magnetic_field", "Y_magnetic_field"))
+            # X/Y 任意波点数只有 DG 通道有；端点不支持任意波时给出「需要 / 当前 / 改法」，不再落到驱动表查询报错。
+            xy_keys = ("X_magnetic_field", "Y_magnetic_field")
+            if capability_errors := drive_requirement_errors({key: {"arbitrary"} for key in xy_keys}, mapping):
+                return errors + capability_errors
+            max_points = min(signal_generator_max_arb_points(mapping[key]) for key in xy_keys)
             envelope = load_envelope(self, max_points)
             # 满量程自动跟随包络峰值；下限与安全限值检查均在 synthesize_xy 内完成。
             synthesize_xy(self, envelope, self.xy_ctrl_phase)
