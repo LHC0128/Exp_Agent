@@ -49,7 +49,12 @@ learned_notes:
 本次迁移不增加双 PD 采集、旋光角归一化或载波缓变沿关断。
 
 磁场及光传播方向沿 X，RF 线圈沿 Y。实验用 `X_magnetic_field` 的 DC 输出建立纵向场，
-不连接或修改 GS200 主磁场，也不连接锁相放大器。Y/Z 辅助场关闭。
+不连接或修改 GS200 主磁场。Y/Z 辅助场关闭。
+
+X/Y/Z 经 `resolve_drive` 按当前映射取驱动，`drive_requirements` 三者只声明 `dc`：DG 通道与
+MFLI Signal Output 都能跑。X 写 DC（非零开输出、严格零关输出），Y/Z 与收尾一律 `safe_off()`；
+MFLI 端点另按端口键 `<设备库ID>_signal_output_<n>` 校验并写后回读。锁相放大器只在某个场映射到
+MFLI 信号输出时作为该场的驱动连接。驱动快照写入运行配置 `drives.<映射键>`。
 
 ## 参数与入口
 
