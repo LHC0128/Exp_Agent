@@ -17,7 +17,7 @@ from lab_workflows.common import WorkflowCancelled, find_project_root, load_mapp
 from lab_workflows.experiments import get_experiment
 from lab_workflows.steps import create_run_directory
 from lab_workflows.steps import direct_aw_control as engine
-from lab_workflows.steps import routed_signal_generator
+from lab_workflows.steps import field_drive, routed_signal_generator
 from test_support import scaled_timeout
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, phase, acquisition, _helpers
@@ -142,6 +142,8 @@ def rig(tmp_path, monkeypatch, control_source):
     for resource in {config.get("resource") for config in mapping.values() if config["instrument"] == "signal_generator"}:
         instance.generators[resource] = FakeSignal(resource, instance)
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda config: instance.generators[config["resource"]])
+    # X/Y/Z 线圈经驱动层先连接：驱动层的工厂同样返回按 resource 区分的假信号源。
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda config: instance.generators[config["resource"]])
     monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: Mock())
     monkeypatch.setattr(preparation, "create_lockin", lambda config: FakeHF2(instance, device_id=config["device_id"]))
     monkeypatch.setattr(preparation, "TECInstrument", lambda resource: Mock())
@@ -739,6 +741,31 @@ def test_cancel_in_rf_phase_scan_keeps_completed_points(rig, monkeypatch):
         assert len(data["scanned_phase_deg"]) == 1
     assert not (directory / "results/z_phase_scan.png").exists()
     assert_shutdown(rig)
+
+
+def test_drive_snapshots_and_declared_capabilities(rig):
+    """X/Y/Z 经驱动层解析：definition 声明与运行格式一致，state["drives"] 记录 DG 后端、端点与所需能力。"""
+    from .run_format import DRIVE_REQUIREMENTS
+
+    assert get_experiment("rf-sensitivity-aw").effective_drive_requirements() == DRIVE_REQUIREMENTS
+    workflow.run(rig.params)
+    config, _ = saved_config(rig)
+    assert set(config["drives"]) == set(DRIVE_REQUIREMENTS)
+    for key, item in config["drives"].items():
+        assert item["backend"] == "dg_channel" and set(item["needs"]) == DRIVE_REQUIREMENTS[key]
+        assert item["endpoint"] == {"kind": "channel", "index": rig.mapping[key]["channel"]}
+    assert_shutdown(rig)
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """X/Y 直接任意波依赖 DG 外触发 Burst：Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+
+    use_y_on_mfli(rig.tmp_path)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params, project_root=rig.tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    assert not rig.events
 
 
 def test_mapping_rejects_missing_or_incapable_devices(monkeypatch):
