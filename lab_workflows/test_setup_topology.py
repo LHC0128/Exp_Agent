@@ -325,3 +325,15 @@ def test_runnability_reports_wiring_mismatch_as_blocker(tmp_path):
         mapping_errors=lambda _: [])
     assert item.runnable is False and item.errors[0].startswith("Y_magnetic_field 接线与映射不一致")
     assert item.keys == ["Y_magnetic_field"]
+
+
+def test_definition_preflight_rejects_confirmed_mismatch_and_skips_unconfirmed(tmp_path):
+    """接入预检：current 已确认且接线与映射不一致即拒绝；未确认时预检不核对拓扑。"""
+    exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
+    confirmed = write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG})
+    errors = exp._topology_errors(confirmed)
+    assert len(errors) == 1 and errors[0].startswith("Y_magnetic_field 接线与映射不一致")
+
+    draft = write_root(tmp_path / "b", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None)
+    assert exp._topology_errors(draft) == []
+    assert exp._topology_errors(tmp_path / "no_params") == []
