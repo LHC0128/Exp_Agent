@@ -17,6 +17,7 @@ from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...experiment_params import ExperimentParams
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import acquisition, analysis, preparation, stages, workflow
 from .models import CoilConstantCalibrationParams
@@ -60,6 +61,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -297,19 +299,20 @@ def use_y_on_mfli(root):
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661")
     mapping, constraints = config["mapping"], config["constraints"]
-    mapping.pop("rf_coil")
+    mapping.pop("rf_coil", None)
     y = mapping["Y_magnetic_field"]
     y.update(instrument="lockin_amplifier", device_id="mfli_dev30661", endpoint={"kind": "signal_output", "index": 0})
     y.pop("loop", None)
-    constraints["shared_channel_groups"].pop("y_field_rf")
-    members = [key for key in constraints["colocation_groups"].pop("xy_field") if key not in ("Y_magnetic_field", "rf_coil")]
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    members = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
     if len(members) >= 2:
         constraints["colocation_groups"]["xy_field"] = members
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
 class Rig:
-    def __init__(self, *, true_k_a_per_v=PREDICTED_K_A_PER_V, offset_a=0.0, r_std=1e-4, polarity=1.0):
+    def __init__(self, root, *, true_k_a_per_v=PREDICTED_K_A_PER_V, offset_a=0.0, r_std=1e-4, polarity=1.0):
+        """``root`` 是 ``copy_config`` 写好的临时根：假仪器按其中 Y 在 DG 的基准映射建立。"""
         self.events, self.temp_events = [], []
         self.true_k_a_per_v, self.offset_a, self.r_std, self.polarity = true_k_a_per_v, offset_a, r_std, polarity
         self.reads, self.cancel_at, self.last_rf_hz = 0, None, ZERO_FIELD_HZ
@@ -317,7 +320,7 @@ class Rig:
         self.acquirer = None
         self.expected_depth_cap = CoilConstantCalibrationParams().max_memory_depth
         self.generators, self.gs200, self.tec, self.hf2 = {}, FakeGS200(), FakeTEC(), FakeHF2(device_id="dev18246")
-        self.mapping = load_mapping(ROOT)
+        self.mapping = load_mapping(root)
         self.sense_resistor_ohm = 10.0
         self.z_resource = str(self.mapping["Z_magnetic_field"]["resource"])
         self.z_channel = int(self.mapping["Z_magnetic_field"]["channel"])
@@ -377,7 +380,7 @@ def _fake_r(rig, *, device_id, demod_idx, actual_rate_sa_s, duration_s, requeste
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig()
+    value = Rig(tmp_path)
     install(monkeypatch, value)
     return value
 
@@ -435,8 +438,8 @@ def test_full_run_then_analysis_recovers_constant(tmp_path, rig):
 def test_y_rf_on_mfli_signal_output_runs_and_shuts_down(tmp_path, monkeypatch):
     """Y 改由 MFLI Signal Output 1 驱动：同一份实验代码跑完全程，复用读出锁相连接，DG 原 Y 通道不再被写。"""
     copy_config(tmp_path)
+    value = Rig(tmp_path)  # 假 DG 按切换前的基准映射建立，用来核对原 Y 通道不再被写
     use_y_on_mfli(tmp_path)
-    value = Rig()
     value.hf2 = FakeMFLI(value, device_id="dev32501")
     install(monkeypatch, value)
     params = small_params()
@@ -531,7 +534,7 @@ def test_zero_baseline_uses_dg_output_off_then_on(tmp_path, rig):
 
 def test_gain_mismatch_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(true_k_a_per_v=0.8 * PREDICTED_K_A_PER_V)  # 实测 I/V 只有预测的 80%
+    value = Rig(tmp_path, true_k_a_per_v=0.8 * PREDICTED_K_A_PER_V)  # 实测 I/V 只有预测的 80%
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -544,7 +547,7 @@ def test_gain_mismatch_is_recorded_without_abort(tmp_path, monkeypatch):
 
 def test_measured_offset_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(offset_a=0.03)  # 0 V 下实测 30 mA 零偏：只记录，A08 按实测 k 与偏置换算电平
+    value = Rig(tmp_path, offset_a=0.03)  # 0 V 下实测 30 mA 零偏：只记录，A08 按实测 k 与偏置换算电平
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -555,7 +558,7 @@ def test_measured_offset_is_recorded_without_abort(tmp_path, monkeypatch):
 def test_measured_k_beyond_dg_high_z_stops_before_write(tmp_path, monkeypatch):
     """实测 I/V 只有预测的一半时 100 mA 需 14 V：A08 写入前按高阻档 ±10 V 拒绝，收尾照常。"""
     copy_config(tmp_path)
-    value = Rig(true_k_a_per_v=0.5 * PREDICTED_K_A_PER_V)
+    value = Rig(tmp_path, true_k_a_per_v=0.5 * PREDICTED_K_A_PER_V)
     install(monkeypatch, value)
     ctx = workflow.Workflow(small_params(), project_root=tmp_path)
     with pytest.raises(ValueError, match="高阻档") as failure:
@@ -568,7 +571,7 @@ def test_measured_k_beyond_dg_high_z_stops_before_write(tmp_path, monkeypatch):
 
 def test_wrong_polarity_leaves_points_unaccepted_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(polarity=-1.0)  # 实际正电流降频，但参数仍是 positive_increases
+    value = Rig(tmp_path, polarity=-1.0)  # 实际正电流降频，但参数仍是 positive_increases
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -684,7 +687,7 @@ def fake_main():
     params = CoilConstantCalibrationParams.from_external(payload)
     with pytest.MonkeyPatch.context() as mp:
         copy_config(root)
-        rig = Rig()
+        rig = Rig(root)
         install(mp, rig)
         if os.environ.get("COIL_CONSTANT_TEST_FULL") == "1":
             workflow.run(params, project_root=root)

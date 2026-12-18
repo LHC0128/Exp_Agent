@@ -14,6 +14,7 @@ from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import field_drive
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
+from ..z_chain_common.drive_fixtures import y_on_dg
 from . import workflow, preparation, excitation, acquisition, _helpers
 from .models import BellBloomZFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
@@ -48,6 +49,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 

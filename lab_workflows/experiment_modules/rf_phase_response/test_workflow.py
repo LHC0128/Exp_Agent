@@ -23,7 +23,7 @@ from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ...steps.field_drive import drive_limit_keys
 from ..z_chain_common import rf_phase, signal_fit
-from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_dg_file, y_on_lockin_file
 from ..z_chain_common.drives import bind_route_drives, resolve_y_drive
 from ..z_chain_common.keys import RF_KEY
 from ..z_chain_common.rf_phase import MOD_CARRIER_OSC_IDX
@@ -97,10 +97,12 @@ def _pin_lockin(params_dir: Path, lockin: dict) -> None:
 def _lab_root(root: Path, lockin: dict = ENHANCED_MFLI, *, y_on_mfli: bool = True) -> Path:
     """复制开发目录 params 到 ``root`` 并固定锁相声明，返回可作 project_root 的临时根目录。
 
-    ``y_on_mfli`` 为真时按现场接线把 Y 改接读出 MFLI 的 Signal Output 1（MF-MOD 载波只能由它输出）。
+    Y 先固定在 X 所在 DG 的 CH2；``y_on_mfli`` 为真时再按现场接线改接读出 MFLI 的 Signal Output 1
+    （MF-MOD 载波只能由它输出）。
     """
     shutil.copytree(ROOT / "params", root / "params")
     _pin_lockin(root / "params", lockin)
+    y_on_dg_file(root / "params")
     if y_on_mfli:
         y_on_lockin_file(root / "params")
     return root

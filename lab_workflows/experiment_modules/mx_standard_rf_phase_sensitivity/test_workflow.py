@@ -24,7 +24,7 @@ from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import welch_psd
-from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_dg_file, y_on_lockin_file
 from ..z_chain_common.keys import LOCKIN_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, analysis, analysis_steps, preparation, run_format, workflow
 from .definition import ADAPTER
@@ -445,7 +445,8 @@ def fast_params(**overrides):
 
 
 def _prepare_drive_mapping(root: Path, y_on_mfli: bool) -> dict:
-    """临时映射：``y_on_mfli`` 为真时 Y 接读出 MFLI 的 Signal Output 1（现场接线），否则沿用 DG 通道。"""
+    """临时映射：先把 Y 固定在 X 所在 DG 的 CH2；``y_on_mfli`` 为真时再改接读出 MFLI 的 Signal Output 1（现场接线）。"""
+    y_on_dg_file(root / "params")
     if y_on_mfli:
         y_on_lockin_file(root / "params")
     return load_mapping(root)

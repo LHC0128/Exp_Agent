@@ -17,6 +17,7 @@ from ...common import WorkflowCancelled, load_mapping
 from ...steps import field_drive
 from ...steps.run_directory import RunDirectory
 from ...steps.session import DeviceSession
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 
 
 ACQUISITION_CASES = {
@@ -42,6 +43,7 @@ def rig(tmp_path, monkeypatch):
     (tmp_path / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")  # 本模块 DG 用例的基准拓扑：Y 在 X 所在 DG 的 CH2
     events = []
     state = {"enabled": True, "reads": 0, "fault": None, "original": OSError("原始采集错误")}
     time = np.arange(-20, 1980, dtype=float) / 1e6
@@ -405,6 +407,7 @@ def test_basic_mfli_preflight_checks_demod_index_and_frequency(tmp_path):
     (tmp_path / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")
     # 显式构造无选件的基础版 MFLI，不依赖实验室当前选择的锁相型号。
     devices_path, mapping_path = tmp_path / "params/devices.yaml", tmp_path / "params/mapping.yaml"
     devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
@@ -475,6 +478,7 @@ def test_field_drives_follow_mapping_and_shutdown_zeroes(tmp_path, monkeypatch, 
     (tmp_path / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")
     y_dg = load_mapping(tmp_path)["Y_magnetic_field"]
     if y_endpoint == "mfli":
         use_y_on_mfli(tmp_path)

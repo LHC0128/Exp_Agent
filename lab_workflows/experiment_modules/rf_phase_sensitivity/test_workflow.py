@@ -17,7 +17,7 @@ from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ...steps.field_drive import drive_limit_keys
-from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin, y_on_lockin_file
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_dg_file, y_on_lockin, y_on_lockin_file
 from ..z_chain_common.keys import RF_KEY
 from . import acquisition, analysis, preparation, run_format, signal_fit
 from .definition import ADAPTER, DEFINITION
@@ -482,16 +482,19 @@ def test_basic_fixed_bandwidth_phase_and_shutdown(rig):
     _assert_parked(rig)
 
 
-def _y_on_dg(rig):
-    """把 Y 改回 DG 通道（与 X 同机 CH2），用于普通载波的 DG 后端。"""
-    rig.mapping[RF_KEY] = dict(load_mapping(ROOT)[RF_KEY])
+def _y_on_dg(rig, tmp_path):
+    """把 Y 改回 DG 通道（与 X 同机 CH2），用于普通载波的 DG 后端；条目取自固定拓扑的临时映射副本。"""
+    root = tmp_path / "y_on_dg"
+    shutil.copytree(ROOT / "params", root / "params")
+    y_on_dg_file(root / "params")
+    rig.mapping[RF_KEY] = dict(load_mapping(root)[RF_KEY])
     assert rig.mapping[RF_KEY]["instrument"] == "signal_generator"
     assert rig.mapping[RF_KEY]["resource"] == rig.xy.resource_string
 
 
-def test_basic_carrier_with_y_on_dg(rig):
+def test_basic_carrier_with_y_on_dg(rig, tmp_path):
     """普通载波在 Y 接 DG 时跑完整轮：DG 写正弦、读出振荡器跟随载波频率，收尾 DG 归零关断。"""
-    _y_on_dg(rig)
+    _y_on_dg(rig, tmp_path)
     rig.p = replace(rig.p, demod0_idx=0, skip_frequency_response=True, set_tec_target=False)
     dev = rig.lockin.device_id
     rig.lockin.capabilities.update(options=[], demodulators=1, oscillators=1, max_frequency_hz=500000)
@@ -514,9 +517,9 @@ def test_basic_carrier_with_y_on_dg(rig):
     _assert_parked(rig)
 
 
-def test_mod_carrier_rejected_with_y_on_dg(rig):
+def test_mod_carrier_rejected_with_y_on_dg(rig, tmp_path):
     """MF-MOD 载波（DEMOD0_IDX=3）需要 mfmod：Y 接 DG 时预检拒绝，不连接任何设备。"""
-    _y_on_dg(rig)
+    _y_on_dg(rig, tmp_path)
     with pytest.raises(ValueError, match="Y_magnetic_field 提供MF-MOD"):
         Workflow.run(rig.p, project_root=ROOT)
     assert not any(evt[1:] == ("connect",) for evt in rig.events if len(evt) == 2)

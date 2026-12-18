@@ -15,6 +15,7 @@ import yaml
 
 from ... import common
 from ...experiment_runtime import WorkflowCancelled
+from ..z_chain_common.drive_fixtures import y_on_dg, y_on_dg_file
 from . import acquisition, analysis_steps, models, preparation, run_format
 
 ACQUISITION_CASES = {
@@ -122,6 +123,7 @@ class AcquisitionTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")  # 基准拓扑：Y 在 X 所在 DG 的 CH2
 
     def test_scan_writes_rows_and_frames(self):
         params = fast_params()
@@ -245,6 +247,7 @@ class PreflightTest(unittest.TestCase):
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
         mapping = yaml.safe_load((self.root / "params" / "mapping.yaml").read_text(encoding="utf-8"))
         mapping["mapping"].pop("coil_drive_amplifier", None)
+        y_on_dg(mapping)  # 基准拓扑：Y 在 X 所在 DG 的 CH2，锁相信号输出空闲
         (self.root / "params" / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True),
                                                            encoding="utf-8")
 

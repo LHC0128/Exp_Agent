@@ -14,6 +14,7 @@ from ...common import WorkflowCancelled, load_mapping
 from ... import staged_workflow
 from ...steps import field_drive, routed_signal_generator
 from ...steps.test_field_drive import FakeMFLI
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from . import acquisition, preparation, excitation, workflow, stages, run_format
 from .models import BBDutyScanBurstParams
 
@@ -48,6 +49,7 @@ def copy_config(root):
     (root / "params").mkdir(parents=True, exist_ok=True)
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT / "params" / name, root / "params" / name)
+    y_on_dg_file(root / "params")  # 基准拓扑：Y 在 X 所在 DG 的 CH2，锁相只做监测
     use_dg4000_gate(root)
 
 

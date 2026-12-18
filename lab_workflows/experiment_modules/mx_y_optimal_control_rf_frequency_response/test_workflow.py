@@ -15,6 +15,7 @@ from test_support import scaled_timeout
 from ...steps import routed_signal_generator
 from ..mx_z_field_calibration import preparation as connections
 from ..mx_y_rf_sensitivity import workflow as point_workflow, acquisition as r_acquisition, acquisition_steps as point_steps
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition, models
 from .models import MxYOptimalControlRFFrequencyResponseParams
@@ -44,6 +45,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     frozen = root / "data/Z_AW_Closed_Loop_Waveform_Correction/frozen/results/corrected_control_waveform.npz"
     frozen.parent.mkdir(parents=True, exist_ok=True)

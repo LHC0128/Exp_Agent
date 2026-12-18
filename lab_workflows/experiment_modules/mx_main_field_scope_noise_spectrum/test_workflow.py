@@ -13,6 +13,7 @@ from lockin_amplifier import MFLIInstrument
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import field_drive, routed_signal_generator
 from ..mx_main_field_calibration.test_workflow import FakeSignal, FakeGS200, FakeTEC
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from . import workflow, preparation, acquisition, stages
 from .models import MxMainFieldScopeNoiseSpectrumParams
 
@@ -36,9 +37,11 @@ ACQUISITION_CASES = {
 
 
 def copy_config(root):
+    """复制真实配置并把 Y 固定在 X 所在 DG 的 CH2（本模块 DG 用例的基准拓扑）。"""
     (root / "params").mkdir(exist_ok=True)
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         (root / "params" / name).write_bytes((find_project_root() / "params" / name).read_bytes())
+    y_on_dg_file(root / "params")
 
 
 def small_params():

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import yaml
 
-from ...common import WorkflowCancelled, find_project_root, load_mapping
+from ...common import WorkflowCancelled
 from ...experiment_runtime import load_runtime_params
 from . import workflow, preparation, acquisition
 from .models import StaticSensitivityParams
@@ -149,7 +149,7 @@ def test_y_on_readout_mfli_signal_output_runs_and_keeps_compensation(tmp_path):
     """Y 改由读出 MFLI 的 Signal Output 1 驱动：驱动复用读出连接，Y 补偿经 MFLI 偏置写入并在收尾保持；DG 原 Y 通道不再被写。"""
     params=StaticSensitivityParams(dispersion_steps=7, noise_n_avg=1, x_magnetic_field=0.1, y_magnetic_field=-0.2)
     with fake_rig(tmp_path, params, y_on_mfli=True) as rig:
-        y_dg=load_mapping(find_project_root())["Y_magnetic_field"]
+        y_dg=rig.dg_y
         directory=workflow.run(params)
         config=yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
         assert config["completion_status"]=="completed" and config["safety_shutdown"]["completed"]

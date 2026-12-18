@@ -18,6 +18,7 @@ import yaml
 from test_support import scaled_timeout, terminate_process_tree
 from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled
+from .z_chain_common.drive_fixtures import y_on_dg
 from .test_mapping_fixtures import ensure_lockin_demod1, set_existing_lockin_demod_device_id
 
 MODULES = ("rf_sensitivity_direct_aw_frequency", "xy_direct_aw_dc_calibration")
@@ -59,6 +60,7 @@ def copy_configuration(root):
     # 迁移测试模拟双解调 HF2，临时配置独立于实验室当前使用的通道数。
     ensure_lockin_demod1(mapping)
     set_existing_lockin_demod_device_id(mapping, "hf2_dev18246")
+    y_on_dg(mapping)
     mapping_path.write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     (root / "experiments").mkdir(exist_ok=True)
     t = np.arange(2000) / 1e6

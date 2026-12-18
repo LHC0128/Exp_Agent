@@ -15,6 +15,7 @@ from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import field_drive, routed_signal_generator
 from ..mx_main_field_calibration.test_workflow import FakeSignal, FakeGS200, FakeTEC
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from . import workflow, preparation, acquisition, stages
 from .models import ProjectionNoiseParams
 
@@ -41,6 +42,7 @@ def copy_config(root):
     (root / "params").mkdir(exist_ok=True)
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         (root / "params" / name).write_bytes((find_project_root() / "params" / name).read_bytes())
+    y_on_dg_file(root / "params")  # 本模块 DG 用例的基准拓扑：Y 在 X 所在 DG 的 CH2
     result = root / "data/Mx_Main_Field_Calibration/fake_main/results/analysis.yaml"
     result.parent.mkdir(parents=True)
     result.write_text(yaml.safe_dump(dict(success=True, K_f_Hz_per_mA=1000.0,

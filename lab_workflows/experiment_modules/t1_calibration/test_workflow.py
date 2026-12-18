@@ -19,6 +19,7 @@ from ...common import load_mapping, WorkflowCancelled
 from ...steps import field_drive, routed_signal_generator
 from . import workflow, preparation, acquisition, stages, storage
 from .models import T1CalibrationParams
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 
 ROOT = Path(__file__).resolve().parents[3]
 ACQUISITION_CASES = {"t1-calibration": {"mode": "single", "cases": {
@@ -40,9 +41,11 @@ REGRESSION_CASES = {"t1-calibration": {"parameters": {
 
 
 def copy_config(root):
+    """复制真实配置并把 Y 固定在 X 所在 DG 的 CH2（本模块 DG 用例的基准拓扑）。"""
     (root/"params").mkdir(parents=True, exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT/"params"/name, root/"params"/name)
+    y_on_dg_file(root/"params")
 
 
 def small_params():

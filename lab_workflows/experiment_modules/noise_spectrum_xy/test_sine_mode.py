@@ -26,6 +26,7 @@ from . import workflow, preparation, acquisition, _helpers
 from .models import NoiseSpectrumXYParams
 from ...common import WorkflowCancelled, load_mapping, load_safety_limits
 from ...steps import field_drive, routed_signal_generator
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 
 ROOT = Path(__file__).resolve().parents[3]
 MODULE = "lab_workflows.experiment_modules.noise_spectrum_xy.workflow"
@@ -33,10 +34,11 @@ AW_KEYS = {"XY_AW_OUTPUT_VPP", "XY_AW_OUTPUT_OFFSET_V", "XY_AW_REPEAT_FREQ_HZ", 
 
 
 def copy_config(root):
-    """只复制本实验需要的配置，所有测试数据留在临时目录。"""
+    """只复制本实验需要的配置，所有测试数据留在临时目录；Y 固定在 X 所在 DG 的 CH2（X/Y 外触发 Burst 拓扑）。"""
     (root / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT / "params" / name, root / "params" / name)
+    y_on_dg_file(root / "params")
 
 
 def scan_params():

@@ -22,7 +22,7 @@ from ...experiment_runtime import WorkflowCancelled
 from ...steps import DeviceSession
 from ..z_chain_common import drives as zc_drives
 from ..z_chain_common import prep as shared_prep
-from ..z_chain_common.drive_fixtures import y_on_lockin_file
+from ..z_chain_common.drive_fixtures import y_on_dg_file, y_on_lockin_file
 from . import acquisition, analysis, analysis_steps, models, phase_scan, preparation, run_format, stages
 
 ACQUISITION_CASES = {
@@ -249,6 +249,7 @@ class AcquisitionTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")  # 本模块基准拓扑：Y 在 X 所在 DG 的 CH2（射频与偏置靠 DG 无限 burst）
 
     def run_scan(self, ctx, *, series_writer=None, row_writer=None):
         cfg = FakeAcquirer(ctx.params, ctx.devices["signals"], fail_at=ctx.acquirer.fail_at)
@@ -534,6 +535,7 @@ class PreparationTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")  # 本模块基准拓扑：Y 在 X 所在 DG 的 CH2
 
     class FakeDevice:
         def __init__(self, label):

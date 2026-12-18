@@ -13,6 +13,7 @@ from lockin_amplifier import HF2Instrument, MFLIInstrument, DAQResult
 from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...steps import routed_signal_generator
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, excitation, acquisition_steps, acquisition, _helpers, run_format
 from .analysis_core import absolute_dispersive_response
@@ -46,6 +47,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -168,11 +170,11 @@ def use_y_on_mfli(root):
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661")
     mapping, constraints = config["mapping"], config["constraints"]
-    mapping.pop("rf_coil")
+    mapping.pop("rf_coil", None)
     mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
                                        endpoint={"kind": "signal_output", "index": 0})
     mapping["Y_magnetic_field"].pop("loop", None)
-    constraints["shared_channel_groups"].pop("y_field_rf")
+    constraints["shared_channel_groups"].pop("y_field_rf", None)
     members = [key for key in constraints["colocation_groups"].pop("xy_field") if key not in ("Y_magnetic_field", "rf_coil")]
     if len(members) >= 2:
         constraints["colocation_groups"]["xy_field"] = members

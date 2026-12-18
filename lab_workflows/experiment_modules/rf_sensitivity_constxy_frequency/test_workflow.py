@@ -17,6 +17,7 @@ from test_support import scaled_timeout
 from lockin_amplifier.hf2 import HF2Instrument
 from ...common import load_mapping, WorkflowCancelled
 from ...steps import field_drive, routed_signal_generator
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from .models import RFConstXYFrequencyParams
 from . import acquisition, excitation, preparation, workflow, stages
@@ -55,6 +56,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -397,6 +399,7 @@ def test_mfli_rejected_without_fallback_or_connection(rig):
     path = rig.root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     with pytest.raises(ValueError,match="MFLI"): workflow.Workflow(rig.params,project_root=rig.root)
     assert not rig.events

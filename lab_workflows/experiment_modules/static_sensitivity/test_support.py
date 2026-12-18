@@ -15,6 +15,7 @@ from ...steps import field_drive, routed_signal_generator
 from ...steps.dispersion import acquire_dispersion_point
 from ...steps.test_dispersion import FakeHF2 as PointHF2
 from ..rf_sensitivity_direct_aw.test_workflow import FakeSignal, FakeHF2
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from . import workflow, preparation, excitation, phase, acquisition, analysis_steps
 from .models import StaticSensitivityParams
 
@@ -49,10 +50,13 @@ def fake_rig(root, params=None, *, y_on_mfli=False):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     # 用例覆盖色散解调器选 1/2 的路径，锁相选件由测试声明，不随实验室装置（基础版单解调）变化。
     pin_lockin(root / "params", ENHANCED_MFLI)
+    # 基准拓扑：Y 在 X 所在 DG 的 CH2；y_on_mfli 用例在此之上改接读出 MFLI，dg_y 记下改接前的 DG 通道。
+    y_on_dg_file(root / "params")
+    dg_y = load_mapping(root)["Y_magnetic_field"]
     if y_on_mfli:
         use_y_on_mfli(root)
     mapping = load_mapping(root)
-    rig = SimpleNamespace(root=root, mapping=mapping, events=[], generators={}, in_shutdown=False,
+    rig = SimpleNamespace(root=root, mapping=mapping, dg_y=dg_y, events=[], generators={}, in_shutdown=False,
         shutdown_error=False, restore_error=False, in_daq=False, xy_angle=0., xy_r=1., fault=None, block_noise=False)
     rig.params = params or replace(StaticSensitivityParams(), dispersion_steps=9,
         noise_duration=0.1, hf2_noise_rate=10000., dispersion_temp_switch_interval_points=3)
