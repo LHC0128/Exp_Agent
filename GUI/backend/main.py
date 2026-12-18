@@ -34,6 +34,7 @@ from lab_workflows.wiring import (
     WiringComparison,
     WiringRevision,
     WiringStorageError,
+    compare_target_wiring,
     compare_wiring,
     read_wiring,
     read_wiring_revision,
@@ -118,6 +119,7 @@ from .rf_aw_extra_api import _rf_direct_aw_comparison_dir, create_router as rf_a
 from .updates import UpdatesService, create_router as updates_router
 from .script_jobs import create_router as script_jobs_router
 from .instrument_monitor import create_router as instrument_monitor_router
+from .setup_topology_api import create_router as setup_topology_router
 from .schemas import (
     ControlCurrentSourceBody,
     ControlEmissionBody,
@@ -257,6 +259,7 @@ INSTANCE_ID = uuid4().hex
 z_arbitrary_service = ZArbitraryControlService(ROOT)
 app.include_router(script_jobs_router(manager, lambda: ROOT))
 app.include_router(instrument_monitor_router(manager, lambda: ROOT))
+app.include_router(setup_topology_router(lambda: ROOT))
 _mount_declared_workflows()
 updates_service = UpdatesService(lambda: ROOT, manager)
 app.include_router(updates_router(updates_service))
@@ -587,7 +590,9 @@ def update_wiring(body: WiringBody) -> WiringResponse:
 
 @app.post("/api/wiring/diff", response_model=WiringComparison)
 def wiring_diff(body: WiringDiffBody) -> WiringComparison:
-    """比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。"""
+    """比较传入的两份接线并给出按仪器分组的清单；scope=target 时只比较目标涉及的端口。只读端口档案，不写磁盘。"""
+    if body.scope == "target":
+        return compare_target_wiring(ROOT, body.objects, body.current, body.target, body.fragments.values())
     return compare_wiring(ROOT, body.objects, body.current, body.target)
 
 
@@ -1040,7 +1045,7 @@ def experiment_wiring_diff(experiment_id: str) -> ExperimentWiringDiff:
         return ExperimentWiringDiff(
             target_id=target_id, available=False, reason=f"接线清单中没有目标 {target_id}",
         )
-    comparison = compare_wiring(ROOT, document.objects, document.current, target)
+    comparison = compare_target_wiring(ROOT, document.objects, document.current, target, document.fragments.values())
     return ExperimentWiringDiff(
         target_id=target_id, available=True, diff=comparison.diff, checklist=comparison.checklist,
     )

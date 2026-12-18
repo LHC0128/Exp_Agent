@@ -55,6 +55,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup-topology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup Topology
+         * @description 只读映射、设备库、线圈台账、端口档案与接线清单；不接触硬件、不取硬件锁、不写文件。
+         *
+         *     实验可运行性只做映射预检（含驱动能力核对）与接线核对，不读实验参数、不连接仪器；
+         *     映射预检结果按映射文件修改时间缓存，首次约 3 s。
+         */
+        get: operations["setup_topology_api_setup_topology_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/experiments/noise-spectrum-xy/workflow": {
         parameters: {
             query?: never;
@@ -9225,7 +9248,7 @@ export interface paths {
         put?: never;
         /**
          * Wiring Diff
-         * @description 比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。
+         * @description 比较传入的两份接线并给出按仪器分组的清单；scope=target 时只比较目标涉及的端口。只读端口档案，不写磁盘。
          */
         post: operations["wiring_diff_api_wiring_diff_post"];
         delete?: never;
@@ -10984,6 +11007,20 @@ export interface components {
             channels: components["schemas"]["DeviceChannel"][];
         };
         /**
+         * DriveGap
+         * @description 实验对一个驱动键声明的能力与当前端点能力的差。
+         */
+        DriveGap: {
+            /** Key */
+            key: string;
+            /** Needs */
+            needs: string[];
+            /** Have */
+            have: string[];
+            /** Missing */
+            missing: string[];
+        };
+        /**
          * ExperimentArchiveBody
          * @description 归档只影响目录展示，布尔值不允许字符串或数字代替。
          */
@@ -11017,6 +11054,26 @@ export interface components {
             title: string;
             /** Description */
             description: string;
+        };
+        /**
+         * ExperimentRunnability
+         * @description 按当前映射与接线，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法。
+         */
+        ExperimentRunnability: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Runnable */
+            runnable: boolean;
+            /** Keys */
+            keys?: string[];
+            /** Errors */
+            errors?: string[];
+            /** Warnings */
+            warnings?: string[];
+            /** Drives */
+            drives?: components["schemas"]["DriveGap"][];
         };
         /**
          * ExperimentWiringDiff
@@ -12229,6 +12286,30 @@ export interface components {
             /** Base Revision */
             base_revision: string;
         };
+        /**
+         * SetupTopologyReport
+         * @description 拓扑加各在用实验的可运行性，供 GUI、lab_client 与 MCP 一次取全。
+         */
+        SetupTopologyReport: {
+            /** Setup Id */
+            setup_id?: string | null;
+            /** Setup Label */
+            setup_label?: string | null;
+            /** Wiring Revision */
+            wiring_revision?: string | null;
+            /** Wiring Confirmed On */
+            wiring_confirmed_on?: string | null;
+            /** Issues */
+            issues?: string[];
+            /** Quantities */
+            quantities?: components["schemas"]["TopologyQuantity"][];
+            /** Capability Labels */
+            capability_labels?: {
+                [key: string]: string;
+            };
+            /** Experiments */
+            experiments?: components["schemas"]["ExperimentRunnability"][];
+        };
         /** SetupUpdateBody */
         SetupUpdateBody: {
             /** Base Revision */
@@ -12329,6 +12410,124 @@ export interface components {
         TecSettings: {
             /** Target Temperature C */
             target_temperature_c: number;
+        };
+        /**
+         * TopologyCoil
+         * @description 映射 coil 引用的一个线圈；台账里没有该 ID 时只给 id，registered 为 False。
+         */
+        TopologyCoil: {
+            /** Id */
+            id: string;
+            /** Registered */
+            registered: boolean;
+            /** Label */
+            label?: string | null;
+            /** Axis */
+            axis?: string | null;
+            /** Resistance Ohm */
+            resistance_ohm?: number | null;
+        };
+        /** TopologyEndpoint */
+        TopologyEndpoint: {
+            /** Kind */
+            kind: string;
+            /** Index */
+            index: number;
+        };
+        /**
+         * TopologyLoop
+         * @description 驱动回路；series_ohm 只在全部串联元件阻值都已登记时给出。
+         */
+        TopologyLoop: {
+            /** Id */
+            id: string;
+            /** Registered */
+            registered: boolean;
+            /** Label */
+            label?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Since */
+            since?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Series */
+            series?: components["schemas"]["TopologySeriesElement"][];
+            /** Series Ohm */
+            series_ohm?: number | null;
+        };
+        /**
+         * TopologyQuantity
+         * @description 一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。
+         */
+        TopologyQuantity: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Aliases */
+            aliases?: string[];
+            /** Instrument */
+            instrument: string;
+            /** Device Id */
+            device_id?: string | null;
+            /** Device Label */
+            device_label?: string | null;
+            /** Model */
+            model?: string | null;
+            endpoint?: components["schemas"]["TopologyEndpoint"] | null;
+            /** Endpoint Text */
+            endpoint_text: string;
+            /** Backend */
+            backend?: string | null;
+            /** Capabilities */
+            capabilities?: string[] | null;
+            /** Coils */
+            coils?: components["schemas"]["TopologyCoil"][];
+            /** Coil Confirmed */
+            coil_confirmed?: boolean | null;
+            loop?: components["schemas"]["TopologyLoop"] | null;
+            wiring: components["schemas"]["TopologyWiring"];
+        };
+        /** TopologySeriesElement */
+        TopologySeriesElement: {
+            /** Name */
+            name: string;
+            /** Ohm */
+            ohm?: number | null;
+        };
+        /**
+         * TopologyWiring
+         * @description 驱动端口在当前接线中的核对结果。
+         *
+         *     - ``port``：端点对应的接线端口；``unprofiled`` 时为 None。
+         *     - ``expected``：期望到达的接线对象（线圈对象名）；未标线圈的物理量为空。
+         *     - ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。
+         *     - ``peers``：驱动端口在 current 中的直接对端。
+         *     - ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。
+         *     - ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。
+         */
+        TopologyWiring: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "unconfirmed" | "mismatch" | "unprofiled";
+            /** Reason */
+            reason: string;
+            port?: components["schemas"]["WiringEndpoint"] | null;
+            /** Expected */
+            expected?: string[];
+            /** Path */
+            path?: components["schemas"]["WiringEndpoint"][];
+            /** Peers */
+            peers?: components["schemas"]["WiringEndpoint"][];
+            /** Coil Sources */
+            coil_sources?: components["schemas"]["WiringEndpoint"][];
+            /** Matches Current */
+            matches_current?: boolean | null;
+            /** Confirmed On */
+            confirmed_on?: string | null;
         };
         /** UpdateBody */
         UpdateBody: {
@@ -12450,12 +12649,25 @@ export interface components {
         /**
          * WiringDiffBody
          * @description 比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。
+         *
+         *     ``scope="target"`` 时只比较目标涉及的端口（见 :func:`target_scope`），``fragments`` 用来识别分配支路；
+         *     默认 ``full`` 按完整接线比较。
          */
         WiringDiffBody: {
             current: components["schemas"]["WiringPlan"];
             target: components["schemas"]["WiringPlan"];
             /** Objects */
             objects?: components["schemas"]["WiringObject"][];
+            /**
+             * Scope
+             * @default full
+             * @enum {string}
+             */
+            scope: "full" | "target";
+            /** Fragments */
+            fragments?: {
+                [key: string]: components["schemas"]["WiringPlan"];
+            };
         };
         /** WiringEndpoint */
         WiringEndpoint: {
@@ -12490,6 +12702,9 @@ export interface components {
         /**
          * WiringObject
          * @description 没有端口档案的器件：端口与可设置项在此声明一次。
+         *
+         *     ``device_id`` 可选，填设备库 ID（如 ``mfli_dev30661``），让映射端点能落到这个对象的端口上；
+         *     未填写时不写入 YAML 或 API，旧文件读写形状不变。
          */
         WiringObject: {
             /** Name */
@@ -12498,6 +12713,8 @@ export interface components {
             ports?: string[];
             /** Settings */
             settings?: components["schemas"]["WiringSettingSpec"][];
+            /** Device Id */
+            device_id?: string | null;
         };
         /**
          * WiringPlan
@@ -13117,6 +13334,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstrumentMonitorResponse"];
+                };
+            };
+        };
+    };
+    setup_topology_api_setup_topology_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupTopologyReport"];
                 };
             };
         };

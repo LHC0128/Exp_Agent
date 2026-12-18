@@ -95,6 +95,25 @@
         }
       }
     },
+    "/api/setup-topology": {
+      "get": {
+        "summary": "Setup Topology",
+        "description": "只读映射、设备库、线圈台账、端口档案与接线清单；不接触硬件、不取硬件锁、不写文件。\n\n实验可运行性只做映射预检（含驱动能力核对）与接线核对，不读实验参数、不连接仪器；\n映射预检结果按映射文件修改时间缓存，首次约 3 s。",
+        "operationId": "setup_topology_api_setup_topology_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupTopologyReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/noise-spectrum-xy/workflow": {
       "get": {
         "summary": "Workflow Definition",
@@ -28867,7 +28886,7 @@
     "/api/wiring/diff": {
       "post": {
         "summary": "Wiring Diff",
-        "description": "比较传入的两份接线并给出按仪器分组的清单；只读端口档案，不写磁盘。",
+        "description": "比较传入的两份接线并给出按仪器分组的清单；scope=target 时只比较目标涉及的端口。只读端口档案，不写磁盘。",
         "operationId": "wiring_diff_api_wiring_diff_post",
         "requestBody": {
           "content": {
@@ -35017,6 +35036,45 @@
         ],
         "title": "DeviceSummary"
       },
+      "DriveGap": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "have": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Have"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "needs",
+          "have",
+          "missing"
+        ],
+        "title": "DriveGap",
+        "description": "实验对一个驱动键声明的能力与当前端点能力的差。"
+      },
       "ExperimentArchiveBody": {
         "properties": {
           "archived": {
@@ -35094,6 +35152,59 @@
           "description"
         ],
         "title": "ExperimentMetadataBody"
+      },
+      "ExperimentRunnability": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "runnable": {
+            "type": "boolean",
+            "title": "Runnable"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "drives": {
+            "items": {
+              "$ref": "#/components/schemas/DriveGap"
+            },
+            "type": "array",
+            "title": "Drives"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "runnable"
+        ],
+        "title": "ExperimentRunnability",
+        "description": "按当前映射与接线，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法。"
       },
       "ExperimentWiringDiff": {
         "properties": {
@@ -38946,6 +39057,86 @@
         ],
         "title": "SetupCreateBody"
       },
+      "SetupTopologyReport": {
+        "properties": {
+          "setup_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
+          },
+          "setup_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Label"
+          },
+          "wiring_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wiring Revision"
+          },
+          "wiring_confirmed_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wiring Confirmed On"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "quantities": {
+            "items": {
+              "$ref": "#/components/schemas/TopologyQuantity"
+            },
+            "type": "array",
+            "title": "Quantities"
+          },
+          "capability_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Capability Labels"
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentRunnability"
+            },
+            "type": "array",
+            "title": "Experiments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SetupTopologyReport",
+        "description": "拓扑加各在用实验的可运行性，供 GUI、lab_client 与 MCP 一次取全。"
+      },
       "SetupUpdateBody": {
         "properties": {
           "base_revision": {
@@ -39195,6 +39386,408 @@
           "target_temperature_c"
         ],
         "title": "TecSettings"
+      },
+      "TopologyCoil": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "registered": {
+            "type": "boolean",
+            "title": "Registered"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axis"
+          },
+          "resistance_ohm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resistance Ohm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "registered"
+        ],
+        "title": "TopologyCoil",
+        "description": "映射 coil 引用的一个线圈；台账里没有该 ID 时只给 id，registered 为 False。"
+      },
+      "TopologyEndpoint": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "index"
+        ],
+        "title": "TopologyEndpoint"
+      },
+      "TopologyLoop": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "registered": {
+            "type": "boolean",
+            "title": "Registered"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/TopologySeriesElement"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "series_ohm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Ohm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "registered"
+        ],
+        "title": "TopologyLoop",
+        "description": "驱动回路；series_ohm 只在全部串联元件阻值都已登记时给出。"
+      },
+      "TopologyQuantity": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "instrument": {
+            "type": "string",
+            "title": "Instrument"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "device_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Label"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyEndpoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endpoint_text": {
+            "type": "string",
+            "title": "Endpoint Text"
+          },
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities"
+          },
+          "coils": {
+            "items": {
+              "$ref": "#/components/schemas/TopologyCoil"
+            },
+            "type": "array",
+            "title": "Coils"
+          },
+          "coil_confirmed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coil Confirmed"
+          },
+          "loop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyLoop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wiring": {
+            "$ref": "#/components/schemas/TopologyWiring"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "instrument",
+          "endpoint_text",
+          "wiring"
+        ],
+        "title": "TopologyQuantity",
+        "description": "一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。"
+      },
+      "TopologySeriesElement": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ohm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ohm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TopologySeriesElement"
+      },
+      "TopologyWiring": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "unconfirmed",
+              "mismatch",
+              "unprofiled"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringEndpoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expected"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/WiringEndpoint"
+            },
+            "type": "array",
+            "title": "Path"
+          },
+          "peers": {
+            "items": {
+              "$ref": "#/components/schemas/WiringEndpoint"
+            },
+            "type": "array",
+            "title": "Peers"
+          },
+          "coil_sources": {
+            "items": {
+              "$ref": "#/components/schemas/WiringEndpoint"
+            },
+            "type": "array",
+            "title": "Coil Sources"
+          },
+          "matches_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches Current"
+          },
+          "confirmed_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "reason"
+        ],
+        "title": "TopologyWiring",
+        "description": "驱动端口在当前接线中的核对结果。\n\n- ``port``：端点对应的接线端口；``unprofiled`` 时为 None。\n- ``expected``：期望到达的接线对象（线圈对象名）；未标线圈的物理量为空。\n- ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。\n- ``peers``：驱动端口在 current 中的直接对端。\n- ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。\n- ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。"
       },
       "UpdateBody": {
         "properties": {
@@ -39522,6 +40115,27 @@
             },
             "type": "array",
             "title": "Objects"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "full",
+              "target"
+            ],
+            "title": "Scope",
+            "default": "full"
+          },
+          "fragments": {
+            "patternProperties": {
+              "\\S": {
+                "$ref": "#/components/schemas/WiringPlan"
+              }
+            },
+            "propertyNames": {
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Fragments"
           }
         },
         "additionalProperties": false,
@@ -39531,7 +40145,7 @@
           "target"
         ],
         "title": "WiringDiffBody",
-        "description": "比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。"
+        "description": "比较请求：两份接线与未建档器件由调用方给出；服务端只读端口档案来给清单分组。\n\n``scope=\"target\"`` 时只比较目标涉及的端口（见 :func:`target_scope`），``fragments`` 用来识别分配支路；\n默认 ``full`` 按完整接线比较。"
       },
       "WiringEndpoint": {
         "properties": {
@@ -39637,6 +40251,19 @@
             },
             "type": "array",
             "title": "Settings"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
           }
         },
         "additionalProperties": false,
@@ -39645,7 +40272,7 @@
           "name"
         ],
         "title": "WiringObject",
-        "description": "没有端口档案的器件：端口与可设置项在此声明一次。"
+        "description": "没有端口档案的器件：端口与可设置项在此声明一次。\n\n``device_id`` 可选，填设备库 ID（如 ``mfli_dev30661``），让映射端点能落到这个对象的端口上；\n未填写时不写入 YAML 或 API，旧文件读写形状不变。"
       },
       "WiringPlan": {
         "properties": {
