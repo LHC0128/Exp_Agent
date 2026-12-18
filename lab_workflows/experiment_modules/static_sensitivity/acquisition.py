@@ -11,10 +11,12 @@ from pathlib import Path
 
 import numpy as np
 
-from ...common import validate_safety_limit
+# validate_safety_limit 保留为模块属性：lab_workflows/test_lockin_acquisition.py 以它为注入点。
+from ...common import validate_safety_limit  # noqa: F401
 from ...experiment_runtime import check_cancelled, report_runtime_progress
-from ...steps import DGChannelShutdown, TemperatureSwitchRestore, run_safety_shutdown, set_temperature_switch
+from ...steps import ShutdownAction, TemperatureSwitchRestore, run_safety_shutdown, set_temperature_switch
 from ...steps.dispersion import acquire_dispersion_point, save_scan
+from ...steps.field_drive import BACKEND_DG
 from lockin_amplifier import DAQConfig, select_acquisition
 from lockin_amplifier.acquisition import suspended_demod_streams
 from .models import StaticSensitivityParams
@@ -43,9 +45,24 @@ def set_temp_switch(device, channel: int, enabled: bool) -> None:
     set_temperature_switch(device, enabled, channel=channel)
 
 
-def acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp,
+def disable_z_sync(z) -> None:
+    """Z 接 DG 时关闭该通道同步输出（DG 专有）；MFLI 信号输出没有同步口。"""
+    if getattr(z, "backend", None) == BACKEND_DG:
+        z.device.set_sync_state(False, channel=z.channel)
+
+
+def z_shutdown_actions(z) -> tuple[ShutdownAction, ...]:
+    """Z 收尾：按映射端点归零关闭，DG 另关同步输出（同原 DGChannelShutdown(disable_sync=True)）。"""
+    return (ShutdownAction("Z 直流偏置归零关闭失败", z.safe_off),
+            ShutdownAction("关闭 Z 直流偏置同步输出失败", lambda: disable_z_sync(z)))
+
+
+def acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int | None, temp,
                        temp_channel: int, hf2, path: Path) -> None:
-    """启动 Z 输出前检查模块，并在 Scope 整个扫描阶段暂停解调传输。"""
+    """启动 Z 输出前检查模块，并在 Scope 整个扫描阶段暂停解调传输。
+
+    ``z`` 为 Z 线圈驱动（``steps.field_drive``）；``z_channel`` 只为保持历史位置参数，端点由驱动决定。
+    """
     plan = select_acquisition(hf2.model, hf2.capabilities,
         DAQConfig(duration=params.dispersion_duration_s, signal_paths=["sample.x", "sample.y"]),
         params.hf2_demod_rate, params.hf2_demod_idx, hf2.acquisition_mode)
@@ -53,7 +70,7 @@ def acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp,
         _acquire_dispersion(params, z, z_channel, temp, temp_channel, hf2, path)
 
 
-def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp,
+def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int | None, temp,
                         temp_channel: int, hf2, path: Path) -> None:
     """纯 DC 正向扫描，逐点中位数；即使失败也保留已经读取的样本。"""
     offsets = np.linspace(params.dispersion_start_v, params.dispersion_stop_v, params.dispersion_steps)
@@ -78,9 +95,9 @@ def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp
             for index, offset in enumerate(offsets):
                 check_cancelled()
                 data["point_started_unix_s"][index] = time.time()
-                validate_safety_limit("Z_magnetic_field", float(offset))
-                z.setup_dc(float(offset), channel=z_channel)
-                z.set_output(True, channel=z_channel)
+                # 驱动按映射键（MFLI 另含端口键）校验电平；0 V 也保持输出开启（原行为）。
+                z.set_dc(float(offset))
+                z.set_output(True)
                 if index == 0 or (interval > 0 and index % interval == 0):
                     set_temp_switch(temp, temp_channel, False)
                 wait_for_settle(params.system_settle_s)
@@ -99,7 +116,7 @@ def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp
                 data["time_source"] = point["time_source"]
                 data["completed_mask"][index] = True
                 data["point_finished_unix_s"][index] = time.time()
-                z.set_output(False, channel=z_channel)
+                z.set_output(False)
                 pending.add(save_scan, path, data)
                 if interval > 0 and (index + 1) % interval == 0 and index + 1 < offsets.size:
                     set_temp_switch(temp, temp_channel, True)
@@ -119,7 +136,7 @@ def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp
             raise
         finally:
             report = run_safety_shutdown(
-                dg_channels=(DGChannelShutdown(z, z_channel, "Z_magnetic_field", "Z 直流偏置", disable_sync=True),),
+                extra_actions=z_shutdown_actions(z),
                 temperature_switch=TemperatureSwitchRestore(temp, temp_channel),
             )
             if report.errors:
@@ -130,7 +147,6 @@ def _acquire_dispersion(params: StaticSensitivityParams, z, z_channel: int, temp
 
 def prepare_noise(ctx):
     from lockin_amplifier import demod
-    from ...steps import configure_fixed_dc_field
     from .phase import demod_config, hf2_snapshot
     import math
 
@@ -144,7 +160,7 @@ def prepare_noise(ctx):
     ctx.state["hf2_noise_configuration"] = hf2_snapshot(hf2, params.hf2_demod_idx)
     ctx.state["gs200_range_measurements"] = []
     wait_for_settle(0.3)
-    configure_fixed_dc_field(ctx.devices["dg_sweep"], ctx.channels["Z_magnetic_field"], "Z_magnetic_field", 0.0)
+    ctx.drives["Z_magnetic_field"].safe_off()
     wait_for_settle(0.5)
 
 
