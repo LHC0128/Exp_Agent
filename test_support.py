@@ -8,8 +8,6 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 # 6 个 xdist worker 并行时，子进程启动与阶段等待会把固定 deadline 拖过原上限数倍；
 # 默认 8 倍给各阶段留出余量，同时默认 240 s 封顶保证单测仍低于 pytest-timeout 300 s 上限。
 DEFAULT_TIMEOUT_SCALE = 8.0
@@ -68,6 +66,9 @@ ENHANCED_MFLI = {"channels": [0, 1, 2, 3], "options": ["MF-MD", "MF-MOD"]}
 
 def pin_lockin(params_dir: Any, lockin: dict[str, Any], mapping_key: str = "lockin_demod0") -> None:
     """把临时 params 目录里 ``mapping_key`` 所指锁相的通道与选件改成测试声明。"""
+    # 延迟导入：MCP SDK 用例在不装 yaml 的隔离环境里导入本模块。
+    import yaml
+
     params_dir = Path(params_dir)
     mapping = yaml.safe_load((params_dir / "mapping.yaml").read_text(encoding="utf-8"))
     device_id = mapping["mapping"][mapping_key]["device_id"]
