@@ -109,10 +109,40 @@ def test_finite_values_keep_existing_bounds_and_return_types():
     for value in (-0.01, 2.01):
         with pytest.raises(ValueError, match="安全拦截"):
             common.validate_safety_limit("rf_coil", value, limits)
-    # 本轮只补非有限值检查，不改变缺规则或无上下限的有限值透传策略。
-    for limits in ({"other": {"max": 2.0}}, {"unbounded": {"min": None, "max": None}}):
-        value = -123.5
-        assert common.validate_safety_limit("unbounded", value, limits) is value
+
+
+@pytest.mark.parametrize("limits", [
+    {"other": {"min": 0.0, "max": 2.0}},
+    {"unbounded": {}},
+    {"unbounded": {"min": None, "max": None}},
+    {"unbounded": {"min": -1.0}},
+    {"unbounded": {"max": 1.0}},
+], ids=["missing", "empty", "null_bounds", "no_max", "no_min"])
+def test_unregistered_or_incomplete_rule_rejects_output(limits):
+    with pytest.raises(ValueError, match="unbounded 未在 params/safety_limits.yaml 登记上下限"):
+        common.validate_safety_limit("unbounded", 0.0, limits)
+
+
+def test_multiple_keys_take_intersection_and_require_every_key():
+    limits = {"Y_magnetic_field": {"min": -20.0, "max": 20.0},
+              "mfli_signal_output_0": {"min": -10.0, "max": 10.0}}
+    keys = ("Y_magnetic_field", "mfli_signal_output_0")
+    assert common.validate_safety_limits(keys, 9.5, limits) == 9.5
+    with pytest.raises(ValueError, match="mfli_signal_output_0=12.0 高于上限 10.0"):
+        common.validate_safety_limits(keys, 12.0, limits)
+    with pytest.raises(ValueError, match="port_missing 未在"):
+        common.validate_safety_limits(("Y_magnetic_field", "port_missing"), 1.0, limits)
+
+
+def test_zero_write_passes_unregistered_key_but_keeps_registered_bounds(caplog):
+    limits = {"heat": {"min": 0.5, "max": 1.0}, "ok": {"min": -1.0, "max": 1.0}}
+    with caplog.at_level("WARNING"):
+        assert common.validate_zero_write("retired_output", limits) == 0.0
+    assert "retired_output 未登记安全限值" in caplog.text
+    assert common.validate_zero_write("ok", limits) == 0.0
+    # 已登记但 0 不在范围内时仍拦截，与改动前收尾路径的行为一致。
+    with pytest.raises(ValueError, match="heat=0.0 低于下限 0.5"):
+        common.validate_zero_write("heat", limits)
 
 
 def test_output_load_markers_still_use_their_own_normalizer():

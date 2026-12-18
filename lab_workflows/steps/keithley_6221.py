@@ -119,12 +119,9 @@ def configure_keithley_6221_optimal_control(
     ``theory`` 需要 ``repeat_frequency_hz``，``applied`` 需要归一化波形及
     ``amplitude_peak_ma`` / ``offset_ma`` / ``minimum_ma`` / ``maximum_ma``。
     """
-    # 6221 已退出实验系统（2026-12-18），params 不再登记其限值；validate_safety_limit 对未登记的键放行，
-    # 这里在触碰仪器前显式拒绝，没有登记上下限就不写电流。
+    # 6221 已退出实验系统（2026-12-18），params 不再登记其限值；validate_safety_limit 对未登记的键拒绝，
+    # 所以在触碰仪器前就会停下，不写电流。
     limits = load_safety_limits()
-    rule = limits.get(SAFETY_KEY) or {}
-    if rule.get("min") is None or rule.get("max") is None:
-        raise ValueError(f"[安全拦截] {SAFETY_KEY} 未在 params/safety_limits.yaml 登记上下限，6221 不写入电流")
     validate_safety_limit(SAFETY_KEY, applied.minimum_ma, limits)
     validate_safety_limit(SAFETY_KEY, applied.maximum_ma, limits)
     require_keithley_6221_current_range(

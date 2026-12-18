@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Event
-from typing import IO, Any, Callable, Protocol
+from typing import IO, Any, Callable, Iterable, Protocol
 
 import yaml
 
@@ -150,19 +150,62 @@ def validate_safety_limit(
     value: float,
     limits: dict[str, dict[str, Any]] | None = None,
 ) -> float:
-    """先拒绝非有限数值，再检查物理量是否落在仓库安全限值内。"""
+    """先拒绝非有限数值，再检查物理量是否落在仓库安全限值内。
+
+    写输出前的门控：键在 ``params/safety_limits.yaml`` 没有完整的 min/max 即拒绝。
+    安全收尾归零用 :func:`validate_zero_write`，不因缺限值而中断关断。
+    """
     if not math.isfinite(value):
         raise ValueError(f"[安全拦截] {name}={value} 必须是有限数值")
-    limits = limits or load_safety_limits()
-    rule = limits.get(name)
-    if not rule:
-        return value
-    low, high = rule.get("min"), rule.get("max")
-    if low is not None and value < low:
+    low, high = _registered_bounds(name, limits)
+    if value < low:
         raise ValueError(f"[安全拦截] {name}={value} 低于下限 {low}")
-    if high is not None and value > high:
+    if value > high:
         raise ValueError(f"[安全拦截] {name}={value} 高于上限 {high}")
     return value
+
+
+def validate_safety_limits(
+    names: Iterable[str],
+    value: float,
+    limits: dict[str, dict[str, Any]] | None = None,
+) -> float:
+    """同一输出受多条限值约束（物理量键与仪器端口键）时逐条校验，取交集。"""
+    limits = limits or load_safety_limits()
+    for name in names:
+        validate_safety_limit(name, value, limits)
+    return value
+
+
+def validate_zero_write(
+    name: str,
+    limits: dict[str, dict[str, Any]] | None = None,
+) -> float:
+    """安全收尾归零前的校验：已登记的键照常校验 0，未登记的键记日志后放行 0。
+
+    挡住关断比放行 0 更危险，所以未登记不在这里拒绝；写非零输出仍走 :func:`validate_safety_limit`。
+    """
+    limits = limits or load_safety_limits()
+    try:
+        _registered_bounds(name, limits)
+    except ValueError:
+        _logger.warning("安全收尾归零：%s 未登记安全限值，按 0 照常归零", name)
+        return 0.0
+    return validate_safety_limit(name, 0.0, limits)
+
+
+def _registered_bounds(
+    name: str,
+    limits: dict[str, dict[str, Any]] | None,
+) -> tuple[float, float]:
+    limits = limits or load_safety_limits()
+    rule = limits.get(name) or {}
+    low, high = rule.get("min"), rule.get("max")
+    if low is None or high is None:
+        raise ValueError(
+            f"[安全拦截] {name} 未在 params/safety_limits.yaml 登记上下限，拒绝写入"
+        )
+    return low, high
 
 
 @dataclass(slots=True)
