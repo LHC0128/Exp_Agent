@@ -513,3 +513,19 @@ def test_mfli_output_on_readback_mismatch_switches_off_and_later_off_still_write
     before = len(d.writes)
     drive.set_output(False)
     assert (OUT + "on", 0) in d.writes[before:] and d.nodes[OUT + "on"] == 0
+
+
+def test_module_declaration_merges_with_central_table_per_key(monkeypatch, mfli_root):
+    """模块只声明 Y 时，中央表对同一实验 Z 的任意波/无限 Burst 要求仍然核对（按键取并集）。"""
+    mapping = resolve_mapping(mfli_root)
+    # Z 接在一台未声明任意波/无限 Burst 能力的 DG 通道上。
+    z_entry = dict(mapping["X_magnetic_field"], capabilities={})
+    _patch_mapping(monkeypatch, {**mapping, "Z_magnetic_field": z_entry})
+    definition = _definition(id="z-aw-waveform-scope-check", drive_requirements={"Y_magnetic_field": {"sine"}},
+                             required_mapping_keys=("Y_magnetic_field", "Z_magnetic_field", "lockin_demod0"))
+    assert definition.effective_drive_requirements() == {
+        "Y_magnetic_field": {"sine"}, "Z_magnetic_field": {"arbitrary", "infinite_burst"}}
+    errors = definition._mapping_errors()
+    assert any("需要 Z_magnetic_field 提供外触发无限 Burst（supports_infinite_burst）、任意波" in item
+               for item in errors)
+    assert not any("Y_magnetic_field" in item for item in errors)

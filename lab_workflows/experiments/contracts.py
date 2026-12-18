@@ -221,17 +221,18 @@ class ExperimentDefinition:
             self.drive_requirements = normalize_requirements(self.drive_requirements)
 
     def effective_drive_requirements(self) -> dict[str, frozenset[str]]:
-        """模块声明优先；未声明时把中央表 ARBITRARY/INFINITE_BURST_MAPPING_KEYS 转成同名能力需求兜底。"""
-        if self.drive_requirements:
-            return dict(self.drive_requirements)
+        """模块声明与中央表 ARBITRARY/INFINITE_BURST_MAPPING_KEYS 按映射键取并集。
+
+        模块只声明部分键时，中央表对其余键（及同一键）的能力要求照旧核对，不被整体覆盖。
+        """
         from ..steps.field_drive import ARBITRARY, INFINITE_BURST, normalize_requirements
 
-        fallback: dict[str, set[str]] = {}
+        merged: dict[str, set[str]] = {key: set(needs) for key, needs in self.drive_requirements.items()}
         for table, capability in ((ARBITRARY_MAPPING_KEYS, ARBITRARY),
                                   (INFINITE_BURST_MAPPING_KEYS, INFINITE_BURST)):
             for key in table.get(self.id, ()):
-                fallback.setdefault(key, set()).add(capability)
-        return normalize_requirements(fallback)
+                merged.setdefault(key, set()).add(capability)
+        return normalize_requirements(merged)
 
     def _mapping_errors(self) -> list[str]:
         if self.execution_mode != "typed_workflow":
