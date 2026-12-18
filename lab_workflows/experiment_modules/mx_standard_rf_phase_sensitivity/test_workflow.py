@@ -1289,6 +1289,13 @@ def test_basic_carrier_with_y_on_dg(tmp_path, monkeypatch):
     assert not rig.lockin.connected
 
 
+def test_mod_carrier_rejected_on_basic_mfli(tmp_path, monkeypatch):
+    """现场基础版 MFLI（无选件、单解调器）：Y 接其 Signal Output 1 时 MF-MOD 载波在预检拒绝。"""
+    rig = install_rig(tmp_path, monkeypatch, fast_params(), lockin_options=[])
+    with pytest.raises(ValueError, match="MF-M"):
+        preparation.preflight(rig.params, rig.root)
+
+
 def test_mod_carrier_rejected_with_y_on_dg(tmp_path, monkeypatch):
     """MF-MOD 载波需要 mfmod：Y 接 DG 时预检拒绝，并提示改接 MFLI 信号输出。"""
     rig = install_rig(tmp_path, monkeypatch, fast_params(), y_on_mfli=False)

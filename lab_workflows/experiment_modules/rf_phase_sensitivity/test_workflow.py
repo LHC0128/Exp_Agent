@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 import math
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -16,7 +17,7 @@ from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ...steps.field_drive import drive_limit_keys
-from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin, y_on_lockin_file
 from ..z_chain_common.keys import RF_KEY
 from . import acquisition, analysis, preparation, run_format, signal_fit
 from .definition import ADAPTER, DEFINITION
@@ -519,6 +520,20 @@ def test_mod_carrier_rejected_with_y_on_dg(rig):
     with pytest.raises(ValueError, match="Y_magnetic_field 提供MF-MOD"):
         Workflow.run(rig.p, project_root=ROOT)
     assert not any(evt[1:] == ("connect",) for evt in rig.events if len(evt) == 2)
+
+
+def test_current_basic_mfli_rejects_mod_and_accepts_basic(tmp_path):
+    """现场 MFLI 为基础版（dev32501，无选件、单解调器，2026-12-14 更换）：Y 接其 Signal Output 1 时，
+    普通载波（DEMOD0_IDX=0）通过预检，MF-MOD 载波（DEMOD0_IDX=3）在预检拒绝，不连接硬件。"""
+    shutil.copytree(ROOT / "params", tmp_path / "params")
+    y_on_lockin_file(tmp_path / "params")
+    caps = load_mapping(tmp_path)[preparation.LOCKIN_KEY]["capabilities"]
+    assert not caps.get("options") and list(caps.get("channels") or [0]) == [0]
+    basic = replace(RfPhaseSensitivityParams(), demod0_idx=0, skip_frequency_response=True)
+    _params, mapping = preparation.preflight(basic, tmp_path)
+    assert mapping[RF_KEY]["signal_output_idx"] == 0
+    with pytest.raises(ValueError, match="MF-M"):
+        preparation.preflight(replace(RfPhaseSensitivityParams(), demod0_idx=3), tmp_path)
 
 
 def test_connect_rejects_missing_mod_option(rig):

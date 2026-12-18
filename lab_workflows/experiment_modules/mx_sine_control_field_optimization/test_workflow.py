@@ -32,7 +32,7 @@ from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common.drive_fixtures import tag_resources, y_on_lockin_file
-from ..z_chain_common.keys import LOCKIN_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
+from ..z_chain_common.keys import LOCKIN_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, analysis, analysis_steps, models, preparation, run_format, workflow
 from .definition import ADAPTER
 from .models import (MOD_CARRIER_OSC_IDX, READOUT_DEMOD_IDX, READOUT_OSC_IDX,
@@ -476,9 +476,13 @@ def install_rig(root: Path, monkeypatch, params=None, *, y_on_mfli=True):
         load = preparation.mx_prep.load_mapping
 
         def enhanced_mapping(path):
+            # 模拟带 MF-MD/MF-MOD 的 MFLI：读出锁相与接在其信号输出上的 Y 都按假锁相的选件登记。
             mapping = load(path)
             cfg = mapping["lockin_demod0"]
-            return mapping | {"lockin_demod0": cfg | {"capabilities": lockin.capabilities}}
+            result = mapping | {"lockin_demod0": cfg | {"capabilities": lockin.capabilities}}
+            if mapping[RF_KEY].get("instrument") == "lockin_amplifier":
+                result[RF_KEY] = mapping[RF_KEY] | {"capabilities": lockin.capabilities}
+            return result
 
         monkeypatch.setattr(preparation.mx_prep, "load_mapping", enhanced_mapping)
     proxy = RoutedSignalGenerator({index: SignalGeneratorRoute(device, channel, name)
