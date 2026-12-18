@@ -552,3 +552,23 @@ def test_mfli_explicit_mixer_selects_demod_and_is_checked(mfli_root):
     plain, _ = mfli_drive(mfli_root)
     with pytest.raises(ValueError, match="无 MF-MD 的 MFLI 只能用 Demod 2"):
         plain.start_sine(30e3, 0.5, oscillator=0, mixer=0)
+
+
+@pytest.mark.parametrize("backend", ["dg", "mfli"])
+def test_safe_off_validates_zero_with_experiment_root_limits(backend, request, monkeypatch):
+    seen = []
+    monkeypatch.setattr(field_drive, "validate_zero_write", lambda key, limits=None: seen.append((key, limits)))
+    root = request.getfixturevalue(f"{backend}_root")
+    drive, _ = dg_drive(root) if backend == "dg" else mfli_drive(root)
+    drive.safe_off()
+    assert seen and all(limits == LIMITS for _, limits in seen)
+
+
+def test_mfli_safe_off_still_zeroes_when_limits_unreadable(mfli_root):
+    drive, d = mfli_drive(mfli_root)
+    drive.start_sine(30e3, 0.5, offset_v=0.2, output=True, oscillator=0)
+    (mfli_root / "params/safety_limits.yaml").write_text("safety_limits: [", encoding="utf-8")
+    with pytest.raises(FieldDriveError, match="归零限值校验"):
+        drive.safe_off()
+    assert d.nodes[OUT + "on"] == 0 and d.nodes[OUT + "amplitudes/1"] == 0.0 and d.nodes[OUT + "offset"] == 0.0
+    assert d.nodes[OUT + "enables/1"] == 0

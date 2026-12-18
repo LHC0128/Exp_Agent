@@ -370,6 +370,12 @@ class _DriveBase:
             raise FieldDriveError(f"{self.mapping_key} 正弦幅度为 0，开输出前先 set_amplitude() 设非零幅度")
         self._check_current()
 
+    def _validate_zero(self) -> None:
+        """按实验根目录的限值校验收尾归零（未登记的键由 ``validate_zero_write`` 记日志放行）。"""
+        limits = self._limits()
+        for key in self.limit_keys:
+            validate_zero_write(key, limits)
+
     def _set_off_state(self) -> None:
         self._mode, self._amplitude_vpp, self._offset_v, self._output = "off", 0.0, 0.0, False
 
@@ -413,16 +419,13 @@ class DgChannelDrive(_DriveBase):
         device, channel = self.device, self.channel
         errors: list[str] = []
 
-        def zero() -> None:
-            for key in self.limit_keys:
-                validate_zero_write(key)
-            device.setup_dc(0.0, channel=channel)
-
         for label, action in (
             ("关闭输出", lambda: device.set_output(False, channel=channel)),
             ("关闭 Burst", lambda: device.set_burst_state(False, channel=channel)),
             ("关闭调制", lambda: device.set_mod_state(False, channel=channel)),
-            ("归零", zero),
+            # 归零是安全态：限值读取或校验失败只记错，照常写 DC 0 V。
+            ("归零限值校验", self._validate_zero),
+            ("归零", lambda: device.setup_dc(0.0, channel=channel)),
             ("关闭输出", lambda: device.set_output(False, channel=channel)),
         ):
             try:
@@ -681,10 +684,13 @@ class MfliOutputDrive(_DriveBase):
         errors: list[str] = []
         record: dict[str, Any] = {}
         mixers = self._all_mixers()
+        # 关输出、归零校验、归零写入各自独立尝试：前一步失败也照常把幅度与偏置归零（归零是安全态）。
+        for label, action in (("关闭输出", self._switch_off), ("归零限值校验", self._validate_zero)):
+            try:
+                action()
+            except Exception as exc:  # noqa: BLE001 - 收尾逐项尝试，错误汇总后统一抛出
+                errors.append(f"{label}: {exc}")
         try:
-            self._switch_off()
-            for key in self.limit_keys:
-                validate_zero_write(key)
             for mixer in mixers:
                 d.set_double(out + f"amplitudes/{mixer}", 0.0)
                 d.set_int(out + f"enables/{mixer}", 0)
