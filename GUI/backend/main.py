@@ -60,6 +60,7 @@ from lab_workflows.instrument_control import (
     read_control_targets,
     read_device,
 )
+from lab_workflows.instrument_control.targets import apply_control_target_lockin_output
 from lab_workflows.instrument_config import (
     RevisionConflict,
     discover_visa_devices,
@@ -133,6 +134,7 @@ from .schemas import (
     ControlTecBody,
     ControlLockinBody,
     ControlLockinCaptureBody,
+    ControlLockinOutputBody,
     LockinSelectionBody,
     CurrentSourceSettingsBody,
     DeviceSnapshot,
@@ -607,6 +609,15 @@ def update_lockin_selection(body: LockinSelectionBody):
 @app.put("/api/control-targets/{mapping_key}/lockin", response_model=ControlTargetResponse)
 def update_control_lockin(mapping_key: str, body: ControlLockinBody):
     return _with_short_hardware_lock(lambda: apply_control_target_lockin(
+        mapping_key, body.device_library_revision, body.physical_mapping_revision,
+        body.settings.model_dump(exclude_unset=True),
+    ))
+
+
+@app.put("/api/control-targets/{mapping_key}/lockin-output", response_model=ControlTargetResponse)
+def update_control_lockin_output(mapping_key: str, body: ControlLockinOutputBody):
+    """锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。"""
+    return _with_short_hardware_lock(lambda: apply_control_target_lockin_output(
         mapping_key, body.device_library_revision, body.physical_mapping_revision,
         body.settings.model_dump(exclude_unset=True),
     ))

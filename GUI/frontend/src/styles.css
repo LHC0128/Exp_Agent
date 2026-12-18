@@ -10,11 +10,12 @@
 .config-toolbar > div:last-child { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .control-toolbar { margin-bottom: 16px; }
 .mapping-table { border-top: 1px solid var(--border); }
-.mapping-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.3fr) 120px minmax(220px, 1.5fr); gap: 12px; align-items: center; min-height: 68px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+.mapping-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.3fr) 140px minmax(220px, 1.5fr); gap: 12px; align-items: center; min-height: 68px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
 .mapping-row strong, .mapping-row small { display: block; }
 .mapping-row small, .mapping-row p, .muted { color: var(--muted); font-size: 10px; }
 .mapping-row p { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
 .mapping-row select { width: 100%; min-width: 0; }
+.mapping-endpoint { display: grid; gap: 4px; min-width: 0; }
 .mapping-header { min-height: 38px; color: var(--muted); font-size: 10px; font-weight: 700; }
 .constraint-section { border-top: 1px solid var(--border); padding-top: 14px; }
 .section-head, .constraint-row, .discovery-list > div { display: flex; align-items: center; gap: 12px; }

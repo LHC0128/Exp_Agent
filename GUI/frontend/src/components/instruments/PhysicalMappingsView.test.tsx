@@ -117,3 +117,75 @@ describe("物理量设备成组切换", () => {
     for (const key of ["x", "y", "rf"]) expect(screen.getByLabelText(`${key} 设备`)).toHaveValue("lan");
   });
 });
+
+describe("锁相信号输出端点与 rf_coil 别名", () => {
+  const lockinLibrary: DeviceLibraryDocument = {
+    ...library,
+    devices: {
+      ...library.devices,
+      mfli: { instrument: "lockin_amplifier", model: "MFLI", label: "MFLI", resource: null, reference_clock: "EXT",
+        connection: { device_id: "dev32501", host: "192.168.124.163", port: 8004 }, capabilities: { channels: [0] } },
+      hf2: { instrument: "lockin_amplifier", model: "HF2", label: "HF2", resource: null, reference_clock: "EXT",
+        connection: { device_id: "dev18246", host: "127.0.0.1", port: 8005 }, capabilities: { channels: [0, 1, 2, 3, 4, 5] } },
+    },
+  };
+  const lockinDocument = {
+    ...document,
+    mapping: {
+      Y_magnetic_field: { instrument: "lockin_amplifier", device_id: "mfli", label: "Y方向磁场", endpoint: { kind: "demod" as const, index: 0 } },
+      rf_coil: { instrument: "lockin_amplifier", device_id: "mfli", label: "RF 线圈 (Y方向)", endpoint: { kind: "demod" as const, index: 0 } },
+      lockin_demod0: { instrument: "lockin_amplifier", device_id: "mfli", label: "锁相读出", endpoint: { kind: "demod" as const, index: 0 } },
+    },
+    constraints: { colocation_groups: {}, shared_channel_groups: { y_field_rf: ["Y_magnetic_field", "rf_coil"] } },
+  };
+  beforeEach(() => {
+    mockApi.mockImplementation(async (url, options) => {
+      if (url === "/api/device-library") return structuredClone(lockinLibrary) as never;
+      if (url === "/api/physical-mappings" && options?.method === "PUT") {
+        return { ...JSON.parse(String(options.body)), revision: "saved-revision", schema_version: 2, setup_id: "default", setup_label: "默认装置" } as never;
+      }
+      if (url === "/api/physical-mappings") return structuredClone(lockinDocument) as never;
+      throw new Error(`未预期的接口: ${url}`);
+    });
+  });
+
+  it("别名不单列；改为 Signal Output 时别名条目随本名一起保存", async () => {
+    render(<PhysicalMappingsView />);
+    const kind = await screen.findByLabelText("Y_magnetic_field 端点类型");
+    expect(screen.getByLabelText("Y_magnetic_field 设备")).toBeDisabled();
+    expect(screen.queryByLabelText("rf_coil 端点")).toBeNull();
+    expect(screen.queryByText("RF 线圈 (Y方向)")).toBeNull();
+    fireEvent.change(kind, { target: { value: "signal_output" } });
+    const endpoint = screen.getByLabelText("Y_magnetic_field 端点");
+    expect(endpoint).toHaveValue("0");
+    expect(Array.from((endpoint as HTMLSelectElement).options).map(option => option.text)).toEqual(["Signal Output 1"]);
+    // 信号输出是线圈驱动接线，可逐行改设备；读出锁相仍在设备库统一切换。
+    expect(screen.getByLabelText("Y_magnetic_field 设备")).toBeEnabled();
+    expect(screen.getByLabelText("lockin_demod0 设备")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "保存全部映射" }));
+    await waitFor(() => expect(screen.getByText("修订 saved-revi")).toBeInTheDocument());
+    const [, options] = mockApi.mock.calls.find(([, value]) => value?.method === "PUT")!;
+    const saved = JSON.parse(String(options?.body));
+    expect(saved.mapping.Y_magnetic_field.endpoint).toEqual({ kind: "signal_output", index: 0 });
+    expect(saved.mapping.rf_coil.endpoint).toEqual({ kind: "signal_output", index: 0 });
+    expect(saved.mapping.lockin_demod0.endpoint).toEqual({ kind: "demod", index: 0 });
+  });
+
+  it("新增锁相物理量可选信号输出端点，别名键拒绝新增", async () => {
+    render(<PhysicalMappingsView />);
+    await screen.findByLabelText("Y_magnetic_field 端点类型");
+    fireEvent.change(screen.getByLabelText("设备类型"), { target: { value: "lockin_amplifier" } });
+    fireEvent.change(screen.getByLabelText("设备"), { target: { value: "hf2" } });
+    fireEvent.change(screen.getByLabelText("端点类型"), { target: { value: "signal_output" } });
+    const endpoint = screen.getByLabelText("端点（可选）") as HTMLSelectElement;
+    expect(Array.from(endpoint.options).map(option => option.text)).toEqual(["设备级", "Signal Output 1", "Signal Output 2"]);
+    fireEvent.change(endpoint, { target: { value: "1" } });
+    fireEvent.change(screen.getByPlaceholderText("例如 probe_detuning"), { target: { value: "rf_coil" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加物理量" }));
+    expect(screen.getByText("rf_coil 是 Y_magnetic_field 的别名，不单独建映射")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("例如 probe_detuning"), { target: { value: "aux_drive" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加物理量" }));
+    expect(screen.getByLabelText("aux_drive 端点类型")).toHaveValue("signal_output");
+    expect(screen.getByLabelText("aux_drive 端点")).toHaveValue("1");
+  });
+});

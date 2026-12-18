@@ -15,6 +15,8 @@ const POLL_MS = 1500;
 const HISTORY_POINTS = 120;
 /** 开关类设置项：值为真表示输出打开。锁相节点按路径末段判断（如 sigouts/0/on）。 */
 const SWITCH = /(^|[/_])(output|enable|enabled|emission|on|state)$/;
+/** 锁相信号输出开关以 0/1 整数写入，按开关判断；解调器 enable 是数据传输开关，不算输出。 */
+const LOCKIN_OUTPUT_SWITCH = /^sigouts\/\d+\/on$/;
 
 type RowState = "on" | "off" | "shut" | "none";
 export type MonitorRow = {
@@ -55,6 +57,15 @@ function entryValue(entry: MonitorEntry): unknown {
   return entry.set ? entry.set.value : entry.read?.value;
 }
 
+/** 开关类设置项的开关状态；不是开关时返回 undefined。 */
+export function switchState(quantity: string, value: unknown): boolean | undefined {
+  const name = shortQuantity(quantity);
+  if (!SWITCH.test(name)) return undefined;
+  if (typeof value === "boolean") return value;
+  if (LOCKIN_OUTPUT_SWITCH.test(name) && (value === 0 || value === 1)) return value === 1;
+  return undefined;
+}
+
 function entryTime(entry: MonitorEntry): number {
   return Math.max(entry.set?.timestamp ?? 0, entry.read?.timestamp ?? 0);
 }
@@ -67,9 +78,9 @@ export function deviceRows(device: MonitorDevice): MonitorRow[] {
   }
   return Array.from(groups, ([key, entries]) => {
     const labels = Array.from(new Set(entries.flatMap(entry => entry.mappings.map(m => m.label))));
-    const switches = entries.filter(entry => SWITCH.test(shortQuantity(entry.quantity)) && typeof entryValue(entry) === "boolean");
+    const switches = entries.filter(entry => switchState(entry.quantity, entryValue(entry)) !== undefined);
     let state: RowState = "none";
-    if (switches.some(entry => entryValue(entry) === true)) state = "on";
+    if (switches.some(entry => switchState(entry.quantity, entryValue(entry)))) state = "on";
     else if (switches.length) state = switches.some(entry => entry.set?.phase === "shutdown") ? "shut" : "off";
     const detail = entries
       .filter(entry => !switches.includes(entry))
@@ -145,12 +156,12 @@ function Sparkline({ points }: { points: number[] }) {
 
 function changeText(change: MonitorChange): string {
   const target = change.mappings.map(m => m.label).join(" / ") || `${change.device_label}${change.channel !== null ? ` CH${change.channel}` : ""}`;
-  return `${target} · ${shortQuantity(change.quantity)} → ${formatValue(change.value)}`;
+  return `${target} · ${shortQuantity(change.quantity)} → ${formatValue(switchState(change.quantity, change.value) ?? change.value)}`;
 }
 
 function changeTone(change: MonitorChange): string {
   if (change.phase === "shutdown") return "muted";
-  if (SWITCH.test(shortQuantity(change.quantity)) && change.value === true) return "warn";
+  if (switchState(change.quantity, change.value)) return "warn";
   return "accent";
 }
 
