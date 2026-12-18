@@ -7,6 +7,8 @@ import { DeviceLibraryView } from "../components/instruments/DeviceLibraryView";
 import { GeneratorEditor } from "../components/instruments/GeneratorEditor";
 import { Hf2Editor } from "../components/instruments/Hf2Editor";
 import { LaserEditor } from "../components/instruments/LaserEditor";
+import { LockinOutputEditor } from "../components/instruments/LockinOutputEditor";
+import { endpointLabel } from "../components/instruments/mappingDevices";
 import { PhysicalMappingsView } from "../components/instruments/PhysicalMappingsView";
 import { ScopeEditor } from "../components/instruments/ScopeEditor";
 import { TecEditor } from "../components/instruments/TecEditor";
@@ -33,7 +35,8 @@ function DeviceControlView() {
     const key = value.target.mapping_key;
     setSnapshots((current) => {
       const next = { ...current };
-      if (value.snapshot.type === "HF2" || value.snapshot.type === "MFLI") {
+      // 同一台锁相的解调卡与信号输出卡共用输出节点，任一张回读后其余卡片需重读。
+      if (value.snapshot.type === "HF2" || value.snapshot.type === "MFLI" || value.snapshot.type === "LOCKIN_SIGNAL_OUTPUT") {
         catalog?.targets.filter(target => target.device_id === value.target.device_id).forEach(target => delete next[target.mapping_key]);
       }
       return { ...next, [key]: value.snapshot };
@@ -105,6 +108,7 @@ function DeviceControlView() {
     if (snapshot.type === "DLC_PRO") return <LaserEditor snapshot={snapshot} route={route} onSaved={handleResponse} onError={handleFailure} />;
     if (snapshot.type === "TEC103") return <TecEditor snapshot={snapshot} route={route} onSaved={handleResponse} onError={handleFailure} />;
     if (snapshot.type === "HF2" || snapshot.type === "MFLI") return <Hf2Editor snapshot={snapshot} route={route} onSaved={handleResponse} onError={handleFailure} />;
+    if (snapshot.type === "LOCKIN_SIGNAL_OUTPUT") return <LockinOutputEditor snapshot={snapshot} route={route} limitText={limitText(target)} onSaved={handleResponse} onError={handleFailure} />;
     if (snapshot.type === "DG4000" || snapshot.type === "DG900") return <GeneratorEditor snapshot={snapshot} route={route} onSaved={handleResponse} onError={handleFailure} limitText={limitText(target)} />;
     return null;
   };
@@ -116,7 +120,9 @@ function DeviceControlView() {
       <div className="control-target-grid">
         {catalog?.targets.map((target) => {
           const snapshot = snapshots[target.mapping_key];
-          const endpoint = target.endpoint ? target.endpoint.kind === "channel" ? `CH${target.endpoint.index}` : `${target.endpoint.kind}${target.endpoint.index}` : "设备级";
+          const endpoint = target.endpoint ? target.endpoint.kind === "channel" ? `CH${target.endpoint.index}`
+            : target.endpoint.kind === "signal_output" ? endpointLabel(target.endpoint.kind, target.endpoint.index)
+            : `${target.endpoint.kind}${target.endpoint.index}` : "设备级";
           // 已读取的信号源由编辑器状态条显示安全范围，读取时间并入副标题。
           const compactGenerator = Boolean(snapshot) && (snapshot.type === "DG4000" || snapshot.type === "DG900");
           return <article className={`control-target-card kind-${target.kind}${snapshot ? " has-snapshot" : ""}`} key={target.mapping_key}>

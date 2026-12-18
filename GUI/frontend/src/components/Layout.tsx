@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, FlaskConical, House, Menu, Moon, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
+import { Activity, FlaskConical, House, Menu, Moon, Network, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -19,11 +19,13 @@ const OverviewPage = lazy(() => import("../pages/OverviewPage").then((module) =>
 const UpdatesPage = lazy(() => import("../pages/UpdatesPage").then((module) => ({ default: module.UpdatesPage })));
 const InstrumentMonitorPage = lazy(() => import("../pages/InstrumentMonitorPage").then((module) => ({ default: module.InstrumentMonitorPage })));
 const ToolsPage = lazy(() => import("../pages/ToolsPage").then((module) => ({ default: module.ToolsPage })));
+const SetupTopologyPage = lazy(() => import("../pages/SetupTopologyPage").then((module) => ({ default: module.SetupTopologyPage })));
 
 const nav = [
   ["/", "总览", House],
   ["/instruments", "仪器控制", SlidersHorizontal],
   ["/monitor", "仪器监控", Activity],
+  ["/topology", "装置拓扑", Network],
   ["/tools", "功能模块", Wrench],
   ["/experiments", "实验中心", FlaskConical],
   ["/updates", "检查更新", RefreshCw],
@@ -130,6 +132,7 @@ export function Layout() {
                 <Route path="/instruments/ports" element={<DevicePortsPage />} />
                 <Route path="/instruments/wiring" element={<WiringPage />} />
                 <Route path="/monitor" element={<InstrumentMonitorPage />} />
+                <Route path="/topology" element={<SetupTopologyPage />} />
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/experiments" element={<ExperimentCatalogPage />} />
                 <Route path="/experiments/:experimentId" element={<ExperimentPage />} />

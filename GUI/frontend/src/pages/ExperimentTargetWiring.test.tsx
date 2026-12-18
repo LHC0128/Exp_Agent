@@ -193,8 +193,10 @@ it("草稿改动后差异改用 POST /api/wiring/diff 比较两份草稿", async
   const panel = screen.getByRole("region", { name: "当前接线与目标接线的差异" });
   await waitFor(() => expect(within(panel).getByText("当前接线与目标接线的草稿差异")).toBeInTheDocument());
   await waitFor(() => expect(diffs().length).toBeGreaterThan(0));
-  const sent = diffs().at(-1)!.body as { current: WiringPlan; target: WiringPlan };
+  const sent = diffs().at(-1)!.body as { current: WiringPlan; target: WiringPlan; scope: string; fragments: object };
   expect(sent.target.links).toEqual([]);
+  expect(sent.scope).toBe("target");
+  expect(sent.fragments).toEqual(expect.any(Object));
   expect(sent.current.links?.[0]).toMatchObject({ a: { device: "测试信号源", port: "ch1 / CH1 Output" } });
   await waitFor(() => expect(within(panel).getByText("拆 1 · 接 0 · 设 1；保持不变 0 条连线")).toBeInTheDocument());
   expect(within(panel).getByRole("button", { name: "把已勾选的 0 项写入当前接线" })).toBeDisabled();
