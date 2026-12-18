@@ -15,7 +15,7 @@ const mockApi = vi.mocked(api);
 const fields = [
   {"name":"SYSTEM_SETTLE_S","label":"系统稳定时间","type":"number","default":0.1,"group":"basic","unit":"s","minimum":0},
   {"name":"RUN_TAG","label":"运行标签","type":"string","default":"mx_main_field_cal","group":"basic","unit":""},
-  {"name":"RF_SOURCE","label":"Y 射频源","type":"string","default":"MFLI","group":"basic","unit":"","options":[{"value":"MFLI","label":"MFLI Signal Output 1（MF-MOD）"},{"value":"DG4000","label":"DG4000 Y_magnetic_field"}]},
+  {"name":"RF_SOURCE","label":"Y 射频源","type":"string","default":"auto","group":"basic","unit":"","options":[{"value":"auto","label":"按映射自动（Y_magnetic_field 端点）"},{"value":"MFLI","label":"MFLI Signal Output 1"},{"value":"DG4000","label":"DG4000 Y_magnetic_field"}]},
   {"name":"MAIN_FIELD_START_MA","label":"主场电流起点","type":"number","default":7,"group":"basic","unit":"mA"},
   {"name":"MAIN_FIELD_STOP_MA","label":"主场电流终点","type":"number","default":10,"group":"basic","unit":"mA"},
   {"name":"MAIN_FIELD_STEP_MA","label":"主场电流步进","type":"number","default":0.5,"group":"basic","unit":"mA","minimum":0.001},
