@@ -64,9 +64,13 @@ learned_notes:
 
 无 `MF-MD` 的 MFLI 使用输出混频器索引 `1`（`sigouts/0/amplitudes/1`），这不是第二路采集。只从索引 `0` 读出 X/Y，无需 `lockin_demod1` 映射。带 `MF-MD` 的设备不能套用此混频器配置。
 
+Y 接 DG 通道时只能用索引 `0`：载波由该 DG 通道写普通正弦，读出 Osc 1 写成同一频率并回读核对（DG 与 MFLI 共用 10 MHz 参考，固定相位差由每轮校相吸收）；相位扫描改写 DG 通道相位，MFLI 不写 `sigouts`。
+
 ## 构型与接线
 
-- **MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈**：输出 所选连续载波（载波幅度按峰值写入）。
+- **`Y_magnetic_field` → Y 方向射频线圈**（端口按当前映射，由驱动层 `resolve_drive` 解析）：输出所选连续载波（载波幅度按峰值写入）。
+  索引 `0` 声明 `sine`，DG 通道与 MFLI Signal Output 都能输出；索引 `3` 声明 `mfmod`，只有带 `MF-MOD` 的 MFLI Signal Output 能提供，
+  基础版 MFLI 或 DG 通道上 A01 拒绝。Y 接 MFLI 时经串联大电阻进线圈；当前接法见 GUI「装置拓扑」页。
   **仅 MF-MOD 路径实测 A05 时打开 PM 上下边带**（2° 峰值、按频率表逐点）；
   其余阶段保持无调制，基础版全程不使用调制器。
 - **MFLI Signal Input 1 ← 探测器**；按所选路径读出 X/Y。
@@ -92,8 +96,8 @@ learned_notes:
 | --- | --- | --- | --- |
 | `RUN_TAG` | 运行标签，进入运行目录名 | — | 非空、不含路径分隔符 |
 | `Y_RF_FREQ_HZ` | 射频载波频率，同时决定 GS200 电流 | Hz | 1–20 kHz，需能由标定式反算出限内电流 |
-| `Y_RF_VPP` | 载波幅度（写入峰值为其一半） | Vpp | 与偏置叠加后须落在 Signal Output 1 ±10 V |
-| `Y_BIAS_V` | 载波直流偏置（`sigouts/0/offset`） | V | 同上 |
+| `Y_RF_VPP` | 载波幅度（写入峰值为其一半） | Vpp | 与偏置叠加后的包络须落在 Y 驱动全部限值键内（`Y_magnetic_field`；MFLI 另加 `<设备库ID>_signal_output_0`，±10 V） |
+| `Y_BIAS_V` | 载波直流偏置（MFLI 为 `sigouts/0/offset`，DG 为通道偏置） | V | 同上 |
 | `X_BIAS_V` | X 通道静态偏置 | V | 写后回读，未生效即停止 |
 | `CAL_K_HZ_PER_MA` | 主磁场标定式斜率 K | Hz/mA | 正有限值 |
 | `CAL_B_HZ` | 主磁场标定式截距 b | Hz | 与 K、频率一起决定反算电流 |
@@ -162,7 +166,7 @@ I_mA = (Y_RF_FREQ_HZ - CAL_B_HZ) / CAL_K_HZ_PER_MA
   `NOISE_DURATION_S` 分段采集；A05 已跳过时不再要求 PM 频响记录，直接沿用同一宽带档采集。每段独立
   进出温控窗口，恢复温控并等待 `DYNAMIC_TEMP_SWITCH_ON_LAG_S` 后才写盘；分析时用 A05 的 |H(f)|
   （或跳过时的默认 √Lorentzian）与 √Lorentzian 回补折算 µrad/√Hz。本轮收尾成功才封存。
-- **A07 安全结束会话**：停用所选载波（仅 MF-MOD 路径关闭边带与调制），然后关闭并清零 MFLI Out1、Z/X 通道
+- **A07 安全结束会话**：停用所选载波（仅 MF-MOD 路径关闭边带与调制），然后由 Y 驱动 `safe_off()` 关闭输出、归零并回读，Z/X 通道
   归零回读、温控恢复 5 V DC + ON、GS200 恢复运行前状态、停解调传输并断开设备；共同触发保持。
   取消、异常与正常结束走同一套收尾，收尾失败不记为安全完成，也不覆盖原始采集错误。
 
@@ -260,7 +264,7 @@ v1–v3 历史目录仍可分析：`run_format` 显式识别 1/2/3/4 并按版�
 
 ## 安全收尾与边界
 
-- 输出量写入前按 `params/safety_limits.yaml` 校验（`main_magnetic_field`、`lockin_demod0` 的 Signal Output 1、
+- 输出量写入前按 `params/safety_limits.yaml` 校验（`main_magnetic_field`、Y 驱动的全部限值键（`Y_magnetic_field`，MFLI 另加 `<设备库ID>_signal_output_0`）、
   `X_magnetic_field`、`Z_magnetic_field`（脉冲链 OFF 回读的 0 V）、`Temp_Switch`、`Time_sequence_2`、
   可选 `temperature`）。
 - 生命周期用 `try/finally`：取消、异常与正常结束都进入同一安全收尾，

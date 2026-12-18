@@ -75,6 +75,8 @@ defaults_file: params/experiments/mx-y-rf-probe-detuning-optimization.yaml
 
 在主磁场和 Pump 光沿 Z、Probe 光沿 X、待测 RF 场沿 Y 的 Mx 构型下，固定 Pump 光功率，扫描 Probe 光功率控制电压和 TOPTICA DLC pro Laser 1 的 PZT Scan Offset。Probe 轴既可以进行多点二维扫描，也可以固定为单点，仅扫描 PZT。每个网格点执行一次完整 Y RF 幅度响应和零 RF 噪声测量，以校准后的平坦频段灵敏度中位数寻找最优工作点。
 
+线圈驱动与 [Mx Y 向 RF 场灵敏度](mx_y_rf_sensitivity.md) 相同，经驱动层按当前映射解析。**驱动能力**（`drive_requirements`）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`X_magnetic_field`、`Z_magnetic_field` 需 {dc}，保持 0 V 关闭。不满足时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页，`experiment_config.yaml` 的 `drives` 记录线圈驱动快照。
+
 PZT 电压仅作为 Probe 激光失谐的代理坐标。当前实验不包含 PZT—光频标定，因此结果不得解释为 MHz 或绝对光学失谐。
 
 ## 扫描与采集

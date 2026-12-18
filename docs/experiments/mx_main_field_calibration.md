@@ -76,7 +76,9 @@ f(I)=K_f I+f_0,
 B(I)=\frac{f(I)}{\gamma}=K_B I+B_0.
 \]
 
-主场与 Pump 光沿 Z，Probe 光沿 X，`Y_magnetic_field` 沿 Y。Y 映射到 MFLI 时 Signal Output 1 经串联电阻驱动 Y 线圈，正弦由 Osc 1 经 Demod 2 输出混频产生，读出 Demod 4 参考 Osc 4；Y 映射到 DG4000 时由该通道输出正弦，读出按 DEMOD_IDX/DEMOD_OSC_IDX。两者的物理驱动幅度不同：MFLI 模式按峰值 `Vpk = Y_RF_AMPLITUDE_VPP / 2` 写入输出混频幅度，DG4000 模式直接写 `Y_RF_AMPLITUDE_VPP`；Y 幅度按 `Y_magnetic_field` 与端点限值（MFLI 另查 `{设备库ID}_signal_output_0`）共同校验。DG4000 `Z_magnetic_field` 在整个实验中固定为 0 V 且 Output OFF，避免辅助 Z 场混入 GS200 标定。
+主场与 Pump 光沿 Z，Probe 光沿 X，`Y_magnetic_field` 沿 Y。Y 映射到 MFLI 时 Signal Output 1 经串联电阻驱动 Y 线圈，正弦由 Osc 1 经 Demod 2 输出混频产生，读出 Demod 4 参考 Osc 4；Y 映射到 DG4000 时由该通道输出正弦，读出按 DEMOD_IDX/DEMOD_OSC_IDX。两者的物理驱动幅度不同：MFLI 模式按峰值 `Vpk = Y_RF_AMPLITUDE_VPP / 2` 写入输出混频幅度，DG4000 模式直接写 `Y_RF_AMPLITUDE_VPP`；Y 幅度按 `Y_magnetic_field` 与端点限值（MFLI 另查 `{设备库ID}_signal_output_0`）共同校验。`Z_magnetic_field` 在整个实验中固定为 0 V 且 Output OFF，避免辅助 Z 场混入 GS200 标定。
+
+**驱动能力**（`drive_requirements`）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`Z_magnetic_field`、`X_magnetic_field` 需 {dc}。另有本实验自身的约束：MFLI 模式的 Demod 4 / Osc 4 读出需要 `MF-MD` 选件，预检与连接后各核对一次，基础版 MFLI（无 MF-MD）上 Y 解析到 MFLI 时拒绝。能力不满足时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页。
 
 ## 扫描和采集
 

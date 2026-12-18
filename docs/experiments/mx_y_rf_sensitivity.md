@@ -103,6 +103,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 - 主磁场沿 Z，Pump 光沿 Z，Probe 光沿 X。
 - `Y_magnetic_field` 映射端点产生 Y 向 RF 场，可为 DG 通道或 MFLI Signal Output，由当前映射决定，同一份实验代码运行；X_magnetic_field 和 Z_magnetic_field 始终 0 V 并关闭。
 - Y 在读出 MFLI 的 Signal Output 上时，Y 载波与读出共用 `DEMOD_OSC_IDX` 振荡器，输出混频固定用 Demod 2，预检拒绝 `DEMOD_IDX=1`；Y 扫幅最大 |Vpp| 与模式 1 幅度在预检中按 `Y_magnetic_field` 与该端口限值（如 `mfli_dev30661_signal_output_0`）共同校验。
+- **驱动能力**（`drive_requirements`，预检按当前映射核对）：`Y_magnetic_field` 需 {sine}，DG 通道与 MFLI Signal Output 都能提供；`X_magnetic_field`、`Z_magnetic_field` 需 {dc}。不满足时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页。
 - X/Y/Z 线圈输出只经驱动层写入，`experiment_config.yaml` 的 `drives` 记录各线圈的后端、端点、限值键、最后指令与回读，随每次保存刷新。
 - Pump AOM 载波频率与幅度读取参数文件；统一负载策略将 Pump_modulation CH1 设为 50 Ω、Time_sequence CH2 设为 High-Z；Time_sequence 固定为 5 V DC 且输出开启，使 Pump 光常开。
 - 锁相放大器 Demod0 使用 Input 1、DC 耦合、高阻、配置的输入量程，并以 Y RF 频率直接解调；DAQ 只订阅 R。

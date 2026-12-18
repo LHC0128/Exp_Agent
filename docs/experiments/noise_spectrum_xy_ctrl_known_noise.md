@@ -27,7 +27,7 @@ mapping_keys:
     description: Z 映射 DG 通道（需任意波）连续播放分段平顶谱任意波，采集阶段不测内置色散
   Time_sequence_2:
     role: trigger
-    description: 同一台 DG4000 CH2，输出固定方波并经三通触发 dg_comp CH1/CH2 Ext Trig
+    description: 按映射与 Z 同机（同机组 z_sequence）的信号源通道，输出固定方波并经三通触发 X/Y 所在 DG 通道（路由 dg_comp）的 Ext Trig
   main_magnetic_field:
     role: fixed
     description: 主磁场（GS200 恒流），决定共振中心；K_Z 标定的 f_0V 不属于本实验真值链
@@ -45,7 +45,7 @@ mapping_keys:
     description: 温度开关，每点采集时关闭以消除温控磁场干扰
   Pump_modulation:
     role: pump
-    description: DG4000 (DG4E222800868)：CH1 100MHz 正弦，CH2 脉冲门控
+    description: 按映射的 Pump 信号源：Pump_modulation 输出 100MHz 正弦，同机 Time_sequence 输出脉冲门控
   lockin_demod0:
     role: detection
     description: 所选解调器校相和逐点 ON/OFF Y DAQ
@@ -270,11 +270,15 @@ OFF 脊线搜索覆盖保存的扫描目标终点，并受实际 Nyquist 限制�
 ### 信号链与模块
 
 ```text
-Z_magnetic_field CH1 → Z 小线圈（连续任意波，无 Burst）
-Time_sequence_2 CH2 → 三通 → X/Y 信号源 Ext Trig
+Z_magnetic_field（映射 DG 通道）→ Z 小线圈（连续任意波，无 Burst）
+Time_sequence_2 → 三通 → X/Y 所在 DG 通道 Ext Trig
 所选锁相解调器 sample.y → DAQ → 每点 off/on 波形
 静磁场原始格式 3 历史 raw/dispersion_scan.npz → B05（离线、只读）
 ```
+
+**驱动能力**（`drive_requirements`，预检按当前映射核对）：`X_magnetic_field`、`Y_magnetic_field` 各需 {sine, burst, infinite_burst}，
+外触发无限 Burst 只有 DG 通道具备；`Z_magnetic_field` 需 {arbitrary}，只有设备库声明 `supports_arbitrary` 的 DG 通道具备。
+任一项不满足（如 Y 改接 MFLI Signal Output）时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；当前接法见 GUI「装置拓扑」页。
 
 仪器型号、resource、通道和参考时钟以当前 `params/devices.yaml`、`params/mapping.yaml` 为准。
 人工确认 Z 电压定义与手动输入 K_Z 的标定链路一致，软件不能核验物理接线或实际线圈负载。
