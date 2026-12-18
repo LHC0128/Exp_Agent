@@ -10,6 +10,13 @@ CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Z_magnetic_field", "Time_sequence_2", "X_magnetic_field", "Y_magnetic_field",
     "X_magnetic_field_AM", "Y_magnetic_field_AM", "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
     "Time_sequence", "Temp_Switch", "lockin_demod0")
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：X/Y 是外部 AM 调制的正弦载波；
+# Z 基线为 DC 0 V，频点为外触发无限 Burst 正弦。三者都只能接 DG 通道。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"sine", "am"}),
+    "Y_magnetic_field": frozenset({"sine", "am"}),
+    "Z_magnetic_field": frozenset({"dc", "sine", "burst", "infinite_burst"}),
+}
 
 
 def format_block_reason(config):
