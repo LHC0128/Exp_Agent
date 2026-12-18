@@ -17,7 +17,7 @@ class Workflow(StagedWorkflow):
     finish_id, run_id = FINISH_ID, RUN_STEP_ID
     run_format = run_format
     output_keys = ("X", "Y", "Z", "Probe", "Pump", "门控", "温控", "示波器")
-    inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c")
+    inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c", "drives")
     output_source = "最近成功写入值；采样率与点数已回读，其余未经额外回读"
     applied_message = "参数已应用；请显式重跑失效步骤，不会自动写入仪器"
     shutdown_error_prefix = "收尾失败："
@@ -29,6 +29,8 @@ class Workflow(StagedWorkflow):
         self.scope_config = None
         super().__init__(params, project_root=project_root, session_id=session_id)
         self.device_session = DeviceSession()
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
         self.clock_failed = self.outputs_started = False
 
     def preflight(self, params):
@@ -54,6 +56,7 @@ class Workflow(StagedWorkflow):
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     self.devices.clear()
+                    self.drives.clear()
                     raise
         elif item == "A03":
             try:
@@ -82,6 +85,7 @@ class Workflow(StagedWorkflow):
         errors = []
         if self.devices:
             report = preparation.shutdown(self, disconnect_tec=disconnect_tec)
+            preparation.record_drives(self)
             self.state["safety_shutdown"] = report.to_dict()
             errors.extend(report.errors)
             self.outputs["温控"] = "未知" if errors else "5 V DC + ON"

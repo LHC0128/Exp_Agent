@@ -8,6 +8,9 @@ from .models import T1CalibrationParams
 EXPERIMENT_ID, DATA_TYPE, RAW_FORMAT_VERSION = "t1-calibration", "T1_Calibration", 1
 REQUIRED_MAPPING_KEYS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field", "Probe_laser_power",
                         "Pump_modulation", "Time_sequence", "Temp_Switch", "scope_waveform")
+# X 场只用直流、Y/Z 只归零：DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。
+FIELD_KEYS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field")
+DRIVE_REQUIREMENTS = {key: frozenset({"dc"}) for key in FIELD_KEYS}
 RAW_FILES = ("t1_measurement.npz", "power_scan_results.npz", "power_scan_waveforms.npz")
 
 

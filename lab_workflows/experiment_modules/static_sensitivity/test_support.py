@@ -6,11 +6,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import time
 import numpy as np
+import yaml
 
 from lockin_amplifier import daq, DAQResult
 from ...common import find_project_root, load_mapping
 from test_support import ENHANCED_MFLI, pin_lockin, scaled_timeout
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 from ...steps.dispersion import acquire_dispersion_point
 from ...steps.test_dispersion import FakeHF2 as PointHF2
 from ..rf_sensitivity_direct_aw.test_workflow import FakeSignal, FakeHF2
@@ -18,8 +19,29 @@ from . import workflow, preparation, excitation, phase, acquisition, analysis_st
 from .models import StaticSensitivityParams
 
 
+class FieldSignal(FakeSignal):
+    """场驱动直接持有的假 DG：与真实驱动一样没有路由展开属性，挡住 FakeSignal 的通配命令。"""
+    iter_physical_routes = None
+
+
+def use_y_on_mfli(root):
+    """临时映射改为 Y 由读出 MFLI 的 Signal Output 1 驱动：删 rf_coil 与共享组，Y 移出 XY 同机组。"""
+    path = Path(root) / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                                       endpoint={"kind": "signal_output", "index": 0})
+    mapping["Y_magnetic_field"].pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    xy = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(xy) >= 2:
+        constraints["colocation_groups"]["xy_field"] = xy
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
 @contextmanager
-def fake_rig(root, params=None):
+def fake_rig(root, params=None, *, y_on_mfli=False):
     root = Path(root)
     source = find_project_root()
     (root / "params").mkdir(exist_ok=True)
@@ -27,13 +49,16 @@ def fake_rig(root, params=None):
         (root / "params" / name).write_bytes((source / "params" / name).read_bytes())
     # 用例覆盖色散解调器选 1/2 的路径，锁相选件由测试声明，不随实验室装置（基础版单解调）变化。
     pin_lockin(root / "params", ENHANCED_MFLI)
+    if y_on_mfli:
+        use_y_on_mfli(root)
     mapping = load_mapping(root)
     rig = SimpleNamespace(root=root, mapping=mapping, events=[], generators={}, in_shutdown=False,
         shutdown_error=False, restore_error=False, in_daq=False, xy_angle=0., xy_r=1., fault=None, block_noise=False)
     rig.params = params or replace(StaticSensitivityParams(), dispersion_steps=9,
         noise_duration=0.1, hf2_noise_rate=10000., dispersion_temp_switch_interval_points=3)
-    for resource in {mapping[key]["resource"] for keys in preparation.DG_ROUTES.values() for key in keys}:
-        rig.generators[resource] = FakeSignal(resource, rig)
+    keys = (*(key for keys in preparation.DG_ROUTES.values() for key in keys), *preparation.FIELD_KEYS)
+    for resource in {mapping[key]["resource"] for key in keys if mapping[key].get("resource")}:
+        rig.generators[resource] = FieldSignal(resource, rig)
     rig.hf2 = FakeHF2(rig, device_id=mapping["lockin_demod0"]["device_id"])
     rig.gs = Mock()
     rig.gs.get_current.return_value = rig.params.main_magnetic_field / 1000
@@ -86,6 +111,7 @@ def fake_rig(root, params=None):
     with ExitStack() as stack:
         stack.enter_context(patch.object(workflow, "find_project_root", return_value=root))
         stack.enter_context(patch.object(routed_signal_generator, "create_signal_generator", side_effect=lambda config: rig.generators[config["resource"]]))
+        stack.enter_context(patch.object(field_drive, "create_signal_generator", side_effect=lambda config: rig.generators[config["resource"]]))
         stack.enter_context(patch.object(preparation, "GS200Instrument", return_value=rig.gs))
         stack.enter_context(patch.object(preparation, "TECInstrument", return_value=rig.tec))
         stack.enter_context(patch.object(preparation, "create_lockin", return_value=rig.hf2))

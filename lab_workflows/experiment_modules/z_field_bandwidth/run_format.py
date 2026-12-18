@@ -9,6 +9,13 @@ RAW_FORMAT_VERSION = 1
 CHART_SUFFIX = ".chart.json"
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Z_magnetic_field", "Time_sequence_2", "X_magnetic_field", "Y_magnetic_field",
     "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence", "Temp_Switch", "lockin_demod0")
+# Z 逐点连续正弦（0 Hz 背景归零关闭），X/Y 只归零关闭：DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。
+FIELD_KEYS = ("Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field")
+DRIVE_REQUIREMENTS = {"Z_magnetic_field": frozenset({"sine"}),
+                      "X_magnetic_field": frozenset({"dc"}), "Y_magnetic_field": frozenset({"dc"})}
+# Z 接 MFLI 信号输出时用的振荡器与输出混频解调器：读出锁相必为 HF2（MFLI 在预检拒绝），
+# 驱动 MFLI 是另一台设备，无 MF-MD 时只有振荡器 0、混频只能是 Demod 2。
+Z_MFLI_OSCILLATOR, Z_MFLI_MIXER = 0, 1
 
 
 def format_block_reason(config):

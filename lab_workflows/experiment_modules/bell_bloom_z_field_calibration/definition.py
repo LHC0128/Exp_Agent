@@ -3,6 +3,7 @@
 from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from ...common import load_mapping
+from ...steps.field_drive import BACKEND_MFLI, endpoint_backend
 from .models import BellBloomZFieldCalibrationParams
 
 from . import run_format
@@ -20,7 +21,11 @@ GATE_MODELS = ("DG4000", "DG900")
 
 
 def validate_hardware(mapping):
-    for key in ("Z_magnetic_field", "Pump_modulation", "Time_sequence"):
+    keys = ("Pump_modulation", "Time_sequence")
+    # Z 接信号源时沿用 DG4000/DG900 约束（扫描中回读 DC 波形与输出）；接 MFLI 信号输出由驱动层能力预检与写后回读负责。
+    if endpoint_backend(mapping["Z_magnetic_field"]) != BACKEND_MFLI:
+        keys = ("Z_magnetic_field", *keys)
+    for key in keys:
         model = str(mapping[key].get("model", "")).strip().upper()
         if model not in GATE_MODELS:
             raise ValueError(f"{key} 需要 DG4000 或 DG900 硬件方案（当前 {model or '未配置'}）")
@@ -53,11 +58,12 @@ DEFINITION = ExperimentDefinition(
     category="calibration", family="z-field-calibration", variant="bell-bloom-gated",
     description="扫描 Z DC 与 Pump 调制/解调频率，仅采集 Demod0 R，离线以平方根洛伦兹幅度模型拟合共振中心并标定带符号 Hz/V；γ 为幅度 −3 dB 半宽，历史结果不自动改写。运行页按节点编辑、应用并显式重跑，完整运行共用步骤；历史分析覆盖与下一次实验设置独立。每个频点配置后关闭温控，按 SYSTEM_SETTLE_S 稳定并采集至内存，恢复后保存；TEC 仅设 UI 目标温度。结束按最近已执行配置恢复零偏参考 Pump 脉冲与锁相，保留主场和光功率。分步角色由清单声明，状态与产物以执行记录为准。",
     data_type=DATA_TYPE, required_devices=("GS200", "DG4000/DG900", "锁相放大器"),
-    required_mapping_keys=MAPPING_KEYS, execution_mode="typed_workflow",
+    required_mapping_keys=MAPPING_KEYS, drive_requirements=run_format.DRIVE_REQUIREMENTS,
+    execution_mode="typed_workflow",
     acquisition_program="experiments/Bell_Bloom_Z_Field_Calibration.py",
     analysis_program="experiments/Bell_Bloom_Z_Field_Calibration_plot.py",
     wiring_notes=("Pump 100 MHz 载波采用 Gated/External Burst，CH2 的 0–5 V 脉冲接外部门控输入。",
-                  "Z DC 由映射指定的 DG4000/DG900 通道控制；锁相放大器 Demod0 同步解调并只采集 R，X/Y 输出关闭。"),
+                  "Z DC 由映射指定的 DG4000/DG900 通道或 MFLI 信号输出控制（驱动层按映射解析）；锁相放大器 Demod0 同步解调并只采集 R，X/Y 输出关闭。"),
     safety_notes=("每频点关闭温控采集后恢复 5 V ON；TEC 不可用时由外部软件控温。",
                   "结束时 Z 归零关闭，Pump 脉冲和锁相放大器恢复零偏参考频率，保留主场及光功率。"),
     workflow_api=WorkflowApi(run_directory=_run_directory),

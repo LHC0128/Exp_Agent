@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 import yaml
 from sds_acquisition import AcquisitionResult, load_npz
+from lockin_amplifier import MFLIInstrument
 
 from test_support import scaled_timeout
 from ...common import WorkflowCancelled, find_project_root, load_mapping
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 from ..mx_main_field_calibration.test_workflow import FakeSignal, FakeGS200, FakeTEC
 from . import workflow, preparation, acquisition, stages
 from .models import ProjectionNoiseParams
@@ -115,6 +116,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
         rig.connected.append(cfg["resource"])
         return rig.generators.setdefault(cfg["resource"], FakeSignal(cfg["resource"], rig))
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", signal)
+    monkeypatch.setattr(field_drive, "create_signal_generator", signal)
     monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: rig.gs200)
     monkeypatch.setattr(preparation, "SDSInstrument", lambda resource: rig.scope)
     monkeypatch.setattr(preparation, "SDSAcquisition", FakeAcquirer)
@@ -204,6 +206,9 @@ def test_real_order_slow_disk_and_untouched_pump(rig, monkeypatch, control):
     config = yaml.safe_load((run / "experiment_config.yaml").read_text(encoding="utf8"))
     assert config["completion_status"] == "completed" and config["raw_format_version"] == 1
     assert config["temperature_control"]["actual_temperature_c"] is None
+    assert {key: value["backend"] for key, value in config["drives"].items()} == dict.fromkeys(
+        ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"), "dg_channel")
+    assert all(value["commanded"]["mode"] == "off" for value in config["drives"].values())
     assert progress[0].get("estimated_remaining_seconds") is None
     assert progress[-1]["estimated_remaining_seconds"] == 0
 
@@ -381,6 +386,75 @@ def test_cancel_during_system_settle_restores_without_reading(rig, monkeypatch):
         workflow.run(rig.params)
     assert not rig.captures
     assert_safe(rig)
+
+
+class FakeMfliOutput(MFLIInstrument):
+    """Y 接 MFLI Signal Output 1：节点读写存字典，供驱动层写后回读。"""
+
+    def __init__(self):
+        super().__init__(device_id="dev32501", host="192.168.124.163")
+        self.nodes = {}
+
+    def connect(self): pass
+    def disconnect(self): pass
+    def sync(self): pass
+    def set_int(self, path, value): self.nodes[path] = int(value)
+    def set_double(self, path, value): self.nodes[path] = float(value)
+    def get_int(self, path): return int(self.nodes.get(path, 0))
+    def get_double(self, path): return float(self.nodes.get(path, 0.0))
+
+
+def use_y_on_mfli(root):
+    """临时映射改为 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                                       endpoint={"kind": "signal_output", "index": 0})
+    mapping["Y_magnetic_field"].pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    xy = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(xy) >= 2:
+        constraints["colocation_groups"]["xy_field"] = xy
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+def test_y_on_mfli_signal_output_runs_and_zeroes(tmp_path, monkeypatch):
+    """Y 改由 MFLI Signal Output 1 驱动：同一份实验代码跑完全程，Y 只经 MFLI 归零关闭，DG 原 Y 通道不再被写。"""
+    copy_config(tmp_path)
+    y_dg = load_mapping(tmp_path)["Y_magnetic_field"]
+    use_y_on_mfli(tmp_path)
+    rig = install_rig(tmp_path, monkeypatch)
+    mfli = FakeMfliOutput()
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: mfli)
+    run = workflow.run(rig.params)
+    config = yaml.safe_load((run / "experiment_config.yaml").read_text(encoding="utf8"))
+    assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "mfli_signal_output" and drive["endpoint"] == {"kind": "signal_output", "index": 0}
+    assert drive["safety_keys"] == ["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    assert mfli.nodes["/dev32501/sigouts/0/on"] == 0 and mfli.nodes["/dev32501/sigouts/0/offset"] == 0
+    assert "y_field" in config["clock_sources"]
+    assert y_dg["channel"] not in rig.generators[y_dg["resource"]].output
+    for key in ("X_magnetic_field", "Z_magnetic_field"):
+        cfg = rig.mapping[key]
+        assert rig.generators[cfg["resource"]].output[cfg["channel"]] is False
+
+
+def test_preflight_rejects_field_endpoint_without_dc(rig):
+    path = rig.root / "params/mapping.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf8"))
+    # HF2 信号输出不是线圈驱动端点：预检按能力拒绝，不连接任何设备。
+    document["mapping"]["lockin_demod0"]["device_id"] = "hf2_dev18246"
+    document["mapping"]["Z_magnetic_field"] = dict(instrument="lockin_amplifier", device_id="hf2_dev18246",
+                                                   endpoint={"kind": "signal_output", "index": 0})
+    document["constraints"]["colocation_groups"].pop("z_sequence", None)
+    path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf8")
+    with pytest.raises(ValueError, match="需要 Z_magnetic_field 提供直流"):
+        preparation.preflight(rig.params, rig.root)
+    assert not rig.events
 
 
 def test_protected_pump_channel_collision_rejected_before_connect(rig):

@@ -8,6 +8,9 @@ REQUIRED_MAPPING_KEYS = (
     # 只为保护保留通道而检查占用，不连接、不设置载波或门控。
     "Pump_modulation", "Time_sequence",
 )
+# X/Y/Z 只归零关闭（直流 0 V），DG 通道与 MFLI 信号输出都能驱动，由当前映射决定。
+FIELD_KEYS = ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field")
+DRIVE_REQUIREMENTS = {key: frozenset({"dc"}) for key in FIELD_KEYS}
 
 
 def format_block_reason(config):

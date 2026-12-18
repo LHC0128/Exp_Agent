@@ -1,11 +1,11 @@
 """逐频点内存采集、质量重试与恢复温控后的真实 NPZ 写盘。"""
 import time
 import numpy as np
-from ...common import validate_safety_limit
 from ...experiment_runtime import check_cancelled, report_runtime_progress
 from ...steps import set_temperature_switch
 from ...steps.acquisition_window import acquisition_window, DeferredAcquisitionWrites
 from ...steps.dispersion import save_scan
+from ...steps.field_drive import BACKEND_DG
 from ..mx_y_rf_sensitivity.acquisition import acquire_r, summarize_r
 from ._helpers import sleep, recovery_wait
 from .excitation import set_gate_frequency, set_demod_frequency
@@ -41,7 +41,7 @@ def acquire_point(params, devices, channels, directory, metadata, actual_rate: f
     raise RPointQualityError(f"频点 {metadata.get('frequency_hz', 'unknown')} Hz 连续 {params.r_point_max_attempts} 次 R 标准差超限")
 
 
-def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *, point_reader=None):
+def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *, drives, point_reader=None):
     point_reader = point_reader or acquire_point
     z_values = params.z_axis()
     total = len(z_values) * len(params.frequency_axis(float(z_values[0])))
@@ -51,12 +51,15 @@ def acquire_scan(params, devices, channels, directory, actual_rate, device_id, *
     for z_index, z_value in enumerate(z_values):
         check_cancelled()
         z = float(z_value)
-        validate_safety_limit("Z_magnetic_field", z)
-        device, channel = devices["Z_magnetic_field"], channels["Z_magnetic_field"]
-        device.setup_dc(z, channel=channel)
-        device.set_output(True, channel=channel)
-        if device.get_shape(channel=channel).strip('"').upper() != "DC" or not device.get_output(channel=channel):
-            raise RuntimeError("Z DC 模式或输出状态验证失败")
+        # 驱动按映射键（MFLI 另含端口键）校验电平；0 V 也保持输出开启（原行为）。
+        z_drive = drives["Z_magnetic_field"]
+        z_drive.set_dc(z)
+        z_drive.set_output(True)
+        if z_drive.backend == BACKEND_DG:
+            # DG 不回读，这里核对 DC 波形与输出；MFLI 每次写入已由驱动回读核对。
+            device, channel = z_drive.device, z_drive.channel
+            if device.get_shape(channel=channel).strip('"').upper() != "DC" or not device.get_output(channel=channel):
+                raise RuntimeError("Z DC 模式或输出状态验证失败")
         point_dir = directory.raw / f"z_{z_index:03d}"
         point_dir.mkdir()
         frequencies = params.frequency_axis(z)

@@ -1,7 +1,7 @@
 """T2 设备连接、输出、示波器配置与安全收尾；导入不连接仪器。"""
 from __future__ import annotations
 from lab_workflows.steps import initialize_lockin_inputs
-from lab_workflows.devices import create_lockin
+from lab_workflows.devices import create_lockin, lockin_resource
 from lab_workflows.lockin_compatibility import require_lockin_compatibility
 import time
 from dataclasses import dataclass
@@ -16,20 +16,24 @@ from ...common import find_project_root, load_mapping, validate_safety_limit
 from ...devices import create_signal_generator
 from ...experiment_runtime import check_cancelled, load_runtime_params
 from ...steps import DeferredAcquisitionWrites, acquisition_window, DGChannelShutdown, DeviceSession, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, SafetyShutdownReport, ShutdownAction, TemperatureSwitchRestore, configure_temperature_control, connect_signal_generator_routes, create_run_directory, run_safety_shutdown, set_temperature_switch, synchronize_connected_clocks, wait_for_temperature_stable
+from ...steps.field_drive import FieldDrive, resolve_drive
 from ...steps.temperature import tec_mapping
 from .models import T2CalibrationParams
-def safe_shutdown(devices: dict[str, Any], channels: dict[str, int], params: T2CalibrationParams) -> SafetyShutdownReport:
+from .run_format import DRIVE_REQUIREMENTS
+
+# X/Y/Z 经驱动层按映射取 DG 通道或 MFLI 信号输出；时钟记录、身份回读与收尾标签沿用原语义名。
+FIELD_NAMES = {'x_field': 'X_magnetic_field', 'y_field': 'Y_magnetic_field', 'z_field': 'Z_magnetic_field'}
+
+
+def safe_shutdown(devices: dict[str, Any], channels: dict[str, int], params: T2CalibrationParams,
+                  drives: dict[str, FieldDrive]) -> SafetyShutdownReport:
     """按参考工作流恢复安全状态，保持主磁场和 Pump/Probe 输出。"""
     dg_channels: list[DGChannelShutdown] = []
-    extra_actions: list[ShutdownAction] = []
-    for key, safety_key in (('x_field', 'X_magnetic_field'), ('y_field', 'Y_magnetic_field'), ('z_field', 'Z_magnetic_field')):
-        device = devices.get(key)
-        channel = channels.get(key)
-        if device is None or channel is None:
-            continue
-        dg_channels.append(DGChannelShutdown(device, channel, safety_key, key))
-    if devices.get('z_field') is not None and 'time_sequence_2' in channels:
-        dg_channels.append(DGChannelShutdown(devices['z_field'], channels['time_sequence_2'], 'Time_sequence_2', '时序通道 2'))
+    # X/Y/Z 按映射端点归零关闭，排在示波器停止与温控恢复之前。
+    extra_actions: list[ShutdownAction] = [ShutdownAction(f'{name} 归零关闭失败', drives[key].safe_off)
+                                           for name, key in FIELD_NAMES.items() if key in drives]
+    if devices.get('time_sequence_2') is not None and 'time_sequence_2' in channels:
+        dg_channels.append(DGChannelShutdown(devices['time_sequence_2'], channels['time_sequence_2'], 'Time_sequence_2', '时序通道 2'))
     temperature_switch = None
     if devices.get('temp_switch') is not None and 'temp_switch' in channels:
         temperature_switch = TemperatureSwitchRestore(devices['temp_switch'], channels['temp_switch'])
@@ -49,19 +53,20 @@ def _device_snapshot(mapping: dict[str, dict[str, Any]], devices: dict[str, Any]
     identities = {name: identity for name, device in devices.items() if (identity := _identity(device)) is not None}
     return {'mapping': {key: mapping[key] for key in keys if key in mapping}, 'identity_readback': identities}
 
+def resolve_field_drives(mapping: dict[str, dict[str, Any]], session: DeviceSession, root: Path) -> dict[str, FieldDrive]:
+    """按映射解析 X/Y/Z 驱动；与已连接设备同台时复用会话连接。"""
+    return {key: resolve_drive(key, session=session, mapping=mapping, needs=DRIVE_REQUIREMENTS[key], root=root)
+            for key in FIELD_NAMES.values()}
+
+
 def _connect_devices(mapping: dict[str, dict[str, Any]], session: DeviceSession) -> tuple[dict[str, Any], dict[str, int]]:
     devices: dict[str, Any] = {}
     channels: dict[str, int] = {}
     gs_cfg = mapping['main_magnetic_field']
     devices['gs200'] = session.connect('gs200', gs_cfg['resource'], lambda: GS200Instrument(gs_cfg['resource']))
     devices['gs200'].set_current_limit(0.015)
-    for semantic, key in (('x_field', 'X_magnetic_field'), ('y_field', 'Y_magnetic_field')):
-        cfg = mapping[key]
-        devices[semantic] = session.connect(semantic, cfg['resource'], lambda cfg=cfg: create_signal_generator(cfg))
-        channels[semantic] = int(cfg['channel'])
-    z_cfg = mapping['Z_magnetic_field']
     time_sequence_2_cfg = mapping['Time_sequence_2']
-    devices['z_field'], routed_channels = connect_signal_generator_routes(session, 'z_field', {'z_field': ('Z_magnetic_field', z_cfg), 'time_sequence_2': ('Time_sequence_2', time_sequence_2_cfg)})
+    devices['time_sequence_2'], routed_channels = connect_signal_generator_routes(session, 'time_sequence_2', {'time_sequence_2': ('Time_sequence_2', time_sequence_2_cfg)})
     channels.update(routed_channels)
     pump_cfg = mapping['Pump_laser_power']
     probe_cfg = mapping['Probe_laser_power']
@@ -78,7 +83,7 @@ def _connect_devices(mapping: dict[str, dict[str, Any]], session: DeviceSession)
     devices['scope'] = session.connect('scope', scope_cfg['resource'], lambda: SDSInstrument(scope_cfg['resource']))
     devices['acquirer'] = session.bind('acquirer', SDSAcquisition(devices['scope']))
     hf_cfg = mapping['lockin_demod0']
-    devices['hf2'] = session.connect('hf2', f'''hf2://{hf_cfg.get('host', '127.0.0.1')}/{hf_cfg['device_id']}''', lambda: create_lockin(hf_cfg))
+    devices['hf2'] = session.connect('hf2', lockin_resource(hf_cfg), lambda: create_lockin(hf_cfg))
     initialize_lockin_inputs(devices['hf2'])
     tec_cfg = tec_mapping(mapping)
     devices['tec'] = None if tec_cfg is None else session.connect_optional('tec', tec_cfg['resource'], lambda: TECInstrument(port=tec_cfg['resource']), device_label='TEC103')

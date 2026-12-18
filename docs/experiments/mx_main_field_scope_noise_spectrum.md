@@ -60,6 +60,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 - 任一参数严格等于 `0 V` 时，对应通道写入 `0 V` 后关闭输出。
 - 任一参数为非零值时，对应通道切换为 DC 模式、写入该电压并在整段扫描期间保持输出开启。
 - X/Y 两路分别使用 `X_magnetic_field`、`Y_magnetic_field` 安全限值校验，范围以当前 `params/safety_limits.yaml` 为准。
+- X/Y/Z 经 `resolve_drive` 按当前映射取驱动，`drive_requirements` 三者只声明 `dc`：DG 通道与 MFLI Signal Output 都能跑（MFLI 用 offset 给直流，写后回读）。端点为 MFLI 时另按端口键 `<设备库ID>_signal_output_<n>` 校验；Z 与收尾一律 `safe_off()`，驱动快照写入运行配置 `drives.<映射键>`。时钟记录沿用 `z_field`/`xy_field`（Y 所在设备），X 与 Y 不同台时另记 `x_field`。
 - `schema_version <= 5` 的历史配置迁移时仍使用 `0 V / 0 V`，保持旧运行配置的 XY 关闭行为。
 
 ## 扫描定义

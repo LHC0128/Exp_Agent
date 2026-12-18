@@ -10,23 +10,27 @@ import time
 from gs200 import GS200Instrument
 from sds_acquisition import SDSInstrument, SDSAcquisition
 from tec_controller import TECInstrument
-from ...common import load_mapping, load_safety_limits, validate_safety_limit
+from ...common import load_mapping, load_safety_limits, validate_safety_limit, validate_safety_limits
 from ...experiment_runtime import check_cancelled
 from ...instrument_config import validate_mapping_usage
 from ...steps import (
     DeviceSession, ScopeCaptureSettings, connect_signal_generator_routes,
     synchronize_connected_clocks, set_temperature_switch, configure_temperature_control,
-    configure_fixed_rate_scope, run_safety_shutdown, DGChannelShutdown, ShutdownAction,
+    configure_fixed_rate_scope, run_safety_shutdown, ShutdownAction,
     DisconnectTarget, TemperatureSwitchRestore, SafetyShutdownReport, STANDARD_PRESERVED_OUTPUTS,
 )
+from ...steps.field_drive import (FieldDrive, drive_limit_keys, drive_requirement_errors, mapping_entry,
+                                  resolve_drive)
 from ...steps.temperature import tec_mapping
 from .calibration import load_main_field_calibration
-from .run_format import EXPERIMENT_ID, DATA_TYPE, RAW_FORMAT_VERSION, REQUIRED_MAPPING_KEYS
+from .run_format import (DATA_TYPE, DRIVE_REQUIREMENTS, EXPERIMENT_ID, FIELD_KEYS, RAW_FORMAT_VERSION,
+                         REQUIRED_MAPPING_KEYS)
 
 DG_ROUTES = {
-    "z_field": "Z_magnetic_field", "x_field": "X_magnetic_field", "y_field": "Y_magnetic_field",
     "pump_laser": "Pump_laser_power", "probe_laser": "Probe_laser_power", "temp_switch": "Temp_Switch",
 }
+# X/Y/Z 经驱动层按映射取 DG 通道或 MFLI 信号输出；时钟记录与收尾标签沿用原语义名。
+FIELD_NAMES = {"z_field": "Z_magnetic_field", "x_field": "X_magnetic_field", "y_field": "Y_magnetic_field"}
 
 
 def _sleep(seconds):
@@ -52,15 +56,19 @@ def preflight(params, root):
     for key in (*DG_ROUTES.values(), "Pump_modulation", "Time_sequence"):
         if mapping[key]["instrument"] != "signal_generator":
             raise ValueError(f"{key} 需要信号发生器通道")
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
     if str(mapping["main_magnetic_field"].get("source_function", "CURRent")).upper() not in ("CURR", "CURRENT"):
         raise ValueError("主磁场映射必须使用 GS200 电流模式")
     calibration = load_main_field_calibration(root, params.main_field_calibration_source_run)
     limits = load_safety_limits(root)
     for key, value in (("main_magnetic_field", calibration.current_for_frequency(params.target_larmor_frequency_hz)),
             ("Pump_laser_power", params.pump_laser_power_v), ("Probe_laser_power", params.probe_laser_power_v),
-            ("temperature", params.temperature_c), ("X_magnetic_field", 0.0), ("Y_magnetic_field", 0.0),
-            ("Z_magnetic_field", 0.0), ("Temp_Switch", 0.0), ("Temp_Switch", 5.0)):
+            ("temperature", params.temperature_c), ("Temp_Switch", 0.0), ("Temp_Switch", 5.0)):
         validate_safety_limit(key, value, limits)
+    # 场归零按当前端点的全部限值键核对（MFLI 另含端口键）。
+    for key in FIELD_KEYS:
+        validate_safety_limits(drive_limit_keys(key, mapping_entry(mapping, key)), 0.0, limits)
     return params, mapping
 
 
@@ -123,23 +131,30 @@ def _connect_devices(mapping, session: DeviceSession):
     return devices, channels
 
 
+def resolve_field_drives(mapping, session: DeviceSession, root: Path) -> dict[str, FieldDrive]:
+    """按映射解析 X/Y/Z 驱动；与已连接设备同台时复用会话连接。"""
+    return {key: resolve_drive(key, session=session, mapping=mapping, needs=DRIVE_REQUIREMENTS[key], root=root)
+            for key in FIELD_NAMES.values()}
+
+
+def drive_snapshots(drives: dict[str, FieldDrive]) -> dict[str, Any]:
+    return {key: drive.snapshot() for key, drive in drives.items()}
+
+
 def _device_snapshot(mapping, main_field_state):
     return dict(mapping={key: mapping[key] for key in REQUIRED_MAPPING_KEYS},
                 main_field_before_configuration=asdict(main_field_state))
 
 
-def configure_clocks(devices, mapping):
-    return synchronize_connected_clocks(devices, mapping, DG_ROUTES)
+def configure_clocks(devices, mapping, drives):
+    # 场驱动所在设备与其他设备同台时按设备去重，不重复同步。
+    named = {**{name: drives[key].device for name, key in FIELD_NAMES.items()}, **devices}
+    return synchronize_connected_clocks(named, mapping, {**FIELD_NAMES, **DG_ROUTES})
 
 
-def configure_outputs(params, devices, channels, mapping):
-    for name in ("x_field", "y_field", "z_field"):
-        validate_safety_limit(DG_ROUTES[name], 0.0)
-        device, channel = devices[name], channels[name]
-        device.set_burst_state(False, channel=channel)
-        device.set_mod_state(False, channel=channel)
-        device.setup_dc(0.0, channel=channel)
-        device.set_output(False, channel=channel)
+def configure_outputs(params, devices, channels, mapping, drives):
+    for key in ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"):
+        drives[key].safe_off()
     for name, value in (("pump_laser", params.pump_laser_power_v), ("probe_laser", params.probe_laser_power_v)):
         validate_safety_limit(DG_ROUTES[name], value)
         device, channel = devices[name], channels[name]
@@ -157,13 +172,16 @@ def configure_scope(params, devices):
     return configure_fixed_rate_scope(_scope_settings(params), devices, sleep=_sleep)
 
 
-def safe_shutdown(devices, channels, main_field_guard, *, disconnect_tec=True):
-    dg_channels = [DGChannelShutdown(devices[name], channels[name], DG_ROUTES[name], name)
-                   for name in ("x_field", "y_field", "z_field") if name in devices and name in channels]
-    actions = [ShutdownAction("停止示波器触发失败", devices["scope"].trigger_stop)] if devices.get("scope") else []
+def safe_shutdown(devices, channels, main_field_guard, *, drives, disconnect_tec=True):
+    # 场驱动按映射端点归零关闭（DG 通道或 MFLI 信号输出），排在其他收尾动作之前。
+    actions = [ShutdownAction(f"{name} 归零关闭失败", drives[key].safe_off)
+               for name, key in (("x_field", "X_magnetic_field"), ("y_field", "Y_magnetic_field"),
+                                 ("z_field", "Z_magnetic_field")) if key in drives]
+    if devices.get("scope"):
+        actions.append(ShutdownAction("停止示波器触发失败", devices["scope"].trigger_stop))
     temp = (TemperatureSwitchRestore(devices["temp_switch"], channels["temp_switch"])
             if devices.get("temp_switch") is not None and "temp_switch" in channels else None)
-    report = run_safety_shutdown(dg_channels=dg_channels, temperature_switch=temp, extra_actions=actions,
+    report = run_safety_shutdown(temperature_switch=temp, extra_actions=actions,
         disconnect_targets=(DisconnectTarget("TEC", devices.get("tec")),) if disconnect_tec else (),
         preserved_outputs=(*STANDARD_PRESERVED_OUTPUTS, "Time_sequence"))
     return SafetyShutdownReport(action_errors=(*report.action_errors, *main_field_guard.restore()),

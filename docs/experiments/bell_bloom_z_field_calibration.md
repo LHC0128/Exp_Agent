@@ -76,6 +76,8 @@ TEC 可连接时仅下发 UI 目标温度，不启停、不轮询判稳；串口
 
 设备地址和通道由当前映射解析：Pump 载波为 100 MHz，采用 Gated/External Burst；`Time_sequence` 的 0–5 V 脉冲接载波所在信号源的外部门控输入。锁相放大器 使用 Input1、Demod0、Osc0、基波解调，保留原相位。Z 通道使用 DC；X/Y 归零关闭，第二时序通道归零关闭。这里不使用 Y RF 驱动、Z RAMP 或外部 DAQ 触发。
 
+X/Y/Z 经 `resolve_drive` 按当前映射取驱动，`drive_requirements` 三者只声明 `dc`，DG 通道与 MFLI Signal Output 都能跑。Z 每个偏置点 `set_dc(V)` 后 `set_output(True)`，0 V 也保持输出开启；Z 接 DG 时仍要求 DG4000/DG900，每点回读 DC 波形与输出，并在初始化和收尾关闭同步输出；接 MFLI 时由驱动写后回读核对，不做型号约束。X/Y 初始化与收尾一律 `safe_off()`。电平按映射键与 MFLI 端口键 `<设备库ID>_signal_output_<n>` 校验；驱动快照写入运行配置 `drives.<映射键>`。
+
 ## 采集流程
 
 1. 无硬件副作用地预检参数、映射和所需设备类型。建立共享设备会话；连接失败清理已建立连接。
