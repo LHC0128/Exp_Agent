@@ -5,9 +5,9 @@ import numpy as np
 from functools import partial
 from lab_workflows.common import validate_safety_limit
 
-def reset_dg_channels(ctx, inst):
-    """把 DG4000 双通道复位到安全关闭状态。"""
-    for ch in (1, 2):
+def reset_dg_channels(ctx, inst, channels=(1, 2)):
+    """把 DG4000 通道（缺省双通道）复位到安全关闭状态。"""
+    for ch in channels:
         inst.set_burst_state(False, channel=ch)
         inst.set_mod_state(False, channel=ch)
         inst.setup_dc(0.0, channel=ch)

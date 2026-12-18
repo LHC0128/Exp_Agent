@@ -27,11 +27,10 @@ def acquire_scan(ctx):
         print(f'''\n[{ctx.v_idx + 1}/{len(ctx.XY_ENV_VOLTAGE_LIST_V)}] DirectAW envelope={ctx.envelope_v:+.4f} V''')
         for ctx.z_idx, ctx.z_freq in enumerate(ctx.Z_RF_FREQ_LIST_Hz):
             check_cancelled()
-            ctx.dg_sweep.set_burst_state(False, channel=1)
-            ctx.dg_sweep.set_mod_state(False, channel=1)
-            ctx.dg_sweep.setup_sine(freq=float(ctx.z_freq), amplitude=ctx.Z_RF_AMPLITUDE_Vpp, offset=0.0, phase=0.0, channel=1)
-            ctx.dg_sweep.set_phase_adjust(0.0, channel=1)
-            ctx.dg_sweep.set_output(True, channel=1)
+            # Z 连续正弦：驱动关 Burst/调制后写正弦，相位归零后开输出（顺序同迁移前）。
+            ctx.z_drive.start_sine(float(ctx.z_freq), ctx.Z_RF_AMPLITUDE_Vpp, phase_deg=0.0, output=False)
+            ctx.z_drive.set_phase(0.0)
+            ctx.z_drive.set_output(True)
             ctx.point_rate = np.nan
             ctx.point_tc = np.nan
             ctx.point_adcselect = -1

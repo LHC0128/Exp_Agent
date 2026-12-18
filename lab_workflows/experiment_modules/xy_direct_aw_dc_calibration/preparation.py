@@ -1,6 +1,6 @@
 """本实验设备准备、初始条件与配置快照；导入无硬件副作用。"""
 from lab_workflows.steps import initialize_lockin_inputs
-from lab_workflows.devices import create_lockin
+from lab_workflows.devices import create_lockin, create_signal_generator
 from datetime import datetime
 import numpy as np
 from lab_workflows.steps.run_directory import write_run_config
@@ -12,7 +12,10 @@ from lab_workflows.steps import configure_temperature_control, connect_signal_ge
 from functools import partial
 from lab_workflows.common import validate_safety_limit
 from ...steps.temperature import tec_mapping
+from ...steps import RoutedSignalGenerator
+from ...steps.field_drive import ARBITRARY, resolve_drive
 from .excitation import reset_dg_channels
+from . import run_format
 
 def settings(ctx):
     apply_runtime_params(vars(ctx), ctx.params)
@@ -50,7 +53,7 @@ def settings(ctx):
     validate_safety_limit('Pump_modulation', ctx.PUMP_MOD_AMPLITUDE_Vpp, ctx.LIMITS)
     validate_safety_limit('Time_sequence', 5.0, ctx.LIMITS)
     validate_safety_limit('Z_magnetic_field', ctx.Z_RF_AMPLITUDE_Vpp, ctx.LIMITS)
-    validate_safety_limit('rf_coil', 0.0, ctx.LIMITS)
+    validate_safety_limit('Y_magnetic_field', 0.0, ctx.LIMITS)
     for ctx.key in ('X_magnetic_field', 'Y_magnetic_field'):
         validate_safety_limit(ctx.key, float(np.min(ctx.XY_ENV_VOLTAGE_LIST_V)), ctx.LIMITS)
         validate_safety_limit(ctx.key, float(np.max(ctx.XY_ENV_VOLTAGE_LIST_V)), ctx.LIMITS)
@@ -69,6 +72,36 @@ def settings(ctx):
     print('AW 满量程自动跟随包络峰值（2 × |V_env|），offset = 0')
     print(f'''Z 频率扫描: {ctx.Z_RF_FREQ_LIST_Hz[0]:.0f} ~ {ctx.Z_RF_FREQ_LIST_Hz[-1]:.0f} Hz, step={ctx.Z_RF_FREQ_STEP_Hz:.0f} Hz''')
 
+
+def _resolve_drive(ctx, key):
+    """按映射解析线圈驱动；DG 端点先经本模块的信号源工厂连接，resolve_drive 按会话 resource 去重复用。"""
+    entry = ctx.MAPPING[key]
+    if entry.get('instrument') == 'signal_generator':
+        ctx.session.connect(f'drive:{key}', entry['resource'], lambda: create_signal_generator(entry))
+    return resolve_drive(key, mapping=ctx.MAPPING, needs=run_format.DRIVE_REQUIREMENTS[key],
+                         session=ctx.session, root=ctx.project_root)
+
+
+def connect_xy_drives(ctx):
+    """X/Y 经驱动层解析，任意波 DG 句柄按逻辑通道 1/2 组成 dg_comp。"""
+    for key in ('X_magnetic_field', 'Y_magnetic_field'):
+        ctx.drives[key] = _resolve_drive(ctx, key)
+    routes = {1: ctx.drives['X_magnetic_field'].require(ARBITRARY), 2: ctx.drives['Y_magnetic_field'].require(ARBITRARY)}
+    # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+    return ctx.session.bind('dg_comp', RoutedSignalGenerator(routes))  # pyright: ignore[reportAbstractUsage]
+
+
+def connect_z_drive(ctx):
+    """Z RF 连续正弦经驱动公开方法写入；设备登记为 z_field，供时钟同步与输出状态使用。"""
+    ctx.z_drive = ctx.drives['Z_magnetic_field'] = _resolve_drive(ctx, 'Z_magnetic_field')
+    ctx.devices['z_field'] = ctx.z_drive.device
+    return ctx.z_drive
+
+
+def drive_snapshots(ctx):
+    """X/Y/Z 驱动快照（后端、端点、能力、限值键、最后指令状态），写入运行配置 drives。"""
+    return {key: drive.snapshot() for key, drive in ctx.drives.items()}
+
 def connect(ctx):
     try:
         ctx.gs_cfg = ctx.MAPPING['main_magnetic_field']
@@ -77,7 +110,7 @@ def connect(ctx):
         ctx.gs.set_current_limit(ctx.LIMITS['main_magnetic_field']['max'] / 1000.0)
         ctx.devices['gs200'] = ctx.gs
         ctx.comp_cfg = ctx.MAPPING['X_magnetic_field']
-        ctx.dg_comp, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_comp', {'x': ('X_magnetic_field', ctx.comp_cfg), 'y': ('Y_magnetic_field', ctx.MAPPING['Y_magnetic_field'])}, logical_channels={'x': 1, 'y': 2})
+        ctx.dg_comp = connect_xy_drives(ctx)
         ctx.devices['dg_comp'] = ctx.dg_comp
         reset_dg_channels(ctx, ctx.dg_comp)
         ctx.trigger_cfg = ctx.MAPPING['X_magnetic_field_AM']
@@ -85,9 +118,11 @@ def connect(ctx):
         ctx.devices['dg_trigger'] = ctx.dg_trigger
         reset_dg_channels(ctx, ctx.dg_trigger)
         ctx.sweep_cfg = ctx.MAPPING['Z_magnetic_field']
-        ctx.dg_sweep, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_sweep', {'z': ('Z_magnetic_field', ctx.sweep_cfg), 'sequence_2': ('Time_sequence_2', ctx.MAPPING['Time_sequence_2'])}, logical_channels={'z': 1, 'sequence_2': 2})
+        connect_z_drive(ctx).safe_off()
+        # dg_sweep 只保留共同触发（逻辑通道 2）；Z 经驱动写入。
+        ctx.dg_sweep, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_sweep', {'sequence_2': ('Time_sequence_2', ctx.MAPPING['Time_sequence_2'])}, logical_channels={'sequence_2': 2})
         ctx.devices['dg_sweep'] = ctx.dg_sweep
-        reset_dg_channels(ctx, ctx.dg_sweep)
+        reset_dg_channels(ctx, ctx.dg_sweep, channels=(2,))
         ctx.mod_cfg = ctx.MAPPING['Pump_modulation']
         ctx.dg_mod, ctx._ = connect_signal_generator_routes(ctx.session, 'dg_mod', {'carrier': ('Pump_modulation', ctx.mod_cfg), 'gate': ('Time_sequence', ctx.MAPPING['Time_sequence'])}, logical_channels={'carrier': 1, 'gate': 2})
         ctx.devices['dg_mod'] = ctx.dg_mod
@@ -105,7 +140,7 @@ def connect(ctx):
         ctx.hfi = ctx.session.connect('hf2', f'''hf2://{ctx.hf2_cfg.get('host', '127.0.0.1')}/{ctx.hf2_cfg['device_id']}''', lambda: create_lockin(ctx.hf2_cfg))
         initialize_lockin_inputs(ctx.hfi)
         ctx.devices['hf2'] = ctx.hfi
-        ctx.clock_verification = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_trigger': 'X_magnetic_field_AM', 'dg_sweep': 'Z_magnetic_field', 'dg_mod': 'Pump_modulation', 'dg_laser': 'Pump_laser_power', 'dg_temp': 'Temp_Switch', 'hf2': 'lockin_demod0'})
+        ctx.clock_verification = synchronize_connected_clocks(ctx.devices, ctx.MAPPING, {'dg_comp': 'X_magnetic_field', 'dg_trigger': 'X_magnetic_field_AM', 'dg_sweep': 'Time_sequence_2', 'dg_mod': 'Pump_modulation', 'dg_laser': 'Pump_laser_power', 'dg_temp': 'Temp_Switch', 'hf2': 'lockin_demod0', 'z_field': 'Z_magnetic_field'})
     except Exception:
         # 编排器先安全收尾，再释放连接，防止回读时钟失败后留下输出。
         raise
@@ -129,13 +164,13 @@ def initial_outputs(ctx):
     for ctx.ch in (1, 2):
         ctx.dg_comp.set_output(False, channel=ctx.ch)
         ctx.dg_trigger.set_output(False, channel=ctx.ch)
-    ctx.dg_sweep.set_output(False, channel=1)
+    ctx.z_drive.set_output(False)
 
 def write_configuration(ctx):
     ctx.timestamp = datetime.now().strftime('%m%d_%H%M')
     ctx.instrument_snapshot = instrument_config_snapshot(ctx.project_root)
     ctx.config = {'experiment_id': 'xy-direct-aw-dc-calibration', 'schema_version': ctx.PARAMS.schema_version, 'execution_mode': 'typed_workflow', 'parameters': ctx.PARAMS.to_external(), 'experiment_type': ctx.EXPERIMENT_TYPE, 'run_tag': ctx.RUN_TAG, 'timestamp': ctx.timestamp, 'purpose': '使用 DirectAW 自动满量程（2 × |V_env|，offset = 0）输出，标定恒定包络电压与实际响应峰位的映射', 'acquisition_mode': ctx.ACQUISITION_MODE, 'xy_direct_aw_scan': {'XY_ENV_VOLTAGE_LIST_V': ctx.XY_ENV_VOLTAGE_LIST_V.tolist(), 'aw_vpp_mode': 'auto_per_envelope', 'aw_vpp_formula': '2 * |V_env| per scan point', 'aw_offset_V': 0.0, 'repeat_freq_Hz': ctx.XY_AW_REPEAT_FREQ_Hz, 'waveform_points': ctx.XY_AW_POINTS, 'carrier_freq_Hz': ctx.XY_CARRIER_FREQ_Hz, 'quadrature_deg': ctx.XY_CTRL_QUAD_deg, 'calibrated_phase_deg': float(ctx.xy_phase_deg), 'negative_voltage_note': 'negative envelope is equivalent to a 180-degree rotating-field phase flip'}, 'xy_trigger': {'freq_Hz': ctx.XY_TRIGGER_FREQ_Hz, 'amplitude_Vpp': ctx.XY_TRIGGER_AMPLITUDE_Vpp, 'offset_V': ctx.XY_TRIGGER_OFFSET_V, 'duty_pct': ctx.XY_TRIGGER_DUTY_pct, 'restart_policy': 'trigger outputs ON and phase init once -> dg_comp CH1/CH2 upload -> burst ON -> outputs ON'}, 'z_frequency_scan': {'freq_list_Hz': ctx.Z_RF_FREQ_LIST_Hz.tolist(), 'amplitude_Vpp': ctx.Z_RF_AMPLITUDE_Vpp, 'settle_time_s': ctx.SYSTEM_SETTLE_S, 'point_duration_s': ctx.POINT_DURATION_s}, 'phase_calibration': {'enabled': ctx.ENABLE_XY_PHASE_CAL, 'envelope_V': ctx.XY_PHASE_CAL_ENVELOPE_V, 'success': ctx.phase_cal_success, 'minimum_r_V': ctx.XY_PHASE_CAL_MIN_R_V, 'minimum_r_ratio': ctx.XY_PHASE_CAL_MIN_R_RATIO, 'best_r_V': ctx.direct_aw_phase_result.best_r_v if ctx.ENABLE_XY_PHASE_CAL else None, 'history': ctx.phase_history, 'demod0_calibrated_phase_deg': float(ctx.calibrated_phase_0_deg)}, 'hf2': {'demod0_actual_rate_cal_Sa_s': float(ctx.actual_rate_d0_cal), 'demod0_actual_rate_meas_Sa_s': float(ctx.actual_rate_d0_meas), 'demod3_initial_actual_rate_Sa_s': float(ctx.actual_rate_d3_initial), 'physical_loopback': 'Demod0 Y -> AuxOut2 -> SignalInput2 DC -> Demod3'}, 'pump_modulation': {'freq_Hz': ctx.PUMP_MOD_FREQ_Hz, 'duty_pct': ctx.PUMP_MOD_DUTY_pct, 'amplitude_Vpp': ctx.PUMP_MOD_AMPLITUDE_Vpp}, 'fixed_params': ctx.FIXED_PARAMS, 'clock_verification': ctx.clock_verification, 'device_library_revision': ctx.instrument_snapshot['device_library_revision'], 'physical_mapping_revision': ctx.instrument_snapshot['physical_mapping_revision'], 'device_library_snapshot': ctx.instrument_snapshot['device_library'], 'physical_mapping_snapshot': ctx.instrument_snapshot['physical_mappings'], 'mapping_snapshot': ctx.instrument_snapshot['resolved_mapping'], 'coil_snapshot': ctx.instrument_snapshot['coils'],'safety_limits_snapshot': ctx.LIMITS, 'data_files': []}
-    ctx.config.update(setup_id=ctx.instrument_snapshot['setup_id'], setup_label=ctx.instrument_snapshot['setup_label'])
+    ctx.config.update(setup_id=ctx.instrument_snapshot['setup_id'], setup_label=ctx.instrument_snapshot['setup_label'], drives=drive_snapshots(ctx))
     ctx.config_path = ctx.run_dir / 'experiment_config.yaml'
     write_run_config(ctx.config_path, ctx.config)
     print(f'''运行目录: {ctx.run_dir}''')
