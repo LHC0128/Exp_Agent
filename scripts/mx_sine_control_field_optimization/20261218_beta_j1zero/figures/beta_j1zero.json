@@ -1,0 +1,38 @@
+{
+  "source_runs": [
+    "mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero",
+    "mx_sine_control_field_optimization/1218_141427_mx_sine_beta_j1zero_r2"
+  ],
+  "j1_zero_vpp": 5.853731249385815,
+  "beta_per_vpp": 0.65457497226398,
+  "peak_vpp": {
+    "c_minus1_v": 2.924990044294431,
+    "kmax_v_per_rad": 2.9174356113776505
+  },
+  "peak_beta": {
+    "c_minus1_v": 1.9146252771164447,
+    "kmax_v_per_rad": 1.909680334399473
+  },
+  "predicted_vpp": {
+    "j1_max": 2.812817596175175,
+    "j0_zero": 3.673834322877504
+  },
+  "reference_2p9_c_minus1_v": [
+    0.12764331463106113,
+    0.12742700904315235
+  ],
+  "j0_factor_fit_k_fixed": {
+    "k_per_vpp": 0.65457497226398,
+    "b_over_gamma": 0.7009253388535751,
+    "peak_beta": 1.9421000000000002,
+    "j1_zero_vpp": 5.853731249385815,
+    "rms_v_per_rad": 0.011302672182504478
+  },
+  "j0_factor_fit_k_free": {
+    "k_per_vpp": 0.6763283678989546,
+    "b_over_gamma": 0.9589577456000213,
+    "peak_beta": 2.0017,
+    "j1_zero_vpp": 5.6654520970499656,
+    "rms_v_per_rad": 0.005266563378288381
+  }
+}
