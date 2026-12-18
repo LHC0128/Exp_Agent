@@ -44,15 +44,13 @@ def _configure_frequency(ctx: Any) -> None:
     ctx.record = {'idx': ctx.fi, 'freq_Hz': float(ctx.z_rf_freq), 'is_baseline': bool(ctx.is_baseline), 'z_drive_amplitude_Vpp': ctx.Z_RF_AMPLITUDE, 'acquisition_mode': ctx.ACQUISITION_MODE}
     if ctx.is_baseline:
         validate_safety_limit('Z_magnetic_field', 0.0, ctx.LIMITS)
-        ctx.dg_sweep.setup_dc(0.0, channel=1)
-        ctx.dg_sweep.set_burst_state(False, channel=1)
-        ctx.dg_sweep.set_output(False, channel=1)
+        # 基线：驱动关 Burst/调制、写 DC 0 V 并关输出。
+        ctx.z_drive.set_dc(0.0)
     else:
-        ctx.dg_sweep.set_burst_state(False, channel=1)
-        ctx.dg_sweep.set_mod_state(False, channel=1)
-        ctx.dg_sweep.setup_sine(freq=ctx.z_rf_freq, amplitude=ctx.Z_RF_AMPLITUDE, offset=0.0, phase=0.0, channel=1)
-        ctx.dg_sweep.set_phase_adjust(0.0, channel=1)
-        ctx.dg_sweep.set_output(True, channel=1)
+        # Z 连续正弦：驱动关 Burst/调制后写正弦，相位归零后开输出（顺序同迁移前）。
+        ctx.z_drive.start_sine(ctx.z_rf_freq, ctx.Z_RF_AMPLITUDE, phase_deg=0.0, output=False)
+        ctx.z_drive.set_phase(0.0)
+        ctx.z_drive.set_output(True)
     if ctx.ACQUISITION_MODE in ('demod_rxy', 'both') and (not ctx.is_baseline):
         ctx.osc1_cfg = OscillatorConfig(osc_index=ctx.DEMOD3_OSC_IDX, frequency=ctx.z_rf_freq)
         demod.configure_oscillator(ctx.hfi, ctx.osc1_cfg)
@@ -124,7 +122,7 @@ def _acquire_demod_rxy(ctx: Any) -> None:
 def _acquire_phase_point(ctx: Any) -> None:
     """在单个相位点关温控窗口采集一次并落盘恢复数据；失败时抢救已读样本。"""
     if not ctx.is_baseline:
-        apply_z_rf_phase(ctx, ctx.dg_sweep, ctx.phase_deg)
+        apply_z_rf_phase(ctx, ctx.z_drive, ctx.phase_deg)
     ctx.x_list, ctx.y_list, ctx.r_list, ctx.theta_list = ([], [], [], [])
     for key in list(ctx.record):
         if key in ('time_s', 'y_V', 'actual_rate_Sa_s') or (key.startswith('demod_r_') and key not in ('demod_r_actual_tc_s', 'demod_r_actual_rate_Sa_s', 'demod_r_adcselect_actual')):

@@ -2,12 +2,14 @@
 import numpy as np
 from ...devices import signal_generator_max_arb_points
 from ..rf_sensitivity_direct_aw import preparation as shared
+from . import run_format
 from .waveform import generate_noise, synthesize_z
 
 
 def preflight(params, root):
     params.validate_model()
-    params, mapping, envelope = shared.preflight(params, root, experiment_id="rf-sensitivity-aw-known-noise")
+    params, mapping, envelope = shared.preflight(params, root, experiment_id="rf-sensitivity-aw-known-noise",
+                                                 drive_requirements=run_format.DRIVE_REQUIREMENTS)
     noise = generate_noise(params)
     if len(noise["noise_V"]) > signal_generator_max_arb_points(mapping["Z_magnetic_field"]):
         raise ValueError("Z 合成波形超过所选信号源任意波点数上限")

@@ -49,7 +49,7 @@ def _reacquire_phase_outliers_once(
         if too_many
         else initial.outlier_indices
     )
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     for index in indices_to_reacquire:
         check_cancelled()
         phase_deg = float(axis[index])

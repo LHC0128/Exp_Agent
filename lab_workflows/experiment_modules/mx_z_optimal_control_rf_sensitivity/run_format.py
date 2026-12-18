@@ -2,6 +2,21 @@
 EXPERIMENT_ID = "mx-z-optimal-control-rf-sensitivity"
 DATA_TYPE = "Mx_Z_Optimal_Control_RF_Sensitivity"
 RAW_FORMAT_VERSION = 1
+# 线圈键改按驱动能力核对，不再列 rf_coil；其余键沿用最优控制族的映射要求。
+REQUIRED_MAPPING_KEYS = (
+    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
+    "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
+    "Temp_Switch", "lockin_demod0", "Time_sequence_2",
+)
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：
+# - Z：闭环冻结任意波，外触发无限 Burst；
+# - X：固定 DC 补偿，经驱动 set_dc / safe_off；
+# - Y：带 DC 偏置的外触发无限 Burst 正弦，RFY=0 时切纯 DC；整段经 DG 句柄写入，Y 接 MFLI 时预检拒绝。
+DRIVE_REQUIREMENTS = {
+    "Z_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "X_magnetic_field": frozenset({"dc"}),
+    "Y_magnetic_field": frozenset({"dc", "sine", "burst", "infinite_burst"}),
+}
 
 # 与分析结果静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
 CHART_SUFFIX = ".chart.json"

@@ -121,6 +121,11 @@ GUI「保存参数与布局」实际写入上述 YAML 和实验目录配置中�
 设备和通道来自 [设备库](../../params/devices.yaml) 与 [物理映射](../../params/mapping.yaml)，
 同一物理 resource 复用会话，工作流不固定信号源型号或实际 CH 编号。
 
+X/Y/Z 线圈经驱动层（`lab_workflows/steps/field_drive.py`）按映射解析，能力在 `run_format.DRIVE_REQUIREMENTS` 声明：
+X/Y 需要任意波与外触发无限 Burst，Z 需要正弦与外触发无限 Burst。三路的 DG 通道句柄经驱动 `require()` 取得并按原顺序组成
+同一路由，写入与收尾方式不变。任一线圈映射到 MFLI Signal Output 时预检按「需要 / 当前 / 改法」拒绝，不连接仪器；
+运行配置的 `drives` 记录各驱动的后端、端点与所需能力。已知噪声与多控制 Scale 两个子实验复用这条路径，按各自声明核对。
+
 | 映射 / 接口 | 作用与接线 |
 |---|---|
 | `X_magnetic_field`、`Y_magnetic_field` | 两路 DirectAW 输出到 XY 线圈，外触发 Burst；不依赖 XY AM 映射或 dg_am |

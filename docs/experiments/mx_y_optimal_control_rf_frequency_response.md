@@ -12,7 +12,7 @@ mapping_keys:
     role: common_trigger
   X_magnetic_field:
     role: fixed
-  rf_coil:
+  Y_magnetic_field:
     role: scan
   Pump_laser_power:
     role: fixed
@@ -64,6 +64,11 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 实验在 Z 向闭环最优控制波形保持运行时，扫描 Y RF 频率与 Burst 相位，记录 Demod0 R。
 可选地在最优控制扫描结束后，把 Z 通道切换为恒定 DC，再扫描一次 Y RF 频率作为对照。
+
+X/Y/Z 线圈的连接、工作点配置与收尾复用 [Mx Z 最优控制 RF 灵敏度](mx_z_optimal_control_rf_sensitivity.md)，经驱动层按映射解析；
+能力在 `run_format.DRIVE_REQUIREMENTS` 声明：Z 需要直流（恒定对照）、任意波与外触发无限 Burst，Y 需要直流、正弦与外触发无限 Burst，
+X 只需直流。Z 任意波、恒定 DC 与 Y Burst 经 DG 通道句柄写入（恒定 DC 保留波形形状与输出回读），X/Y 收尾经驱动 `safe_off()`。
+Y 映射到 MFLI Signal Output 时预检按「需要 / 当前 / 改法」拒绝。每轮 `experiment_config.yaml` 的 `drives` 记录驱动快照。
 
 锁相输入初始化复用 `lab_workflows.steps.initialize_lockin_inputs()`：连接后统一关闭全部主电压输入的 50 Ω 终端和 AC 耦合，使用高阻、DC 耦合；量程与差分设置按实验参数配置。后续校相、回环和采集配置保持这两项关闭。旧耦合/阻抗参数键仍可读取，但统一归一到关闭值，GUI 不再提供开启选项。
 

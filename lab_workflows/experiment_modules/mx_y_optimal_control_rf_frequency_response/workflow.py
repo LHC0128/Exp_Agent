@@ -20,6 +20,7 @@ from .acquisition import (ScanProgress, scan_point_counts, build_frequency_axis,
     OPTIMAL_CONTROL_DATA_FILE, CONSTANT_CONTROL_DATA_FILE, CONSTANT_CONTROL_PHASE_DEG,
     ACQUISITION_PERCENT_BUDGET, _point_metadata, _configure_constant_control_z, _restore_optimal_control_z)
 from ...steps.run_directory import require_run_directory
+from ...experiments import mx_preparation
 from lab_workflows.common import data_root
 
 EXPERIMENT_ID = run_format.EXPERIMENT_ID
@@ -135,7 +136,7 @@ class Workflow:
         affected = {stage.id for item in selected if item != "A01" for stage in invalidated_stages(self.stages, item)}
         if previous:
             self.state["source_run_id"] = previous.root.name
-            for key in ("actual_rates", "clock_sources", "hf2_configuration", "temperature_control", "control_source", "comparison"):
+            for key in ("actual_rates", "clock_sources", "hf2_configuration", "temperature_control", "control_source", "comparison", "drives"):
                 if key in inherited:
                     self.state[key] = inherited[key]
             # 只继承仍有效的科学前置；重跑的扫描不会混入旧点。
@@ -201,6 +202,7 @@ class Workflow:
         elif item == "A02":
             if not self.devices:
                 self.devices, self.channels = preparation.connect(self.mapping, self.device_session)
+                self.record_drives()
             corrected = self.corrected
             if corrected is None:
                 raise RuntimeError("闭环控制源尚未加载，请先执行 A01")
@@ -246,6 +248,11 @@ class Workflow:
             invalidate(self.stages, self.states, "A03")
         self.save()
 
+    def record_drives(self):
+        """X/Y/Z 驱动快照（后端、端点、限值键、指令状态）写入 state["drives"]。"""
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
+
     def _shutdown(self, *, disconnect_tec=True):
         errors = []
         if self.constant_active and self.executed_source:
@@ -262,6 +269,7 @@ class Workflow:
                 errors.extend(report.errors)
             except Exception as exc:
                 errors.append(str(exc))
+            self.record_drives()
         if errors:
             self.state["safety_shutdown"] = dict(self.state.get("safety_shutdown") or {}, completed=False, errors=errors)
         if self.devices:

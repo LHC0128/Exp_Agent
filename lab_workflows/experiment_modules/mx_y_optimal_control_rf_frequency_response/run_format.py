@@ -2,6 +2,21 @@
 EXPERIMENT_ID = "mx-y-optimal-control-rf-frequency-response"
 DATA_TYPE = "Mx_Y_Optimal_Control_RF_Frequency_Response"
 RAW_FORMAT_VERSION = 1
+# 线圈键改按驱动能力核对，不再列 rf_coil；其余键沿用最优控制族的映射要求。
+REQUIRED_MAPPING_KEYS = (
+    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
+    "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
+    "Temp_Switch", "lockin_demod0", "Time_sequence_2",
+)
+# 线圈驱动能力（definition.drive_requirements 与预检共用），连接与收尾复用 Z 最优控制 RF 灵敏度：
+# - Z：闭环冻结任意波与外触发无限 Burst；恒定对照切 DC（经 DG 句柄写入并回读波形形状）；
+# - X：固定 DC 补偿，经驱动 set_dc / safe_off；
+# - Y：带 DC 偏置的外触发无限 Burst 正弦，经 DG 句柄写入，Y 接 MFLI 时预检拒绝。
+DRIVE_REQUIREMENTS = {
+    "Z_magnetic_field": frozenset({"dc", "arbitrary", "burst", "infinite_burst"}),
+    "X_magnetic_field": frozenset({"dc"}),
+    "Y_magnetic_field": frozenset({"dc", "sine", "burst", "infinite_burst"}),
+}
 
 # 与分析结果静态图同名的历史页交互数据；历史接口只读 results/ 顶层的 *.chart.json。
 CHART_SUFFIX = ".chart.json"

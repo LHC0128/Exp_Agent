@@ -76,7 +76,7 @@ def _scan_optimal_control(params, run_dir, devices, channels, actual_rate, devic
     shape = (frequencies.size, phases.size)
     arrays = {name: np.full(shape, np.nan) for name in ("r_mean_v", "r_std_v")}
     attempts = np.full(shape, -1, dtype=int); files = np.full(shape, "", dtype=object)
-    rf = devices["xy_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
+    rf = devices["y_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
     # 汇总记录最后一个点回读的实际采样率；频率与相位轴由参数校验保证非空。
     last_rate = actual_rate
     for fi, frequency in enumerate(frequencies):
@@ -129,7 +129,7 @@ def _scan_constant_control(params, run_dir, devices, channels, actual_rate, devi
     frequencies = build_frequency_axis(params)
     row = {name: np.full(frequencies.size, np.nan) for name in ("r_mean_v", "r_std_v")}
     attempts = np.full(frequencies.size, -1, dtype=int); files = np.full(frequencies.size, "", dtype=object)
-    rf = devices["xy_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
+    rf = devices["y_field"]; hf2 = devices["hf2"]; channel = channels["y_rf"]
     # 汇总记录最后一个点回读的实际采样率；频率轴由参数校验保证非空。
     last_rate = actual_rate
     for fi, frequency in enumerate(frequencies):

@@ -23,7 +23,7 @@ mapping_keys:
   lockin_demod0: {role: detection}
 required_devices: [GS200, signal_generator, lockin_amplifier]
 learned_notes:
-  - Z RF 使用连续正弦，Burst OFF；源相位通过 set_phase_adjust 修改，不使用外触发。
+  - Z RF 使用连续正弦，Burst OFF；源相位经 Z 驱动 set_phase（DG 上即 set_phase_adjust）修改，不使用外触发。
   - Demod0 Y 通过 AuxOut2 和物理电缆回到 Signal Input2，再送入 Demod3；不使用 adcselect=2 内部路由。
   - DirectAW 低 R 样本只保留诊断，不用于相位更新；收敛状态与步骤执行完成分开判断。
   - 保留原始频率／相位矩阵和逐频点格式，额外抢救文件不自动混入正常分析。
@@ -48,9 +48,9 @@ learned_notes:
 
 | 逻辑设备／信号 | 用途 |
 | --- | --- |
-| `dg_comp` CH1/CH2 | X/Y 正交任意波，INFinity Burst + 外部触发 |
+| `dg_comp` CH1/CH2 | X/Y 正交任意波，INFinity Burst + 外部触发；句柄由 X/Y 驱动 `require("arbitrary")` 取得 |
 | `dg_am` CH1/CH2 | 连续同相方波，连接 DirectAW 的外触发输入 |
-| `dg_sweep` CH1 | Z RF 连续正弦，Burst 与调制关闭；0 Hz 点关闭 Z 输出 |
+| Z 驱动（`Z_magnetic_field`） | Z RF 连续正弦，经驱动 `start_sine` / `set_phase` / `set_output` 写入，Burst 与调制关闭；0 Hz 点经 `set_dc(0)` 写 DC 0 V 并关输出；收尾 `safe_off()` |
 | `dg_sweep` CH2 | `Time_sequence_2`，本实验不以它产生 RF Burst |
 | `dg_mod` CH1/CH2 | Pump AOM 载波与脉冲门控，CH2 SYNC 关闭 |
 | GS200、`dg_laser` | 主磁场与 Pump/Probe DC 光功率 |
@@ -60,6 +60,11 @@ learned_notes:
 双主电压物理回环当前只支持 HF2。全局选用 MFLI 时，连接前拒绝启动；不会自动换输入、
 降频或回退设备。连接后输入统一高阻、DC 耦合。Aux 输出复用公共限值检查，缺少明确上下限禁止写入。
 参考时钟按设备库配置同步并严格回读。可选示波器连接失败不终止实验。
+
+X/Y/Z 线圈经驱动层（`lab_workflows/steps/field_drive.py`）按映射解析，能力在 `run_format.DRIVE_REQUIREMENTS` 声明：
+X/Y 需要任意波与外触发无限 Burst，Z 需要直流（0 Hz 基线）与正弦。X/Y 映射到 MFLI Signal Output 时预检按
+「需要 / 当前 / 改法」拒绝，不连接仪器。运行配置的 `drives` 记录各驱动的后端、端点与收尾后的指令状态；
+`rf_coil_shared_channel_note` 键按历史数据格式保留。
 
 ## 真实模块与可选择流程
 

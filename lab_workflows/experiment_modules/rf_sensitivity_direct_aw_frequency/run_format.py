@@ -7,6 +7,19 @@ from .models import RFDirectAWFrequencyParams
 EXPERIMENT_ID, DATA_TYPE = "rf-sensitivity-direct-aw-frequency", "RF_Field_Sensitivity_AW_FreqSweep_DirectAW"
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
+# 映射要求：线圈键按驱动能力核对，不再列 rf_coil；其余键同 DirectAW 共用要求。
+REQUIRED_MAPPING_KEYS = (
+    "main_magnetic_field", "Z_magnetic_field", "X_magnetic_field", "Y_magnetic_field",
+    "Pump_laser_power", "Probe_laser_power", "Pump_modulation", "Time_sequence",
+    "Temp_Switch", "lockin_demod0", "Time_sequence_2", "X_magnetic_field_AM", "Y_magnetic_field_AM",
+)
+# 线圈驱动能力：X/Y 直接任意波经外触发无限 Burst（DG 句柄）；Z RF 连续正弦（Burst 关闭）经驱动设置源相位，
+# 0 Hz 基线写 DC 0 V。X/Y 映射到 MFLI 输出时预检拒绝。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Y_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Z_magnetic_field": frozenset({"dc", "sine"}),
+}
 RESULT_FILES = ('analysis.json', 'analysis.yaml',
                 'freq_phase_heatmap.png', 'freq_phase_heatmap.pdf',
                 'freq_response_amplitude.png', 'freq_response_amplitude.pdf', 'freq_response_amplitude.chart.json',

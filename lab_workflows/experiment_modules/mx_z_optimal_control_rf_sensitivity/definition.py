@@ -3,9 +3,9 @@
 import json
 
 from ...experiments.contracts import ExperimentDefinition, WorkflowApi
-from ...experiments.requirements import OPTIMAL_CONTROL
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxZOptimalControlRFParams
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -55,7 +55,8 @@ DEFINITION = ExperimentDefinition(
     ),
     data_type="Mx_Z_Optimal_Control_RF_Sensitivity",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
-    required_mapping_keys=OPTIMAL_CONTROL,
+    required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program=(
         "experiments/Mx_Z_Optimal_Control_RF_Sensitivity.py"
@@ -65,7 +66,7 @@ DEFINITION = ExperimentDefinition(
     ),
     wiring_notes=(
         "Z_magnetic_field DG4000 CH1 输出最优控制；X_magnetic_field DG4000 CH1 输出固定 X DC 补偿。",
-        "rf_coil DG4000 CH2 输出带 Y DC 补偿偏置的 Y RF Burst；RFY=0 时切换为纯 DC 补偿输出。",
+        "Y_magnetic_field DG4000 CH2 输出带 Y DC 补偿偏置的 Y RF Burst；RFY=0 时切换为纯 DC 补偿输出。Y 需 DG 外触发无限 Burst，映射到 MFLI 输出时预检拒绝。",
         "Time_sequence_2 CH2 的 100 Hz、5 Vpp 方波需经分配后同时接入 Z 控制与 Y RF 两台 DG4000 的 Ext Trig，两路 Burst 均使用下降沿。",
         "软件只回读 Burst/触发配置，不能确认实体 BNC 分配线是否接通；运行前必须人工核对。",
         "锁相放大器 Demod0 以固定 Y RF 频率直接解调；Y RF 校相同步采集 R/X/Y，正式响应与噪声仍采集 R。",
