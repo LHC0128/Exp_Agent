@@ -39,6 +39,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Noise_Spectrum_XY_Demod3_R",
     required_devices=("GS200", "DG900", "DG4000", "lockin_amplifier"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Noise_Spectrum_XY_Demod3_R.py",
     analysis_program="experiments/Noise_Spectrum_XY_Demod3_R_plot.py",

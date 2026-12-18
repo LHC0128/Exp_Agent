@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, cast
 
 from lockin_amplifier import demod
 
 from .apply import _apply_generator_connected
-from .base import ControlRevisionConflict, _connect, _switch_off_after_failure
-from ..common import load_safety_limits, validate_safety_limit
+from .base import ControlRevisionConflict, OutputShutdownFailed, _connect, _switch_off_after_failure
+from ..common import load_safety_limits, validate_safety_limit, validate_safety_limits
 from .current_source import (
     _apply_6221_dc_connected,
     _apply_6221_waveform_connected,
@@ -23,12 +24,14 @@ from .current_source import (
 )
 from ..devices import ChannelRecord, DeviceRecord, short_resource
 from ..instrument_config import (
+    MAPPING_KEY_ALIASES,
     DeviceDefinition,
     Endpoint,
     load_device_definitions,
     load_mapping_document,
     public_device_library,
     public_physical_mappings,
+    resolve_mapping,
 )
 from .laser import (
     _apply_laser_scan_targets,
@@ -43,6 +46,7 @@ from .lockin import _read_hf2_state
 from ..lockin_control import apply_settings as apply_lockin_settings, capture as capture_lockin
 from .read import _read_target_connected
 from .scope import _read_scope_state
+from ..steps.field_drive import BACKEND_MFLI, DC, drive_limit_keys, endpoint_backend, mapping_entry, resolve_drive
 from .tec import _read_tec_state
 
 if TYPE_CHECKING:
@@ -72,31 +76,93 @@ def _short_device_resource(device: DeviceDefinition) -> str:
     return short_resource(device.resource)
 
 
+def _canonical(mapping_key: str) -> str:
+    return MAPPING_KEY_ALIASES.get(mapping_key, mapping_key)
+
+
+def canonical_mapping_items(mapping: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """按映射顺序列出 ``(本名, 配置)``：别名并入本名，本名已登记时跳过别名，只登记别名时按本名列出。"""
+    return [
+        (_canonical(key), config) for key, config in mapping.items()
+        if _canonical(key) == key or _canonical(key) not in mapping
+    ]
+
+
+def _stored_mapping(mapping: dict[str, Any], mapping_key: str) -> dict[str, Any]:
+    """按本名取映射文件中的条目；只登记了别名时取别名条目。"""
+    if mapping_key in mapping:
+        return mapping[mapping_key]
+    for alias, canonical in MAPPING_KEY_ALIASES.items():
+        if canonical == mapping_key and alias in mapping:
+            return mapping[alias]
+    raise KeyError(f"物理量 {mapping_key} 不存在或当前未映射")
+
+
 def _shared_aliases(mapping_key: str, mapping_document: dict[str, Any]) -> list[str]:
+    """同一共享通道组里的其他物理量；``rf_coil`` 这类本名的别名不算独立物理量。"""
     for members in mapping_document["constraints"]["shared_channel_groups"].values():
-        if mapping_key in members:
-            return [key for key in members if key != mapping_key]
+        if mapping_key in members or any(_canonical(key) == mapping_key for key in members):
+            return [key for key in members if _canonical(key) != mapping_key]
     return []
 
 
+def _output_entry(device: DeviceDefinition, endpoint: Endpoint) -> dict[str, Any]:
+    """信号输出端点的最小解析条目，字段与 ``resolve_mapping`` 一致，供驱动层判定后端与限值键。"""
+    return {"instrument": device.instrument, "model": device.model,
+            "device_library_id": device.device_id, "signal_output_idx": endpoint.index}
+
+
+def _control_kind(device: DeviceDefinition, endpoint: Endpoint | None) -> tuple[str, bool]:
+    """按设备类型与端点类型分派：锁相的 signal_output 端点是线圈驱动输出，与解调器读出分开。
+
+    信号输出只有驱动层支持的 MFLI 可写，HF2 信号输出只读。
+    """
+    kind, forced_read_only = _CONTROL_TYPES[device.instrument]
+    if device.instrument == "lockin_amplifier" and endpoint is not None and endpoint.kind == "signal_output":
+        return "lockin_output", endpoint_backend(_output_entry(device, endpoint)) != BACKEND_MFLI
+    return kind, bool(forced_read_only)
+
+
+def _output_safety_keys(mapping_key: str, device: DeviceDefinition, endpoint: Endpoint) -> list[str]:
+    """信号输出写入须同时满足的限值键：映射键与 ``<设备库ID>_signal_output_<n>``（同驱动层）。"""
+    return [mapping_key, f"{device.device_id}_signal_output_{endpoint.index}"]
+
+
+def _intersected_safety(keys: list[str], limits: dict[str, Any]) -> dict[str, Any]:
+    """多条限值取交集；任一条未登记完整 min/max 时不给范围，只说明哪条缺失。"""
+    rules = {key: dict(limits.get(key) or {}) for key in keys}
+    missing = [key for key, rule in rules.items() if rule.get("min") is None or rule.get("max") is None]
+    if missing:
+        return {"description": f"未登记安全限值：{'、'.join(missing)}；写入已禁用"}
+    return {
+        "min": max(float(rule["min"]) for rule in rules.values()),
+        "max": min(float(rule["max"]) for rule in rules.values()),
+        "description": f"取 {'、'.join(keys)} 的交集",
+    }
+
+
 def list_control_targets() -> dict[str, Any]:
-    """返回按 mapping.yaml 顺序排列的可控物理量，不访问任何硬件。"""
+    """返回按 mapping.yaml 顺序排列的可控物理量，不访问任何硬件。
+
+    别名（如 ``rf_coil``）不单列，统一按本名（``Y_magnetic_field``）显示。
+    """
     library = public_device_library()
     mapping_document = public_physical_mappings()
     devices = load_device_definitions()
     limits = load_safety_limits()
     targets: list[dict[str, Any]] = []
-    for mapping_key, config in mapping_document["mapping"].items():
-        # rf_coil 是 Y_magnetic_field 的历史别名，控制页只保留一个入口。
-        if mapping_key == "rf_coil":
-            continue
+    for mapping_key, config in canonical_mapping_items(mapping_document["mapping"]):
         device_id = str(config.get("device_id", "")).strip()
         device = devices.get(device_id)
         if not device or device.instrument not in _CONTROL_TYPES:
             continue
-        kind, forced_read_only = _CONTROL_TYPES[device.instrument]
         endpoint = Endpoint.from_dict(config.get("endpoint"))
-        safety = dict(limits.get(mapping_key) or {})
+        kind, read_only = _control_kind(device, endpoint)
+        if kind == "lockin_output":
+            assert endpoint is not None
+            safety = _intersected_safety(_output_safety_keys(mapping_key, device, endpoint), limits)
+        else:
+            safety = dict(limits.get(mapping_key) or {})
         targets.append({
             "mapping_key": mapping_key,
             "label": str(config.get("label", mapping_key)),
@@ -110,12 +176,9 @@ def list_control_targets() -> dict[str, Any]:
                 {"kind": endpoint.kind, "index": endpoint.index}
                 if endpoint else None
             ),
-            "shared_mapping_keys": (
-                [] if mapping_key == "Y_magnetic_field"
-                else _shared_aliases(mapping_key, mapping_document)
-            ),
+            "shared_mapping_keys": _shared_aliases(mapping_key, mapping_document),
             "safety": safety,
-            "read_only": bool(forced_read_only),
+            "read_only": read_only,
         })
     return {
         "device_library_revision": library["revision"],
@@ -135,6 +198,7 @@ def _resolve_control_target(
         or catalog["physical_mapping_revision"] != physical_mapping_revision
     ):
         raise ControlRevisionConflict("设备库或物理量映射已变化，请重新加载后再操作")
+    mapping_key = _canonical(mapping_key)
     target = next(
         (item for item in catalog["targets"] if item["mapping_key"] == mapping_key),
         None,
@@ -160,7 +224,7 @@ def _target_record(
         "lockin_amplifier": device.model.upper(),
     }
     options = {"device_id": device.device_id, **device.connection}
-    mapping = load_mapping_document()["mapping"][target["mapping_key"]]
+    mapping = _stored_mapping(load_mapping_document()["mapping"], target["mapping_key"])
     options.update({
         key: value
         for key, value in mapping.items()
@@ -213,11 +277,29 @@ def read_control_target(
     }
 
 
+def _mapped_signal_outputs(device_id: str) -> dict[int, str]:
+    """该锁相上已映射为物理量的信号输出：``{输出索引: 物理量本名}``。"""
+    result: dict[int, str] = {}
+    for key, config in canonical_mapping_items(load_mapping_document()["mapping"]):
+        endpoint = Endpoint.from_dict(config.get("endpoint"))
+        if (str(config.get("device_id", "")).strip() == device_id
+                and endpoint is not None and endpoint.kind == "signal_output"):
+            result[endpoint.index] = key
+    return result
+
+
 def apply_control_target_lockin(mapping_key: str, device_library_revision: str,
                                 physical_mapping_revision: str, settings: dict) -> dict[str, Any]:
     target, device, endpoint = _resolve_control_target(mapping_key, device_library_revision, physical_mapping_revision)
     if device.instrument != "lockin_amplifier" or endpoint is None or endpoint.kind != "demod":
         raise ValueError("控制目标不是锁相放大器解调端点")
+    output = settings.get("signal_output")
+    if output is not None and not (output.get("enabled") is False and set(output) <= {"index", "enabled"}):
+        # 已映射成物理量的信号输出只经该物理量的卡片写入，限值按映射键与端口键取交集；关闭输出不受限。
+        bound = _mapped_signal_outputs(device.device_id).get(int(output["index"]))
+        if bound is not None:
+            raise PermissionError(
+                f"Signal Output {int(output['index']) + 1} 已映射为 {bound}，请在该物理量的控制卡片中设置")
     record = _target_record(target, device, endpoint)
     instrument = cast("Lockin", _connect(record))
     try:
@@ -246,6 +328,90 @@ def capture_control_target_lockin(mapping_key: str, device_library_revision: str
         return capture_lockin(instrument, device.device_id, endpoint.index, settings, cancellation_check=cancellation_check)
     finally:
         instrument.disconnect()
+
+
+def _normalize_output_settings(settings: dict[str, Any]) -> tuple[float | None, bool | None]:
+    """锁相信号输出控制只开放直流偏置与输出开关。
+
+    偏置写入沿用驱动层 ``set_dc``：非零开输出、严格零关输出；只关输出时不带偏置。
+    """
+    unknown = sorted(set(settings) - {"offset_v", "output"})
+    if unknown:
+        raise ValueError("锁相信号输出只支持 offset_v 与 output: " + ", ".join(unknown))
+    offset, output = settings.get("offset_v"), settings.get("output")
+    if output is not None and not isinstance(output, bool):
+        raise TypeError("output 必须是布尔值")
+    if offset is None:
+        if output is None:
+            raise ValueError("锁相信号输出设置至少提供 offset_v 或 output")
+        if output:
+            raise ValueError("开启输出须同时给出非零直流偏置")
+        return None, False
+    if isinstance(offset, bool) or not isinstance(offset, (int, float)) or not math.isfinite(offset):
+        raise ValueError(f"直流偏置 {offset!r} 必须是有限数值")
+    offset = float(offset)
+    if output is False and offset != 0.0:
+        raise ValueError("非零直流偏置写入后即开启输出；只关闭输出时不要同时提交偏置")
+    if output is True and offset == 0.0:
+        raise ValueError("0 V 偏置会关闭输出；开启输出需要非零偏置")
+    return offset, output
+
+
+def _safe_off_after_failure(drive, mapping_key: str, error: Exception) -> None:
+    """写入失败后经驱动 ``safe_off`` 关输出并归零；收尾也失败时上报。
+
+    在写入异常的处理块内调用：收尾异常的 ``__context__`` 即原写入错误，异常链完整保留。
+    """
+    try:
+        drive.safe_off()
+    except Exception as off_error:
+        raise OutputShutdownFailed(
+            f"{error}；[安全收尾失败] {mapping_key} 信号输出关闭或归零失败，"
+            f"输出可能仍开启，请到设备页核对：{off_error}"
+        ) from off_error
+
+
+def apply_control_target_lockin_output(
+    mapping_key: str, device_library_revision: str,
+    physical_mapping_revision: str, settings: dict[str, Any]
+) -> dict[str, Any]:
+    """经 ``field_drive.resolve_drive`` 写锁相信号输出（线圈驱动）的直流偏置或关闭输出，写后回读。
+
+    - 限值按映射键与 ``<设备库ID>_signal_output_<n>`` 取交集，连接前先校验；
+    - 只写信号输出、量程与混频使能节点，不写任何解调器；
+    - 写入失败时 ``safe_off`` 关输出并归零。
+    """
+    target, device, endpoint = _resolve_control_target(
+        mapping_key, device_library_revision, physical_mapping_revision
+    )
+    if target["kind"] != "lockin_output" or endpoint is None or endpoint.kind != "signal_output":
+        raise TypeError(f"{mapping_key} 不是锁相信号输出")
+    if target["read_only"]:
+        raise PermissionError(f"{target['mapping_key']} 映射到 {device.model} 信号输出，驱动层只支持 MFLI，只读")
+    offset, _ = _normalize_output_settings(dict(settings))
+    key = target["mapping_key"]
+    mapping = resolve_mapping()
+    if offset is not None:
+        limits = load_safety_limits()
+        keys = drive_limit_keys(key, mapping_entry(mapping, key))
+        for value in (0.0, offset):
+            validate_safety_limits(keys, value, limits)
+    record = _target_record(target, device, endpoint)
+    instrument = cast("Lockin", _connect(record))
+    try:
+        drive = resolve_drive(key, mapping=mapping, needs={DC}, devices={"lockin": instrument})
+        try:
+            if offset is not None:
+                drive.set_dc(offset)
+            else:
+                drive.set_output(False)
+        except Exception as exc:
+            _safe_off_after_failure(drive, key, exc)
+            raise
+        snapshot = _read_target_connected(target, record, endpoint, instrument)
+    finally:
+        instrument.disconnect()
+    return _control_response(target, snapshot)
 
 
 def read_control_targets(

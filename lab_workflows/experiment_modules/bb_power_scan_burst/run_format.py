@@ -9,6 +9,13 @@ DATA_TYPE = "bb_rpump_power_scan_burst"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = ("main_magnetic_field", "Pump_laser_power", "Probe_laser_power", "Pump_modulation",
                          "Time_sequence", "Temp_Switch", "scope_waveform")
+# 线圈驱动能力（definition.drive_requirements 与预检共用）：本实验不用 X/Y/Z 场，只确保它们归零关闭，
+# 经驱动 safe_off() 按映射端点执行，DG 通道或 MFLI 输出均可。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"dc"}),
+    "Y_magnetic_field": frozenset({"dc"}),
+    "Z_magnetic_field": frozenset({"dc"}),
+}
 
 
 def format_block_reason(config):

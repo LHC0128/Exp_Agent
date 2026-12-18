@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { deviceRows, formatValue, InstrumentMonitorPage, type MonitorResponse } from "./InstrumentMonitorPage";
+import { deviceRows, formatValue, InstrumentMonitorPage, switchState, type MonitorResponse } from "./InstrumentMonitorPage";
 
 const now = Date.now() / 1000;
 const stamp = (value: unknown, phase = "run") => ({ value, method: "set_x", timestamp: now - 2, phase });
@@ -47,6 +47,21 @@ describe("仪器监控行整理", () => {
   it("锁相节点按解调器分行并去掉设备前缀", () => {
     const [row] = deviceRows(response.devices[1]);
     expect(row).toMatchObject({ key: "demods 0", label: "锁相 R", detail: "demods/0/rate 1000", state: "none" });
+  });
+
+  it("锁相信号输出（Y 线圈驱动）按 sigouts/<n>/on 的 0/1 判开关，电平进详情", () => {
+    const y = [{ key: "Y_magnetic_field", label: "Y方向磁场" }];
+    const device = { ...response.devices[1], entries: [
+      { channel: null, quantity: "/dev1/sigouts/0/on", set: stamp(1), read: null, mappings: y },
+      { channel: null, quantity: "/dev1/sigouts/0/offset", set: stamp(0.2), read: null, mappings: y },
+      { channel: null, quantity: "/dev1/demods/0/enable", set: stamp(1), read: null, mappings: [] },
+    ] };
+    const rows = deviceRows(device);
+    expect(rows.find(row => row.key === "sigouts 0")).toMatchObject({ label: "Y方向磁场", state: "on", detail: "sigouts/0/offset 0.2" });
+    // 解调器 enable 是数据传输开关，不算输出。
+    expect(rows.find(row => row.key === "demods 0")).toMatchObject({ state: "none" });
+    expect(switchState("/dev1/sigouts/0/on", 0)).toBe(false);
+    expect(switchState("/dev1/demods/0/enable", 1)).toBeUndefined();
   });
 
   it("格式化数值、布尔与多参数", () => {

@@ -992,7 +992,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "按资源复用；不占用 rf_coil 别名；TEC 串口失败告警跳过"
+          "按资源复用；Y 通道按 Y_magnetic_field 取用；TEC 串口失败告警跳过"
         ]
       },
       {

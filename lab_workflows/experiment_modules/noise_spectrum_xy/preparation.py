@@ -12,15 +12,19 @@ from ...common import load_mapping, load_safety_limits, validate_safety_limit
 from ...instrument_config import instrument_config_snapshot
 from ...lockin_compatibility import require_lockin_compatibility
 from ...experiment_runtime import check_cancelled
-from ...steps import DeviceSession, connect_signal_generator_routes, synchronize_connected_clocks, configure_temperature_control
+from ...steps import (DeviceSession, RoutedSignalGenerator, connect_signal_generator_routes,
+                      synchronize_connected_clocks, configure_temperature_control)
+from ...steps.field_drive import ARBITRARY, INFINITE_BURST, drive_requirement_errors, resolve_drive
 from ...steps.safety_shutdown import disconnect_device_mapping
 from ...steps.temperature import tec_mapping
 from .models import NoiseSpectrumXYParams
+from .run_format import DRIVE_REQUIREMENTS
 from ._helpers import _RuntimeCancellation, set_temp_switch
 
 if TYPE_CHECKING:
     from ...device_types import Lockin
-    from ...steps.routed_signal_generator import RoutedSignalGenerator
+
+X_KEY, Y_KEY, Z_KEY = "X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"
 
 
 class NoiseXyDevices(TypedDict):
@@ -60,9 +64,30 @@ def build_target_scan_axes(params: NoiseSpectrumXYParams, limits):
     return target_freq_hz, envelope_v
 
 
-def connect_instruments(mapping, *, on_failure=None):
-    """按既有路由连接设备；失败释放已建立的连接。"""
+def resolve_coil_drive(session, drives, key, mapping, requirements, root):
+    """按映射解析线圈驱动并记入 ``drives``；记入在先，后续步骤失败时调用方仍能按驱动收尾。"""
+    drives[key] = resolve_drive(key, mapping=mapping, needs=requirements[key], session=session, root=root)
+    return drives[key]
+
+
+def coil_route(session, semantic, drive, capability):
+    """DG 专有能力句柄作路由项；会话名保持 ``<路由名>:<映射键>``，连接失败收尾按名找回端点。"""
+    route = drive.require(capability)
+    session.bind(f"{semantic}:{drive.mapping_key}", route.device)
+    return route
+
+
+def connect_instruments(mapping, *, on_failure=None, drives=None, drive_requirements=DRIVE_REQUIREMENTS,
+                        root=None):
+    """按映射连接设备；失败释放已建立的连接。
+
+    X/Y/Z 线圈经 ``resolve_drive`` 按 ``drive_requirements`` 解析，驱动就地写入调用方的
+    ``drives``。需要 DG 专有能力（外触发 Burst、任意波）的线圈以驱动句柄进入 ``dg_comp`` /
+    ``dg_sweep`` 路由，逻辑通道与迁移前相同（X→1、Y→2、Z→1、Time_sequence_2→2）；只需关断的
+    线圈不进路由，由驱动 ``safe_off()`` 处理。
+    """
     devices = {}
+    drives = {} if drives is None else drives
     session = DeviceSession()
 
     try:
@@ -74,33 +99,31 @@ def connect_instruments(mapping, *, on_failure=None):
         print(f"GS200 已连接: {gs.idn()}")
         devices["gs200"] = gs
 
-        # ---- DG4000: X/Y 补偿磁场（Burst 载波输出） ----
-        dg_comp_cfg = mapping["X_magnetic_field"]
-        dg_comp, _ = connect_signal_generator_routes(
-            session,
-            "dg_comp",
-            {
-                "x": ("X_magnetic_field", dg_comp_cfg),
-                "y": ("Y_magnetic_field", mapping["Y_magnetic_field"]),
-            },
-            logical_channels={"x": 1, "y": 2},
-        )
+        # ---- X/Y 补偿磁场：外触发无限 Burst 正弦，设备与通道取自驱动解析 ----
+        xy_routes = {}
+        for channel, key in ((1, X_KEY), (2, Y_KEY)):
+            drive = resolve_coil_drive(session, drives, key, mapping, drive_requirements, root)
+            xy_routes[channel] = coil_route(session, "dg_comp", drive, INFINITE_BURST)
+        # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+        dg_comp = session.bind("dg_comp", RoutedSignalGenerator(xy_routes))  # pyright: ignore[reportAbstractUsage]
         print(f"补偿场 DG4000 已连接: {dg_comp.idn()}")
-        # Y 通道: 通过同一设备 CH2 控制
         devices["dg_comp"] = dg_comp
 
-        # ---- DG4000: Z 磁场关闭；Time_sequence_2 为 dg_comp 共用外触发 ----
-        dg_sweep_cfg = mapping["Z_magnetic_field"]
-        dg_sweep, _ = connect_signal_generator_routes(
+        # ---- Z 磁场：只关断时只经驱动；需要任意波时以驱动句柄进 dg_sweep 逻辑通道 1 ----
+        z_drive = resolve_coil_drive(session, drives, Z_KEY, mapping, drive_requirements, root)
+        sweep_routes = {}
+        if ARBITRARY in drive_requirements[Z_KEY]:
+            sweep_routes[1] = coil_route(session, "dg_sweep", z_drive, ARBITRARY)
+        # ---- Time_sequence_2：dg_comp 共用外触发，逻辑通道 2 ----
+        sequence, _ = connect_signal_generator_routes(
             session,
             "dg_sweep",
-            {
-                "z": ("Z_magnetic_field", dg_sweep_cfg),
-                "sequence_2": ("Time_sequence_2", mapping["Time_sequence_2"]),
-            },
-            logical_channels={"z": 1, "sequence_2": 2},
+            {"sequence_2": ("Time_sequence_2", mapping["Time_sequence_2"])},
+            logical_channels={"sequence_2": 2},
         )
-        print(f"Z 场 DG4000 已连接: {dg_sweep.idn()}")
+        sweep_routes.update(sequence.routes)
+        dg_sweep = session.bind("dg_sweep", RoutedSignalGenerator(sweep_routes))  # pyright: ignore[reportAbstractUsage]
+        print(f"Z 场/外触发 DG4000 已连接: {dg_sweep.idn()}")
         devices["dg_sweep"] = dg_sweep
 
         # ---- DG4000: Pump 调制 ----
@@ -181,20 +204,24 @@ def connect_instruments(mapping, *, on_failure=None):
     return devices, session
 
 
-def synchronize_devices(devices, mapping):
-    """连接与同步分开；失败由会话先安全关断再释放连接。"""
-    return synchronize_connected_clocks(
-            devices,
-            mapping,
-            {
-                "dg_comp": "X_magnetic_field",
-                "dg_sweep": "Z_magnetic_field",
-                "dg_mod": "Pump_modulation",
-                "dg_temp": "Temp_Switch",
-                "dg_laser": "Pump_laser_power",
-                "hf2": "lockin_demod0",
-            },
-        )
+def synchronize_devices(devices, mapping, drives=None):
+    """连接与同步分开；失败由会话先安全关断再释放连接。
+
+    线圈驱动所在设备一并同步；与路由同台时按物理设备去重，不重复写入。
+    """
+    clock_devices = dict(devices)
+    assignments = {
+        "dg_comp": "X_magnetic_field",
+        "dg_sweep": "Z_magnetic_field",
+        "dg_mod": "Pump_modulation",
+        "dg_temp": "Temp_Switch",
+        "dg_laser": "Pump_laser_power",
+        "hf2": "lockin_demod0",
+    }
+    for key, drive in (drives or {}).items():
+        clock_devices[f"drive:{key}"] = drive.device
+        assignments[f"drive:{key}"] = key
+    return synchronize_connected_clocks(clock_devices, mapping, assignments)
 
 
 def connect_devices(mapping):
@@ -205,19 +232,19 @@ def connect_devices(mapping):
         disconnect_device_mapping(devices)
         raise
 
-def configure_initial_outputs(devices, params: NoiseSpectrumXYParams, mapping, limits):
-    """设置固定输出和温度；调用方负责统一安全收尾。"""
+def configure_initial_outputs(devices, params: NoiseSpectrumXYParams, mapping, limits, drives):
+    """设置固定输出和温度；调用方负责统一安全收尾。Z 经驱动归零关断，端点按映射。"""
     tec = devices["tec"]
     gs = devices["gs200"]
     dg_laser = devices["dg_laser"]
     dg_sweep = devices["dg_sweep"]
     dg_temp = devices["dg_temp"]
+    z_drive = drives[Z_KEY]
     gs.set_source_function(mapping["main_magnetic_field"]["source_function"])
     # GS200 保留硬件级电流保护。
     gs.set_current_limit(limits["main_magnetic_field"]["max"] / 1000.0)
     validate_safety_limit("Z_magnetic_field", 0.0, limits)
-    dg_sweep.setup_dc(0.0, channel=1)
-    dg_sweep.set_output(False, channel=1)
+    z_drive.safe_off()
     dg_sweep.set_output(False, channel=2)
     check_cancelled()
     # ---- 1. Pump 光功率 ----
@@ -249,8 +276,7 @@ def configure_initial_outputs(devices, params: NoiseSpectrumXYParams, mapping, l
 
     # ---- 6. Z 磁场输出确认关闭 ----
     validate_safety_limit("Z_magnetic_field", 0.0, limits)
-    dg_sweep.setup_dc(0.0, channel=1)
-    dg_sweep.set_output(False, channel=1)
+    z_drive.safe_off()
     dg_sweep.set_output(False, channel=2)
     print("Z 磁场: DC 0V, 输出 OFF (本实验不使用)")
 
@@ -270,8 +296,9 @@ def configure_temperature(devices, params):
 
     return temperature_status
 
-def build_run_config(params: NoiseSpectrumXYParams, project_root, clock_sources, timestamp, target_frequencies, envelopes):
-    """保存原参数、扫描轴和设备快照，保持历史字段不变。"""
+def build_run_config(params: NoiseSpectrumXYParams, project_root, clock_sources, timestamp, target_frequencies, envelopes,
+                     *, drives=None):
+    """保存原参数、扫描轴和设备快照，保持历史字段不变；传入线圈驱动时另存 ``drives`` 快照。"""
     fixed_params = {
         "Pump_laser_power": params.pump_laser_power,
         "Probe_laser_power": params.probe_laser_power,
@@ -360,6 +387,9 @@ def build_run_config(params: NoiseSpectrumXYParams, project_root, clock_sources,
             "DAQ_rate_Sa_s": params.hf2_daq_rate,
         },
     }
+    if drives:
+        # 线圈驱动快照：后端、端点、线圈/回路、限值键与最后命令状态。
+        config["drives"] = {key: drive.snapshot() for key, drive in drives.items()}
     return config
 
 
@@ -371,8 +401,11 @@ def preflight(params, project_root):
         raise ValueError("；".join(errors))
     from ...instrument_config import validate_mapping_usage
     from ...experiments.requirements import NOISE_SPECTRUM_XY
-    validate_mapping_usage(NOISE_SPECTRUM_XY, project_root)
     mapping = load_mapping(project_root)
+    # 线圈端点能力先于通道冲突检查：报错写明需要什么、当前接在哪、怎么改。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(NOISE_SPECTRUM_XY, project_root)
     require_lockin_compatibility("noise-spectrum-xy", params.to_external(), mapping=mapping)
     limits = load_safety_limits(project_root)
     axes = build_target_scan_axes(params, limits)

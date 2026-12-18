@@ -1,11 +1,13 @@
 """Probe AM 收尾关闭载波、噪声与 Z 可控噪声；保留主场、光功率及 Pump 门控。"""
 from ...steps import DGChannelShutdown, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, TemperatureSwitchRestore, run_safety_shutdown
+from .excitation import Z_CHANNEL
 
 
 def safe_scan_outputs_off(devices, mapping):
     carrier_channel = int(mapping["Probe_AOM_Carrier"]["channel"])
     noise_channel = int(mapping["Probe_AOM_AM"]["channel"])
-    z_channel = int(mapping["Z_magnetic_field"]["channel"])
+    # dg_sweep 路由按逻辑通道转发：Z 固定为逻辑 1，实际通道由连接时的驱动句柄决定。
+    z_channel = Z_CHANNEL
     return run_safety_shutdown(
         dg_channels=(DGChannelShutdown(devices.get("dg_comp"), 1, "X_magnetic_field", "X 正弦控制"),
             DGChannelShutdown(devices.get("dg_comp"), 2, "Y_magnetic_field", "Y 正弦控制"),

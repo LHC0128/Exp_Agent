@@ -8,15 +8,25 @@ from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...experiments.requirements import PROBE_AM_NOISE_SPECTRUM_XY
 from ...experiment_runtime import check_cancelled
-from ...steps import DeviceSession, connect_signal_generator_routes, synchronize_connected_clocks
+from ...steps import DeviceSession, RoutedSignalGenerator, connect_signal_generator_routes, synchronize_connected_clocks
+from ...steps.field_drive import ARBITRARY, INFINITE_BURST, drive_requirement_errors
 from ...steps.temperature import tec_mapping
 from ..noise_spectrum_xy.models import NoiseSpectrumXYParams
-from ..noise_spectrum_xy.preparation import build_target_scan_axes
+from ..noise_spectrum_xy.preparation import build_target_scan_axes, coil_route, resolve_coil_drive
 from ..noise_spectrum_xy.phase import validate_sine_peak
 from ..noise_spectrum_xy.excitation import validate_pump_levels, validate_trigger_square_levels
 from .models import NoiseSpectrumXYProbeAMParams
-from .excitation import generate_probe_am_waveforms
+from .excitation import Z_CHANNEL, generate_probe_am_waveforms
 from .safety import safe_connection_outputs_off
+
+# 驱动能力（definition.drive_requirements 与预检共用）：X/Y 是外触发无限 Burst 正弦，按 Burst 相位校准；
+# Z 可控噪声与 Probe_AOM_AM 噪声都是任意波。四者都只能接 DG 通道。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"sine", "burst", "infinite_burst"}),
+    "Y_magnetic_field": frozenset({"sine", "burst", "infinite_burst"}),
+    "Z_magnetic_field": frozenset({"arbitrary"}),
+    "Probe_AOM_AM": frozenset({"arbitrary"}),
+}
 
 
 def validate_noise_output_levels(params, limits):
@@ -34,8 +44,11 @@ def preflight(params, root):
     errors = params.validate(root)
     if errors:
         raise ValueError("；".join(errors))
-    validate_mapping_usage(PROBE_AM_NOISE_SPECTRUM_XY, root)
     mapping, limits = load_mapping(root), load_safety_limits(root)
+    # 驱动端点能力先于通道冲突检查：报错写明需要什么、当前接在哪、怎么改。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(PROBE_AM_NOISE_SPECTRUM_XY, root)
     require_lockin_compatibility("noise-spectrum-xy-uncontrolled-probe-am", params.to_external(), mapping=mapping)
     axes = build_target_scan_axes(params, limits)
     validate_sine_peak(params.xy_calib_envelope_v, limits)
@@ -47,21 +60,22 @@ def preflight(params, root):
     return params, mapping, limits, axes
 
 
-def synchronize_devices(devices, mapping):
-    """连接与同步分开；失败由会话先安全关断再释放连接。"""
-    return synchronize_connected_clocks(
-        devices,
-        mapping,
-        {
-            "dg_comp": "X_magnetic_field",
-            "dg_sweep": "Z_magnetic_field",
-            "dg_mod": "Pump_modulation",
-            "dg_temp": "Temp_Switch",
-            "dg_laser": "Pump_laser_power",
-            "hf2": "lockin_demod0",
-            "dg_probe_am": "Probe_AOM_Carrier",
-        },
-    )
+def synchronize_devices(devices, mapping, drives=None):
+    """连接与同步分开；失败由会话先安全关断再释放连接。线圈驱动所在设备按物理设备去重一并同步。"""
+    clock_devices = dict(devices)
+    assignments = {
+        "dg_comp": "X_magnetic_field",
+        "dg_sweep": "Z_magnetic_field",
+        "dg_mod": "Pump_modulation",
+        "dg_temp": "Temp_Switch",
+        "dg_laser": "Pump_laser_power",
+        "hf2": "lockin_demod0",
+        "dg_probe_am": "Probe_AOM_Carrier",
+    }
+    for key, drive in (drives or {}).items():
+        clock_devices[f"drive:{key}"] = drive.device
+        assignments[f"drive:{key}"] = key
+    return synchronize_connected_clocks(clock_devices, mapping, assignments)
 
 
 def connect_instruments(ctx):
@@ -86,27 +100,28 @@ def connect_instruments(ctx):
         gs.set_current_limit(ctx.limits["main_magnetic_field"]["max"] / 1000.0)
         devices["gs200"] = gs
 
-        # ---- DG4000: X/Y 补偿磁场（Burst 载波输出） ----
-        dg_comp_cfg = mapping["X_magnetic_field"]
-        dg_comp, _ = connect_signal_generator_routes(
-            session, "dg_comp",
-            {"x": ("X_magnetic_field", dg_comp_cfg), "y": ("Y_magnetic_field", mapping["Y_magnetic_field"])},
-            logical_channels={"x": 1, "y": 2},
-        )
+        # ---- X/Y 补偿磁场：外触发无限 Burst 正弦，设备与通道取自驱动解析 ----
+        xy_routes = {}
+        for channel, key in ((1, "X_magnetic_field"), (2, "Y_magnetic_field")):
+            drive = resolve_coil_drive(session, ctx.drives, key, mapping, DRIVE_REQUIREMENTS, ctx.root)
+            xy_routes[channel] = coil_route(session, "dg_comp", drive, INFINITE_BURST)
+        # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+        dg_comp = session.bind("dg_comp", RoutedSignalGenerator(xy_routes))  # pyright: ignore[reportAbstractUsage]
         print(f"补偿场 DG4000 已连接: {dg_comp.idn()}")
         devices["dg_comp"] = dg_comp
 
-        # ---- DG4000: Z 可控噪声与 Time_sequence_2 共用外触发 ----
-        sequence_cfg = mapping["Time_sequence_2"]
-        dg_sweep_cfg = mapping["Z_magnetic_field"]
-        dg_sweep, _ = connect_signal_generator_routes(
+        # ---- Z 可控噪声（任意波，驱动句柄进逻辑通道 1）与 Time_sequence_2 共用外触发（逻辑通道 2） ----
+        z_drive = resolve_coil_drive(session, ctx.drives, "Z_magnetic_field", mapping, DRIVE_REQUIREMENTS, ctx.root)
+        sweep_routes = {Z_CHANNEL: coil_route(session, "dg_sweep", z_drive, ARBITRARY)}
+        sequence, _ = connect_signal_generator_routes(
             session, "dg_sweep",
-            {"z": ("Z_magnetic_field", dg_sweep_cfg), "sequence_2": ("Time_sequence_2", sequence_cfg)},
-            logical_channels={"z": 1, "sequence_2": 2},
+            {"sequence_2": ("Time_sequence_2", mapping["Time_sequence_2"])},
+            logical_channels={"sequence_2": 2},
         )
-        z_channel = int(dg_sweep_cfg["channel"])
-        dg_sweep.set_output(False, channel=z_channel)
-        dg_sweep.set_voltage_unit("VPP", channel=z_channel)
+        sweep_routes.update(sequence.routes)
+        dg_sweep = session.bind("dg_sweep", RoutedSignalGenerator(sweep_routes))  # pyright: ignore[reportAbstractUsage]
+        dg_sweep.set_output(False, channel=Z_CHANNEL)
+        dg_sweep.set_voltage_unit("VPP", channel=Z_CHANNEL)
         print(f"XY 外触发 DG4000 已连接: {dg_sweep.idn()}")
         devices["dg_sweep"] = dg_sweep
 

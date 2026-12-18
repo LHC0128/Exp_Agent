@@ -337,7 +337,10 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
     const timer = setTimeout(() => {
       api<WiringComparison>("/api/wiring/diff", {
         method: "POST",
-        body: JSON.stringify({ current: draft.current, target: targetPlan ?? emptyPlan(), objects }),
+        // 只比较目标涉及的端口，与服务端实验差异同一口径；片段用来识别同一分配的其他支路。
+        body: JSON.stringify({
+          current: draft.current, target: targetPlan ?? emptyPlan(), objects, scope: "target", fragments: draft.fragments,
+        }),
       }).then(value => {
         if (token !== diffToken.current) return;
         setDraftDiff(value); setDiffError("");
@@ -347,7 +350,7 @@ export function WiringEditor({ experimentId, experimentTitle, active: visible = 
       }).finally(() => { if (token === diffToken.current) setDiffLoading(false); });
     }, 200);
     return () => clearTimeout(timer);
-  }, [showDiff, visible, dirty, serverDiff, draft.current, targetPlan, objects]);
+  }, [showDiff, visible, dirty, serverDiff, draft.current, draft.fragments, targetPlan, objects]);
 
   useEffect(() => { setTicked(targetKey ? loadTicked(targetKey) : []); }, [targetKey]);
   const visibleItems = useMemo(() => draftDiff ? checklistItems(draftDiff.checklist) : [], [draftDiff]);

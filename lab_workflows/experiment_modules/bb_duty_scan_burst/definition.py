@@ -50,6 +50,7 @@ ADAPTER = BBDutyAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, BBDutySc
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/bb_duty_scan_burst.md", id=run_format.EXPERIMENT_ID, title="BB Pump 占空比扫描", category="measurement",
     family="bb-scan", variant="burst", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "信号发生器", "SDS", "TEC103"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=BBDutyScanBurstParams.schema_version,
     acquisition_program="experiments/BB_Rpump_DutyScan_Burst.py", analysis_program="experiments/BB_Rpump_DutyScan_Burst_plot.py",
     wiring_notes=("Pump_modulation 连续载波经过 RF 开关驱动 AOM，Time_sequence 的固定 TTL 0/5 V 脉冲控制 RF 开关。",

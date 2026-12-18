@@ -14,7 +14,7 @@ import yaml
 from test_support import scaled_timeout
 from lockin_amplifier import daq
 from ...common import WorkflowCancelled, load_mapping
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition, excitation, stages
 from .models import NoiseSpectrumXYDemod3RParams
@@ -172,7 +172,9 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
     monkeypatch.setattr(preparation, "GS200Instrument", lambda *a: rig.gs)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "create_lockin", lambda cfg: rig.hfi)
-    monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    # 线圈驱动经 resolve_drive 首次连接 DG 时走 field_drive 的工厂；同一 resource 在会话内复用。
+    for module in (routed_signal_generator, field_drive):
+        monkeypatch.setattr(module, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
     def clocks(*args, **kwargs):
         if rig.clock_error:
             raise RuntimeError("时钟回读失败")
@@ -520,6 +522,25 @@ def test_real_full_entry_subprocess_writes_raw_and_shutdown(tmp_path):
         np.testing.assert_array_equal(raw["r_mean_V"], [[2, 3, 4], [5, 6, 7]])
     config = yaml.safe_load((files[0].parents[1] / "experiment_config.yaml").read_text(encoding="utf-8"))
     assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    # 线圈驱动快照：X/Y 为 DG 任意波 Burst 句柄，Z 只经驱动关断，收尾后为 off。
+    drives = config["drives"]
+    assert set(drives) == {"X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"}
+    assert drives["X_magnetic_field"]["needs"] == ["burst", "infinite_burst", "arbitrary"]
+    assert drives["Z_magnetic_field"]["needs"] == ["dc"] and drives["Z_magnetic_field"]["commanded"]["mode"] == "off"
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """X/Y 依赖 DG 任意波与外触发 Burst：Y 改接 MFLI 输出时预检拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import assert_y_capability_rejection, use_y_on_mfli
+    from .definition import DEFINITION
+
+    use_y_on_mfli(rig.root)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params)
+    assert_y_capability_rejection(str(caught.value))
+    assert "任意波" in str(caught.value)
+    assert not rig.events and not rig.gs.mock_calls
+    assert DEFINITION.effective_drive_requirements() == preparation.run_format.DRIVE_REQUIREMENTS
 
 
 def fake_session_main():
