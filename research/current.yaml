@@ -37,7 +37,7 @@ focus:
     since: 2026-12-18
     why: 用户判断温控引入噪声，TEC103 正在升级为新 TEC；升级前后同条件对比，定出温控噪声在底噪中的份额。
     now: 温控为外部。TEC103 已接到另一台电脑升级，用户在那台电脑监控，本机不能下发目标也不能读温度；params 不再登记 TEC，SET_TEC_TARGET 在预检拒绝，其余实验跳过 TEC 并在运行记录写 temperature.mode = external。agent 需要温度时问用户。Temp_Switch 是否仍接到加热回路待用户确认；若已不接，温控关闭窗口对气室无物理作用。
-    next: 新 TEC 接回后恢复 temperature 映射（驱动可能重写），按 1215_203941 与 1216_162300 的参数复跑 mx-rf-amplitude-sensitivity-scan，与两条 pre_tec_upgrade 基线对比。
+    next: 新 TEC 接回后恢复 temperature 映射（驱动可能重写），按 1215_203941 与 1216_162300 的参数复跑 mx-rf-amplitude-sensitivity-scan，与升级前基线 mx_amp_scan_standard_floor_min（26.9 µrad/√Hz）和 mx_amp_scan_sine_floor_4vpp（0.705 µrad/√Hz）对比；这两批运行时 TEC103 在位、由温控器自身闭环，实验不下发目标。
 
 parameters:
   - id: main_field_K_f
@@ -127,27 +127,6 @@ parameters:
     setup: default
     status: recalled
     note: Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。72 Ω 是实验默认参数里各元件额定值之和，未实测；预测 I/V ≈ 1/72 A/V，高阻档 ±10 V 约 ±139 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。coil-drive-characterization 实测直驱回路后改为 recorded。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
-
-  - id: mx_standard_floor_pre_tec_upgrade
-    quantity: 标准构型 Mx 相位底噪（1–1000 Hz 平台，扫描幅度中最低），TEC 升级前基线
-    value: 26.9
-    uncertainty: 0.9
-    unit: µrad/√Hz
-    source_run: mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp 与 1216_162300_mx_rf_amp
-    date: 2026-12-16
-    setup: default
-    status: recorded
-    note: 两批同参数配对扫描的最低底噪 26.0（Y 0.15 Vpp）与 27.8 µrad/√Hz（Y 0.25 Vpp）取平均，不确定度取半差。当时 TEC103 在位、由温控器自身闭环，实验不下发目标（controlled_by_experiment = false）。TEC 升级后同条件复测对比。
-  - id: mx_sine_floor_pre_tec_upgrade
-    quantity: 正弦控制 Mx 相位底噪（Y 4 Vpp、Z 正弦 2.9 Vpp，1–1000 Hz 平台），TEC 升级前基线
-    value: 0.70
-    uncertainty: 0.01
-    unit: µrad/√Hz
-    source_run: mx_rf_amplitude_sensitivity_scan/1215_203941_mx_rf_amp 与 1216_162300_mx_rf_amp
-    date: 2026-12-16
-    setup: default
-    status: recorded
-    note: 两批 Y 4 Vpp 点 0.697 与 0.712 µrad/√Hz 取平均。温控条件同上一条；Z 正弦 2.9 Vpp 当日是否经 1200B 未记录（见 sine_control_z_vpp_opt_5khz）。TEC 升级后同条件复测对比。
 
 anchors:
   - name: gyromagnetic_ratio

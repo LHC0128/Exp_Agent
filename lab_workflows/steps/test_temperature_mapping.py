@@ -8,6 +8,8 @@ import pytest
 from lab_workflows.common import load_mapping
 from lab_workflows.experiments import requirements
 from lab_workflows.experiments.registry import list_experiments
+from lab_workflows.instrument_config import resolve_mapping
+from lab_workflows.setups import all_setup_mapping_paths, bound_setup
 from lab_workflows.steps.temperature import (EXTERNAL_TEMPERATURE_REASON, configure_temperature_control,
                                              external_temperature_record, require_programmable_tec, tec_channel,
                                              tec_mapping)
@@ -75,3 +77,12 @@ def test_real_params_have_no_tec_and_no_experiment_requires_it():
     assert requirements.OPTIONAL_MAPPING_KEYS == ("temperature",)
     assert requirements.MAPPING_INSTRUMENTS["temperature"] == "tec_controller"
     assert [item.id for item in list_experiments() if "temperature" in item.required_mapping_keys] == []
+
+
+def test_every_registered_setup_resolves_without_tec():
+    """设备库删掉 TEC103 后，所有已登记装置（含其他磁力仪）的映射都不再引用它，仍能解析。"""
+    setups = all_setup_mapping_paths(ROOT)
+    assert setups
+    for setup_id in setups:
+        with bound_setup(setup_id):
+            assert "temperature" not in resolve_mapping(ROOT), setup_id

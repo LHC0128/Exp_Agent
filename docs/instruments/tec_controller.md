@@ -121,7 +121,7 @@ with TECInstrument("COM13") as tec:
 ## 实验中的可选连接
 
 **当前状态（2026-12-18 起）：温控为外部。** TEC103 正在升级，已接到另一台电脑，用户在那台电脑监控温度，本机不能下发目标也不能读温度。
-`params/devices.yaml` 与 `params/mapping.yaml` 已删除 TEC 条目；`temperature` 映射键与 `tec_controller` 仪器类别保留，新 TEC 接回后恢复映射条目即重新程控（驱动可能重写）。
+`params/devices.yaml`、`params/mapping.yaml` 与 LHC 装置映射（`params/setups/setup-8eb9fa0c/mapping.yaml`）已删除 TEC 条目；`temperature` 映射键与 `tec_controller` 仪器类别保留，新 TEC 接回后恢复映射条目即重新程控（驱动可能重写）。
 没有 `temperature` 映射时：
 
 - 实验不连接 TEC，温度块记 `mode: external`（`controlled_by_experiment: false`）；
