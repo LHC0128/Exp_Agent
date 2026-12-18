@@ -21,7 +21,7 @@ class Workflow(StagedWorkflow):
     output_keys = ("主场", "光功率", "Pump", "XY", "Z", "温控", "锁相")
     inherited_state_keys = ("clock_sources", "temperature_control", "initial_temperature_c", "lockin_ready",
                             "measurement_ready", "demod_phase_calibration", "demod_phase_deg", "pump_modulation",
-                            "hf2_demod0", "hf2_demod_r", "hf2_signal_input_2", "hf2_aux_out_2")
+                            "hf2_demod0", "hf2_demod_r", "hf2_signal_input_2", "hf2_aux_out_2", "drives")
     output_source = "最近成功模块的写入结果；锁相设置经回读，其余未经额外回读"
     applied_message = "参数已应用；请显式重跑失效模块，不会自动修改输出"
     replaced_reason = "本轮被重跑替代，保留已有数据"
@@ -32,6 +32,8 @@ class Workflow(StagedWorkflow):
     def __init__(self, params, *, project_root=None, session_id=None):
         super().__init__(params, project_root=project_root, session_id=session_id)
         self.device_session = DeviceSession()
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
         self.clock_failed = self.outputs_started = False
         self.stream_rate = None
         self.connection_errors = []
@@ -65,6 +67,7 @@ class Workflow(StagedWorkflow):
                     self.state["safety_shutdown"] = dict(completed=not self.connection_errors, errors=self.connection_errors)
                     self.device_session = DeviceSession()
                     self.devices.clear()
+                    self.drives.clear()
                     raise
         elif item == "A03":
             try:
@@ -76,7 +79,7 @@ class Workflow(StagedWorkflow):
         elif item == "A04":
             self.outputs_started = True
             preparation.initial_outputs(self)
-            self.outputs.update(主场=f"{self.params.main_magnetic_field:g} mA + ON", 光功率="已设置 + ON", XY="预设 DC + OFF", Z="0 V DC + OFF")
+            self.outputs.update(主场=f"{self.params.main_magnetic_field:g} mA + ON", 光功率="已设置 + ON", XY="0 V DC + OFF", Z="0 V DC + OFF")
         elif item == "A05":
             excitation.pump_and_trigger(self)
         elif item == "A06":
@@ -100,6 +103,7 @@ class Workflow(StagedWorkflow):
         errors = list(self.connection_errors)
         if self.devices:
             report = preparation.shutdown(self, disconnect_tec=disconnect_tec)
+            preparation.record_drives(self)
             self.state["safety_shutdown"] = report.to_dict()
             errors.extend(report.errors)
             self.outputs.update(温控="未知" if errors else "5 V DC + ON", XY="未知" if errors else "0 V DC + OFF", Z="未知" if errors else "0 V DC + OFF")

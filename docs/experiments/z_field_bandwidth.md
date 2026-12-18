@@ -23,7 +23,7 @@ learned_notes:
 
 # Z 场频率响应与带宽
 
-固定小信号 Z 正弦驱动幅度，逐点扫描频率，比较主解调 Y 的直接 FFT、离线软件锁相与硬件 R 的响应，按原 −3 dB 准则计算带宽。X/Y 补偿只写预设值，输出保持关闭；本实验不加载 XY 任意波、外部 AM 控制或 Z Burst。
+固定小信号 Z 正弦驱动幅度，逐点扫描频率，比较主解调 Y 的直接 FFT、离线软件锁相与硬件 R 的响应，按原 −3 dB 准则计算带宽。X/Y 补偿值只做预检校验和记录，输出归零关闭；本实验不加载 XY 任意波、外部 AM 控制或 Z Burst。
 
 稳定 ID、`data/Z_Field_Bandwidth_Measurement/`、原 `freq_*.npz` 和科学字段保持不变。当前默认值唯一来源为[版本化参数文件](../../params/experiments/z-field-bandwidth.yaml)，GUI 保存默认值写回该文件；单次运行以自己的 `experiment_config.yaml` 为准，不用当前默认值替代历史参数。
 
@@ -66,7 +66,7 @@ learned_notes:
 | A01 | 无 | 无硬件参数、映射、能力与安全预检 |
 | A02 | A01 | 连接复用、输入初始化；部分连接失败也清理并记录失败 |
 | A03 | A02 | 同步已连接仪器参考时钟并严格回读 |
-| A04 | A03 | 主场、Pump/Probe 光功率、XY 预设但 OFF、TEC 目标温度 |
+| A04 | A03 | 主场、Pump/Probe 光功率、XYZ 归零 OFF、TEC 目标温度 |
 | A05 | A04 | Pump 连续载波、脉冲门控与时序2方波 |
 | A06 | A05 | 主解调、Aux 物理回环与输入配置/实际值 |
 | A07 | A06 | XYZ 关闭后主解调校相；有限读数、足够 R、5 次内达到 1°；质量失败保留诊断、阻断后继，可同连接重试 |
@@ -125,6 +125,8 @@ data/Z_Field_Bandwidth_Measurement/<run>/
 ## 结束输出与命令行
 
 正常、异常、取消或通信结束均通过统一安全收尾：XYZ 归零关闭，温控恢复 **5 V DC + ON**；保持已执行的主磁场、Pump/Probe 光功率、Pump 载波/门控、时序及锁相配置，正常只断开 TEC。连接或时钟阶段失败则释放已建立连接；断开通信不代替关闭危险输出。
+
+XYZ 经 `resolve_drive` 按当前映射取驱动：`drive_requirements` 声明 Z 为 `sine`、X/Y 为 `dc`，DG 通道与 MFLI Signal Output 都能跑。Z 每个正频率点 `start_sine(连续正弦, output=True)`，0 Hz 背景点与收尾一律 `safe_off()`；X/Y 只归零关闭，A04 不再把预设值写进仪器（输出本就关闭）。Z 接 MFLI 时用振荡器 0、输出混频 Demod 2（读出锁相必为 HF2，驱动 MFLI 是另一台设备）。预检按映射键与 MFLI 端口键 `<设备库ID>_signal_output_<n>` 校验全部电压点，DG 另校验 Z 的 Vpp 本身；驱动快照写入运行配置 `drives.<映射键>`。
 
 ```powershell
 # 正式采集会连接真实硬件，先核对设备映射和接线
