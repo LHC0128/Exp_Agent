@@ -152,12 +152,16 @@ describe("锁相信号输出端点与 rf_coil 别名", () => {
   it("别名不单列；改为 Signal Output 时别名条目随本名一起保存", async () => {
     render(<PhysicalMappingsView />);
     const kind = await screen.findByLabelText("Y_magnetic_field 端点类型");
+    expect(screen.getByLabelText("Y_magnetic_field 设备")).toBeDisabled();
     expect(screen.queryByLabelText("rf_coil 端点")).toBeNull();
     expect(screen.queryByText("RF 线圈 (Y方向)")).toBeNull();
     fireEvent.change(kind, { target: { value: "signal_output" } });
     const endpoint = screen.getByLabelText("Y_magnetic_field 端点");
     expect(endpoint).toHaveValue("0");
     expect(Array.from((endpoint as HTMLSelectElement).options).map(option => option.text)).toEqual(["Signal Output 1"]);
+    // 信号输出是线圈驱动接线，可逐行改设备；读出锁相仍在设备库统一切换。
+    expect(screen.getByLabelText("Y_magnetic_field 设备")).toBeEnabled();
+    expect(screen.getByLabelText("lockin_demod0 设备")).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "保存全部映射" }));
     await waitFor(() => expect(screen.getByText("修订 saved-revi")).toBeInTheDocument());
     const [, options] = mockApi.mock.calls.find(([, value]) => value?.method === "PUT")!;

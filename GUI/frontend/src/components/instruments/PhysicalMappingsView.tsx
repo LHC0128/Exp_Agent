@@ -20,6 +20,11 @@ const ENDPOINT_KIND_LABELS: Record<EndpointKind, string> = {
   channel: "通道", demod: "解调读出", laser_channel: "激光通道", signal_output: "信号输出",
 };
 
+/** 读出锁相全系统一台，在设备库统一切换；signal_output 端点是线圈驱动接线，可逐行改设备。 */
+function readoutLockin(config: PhysicalMappingConfig) {
+  return config.instrument === "lockin_amplifier" && config.endpoint?.kind !== "signal_output";
+}
+
 export function PhysicalMappingsView() {
   const { setupEpoch } = useSetups();
   const currentEpoch = useRef(setupEpoch);
@@ -206,7 +211,7 @@ export function PhysicalMappingsView() {
           return (
             <div className="mapping-row" key={key}>
               <div><strong>{config.label || name}</strong><small>{name}</small></div>
-              <select aria-label={`${name} 设备`} value={config.device_id} disabled={config.instrument === "lockin_amplifier"} title={config.instrument === "lockin_amplifier" ? "在设备库的锁相放大器卡片中统一切换" : undefined} onChange={event => switchDevice(key, event.target.value)}>
+              <select aria-label={`${name} 设备`} value={config.device_id} disabled={readoutLockin(config)} title={readoutLockin(config) ? "读出锁相在设备库的锁相放大器卡片中统一切换" : undefined} onChange={event => switchDevice(key, event.target.value)}>
                 {candidates.map(([id, device]) => <option value={id} key={id}>{deviceOptionLabel(device)}</option>)}
               </select>
               {config.endpoint ? (

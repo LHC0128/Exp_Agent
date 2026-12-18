@@ -408,6 +408,37 @@ describe("全系统锁相放大器选择", () => {
   });
 });
 
+describe("锁相信号输出（线圈驱动）接线", () => {
+  const devices = { ...LIBRARY.devices, mfli: { ...LIBRARY.devices.hf2, model: "MFLI", label: "MFLI 锁相放大器",
+    connection: { device_id: "dev30661", host: "192.168.124.109", port: 8004 }, capabilities: { channels: [0, 1, 2, 3] } } };
+  const mapping: PhysicalMappingsDocument = { ...MAPPINGS, mapping: {
+    lockin_demod0: { instrument: "lockin_amplifier", device_id: "hf2", endpoint: { kind: "demod", index: 0 } },
+    Y_magnetic_field: { instrument: "lockin_amplifier", device_id: "mfli", label: "Y方向磁场",
+      endpoint: { kind: "signal_output", index: 0 } },
+  } };
+
+  it("信号输出单独成卡，切换读出锁相不搬动它", async () => {
+    const handler = mockApi.getMockImplementation()!;
+    mockApi.mockImplementation(async (url, options) => {
+      if (url === "/api/device-library" && !options?.method) return { ...LIBRARY, devices } as never;
+      if (url === "/api/physical-mappings") return mapping as never;
+      return handler(url, options);
+    });
+    render(<DeviceLibraryView />);
+    const selection = await screen.findByLabelText("当前锁相放大器（全系统）");
+    expect(selection).toHaveValue("hf2");
+    expect(screen.getAllByLabelText("当前锁相放大器（全系统）")).toHaveLength(1);
+    const yResource = screen.getByLabelText("Y_magnetic_field Resource");
+    expect(yResource).toHaveValue("mfli");
+    expect(screen.getByText(/Y_magnetic_field · Signal Output 1/)).toBeInTheDocument();
+    fireEvent.change(selection, { target: { value: "mfli" } });
+    expect(selection).toHaveValue("mfli");
+    expect(yResource).toHaveValue("mfli");
+    fireEvent.change(selection, { target: { value: "hf2" } });
+    expect(screen.getByLabelText("Y_magnetic_field Resource")).toHaveValue("mfli");
+  });
+});
+
 describe("信号源与主磁场 Resource 选择", () => {
   const library: DeviceLibraryDocument = { ...LIBRARY, devices: { ...LIBRARY.devices,
     lan: { ...LIBRARY.devices.source, model: "DG4000", label: "网络信号源", resource: "TCPIP0::192.168.124.33::INSTR",
