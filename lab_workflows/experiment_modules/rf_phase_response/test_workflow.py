@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -71,6 +72,29 @@ ACQUISITION_CASES = {
                     "experiments/RfPhaseResponse.py"],
     },
 }
+
+# A01 预检按设备库声明判 MFLI 选件（需 MF-MD），A02 连接后按实机 capabilities 判（需 MF-MOD）。
+# 开发目录 params/devices.yaml 跟随实验室当前装置，测试在临时根目录固定锁相声明，与 FakeLockin 一致。
+ENHANCED_MFLI = {"channels": [0, 1, 2, 3], "options": ["MF-MD", "MF-MOD"]}
+BASIC_MFLI = {"channels": [0], "options": []}
+
+
+def _pin_lockin(params_dir: Path, lockin: dict) -> None:
+    """把 ``params_dir`` 里 ``LOCKIN_KEY`` 所指锁相的通道与选件改成测试声明。"""
+    mapping = yaml.safe_load((params_dir / "mapping.yaml").read_text(encoding="utf-8"))
+    device_id = mapping["mapping"][preparation.LOCKIN_KEY]["device_id"]
+    path = params_dir / "devices.yaml"
+    devices = yaml.safe_load(path.read_text(encoding="utf-8"))
+    devices["devices"][device_id]["capabilities"].update(
+        channels=list(lockin["channels"]), options=list(lockin["options"]))
+    path.write_text(yaml.safe_dump(devices, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def _lab_root(root: Path, lockin: dict = ENHANCED_MFLI) -> Path:
+    """复制开发目录 params 到 ``root`` 并固定锁相声明，返回可作 project_root 的临时根目录。"""
+    shutil.copytree(ROOT / "params", root / "params")
+    _pin_lockin(root / "params", lockin)
+    return root
 
 
 class FakeGenerator:
@@ -254,6 +278,7 @@ def _raw_signal(command_deg, demod_phase_deg):
 @pytest.fixture
 def rig(monkeypatch, tmp_path):
     monkeypatch.setenv("LAB_DATA_ROOT", str(tmp_path / "data"))
+    root = _lab_root(tmp_path / "lab")
     events = []
     xygen, zgen, temp = (FakeGenerator(events, name) for name in ("xy", "z", "temp"))
     xygen.channels[1]["offset"] = .16  # 专用 DC 命令不更新这个残留的普通偏置设定。
@@ -317,11 +342,11 @@ def rig(monkeypatch, tmp_path):
 
     monkeypatch.setattr(run_format, "write_frame", checked_write)
     return SimpleNamespace(events=events, p=p, xy=xygen, z=zgen, temp=temp, gs=gs_state,
-                           lockin=lockin, clock_calls=clock_calls)
+                           lockin=lockin, clock_calls=clock_calls, root=root)
 
 
 def _ctx(rig):
-    return Workflow(rig.p, project_root=ROOT)
+    return Workflow(rig.p, project_root=rig.root)
 
 
 def _assert_parked(rig):
@@ -346,7 +371,9 @@ def _assert_parked(rig):
 
 # ---------------------------------------------------------------- 参数与预检
 
-def test_defaults_and_preflight():
+def test_defaults_and_preflight(tmp_path, monkeypatch):
+    root = _lab_root(tmp_path / "enhanced")
+    monkeypatch.setattr(ADAPTER, "root", root)
     p = RfPhaseResponseParams.from_yaml(ROOT / "params/experiments/rf-phase-response.yaml")
     assert p == RfPhaseResponseParams()
     assert ADAPTER.preflight({}) == []
@@ -368,11 +395,14 @@ def test_defaults_and_preflight():
     for key in ("Z_PEAK_CURRENT_MA", "AMPLIFIER_GAIN_DB", "RF_DIRECTION", "Y_RF_PHASE_DEG",
                 "N_REPEAT", "TEMP_GROUP_SIZE"):
         assert key in external
-    params, mapping = preparation.preflight(RfPhaseResponseParams(), ROOT)
+    params, mapping = preparation.preflight(RfPhaseResponseParams(), root)
     assert params == RfPhaseResponseParams()
     assert "Y_magnetic_field" not in run_format.REQUIRED_MAPPING_KEYS
     with pytest.raises(ValueError, match="Demod 4"):
-        preparation.preflight(replace(RfPhaseResponseParams(), demod0_idx=0), ROOT)
+        preparation.preflight(replace(RfPhaseResponseParams(), demod0_idx=0), root)
+    # 设备库只声明基础版 MFLI（单解调器、无选件）时预检拒绝，不连硬件。
+    with pytest.raises(ValueError, match="MF-MD"):
+        preparation.preflight(RfPhaseResponseParams(), _lab_root(tmp_path / "basic", BASIC_MFLI))
     assert ADAPTER.preflight({"Z_PULSE_WIDTH_US": 150.0})
     assert ADAPTER.preflight({"Z_PULSE_VPP": 21.0})
     assert ADAPTER.preflight({"Z_DRIVE_SOURCE_IMPEDANCE_OHM": 0.5})
@@ -422,6 +452,7 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
     for key in ("coil_drive_amplifier", "coil_current_scope"):
         mapping.get("mapping", {}).pop(key, None)
     (config / "mapping.yaml").write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
+    _pin_lockin(config, ENHANCED_MFLI)
     params, loaded = preparation.preflight(RfPhaseResponseParams(), tmp_path)
     assert params.z_drive_amplifier_enabled is False
     assert "coil_current_scope" not in run_format.REQUIRED_MAPPING_KEYS
@@ -432,7 +463,7 @@ def test_preflight_allows_mapping_without_scope_or_amplifier(tmp_path):
 # ---------------------------------------------------------------- A01–A04 全链路
 
 def test_full_round_mfli_carrier_scan_and_shutdown(rig, capsys):
-    run_dir = Workflow.run(rig.p, project_root=ROOT)
+    run_dir = Workflow.run(rig.p, project_root=rig.root)
     events = [json.loads(line.removeprefix(PROGRESS_PREFIX)) for line in capsys.readouterr().out.splitlines()
               if line.startswith(PROGRESS_PREFIX)]
     assert any(event["stage"] == "A03" for event in events)
@@ -485,7 +516,7 @@ def test_full_round_mfli_carrier_scan_and_shutdown(rig, capsys):
     assert "Aigtek 1200B" not in DEFINITION.required_devices
     assert "DHO900" not in DEFINITION.required_devices
     # 收尾回读：MFLI 先关 Out1 再清 MF-MOD 与偏置，Z/X 归零，温控与主场恢复。
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(ROOT))
+    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(rig.root))
     mfli_shut = c["shutdown_readbacks"][sigout_key]
     assert mfli_shut["output"] is False and mfli_shut["mod_enable"] == 0
     assert mfli_shut["offset_v"] == 0.0 and mfli_shut["carrier_amplitude_vpk"] == 0.0
@@ -519,7 +550,7 @@ def test_full_round_mfli_carrier_scan_and_shutdown(rig, capsys):
 def test_z_readback_mismatch_keeps_output_off(rig, monkeypatch):
     monkeypatch.setattr(rig.z, "get_arb_points", lambda **kw: 2, raising=False)
     with pytest.raises(SafetyAbort, match="Z 双脉冲写入回读不符"):
-        Workflow.run(rig.p, project_root=ROOT)
+        Workflow.run(rig.p, project_root=rig.root)
     assert ("z", 1, "set_output", True) not in rig.events
     assert not any(event[0] in {"amp", "scope"} for event in rig.events)
     assert not any(event[0] == "daq" for event in rig.events)
@@ -579,7 +610,7 @@ def test_uses_strict_daq_and_rejects_synthetic_time(rig, monkeypatch):
 
     monkeypatch.setattr(rf_phase.daq, "acquire_data", read)
     with pytest.raises(SafetyAbort, match="真实同步时间戳"):
-        Workflow.run(rig.p, project_root=ROOT)
+        Workflow.run(rig.p, project_root=rig.root)
     _assert_parked(rig)
     assert not any(event[0] == "disk" for event in rig.events)
 
@@ -594,7 +625,7 @@ def test_restore_failure_saves_record_then_aborts(rig, monkeypatch):
 
     monkeypatch.setattr(rf_phase.daq, "acquire_data", read)
     with pytest.raises(IOError, match="注入温控恢复错误"):
-        Workflow.run(rig.p, project_root=ROOT)
+        Workflow.run(rig.p, project_root=rig.root)
     assert ("disk", "coarse_00") in rig.events
     _assert_parked(rig)
 
@@ -609,7 +640,7 @@ def test_save_failure_keeps_previous_frames(rig, monkeypatch):
 
     monkeypatch.setattr(run_format, "write_frame", save)
     with pytest.raises(OSError, match="模拟磁盘写入失败"):
-        Workflow.run(rig.p, project_root=ROOT)
+        Workflow.run(rig.p, project_root=rig.root)
     assert ("disk", "coarse_00") in rig.events
     assert ("disk", "coarse_01") not in rig.events
     _assert_parked(rig)
@@ -618,7 +649,7 @@ def test_save_failure_keeps_previous_frames(rig, monkeypatch):
 def test_mfli_rf_shutdown_always_attempts_final_off(rig, monkeypatch):
     ctx = _ctx(rig)
     dev = rig.lockin.device_id
-    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(ROOT))
+    sigout_key = preparation.mfli_sigout_safety_key(load_mapping(rig.root))
     try:
         ctx.execute(["A01", "A02"])
         rig.lockin.values.update({
