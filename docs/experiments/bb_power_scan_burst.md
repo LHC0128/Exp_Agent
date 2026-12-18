@@ -51,6 +51,7 @@ learned_notes:
 - `Time_sequence` 必须映射到 DG4000：门控用到高/低电平与 SYNC 极性命令（`set_high_level`、`set_low_level`、`set_sync_polarity`），DG900 驱动不具备。映射到其他型号时预检拒绝，不连接、不写输出。王湾装置 Pump 门控现由 DG900 驱动，换装 DG4000 并在设备映射中改接后即可运行。
 - `SDS_PD_CHANNEL` 读取 PD 波形；`SDS_TRIG_CHANNEL` 仅作触发，不读取同步波形。两者不能相同。PD 使用高阻、DC 耦合。
 - `Temp_Switch`：关闭为 0 V DC + Output ON，恢复为 5 V DC + Output ON，不能以输出 OFF 代替。
+- `X_magnetic_field`、`Y_magnetic_field`、`Z_magnetic_field`：本实验不用，只确保归零关闭。三者经 `resolve_drive` 按映射解析，初始化与收尾调用驱动 `safe_off()`，DG 通道或 MFLI Signal Output 均可（Y 接 MFLI 输出时照常运行）；`drive_requirements` 声明为 `dc`，未映射时预检拒绝。X/Y AM 通道仍按信号源路由关输出。运行配置 `drives` 记录各线圈驱动快照。
 - TEC 串口连接失败告警跳过；可连接时只下发 `TEC_TEMPERATURE`，不启停、不判稳；实际温度未知记录为 `null`。
 - `USE_HF2_MONITOR` 沿用旧入口的实际能力：仅连接所选锁相并初始化主电压输入为高阻/DC，不新增解调信号采集。改变此选项时，已经连接的会话须结束后新建。
 
