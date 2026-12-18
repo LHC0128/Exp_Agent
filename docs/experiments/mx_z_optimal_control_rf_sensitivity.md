@@ -9,7 +9,7 @@ mapping_keys:
     role: optimal_control_preserved_on_exit
   Time_sequence_2:
     role: common_trigger
-  rf_coil:
+  Y_magnetic_field:
     role: scanned_detection_drive_with_y_dc_compensation
   X_magnetic_field:
     role: fixed_x_dc_compensation
@@ -34,7 +34,7 @@ learned_notes:
   - GS200 主场配置为 0 mA 时归零关闭，非零时设定电流后开启；所有结束路径恢复完整运行前状态。
   - Z 控制只在开始时触发一次；校相和正式幅度扫描只重新触发 Y RF。
   - Y RF 非零校相同步采集 Demod0 R/X/Y，按 φ 与 φ+180° 紧邻配对，并丢弃首个 dummy 点。
-  - X 剩磁补偿由 X_magnetic_field 输出固定 DC；Y 剩磁补偿作为 rf_coil 波形的 DC offset。
+  - X 剩磁补偿由 X_magnetic_field 输出固定 DC；Y 剩磁补偿作为 Y_magnetic_field 波形的 DC offset。
   - 校相 Y RF 幅度为 0 时 RFY 切换为纯 Y 补偿 DC，改为逐点重新触发并扫描 Z 控制相位。
   - 剩磁响应模式不要求相位拟合通过，扫描后不执行 RF 幅度和噪声采集。
   - 剩磁响应模式在所有退出路径恢复 CONTROL_BURST_PHASE_DEG。
@@ -83,15 +83,21 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 `FIXED_PARAMS.main_magnetic_field` 配置 GS200 主场电流：`0 mA` 时
 写入零电流并关闭输出，非零时写入设定电流并开启输出。实验同时在
 `Z_magnetic_field` 上施加周期最优控制；Y RF 由
-`rf_coil` 产生，锁相放大器 Demod0 的振荡器频率始终等于固定 Y RF 频率。
+`Y_magnetic_field`（旧名 `rf_coil`）产生，锁相放大器 Demod0 的振荡器频率始终等于固定 Y RF 频率。
 Y RF 校相同步采集 Demod0 R/X/Y；正式幅度响应、可选 RF 开关状态下的噪声以及
 `YRF=0` 的 Z 控制剩磁扫描仍采集 Demod0 R。
 
 XY 剩磁场补偿沿用 Mx 主磁场示波器噪声谱实验的固定参数键：
 `FIXED_PARAMS.X_magnetic_field` 由 `X_magnetic_field` 通道直接输出 DC；
-`FIXED_PARAMS.Y_magnetic_field` 不占用额外通道，而是作为 `rf_coil`
+`FIXED_PARAMS.Y_magnetic_field` 不占用额外通道，而是作为 `Y_magnetic_field`
 正弦/Burst 的 DC offset。程序在每次输出前分别校验 X DC、Y offset
-以及 Y 的完整电压包络 `offset ± Vpp/2`。
+以及 Y 的完整电压包络 `offset ± Vpp/2`，Y 幅度本身也按 `Y_magnetic_field` 限值核对。
+
+X/Y/Z 线圈经驱动层（`lab_workflows/steps/field_drive.py`）按映射解析，能力在 `run_format.DRIVE_REQUIREMENTS`
+声明：Z 需要任意波与外触发无限 Burst，Y 需要直流、正弦与外触发无限 Burst，X 只需直流。Z 任意波与 Y Burst
+经驱动 `require()` 取得 DG 通道句柄写入；X 固定 DC 经驱动 `set_dc()` 写入，X/Y 收尾经驱动 `safe_off()`
+关输出并归零。Y 映射到 MFLI Signal Output 时预检按「需要 / 当前 / 改法」拒绝，不连接任何仪器；RFY=0 的
+剩磁模式同样按静态声明拒绝。每轮 `experiment_config.yaml` 的 `drives` 记录各驱动的后端、端点与最后指令状态。
 
 参数 schema 为 v6，当前默认值读取[GUI 保存参数](../../params/experiments/mx-z-optimal-control-rf-sensitivity.yaml)，单次运行以自己的 `experiment_config.yaml` 为准。v5 参数按模型迁移旧稳定等待字段，显式 `SYSTEM_SETTLE_S` 优先；原始格式独立标记 `raw_format_version=1`。控制波形固定来自闭环校正实验的冻结文件，本实验
 不再提供理论 CSV 换算路径；提交任何旧版来源参数（如

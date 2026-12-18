@@ -236,7 +236,6 @@ def y_rf(monkeypatch, tmp_path):
 
     monkeypatch.delenv("LAB_CANCEL_FILE", raising=False)
     limits = {key: {"min": -1.0, "max": 1.0} for key in ("X_magnetic_field", "Y_magnetic_field")}
-    limits["rf_coil"] = {"min": 0.0, "max": 2.0}
     monkeypatch.setattr(common, "load_safety_limits", lambda: limits)
     raw, results = tmp_path / "raw", tmp_path / "results"
     raw.mkdir()
@@ -253,7 +252,7 @@ def y_rf(monkeypatch, tmp_path):
             assert rig.enabled, "实际输出配置必须在关闭温控前完成"
             rig.events.append(("configure", _method, args, kwargs))
         getattr(rig.device, method).side_effect = record
-    rig.devices.update(xy_field=rig.device, hf2=Mock(), temp_switch=Mock())
+    rig.devices.update(xy_field=rig.device, y_field=rig.device, hf2=Mock(), temp_switch=Mock())
 
     def switch(device, enabled, *, channel):
         rig.enabled = enabled
@@ -534,10 +533,14 @@ def test_y_rf_noise_initialization_keeps_indirect_zero_rf_path(y_rf, monkeypatch
     monkeypatch.setattr(original, "configure_mx_z_optimal_control_workpoint", configure)
     params = SimpleNamespace(x_dc_field_v=0.0, y_rf_offset_v=0.0,
                              phase_cal_rf_amplitude_vpp=0.0, y_rf_frequency_hz=1200.0)
+    # X 固定 DC 经驱动写入；Y 纯 DC 补偿仍经 DG 句柄（y_field / y_rf）。
+    x_drive = Mock()
+    y_rf.devices["drives"] = {"X_magnetic_field": x_drive}
     result = noise._configure_common_outputs(params, y_rf.devices, y_rf.channels, {}, None, None)
     assert result == (1000.0, None, {}, {})
     validate.assert_called_once_with(0.0, 0.0)
-    assert y_rf.device.setup_dc.call_args_list == [call(0.0, channel=1), call(0.0, channel=2)]
+    x_drive.set_dc.assert_called_once_with(0.0)
+    assert y_rf.device.setup_dc.call_args_list == [call(0.0, channel=2)]
     assert all(item.args == (False,) for item in y_rf.device.set_output.call_args_list)
 
 

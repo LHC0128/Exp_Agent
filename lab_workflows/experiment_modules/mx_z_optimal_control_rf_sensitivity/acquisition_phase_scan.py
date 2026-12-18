@@ -74,7 +74,7 @@ def _phase_point_setter(
     phase_deg: float,
 ) -> Any:
     """构造把输出设置到指定相位的回调。"""
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     resolved_phase = float(phase_deg)
     if residual_mode:
         control = devices.get("z_field")
@@ -171,7 +171,7 @@ def _acquire_phase_dummy_point(
     rxy_point_acquirer: Any,
 ) -> str:
     """采集并丢弃一个 Y RF 正交校相 dummy 点，返回保存文件名。"""
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     dummy_phase = float(axis[0])
 
     def set_dummy_phase() -> None:
@@ -219,7 +219,7 @@ def _restore_residual_phase_outputs(
     failure: BaseException | None,
 ) -> None:
     """恢复剩磁扫描后的 Y RF 直流偏置与 Z 控制相位。"""
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     control = devices.get("z_field")
     assert control is not None
     restore_errors = []
@@ -257,7 +257,7 @@ def _acquire_phase_scan_points(
     attempts: list[int] = []
     files: list[str] = []
     dummy_file: str | None = None
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     control = devices.get("z_field")
     if residual_mode:
         if control is None:

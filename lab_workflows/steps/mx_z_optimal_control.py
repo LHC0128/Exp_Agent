@@ -24,10 +24,10 @@ OPTIMAL_CONTROL_BURST_TRIGGER_SLOPE = "NEGative"
 
 
 def validate_y_rf_envelope(offset_v: float, amplitude_vpp: float) -> None:
-    """校验 Y RF 幅度及叠加 DC 偏置后的完整输出包络。"""
+    """校验 Y RF 幅度及叠加 DC 偏置后的完整输出包络；幅度与驱动层 DG 后端一致按 Y_magnetic_field 限值核对。"""
     amplitude = abs(float(amplitude_vpp))
     offset = float(validate_safety_limit("Y_magnetic_field", float(offset_v)))
-    validate_safety_limit("rf_coil", amplitude)
+    validate_safety_limit("Y_magnetic_field", amplitude)
     validate_safety_limit("Y_magnetic_field", offset - amplitude / 2.0)
     validate_safety_limit("Y_magnetic_field", offset + amplitude / 2.0)
 
