@@ -17,7 +17,6 @@ from ...steps import (initialize_lockin_inputs, synchronize_connected_clocks,
     TemperatureSwitchRestore, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, SafetyShutdownReport,
     run_safety_shutdown)
 from ...experiments import mx_preparation
-from ...steps.field_drive import BACKEND_MFLI, endpoint_backend, mapping_entry
 from .excitation import _set_pump_gate_on, _set_y_rf_zero_off, configure_pump, configure_response, y_rf_drive
 from ._helpers import _sleep
 from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS, Y_FIELD_KEY, Y_OUTPUT_MIXER
@@ -33,12 +32,7 @@ def check_y_rf_drives(params, mapping, root, requirements=DRIVE_REQUIREMENTS, *,
         peak_vpp = max(abs(params.y_rf_amp_start_vpp), abs(params.y_rf_amp_stop_vpp),
                        params.frequency_rf_amplitude_vpp)
     mx_preparation.check_field_drives(requirements, mapping, root, sine=((Y_FIELD_KEY, peak_vpp, 0.0),))
-    y_entry = mapping_entry(mapping, Y_FIELD_KEY)
-    if (endpoint_backend(y_entry) == BACKEND_MFLI
-            and params.demod_idx == Y_OUTPUT_MIXER
-            and y_entry.get("device_id") == mapping["lockin_demod0"].get("device_id")):
-        raise ValueError(f"Y RF 由同一台 MFLI 的信号输出驱动，Demod {Y_OUTPUT_MIXER + 1} 用作输出混频；"
-                         f"DEMOD_IDX 不能为 {Y_OUTPUT_MIXER}")
+    mx_preparation.check_y_output_mixer(mapping, params.demod_idx, Y_OUTPUT_MIXER)
 
 
 def preflight(params, root):

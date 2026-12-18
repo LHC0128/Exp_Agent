@@ -98,6 +98,15 @@ def check_field_drives(
             validate_safety_limits(keys, float(value), limits)
 
 
+def check_y_output_mixer(mapping: Mapping[str, Mapping[str, Any]], demod_idx: int, mixer: int) -> None:
+    """Y 与读出同在一台 MFLI 时，输出混频解调器会改自身相位，不能兼作读出解调器。"""
+    y_entry = mapping_entry(mapping, Y_FIELD_KEY)
+    if (endpoint_backend(y_entry) == BACKEND_MFLI and int(demod_idx) == int(mixer)
+            and y_entry.get("device_id") == mapping["lockin_demod0"].get("device_id")):
+        raise ValueError(f"Y RF 由同一台 MFLI 的信号输出驱动，Demod {mixer + 1} 用作输出混频；"
+                         f"DEMOD_IDX 不能为 {mixer}")
+
+
 def identity(device: Any) -> str | None:
     try:
         value = device.idn() if callable(getattr(device, "idn", None)) else device.idn
