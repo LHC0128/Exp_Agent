@@ -596,3 +596,41 @@ def test_drive_connects_lockin_under_shared_key_so_readout_reuses_it(mfli_root, 
     readout = session.connect("hf2", f"hf2://{readout_cfg.get('host', '127.0.0.1')}/{readout_cfg['device_id']}",
                               lambda: pytest.fail("不应开第二个锁相连接"))
     assert readout is drive.device is created and created.connects == 1
+
+
+def test_dg_set_phase_keeps_sign_rule_and_output(dg_root):
+    drive, dg = dg_drive(dg_root)
+    with pytest.raises(FieldDriveError, match="start_sine"):
+        drive.set_phase(30.0)
+    drive.start_sine(30e3, -0.05, output=True)
+    before = len(dg.calls)
+    drive.set_phase(30.0)
+    assert dg.calls[before:] == [("set_phase_adjust", 210.0, 2)]  # 负幅度：基础相位 + 180°
+    assert drive.commanded()["phase_deg"] == 30.0 and drive.commanded()["output"] is True
+    drive.set_amplitude(0.05)
+    assert ("set_phase_adjust", 30.0, 2) in dg.calls[before:]
+
+
+def test_mfli_set_phase_writes_mixer_phase_without_touching_output(mfli_root):
+    drive, d = mfli_drive(mfli_root)
+    with pytest.raises(FieldDriveError, match="start_sine"):
+        drive.set_phase(30.0)
+    drive.start_sine(30e3, -0.5, output=True, oscillator=0)
+    drive.set_phase(30.0)
+    assert d.nodes["/dev32501/demods/1/phaseshift"] == 210.0
+    assert d.nodes[OUT + "on"] == 1 and d.nodes[OUT + "amplitudes/1"] == pytest.approx(0.25)
+    assert drive.commanded()["phase_deg"] == 30.0
+    drive.set_amplitude(0.0)
+    before = len(d.writes)
+    drive.set_phase(45.0)  # 幅度为 0：只记基础相位，不写入
+    assert d.writes[before:] == [] and drive.commanded()["phase_deg"] == 45.0
+    drive.set_amplitude(0.5)
+    assert d.nodes["/dev32501/demods/1/phaseshift"] == 45.0
+
+
+def test_mfli_set_phase_readback_mismatch_switches_off(mfli_root):
+    drive, d = mfli_drive(mfli_root, frozen=("/dev32501/demods/1/phaseshift",))
+    drive.start_sine(30e3, 0.5, output=True, oscillator=0)
+    with pytest.raises(FieldDriveError, match="回读不符"):
+        drive.set_phase(90.0)
+    assert d.nodes[OUT + "on"] == 0

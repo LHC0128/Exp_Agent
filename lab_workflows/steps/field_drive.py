@@ -294,6 +294,7 @@ class FieldDrive(Protocol):
                    oscillator: int | None = None, mixer: int | None = None) -> dict[str, Any]: ...
     def set_frequency(self, freq_hz: float) -> None: ...
     def set_amplitude(self, amplitude_vpp: float) -> None: ...
+    def set_phase(self, phase_deg: float) -> None: ...
     def set_output(self, enabled: bool) -> None: ...
     def snapshot(self) -> dict[str, Any]: ...
     def require(self, capability: str) -> Any: ...
@@ -500,6 +501,14 @@ class DgChannelDrive(_DriveBase):
         self.device.set_phase_adjust(_hardware_phase(self._phase_deg, amplitude), channel=self.channel)
         self.device.set_amplitude(abs(amplitude), channel=self.channel)
         self._amplitude_vpp = amplitude
+
+    def set_phase(self, phase_deg: float) -> None:
+        """改基础相位，不动输出开关与幅度；幅度为负时硬件相位 = 基础相位 + 180°。"""
+        self._require_sine_mode("改相位")
+        phase = _finite("相位", phase_deg)
+        self._check_current()
+        self.device.set_phase_adjust(_hardware_phase(phase, self._amplitude_vpp), channel=self.channel)
+        self._phase_deg = phase
 
     def set_output(self, enabled: bool) -> None:
         if enabled:
@@ -856,6 +865,22 @@ class MfliOutputDrive(_DriveBase):
                 d.set_double(out + "range", range_v)
             d.set_int(out + f"enables/{self._mixer}", 1)
             self._amplitude_vpp, self._range_v = amplitude, range_v
+            self._verify(bool(self._output))
+
+    def set_phase(self, phase_deg: float) -> None:
+        """改基础相位（写混频解调器 phaseshift），不动输出开关与幅度；幅度为负时硬件相位 = 基础相位 + 180°。
+
+        幅度为 0 时只记基础相位、不写入，下次 ``set_amplitude`` 设非零幅度时一并写出。
+        """
+        self._require_sine_mode("改相位")
+        phase = _finite("相位", phase_deg)
+        self._check_current()
+        if self._amplitude_vpp == 0.0:
+            self._phase_deg = phase
+            return
+        with self._guard():
+            self._phase_deg = phase
+            self.device.set_double(self._demod() + "phaseshift", _hardware_phase(phase, self._amplitude_vpp))
             self._verify(bool(self._output))
 
     def set_output(self, enabled: bool) -> None:
