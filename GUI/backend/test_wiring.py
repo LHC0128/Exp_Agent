@@ -190,6 +190,36 @@ class WiringAPITests(unittest.TestCase):
         self.assertEqual([group["device"] for group in body["checklist"]["groups"]], ["信号源"])
         self.assertEqual(body["checklist"]["groups"][0]["items"][0]["action"], "add")
 
+    def test_experiment_diff_only_compares_ports_the_target_uses(self):
+        drive = link("信号源", "ch1 / CH1 Output", "线圈", "驱动输入")
+        unrelated = link("温控", "输出", "加热器", "输入")
+        objects = [*OBJECTS, {"name": "温控", "ports": ["输出"]}, {"name": "加热器", "ports": ["输入"]}]
+        self.write_params(document(
+            objects=objects, current={"links": [drive, unrelated], "settings": []},
+            fragments={"驱动": {"links": [drive], "settings": []}},
+            targets={"demo": {"use": ["驱动"], "links": [], "settings": []}},
+        ))
+        with patch.object(main, "get_experiment", lambda experiment_id: SimpleNamespace(
+            id=experiment_id, wiring_target="demo",
+        )):
+            body = self.client.get("/api/experiments/demo/wiring-diff").json()
+        self.assertEqual((body["diff"]["remove"], body["diff"]["add"], len(body["diff"]["keep"])), ([], [], 1))
+        self.assertEqual(body["checklist"], {"groups": []})
+
+    def test_posted_diff_can_be_scoped_to_target_with_fragments(self):
+        self.write_params()
+        clock = [link("时钟", "输出", "信号源", "ch1 / CH1 Output"), link("时钟", "输出", "线圈", "驱动输入")]
+        payload = {
+            "current": {"links": clock, "settings": []},
+            "target": {"links": clock[:1], "settings": []},
+            "objects": [*OBJECTS, {"name": "时钟", "ports": ["输出"]}],
+        }
+        full = self.client.post("/api/wiring/diff", json=payload).json()
+        self.assertEqual(len(full["diff"]["remove"]), 1)
+        scoped = self.client.post("/api/wiring/diff", json={
+            **payload, "scope": "target", "fragments": {"时钟分配": {"links": clock, "settings": []}}}).json()
+        self.assertEqual((scoped["diff"]["remove"], len(scoped["diff"]["keep"])), ([], 1))
+
     def test_experiment_diff_explains_missing_target(self):
         self.write_params(document())
         with patch.object(main, "get_experiment", lambda experiment_id: SimpleNamespace(

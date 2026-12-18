@@ -1,4 +1,4 @@
-"""按实验 ID 打印目标接线链路文本；加 ``--diff`` 时同时给出相对当前接线、按仪器分组的拆接设清单。
+"""按实验 ID 打印目标接线链路文本；加 ``--diff`` 时同时给出相对当前接线、按仪器分组的拆接设清单（只比较目标涉及的端口）。
 
 ``--standard`` 合并全部片段打印标准接线与冲突；``--ports`` 把标准接线按仪器列成 markdown 端口表；
 ``--write-current-draft`` 把标准接线写入 ``current`` 作为待确认草稿（``confirmed_on: null``），
@@ -14,7 +14,7 @@ from typing import TextIO
 
 from lab_workflows.wiring import (
     RevisionConflict, WiringBody, WiringConflict, WiringCurrent, WiringResponse, WiringStorageError,
-    build_standard_plan, compare_wiring, describe_chain, port_table, read_wiring, render_checklist,
+    build_standard_plan, compare_target_wiring, describe_chain, port_table, read_wiring, render_checklist,
     render_port_table, save_wiring, wiring_catalog,
 )
 
@@ -119,7 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     print(describe_chain(target, title=args.experiment_id))
     if args.diff:
         print()
-        print(render_checklist(compare_wiring(root, document.objects, document.current, target)))
+        print(render_checklist(compare_target_wiring(
+            root, document.objects, document.current, target, document.fragments.values())))
     return 0
 
 
