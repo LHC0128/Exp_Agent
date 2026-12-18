@@ -33,7 +33,7 @@
       "group": "basic",
       "minimum": 0.001,
       "maximum": 20.0,
-      "description": "由 MFLI Signal Output 1（MF-MOD 载波）按峰值 Vpk = Vpp / 2 输出；11-25 实机记录 0.5 Vpp 饱和、0.05 Vpp 线性，默认取 0.05 Vpp。",
+      "description": "由 MFLI Signal Output 1（普通正弦或 MF-MOD）按峰值 Vpk = Vpp / 2 输出；11-25 实机记录 0.5 Vpp 饱和、0.05 Vpp 线性。",
       "read_only": false
     },
     {
@@ -276,13 +276,23 @@
       "name": "DEMOD0_IDX",
       "label": "MFLI 读出解调器索引",
       "type": "integer",
-      "default": 3,
+      "default": 0,
       "unit": "",
       "group": "advanced",
       "minimum": null,
       "maximum": null,
-      "description": "Demod n ↔ Osc n：载波 Demod 1 / Osc 1，原子读出固定 Demod 4 / Osc 4（索引 3）。",
-      "read_only": true
+      "description": "0：基础版普通正弦，Demod 1 与输出共用 Osc 1，仅固定带宽；3：MF-MD + MF-MOD，独立 Demod 4 / Osc 4，可实测频响。",
+      "read_only": false,
+      "options": [
+        {
+          "value": 0,
+          "label": "0 · 基础版正弦（仅固定带宽）"
+        },
+        {
+          "value": 3,
+          "label": "3 · MF-MD + MF-MOD"
+        }
+      ]
     },
     {
       "name": "DEMOD0_SIGNAL_RANGE",
@@ -451,7 +461,7 @@
       "group": "basic",
       "minimum": null,
       "maximum": null,
-      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
+      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把读出解调器 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
       "read_only": false
     },
     {
@@ -581,7 +591,7 @@
           "RUN_TAG"
         ],
         "quality_gates": [
-          "Y 向 5 kHz 载波由 MFLI Out1（MF-MOD）输出且 Y_RF_VPP 可调；核对 mfli_dev30661_signal_output_0、Demod 4 与 Z 脉冲限值。"
+          "Y 向 5 kHz 载波由 MFLI Out1（普通正弦或 MF-MOD）输出且 Y_RF_VPP 可调；核对 输出安全限值、所选解调器 与 Z 脉冲限值。"
         ]
       },
       {
@@ -595,7 +605,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "连接设备并验证 MFLI MF-MD/MF-MOD 选件；先写入再严格回读 10 MHz 外部时钟。"
+          "连接设备并复核 MFLI 选件：索引 0 为无 MF-MD 的基础版，仅固定带宽；索引 3 要求 MF-MD 和 MF-MOD；先写入再严格回读 10 MHz 外部时钟。"
         ]
       },
       {
@@ -673,7 +683,7 @@
           "TARGET_TEMPERATURE_C"
         ],
         "quality_gates": [
-          "开启 MF-MOD 连续无调制载波整周扫描；先以三分量粗定再用多阶谐波细化工作点与切线角，将独立 Demod 4 相位转到 sample.y（回读偏差不超过 0.5°）。"
+          "整周扫描无调制载波输出相位；先以三分量粗定再用多阶谐波细化工作点与切线角，将解调相位转到 sample.y（回读偏差不超过 0.5°）。"
         ]
       },
       {
@@ -693,7 +703,7 @@
           "LOCAL_SPAN_DEG"
         ],
         "quality_gates": [
-          "在工作点两侧以 MFLI 指令角加密细扫，按 Demod 4 Y 正交分量理论式 (2.2.2) 非线性拟合计算斜率 K₀ 与 X 正交泄漏（含首尾线性漂移扣除），并将 A05/A06 载波更新至局部拐点中心。"
+          "在工作点两侧以 MFLI 指令角加密细扫，按 读出解调器 Y 正交分量理论式 (2.2.2) 非线性拟合计算斜率 K₀ 与 X 正交泄漏（含首尾线性漂移扣除），并将 A05/A06 载波更新至局部拐点中心。"
         ]
       },
       {
@@ -725,7 +735,7 @@
           "DEFAULT_RESPONSE_FC_HZ"
         ],
         "quality_gates": [
-          "仅对 A05/A06 将 MFLI Demod 4 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）；取消跳过时才开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；为真时不开 PM 边带、不采 PM 帧，只登记 transfer_skip / transfer_lockin 并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。"
+          "仅对 A05/A06 将 MFLI 读出解调器 切至高带宽 DEMOD0_DYNAMIC_TC / DEMOD0_DYNAMIC_RATE（保持 A03/A04 滤波参数不变）并保持对齐相位；SKIP_FREQUENCY_RESPONSE 默认为真（固定带宽）；取消跳过时才开启 MF-MOD 固定 2° 峰值相干边带 PM，按 PM_FREQUENCIES_HZ 单次顺序切换 Osc 3 采集各档 XY 帧，每点后恢复温控并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；为真时不开 PM 边带、不采 PM 帧，只登记 transfer_skip / transfer_lockin 并按 DEFAULT_RESPONSE_FC_HZ 与 H0 = K0 的默认 √Lorentzian 线型回补。"
         ]
       },
       {
@@ -749,7 +759,7 @@
           "WELCH_SEGMENT_S"
         ],
         "quality_gates": [
-          "保持 A05 高带宽滤波设置不变，关闭上下边带保留 5 kHz 连续载波在工作点，仅在 MFLI Demod 4 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。"
+          "保持 A05 高带宽滤波设置不变，保持无调制 5 kHz 连续载波在工作点，仅在 MFLI 读出解调器 按 NOISE_N_AVG × NOISE_DURATION_S 分段独立进出温控窗口采集无调制噪声 XY 帧，每段恢复温控后写盘并按 DYNAMIC_TEMP_SWITCH_ON_LAG_S 等待；A05 已跳过时不再要求 PM 频响记录，直接沿用宽带档。"
         ]
       },
       {
@@ -761,7 +771,7 @@
         "artifacts": [],
         "display_parameters": [],
         "quality_gates": [
-          "DG 直驱无 1200B：先关 MFLI Out1/MOD 并清零偏置与幅值，Z/X 关闭归零并回读，停 Demod 4 传输并恢复温控与主场；共同触发保持。"
+          "DG 直驱无 1200B：关 MFLI Out1 并清零偏置与幅值，Z/X 关闭归零并回读，停 读出解调器 传输并恢复温控与主场；共同触发保持。"
         ]
       }
     ],

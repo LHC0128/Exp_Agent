@@ -18,6 +18,7 @@ from lab_workflows.setups import SETUP_ENV_VAR
 
 from . import main
 from .jobs import JobManager
+from .conftest import BASIC_MFLI, pin_lockin
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "GUI/frontend/src/pages/MxStandardRfPhaseSensitivityPage.fixture.json"
@@ -33,6 +34,7 @@ def client(tmp_path, monkeypatch):
     config_dir.mkdir()
     for filename in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(ROOT / "params" / filename, config_dir / filename)
+    pin_lockin(config_dir, BASIC_MFLI)
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / "fake_runs"))
@@ -90,7 +92,8 @@ def test_discovery_schema_workflow_and_real_preflight(client):
     parameters = {"Y_RF_VPP": 0.2, "PM_FREQUENCIES_HZ": [10.0, 20.0, 40.0]}
     response = client.post(f"{BASE}/preflight", json={"parameters": parameters})
     assert response.status_code == 200 and response.json()["ok"], response.text
-    for bad in ({"Y_RF_VPP": 21.0}, {"PHASE_GRID_STEP_DEG": 7.0}, {"DEMOD_IDX": 0},
+    # 读出索引只允许 0（基础版）或 3；基础版锁相无 MF-MD，索引 3 在映射与选件预检拒绝。
+    for bad in ({"Y_RF_VPP": 21.0}, {"PHASE_GRID_STEP_DEG": 7.0}, {"DEMOD_IDX": 1}, {"DEMOD_IDX": 3},
                 {"PM_FREQUENCIES_HZ": [40.0, 20.0]}, {"DEMOD_DYNAMIC_RATE": 300.0}):
         invalid = parameters | bad
         response = client.post(f"{BASE}/preflight", json={"parameters": invalid})

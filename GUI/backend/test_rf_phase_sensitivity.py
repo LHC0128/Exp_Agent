@@ -18,6 +18,7 @@ from test_support import scaled_timeout
 
 from . import main
 from .jobs import JobManager
+from .conftest import BASIC_MFLI, pin_lockin
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "GUI/frontend/src/pages/RfPhaseSensitivityPage.fixture.json"
@@ -32,6 +33,7 @@ def client(tmp_path, monkeypatch):
     config_dir.mkdir()
     for filename in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(ROOT / "params" / filename, config_dir / filename)
+    pin_lockin(config_dir, BASIC_MFLI)
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / "fake_runs"))

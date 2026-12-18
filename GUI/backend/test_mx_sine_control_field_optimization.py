@@ -20,6 +20,7 @@ from lab_workflows.setups import SETUP_ENV_VAR
 
 from . import main
 from .jobs import JobManager
+from .conftest import BASIC_MFLI, pin_lockin
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "GUI/frontend/src/pages/MxSineControlFieldOptimizationPage.fixture.json"
@@ -34,6 +35,7 @@ def client(tmp_path, monkeypatch):
     config_dir.mkdir()
     for filename in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copy2(ROOT / "params" / filename, config_dir / filename)
+    pin_lockin(config_dir, BASIC_MFLI)
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv(SETUP_ENV_VAR, raising=False)
     monkeypatch.setenv(DATA_ROOT_ENV, str(tmp_path / "fake_runs"))
@@ -95,11 +97,15 @@ def test_discovery_schema_workflow_and_real_preflight(client):
     for bad in (
         {"Y_RF_VPP": 21.0},
         {"PHASE_GRID_STEP_DEG": 7.0},
-        {"DEMOD_IDX": 0},
+        # 读出索引只允许 0（基础版）或 3；基础版锁相无 MF-MD，索引 3 在映射与选件预检拒绝。
+        {"DEMOD_IDX": 1},
+        {"DEMOD_IDX": 3},
         {"FREQUENCIES_HZ": [5000.0, 3000.0]},
         {"DEMOD_RATE": 300.0},
-        # 参数模型通过但工作流预检按 main_magnetic_field 安全限值拒绝。
-        {"FREQUENCIES_HZ": [20000.0], "CAL_K_HZ_PER_MA": 1.0, "CAL_B_HZ": 0.0},
+        # 参数模型通过但工作流预检按 main_magnetic_field 安全限值拒绝：标定模式反算电流越界，
+        # 以及固定模式直接给出的电流越界（基线默认为固定模式）。
+        {"MAIN_FIELD_MODE": "calibrated", "FREQUENCIES_HZ": [20000.0], "CAL_K_HZ_PER_MA": 1.0, "CAL_B_HZ": 0.0},
+        {"MAIN_FIELD_MODE": "fixed", "MAIN_FIELD_CURRENT_MA": 25.0},
     ):
         invalid = parameters | bad
         response = client.post(f"{BASE}/preflight", json={"parameters": invalid})
@@ -116,11 +122,15 @@ def test_derive_follows_ui_calibration_and_amplitude_grid(client):
     for name in ("FREQUENCIES_HZ", "CAL_K_HZ_PER_MA", "CAL_B_HZ", "EST_SLOPE_VPP_PER_KHZ",
                  "AMP_STEP_VPP", "AMP_STEPS_EACH_SIDE"):
         assert fields[name]["read_only"] is False
-    assert fields["DEMOD_IDX"]["read_only"] is True
+    # 读出链按锁相型号二选一：0 = 基础版正弦，3 = MF-MD + MF-MOD。
+    assert fields["DEMOD_IDX"]["read_only"] is False
+    assert [option["value"] for option in fields["DEMOD_IDX"]["options"]] == [0, 3]
     assert fields["CAL_K_HZ_PER_MA"]["default"] == pytest.approx(11089.0)
     assert fields["CAL_B_HZ"]["default"] == pytest.approx(279.7)
 
-    values = {"FREQUENCIES_HZ": [3000.0, 5000.0], "Y_RF_VPP": 0.2, "AMP_STEPS_EACH_SIDE": 3,
+    # 基线默认是固定主场；按标定式反算须显式选标定模式。
+    values = {"MAIN_FIELD_MODE": "calibrated", "FREQUENCIES_HZ": [3000.0, 5000.0], "Y_RF_VPP": 0.2,
+              "AMP_STEPS_EACH_SIDE": 3,
               "CAL_K_HZ_PER_MA": 12000.0, "CAL_B_HZ": 0.0, "EST_SLOPE_VPP_PER_KHZ": 0.04,
               "EST_INTERCEPT_VPP": 0.1, "AMP_STEP_VPP": 0.02}
     response = client.post(f"{BASE}/derive", json={"parameters": values})
@@ -128,11 +138,12 @@ def test_derive_follows_ui_calibration_and_amplitude_grid(client):
     payload = response.json()
     assert payload["ok"]
     params = MxSineControlFieldOptimizationParams(
-        frequencies_hz=[3000.0, 5000.0], y_rf_vpp=0.2, amp_steps_each_side=3,
+        main_field_mode="calibrated", frequencies_hz=[3000.0, 5000.0], y_rf_vpp=0.2, amp_steps_each_side=3,
         cal_k_hz_per_ma=12000.0, cal_b_hz=0.0, est_slope_vpp_per_khz=0.04,
         est_intercept_vpp=0.1, amp_step_vpp=0.02)
     derived = payload["values"]
     assert derived["main_field_current_ma"] == pytest.approx(params.main_field_currents_ma)
+    assert derived["main_field_current_ma"] == pytest.approx([3000.0 / 12000.0, 5000.0 / 12000.0])
     assert derived["predicted_vpp"] == pytest.approx(params.predicted_vpps)
     grids = [params.amplitude_grid(frequency) for frequency in params.frequencies_hz]
     assert derived["amplitude_grid_min_vpp"] == pytest.approx([min(grid) for grid in grids])
@@ -141,6 +152,11 @@ def test_derive_follows_ui_calibration_and_amplitude_grid(client):
     assert derived["phase_point_count"] == len(params.phase_grid_deg) == 24
     assert derived["fine_point_count"] == round(2 * FINE_SPAN_DEG / FINE_STEP_DEG) + 1
     assert derived["y_rf_vpk"] == pytest.approx(0.1)
+
+    fixed = client.post(f"{BASE}/derive", json={"parameters": values | {
+        "MAIN_FIELD_MODE": "fixed", "MAIN_FIELD_CURRENT_MA": -0.05}})
+    assert fixed.status_code == 200, fixed.text
+    assert fixed.json()["values"]["main_field_current_ma"] == pytest.approx([-0.05, -0.05])
 
     response = client.post(f"{BASE}/derive", json={"parameters": {"FREQUENCIES_HZ": [5000.0, 3000.0]}})
     assert response.status_code == 200 and response.json()["values"] == {}

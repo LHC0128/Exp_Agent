@@ -269,8 +269,18 @@
       "group": "advanced",
       "minimum": null,
       "maximum": null,
-      "description": "Demod n ↔ Osc n：载波 Demod 1 / Osc 1，原子读出固定 Demod 4 / Osc 4（索引 3）。",
-      "read_only": true
+      "description": "0：基础版普通正弦，Demod 1 与输出共用 Osc 1，仅固定带宽；3：MF-MD + MF-MOD，独立 Demod 4 / Osc 4，可实测频响。",
+      "read_only": false,
+      "options": [
+        {
+          "value": 0,
+          "label": "0 · 基础版正弦（仅固定带宽）"
+        },
+        {
+          "value": 3,
+          "label": "3 · MF-MD + MF-MOD"
+        }
+      ]
     },
     {
       "name": "DEMOD0_SIGNAL_RANGE",
@@ -405,7 +415,7 @@
       "group": "basic",
       "minimum": null,
       "maximum": null,
-      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把 Demod 4 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
+      "description": "默认启用（固定带宽）：A05 不开启 PM 边带、不采 PM 帧（仍把读出解调器 切到宽带档给 A06 用），相位扫描与载波路径不变；分析按默认 √Lorentzian 线型回补（H0 = K0、fc 取 DEFAULT_RESPONSE_FC_HZ，fc 为拐点/HWHM 而不是 FWHM 线宽）。",
       "read_only": false
     },
     {

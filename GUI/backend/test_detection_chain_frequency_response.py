@@ -210,7 +210,9 @@ class DetectionChainSessionAPITest(unittest.TestCase):
 
     def test_parameter_revision_requires_explicit_rerun_and_new_directory(self):
         session_id = self.create()
-        self.assertEqual(self.client.post(f"{BASE}/sessions", json={"parameters": {}}).status_code, 409)
+        # 用能通过预检的参数核对互斥：空参数会取仓库基线默认值，按设备库预检可能先报 422。
+        duplicate = self.client.post(f"{BASE}/sessions", json={"parameters": scan_params().to_external()})
+        self.assertEqual(duplicate.status_code, 409, duplicate.text)
         response = self.client.post(f"{BASE}/sessions/{session_id}/steps", json={
             "revision": 0, "step_ids": [f"A{i:02d}" for i in range(1, 8)]})
         self.assertEqual(response.status_code, 200, response.text)

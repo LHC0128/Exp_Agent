@@ -11,7 +11,9 @@ from fastapi.testclient import TestClient
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response import models
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.definition import ADAPTER
 from lab_workflows.experiment_modules.mx_y_optimal_control_rf_frequency_response.test_workflow import copy_config
+from . import main
 from .jobs import JobManager
+from .legacy_history import router as legacy_history_router
 from test_support import scaled_timeout
 from .conftest import service as build_service
 
@@ -43,8 +45,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(ADAPTER, "_execute", child)
     monkeypatch.setattr(models, "find_project_root", lambda: tmp_path)
     monkeypatch.setenv("MX_Y_OPTIMAL_FREQUENCY_TEST_ROOT", str(tmp_path))
+    # 运行列表与摘要由 main 装配的旧路由历史提供（注册定义未声明会话内历史路由），按 main.ROOT 读目录。
+    monkeypatch.setattr(main, "ROOT", tmp_path)
     app = FastAPI()
     app.include_router(router)
+    app.include_router(legacy_history_router)
     with TestClient(app) as http:
         http.service, http.manager, http.root = service, manager, tmp_path
         yield http
