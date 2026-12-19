@@ -43,6 +43,7 @@ def test_catalog_with_signal_output_endpoint_validates(client):
     {"offset_v": 0.5},
     {"output": False},
     {"frequency_hz": 5000.0, "amplitude_vpp": 0.2, "offset_v": 0.1, "output": True},
+    {"frequency_hz": 5000.0, "amplitude_vpp": 0.2},
 ])
 def test_lockin_output_route_passes_settings_and_validates_snapshot(client, settings):
     catalog = client.get("/api/control-targets").json()
@@ -74,7 +75,7 @@ def test_lockin_output_route_rejects_incomplete_sine_before_connecting(client):
 
 
 @pytest.mark.parametrize("settings", [
-    {}, {"offset_v": float("inf")}, {"amplitude_vpp": 0.1}, {"output": "maybe"},
+    {}, {"offset_v": float("inf")}, {"offset_v": None}, {"output": "maybe"},
     {"frequency_hz": 5000.0, "amplitude_vpp": 0.0, "output": True},
     {"frequency_hz": -1.0, "amplitude_vpp": 0.1, "output": True},
     {"frequency_hz": float("inf"), "amplitude_vpp": 0.1, "output": True},

@@ -75,11 +75,12 @@ describe("仪器回读写成图上的一行", () => {
     ["电流源", { type: "GS200", output: true, current_ma: 190 }, "on", "190 mA"],
     ["锁相输出正弦", { type: "LOCKIN_SIGNAL_OUTPUT", enabled: true, offset_v: 0, amplitude_vpp: 0.2, frequency_hz: 5000 }, "on", "5 kHz 0.2 Vpp"],
     ["锁相输出没有正弦", { type: "LOCKIN_SIGNAL_OUTPUT", enabled: false, offset_v: 0, amplitude_vpp: 0, frequency_hz: 5000 }, "off", "0 V"],
+    ["锁相输出开着调制", { type: "LOCKIN_SIGNAL_OUTPUT", enabled: true, offset_v: 0, amplitude_vpp: 0, frequency_hz: null, mod_enabled: true }, "on", "0 V 调制开"],
     ["温控", { type: "TEC103", enabled: true, actual_temperature_c: 99.8 }, "on", "实际温度 (°C) 99.8"],
     ["示波器不标", { type: "SDS" }, undefined, undefined],
   ])("%s", (_, snapshot, state, text) => {
     const record = snapshotRecord(snapshot as unknown as DeviceSnapshot, at);
-    expect([record?.state, record?.headline, record?.updated]).toEqual([state, text, record && NOW]);
+    expect([record?.state, record?.headline, record?.updated, record?.live]).toEqual([state, text, record && NOW, record && true]);
   });
 });
 

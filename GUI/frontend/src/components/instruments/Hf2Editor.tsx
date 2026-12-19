@@ -6,10 +6,11 @@ import { useJobActivity } from "../JobActivity";
 import { JobView } from "../JobView";
 import { ScopePlot } from "../ScopePlot";
 import { Status } from "../Status";
+import { errorText } from "../units";
 
 type Props = {
   snapshot: Hf2Snapshot; route: ControlRoute;
-  onSaved: (value: ControlTargetResponse) => void; onError: (reason: unknown) => void;
+  onStart?: () => void; onSaved: (value: ControlTargetResponse) => void; onError: (reason: unknown) => void;
 };
 const demodValues = (snapshot: Hf2Snapshot) => ({
   phase_deg: snapshot.phase_shift, frequency_hz: snapshot.frequency,
@@ -17,7 +18,7 @@ const demodValues = (snapshot: Hf2Snapshot) => ({
   order: snapshot.order, harmonic: snapshot.harmonic, enabled: snapshot.enabled,
 });
 
-export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
+export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props) {
   const [values, setValues] = useState(demodValues(snapshot));
   const [outputs, setOutputs] = useState(snapshot.signal_outputs);
   const [auxiliary, setAuxiliary] = useState(snapshot.aux_outputs);
@@ -31,6 +32,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
   const [length, setLength] = useState(2048);
   const [records, setRecords] = useState(1);
   const [job, setJob] = useState<Job>();
+  const [captureError, setCaptureError] = useState("");
   const { hardwareBusy } = useJobActivity();
   const active = Boolean(job && ["queued", "running"].includes(job.status));
   const disabled = busy || hardwareBusy || active;
@@ -39,7 +41,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
   }, [snapshot]);
   const revision = { device_library_revision: route.deviceLibraryRevision, physical_mapping_revision: route.physicalMappingRevision };
   const apply = async (settings: object) => {
-    setBusy(true);
+    setBusy(true); onStart?.();
     try {
       onSaved(await api<ControlTargetResponse>(`/api/control-targets/${encodeURIComponent(route.mappingKey)}/lockin`, {
         method: "PUT", body: JSON.stringify({ ...revision, settings }),
@@ -47,7 +49,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
     } catch (reason) { onError(reason); } finally { setBusy(false); }
   };
   const acquire = async () => {
-    setBusy(true);
+    setBusy(true); setCaptureError("");
     try {
       setJob(await api<Job>(`/api/control-targets/${encodeURIComponent(route.mappingKey)}/lockin-capture`, {
         method: "POST", body: JSON.stringify({ ...revision, settings: mode === "demod"
@@ -55,7 +57,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
           : { mode, sources: secondSource ? [source, secondSource] : [source], length, records,
             sample_rate_hz: snapshot.capabilities.scope_max_rate / 2 ** divider } }),
       }));
-    } catch (reason) { onError(reason); } finally { setBusy(false); }
+    } catch (reason) { setCaptureError(errorText(reason)); } finally { setBusy(false); }
   };
   const initial = demodValues(snapshot);
   const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== initial[key as keyof typeof initial]));
@@ -110,7 +112,7 @@ export function Hf2Editor({ snapshot, route, onSaved, onError }: Props) {
         </div>;
       })}
     </section>
-    <section className="panel"><h3>采集</h3><div className="form-grid">
+    <section className="panel"><h3>采集</h3>{captureError && <div className="alert error" role="alert">{captureError}</div>}<div className="form-grid">
       <SelectField label="数据类型" value={mode} disabled={disabled} onChange={setMode}><option value="demod">解调 X / Y / R 时序</option><option value="scope">内置 Scope 原始电压波形</option></SelectField>
       {mode === "demod" ? <>
         <Field label="采集时长 (s)" value={duration} min={0.001} max={60} disabled={disabled} onChange={setDuration} />

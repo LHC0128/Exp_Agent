@@ -1,8 +1,9 @@
 import { Unplug } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { WriteError } from "../components/instruments/ControlTargetEditor";
 import { useControlTargets } from "../components/instruments/useControlTargets";
 import { PageHead } from "../components/PageHead";
 import { buildDiagram, COIL_STATE, experimentView, triggeredBy } from "../components/topology/classify";
@@ -17,6 +18,20 @@ import { useInstrumentMonitor } from "../components/topology/useInstrumentMonito
 import "./setupTopology.css";
 
 const sameSelection = (a: Selection | undefined, b: Selection) => JSON.stringify(a) === JSON.stringify(b);
+
+/** 有输出开关的几类控制目标。 */
+const HAS_OUTPUT = new Set(["generator", "current_source", "laser", "lockin_output", "tec"]);
+
+/** 次要入口的下拉菜单；点到或切到菜单外面就收起。 */
+function MoreMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => { if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false; };
+    document.addEventListener("pointerdown", close); document.addEventListener("focusin", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("focusin", close); };
+  }, []);
+  return <details className="sd-more" ref={menu}><summary>更多</summary><div>{children}</div></details>;
+}
 
 export function SetupTopologyPage() {
   const [data, setData] = useState<SetupTopologyReport>();
@@ -49,6 +64,13 @@ export function SetupTopologyPage() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+  // 控制目录的修订号变了，说明映射在别处改过，装置图跟着重取。
+  const revision = controls.catalog && `${controls.catalog.device_library_revision}/${controls.catalog.physical_mapping_revision}`;
+  const drawn = useRef(revision);
+  useEffect(() => {
+    if (drawn.current && revision && drawn.current !== revision) void load();
+    drawn.current = revision ?? drawn.current;
+  }, [revision, load]);
 
   // 详情打开后图变窄、可横向滚动，把选中的那一路移到看得见的位置。
   useEffect(() => {
@@ -80,12 +102,22 @@ export function SetupTopologyPage() {
   const summary = monitor.data && monitorSummary(monitor.data, monitor.now, titleOf);
   const active = Boolean(monitor.data && isActive(monitor.data));
   const running = active ? summary!.name : monitor.data || monitor.error ? "" : undefined;
-  // 实验一开始，先前读到的值就作废；跑完后选中的那一路会重新读。
-  useEffect(() => { if (active) clearReadings(); }, [active, clearReadings]);
+  // 实验一开始，先前读到的值就作废；跑完后选中的那一路会重新读。两次轮询之间就跑完的靠任务号变化认出来。
+  const jobId = monitor.data && (monitor.data.job?.id ?? "");
+  const seenJob = useRef(jobId);
+  useEffect(() => {
+    if (active || (seenJob.current !== undefined && jobId !== seenJob.current)) clearReadings();
+    seenJob.current = jobId;
+  }, [active, jobId, clearReadings]);
   const opened = quantities.filter(item => records.get(item.key)?.state === "on");
   const openCount = new Set(opened.map(item => item.endpoint_text ?? item.key)).size;
   const strays = deviceRows(devices).filter(row => row.state === "on" && !quantities.some(item => row.keys.includes(item.key)));
-  const unread = Object.entries(controls.targetErrors).filter(([, text]) => text);
+  const unread = Object.entries(controls.targetErrors);
+  // 有输出开关却没有记录也没读过的几路，不能当成关着。
+  const switched = new Set(controls.catalog?.targets.filter(item => HAS_OUTPUT.has(item.kind)).map(item => item.mapping_key));
+  const unknown = quantities.filter(item => switched.has(item.key) && !controls.targetErrors[item.key] && (records.get(item.key)?.state ?? "none") === "none");
+  const labelOf = (key: string) => quantities.find(item => item.key === key)?.label ?? key;
+  const selectedKey = selection?.kind === "quantity" ? selection.key : undefined;
   const mismatched = quantities.filter(item => item.wiring.status === "mismatch");
   const select = (target: Selection) => setSelection(current => sameSelection(current, target) ? undefined : target);
   const chip = (item: Quantity, note?: string) => {
@@ -111,16 +143,13 @@ export function SetupTopologyPage() {
           <ExperimentPicker experiments={experiments} value={experiment?.id ?? ""} onChange={setExperimentId} />
           {experiment && <span className={`st-pill ${experiment.runnable ? "ok" : "bad"}`}>{experiment.runnable ? "✓ 能运行" : `✕ 不能运行${view!.gaps.size ? `，缺 ${view!.gaps.size} 路能力` : ""}`}</span>}
           <div className="sd-actions">
-            <button type="button" className="secondary" disabled={!controls.catalog || Boolean(running) || controls.readingAll || Boolean(controls.busyKey)}
-              onClick={() => { controls.dismissError(); void controls.readAll(); }}>{controls.readingAll ? "正在读取…" : "读取全部"}</button>
-            <details className="sd-more" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
-              <summary>更多</summary>
-              <div>
+            <button type="button" className="secondary" disabled={!controls.catalog || Boolean(running) || controls.busy}
+              onClick={() => void controls.readAll()}>{controls.readingAll ? "正在读取…" : "读取全部"}</button>
+            <MoreMenu>
                 <label className="sd-switch"><input type="checkbox" role="switch" checked={timing} onChange={event => setTiming(event.target.checked)} />显示触发和时钟</label>
                 <Link to="/instruments?view=mapping">物理量映射</Link><Link to="/instruments?view=control">仪器控制</Link><Link to="/instruments/ports">设备端口建档</Link>
                 <button type="button" className="sd-link" onClick={() => { void load(); void loadTargets(); }} disabled={loading}>{loading ? "读取中…" : "重新载入配置"}</button>
-              </div>
-            </details>
+            </MoreMenu>
           </div>
         </div>
 
@@ -128,14 +157,16 @@ export function SetupTopologyPage() {
           <section className="st-card sd-figure" aria-label="装置图">
             <div className={`sd-status ${summary?.tone ?? "idle"}`} role="status">
               <strong>{data.setup_label ?? data.setup_id ?? "没选装置"}</strong>
-              {records.size > 0 && <b className={openCount ? "on" : undefined} title={opened.map(item => item.label).join("、") || undefined}>{openCount ? `● ${openCount} 路开着` : "○ 没有开着的输出"}</b>}
+              {records.size > 0 && <b className={openCount ? "on" : undefined} title={opened.map(item => item.label).join("、") || undefined}>{openCount ? `● ${openCount} 路开着` : unknown.length || unread.length ? "○ 已知的都关着" : "○ 都关着"}</b>}
+              {records.size > 0 && unknown.length > 0 && <span title={unknown.map(item => item.label).join("、")}>另有 {unknown.length} 路没有记录</span>}
               {strays.length > 0 && <b className="on">● 另有 {strays.length} 路不在图上：{strays.map(row => `${row.device} ${row.where}`).join("、")}</b>}
-              {unread.length > 0 && <b className="bad" title={unread.map(([key, text]) => `${quantities.find(item => item.key === key)?.label ?? key}：${text}`).join("\n")}>✕ {unread.length} 路没读到</b>}
+              {unread.length > 0 && <b className="bad" title={unread.map(([key, text]) => `${labelOf(key)}：${text}`).join("\n")}>✕ {unread.length} 路没读到</b>}
               <small>{monitor.error ? `程序记录读取失败：${monitor.error}`
                 : foreign ? "最近的运行记录来自另一套装置，没有标在图上"
                   : summary ? <>{active && <i />}{summary.title}{summary.detail && ` · ${summary.detail}`}</> : "正在读取程序记录…"}</small>
             </div>
-            {controls.error && !unread.length && !selection && <div className="alert error" role="alert">{controls.error}</div>}
+            {controls.error && !selection && <div className="alert error" role="alert">{controls.error}</div>}
+            {Object.keys(controls.writeErrors).filter(key => key !== selectedKey).map(key => <WriteError key={key} target={key} controls={controls} name={labelOf(key)} />)}
             <div className="sd-scroll" ref={figure} tabIndex={0} role="region" aria-label="装置剖面图，可左右滚动">
               <SetupDiagram model={model} quantities={quantities} records={records} now={monitor.now} timing={timing} experiment={view}
                 selection={selection} onSelect={select} />
@@ -164,7 +195,7 @@ export function SetupTopologyPage() {
         {experiment && <ExperimentPanel item={experiment} quantities={quantities} labels={labels} />}
         {monitor.data?.mapping_error && <div className="alert" role="alert">程序记录没能对应到物理量，图上没有标：{monitor.data.mapping_error}</div>}
       </>}
-      {reassigning && <DriveReassignDialog quantity={reassigning} onClose={() => setReassigning(undefined)} onSaved={() => { void load(); clearReadings(); void loadTargets(); }} />}
+      {reassigning && <DriveReassignDialog quantity={reassigning} onClose={() => setReassigning(undefined)} onSaved={() => { void load(); void loadTargets(); }} />}
     </div>
   );
 }

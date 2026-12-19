@@ -8,14 +8,14 @@ import { Status } from "../Status";
 type ScopeEditorProps = {
   snapshot: ScopeSnapshot;
   route: ControlRoute;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
 };
 
-export function ScopeEditor({ snapshot, route, onSaved, onError }: ScopeEditorProps) {
+export function ScopeEditor({ snapshot, route, onStart, onSaved, onError }: ScopeEditorProps) {
   const [state, setState] = useState<ScopeSnapshot>(snapshot);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const set = <Key extends keyof ScopeSnapshot>(key: Key, value: ScopeSnapshot[Key]) => {
     setState((old) => ({ ...old, [key]: value }));
   };
@@ -44,7 +44,7 @@ export function ScopeEditor({ snapshot, route, onSaved, onError }: ScopeEditorPr
       trigger: state.trigger,
     };
     setSaving(true);
-    setError("");
+    onStart?.();
     try {
       const saved = await api<ControlTargetResponse>(`/api/control-targets/${encodeURIComponent(route.mappingKey)}/scope`, {
         method: "PUT",
@@ -52,7 +52,6 @@ export function ScopeEditor({ snapshot, route, onSaved, onError }: ScopeEditorPr
       });
       onSaved(saved);
     } catch (reason) {
-      setError(String(reason));
       onError(reason);
     } finally {
       setSaving(false);
@@ -65,7 +64,6 @@ export function ScopeEditor({ snapshot, route, onSaved, onError }: ScopeEditorPr
         <div><Status>CONNECTED</Status><h2>{snapshot.label}</h2><p>{snapshot.idn}</p></div>
         <button disabled={saving} onClick={() => void save()}>{saving ? "应用中…" : "应用并回读"}</button>
       </div>
-      {error && <div className="alert error">{error}</div>}
       <section className="panel">
         <div className="panel-head"><h3>采集与时基</h3></div>
         <div className="form-grid">

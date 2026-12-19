@@ -47,7 +47,7 @@ const QUANTITIES: [RegExp, string, string?][] = [
   [/^actual_temperature_c$/, "实际温度 (°C)"], [/^laser_current_ma$/, "激光电流 (mA)"], [/^laser_temperature_c$/, "激光温度 (°C)"],
 ];
 const describe = (quantity: string) => QUANTITIES.find(([pattern]) => pattern.test(shortQuantity(quantity)));
-export const quantityName = (quantity: string) => describe(quantity)?.[1] ?? shortQuantity(quantity);
+const quantityName = (quantity: string) => describe(quantity)?.[1] ?? shortQuantity(quantity);
 
 function shapeName(value: unknown): string | undefined {
   const text = value && typeof value === "object" ? (value as Record<string, unknown>).shape : value;
@@ -80,7 +80,7 @@ function outputState(entries: MonitorEntry[]): OutputState {
   return switches.some(item => item.phase === "shutdown") ? "shut" : "off";
 }
 
-export type RecordItem = { name: string; value: string; read?: string };
+type RecordItem = { name: string; value: string; read?: string };
 
 function recordItems(entries: MonitorEntry[]): RecordItem[] {
   return entries.map(entry => {
@@ -127,7 +127,8 @@ export function headline(entries: MonitorEntry[]): string {
 
 const updatedAt = (entries: MonitorEntry[]) => Math.max(...entries.map(entry => latest(entry)?.timestamp ?? 0));
 
-export type RouteRecord = { state: OutputState; headline: string; items: RecordItem[]; updated: number };
+/** live 表示来自刚读的仪器，否则来自程序记录。 */
+export type RouteRecord = { state: OutputState; headline: string; items: RecordItem[]; updated: number; live?: boolean };
 const toRecord = (entries: MonitorEntry[]): RouteRecord =>
   ({ state: outputState(entries), headline: headline(entries), items: recordItems(entries), updated: updatedAt(entries) });
 
@@ -161,11 +162,15 @@ function snapshotValues(snapshot: DeviceSnapshot): Record<string, unknown> | und
 export function snapshotRecord(snapshot: DeviceSnapshot, readAt: string): RouteRecord | undefined {
   const values = snapshotValues(snapshot);
   const timestamp = Date.parse(readAt) / 1000;
-  return values && toRecord(Object.entries(values).filter(([, value]) => value !== null && value !== undefined)
+  if (!values) return undefined;
+  const record = toRecord(Object.entries(values).filter(([, value]) => value !== null && value !== undefined)
     .map(([quantity, value]) => ({ channel: null, quantity, set: null, read: { value, method: "", timestamp, phase: null }, mappings: [] })));
+  // MF-MOD 开着时输出不只是混频分量的幅度与偏置。
+  const modulated = snapshot.type === "LOCKIN_SIGNAL_OUTPUT" && snapshot.mod_enabled;
+  return { ...record, live: true, headline: modulated ? `${record.headline} 调制开` : record.headline };
 }
 
-export type DeviceRow = RouteRecord & { id: string; keys: string[]; label: string; where: string; device: string };
+type DeviceRow = RouteRecord & { keys: string[]; where: string; device: string };
 
 function rowKey(entry: MonitorEntry): string {
   if (entry.channel !== null) return `CH${entry.channel}`;
@@ -179,14 +184,10 @@ export function deviceRows(devices: MonitorDevice[]): DeviceRow[] {
   return devices.flatMap(device => {
     const groups = new Map<string, MonitorEntry[]>();
     for (const entry of device.entries) groups.set(rowKey(entry), [...(groups.get(rowKey(entry)) ?? []), entry]);
-    return Array.from(groups, ([where, entries]) => {
-      const mappings = entries.flatMap(entry => entry.mappings);
-      return {
-        ...toRecord(entries), id: `${device.key}:${where}`, where, device: device.known ? device.label : `${device.label}（设备库里没有，${device.resource || device.device_id || "地址不明"}）`,
-        keys: Array.from(new Set(mappings.map(item => item.key))),
-        label: Array.from(new Set(mappings.map(item => item.label))).join(" / "),
-      };
-    });
+    return Array.from(groups, ([where, entries]) => ({
+        ...toRecord(entries), where, device: device.known ? device.label : `${device.label}（设备库里没有，${device.resource || device.device_id || "地址不明"}）`,
+        keys: Array.from(new Set(entries.flatMap(entry => entry.mappings).map(item => item.key))),
+    }));
   });
 }
 

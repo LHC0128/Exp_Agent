@@ -21,6 +21,7 @@ import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 type CurrentSourceEditorProps = {
   snapshot: CurrentSourceSnapshot;
   route: ControlRoute;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
 };
@@ -61,22 +62,21 @@ function convertWaveform(
 function GS200Editor({
   snapshot,
   route,
+  onStart,
   onSaved,
   onError,
 }: EditorCallbacks & { snapshot: GS200Snapshot }) {
   const [currentMa, setCurrentMa] = useState<number | null>(snapshot.current_ma);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => setCurrentMa(snapshot.current_ma), [snapshot]);
 
   const save = async (settings: CurrentSourceSettings) => {
-    setError("");
     setSaving(true);
+    onStart?.();
     try {
       onSaved(await updateCurrentSource(route, settings));
     } catch (reason) {
-      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(false);
@@ -95,7 +95,6 @@ function GS200Editor({
           <p>{snapshot.idn}</p>
         </div>
       </div>
-      {error && <div className="alert error">{error}</div>}
       {!currentMode && (
         <div className="alert error">
           当前设备不是电流模式。输入电流并应用后将切换到电流模式；开启输出仍需二次确认。
@@ -158,6 +157,7 @@ function pointRange(points: number[]): [number, number] {
 function Keithley6221Editor({
   snapshot,
   route,
+  onStart,
   onSaved,
   onError,
 }: EditorCallbacks & { snapshot: Keithley6221Snapshot }) {
@@ -224,32 +224,27 @@ function Keithley6221Editor({
   const send = async (settings: CurrentSourceSettings) => {
     setSaving(true);
     setError("");
+    onStart?.();
     try {
       onSaved(await updateCurrentSource(route, settings));
     } catch (reason) {
-      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(false);
     }
   };
 
-  const saveDc = async (output = snapshot.output) => {
+  /** open 打开输出；不打开时保持开关不变。改量程或输出响应会中断输出，原来开着的要重新打开。 */
+  const saveDc = async (open = false) => {
     const rangeChanged = !autorange && currentRangeMa !== snapshot.current_range_ma;
-    const disruptive = autorange !== snapshot.autorange
-      || rangeChanged
-      || outputResponse !== snapshot.output_response;
-    const requiresConfirmation = output && (!snapshot.output || disruptive);
-    // 打开输出已在 OutputSwitch 里确认过；输出开着时改量程或响应会中断输出，另外确认。
-    if (requiresConfirmation && snapshot.output && !window.confirm(
+    const reopen = !open && snapshot.output
+      && (autorange !== snapshot.autorange || rangeChanged || outputResponse !== snapshot.output_response);
+    if (reopen && !window.confirm(
       `改量程或输出响应会中断 Keithley 6221 输出，然后以 ${numberLabel(currentMa)} mA 重新打开。继续？`,
     )) return;
 
-    const settings: CurrentSourceSettings = {
-      current_ma: currentMa,
-      output,
-      confirm_output_enable: requiresConfirmation,
-    };
+    const settings: CurrentSourceSettings = { current_ma: currentMa };
+    if (open || reopen) { settings.output = true; settings.confirm_output_enable = true; }
     if (autorange !== snapshot.autorange) settings.autorange = autorange;
     if (rangeChanged) settings.current_range_ma = currentRangeMa;
     if (complianceV !== snapshot.compliance_v) settings.compliance_v = complianceV;

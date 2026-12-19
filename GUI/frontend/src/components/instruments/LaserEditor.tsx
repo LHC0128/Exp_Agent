@@ -14,11 +14,12 @@ import { Status } from "../Status";
 type LaserEditorProps = {
   snapshot: LaserSnapshot;
   route: ControlRoute;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
 };
 
-export function LaserEditor({ snapshot, route, onSaved, onError }: LaserEditorProps) {
+export function LaserEditor({ snapshot, route, onStart, onSaved, onError }: LaserEditorProps) {
   const [currentMa, setCurrentMa] = useState(snapshot.current_set_ma);
   const [temperatureC, setTemperatureC] = useState(snapshot.temperature_set_c);
   const [pztVoltageV, setPztVoltageV] = useState(snapshot.pzt_voltage_v);
@@ -68,6 +69,7 @@ export function LaserEditor({ snapshot, route, onSaved, onError }: LaserEditorPr
       scan_enabled: scanEnabled,
     };
     setSaving(true);
+    onStart?.();
     try {
       const saved = await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/laser`,
@@ -75,7 +77,6 @@ export function LaserEditor({ snapshot, route, onSaved, onError }: LaserEditorPr
       );
       onSaved(saved);
     } catch (reason) {
-      setError(String(reason));
       onError(reason);
     } finally {
       setSaving(false);
@@ -105,6 +106,7 @@ export function LaserEditor({ snapshot, route, onSaved, onError }: LaserEditorPr
     }
 
     setEmissionSaving(true);
+    onStart?.();
     try {
       const saved = await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/emission`,
@@ -112,7 +114,6 @@ export function LaserEditor({ snapshot, route, onSaved, onError }: LaserEditorPr
       );
       onSaved(saved);
     } catch (reason) {
-      setError(String(reason));
       onError(reason);
     } finally {
       setEmissionSaving(false);

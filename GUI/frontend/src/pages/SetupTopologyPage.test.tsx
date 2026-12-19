@@ -26,6 +26,15 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 let channel: object;
 let monitorReply: unknown;
 let refuse: { body: unknown; status: number } | undefined;
+/** 物理量映射的修订号；请求带的不是它就按修订过期拒绝。 */
+let mapping = "m";
+/** 让写入请求等到测试放行，再按给定内容失败或照常成功。 */
+let held: { promise: Promise<void>; fail?: string } | undefined;
+function holdWrite(fail?: string) {
+  let release = () => {};
+  held = { promise: new Promise(resolve => { release = resolve; }), fail };
+  return () => release();
+}
 const calls: { method: string; url: string; body?: { settings?: unknown } }[] = [];
 
 async function open({ report = REPORT as unknown, monitor = IDLE as unknown, status = 200 } = {}) {
@@ -34,9 +43,15 @@ async function open({ report = REPORT as unknown, monitor = IDLE as unknown, sta
     const url = String(input), method = options.method ?? "GET", body = options.body ? JSON.parse(String(options.body)) : undefined;
     calls.push({ method, url, body });
     if (url === "/api/setup-topology") return json(report, status);
-    if (url === "/api/control-targets") return json({ device_library_revision: "d", physical_mapping_revision: "m", targets: TARGETS });
+    if (url === "/api/control-targets") return json({ device_library_revision: "d", physical_mapping_revision: mapping, targets: TARGETS });
     if (url.startsWith("/api/control-targets/")) {
+      const write = method === "PUT" ? held : undefined;
+      await write?.promise;
+      if (write?.fail) return json({ detail: write.fail }, 502);
       if (refuse) return json(refuse.body, refuse.status);
+      if (body.physical_mapping_revision !== mapping) {
+        return new Response(JSON.stringify({ detail: "映射已变化" }), { status: 409, headers: { "content-type": "application/json", "X-Error-Code": "revision_conflict" } });
+      }
       if (method === "PUT") channel = { ...channel, ...body.settings };
       const read_at = new Date(NOW * 1000).toISOString();
       if (url.endsWith("refresh-all")) {
@@ -56,7 +71,7 @@ const row = (key: string) => document.querySelector<HTMLElement>(`.sd-row[data-k
 const leaders = () => Array.from(document.querySelectorAll("[data-leader]"), item => item.getAttribute("data-leader"));
 const detail = () => within(screen.getByRole("complementary", { name: "详情" }));
 
-beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(NOW * 1000); channel = {}; refuse = undefined; calls.length = 0; });
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(NOW * 1000); channel = {}; refuse = undefined; held = undefined; mapping = "m"; calls.length = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("装置图", () => {
@@ -172,11 +187,12 @@ describe("控制", () => {
     fireEvent.click(await detail().findByRole("button", { name: "打开输出" }));
     expect(detail().getByRole("group", { name: "确认打开输出" })).toHaveTextContent("将以 正弦 · 5 kHz · 2.9 Vpp 打开输出");
     expect(settings()).toEqual([]);
-    expect(screen.getByText("○ 没有开着的输出")).toBeInTheDocument();
+    expect(screen.getByText("○ 已知的都关着")).toBeInTheDocument();
+    expect(screen.getByText("另有 1 路没有记录")).toHaveAttribute("title", "X方向磁场");
     fireEvent.click(detail().getByRole("button", { name: "确认打开" }));
     expect(await screen.findByText("● 1 路开着")).toHaveAttribute("title", "Z方向磁场");
     fireEvent.click(detail().getByRole("button", { name: "关闭输出" }));
-    expect(await screen.findByText("○ 没有开着的输出")).toBeInTheDocument();
+    expect(await screen.findByText("○ 已知的都关着")).toBeInTheDocument();
     expect(settings()[1]).toEqual({ output: false });
   });
 
@@ -225,7 +241,7 @@ describe("控制", () => {
     });
     fireEvent.click(detail().getByRole("button", { name: "应用并回读" }));
     expect(await detail().findByText("输出关着")).toBeInTheDocument();
-    expect(detail().getByText("仪器操作失败: 回读不符")).toBeInTheDocument();
+    expect(detail().getByRole("alert")).toHaveTextContent("没写成功。仪器操作失败: 回读不符");
     expect(count(REFRESH_Z, "POST")).toBe(2);
   });
 
@@ -246,7 +262,120 @@ describe("控制", () => {
   });
 });
 
+describe("读写互相影响时", () => {
+  /** 选中 Z、等读到、把频率改成 6 kHz 并点应用；写入停在半路。 */
+  async function applyZ() {
+    fireEvent.click(row("Z_magnetic_field"));
+    fireEvent.change(await detail().findByLabelText("频率"), { target: { value: "6000" } });
+    fireEvent.click(detail().getByRole("button", { name: "应用并回读" }));
+  }
+
+  it("写入失败又重读不到时，写入失败的原因仍然留着", async () => {
+    const release = holdWrite("[安全收尾失败] 输出可能仍开启");
+    await open();
+    await applyZ();
+    refuse = { body: { detail: "连接超时" }, status: 502 };
+    release();
+    expect(await detail().findByText("连接超时")).toBeInTheDocument();
+    expect(detail().getByText("没写成功。[安全收尾失败] 输出可能仍开启")).toBeInTheDocument();
+  });
+
+  it("写入途中切到另一路：先等写完再读；失败写在图头并注明是哪一路，点掉才消失", async () => {
+    const release = holdWrite("输出可能仍开启");
+    await open();
+    await applyZ();
+    fireEvent.click(row("X_magnetic_field"));
+    expect(screen.getByRole("button", { name: "读取全部" })).toBeDisabled();
+    expect(count("/api/control-targets/X_magnetic_field/refresh", "POST")).toBe(0);
+    release();
+    const notice = await screen.findByText("Z方向磁场：没写成功。输出可能仍开启");
+    expect(await detail().findByLabelText("频率")).toBeInTheDocument();
+    expect(count("/api/control-targets/X_magnetic_field/refresh", "POST")).toBe(1);
+    expect(notice).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "知道了" }));
+    expect(screen.queryByText(/没写成功/)).not.toBeInTheDocument();
+  });
+
+  it("写入失败但仪器没变时，没应用的数值还在，打开确认已收起", async () => {
+    const release = holdWrite("超出安全范围");
+    await open();
+    fireEvent.click(row("Z_magnetic_field"));
+    fireEvent.change(await detail().findByLabelText("幅度"), { target: { value: "0.2" } });
+    fireEvent.click(detail().getByRole("button", { name: "打开输出" }));
+    fireEvent.click(detail().getByRole("button", { name: "确认打开" }));
+    release();
+    expect(await detail().findByText("没写成功。超出安全范围")).toBeInTheDocument();
+    await waitFor(() => expect(count(REFRESH_Z, "POST")).toBe(2));
+    expect(detail().getByLabelText("幅度")).toHaveValue(0.2);
+    expect(detail().queryByRole("button", { name: "确认打开" })).not.toBeInTheDocument();
+  });
+
+  it("映射在别处改过：重新载入后旧读数作废，按新端口重读，装置图一起重取", async () => {
+    await open();
+    channel = { amplitude: 1.1 };
+    fireEvent.click(row("Z_magnetic_field"));
+    expect(await detail().findByLabelText("幅度")).toHaveValue(1.1);
+    mapping = "m2"; channel = { amplitude: 0.3 };
+    fireEvent.click(screen.getByRole("button", { name: "重新载入配置" }));
+    await waitFor(() => expect(detail().getByLabelText("幅度")).toHaveValue(0.3));
+    expect(calls.filter(item => item.url === REFRESH_Z).at(-1)?.body).toMatchObject({ physical_mapping_revision: "m2" });
+    expect(detail().queryByRole("alert")).not.toBeInTheDocument();
+    expect(count("/api/setup-topology")).toBeGreaterThan(1);
+  });
+
+  it("写入时才发现映射变了：不写入，说明原因并自动按新端口重读", async () => {
+    await open();
+    fireEvent.click(row("Z_magnetic_field"));
+    fireEvent.change(await detail().findByLabelText("频率"), { target: { value: "6000" } });
+    mapping = "m2"; channel = { frequency: 700 };
+    fireEvent.click(detail().getByRole("button", { name: "应用并回读" }));
+    await waitFor(() => expect(detail().getByLabelText("频率")).toHaveValue(700));
+    expect(detail().getByText("没写成功。映射已变化")).toBeInTheDocument();
+    await waitFor(() => expect(count("/api/setup-topology")).toBe(2));
+    expect(count(REFRESH_Z, "POST")).toBe(2);
+  });
+
+  it("换端口后自动按新端口读，不报修订过期", async () => {
+    await open();
+    fireEvent.click(row("Z_magnetic_field"));
+    await detail().findByLabelText("频率");
+    fireEvent.click(detail().getByRole("button", { name: "换端口" }));
+    mapping = "m2"; channel = { frequency: 700 };
+    fireEvent.click(screen.getByRole("button", { name: "完成" }));
+    await waitFor(() => expect(detail().getByLabelText("频率")).toHaveValue(700));
+    expect(screen.queryByText(/映射已变化/)).not.toBeInTheDocument();
+    expect(count(REFRESH_Z, "POST")).toBe(2);
+  });
+
+  it("两次轮询之间就跑完的实验也让旧读数作废并重读", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const done = { ...MONITOR, final: true, devices: [], job: { ...MONITOR.job, id: "a", status: "completed" } };
+      await open({ monitor: done });
+      channel = { output: true };
+      fireEvent.click(row("Z_magnetic_field"));
+      expect(await detail().findByText("输出开着")).toBeInTheDocument();
+      channel = { output: false };
+      monitorReply = { ...done, job: { ...done.job, id: "b" } };
+      vi.advanceTimersByTime(1600);
+      expect(await detail().findByText("输出关着")).toBeInTheDocument();
+      expect(count(REFRESH_Z, "POST")).toBe(2);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe("页面上只留需要的", () => {
+  it("「更多」点里面不收起，点外面收起", async () => {
+    await open();
+    const more = screen.getByText("更多").closest("details")!;
+    more.open = true;
+    fireEvent.pointerDown(within(more).getByText("显示触发和时钟"));
+    expect(more.open).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(more.open).toBe(false);
+  });
+
+
   it("没有上报值、变更记录和明细表；次要入口收在「更多」里", async () => {
     await open({ monitor: MONITOR });
     expect(await within(row("Z_magnetic_field")).findByText("5 kHz 2.92 Vpp")).toBeInTheDocument();

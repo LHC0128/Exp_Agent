@@ -34,6 +34,18 @@ it("没有能打开的数值时打开按钮不可用，确认中途数值失效�
   expect(screen.getByRole("button", { name: "打开输出" })).toBeDisabled();
 });
 
+it("确认后立即收起；确认中途要打开的数值变了也收起", () => {
+  const onSet = vi.fn();
+  const view = render(<OutputSwitch on={false} openWith="0.2 Vpp" onSet={onSet} />);
+  fireEvent.click(screen.getByRole("button", { name: "打开输出" }));
+  fireEvent.click(screen.getByRole("button", { name: "确认打开" }));
+  expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "打开输出" }));
+  view.rerender(<OutputSwitch on={false} openWith="8 Vpp" onSet={onSet} />);
+  expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  expect(onSet).toHaveBeenCalledOnce();
+});
+
 it("改动两边单位相同时只写一次单位", () => {
   expect(changeText({ name: "频率", from: "5 kHz", to: "6 kHz" })).toBe("频率 5 → 6 kHz");
   expect(changeText({ name: "频率", from: "500 Hz", to: "6 kHz" })).toBe("频率 500 Hz → 6 kHz");

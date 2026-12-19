@@ -15,9 +15,17 @@ export function limitText({ safety, kind }: ControlTarget): string | undefined {
   return safety.min != null && safety.max != null ? `${safety.min} ～ ${safety.max} ${UNITS[kind] ?? "V"}` : undefined;
 }
 
+/** 一路写入失败的原因；留到这一路写成功或用户点掉。name 在不挨着这一路显示时写明是哪一路。 */
+export function WriteError({ target, controls, name }: { target: string; controls: ControlTargets; name?: string }) {
+  const text = controls.writeErrors[target];
+  if (!text) return null;
+  return <div className="alert error write-error" role="alert"><span>{name && `${name}：`}没写成功。{text}</span>
+    <button type="button" className="secondary" onClick={() => controls.dismiss(target)}>知道了</button></div>;
+}
+
 /** 按回读到的仪器类型选编辑器。compact 用在窄栏：信号源只露出频率、幅度和偏置，其余折叠。 */
 export function ControlTargetEditor({ target, snapshot, controls, compact }: { target: ControlTarget; snapshot: DeviceSnapshot; controls: ControlTargets; compact?: boolean }) {
-  const common = { route: controls.routeFor(target), onSaved: controls.accept, onError: (reason: unknown) => controls.fail(reason, target) };
+  const common = controls.editorProps(target);
   switch (snapshot.type) {
     case "SDS": return <ScopeEditor snapshot={snapshot} {...common} />;
     case "GS200": case "6221": return <CurrentSourceEditor snapshot={snapshot} {...common} />;

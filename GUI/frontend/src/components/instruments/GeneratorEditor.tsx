@@ -13,12 +13,13 @@ import type {
 } from "../../types/api";
 import { Field, SelectField } from "../FormFields";
 import { Status } from "../Status";
-import { errorText, formatSi, trim, type Change } from "../units";
+import { formatSi, trim, type Change } from "../units";
 import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 
 type GeneratorEditorProps = {
   snapshot: GeneratorSnapshot;
   route: ControlRoute;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
   /** 安全范围文字（如「-20 ~ 20 V」），显示在通道状态条。 */
@@ -126,10 +127,9 @@ function ParamCell({ dirty, unit, children }: { dirty: boolean; unit: ReactNode;
   </div>;
 }
 
-export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, channelNumbers, compact = false }: GeneratorEditorProps) {
+export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, limitText, channelNumbers, compact = false }: GeneratorEditorProps) {
   const [channels, setChannels] = useState<GeneratorChannelSnapshot[]>(snapshot.channels);
   const [saving, setSaving] = useState<number>();
-  const [error, setError] = useState("");
 
   useEffect(() => {
     setChannels(snapshot.channels);
@@ -208,7 +208,7 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
       burst: channel.burst,
     };
     setSaving(channel.number);
-    setError("");
+    onStart?.();
     try {
       const saved = await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/generator`,
@@ -220,7 +220,6 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
       );
       onSaved(saved);
     } catch (reason) {
-      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(undefined);
@@ -228,7 +227,7 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
   };
 
   const switchToVpp = async () => {
-    setSaving(snapshot.channels[0].number); setError("");
+    setSaving(snapshot.channels[0].number); onStart?.();
     try {
       onSaved(await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/generator`,
@@ -238,7 +237,7 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
           settings: { voltage_unit: "VPP" },
         }) },
       ));
-    } catch (reason) { setError(errorText(reason)); onError(reason); } finally { setSaving(undefined); }
+    } catch (reason) { onError(reason); } finally { setSaving(undefined); }
   };
 
   // 过滤只影响渲染：索引始终对齐 snapshot.channels，写入、撤销与回读比较仍按原通道定位。
@@ -250,7 +249,6 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
       <div className="workspace-head">
         <div><Status>{snapshot.reference_clock}</Status><h2>{snapshot.label}</h2><p>{snapshot.idn}</p></div>
       </div>
-      {error && <div className="alert error">{error}</div>}
       {visible.map(index => {
         const channel = channels[index];
         const original = snapshot.channels[index];

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { ControlTargetEditor, limitText } from "../components/instruments/ControlTargetEditor";
+import { ControlTargetEditor, limitText, WriteError } from "../components/instruments/ControlTargetEditor";
 import { DeviceLibraryView } from "../components/instruments/DeviceLibraryView";
 import { endpointLabel } from "../components/instruments/mappingDevices";
 import { PhysicalMappingsView } from "../components/instruments/PhysicalMappingsView";
@@ -12,7 +12,7 @@ import { SetupsView } from "../components/setups/SetupsView";
 
 function DeviceControlView({ focusKey }: { focusKey: string | null }) {
   const controls = useControlTargets();
-  const { catalog, snapshots, readAt, targetErrors, error, busyKey, readingAll } = controls;
+  const { catalog, snapshots, readAt, targetErrors, error, busyKey, readingAll, busy } = controls;
   const { hardwareBusy } = useJobActivity();
   const grid = useRef<HTMLDivElement>(null);
   // 从装置拓扑页点进来时直接翻到那一路。
@@ -21,7 +21,7 @@ function DeviceControlView({ focusKey }: { focusKey: string | null }) {
   }, [catalog, focusKey]);
   return (
     <>
-      <div className="config-toolbar control-toolbar"><div><h2>设备控制</h2><p>物理量设置总览</p></div><button onClick={() => void controls.readAll()} disabled={!catalog || readingAll || !!busyKey || hardwareBusy}>{readingAll ? "正在读取全部…" : hardwareBusy ? "其他硬件任务运行中" : "连接并读取全部"}</button></div>
+      <div className="config-toolbar control-toolbar"><div><h2>设备控制</h2><p>物理量设置总览</p></div><button onClick={() => void controls.readAll()} disabled={!catalog || busy || hardwareBusy}>{readingAll ? "正在读取全部…" : hardwareBusy ? "其他硬件任务运行中" : "连接并读取全部"}</button></div>
       {error && <div className="alert error">{error}</div>}
       {hardwareBusy && <div className="alert">其他硬件任务正在运行，设备读取与写入暂不可用。</div>}
       <div className="control-target-grid" ref={grid}>
@@ -33,8 +33,9 @@ function DeviceControlView({ focusKey }: { focusKey: string | null }) {
           // 已读取的信号源由编辑器状态条显示安全范围，读取时间并入副标题。
           const compactGenerator = Boolean(snapshot) && (snapshot.type === "DG4000" || snapshot.type === "DG900");
           return <article className={`control-target-card kind-${target.kind}${snapshot ? " has-snapshot" : ""}`} key={target.mapping_key} data-key={target.mapping_key}>
-            <header><div><h3>{target.label}</h3><small>{target.model} · {endpoint}{compactGenerator && readAt[target.mapping_key] ? ` · 读取于 ${new Date(readAt[target.mapping_key]).toLocaleTimeString()}` : ""}</small></div><button onClick={() => { controls.dismissError(); void controls.read(target); }} disabled={readingAll || !!busyKey || hardwareBusy}>{busyKey === target.mapping_key ? "读取中…" : "读取"}</button></header>
+            <header><div><h3>{target.label}</h3><small>{target.model} · {endpoint}{compactGenerator && readAt[target.mapping_key] ? ` · 读取于 ${new Date(readAt[target.mapping_key]).toLocaleTimeString()}` : ""}</small></div><button onClick={() => void controls.read(target)} disabled={busy || hardwareBusy}>{busyKey === target.mapping_key ? "读取中…" : "读取"}</button></header>
             {!compactGenerator && limitText(target) && <div className="target-limit">{limitText(target)}</div>}
+            <WriteError target={target.mapping_key} controls={controls} />
             {targetErrors[target.mapping_key] && <div className="target-read-error">{targetErrors[target.mapping_key]}</div>}
             {target.mapping_key === "Z_magnetic_field" && <Link to="/tools#z-arbitrary-control">Z 任意波控制：预览、加载与触发 →</Link>}
             {!compactGenerator && readAt[target.mapping_key] && <small className="read-time">{new Date(readAt[target.mapping_key]).toLocaleTimeString()}</small>}

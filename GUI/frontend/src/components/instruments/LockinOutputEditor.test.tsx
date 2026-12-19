@@ -136,13 +136,12 @@ describe("锁相信号输出面板：正弦", () => {
     expect(screen.queryByText(/参考频率/)).not.toBeInTheDocument();
   });
 
-  it("超出限值由后端拒绝，面板显示后端的错误并保留输入", async () => {
+  it("写入失败交给外层显示，面板保留输入", async () => {
     mockApi.mockRejectedValue(new Error("Y_magnetic_field=1.5 超出安全范围"));
     show(snapshot({ enabled: true }));
     type("幅度", "3");
     fireEvent.click(button("应用并回读"));
-    expect(await screen.findByText(/超出安全范围/)).toBeInTheDocument();
-    expect(onError).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onError).toHaveBeenCalledOnce());
     expect(screen.getByLabelText("幅度")).toHaveValue("3");
   });
 });
@@ -189,15 +188,19 @@ describe("锁相信号输出面板：直流", () => {
 });
 
 describe("锁相信号输出面板：只读与回读刷新", () => {
-  it("限值未登记时全部只读并说明缺失的键", () => {
+  it("限值未登记时只能关输出，并说明缺失的键", () => {
     show(snapshot({ writable: false, enabled: true }));
     expect(screen.getByText(/只读：安全限值未登记完整（Y_magnetic_field、mfli_dev30661_signal_output_0）/)).toBeInTheDocument();
     for (const label of ["频率", "幅度", "偏置"]) expect(screen.getByLabelText(label)).toBeDisabled();
-    for (const name of ["关闭输出", "撤销", "应用并回读"]) expect(button(name)).toBeDisabled();
+    for (const name of ["撤销", "应用并回读"]) expect(button(name)).toBeDisabled();
+    expect(button("关闭输出")).toBeEnabled();
     expect(mode("直流")).toBeDisabled();
   });
 
   it("HF2 信号输出只读", () => {
+    const { unmount } = show(snapshot({ model: "HF2", writable: false, autorange: null, enabled: true }));
+    expect(button("关闭输出")).toBeDisabled();
+    unmount();
     show(snapshot({ model: "HF2", writable: false, autorange: null }));
     expect(screen.getByText(/只读：驱动层只支持 MFLI 信号输出/)).toBeInTheDocument();
     expect(button("打开输出")).toBeDisabled();

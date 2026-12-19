@@ -12,7 +12,6 @@ export type WiringStatus = Schemas["TopologyWiring"]["status"];
 export type MonitorResponse = Schemas["InstrumentMonitorResponse"];
 export type MonitorDevice = Schemas["MonitorDevice"];
 export type MonitorEntry = Schemas["MonitorEntry"];
-export type MonitorChange = Schemas["MonitorChange"];
 
 /** 图上选中的对象：一路信号，或一个线圈。 */
 export type Selection = { kind: "quantity"; key: string } | { kind: "coil"; id: string };

@@ -708,8 +708,8 @@ class LockinOutputSettings(StrictModel):
 
     @model_validator(mode="after")
     def require_one_setting(self):
-        if self.offset_v is None and self.output is None:
-            raise ValueError("至少提供 offset_v 或 output")
+        if not self.model_dump(exclude_none=True):
+            raise ValueError("至少提供 offset_v、output 或 frequency_hz 与 amplitude_vpp")
         return self
 
 

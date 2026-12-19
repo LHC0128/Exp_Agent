@@ -272,6 +272,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-panel .generator-advanced { margin-top: 12px; padding-top: 10px; }
 .generator-panel .generator-advanced > summary { font-size: 12px; }
 .generator-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.write-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.write-error button { flex: none; padding: 4px 10px; font-size: 12px; }
 .panel-actions > .generator-pending { flex: 1; margin-right: 12px; }
 .generator-footer-actions { display: flex; flex: none; gap: 6px; }
 .lockin-output-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }

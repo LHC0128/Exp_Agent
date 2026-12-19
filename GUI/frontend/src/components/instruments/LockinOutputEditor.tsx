@@ -4,7 +4,7 @@ import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, LockinOutputSnapshot } from "../../types/api";
 import { Field } from "../FormFields";
 import { Status } from "../Status";
-import { errorText, formatSi, trim, type Change } from "../units";
+import { formatSi, trim, type Change } from "../units";
 import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 
 type Mode = "sine" | "dc";
@@ -56,20 +56,20 @@ function Param({ label, unit, value, dirty, disabled, onChange }: {
 }
 
 /** 映射为物理量的锁相信号输出（线圈驱动）：写正弦或直流、开关输出，写后回读。 */
-export function LockinOutputEditor({ snapshot, route, limitText, onSaved, onError }: {
+export function LockinOutputEditor({ snapshot, route, limitText, onStart, onSaved, onError }: {
   snapshot: LockinOutputSnapshot;
   route: ControlRoute;
   limitText?: string;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
 }) {
   const [draft, setDraft] = useState(() => draftOf(snapshot));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   useEffect(() => setDraft(draftOf(snapshot)), [snapshot]);
 
   const send = async (settings: OutputSettings) => {
-    setBusy(true); setError("");
+    setBusy(true); onStart?.();
     try {
       onSaved(await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/lockin-output`,
@@ -79,7 +79,7 @@ export function LockinOutputEditor({ snapshot, route, limitText, onSaved, onErro
           settings,
         }) },
       ));
-    } catch (reason) { setError(errorText(reason)); onError(reason); } finally { setBusy(false); }
+    } catch (reason) { onError(reason); } finally { setBusy(false); }
   };
 
   const saved = draftOf(snapshot);
@@ -123,10 +123,9 @@ export function LockinOutputEditor({ snapshot, route, limitText, onSaved, onErro
 
   return <>
     <div className="workspace-head"><div><Status tone={snapshot.enabled ? "work" : "ok"}>{snapshot.enabled ? "OUTPUT ON" : "OUTPUT OFF"}</Status><h2>{snapshot.label}</h2><p>{snapshot.model} · Signal Output {snapshot.output_index + 1}</p></div></div>
-    {error && <div className="alert error">{error}</div>}
     <section className="panel generator-panel" aria-label={`Signal Output ${snapshot.output_index + 1}`}>
       <OutputSwitch on={snapshot.enabled} openWith={blocked ? undefined : openWith} busy={busy}
-        offDisabled={readOnly} onDisabled={readOnly}
+        offDisabled={snapshot.model !== "MFLI"} onDisabled={readOnly}
         onSet={output => void send(output ? { ...settings(), output } : { output })} />
       {readOnly && <div className="alert">
         {`只读：${snapshot.model === "MFLI" ? `安全限值未登记完整（${snapshot.safety_keys.join("、")}）` : "驱动层只支持 MFLI 信号输出"}。`}
