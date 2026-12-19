@@ -14,7 +14,7 @@
 #     theory      理论推导、原子常数或换算参考；
 #     historical  历史装置的值，换过部件，只当量级用；
 #     measured    本装置实测，数值与来源见 parameters。
-updated: 2026-12-18
+updated: 2026-12-19
 
 focus:
   - id: sine-control-phase-sensitivity
@@ -53,7 +53,25 @@ parameters:
     setup: default
     coil: main
     status: recorded
-    note: 同次拟合截距 f0 = 219.8 ± 84.3 Hz，R² = 0.999996，标定电流 7–10 mA。mx 相位实验工作电流约 0.43 mA，在标定区间外，该处频率预测 1σ 约 80 Hz，与默认的 +60 Hz 失谐同量级，按标定设定的失谐只准到几十 Hz。
+    note: R² = 0.999996，标定电流 7–10 mA；截距 f0 单列为 main_field_f0。mx 相位实验工作电流约 0.43 mA，在标定区间外，按同次直线外推的频率 1σ 约 80 Hz；低电流处截距改用 main_field_f0，误差约 10 Hz。
+  - id: main_field_f0
+    quantity: 主磁场标定截距 f0（主场电流为零时的共振频率），f = K·I + f0，对应 Z 向等效剩磁
+    value: 280
+    uncertainty: 10
+    unit: Hz
+    source_run:
+      - mx_standard_rf_phase_sensitivity/1130_143041_det_m111
+      - mx_standard_rf_phase_sensitivity/1130_150243_det_m100
+      - mx_standard_rf_phase_sensitivity/1130_151333_det_m80
+      - mx_standard_rf_phase_sensitivity/1130_152425_det_m60
+      - mx_standard_rf_phase_sensitivity/1130_153634_det_m40
+      - mx_standard_rf_phase_sensitivity/1130_154739_det_m20
+      - mx_standard_rf_phase_sensitivity/1130_140814_det_0
+    date: 2026-11-30
+    setup: default
+    coil: main
+    status: recorded
+    note: 折合 B0 = f0/γ ≈ 40 nT（γ 取 7.0 Hz/nT），方向与正主场电流的场相同，过零电流 I0 = −f0/K ≈ −25.2 µA。取值来自 5 kHz 共振附近的主场电流扫描：径向响应 |X| 关于 0.4257 mA 对称（中心拟合误差约 1.5 Hz），f0 = 5000 − K·I，K 取 main_field_K_f；K 的误差在此只贡献约 4 Hz，±10 Hz 是含电流源零点偏差的估计。7–10 mA 直线外推的截距与此一致但误差大：1219_074338 为 251 ± 41 Hz（K = 11095.0 ± 4.8 Hz/mA），1127_114745 为 220 ± 84 Hz。主要来源可能是磁屏蔽筒沿 Z 的剩磁（用户 2026-12-19 判断），未单独验证；Pump 沿 Z，其光频移和电流源零点偏差也计入截距，各占多少待查。剩磁会变：2026-11-16 主场关闭时 Z 小线圈标定（线圈归属未确认）的 I0 = −2.03 mA 折合约 1.3 kHz（约 190 nT），与本值不符，原因待查；动过屏蔽筒或消磁后重测。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
