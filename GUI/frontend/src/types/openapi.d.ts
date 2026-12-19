@@ -12471,6 +12471,8 @@ export interface components {
             experiments?: components["schemas"]["ExperimentRunnability"][];
             /** Coils */
             coils?: components["schemas"]["CoilInventoryItem"][];
+            /** Wiring Note */
+            wiring_note?: string | null;
         };
         /** SetupUpdateBody */
         SetupUpdateBody: {
@@ -13505,6 +13507,8 @@ export interface components {
         /**
          * DriveChange
          * @description 换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。
+         *
+         *     ``setup_id`` 与三个修订号照抄可选项；期间切换了装置或记录被改过即拒绝。
          */
         DriveChange: {
             /** Device Id */
@@ -13521,6 +13525,8 @@ export interface components {
             wiring_revision: string;
             /** Coils Revision */
             coils_revision: string;
+            /** Setup Id */
+            setup_id: string | null;
         };
         /**
          * DriveChangePreview
@@ -13619,6 +13625,13 @@ export interface components {
             wiring_revision: string;
             /** Coils Revision */
             coils_revision: string;
+            /**
+             * Wiring Mismatch
+             * @description 接线记录与映射不一致的原因；非空时不改端口也可以保存，按映射更新接线记录
+             */
+            wiring_mismatch?: string | null;
+            /** Setup Id */
+            setup_id: string | null;
         };
         /**
          * DrivePortOption

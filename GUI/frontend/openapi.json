@@ -39560,6 +39560,17 @@
             },
             "type": "array",
             "title": "Coils"
+          },
+          "wiring_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wiring Note"
           }
         },
         "additionalProperties": false,
@@ -42513,6 +42524,17 @@
           "coils_revision": {
             "type": "string",
             "title": "Coils Revision"
+          },
+          "setup_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
           }
         },
         "additionalProperties": false,
@@ -42520,12 +42542,13 @@
         "required": [
           "device_id",
           "endpoint",
+          "setup_id",
           "mapping_revision",
           "wiring_revision",
           "coils_revision"
         ],
         "title": "DriveChange",
-        "description": "换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。"
+        "description": "换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。\n\n``setup_id`` 与三个修订号照抄可选项；期间切换了装置或记录被改过即拒绝。"
       },
       "DriveChangePreview": {
         "properties": {
@@ -42763,6 +42786,29 @@
           "coils_revision": {
             "type": "string",
             "title": "Coils Revision"
+          },
+          "wiring_mismatch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wiring Mismatch",
+            "description": "接线记录与映射不一致的原因；非空时不改端口也可以保存，按映射更新接线记录"
+          },
+          "setup_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Id"
           }
         },
         "additionalProperties": false,
@@ -42771,6 +42817,7 @@
           "key",
           "label",
           "current",
+          "setup_id",
           "mapping_revision",
           "wiring_revision",
           "coils_revision"

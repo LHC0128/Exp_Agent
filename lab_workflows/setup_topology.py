@@ -27,6 +27,9 @@
 - ``unwired``：未标线圈的物理量，接线记录里驱动端口没有连线。
 - ``unprofiled``：端点无法对应到接线端口（无端口档案、端点类型不对应端口或接线清单不可读）。
 
+``params/wiring.yaml`` 与 ``params/mapping.yaml`` 成对，只记录使用这份映射的装置。当前装置用别的映射文件时不核对接线：
+各物理量记为 ``unprofiled``，``wiring_note`` 说明原因，运行前不提醒。
+
 供装置图使用的补充信息
 - ``coils``：台账里的全部线圈及画法 ``shape``，标出接着（connected）、候选（candidate）或没接（idle），
   附 research/current.yaml 里挂在该线圈上的标定参数。
@@ -56,6 +59,8 @@ CoilState = Literal["connected", "candidate", "idle"]
 MAIN_COIL_ID = "main"
 MAIN_COIL_OBJECT = "Z 主磁场线圈"
 SMALL_COIL_OBJECTS = ("{axis} 小场线圈", "{axis} 方向线圈")
+# 可在装置拓扑页换端口的仪器类型 → 输出端点类型；TEC 等其他仪器也用 channel 端点，不在此列。
+PORT_KINDS = {"signal_generator": "channel", "lockin_amplifier": "signal_output"}
 # 沿接线穿过串联器件的最多次数，防止在环路里打转。
 _MAX_PASS_THROUGH = 4
 _Port = tuple[str, str]
@@ -193,9 +198,12 @@ class TopologyQuantity(_TopologyModel):
 
 
 class SetupTopology(_TopologyModel):
+    """``wiring_note`` 非空表示接线记录写的是别的装置，本装置不核对接线，各物理量记为 unprofiled。"""
+
     setup_id: str | None = None
     setup_label: str | None = None
     wiring_revision: str | None = None
+    wiring_note: str | None = None
     issues: list[str] = Field(default_factory=list)
     quantities: list[TopologyQuantity] = Field(default_factory=list)
     coils: list[CoilInventoryItem] = Field(default_factory=list)
@@ -436,7 +444,9 @@ def _wiring_check(
     if matches:
         found = f"{here} 经 {' → '.join(_port_text(item) for item in path)}" if path else f"{here} 有连线"
     else:
-        found = f"{here} 未连到{'、'.join(expected)}" if targets else f"{here} 没有连线"
+        # expected 含线圈的各种叫法，只写接线记录里有的对象。
+        names = [name for name in expected if name in index.catalog] or expected
+        found = f"{here} 没有接到{'、'.join(names)}" if targets else f"{here} 没有连线"
         elsewhere = [_port_text(item) for item in sources if (item.device, item.port) != port]
         if elsewhere:
             found += f"；接线记录中线圈接在 {'、'.join(elsewhere)}"
@@ -544,14 +554,19 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
     try:
         mapping = resolve_mapping(root)
         devices = load_device_definitions(root)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
         raise SetupTopologyError(f"设备映射或设备库无法解析：{exc}") from exc
     topology = SetupTopology()
     try:
-        from .setups import effective_setup
+        from .setups import DEFAULT_MAPPING_FILE, effective_setup, load_setup_registry
 
         setup = effective_setup(root)
         topology.setup_id, topology.setup_label = setup.id, setup.label
+        if setup.mapping_file != DEFAULT_MAPPING_FILE:
+            # params/wiring.yaml 与 params/mapping.yaml 成对，只记录用这份映射的装置。
+            owner = next((item.label for item in load_setup_registry(root).setups.values()
+                          if item.mapping_file == DEFAULT_MAPPING_FILE), "别的装置")
+            topology.wiring_note = f"接线记录写的是「{owner}」，「{setup.label}」没有接线记录，不核对接线"
     except (OSError, ValueError) as exc:
         topology.issues.append(f"装置登记不可用：{exc}")
     try:
@@ -565,13 +580,14 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
     try:
         document = read_wiring(root)
     except WiringStorageError as exc:
-        wiring_error = f"接线清单读取失败：{exc}"
+        wiring_error = f"接线清单读取失败：{' '.join(str(exc).split())}"
         topology.issues.append(wiring_error)
     else:
         catalog, catalog_issues = wiring_catalog(root, document.objects)
         topology.issues.extend(catalog_issues)
-        topology.wiring_revision = document.revision
-        index = _WiringIndex(document.current, catalog)
+        if topology.wiring_note is None:
+            topology.wiring_revision = document.revision
+            index = _WiringIndex(document.current, catalog)
     devices_by_id: dict[str, str] = {}
     for name, device in catalog.items():
         if device.device_id is not None:
@@ -594,6 +610,7 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
             port, why = None, wiring_error
         else:
             port, why = _locate_port(entry, endpoint, catalog, devices_by_id, drives_coil=fields is not None)
+            why = topology.wiring_note or why
         ports[key] = port
         library_id = entry.get("device_library_id")
         device = devices.get(str(library_id)) if library_id else None
@@ -630,22 +647,32 @@ def _experiment_keys(definition: Any) -> list[str]:
 
 
 def wiring_reminders(definition: Any, topology: SetupTopology) -> list[str]:
-    """实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）里，接线记录与映射对不上或无法核对的，每键一条提醒。
+    """实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）里，接线记录与映射对不上或无法核对的提醒。
 
-    未映射的键由映射预检报告，这里跳过。
+    对不上的每键一条，无法核对的按原因合并。未映射的键由映射预检报告，这里跳过；接线记录不属于当前装置时没有提醒。
     """
+    if topology.wiring_note is not None:
+        return []
     drives = set(definition.effective_drive_requirements())
     reminders: list[str] = []
+    unchecked: dict[str, list[str]] = {}
     for key in _experiment_keys(definition):
         quantity = topology.quantity(key)
         if quantity is None or not (quantity.coils or key in drives):
             continue
         status = quantity.wiring.status
         if status in {"mismatch", "unwired"}:
-            reminders.append(f"{key} 接线记录与映射不一致：{quantity.wiring.reason}；请核对实际接线，在装置拓扑页更新")
+            where = ("在装置拓扑页该物理量的「换端口」里更新记录" if status == "mismatch" and reassignable(quantity)
+                     else "在 params/wiring.yaml 的 current 里更新记录")
+            reminders.append(f"{key} 接线记录与映射不一致：{quantity.wiring.reason}；请核对实际接线，{where}")
         elif status == "unprofiled":
-            reminders.append(f"{key} 未核对接线：{quantity.wiring.reason}")
-    return reminders
+            unchecked.setdefault(quantity.wiring.reason, []).append(key)
+    return reminders + [f"{'、'.join(keys)} 未核对接线：{reason}" for reason, keys in unchecked.items()]
+
+
+def reassignable(quantity: TopologyQuantity) -> bool:
+    """该物理量能否在「换端口」里改：由信号源通道或锁相信号输出驱动。"""
+    return quantity.endpoint is not None and PORT_KINDS.get(quantity.instrument) == quantity.endpoint.kind
 
 
 _ERRORS_CACHE: dict[tuple[Any, ...], tuple[str, ...]] = {}

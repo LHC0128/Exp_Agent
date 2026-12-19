@@ -2,7 +2,11 @@
 
 - ``params/mapping.yaml``：条目的 instrument/device_id/endpoint/coil/loop，经 ``save_physical_mappings`` 保存；
 - ``params/coils.yaml``：登记了新回路时，在 ``loops`` 末尾按文本追加一条，原有注释与换行不变；
-- ``params/wiring.yaml``：``current`` 里旧输出端口的线缆移到新端口，新端口原有的线缆移除；片段与目标不动。
+- ``params/wiring.yaml``：``current`` 里旧输出端口的线缆移到新端口，新端口原有的线缆移除；各实验目标接线（片段与
+  目标）里这根线也换到新端口，否则「接线清单」会让人把线接回旧端口。
+
+接线记录与映射不一致时，端口、线圈、回路都不改也可以保存：按映射把线圈的线移到或补到驱动端口上。接线记录只属于使用
+``params/mapping.yaml`` 的装置，其他装置换端口只改映射与台账。
 
 只改记录，不连接仪器，不改安全限值；实际拔插由人按预览里的清单完成。
 
@@ -18,7 +22,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import datetime as dt
 import hashlib
 from pathlib import Path
@@ -39,17 +43,17 @@ from .instrument_config import (
     physical_mapping_path, save_physical_mappings,
 )
 from .setup_topology import (
-    SetupTopology, TopologyEndpoint, TopologyQuantity, TopologySeriesElement, _coils, _experiment_keys, _locate_port,
+    PORT_KINDS, SetupTopology, TopologyEndpoint, TopologyQuantity, TopologySeriesElement, _coils, _experiment_keys, _locate_port,
     _short_text, _timing, _wiring_check, _WiringIndex, coil_object_names, experiment_runnability, resolve_topology,
 )
 from .steps.field_drive import CAPABILITY_LABELS, CAPABILITY_ORDER, endpoint_capabilities
 from .wiring import (
     WiringBody, WiringCurrent, WiringDocument, WiringEndpoint, WiringLink, WiringPlan, WiringResponse,
-    WiringStorageError, _resolve_document, read_wiring, save_wiring, wiring_catalog,
+    WiringStorageError, WiringTarget, _resolve_document, read_wiring, save_wiring, wiring_catalog,
 )
 
-# 可换端口的仪器类型 → 输出端点类型；TEC 等其他仪器也用 channel 端点，不在此列。
-PORT_KINDS = {"signal_generator": "channel", "lockin_amplifier": "signal_output"}
+_Port = tuple[str, str]
+EDIT_WIRING = "请编辑 params/wiring.yaml 的 current，再用 python tools/wiring_show.py 检查"
 MAPPING_PAGE = "「仪器控制 → 物理量映射」"
 
 
@@ -131,6 +135,9 @@ class DriveOptions(_DriveModel):
     coils: list[DriveCoilOption] = Field(default_factory=list)
     loops: list[DriveLoopOption] = Field(default_factory=list)
     capability_labels: dict[str, str] = Field(default_factory=dict)
+    wiring_mismatch: str | None = Field(
+        default=None, description="接线记录与映射不一致的原因；非空时不改端口也可以保存，按映射更新接线记录")
+    setup_id: str | None
     mapping_revision: str
     wiring_revision: str
     coils_revision: str
@@ -152,13 +159,17 @@ class NewDriveLoop(_DriveModel):
 
 
 class DriveChange(_DriveModel):
-    """换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。"""
+    """换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。
+
+    ``setup_id`` 与三个修订号照抄可选项；期间切换了装置或记录被改过即拒绝。
+    """
 
     device_id: str
     endpoint: DriveEndpoint
     coil: str | None = None
     loop: str | None = None
     new_loop: NewDriveLoop | None = None
+    setup_id: str | None
     mapping_revision: str
     wiring_revision: str
     coils_revision: str
@@ -241,7 +252,7 @@ def _load(root: Path, key: str) -> _State:
         mapping = load_mapping_document(root)
         wiring = read_wiring(root)
         topology = resolve_topology(root, drive_keys=(key,))
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, yaml.YAMLError) as exc:
         raise DriveReassignError(f"配置读取失败：{exc}") from exc
     names = [key, *(alias for alias, canonical in MAPPING_KEY_ALIASES.items() if canonical == key)]
     entry_name = next((name for name in names if name in mapping["mapping"]), None)
@@ -333,7 +344,8 @@ def drive_options(root: str | Path, key: str) -> DriveOptions:
         current=DriveBinding(device_id=entry["device_id"], short_text=state.quantity.short_text, endpoint=state.endpoint,
                              coils=state.coil_ids, loop=entry.get("loop")),
         capability_labels={name: CAPABILITY_LABELS[name] for name in CAPABILITY_ORDER},
-        mapping_revision=state.mapping_revision, wiring_revision=state.wiring.revision,
+        wiring_mismatch=state.quantity.wiring.reason if state.quantity.wiring.status == "mismatch" else None,
+        setup_id=state.topology.setup_id, mapping_revision=state.mapping_revision, wiring_revision=state.wiring.revision,
         coils_revision=state.coils_revision,
     )
 
@@ -386,23 +398,29 @@ def append_loop(raw: bytes, loop_id: str, entry: Mapping[str, Any]) -> bytes:
 # ---------------------------------------------------------------- 接线
 
 
-def _link_ports(link: WiringLink) -> tuple[tuple[str, str], tuple[str, str]]:
+def _link_ports(link: WiringLink) -> tuple[_Port, _Port]:
     return (link.a.device, link.a.port), (link.b.device, link.b.port)
 
 
+def _far_end(link: WiringLink, port: _Port) -> _Port:
+    a, b = _link_ports(link)
+    return b if a == port else a
+
+
+def _moved(link: WiringLink, old: _Port, new: _Port) -> WiringLink:
+    """把连线的 ``old`` 一端改到 ``new``，其余内容不变。"""
+    side = "a" if _link_ports(link)[0] == old else "b"
+    return link.model_copy(update={side: WiringEndpoint(device=new[0], port=new[1])})
+
+
 def _move_cables(
-    links: list[WiringLink], old: tuple[str, str] | None, new: tuple[str, str],
+    links: list[WiringLink], old: _Port | None, new: _Port,
 ) -> tuple[list[WiringLink], list[WiringLink], list[WiringLink]]:
     """旧端口的线缆移到新端口，新端口原有的线缆移除；返回新连线表、要拆的与要接的。"""
-    target = WiringEndpoint(device=new[0], port=new[1])
-
-    def moved(link: WiringLink) -> WiringLink:
-        return link.model_copy(update={"a" if _link_ports(link)[0] == old else "b": target})
-
     cables = [link for link in links if link.kind == "cable"]
     on_new = {link.key() for link in cables if new in _link_ports(link)}
     on_old = {link.key() for link in cables if old is not None and old in _link_ports(link)}
-    arriving = {link.key(): moved(link) for link in cables if link.key() in on_old - on_new}
+    arriving = {link.key(): _moved(link, old, new) for link in cables if old is not None and link.key() in on_old - on_new}
     # 新端口上已有同一对端的线缆时，那根线原地不动，不列进拆接清单。
     kept = on_new & {link.key() for link in arriving.values()}
     result: list[WiringLink] = []
@@ -418,6 +436,71 @@ def _move_cables(
             result.append(replacement)
             plug.append(replacement)
     return result, unplug, plug
+
+
+def _connect_coil(
+    state: _State, links: list[WiringLink], port: _Port, expected: list[str],
+) -> tuple[list[WiringLink], list[WiringLink], list[WiringLink]] | None:
+    """驱动端口到不了线圈时补正记录；返回新连线表、要拆的与要接的，判断不了该动哪根线时返回 None。
+
+    线圈接在唯一一个别的端口上，且那个端口不归其他物理量用，就把那根线移过来；线圈哪里都没接就补一根直连线。
+    """
+    targets = set(expected)
+    used = {(item.wiring.port.device, item.wiring.port.port) for item in state.topology.quantities
+            if item.key != state.key and item.wiring.port is not None}
+    index = _WiringIndex(WiringPlan(links=links), state.catalog)
+    sources = index.sources(targets)
+    if not sources:
+        ends = [(name, end) for name in expected if name in state.catalog for end in state.catalog[name].ports]
+        if len(ends) != 1 or index.peers.get(ends[0]):
+            return None
+        link = WiringLink(a=WiringEndpoint(device=port[0], port=port[1]),
+                          b=WiringEndpoint(device=ends[0][0], port=ends[0][1]))
+        return [*links, link], [], [link]
+    path = index.trace(sources[0], targets) if len(set(sources)) == 1 and sources[0] not in used else None
+    if path is None:
+        return None
+    old = next(link for link in links if link.kind == "cable" and {*_link_ports(link)} == {sources[0], path[0]})
+    new = _moved(old, sources[0], port)
+    return [new if link is old else link for link in links], [old], [new]
+
+
+def _follow_targets(
+    state: _State, olds: set[_Port], new: _Port, ends: set[_Port],
+) -> tuple[dict[str, WiringPlan], dict[str, WiringTarget], list[str], list[str]]:
+    """目标接线里从 ``olds`` 到 ``ends`` 的线缆改从 ``new`` 出；返回片段、目标、受影响的目标 ID 与提醒。"""
+    changed = False
+
+    def follow(links: list[WiringLink]) -> list[WiringLink]:
+        nonlocal changed
+        result, seen = [], {link.key() for link in links}
+        for link in links:
+            old = next((end for end in _link_ports(link) if end in olds), None)
+            if link.kind == "cable" and old is not None and _far_end(link, old) in ends:
+                changed, link = True, _moved(link, old, new)
+                if link.key() in seen:
+                    continue
+                seen.add(link.key())
+            result.append(link)
+        return result
+
+    document = state.wiring
+    fragments = {name: plan.model_copy(update={"links": follow(plan.links)}) for name, plan in document.fragments.items()}
+    targets = {name: target.model_copy(update={"links": follow(target.links)}) for name, target in document.targets.items()}
+    if not changed:
+        return document.fragments, document.targets, [], []
+    expanded = _resolve_document(WiringDocument(
+        schema_version=4, objects=document.objects, fragments=fragments, current=document.current, targets=targets,
+    ), state.root)[1]
+    keys = [key for key, plan in expanded.items() if plan != document.expanded.get(key)]
+    warnings = []
+    for key in keys:
+        others = {_far_end(link, new) for link in expanded[key].links
+                  if link.kind == "cable" and new in _link_ports(link)} - ends
+        if others:
+            names = "、".join(sorted(f"{device} / {name}" for device, name in others))
+            warnings.append(f"实验 {key} 的目标接线里，新端口原来还接着 {names}，请核对 params/wiring.yaml")
+    return fragments, targets, keys, warnings
 
 
 # ---------------------------------------------------------------- 影响的实验
@@ -462,10 +545,10 @@ def _experiment_changes(
 
 @dataclass(frozen=True)
 class _Plan:
-    """预览加拟写入内容；``coils`` 为（原字节，新字节），``coils``、``wiring`` 为 None 表示该文件不改。"""
+    """预览加拟写入内容；``coils`` 为（原字节，新字节），各项为 None 表示该文件不改。"""
 
     preview: DriveChangePreview
-    mapping: dict[str, Any]
+    mapping: dict[str, Any] | None
     mapping_revision: str
     coils: tuple[bytes, bytes] | None = None
     wiring: WiringBody | None = None
@@ -479,6 +562,8 @@ def _check_revisions(state: _State, change: DriveChange) -> None:
     ):
         if stored != given:
             raise RevisionConflict(f"{name}已被其他操作修改，请重新打开换端口对话框")
+    if state.topology.setup_id != change.setup_id:
+        raise RevisionConflict(f"当前装置已切换为「{state.topology.setup_label}」，请重新打开换端口对话框")
 
 
 def _selection_errors(state: _State, change: DriveChange) -> list[str]:
@@ -522,53 +607,78 @@ def _proposed_mapping(state: _State, change: DriveChange, loop_id: str | None) -
 class _WiringChange:
     """接线记录的改动；``body`` 为 None 表示不用保存。"""
 
-    body: WiringBody | None
-    unplug: list[WiringLink]
-    plug: list[WiringLink]
-    warnings: list[str]
+    body: WiringBody | None = None
+    unplug: list[WiringLink] = field(default_factory=list)
+    plug: list[WiringLink] = field(default_factory=list)
+    changes: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 def _wiring_change(state: _State, change: DriveChange, expected: list[str]) -> _WiringChange:
-    """把旧端口的线缆移到新端口并核对保存后的状态；新端口没有档案或整份清单校验不过时抛 ValueError。"""
+    """把旧端口的线缆移到新端口，目标接线跟着改，再核对保存后的状态；驱动端口到不了线圈时按映射补正。
+
+    新端口没有档案或整份清单校验不过时抛 ValueError。
+    """
+    if state.topology.wiring_note is not None:
+        return _WiringChange(warnings=[f"{state.topology.wiring_note}；这次只改映射"])
     current = state.wiring.current
     entry = _port_entry(state.devices[change.device_id], change.endpoint)
     new_port, why = _locate_port(entry, TopologyEndpoint(**change.endpoint.model_dump()), state.catalog,
                                  state.names_by_device, drives_coil=bool(expected))
+    port_changed = _port_changed(state, change)
+    if new_port is None:
+        if port_changed:
+            raise ValueError(f"接线记录无法同步：{why}；请先在「设备端口建档」页登记新端口")
+        return _WiringChange()
+    changes: list[str] = []
     warnings: list[str] = []
     links, unplug, plug = list(current.links), [], []
-    if _port_changed(state, change):
-        if new_port is None:
-            raise ValueError(f"接线记录无法同步：{why}；请先在「设备端口建档」页登记新端口")
-        index = _WiringIndex(current, state.catalog)
-        at = state.quantity.wiring.port
-        old_port = (at.device, at.port) if at is not None else None
+    at = state.quantity.wiring.port
+    old_port = (at.device, at.port) if at is not None else None
+    olds = {old_port} if old_port is not None else set()
+    index = _WiringIndex(current, state.catalog)
+    ends = {(name, end) for name in expected if name in state.catalog for end in state.catalog[name].ports}
+    if port_changed:
         path = index.trace(new_port, set(expected))
         if path is not None and (old_port is None or index.trace(old_port, set(expected)) is None):
             # 接线记录先于映射改好的情形：新端口上的线就是要用的线，移除会丢掉正确记录。
-            warnings.append(f"接线记录里新端口已经接到{path[-1][0]}，原端口没有接到，接线记录不改")
+            warnings.append(f"接线记录里新端口已经接到{path[-1][0]}，原端口没有接到，当前接线不改")
+            ends.add(path[0])
         else:
             links, unplug, plug = _move_cables(links, old_port, new_port)
-            if not plug:
-                warnings.append("接线记录里原端口没有可移动的连线，接到新端口的线缆请在接线记录里补录")
-            if notes := [link.note for link in plug if link.note]:
-                warnings.append(f"连线备注随线缆照搬，请核对是否仍适用：{'；'.join(notes)}")
         warnings.extend(_left_behind(state, index, new_port))
-    plan = WiringPlan(links=links, settings=current.settings)
-    check = _wiring_check(new_port, why, expected, _WiringIndex(plan, state.catalog))
-    if check.status == "mismatch":
-        warnings.append(f"保存后接线记录与映射仍不一致：{check.reason}")
-    if not (unplug or plug):
-        return _WiringChange(None, [], [], warnings)
-    # 不带 confirmed_on，由 save_wiring 清掉对应旧接线的确认日期。
+    check = _wiring_check(new_port, why, expected, _WiringIndex(WiringPlan(links=links), state.catalog))
+    if check.status == "mismatch" and (fixed := _connect_coil(state, links, new_port, expected)) is not None:
+        links, removed, added = fixed
+        unplug, plug = [*unplug, *removed], [*plug, *added]
+        olds |= {end for link in removed for end in _link_ports(link)} - {_far_end(link, new_port) for link in added}
+        changes.append(f"接线记录按映射补正：{'、'.join(link.text() for link in added)}")
+        warnings.append(f"接线记录原来与映射不一致（{check.reason}），保存前请核对实物接线")
+        check = _wiring_check(new_port, why, expected, _WiringIndex(WiringPlan(links=links), state.catalog))
+    if check.status in ("mismatch", "unwired") and (port_changed or check.status == "mismatch"):
+        warnings.append(f"保存后接线记录仍对不上：{check.reason}；{EDIT_WIRING}")
+    if notes := [link.note for link in plug if link.note]:
+        warnings.append(f"连线备注随线缆照搬，请核对是否仍适用：{'；'.join(notes)}")
+    ends |= {_far_end(link, new_port) for link in plug}
+    fragments, targets, followed, notices = _follow_targets(state, olds - {new_port}, new_port, ends)
+    if followed:
+        from .experiments import list_experiments
+
+        titles = {item.id: item.title for item in list_experiments()}
+        changes.append(f"实验目标接线跟着改到新端口：{'、'.join(titles.get(key, key) for key in followed)}")
+    warnings.extend(notices)
+    if not (unplug or plug or fragments is not state.wiring.fragments):
+        return _WiringChange(warnings=warnings)
+    # 不带 confirmed_on，当前接线有改动时由 save_wiring 清掉对应旧接线的确认日期。
     body = WiringBody(
-        base_revision=state.wiring.revision, objects=state.wiring.objects, fragments=state.wiring.fragments,
-        current=WiringCurrent(links=plan.links, settings=plan.settings), targets=state.wiring.targets)
+        base_revision=state.wiring.revision, objects=state.wiring.objects, fragments=fragments,
+        current=WiringCurrent(links=links, settings=current.settings), targets=targets)
     _, _, issues = _resolve_document(WiringDocument(
         schema_version=4, objects=body.objects, fragments=body.fragments, current=body.current, targets=body.targets,
     ), state.root)
     if issues:
         raise ValueError("接线清单存在未解决的问题，不能同步：" + "；".join(issues))
-    return _WiringChange(body, unplug, plug, warnings)
+    return _WiringChange(body, unplug, plug, changes, warnings)
 
 
 def _left_behind(state: _State, index: _WiringIndex, new_port: tuple[str, str]) -> list[str]:
@@ -627,7 +737,7 @@ def _plan(root: Path, key: str, change: DriveChange) -> _Plan:
     _check_revisions(state, change)
 
     def rejected(*errors: str) -> _Plan:
-        return _Plan(DriveChangePreview(errors=list(errors)), state.mapping, state.mapping_revision)
+        return _Plan(DriveChangePreview(errors=list(errors)), None, state.mapping_revision)
 
     if errors := _selection_errors(state, change):
         return rejected(*errors)
@@ -641,7 +751,8 @@ def _plan(root: Path, key: str, change: DriveChange) -> _Plan:
         except ValueError as exc:
             return rejected(f"新回路：{exc}")
     selected = [change.coil] if change.coil is not None else []
-    if not _port_changed(state, change) and (selected, loop_id) == (state.coil_ids, state.entry.get("loop")):
+    unchanged = not _port_changed(state, change) and (selected, loop_id) == (state.coil_ids, state.entry.get("loop"))
+    if unchanged and state.quantity.wiring.status != "mismatch":
         return rejected("与当前设置相同，没有要保存的改动")
     mapping = _proposed_mapping(state, change, loop_id)
     try:
@@ -655,11 +766,14 @@ def _plan(root: Path, key: str, change: DriveChange) -> _Plan:
         wiring = _wiring_change(state, change, coil_object_names(selected, registry["coils"]))
     except ValueError as exc:
         return rejected(str(exc))
+    if unchanged and wiring.body is None:
+        return rejected(f"接线记录与映射不一致，但判断不了该改哪根线：{state.quantity.wiring.reason}；{EDIT_WIRING}")
     preview = DriveChangePreview(
         warnings=wiring.warnings, unplug=[link.text() for link in wiring.unplug], plug=[link.text() for link in wiring.plug])
     _describe(preview, state, change, loop_id, registry, connections)
+    preview.changes.extend(wiring.changes)
     preview.experiments_gain, preview.experiments_lose = _experiment_changes(state, device, change.endpoint)
-    return _Plan(preview, mapping, state.mapping_revision, coils, wiring.body)
+    return _Plan(preview, None if unchanged else mapping, state.mapping_revision, coils, wiring.body)
 
 
 def preview_drive_change(root: str | Path, key: str, change: DriveChange) -> DriveChangePreview:
@@ -697,11 +811,12 @@ def _commit(root: Path, plan: _Plan) -> None:
                     raise RevisionConflict("线圈台账已被其他操作修改，请重新打开换端口对话框")
                 atomic_write(path, after)
             written.append((path, before, after))
-        path = physical_mapping_path(root)
-        before = path.read_bytes()
-        save_physical_mappings(
-            plan.mapping["mapping"], plan.mapping["constraints"], base_revision=plan.mapping_revision, root=root)
-        written.append((path, before, path.read_bytes()))
+        if plan.mapping is not None:
+            path = physical_mapping_path(root)
+            before = path.read_bytes()
+            save_physical_mappings(
+                plan.mapping["mapping"], plan.mapping["constraints"], base_revision=plan.mapping_revision, root=root)
+            written.append((path, before, path.read_bytes()))
         if plan.wiring is not None:
             save_wiring(root, plan.wiring)
     except Exception:

@@ -34,6 +34,10 @@ def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _optional_text(value: Any) -> bool:
+    return value is None or isinstance(value, str)
+
+
 def _number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
@@ -96,6 +100,15 @@ def _validate_coil(coil_id: str, entry: Any) -> dict[str, Any]:
         isinstance(design, Mapping) and _number(design.get("value")) and _text(design.get("unit"))
     ):
         raise ValueError(f"{where} 的 design_K 必须写数值 value 与单位 unit")
+    if design is not None and not _optional_text(design.get("note")):
+        raise ValueError(f"{where} 的 design_K.note 必须是文本；像日期或数字的内容请加引号")
+    geometry = entry.get("geometry")
+    if geometry is not None:
+        if not isinstance(geometry, Mapping):
+            raise ValueError(f"{where} 的 geometry 必须是映射")
+        angles = geometry.get("wire_angles_deg")
+        if angles is not None and not (isinstance(angles, list) and angles and all(_number(item) for item in angles)):
+            raise ValueError(f"{where} 的 geometry.wire_angles_deg 必须是非空的角度列表")
     return dict(entry)
 
 
@@ -114,6 +127,8 @@ def _validate_loop(loop_id: str, entry: Any) -> dict[str, Any]:
         raise ValueError(f"{where} 的 status 只能是 {'/'.join(STATUSES)}")
     if entry["status"] == "recalled" and not _text(entry.get("note")):
         raise ValueError(f"{where} 为 recalled，必须写 note 说明来源")
+    if not _optional_text(entry.get("note")):
+        raise ValueError(f"{where} 的 note 必须是文本；像日期或数字的内容请加引号")
     since = entry.get("since")
     try:
         since = since if isinstance(since, dt.date) else dt.date.fromisoformat(str(since))

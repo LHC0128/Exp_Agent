@@ -16,7 +16,7 @@ from lab_workflows.drive_reassign import (
 from lab_workflows.instrument_config import RevisionConflict
 from lab_workflows.setup_topology import resolve_topology
 from lab_workflows.test_setup_topology import CURRENT_LINKS, FULL, X_ON_DG, Y_ON_DG, definition, link, write_root
-from lab_workflows.wiring import WiringStorageError
+from lab_workflows.wiring import WiringStorageError, diff_wiring, read_wiring
 
 FILES = ("mapping.yaml", "coils.yaml", "wiring.yaml")
 TODAY = dt.date.today()
@@ -55,7 +55,8 @@ def snapshot(root: Path) -> dict[str, bytes]:
 
 def change(root: Path, key: str, device: str, kind: str, index: int, **fields) -> DriveChange:
     options = drive_options(root, key)
-    revisions = {name: getattr(options, name) for name in ("mapping_revision", "wiring_revision", "coils_revision")}
+    revisions = {name: getattr(options, name)
+                 for name in ("setup_id", "mapping_revision", "wiring_revision", "coils_revision")}
     return DriveChange(**{"device_id": device, "endpoint": {"kind": kind, "index": index}, **revisions, **fields})
 
 
@@ -177,15 +178,133 @@ def test_change_updates_mapping_coils_and_wiring_together(tmp_path):
     assert quantity.wiring.status == "consistent" and quantity.loop.id == loop_id
 
 
-def test_fragments_and_targets_are_untouched(tmp_path):
-    root = write_root(tmp_path, FULL)
-    document = load(root, "wiring.yaml")
-    part = {"links": [link("MFLI 锁相放大器", "Signal Output / V", "Y 小场线圈", "驱动输入", kind="cable")], "settings": []}
-    document |= {"fragments": {"Y 射频": part}, "targets": {"demo": {"use": ["Y 射频"], "links": [], "settings": []}}}
+Y_FROM_MFLI = link("MFLI 锁相放大器", "Signal Output / V", "Y 小场线圈", "驱动输入", kind="cable")
+Y_FROM_DG = link("王湾xy", "ch2 / CH2 Output", "Y 小场线圈", "驱动输入", kind="cable")
+X_FROM_DG = link("王湾xy", "ch1 / CH1 Output", "X 小场线圈", "驱动输入", kind="cable")
+
+
+def with_targets(root: Path) -> Path:
+    """加三个实验目标：经片段接 Y、独有连线接 Y（新端口另接示波器）、与 Y 无关。"""
+    own = lambda *links, use=(): {"use": list(use), "links": list(links), "settings": []}  # noqa: E731
+    document = load(root, "wiring.yaml") | {
+        "fragments": {"小场线圈": {"links": [X_FROM_DG, Y_FROM_MFLI], "settings": []}},
+        "targets": {"shared": own(use=["小场线圈"]),
+                    "own": own(Y_FROM_MFLI, link("王湾xy", "ch2 / CH2 Output", "示波器", "CH2 探头", kind="cable")),
+                    "other": own(X_FROM_DG)}}
     (root / "params" / "wiring.yaml").write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
-    apply_drive_change(root, Y, to_dg(root))
+    return root
+
+
+def test_experiment_targets_follow_the_new_port(tmp_path):
+    """目标接线也换到新端口，否则「接线清单」会要求把线接回旧端口；无关的连线与目标不动。"""
+    root = with_targets(write_root(tmp_path, FULL))
+    preview = apply_drive_change(root, Y, to_dg(root))
+    assert preview.changes[-1] == "实验目标接线跟着改到新端口：own、shared"
+    assert [item for item in preview.warnings if "目标接线" in item] == [
+        "实验 own 的目标接线里，新端口原来还接着 示波器 / CH2 探头，请核对 params/wiring.yaml"]
     saved = load(root, "wiring.yaml")
-    assert saved["fragments"] == document["fragments"] and saved["targets"] == document["targets"]
+    assert saved["fragments"]["小场线圈"]["links"] == [X_FROM_DG, Y_FROM_DG]
+    assert saved["targets"]["own"]["links"][0] == Y_FROM_DG and saved["targets"]["other"]["links"] == [X_FROM_DG]
+    document = read_wiring(root)
+    diff = diff_wiring(document.current, document.expanded["shared"])
+    assert diff.add == [] and all("Y 小场线圈" not in item.text() for item in diff.remove)
+
+
+def test_targets_follow_even_when_current_wiring_is_already_right(tmp_path):
+    root = with_targets(write_root(tmp_path, FULL, links=[*CURRENT_LINKS[:1], Y_FROM_DG, *CURRENT_LINKS[2:]]))
+    current = load(root, "wiring.yaml")["current"]["links"]
+    preview = apply_drive_change(root, Y, to_dg(root))
+    assert preview.unplug == preview.plug == []
+    saved = load(root, "wiring.yaml")
+    assert [(item["a"], item["b"]) for item in saved["current"]["links"]] == [(item["a"], item["b"]) for item in current]
+    assert Y_FROM_DG in saved["fragments"]["小场线圈"]["links"]
+
+
+# ---------------------------------------------------------------- 按映射补正接线记录
+
+
+def same_port(root: Path, **fields) -> DriveChange:
+    return change(root, X, "dg_xy", "channel", 1, **{"coil": "cos-x", "loop": "x-dg", **fields})
+
+
+CONFIRMED = {**FULL, X: {**X_ON_DG, "coil": "cos-x"}}
+
+
+@pytest.mark.parametrize("links, unplug", [
+    (CURRENT_LINKS[1:], []),
+    ([link("王湾xy", "ch2 / CH2 Output", "X 小场线圈", "驱动输入"), *CURRENT_LINKS[1:]],
+     ["王湾xy / ch2 / CH2 Output ↔ X 小场线圈 / 驱动输入"]),
+])
+def test_mismatched_record_is_fixed_without_changing_the_port(tmp_path, links, unplug):
+    """记录里缺这根线、或写在别的端口上：端口不改也能保存，只更新接线记录。"""
+    root = write_root(tmp_path, CONFIRMED, links=links)
+    assert drive_options(root, X).wiring_mismatch.startswith("王湾xy / ch1 / CH1 Output 没有接到X 小场线圈")
+    before = snapshot(root)
+    preview = apply_drive_change(root, X, same_port(root))
+    assert preview.errors == [] and preview.unplug == unplug
+    assert preview.plug == ["王湾xy / ch1 / CH1 Output ↔ X 小场线圈 / 驱动输入"]
+    assert preview.changes == [f"接线记录按映射补正：{preview.plug[0]}"]
+    assert any("请核对实物接线" in item for item in preview.warnings)
+    after = snapshot(root)
+    assert after["mapping.yaml"] == before["mapping.yaml"] and after["coils.yaml"] == before["coils.yaml"]
+    assert resolve_topology(root).quantity(X).wiring.status == "consistent"
+    assert drive_options(root, X).wiring_mismatch is None
+
+
+def test_record_fix_that_cannot_be_decided_is_refused(tmp_path):
+    """线圈的线写在别的物理量正在用的端口上：不自动拆，说明去哪里改。"""
+    links = [link("王湾z", "ch2 / CH2 Output", "X 小场线圈", "驱动输入"), *CURRENT_LINKS[1:]]
+    root = write_root(tmp_path, CONFIRMED, links=links)
+    files = snapshot(root)
+    [error] = preview_drive_change(root, X, same_port(root)).errors
+    assert "判断不了" in error and "params/wiring.yaml" in error and "时序" not in error
+    with pytest.raises(DriveChangeRejected):
+        apply_drive_change(root, X, same_port(root))
+    assert snapshot(root) == files
+
+
+def test_port_change_adds_the_cable_missing_from_the_record(tmp_path):
+    root = write_root(tmp_path, FULL, links=[CURRENT_LINKS[0], *CURRENT_LINKS[2:]])
+    preview = apply_drive_change(root, Y, to_dg(root))
+    assert preview.unplug == [] and preview.plug == ["王湾xy / ch2 / CH2 Output ↔ Y 小场线圈 / 驱动输入"]
+    assert resolve_topology(root).quantity(Y).wiring.status == "consistent"
+
+
+# ---------------------------------------------------------------- 多套装置
+
+
+def add_setup(root: Path, *, active: str) -> Path:
+    """登记第二套装置，映射文件与默认装置内容逐字节相同。"""
+    other = root / "params" / "setups" / "lhc" / "mapping.yaml"
+    other.parent.mkdir(parents=True, exist_ok=True)
+    other.write_bytes((root / "params" / "mapping.yaml").read_bytes())
+    (root / "params" / "setups.yaml").write_text(yaml.safe_dump({"schema_version": 1, "active": active, "setups": {
+        "default": {"label": "王湾装置", "mapping_file": "params/mapping.yaml", "archived": False},
+        "lhc": {"label": "LHC 装置", "mapping_file": "params/setups/lhc/mapping.yaml", "archived": False},
+    }}, allow_unicode=True), encoding="utf-8")
+    return other
+
+
+def test_other_setup_changes_only_its_own_mapping(tmp_path):
+    root = write_root(tmp_path, FULL)
+    other = add_setup(root, active="lhc")
+    before = snapshot(root)
+    preview = apply_drive_change(root, Y, to_dg(root, new_loop=None, loop="y-dg"))
+    assert preview.unplug == preview.plug == [] and any("只改映射" in item for item in preview.warnings)
+    assert snapshot(root) == before
+    assert yaml.safe_load(other.read_text(encoding="utf-8"))["mapping"][Y]["device_id"] == "dg_xy"
+
+
+def test_request_made_for_another_setup_is_a_conflict(tmp_path):
+    """两套装置的映射内容相同，修订号也相同，靠装置 ID 区分。"""
+    root = write_root(tmp_path, FULL)
+    add_setup(root, active="default")
+    request = to_dg(root)
+    other = add_setup(root, active="lhc")
+    files = {**snapshot(root), "other": other.read_bytes()}
+    with pytest.raises(RevisionConflict, match="当前装置已切换为「LHC 装置」"):
+        apply_drive_change(root, Y, request)
+    assert {**snapshot(root), "other": other.read_bytes()} == files
 
 
 def test_existing_cables_on_new_port_are_unplugged_and_trigger_stays(tmp_path):
@@ -252,7 +371,7 @@ def test_coil_shared_with_another_source_is_reported(tmp_path):
     preview = preview_drive_change(root, Z, change(root, Z, "dg_z", "channel", 1, coil="main", loop=None))
     assert preview.errors == []
     assert any("主磁场线圈 同时标在 main_magnetic_field 上" in item for item in preview.warnings)
-    assert any("保存后接线记录与映射仍不一致" in item for item in preview.warnings)
+    assert any("保存后接线记录仍对不上" in item for item in preview.warnings)
     assert "回路：Z 通道 DG 直驱 → 未标" in preview.changes
 
 

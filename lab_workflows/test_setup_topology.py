@@ -324,7 +324,7 @@ def test_wiring_reminders_cover_drive_keys_only(tmp_path):
     mismatch = resolve_topology(write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG}))
     # 未标线圈、也没声明驱动能力的键（触发、解调器）不在核对范围内。
     [reminder] = wiring_reminders(exp, mismatch)
-    assert reminder.startswith("Y_magnetic_field 接线记录与映射不一致") and "核对实际接线" in reminder
+    assert reminder.startswith("Y_magnetic_field 接线记录与映射不一致") and "「换端口」里更新记录" in reminder
 
     objects = [dict(item) for item in OBJECTS]
     objects[-1].pop("device_id")
@@ -332,6 +332,41 @@ def test_wiring_reminders_cover_drive_keys_only(tmp_path):
     [reminder] = wiring_reminders(definition("rf", ("rf_coil",)), unprofiled)
     assert reminder.startswith("Y_magnetic_field 未核对接线")
     assert wiring_reminders(exp, resolve_topology(write_root(tmp_path / "c", FULL))) == []
+
+
+def test_reminder_names_a_place_where_the_record_can_be_changed(tmp_path):
+    """GS200 不能在拓扑页换端口，提醒改 params/wiring.yaml。"""
+    links = [item for item in CURRENT_LINKS if item["a"]["device"] != "GS200 主磁场电流源"]
+    [reminder] = wiring_reminders(
+        definition("main", ("main_magnetic_field",)), resolve_topology(write_root(tmp_path, FULL, links=links)))
+    assert "params/wiring.yaml 的 current" in reminder and "换端口" not in reminder
+
+
+def test_unchecked_keys_share_one_reminder(tmp_path):
+    """接线清单读不出时只提醒一次，YAML 错误压成一行。"""
+    root = write_root(tmp_path, FULL)
+    (root / "params" / "wiring.yaml").write_text("current: [\n  a: {\n", encoding="utf-8")
+    [reminder] = wiring_reminders(
+        definition("xy", ("X_magnetic_field", "Y_magnetic_field")), resolve_topology(root))
+    assert reminder.startswith("X_magnetic_field、Y_magnetic_field 未核对接线：接线清单读取失败") and "\n" not in reminder
+
+
+def test_wiring_record_is_checked_only_for_its_own_setup(tmp_path):
+    """接线记录只写使用 params/mapping.yaml 的装置；别的装置不核对、不提醒，也不列为问题。"""
+    root = write_root(tmp_path, {**FULL, "Y_magnetic_field": Y_ON_DG})
+    other = root / "params" / "setups" / "lhc" / "mapping.yaml"
+    other.parent.mkdir(parents=True)
+    other.write_bytes((root / "params" / "mapping.yaml").read_bytes())
+    setups = {"default": {"label": "王湾装置", "mapping_file": "params/mapping.yaml"},
+              "lhc": {"label": "LHC 装置", "mapping_file": "params/setups/lhc/mapping.yaml"}}
+    (root / "params" / "setups.yaml").write_text(
+        yaml.safe_dump({"schema_version": 1, "active": "lhc", "setups": setups}, allow_unicode=True), encoding="utf-8")
+    topology = resolve_topology(root)
+    assert topology.wiring_note == "接线记录写的是「王湾装置」，「LHC 装置」没有接线记录，不核对接线"
+    assert topology.issues == [] and topology.wiring_revision is None
+    assert {item.wiring.status for item in topology.quantities} == {"unprofiled"}
+    assert by_key(topology)["Y_magnetic_field"].wiring.reason == topology.wiring_note
+    assert wiring_reminders(definition("rf", ("Y_magnetic_field",)), topology) == []
 
 
 def test_runnability_combines_mapping_capabilities_and_wiring(tmp_path, monkeypatch):
@@ -377,3 +412,12 @@ def test_definition_wiring_warnings_do_not_block_preflight(tmp_path, monkeypatch
 
     assert exp.wiring_warnings(write_root(tmp_path / "b", FULL)) == []
     assert exp.wiring_warnings(tmp_path / "no_params") == []
+
+
+def test_unexpected_error_while_checking_wiring_is_only_a_reminder(tmp_path, monkeypatch):
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("意外")
+
+    monkeypatch.setattr("lab_workflows.setup_topology.resolve_topology", boom)
+    exp = definition("demo", ("Y_magnetic_field",))
+    assert exp.wiring_warnings(write_root(tmp_path, FULL)) == ["未能核对接线：意外"]

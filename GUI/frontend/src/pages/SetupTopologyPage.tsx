@@ -89,6 +89,7 @@ export function SetupTopologyPage() {
       {!data && !error && <p className="alert" role="status">正在读取装置拓扑…</p>}
       {data && <>
         {(data.issues ?? []).length > 0 && <div className="alert error" role="alert"><ul className="st-issues">{(data.issues ?? []).map(text => <li key={text}>{text}</li>)}</ul></div>}
+        {data.wiring_note && <p className="alert" role="note">{data.wiring_note}。</p>}
         {mismatched.length > 0 && <div className="alert error" role="alert">接线记录和映射对不上：{mismatched.map(item => item.label).join("、")}。点开那一路看原因。</div>}
 
         <div className="sd-toolbar">

@@ -22,7 +22,7 @@ const options: DriveOptions = {
     { id: "bare", label: "直连", series: [], series_ohm: 0, current: false },
   ],
   capability_labels: { sine: "普通正弦", infinite_burst: "无限 Burst", dc: "直流" },
-  mapping_revision: "m1", wiring_revision: "w1", coils_revision: "c1",
+  wiring_mismatch: null, setup_id: "default", mapping_revision: "m1", wiring_revision: "w1", coils_revision: "c1",
 };
 
 const preview: DriveChangePreview = {
@@ -85,6 +85,15 @@ describe("DriveReassignDialog", () => {
     expect(screen.getByText(/驱动层不支持用该端口/)).toBeInTheDocument();
   });
 
+  it("接线记录和映射对不上时，不改端口也能保存，按映射更新记录", async () => {
+    replies["GET /options"] = () => ({ body: { ...options, wiring_mismatch: "Signal Output / V 未连到Y 小场线圈" } });
+    open();
+    expect((await port()).value).toBe("mfli|signal_output|0");
+    expect(screen.getByText(/接线记录和映射对不上：Signal Output \/ V 未连到Y 小场线圈/)).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(sent("POST")[0].body).toMatchObject({ device_id: "mfli", coil: "cos-y", loop: "y-mfli", setup_id: "default" });
+  });
+
   it("选端口后显示改动、拔插清单与实验增减，保存后保留清单直到关闭", async () => {
     const { onClose, onSaved } = open();
     choose(await port(), "dg_xy|channel|2");
@@ -95,7 +104,7 @@ describe("DriveReassignDialog", () => {
     expect(screen.getByText("映射说明文字不会自动改")).toBeInTheDocument();
     const change: DriveChange = {
       device_id: "dg_xy", endpoint: { kind: "channel", index: 2 }, coil: "cos-y", loop: "y-mfli", new_loop: null,
-      mapping_revision: "m1", wiring_revision: "w1", coils_revision: "c1",
+      setup_id: "default", mapping_revision: "m1", wiring_revision: "w1", coils_revision: "c1",
     };
     expect(sent("POST").map(call => call.body)).toEqual([change]);
 

@@ -635,7 +635,7 @@ class JobManager:
             return
         try:
             save_snapshot(directory, job)
-        except (OSError, TypeError, ValueError):
+        except (OSError, RuntimeError, TypeError, ValueError):
             logger.warning("任务 %s 的仪器记录存盘失败；任务终态与安全收尾不受影响", job.id, exc_info=True)
 
     def _wait_for_hardware(self, job: Job) -> bool:

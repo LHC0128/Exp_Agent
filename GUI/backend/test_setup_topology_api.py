@@ -84,7 +84,7 @@ def y_to_dg(client, **fields):
     """读可选项并拼出 Y 换到王湾xy CH2 的请求体。"""
     options = client.get(f"{Y}/options").json()
     return {"device_id": "dg_xy", "endpoint": {"kind": "channel", "index": 2}, "coil": "cos-y", "loop": "y-dg",
-            "new_loop": None, **{name: options[name] for name in ("mapping_revision", "wiring_revision", "coils_revision")},
+            "new_loop": None, **{name: options[name] for name in ("setup_id", "mapping_revision", "wiring_revision", "coils_revision")},
             **fields}
 
 

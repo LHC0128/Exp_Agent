@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import logging
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Literal, Mapping
@@ -15,6 +16,7 @@ from .requirements import (
     MAPPING_INSTRUMENTS,
 )
 
+logger = logging.getLogger(__name__)
 
 # Z 控制与触发必须同机且固定为 DG4000 的实验；生产预检与测试共同引用。
 DG4000_ONLY_EXPERIMENT_IDS = frozenset({
@@ -374,7 +376,10 @@ class ExperimentDefinition:
         self.defaults_saver(values)
 
     def wiring_warnings(self, root: Path | None = None) -> list[str]:
-        """接线记录与映射对不上时的运行前提醒；不影响能否运行。没有接线记录或读不出时返回空。"""
+        """接线记录与映射对不上时的运行前提醒；只提醒，核对本身出错也不影响能否运行。
+
+        没有接线记录，或映射读不出（由映射预检报告）时返回空。
+        """
         if self.execution_mode != "typed_workflow":
             return []
         from ..common import find_project_root
@@ -384,10 +389,12 @@ class ExperimentDefinition:
         if not (root / "params" / "wiring.yaml").is_file():
             return []
         try:
-            topology = resolve_topology(root, drive_keys=self.effective_drive_requirements())
+            return wiring_reminders(self, resolve_topology(root, drive_keys=self.effective_drive_requirements()))
         except SetupTopologyError:
             return []
-        return wiring_reminders(self, topology)
+        except Exception as exc:  # noqa: BLE001 提醒不是运行条件，任何意外都降级成一条提醒
+            logger.warning("实验 %s 的接线核对失败", self.id, exc_info=True)
+            return [f"未能核对接线：{' '.join(str(exc).split())}"]
 
     def preflight(self, values: dict[str, Any]) -> list[str]:
         errors = self._mapping_errors()

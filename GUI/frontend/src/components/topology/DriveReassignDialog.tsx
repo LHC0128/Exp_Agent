@@ -44,7 +44,8 @@ const initialForm = (options: DriveOptions): Form => ({
 function driveChangeFrom(options: DriveOptions, form: Form): { change: DriveChange } | { hint: string } {
   const port = options.ports?.find(item => portKey(item.device_id, item.endpoint) === form.port);
   if (!port) return { hint: "请选择驱动端口。" };
-  if (form.port === currentPort(options) && form.coil === currentCoil(options) && form.loop === (options.current.loop ?? "")) {
+  // 接线记录和映射对不上时，什么都不改也能保存：按映射更新接线记录。
+  if (!options.wiring_mismatch && form.port === currentPort(options) && form.coil === currentCoil(options) && form.loop === (options.current.loop ?? "")) {
     return { hint: "选择新的端口、线圈或回路后，这里列出改动与拔插清单。" };
   }
   const hasCoils = Boolean(options.coils?.length);
@@ -66,7 +67,7 @@ function driveChangeFrom(options: DriveOptions, form: Form): { change: DriveChan
     change: {
       device_id: port.device_id, endpoint: port.endpoint,
       coil: hasCoils ? form.coil : null, loop: newLoop || !form.loop ? null : form.loop, new_loop: newLoop,
-      mapping_revision: options.mapping_revision, wiring_revision: options.wiring_revision, coils_revision: options.coils_revision,
+      setup_id: options.setup_id, mapping_revision: options.mapping_revision, wiring_revision: options.wiring_revision, coils_revision: options.coils_revision,
     },
   };
 }
@@ -315,6 +316,7 @@ export function DriveReassignDialog({ quantity, onClose, onSaved }: DriveReassig
     content = (
       <>
         <p className="dr-hint">当前：{options.current.short_text}。这里只更新映射、接线与线圈台账的记录，不改变仪器输出；保存后请按清单实际拔插线。</p>
+        {options.wiring_mismatch && <div className="alert error"><p>接线记录和映射对不上：{options.wiring_mismatch}。下面选成实际接的端口和线圈再保存，两份记录会改成一致；端口本来就对时不用改，直接保存。</p></div>}
         <DriveFields options={options} form={form} update={change => setForm(existing => existing && { ...existing, ...change })} />
         <div className="dr-preview" aria-live="polite">
           {failure && <div className="alert error" role="alert"><p>{failure.message}</p>{failure.code !== "hardware_busy" && reload}</div>}
