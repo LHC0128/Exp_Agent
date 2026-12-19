@@ -154,7 +154,7 @@ anchors:
     value: 650
     unit: Hz/mA
     basis: historical
-    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史标定 650 与 653.79 Hz/mA 合并（差 0.6%，属实验误差），所属线圈未知；z14 设计值 610 Hz/mA，hh-z 每环 4 匝也约 620 Hz/mA，见 params/coils.yaml。
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史标定 650 与 653.79 Hz/mA 合并（差 0.6%，属实验误差），所属线圈未知；z14 设计值 610 Hz/mA，比它低 6%，hh-z（每环 5 匝）设计值 777 Hz/mA，比它高 20%，更像 z14，见 params/coils.yaml。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms

@@ -7,11 +7,15 @@ schema_version: 1
 #   线圈固有量（K，Hz/mA）只挂 coil；随串联电阻变的量（I/V、回路电阻、Hz/V、β/Vpp）同时挂 loop。
 # - shape 决定装置拓扑图上的画法：stack 套在桶外的多组线圈、solenoid 贴桶内壁的小线圈、helmholtz 亥姆霍兹对、
 #   cosine 贴桶壁的余弦绕组；不写则只列在图旁的「不在图上」里。
+# - geometry 是算场用的几何：圆线圈写平均绕线半径 radius_mm 与沿轴位置 positions_mm；余弦绕组写导线所在半径、
+#   半长和每象限离 X 轴的角度 wire_angles_deg（镜像到四个象限）。桶与通孔尺寸、分组依据见 research/coil-geometry.md。
 # - 换串联电阻：新增一条 loop（旧条目保留，供历史参数和运行快照引用），再把映射的 loop 改成新 ID。
 # - 「X/Y/Z 小场线圈」「Z 方向线圈」是对通道上所接线圈的统称，可能指亥姆霍兹、cosine 或 14 匝线圈，不当别名。
 #
 # coils 的数值是设计或建模值，不是实测值。来源：用户的线圈建模文档（桌面「磁场线圈建模」文件夹：
-# 磁场线圈参数总结.md，主磁场线圈组合.step，亥姆霍兹线圈.STEP，磁屏蔽桶.STEP），2026-12-18 摘录。
+# 磁场线圈参数总结.md，主磁场线圈组合.step，亥姆霍兹线圈.STEP，磁屏蔽桶.STEP），2026-12-18 摘录，
+# 2026-12-19 按 STEP 核对刻槽角度并补 geometry。按几何算 K：
+# scripts/Coil_Constant_Calibration/coil_constant_from_geometry.py。
 coils:
   main:
     label: 主磁场线圈
@@ -19,6 +23,9 @@ coils:
     axis: z
     shape: stack
     turns: [94, 44, 24, 42, 42, 24, 44, 94]
+    geometry:
+      radius_mm: 63.9
+      positions_mm: [-105, -75, -45, -15, 15, 45, 75, 105]
     description: 8 组线圈套在磁屏蔽桶外圆（Φ126/Φ116，长 300 mm），中心面 z = ±15/±45/±75/±105 mm，节距 30 mm；左右对称两两串联，各对电阻 10.0/4.7/2.6/4.5 Ω（约 0.053 Ω/匝），四对之间的接法未记录。中心气室为 10 mm 正方体。一般由 GS200 恒流驱动，偶尔改接小线圈。
     design_K:
       value: 11700
@@ -29,6 +36,10 @@ coils:
     axis: z
     shape: solenoid
     turns: 14
+    geometry:
+      radius_mm: 57.725
+      positions_mm: [-75, -45, -15, 15, 45, 75]
+      turns_at_positions: [1, 4, 2, 2, 4, 1]
     resistance_ohm: 0.47
     description: 与主场同轴，单层密绕在磁屏蔽桶内壁（导线中心 R57.725 mm），z = ±15（各 2 匝）、±45（各 4 匝）、±75（各 1 匝），共 14 匝串联；Φ0.50 裸铜漆包线。用于 Z 方向快速脉冲场。按 Φ120 骨架设计时铜阻 0.47 Ω、电感 21.0 µH（不含引线）。
     design_K:
@@ -40,6 +51,9 @@ coils:
     axis: x
     shape: helmholtz
     turns: [5, 5]
+    geometry:
+      radius_mm: 41.25
+      positions_mm: [-20, 20]
     description: 三轴正交亥姆霍兹骨架中 x 轴的一对环：环外径 Φ90、内径 Φ75、轴向厚 8 mm，绕线槽 5 × 5 mm（槽底 R40），对环中心距 40 mm。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。
     design_K:
       value: 777
@@ -50,6 +64,9 @@ coils:
     axis: y
     shape: helmholtz
     turns: [5, 5]
+    geometry:
+      radius_mm: 41.25
+      positions_mm: [-20, 20]
     description: 三轴正交亥姆霍兹骨架中 y 轴的一对环，尺寸同 hh-x。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。
     design_K:
       value: 777
@@ -60,6 +77,9 @@ coils:
     axis: z
     shape: helmholtz
     turns: [5, 5]
+    geometry:
+      radius_mm: 41.25
+      positions_mm: [-20, 20]
     description: 三轴正交亥姆霍兹骨架中 z 轴的一对环，尺寸同 hh-x。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。估算 K 约 777 Hz/mA，z14 的设计值为 610 Hz/mA，差 27%，实测 K 可以区分两者。
     design_K:
       value: 777
@@ -69,12 +89,28 @@ coils:
     label: Cosine 线圈 X
     axis: x
     shape: cosine
-    description: 磁屏蔽桶外圆（Φ126）刻槽，槽宽 1 mm，共 24 根轴向导线，每象限角度 10.6°/30°/33.5°/56.5°/60°/79.4°，端环闭合成余弦分布绕组，产生横向匀强场。X、Y 各占 12 根（用户 2026-12-19 说明）。六个角度分成互余的两组 10.6°/30°/56.5° 与 33.5°/60°/79.4°，正弦值近似 1/6、1/2、5/6，正好是每象限 3 根的余弦绕组；推断两组分属 X 与 Y，哪组属哪轴取决于角度零点，未核对图纸。线径、匝数、电阻、电流-磁场系数未登记。
+    geometry:
+      radius_mm: 63
+      half_length_mm: 145.5
+      wire_angles_deg: [33.56, 60.02, 78.20]
+    description: 产生 X 向匀强场的余弦绕组，12 根轴向导线嵌在磁屏蔽桶外圆（Φ126）的刻槽里，集中在 ±Y 侧，端环闭合。桶上共 24 条槽，另外 12 条属于 cos-y。按每槽 1 根导线记；线径、电阻未登记。
+    design_K:
+      value: 226
+      unit: Hz/mA
+      note: 32.4 µT/A，按几何算，每槽 1 根导线，不含外层磁屏蔽的增强，未实测。约为亥姆霍兹 hh-x 设计值的 0.29 倍，实测 K 可以区分两者。
   cos-y:
     label: Cosine 线圈 Y
     axis: y
     shape: cosine
-    description: 与 cos-x 相同的余弦分布绕组，方位差 90°，占 24 根中的另外 12 根（用户 2026-12-19 说明）。线径、匝数、电阻、电流-磁场系数未登记。
+    geometry:
+      radius_mm: 63
+      half_length_mm: 145.5
+      wire_angles_deg: [10.61, 30.00, 56.45]
+    description: 产生 Y 向匀强场的余弦绕组，12 根轴向导线，集中在 ±X 侧，其余同 cos-x。线径、电阻未登记。
+    design_K:
+      value: 227
+      unit: Hz/mA
+      note: 32.4 µT/A，算法与条件同 cos-x，未实测。
 loops:
   z-dg-20261218:
     label: Z 通道 DG 高阻档直驱（1200B 拆除后）
