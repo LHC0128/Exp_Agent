@@ -26,19 +26,32 @@ def _bounded_rule(device_id: str, kind: str, index: int, *, project_root=None) -
     return key, rule
 
 
+def _output_mixer(instr, demod_idx: int) -> int:
+    """解调器 ``demod_idx`` 的面板操作哪个混频分量；没有同号分量时用第一个。"""
+    return demod_idx if demod_idx in instr.output_mixers else instr.output_mixers[0]
+
+
+def _mixer_state(instr, path: str, factor: float) -> tuple[list[float], list[bool]]:
+    """按分量编号排列的峰值电压与开关；设备没有的分量不产生输出，记 0 与关。"""
+    amplitudes, enabled = [0.0] * (max(instr.output_mixers) + 1), [False] * (max(instr.output_mixers) + 1)
+    for idx in instr.output_mixers:
+        amplitudes[idx] = instr.get_double(f"{path}/amplitudes/{idx}") * factor
+        enabled[idx] = bool(instr.get_int(f"{path}/enables/{idx}"))
+    return amplitudes, enabled
+
+
 def read_outputs(instr, device_id: str, demod_idx: int) -> dict:
     signal_outputs, auxiliary_outputs = [], []
-    count = instr.capabilities["demodulators"]
     for index in range(instr.capabilities["signal_outputs"]):
         path = instr.sig_out_path(index)
         output_range = instr.get_double(f"{path}/range")
         factor = demod._output_voltage_factor(instr, index, output_range)
         key, rule = output_rule(device_id, "signal_output", index)
+        amplitudes, enabled = _mixer_state(instr, path, factor)
         signal_outputs.append({
             "index": index, "enabled": bool(instr.get_int(f"{path}/on")),
             "range_v": output_range, "offset_v": instr.get_double(f"{path}/offset") * factor,
-            "amplitudes_peak_v": [instr.get_double(f"{path}/amplitudes/{idx}") * factor for idx in range(count)],
-            "mixer_enabled": [bool(instr.get_int(f"{path}/enables/{idx}")) for idx in range(count)],
+            "amplitude_index": _output_mixer(instr, demod_idx), "amplitudes_peak_v": amplitudes, "mixer_enabled": enabled,
             "load": ("50 Ohm" if instr.get_int(f"{path}/imp50") else "HiZ") if instr.model == "MFLI" else "HiZ reference",
             "differential": bool(instr.get_int(f"{path}/diff")) if instr.model == "MFLI" else False,
             "safety_key": key, "writable": rule.get("min") is not None and rule.get("max") is not None,
@@ -72,9 +85,10 @@ def apply_settings(instr, device_id: str, demod_idx: int, settings: dict, *, pro
         return
     if "signal_output" in settings:
         config = settings["signal_output"]
-        index, mixer = config["index"], config.get("amplitude_index", demod_idx)
+        index, mixer = config["index"], config.get("amplitude_index", _output_mixer(instr, demod_idx))
         path = instr.sig_out_path(index)
-        instr.demod_path(mixer)
+        if mixer not in instr.output_mixers:
+            raise ValueError(f"{instr.model} 的信号输出没有 {mixer} 号混频分量，可用 {list(instr.output_mixers)}")
         original_enabled = bool(instr.get_int(f"{path}/on"))
         if config.get("enabled") is False and set(config) <= {"index", "enabled"}:
             demod.set_output_enable(instr, index, False)
@@ -82,11 +96,9 @@ def apply_settings(instr, device_id: str, demod_idx: int, settings: dict, *, pro
         key, rule = _bounded_rule(device_id, "signal_output", index, project_root=project_root)
         if instr.get_int(f"{path}/add"):
             raise ValueError("Signal Output 正在叠加外部输入，无法检查总电压；请先在 LabOne 核对叠加模式")
-        count = instr.capabilities["demodulators"]
         output_range = instr.get_double(f"{path}/range")
         factor = demod._output_voltage_factor(instr, index, output_range)
-        amplitudes = [instr.get_double(f"{path}/amplitudes/{idx}") * factor for idx in range(count)]
-        enabled = [bool(instr.get_int(f"{path}/enables/{idx}")) for idx in range(count)]
+        amplitudes, enabled = _mixer_state(instr, path, factor)
         amplitudes[mixer] = config.get("amplitude_peak_v", amplitudes[mixer])
         enabled[mixer] = config.get("mixer_enabled", enabled[mixer])
         offset = config.get("offset_v", instr.get_double(f"{path}/offset") * factor)

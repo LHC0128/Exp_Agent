@@ -467,7 +467,8 @@ export type Hf2Snapshot = Omit<Device, "type" | "channels"> & {
 
 export type LockinSignalOutput = {
   index: number; enabled: boolean; range_v: number; offset_v: number;
-  amplitudes_peak_v: number[]; mixer_enabled: boolean[];
+  /** 本面板操作的混频分量；后两项按分量编号排列。 */
+  amplitude_index: number; amplitudes_peak_v: number[]; mixer_enabled: boolean[];
   load: string; differential: boolean; safety_key: string; writable: boolean;
 };
 export type LockinAuxOutput = {

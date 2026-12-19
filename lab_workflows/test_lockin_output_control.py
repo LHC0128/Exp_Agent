@@ -1,6 +1,7 @@
 """控制页锁相信号输出端点（signal_output）的无硬件回归：目录分派、别名合并、限值交集、经驱动层写直流与正弦并回读、不写读出解调器。"""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -9,7 +10,7 @@ import yaml
 
 from lockin_amplifier import HF2Instrument, MFLIInstrument
 
-from lab_workflows import instrument_control
+from lab_workflows import instrument_control, lockin_control
 from lab_workflows.instrument_control import targets
 from lab_workflows.instrument_control.base import OutputShutdownFailed
 from lab_workflows.instrument_config import resolve_mapping
@@ -93,6 +94,23 @@ class FakeNodes:
 class FakeMFLI(FakeNodes, MFLIInstrument):
     def __init__(self, frozen=(), options=()):
         super().__init__(frozen, options, device_id="dev32501", host="192.0.2.163")
+        self.real_mixers = {"0", "1", "2", "3"} if options else {"1"}
+
+    def _existing(self, path):
+        """真机上没有的混频分量读写都报错；没有 MF-MD 时只有 1 号。"""
+        found = re.search(r"/sigouts/0/(?:amplitudes|enables)/(\d+)$", path)
+        if found and found[1] not in self.real_mixers:
+            raise RuntimeError(f'Could not find any node that matches path "{path}"')
+        return path
+
+    def _write(self, path, value):
+        super()._write(self._existing(path), value)
+
+    def get_int(self, path):
+        return super().get_int(self._existing(path))
+
+    def get_double(self, path):
+        return super().get_double(self._existing(path))
 
 
 class FakeHF2(FakeNodes, HF2Instrument):
@@ -396,6 +414,39 @@ def test_invalid_settings_rejected_before_connecting(mfli_root, fake, settings, 
     with pytest.raises(ValueError, match=message):
         apply(settings)
     fake.connect_mock.assert_not_called()
+
+
+def test_outputs_of_mfli_without_multi_demod_use_mixer_one():
+    """没有 MF-MD 的 MFLI 没有 0 号分量：解调器 0 的面板读写 1 号分量，摆幅校验也按 1 号算。"""
+    device = FakeMFLI()
+    device.nodes.update({OUT + "range": 1.0, OUT + "amplitudes/1": 0.2, OUT + "enables/1": 1, OUT + "on": 1})
+    output = lockin_control.read_outputs(device, "mfli_lab", 0)["signal_outputs"][0]
+    assert output["amplitude_index"] == 1
+    assert output["amplitudes_peak_v"] == [0.0, 0.2] and output["mixer_enabled"] == [False, True]
+
+
+def test_output_write_of_mfli_without_multi_demod(monkeypatch):
+    device = FakeMFLI()
+    device.nodes.update({OUT + "range": 1.0, OUT + "amplitudes/1": 0.2, OUT + "enables/1": 1})
+    monkeypatch.setattr(lockin_control, "load_safety_limits", lambda root=None: {PORT_KEY: {"min": -0.5, "max": 0.5}})
+    # 原有 0.2 V 正弦计入摆幅：0.4 V 直流加上它超过 0.5 V。
+    with pytest.raises(ValueError, match="安全拦截"):
+        lockin_control.apply_settings(device, "mfli_lab", 0, {"signal_output": {"index": 0, "offset_v": 0.4}})
+    with pytest.raises(ValueError, match="没有 0 号混频分量"):
+        lockin_control.apply_settings(
+            device, "mfli_lab", 0, {"signal_output": {"index": 0, "amplitude_index": 0, "amplitude_peak_v": 0.1}})
+    assert device.writes == []
+    lockin_control.apply_settings(device, "mfli_lab", 0, {"signal_output": {"index": 0, "amplitude_peak_v": 0.3}})
+    assert device.nodes[OUT + "amplitudes/1"] == 0.3
+
+
+@pytest.mark.parametrize("device, expected", [
+    (FakeMFLI(options=["MF-MD"]), (0, 1, 2, 3)), (FakeHF2(), (0, 1, 2, 3, 4, 5)),
+])
+def test_panel_keeps_mixer_of_its_demodulator_where_it_exists(device, expected):
+    assert device.output_mixers == expected
+    output = lockin_control.read_outputs(device, "lockin", 2)["signal_outputs"][0]
+    assert output["amplitude_index"] == 2 and len(output["amplitudes_peak_v"]) == len(expected)
 
 
 def test_demod_card_cannot_write_mapped_signal_output(mfli_root, fake, monkeypatch):

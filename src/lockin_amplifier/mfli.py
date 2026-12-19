@@ -40,6 +40,11 @@ class MFLIInstrument(LockinInstrument):
             "scope_max_rate": 60e6, "aux_input_feedback_verified": False,
         }
 
+    @property
+    def output_mixers(self) -> tuple[int, ...]:
+        """没有 MF-MD 时只有 1 号分量，输出正弦由 Demod 2 的振荡器产生。"""
+        return super().output_mixers if self.capabilities["demodulators"] > 1 else (1,)
+
     def _read_clockbase(self) -> float:
         return float(self.get_double(f"/{self.device_id}/clockbase"))
 
