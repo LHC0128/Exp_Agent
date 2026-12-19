@@ -10,6 +10,7 @@ from collections import deque
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from pathlib import Path
 from threading import Condition, Lock, RLock, Thread
 from typing import Any, Callable
 from uuid import uuid4
@@ -20,7 +21,9 @@ from lab_workflows.common import CancellationToken, ProgressEvent, WorkflowCance
 from lab_workflows.setups import bound_setup, capture_setup
 
 from .job_ledger import JobLedger, validate_request_id
-from .instrument_monitor import STAGE as INSTRUMENT_STAGE, merge_event as merge_instrument_event
+from .instrument_monitor import (
+    STAGE as INSTRUMENT_STAGE, load_snapshot, merge_event as merge_instrument_event, save_snapshot, snapshot_path,
+)
 
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
@@ -186,6 +189,8 @@ class JobManager:
         self._local_records: dict[str, dict[str, Any]] = {}
         self._local_requests: dict[str, dict[str, Any]] = {}
         self._order_counter = 0
+        # 上次存盘的仪器记录，按（路径，修改时间）缓存：看板轮询时不重复解析，损坏文件只记一次日志。
+        self._restored_instrument: tuple[tuple[Path, int], Any] | None = None
         if ledger is not None:
             self.attach_ledger(ledger)
 
@@ -617,6 +622,21 @@ class JobManager:
             stage=stage,
             percent=percent,
         )
+        self._save_instrument_snapshot(job)
+
+    def _instrument_directory(self) -> Path | None:
+        """仪器记录与任务台账同目录；没有台账（直接导入、测试）时不落盘。"""
+        return self.ledger.path.parent / "instrument_snapshots" if self.ledger is not None else None
+
+    def _save_instrument_snapshot(self, job: Job) -> None:
+        """终态之后存一次该任务的仪器记录；不持任务锁，失败只记日志，不影响任务终态。"""
+        directory = self._instrument_directory()
+        if job.instrument is None or directory is None:
+            return
+        try:
+            save_snapshot(directory, job)
+        except (OSError, TypeError, ValueError):
+            logger.warning("任务 %s 的仪器记录存盘失败；任务终态与安全收尾不受影响", job.id, exc_info=True)
 
     def _wait_for_hardware(self, job: Job) -> bool:
         """硬件任务按 FIFO 排队等待硬件锁；排队期间取消返回 False。"""
@@ -763,6 +783,23 @@ class JobManager:
             recorded = [job for job in reversed(list(self.jobs.values())) if job.instrument is not None]
             job = next((j for j in recorded if j.status in {"queued", "running"}), None)                 or (recorded[0] if recorded else None)
             return job, (job.instrument.public() if job is not None else None)
+
+    def restored_instrument_source(self) -> tuple[Job | None, dict[str, Any] | None]:
+        """当前装置上次存盘的仪器记录，供本进程还没有任何上报时显示；没有或已损坏时为 (None, None)。"""
+        directory = self._instrument_directory()
+        if directory is None:
+            return None, None
+        try:
+            path = snapshot_path(directory, self.setup_resolver() if self.setup_resolver is not None else None)
+            stamp = (path, path.stat().st_mtime_ns)
+        except (OSError, ValueError):
+            # 没有存盘记录，或装置登记损坏（由装置接口报告）。
+            return None, None
+        with self.jobs_lock:
+            if self._restored_instrument is None or self._restored_instrument[0] != stamp:
+                self._restored_instrument = (stamp, load_snapshot(path))
+            record = self._restored_instrument[1]
+        return (None, None) if record is None else (Job(**record[0]), record[1])
 
     def get(self, job_id: str) -> Job:
         with self.jobs_lock:
