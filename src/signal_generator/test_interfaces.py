@@ -238,6 +238,23 @@ class CommonInterfaceTests(unittest.TestCase):
                     self.assertEqual(driver._inst.writes, [f":OUTPut2:LOAD {expected}"])
                     self.assertEqual(driver.get_output_load(), "9.9E+37" if expected.startswith("INF") else expected)
 
+    def test_pro_wave_parameters_follow_output_load_like_front_panel(self):
+        """50 Ω 负载下面板 180 mVpp，而 APPLy? 返回 0.36：幅度与偏置以 VOLTage 查询为准。"""
+        driver = driver_with_fake()
+        driver._inst.responses.update({
+            ":SOURce2:APPLy?": '"SIN,+1.0E+08,+3.6E-01,+2.0E-02,+0.0E+00"',
+            ":SOURce2:VOLTage?": "+1.8E-01", ":SOURce2:VOLTage:OFFSet?": "+1.0E-02",
+        })
+        self.assertEqual(driver.get_wave_parameters(), {
+            "shape": "SINusoid", "frequency": 1e8, "amplitude": 0.18, "offset": 0.01, "phase": 0.0})
+
+    def test_pro_dc_level_is_read_from_apply_only(self):
+        driver = driver_with_fake()
+        driver._inst.responses[":SOURce2:APPLy?"] = '"DC,DEF,DEF,+5.0E+00,DEF"'
+        self.assertEqual(driver.get_dc_voltage(), 5.0)
+        self.assertEqual(driver.get_wave_parameters()["offset"], 5.0)
+        self.assertEqual(set(driver._inst.queries), {":SOURce2:APPLy?"})
+
     def test_invalid_load_is_rejected_before_writing(self):
         for cls in (DG4000Instrument, DG900Instrument):
             for value in (0, -1, float("nan"), float("-inf"), "无效负载"):

@@ -26,7 +26,20 @@ class DG900WaveMixin(DG900Host):
         return self.query(f":SOURce{self._ch(channel)}:APPLy?")
 
     def get_wave_parameters(self, channel: Optional[int] = None) -> dict:
-        """解析 APPLy? 响应并返回基础波形参数。"""
+        """返回基础波形参数；幅度与偏置和面板一致，幅度按当前显示单位。
+
+        APPLy? 的电压不按输出负载换算：2026-12-19 实测 50 Ω 负载下面板 180 mVpp、APPLy? 返回 0.36。
+        所以非 DC 波形的幅度、偏置改由 VOLTage? 与 VOLTage:OFFSet? 读取。DC 电平沿用 APPLy?，
+        现用 DC 通道都是高阻，两种读法一致。
+        """
+        parameters = self._read_apply(channel)
+        if parameters["shape"] != "DC":
+            parameters["amplitude"] = self.get_amplitude(channel)
+            parameters["offset"] = self.get_offset(channel)
+        return parameters
+
+    def _read_apply(self, channel: Optional[int] = None) -> dict:
+        """解析 APPLy? 响应；电压为未按负载换算的原始值。"""
         response = self.query_apply(channel).strip().strip('"')
         fields = [item.strip().strip('"') for item in response.split(",")]
         if len(fields) != 5:
@@ -76,7 +89,7 @@ class DG900WaveMixin(DG900Host):
         self.write(f":SOURce{self._ch(channel)}:FUNCtion {native_shape}")
 
     def get_shape(self, channel: Optional[int] = None) -> str:
-        return self.get_wave_parameters(channel)["shape"]
+        return self._read_apply(channel)["shape"]
 
     def set_frequency(self, freq: float,
                       channel: Optional[int] = None) -> None:
@@ -184,7 +197,7 @@ class DG900WaveMixin(DG900Host):
 
     def get_dc_voltage(self, channel: Optional[int] = None) -> float:
         """读取 DC 输出电平。"""
-        value = self.get_wave_parameters(channel)["offset"]
+        value = self._read_apply(channel)["offset"]
         if value is None:
             raise ValueError("DG900 DC 偏置回读为 DEF")
         return value

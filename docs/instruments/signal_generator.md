@@ -270,8 +270,10 @@ offset=0.0, phase=0.0, *, points=None)` 不改变输出开关。`freq` 与 `samp
 
 ## 参数回读
 
-- DG900 Pro 使用 `:SOURce<n>:APPLy?` 一次读取波形、频率、幅度、偏置和相位，
-  `get_wave_parameters()` 会解析引号、科学计数法和 `DEF` 占位符。
+- DG900 Pro 使用 `:SOURce<n>:APPLy?` 读取波形、频率和相位，`get_wave_parameters()` 会解析引号、
+  科学计数法和 `DEF` 占位符。幅度和偏置改用 `:VOLTage?`、`:VOLTage:OFFSet?`：2026-12-19 在 DG9Q275000733 上
+  看到 50 Ω 负载下面板为 180 mVpp、`APPLy?` 返回 0.36，即 `APPLy?` 的电压不按输出负载换算。DC 波形的电平仍取自
+  `APPLy?`，现用 DC 通道都是高阻，两者一致。
 - DG4000 使用现有的独立查询命令读取基础波形参数。
 - 两系列均提供 Mod 和 Burst setter 对应的 getter，并将 `TRIG`、`EXT`、`POS`
   等仪器缩写展开为稳定名称。
