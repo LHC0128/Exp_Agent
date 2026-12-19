@@ -103,27 +103,44 @@ def main():
     (instant, tau), errors, chi2 = fit_response(frequency, ratio, ratio_sigma)
     print(f"拟合: s = {instant:.3f} ± {errors[0]:.3f}, τ = {tau:.1f} ± {errors[1]:.1f} µs, chi2_red = {chi2:.1f}, "
           f"|H| 残差 {np.round(ratio - transfer(frequency, instant, tau), 3)}")
+    x, y = straight_line(frequency, ratio)
+    print("直线化 |H|²:", np.round(x, 3), "(1−|H|²)/ω² (1e-9 s²):", np.round(y * 1e9, 3))
     if args.out:
         plot(args.out, frequency, ratio, ratio_sigma)
+
+
+def straight_line(frequency, ratio):
+    """|H|² = (1 + s²x²)/(1 + x²)、x = ωτ 可改写成 (1 − |H|²)/ω² = τ²·|H|² − s²τ²：斜率给 τ，横截距给 s²。"""
+    return ratio**2, (1 - ratio**2) / (2 * np.pi * frequency) ** 2
 
 
 def plot(target, frequency, ratio, ratio_sigma):
     import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    from lab_workflows.plotting import format_axis, new_figure, plot_style_context, save_figure
 
     (instant, tau), _, _ = fit_response(frequency, ratio, ratio_sigma)
     axis = np.linspace(0, frequency.max() * 1.1, 300)
-    figure, panel = plt.subplots(figsize=(6.4, 4), dpi=150)
-    panel.plot(axis / 1e3, transfer(axis, instant, tau), label=f"Fit, sine data only: s = {instant:.2f}, tau = {tau:.0f} us")
-    panel.plot(axis / 1e3, transfer(axis, *PI_PULSE), "--", label="pi-pulse parameters (2026-11-18), not fitted")
-    panel.errorbar(frequency / 1e3, ratio, ratio_sigma, fmt="o", color="k",
-                   label="J1 zero (sine control)")
-    panel.plot(0, 1, "s", color="0.4", label="DC calibration")
-    panel.set(xlabel="Frequency (kHz)", ylabel="Z field per coil current, relative to DC", ylim=(0.5, 1.05))
-    panel.legend(fontsize=8)
-    figure.tight_layout()
-    figure.savefig(target)
+    with plot_style_context("paper"):
+        figure, (left, right) = new_figure(nrows=1, ncols=2, figsize=(7.0, 3.0))
+        left.plot(axis / 1e3, transfer(axis, instant, tau), label=f"Sine fit: s = {instant:.2f}, τ = {tau:.0f} µs")
+        left.plot(axis / 1e3, transfer(axis, *PI_PULSE), "--", label="π-pulse: s = 0.54, τ = 47 µs")
+        left.errorbar(frequency / 1e3, ratio, ratio_sigma, fmt="o", color="k", label=r"$J_1$ zero (sine data)")
+        left.plot(0, 1, "s", color="0.45", label="DC calibration")
+        left.set_ylim(0.5, 1.15)
+        left.legend(fontsize=6.5, loc="upper right")
+        format_axis(left, xlabel="Frequency (kHz)", ylabel="Z field per current |H| (DC = 1)")
+        left.set_title("(a)", loc="left")
+        x, y = straight_line(frequency, ratio)
+        line = np.array([instant**2, 0.9])
+        right.plot(line, (line - instant**2) * tau**2 * 1e-3, label="Same fit: slope = τ²")
+        right.plot(x, y * 1e9, "o", color="k")
+        right.plot(instant**2, 0, "v", color="C1", label=f"Intercept = s² = {instant**2:.2f}")
+        right.axhline(0, color="0.7", lw=0.6)
+        right.legend(fontsize=6.5, loc="upper left")
+        format_axis(right, xlabel="|H|²", ylabel=r"$(1-|H|^2)/\omega^2$ ($10^{-9}$ s$^2$)")
+        right.set_title("(b)", loc="left")
+        save_figure(figure, target)
 
 
 if __name__ == "__main__":
