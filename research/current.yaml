@@ -34,7 +34,7 @@ focus:
     since: 2026-11-18
     why: 论文附录的 π 脉冲对照；拖尾问题也是主线改用正弦控制的原因。
     now: 已转向正弦控制，不再作为主线优化。2026-12-19 正弦 J₁ 零点在五个频率独立复现慢场（40% 延迟约 51 µs），线圈电流本身不随频率变。
-    next: 查慢场来源：拔掉加热线重测 5 kHz 的 J₁ 零点，并量加热线的电阻、电感与绕法。
+    next: 查慢场来源：hh-z 引线、屏蔽筒内衬、气室周围成圈的金属，逐个排除后重测 5 kHz 的 J₁ 零点。
   - id: tec-upgrade-noise
     question: TEC 升级后温控引入的噪声是否下降，Mx 相位底噪改善多少
     experiments: [mx-rf-amplitude-sensitivity-scan]
@@ -87,7 +87,7 @@ parameters:
     setup: default
     coil: z14
     status: recorded
-    note: 由 J₁ 零点（β = 3.832）、z14_K_f 与同幅度实测 I/V 算出，不用 π 脉冲数据（scripts/mx_sine_control_field_optimization/z_field_response_from_j1zero.py）；不确定度含 K 的 1%。1.5/2.5/7.5/10 kHz 为 0.929/0.868/0.670/0.630；拟合 60% 瞬时、40% 延迟 τ = 51 µs，与 2026-11-18 π 脉冲的 54%、47 µs 相近。慢场来源待查，候选是闭合的加热线或屏蔽筒内衬，见 periodic-control 笔记。Y 0.05 Vpp、主场 −25.2 µA，光功率约 0.1/0.1 V（信号发生器故障期间）。
+    note: 由 J₁ 零点（β = 3.832）、z14_K_f 与同幅度实测 I/V 算出，不用 π 脉冲数据（scripts/mx_sine_control_field_optimization/z_field_response_from_j1zero.py）；不确定度含 K 的 1%。1.5/2.5/7.5/10 kHz 为 0.929/0.868/0.670/0.630；拟合 60% 瞬时、40% 延迟 τ = 51 µs，与 2026-11-18 π 脉冲的 54%、47 µs 相近。慢场来源待查，候选是屏蔽筒内衬或气室周围成圈的金属，见 periodic-control 笔记。Y 0.05 Vpp、主场 −25.2 µA，光功率约 0.1/0.1 V（信号发生器故障期间）。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
