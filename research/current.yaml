@@ -33,7 +33,8 @@ focus:
     notes: [pulse-area]
     since: 2026-11-18
     why: 论文附录的 π 脉冲对照；拖尾问题也是主线改用正弦控制的原因。
-    now: 已转向正弦控制，不再作为主线优化。
+    now: 已转向正弦控制，不再作为主线优化。2026-12-19 正弦 J₁ 零点在五个频率独立复现慢场（40% 延迟约 51 µs），线圈电流本身不随频率变。
+    next: 查慢场来源：拔掉加热线重测 5 kHz 的 J₁ 零点，并量加热线的电阻、电感与绕法。
   - id: tec-upgrade-noise
     question: TEC 升级后温控引入的噪声是否下降，Mx 相位底噪改善多少
     experiments: [mx-rf-amplitude-sensitivity-scan]
@@ -76,6 +77,17 @@ parameters:
     coil: z14
     status: recorded
     note: 约 93 nT/mA（γ 取 7.0 Hz/nT）。GS200 输出关、Y RF 0.1 Vpp，Pump、Probe 实际约 0.1 V（下发 0.5、0.3 V；光功率信号发生器 2026-12-18 前后起故障，只能输出 0.1 V，用户口径，无回读），电流 ±20 到 ±100 mA；同一 |I| 正负两点相减消去电流零点误差（scripts/Coil_Constant_Calibration/paired_coil_constant.py），九对得 650.3，标准差 1.1 Hz/mA。±7 取采样电阻标称 10 Ω 的 1% 容差，采样电阻与示波器增益未单独核对。正式分析对 1219_204025 的整体拟合为 651.4 Hz/mA。比设计值 610 高约 6.6%。零场偏置 −263 ± 12 Hz（以 z14 正电流的场为正），大小与 main_field_f0 相符，由此推断 z14 正电流的场与主场正电流的场方向相反。直驱的 Hz/V 在驱动电压约 ±1.5 V 时为 8641，±2.9 V 及以上为 8911–8920，差 3% 来自信号源低电平档输出偏低（电流读数同步变小），换算驱动电压时按所在档位取值。
+  - id: z14_ac_field_ratio_5khz
+    quantity: 5 kHz 正弦下 z14 每单位电流在原子处产生的场，相对直流的比值 |H|
+    value: 0.739
+    uncertainty: 0.009
+    unit: 无量纲
+    source_run: [mx_sine_control_field_optimization/1218_135204_mx_sine_beta_j1zero, mx_sine_control_field_optimization/1218_141427_mx_sine_beta_j1zero_r2, mx_sine_control_field_optimization/1219_215213_mx_sine_beta_1k5, mx_sine_control_field_optimization/1219_212616_mx_sine_beta_2k5, mx_sine_control_field_optimization/1219_213832_mx_sine_beta_7k5, mx_sine_control_field_optimization/1219_220418_mx_sine_beta_10k]
+    date: 2026-12-19
+    setup: default
+    coil: z14
+    status: recorded
+    note: 由 J₁ 零点（β = 3.832）、z14_K_f 与同幅度实测 I/V 算出，不用 π 脉冲数据（scripts/mx_sine_control_field_optimization/z_field_response_from_j1zero.py）；不确定度含 K 的 1%。1.5/2.5/7.5/10 kHz 为 0.929/0.868/0.670/0.630；拟合 60% 瞬时、40% 延迟 τ = 51 µs，与 2026-11-18 π 脉冲的 54%、47 µs 相近。慢场来源待查，候选是闭合的加热线或屏蔽筒内衬，见 periodic-control 笔记。Y 0.05 Vpp、主场 −25.2 µA，光功率约 0.1/0.1 V（信号发生器故障期间）。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
@@ -108,7 +120,7 @@ parameters:
     coil: z14
     loop: z-dg-20261218
     status: recorded
-    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。按实测回路 72.8 Ω 与 K = 650 Hz/mA，K/(2Rf) 应为 0.89，不闭合，见 z_drive_loop_resistance。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。Z 通道接的是 z14（用户 2026-12-18 确认）。外部 agent 上机评测测得，父会话独立复算一致。
+    note: J₁ 零点 5.85 ± 0.07 Vpp（|c₋₁| 局部拟合 5.80、|c₀| 5.92，取差为系统不确定度），|c₋₁| 在零点降到峰值的 0.8%；2.9 Vpp 参照点两轮差 0.2%。按实测回路 72.8 Ω 与 K = 650 Hz/mA，K/(2Rf) 应为 0.89，差别来自原子处的场随频率下降，见 z14_ac_field_ratio_5khz；本值只适用于 5 kHz。|c₋₁| 线形偏离 J₁²（零点前偏窄、零点后偏宽），J₁²/(1 + (b/Γ)²J₀²) 只解释峰偏高，待查；不影响零点标定。Z 通道接的是 z14（用户 2026-12-18 确认）。外部 agent 上机评测测得，父会话独立复算一致。
   - id: mx_amp_scan_standard_floor_min
     quantity: 5 kHz 标准 Mx 构型的最低相位底噪（readout standard_floor_min，口径见 show）
     value: 26.9
@@ -159,7 +171,7 @@ parameters:
     coil: z14
     loop: z-dg-20261218
     status: recorded
-    note: A04 直流 I/V 三点（目标 −50/0/+50 mA，驱动 ±3.6 V）测得 k = 13.73 mA/V，R² = 0.99993，是额定 1/72 A/V 的 0.988；电流按采样电阻标称 10 Ω 换算，不确定度取其 1% 容差。比元件额定值之和 70.5 Ω（z14 铜阻 0.47 Ω）高约 2 Ω，归接线与器件容差。实测排除了「回路约 93–99 Ω」的推断，β 仍不闭合：K = 650 Hz/mA 时 K·k/(2·5 kHz) = 0.89/Vpp，而 sine_control_beta_per_vpp_5khz 是 0.655，差 27%；按 β 反推 K ≈ 477 Hz/mA。2026-12-19 直驱下测得 K = 650 Hz/mA（z14_K_f），直流 K 已排除，矛盾落在 β 的标定或交流响应，待查。同一运行的原子部分没有信号（R 背景 33 µV，比 2026-11-16 同实验低约 500 倍），K 未测成：当时映射仍把 Y 射频发到王湾xy CH2，而该通道 2026-12-18 已与 Y 线圈断开（改走 MFLI Signal Output 1），原子没有收到射频。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。高阻档 ±10 V 约 ±137 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
+    note: A04 直流 I/V 三点（目标 −50/0/+50 mA，驱动 ±3.6 V）测得 k = 13.73 mA/V，R² = 0.99993，是额定 1/72 A/V 的 0.988；电流按采样电阻标称 10 Ω 换算，不确定度取其 1% 容差。比元件额定值之和 70.5 Ω（z14 铜阻 0.47 Ω）高约 2 Ω，归接线与器件容差。实测排除了「回路约 93–99 Ω」的推断，β 仍不闭合：K = 650 Hz/mA 时 K·k/(2·5 kHz) = 0.89/Vpp，而 sine_control_beta_per_vpp_5khz 是 0.655，差 27%；按 β 反推 K ≈ 477 Hz/mA。2026-12-19 直驱下测得 K = 650 Hz/mA（z14_K_f），直流 K 已排除，矛盾来自原子处的场随频率下降：5 kHz 时每单位电流的场只有直流的 0.74，见 z14_ac_field_ratio_5khz；同日正弦实测 I/V 在 100 Hz–10 kHz 内变化不到 1%，小幅度（驱动峰值 1.27 V 以下）为 13.42 mA/V，2.9 V 以上为 13.72–13.76 mA/V（coil_drive_characterization/1219_221912、1219_224253、1219_222708、1219_223503）。同一运行的原子部分没有信号（R 背景 33 µV，比 2026-11-16 同实验低约 500 倍），K 未测成：当时映射仍把 Y 射频发到王湾xy CH2，而该通道 2026-12-18 已与 Y 线圈断开（改走 MFLI Signal Output 1），原子没有收到射频。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。高阻档 ±10 V 约 ±137 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
 
 anchors:
   - name: gyromagnetic_ratio
