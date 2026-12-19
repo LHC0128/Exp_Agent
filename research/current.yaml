@@ -53,25 +53,18 @@ parameters:
     setup: default
     coil: main
     status: recorded
-    note: R² = 0.999996，标定电流 7–10 mA；截距 f0 单列为 main_field_f0。mx 相位实验工作电流约 0.43 mA，在标定区间外，按同次直线外推的频率 1σ 约 80 Hz；低电流处截距改用 main_field_f0，误差约 10 Hz。
+    note: R² = 0.999996，标定电流 7–10 mA；截距 f0 单列为 main_field_f0。mx 相位实验工作电流约 0.43 mA，在标定区间外，按同次直线外推的频率 1σ 约 80 Hz；低电流处截距改用 main_field_f0，误差约 10 Hz。2026-12-19 双向扫描（1219_155720_main_field_bipolar）得 K = 11090–11097 Hz/mA，随线形模型而变，与本值在误差内一致。
   - id: main_field_f0
     quantity: 主磁场标定截距 f0（主场电流为零时的共振频率），f = K·I + f0，对应 Z 向等效剩磁
-    value: 280
-    uncertainty: 10
+    value: 284
+    uncertainty: 8
     unit: Hz
-    source_run:
-      - mx_standard_rf_phase_sensitivity/1130_143041_det_m111
-      - mx_standard_rf_phase_sensitivity/1130_150243_det_m100
-      - mx_standard_rf_phase_sensitivity/1130_151333_det_m80
-      - mx_standard_rf_phase_sensitivity/1130_152425_det_m60
-      - mx_standard_rf_phase_sensitivity/1130_153634_det_m40
-      - mx_standard_rf_phase_sensitivity/1130_154739_det_m20
-      - mx_standard_rf_phase_sensitivity/1130_140814_det_0
-    date: 2026-11-30
+    source_run: Mx_Main_Field_Calibration/1219_155720_main_field_bipolar
+    date: 2026-12-19
     setup: default
     coil: main
     status: recorded
-    note: 折合 B0 = f0/γ ≈ 40 nT（γ 取 7.0 Hz/nT），方向与正主场电流的场相同，过零电流 I0 = −f0/K ≈ −25.2 µA。取值来自 5 kHz 共振附近的主场电流扫描：径向响应 |X| 关于 0.4257 mA 对称（中心拟合误差约 1.5 Hz），f0 = 5000 − K·I，K 取 main_field_K_f；K 的误差在此只贡献约 4 Hz，±10 Hz 是含电流源零点偏差的估计。7–10 mA 直线外推的截距与此一致但误差大：1219_074338 为 251 ± 41 Hz（K = 11095.0 ± 4.8 Hz/mA），1127_114745 为 220 ± 84 Hz。主要来源可能是磁屏蔽筒沿 Z 的剩磁（用户 2026-12-19 判断），未单独验证；Pump 沿 Z，其光频移和电流源零点偏差也计入截距，各占多少待查。剩磁会变：2026-11-16 主场关闭时 Z 小线圈标定（线圈归属未确认）的 I0 = −2.03 mA 折合约 1.3 kHz（约 190 nT），与本值不符，原因待查；动过屏蔽筒或消磁后重测。
+    note: 折合 B0 = f0/γ ≈ 41 nT（γ 取 7.0 Hz/nT），方向与正主场电流的场相同，过零电流 I0 = −f0/K ≈ −25.6 µA。主场 −10~10 mA 双向扫描（步进 2 mA，10 点），按场方向给共振频率加符号后做直线拟合。含射频饱和的线形（scripts/Mx_Main_Field_Calibration/saturated_lineshape_f0.py）给出 284 ± 4 Hz、K = 11096.9 ± 0.9 Hz/mA；正式分析的单峰模型给出 291 ± 15 Hz、K = 11090.2 ± 2.1 Hz/mA。±8 Hz 计入两种线形的差别。独立核对：11-30 在 5 kHz 共振附近扫主场电流（mx_standard_rf_phase_sensitivity/1130_143041_det_m111 等 7 轮），|X| 关于 0.4257 mA 对称，f0 = 280 ± 10 Hz。只扫 7–10 mA 的外推误差大：1219_074338 为 251 ± 41 Hz，1127_114745 为 220 ± 84 Hz。主要来源可能是磁屏蔽筒沿 Z 的剩磁（用户 2026-12-19 判断），未单独验证；Pump 沿 Z，其光频移和电流源零点偏差也计入截距，各占多少待查。剩磁会变：2026-11-16 主场关闭时 Z 小线圈标定（线圈归属未确认）的 I0 = −2.03 mA 折合约 1.3 kHz（约 190 nT），与本值不符，原因待查；动过屏蔽筒或消磁后重测。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
