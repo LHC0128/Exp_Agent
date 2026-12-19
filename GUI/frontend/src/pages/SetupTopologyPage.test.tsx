@@ -1,121 +1,143 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SetupTopologyPage, splitQuantities, type SetupTopologyReport } from "./SetupTopologyPage";
+import { coil, COILS, MONITOR, NOW, QUANTITIES, REPORT } from "../components/topology/testData";
+import { SetupTopologyPage } from "./SetupTopologyPage";
 
-const DG_CAPS = ["dc", "sine", "burst", "infinite_burst", "arbitrary", "am"];
-const wiring = (status: "confirmed" | "unconfirmed" | "mismatch" | "unprofiled", extra = {}) => ({
-  status, reason: `${status} 的原因`, port: null, expected: [], path: [], peers: [], coil_sources: [],
-  matches_current: null, confirmed_on: status === "confirmed" || status === "mismatch" ? "2026-12-18" : null, ...extra,
-});
+vi.mock("../components/topology/DriveReassignDialog", () => ({
+  DriveReassignDialog: ({ quantity, onSaved, onClose }: { quantity: { label: string }; onSaved: () => void; onClose: () => void }) =>
+    <div role="dialog" aria-label={`换端口：${quantity.label}`}><button type="button" onClick={() => { onSaved(); onClose(); }}>完成</button></div>,
+}));
 
-const report: SetupTopologyReport = {
-  setup_id: "default", setup_label: "王湾装置", wiring_revision: "r1", wiring_confirmed_on: "2026-12-18", issues: [],
-  capability_labels: { dc: "直流", sine: "正弦", burst: "Burst", infinite_burst: "无限 Burst", arbitrary: "任意波", am: "AM 调制", mfmod: "MF-MOD 调相" },
-  quantities: [
-    {
-      key: "Z_magnetic_field", label: "Z方向磁场", aliases: [], instrument: "signal_generator", device_id: "dg_z",
-      device_label: "王湾z", model: "DG4000", endpoint: { kind: "channel", index: 1 }, endpoint_text: "DG4000 dg_z CH1",
-      backend: "dg_channel", capabilities: DG_CAPS,
-      coils: [{ id: "z14", registered: true, label: "Z 向小线圈（14 匝）", axis: "z", resistance_ohm: 0.47 }], coil_confirmed: true,
-      loop: { id: "z-dg", registered: true, label: "Z 通道 DG 直驱", status: "recorded", since: "2026-12-18", note: null,
-        series: [{ name: "阻尼电阻", ohm: 10 }, { name: "采样电阻", ohm: 10 }], series_ohm: 20 },
-      wiring: wiring("confirmed", {
-        port: { device: "王湾z", port: "ch1 / CH1 Output" },
-        path: [{ device: "阻尼电阻", port: "A" }, { device: "阻尼电阻", port: "B" }, { device: "Z 方向线圈", port: "端 1" }],
-      }),
-    },
-    {
-      key: "Y_magnetic_field", label: "Y方向磁场", aliases: ["rf_coil"], instrument: "signal_generator", device_id: "dg_xy",
-      device_label: "王湾xy", model: "DG4000", endpoint: { kind: "channel", index: 2 }, endpoint_text: "DG4000 dg_xy CH2",
-      backend: "dg_channel", capabilities: DG_CAPS,
-      coils: [{ id: "hh-y", registered: true, label: "亥姆霍兹线圈 y", axis: "y", resistance_ohm: null }], coil_confirmed: false,
-      loop: { id: "y-dg", registered: true, label: "Y 通道 DG 驱动", status: "recalled", since: null, note: null,
-        series: [{ name: "串联电阻", ohm: null }], series_ohm: null },
-      wiring: wiring("mismatch", { port: { device: "王湾xy", port: "ch2 / CH2 Output" }, reason: "线圈接在 MFLI 锁相放大器 / Signal Output / V" }),
-    },
-    {
-      key: "lockin_demod0", label: "锁相解调", aliases: [], instrument: "lockin_amplifier", device_id: "mfli",
-      device_label: "MFLI", model: "MFLI", endpoint: { kind: "demod", index: 0 }, endpoint_text: "MFLI mfli Demod 1（demod/0）",
-      backend: null, capabilities: null, coils: [], coil_confirmed: null, loop: null, wiring: wiring("unprofiled"),
-    },
-  ],
-  experiments: [
-    { id: "coil-constant-calibration", title: "线圈常数标定", runnable: false, keys: ["Y_magnetic_field"],
-      errors: ["Y_magnetic_field 需要任意波；当前接在 MFLI；改法：改接 DG4000"],
-      warnings: [], drives: [{ key: "Y_magnetic_field", needs: ["sine"], have: DG_CAPS, missing: [] }] },
-    { id: "rf-sensitivity-aw", title: "RF 灵敏度", runnable: true, keys: ["X_magnetic_field"], errors: [],
-      warnings: ["当前接线未确认"], drives: [] },
-  ],
-};
+const IDLE = { ...MONITOR, job: null, devices: [], values: [], changes: [], phase: null, updated_at: null };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-function mockFetch(body: unknown, status = 200) {
-  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+async function open({ report = REPORT as unknown, monitor = IDLE as unknown, status = 200 } = {}) {
+  const fetchMock = vi.fn(async (url: string) => String(url).startsWith("/api/setup-topology") ? json(report, status) : json(monitor));
   vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
+  render(<MemoryRouter><SetupTopologyPage /></MemoryRouter>);
+  if (status === 200) await screen.findByRole("group", { name: /装置剖面图/ });
+  return () => fetchMock.mock.calls.filter(([url]) => url === "/api/setup-topology").length;
 }
+const row = (key: string) => document.querySelector<HTMLElement>(`.sd-row[data-key="${key}"]`)!;
+const leaders = () => Array.from(document.querySelectorAll("[data-leader]"), item => item.getAttribute("data-leader"));
+const detail = () => within(screen.getByRole("complementary", { name: "详情" }));
 
-const renderPage = () => render(<MemoryRouter><SetupTopologyPage /></MemoryRouter>);
-const row = (key: string) => document.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(NOW * 1000); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-describe("装置拓扑页", () => {
-  it("每个物理量一行：驱动端口、线圈与回路、能力徽标、接线核对", async () => {
-    const fetchMock = mockFetch(report);
-    renderPage();
-    await screen.findByRole("heading", { name: "装置拓扑" });
-    await screen.findByText("王湾装置");
-    expect(fetchMock).toHaveBeenCalledWith("/api/setup-topology", expect.anything());
-    expect(screen.getByText("当前接线 2026-12-18 对照背板确认")).toBeInTheDocument();
-
-    const drives = screen.getByRole("region", { name: "磁场与驱动" });
-    expect(within(drives).getAllByRole("row")).toHaveLength(3);
-    const z = within(row("Z_magnetic_field"));
-    expect(z.getByText("DG4000 dg_z CH1")).toBeInTheDocument();
-    expect(z.getByText("Z 向小线圈（14 匝）")).toBeInTheDocument();
-    expect(z.getByText(/阻尼电阻 10 Ω \+ 采样电阻 10 Ω，合计 20 Ω/)).toBeInTheDocument();
-    expect(z.getByLabelText("Z_magnetic_field 接线通路")).toHaveTextContent(
-      "王湾z / ch1 / CH1 Output → 阻尼电阻 / A → 阻尼电阻 / B → Z 方向线圈 / 端 1");
-    expect(z.getByText("已确认")).toBeInTheDocument();
-    expect(z.getByText("无限 Burst")).toBeInTheDocument();
-    expect(z.queryByText("confirmed 的原因")).not.toBeInTheDocument();
-
-    const y = within(row("Y_magnetic_field"));
-    expect(y.getByText("与映射不一致")).toBeInTheDocument();
-    expect(y.getByText("线圈接在 MFLI 锁相放大器 / Signal Output / V")).toBeInTheDocument();
-    expect(y.getByText("别名 rf_coil")).toBeInTheDocument();
-    expect(y.getByText(/串联电阻 阻值未登记/)).toBeInTheDocument();
-    expect(y.getByText("线圈归属为回忆记录，待复核")).toBeInTheDocument();
-
-    const others = screen.getByRole("region", { name: "其他物理量" });
-    expect(within(row("lockin_demod0")).getByText("无法核对")).toBeInTheDocument();
-    expect(within(others).getByText("unprofiled 的原因")).toBeInTheDocument();
+describe("装置图", () => {
+  it("接着的线圈有引线和电阻，没接的只画轮廓；没有记录时不写数值", async () => {
+    await open();
+    expect(leaders()).toEqual(["main:main", "x:cos-x", "y:cos-y", "z:z14"]);
+    expect(screen.getByText("50 + 10 + 10 Ω")).toBeInTheDocument();
+    expect(screen.getByText("串联电阻未登记")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "亥姆霍兹线圈 x，没接" })).toBeInTheDocument();
+    expect(screen.getByText("示意，不按比例")).toBeInTheDocument();
+    expect(await screen.findByText(/还没有运行记录/)).toBeInTheDocument();
+    expect(document.querySelector(".sd-row .record")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/undefined|NaN/);
   });
 
-  it("实验默认只列不能运行的，切换后看全部", async () => {
-    mockFetch(report);
-    renderPage();
-    const section = await screen.findByRole("region", { name: "实验可运行性" });
-    expect(within(section).getByRole("link", { name: "线圈常数标定" })).toHaveAttribute("href", "/experiments/coil-constant-calibration");
-    expect(within(section).getByText(/改法：改接 DG4000/)).toBeInTheDocument();
-    expect(within(section).queryByText("RF 灵敏度")).not.toBeInTheDocument();
-    expect(screen.getByText("实验能运行 1/2")).toBeInTheDocument();
-    fireEvent.click(within(section).getByRole("button", { name: "全部 2" }));
-    expect(within(section).getByRole("link", { name: "RF 灵敏度" })).toBeInTheDocument();
-    expect(within(section).getByText("1 条提示")).toBeInTheDocument();
+  it("没有图上位置的物理量和线圈列在图下，缺映射的卡片写明", async () => {
+    const keep = QUANTITIES.filter(item => item.key !== "Temp_Switch").map(item => item.key === "lockin_demod0" ? { ...item, key: "Spare", label: "备用解调" } : item);
+    await open({ report: { ...REPORT, quantities: keep, coils: [...COILS, coil("grad", "gradient", "z", { label: "梯度线圈" })] } });
+    const outside = within(screen.getByRole("group", { name: "不在图上" }));
+    for (const text of ["时序信号2", "备用解调", "梯度线圈", "不认识的画法 gradient"]) expect(outside.getByText(text)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "加热" })).toHaveTextContent("这套装置没有映射");
+  });
+
+  it("触发和时钟默认不显示，打开后写出来源", async () => {
+    await open();
+    expect(screen.queryByText("触发 ← 王湾z CH2")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "显示触发和时钟" }));
+    expect(within(row("Z_magnetic_field")).getByText("触发 ← 王湾z CH2")).toBeInTheDocument();
+    expect(within(row("X_magnetic_field")).getByText("触发、时钟没有记录")).toBeInTheDocument();
+    expect(screen.getByText("时序信号2（王湾z CH2）触发：Z方向磁场")).toBeInTheDocument();
   });
 
   it("读取失败显示原因", async () => {
-    mockFetch({ detail: "设备映射或设备库无法解析：坏了" }, 500);
-    renderPage();
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("装置拓扑读取失败：设备映射或设备库无法解析：坏了"));
+    await open({ report: { detail: "设备映射解析失败" }, status: 500 });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("装置拓扑读取失败：设备映射解析失败"));
+  });
+});
+
+describe("详情", () => {
+  it("点一路看完整链、标定值与接线；按 Esc 关闭", async () => {
+    await open();
+    fireEvent.click(row("Z_magnetic_field"));
+    for (const text of ["阻尼电阻", "2.92 ± 0.03 Vpp", "现在不适用", "2026-11-18 · 回路换过", "610 Hz/mA", "接线一致", "没有记录。"]) expect(detail().getByText(text)).toBeInTheDocument();
+    expect(detail().getByLabelText("Z方向磁场 接线通路")).toHaveTextContent("王湾z / CH1 Output → 阻尼电阻 / A → Z 方向线圈 / 端 1");
+    fireEvent.keyDown(screen.getByRole("complementary", { name: "详情" }), { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "详情" })).not.toBeInTheDocument();
   });
 
-  it("标了线圈或声明了驱动能力的键归入磁场与驱动", () => {
-    const { drives, others } = splitQuantities(report.quantities ?? []);
-    expect(drives.map(item => item.key)).toEqual(["Z_magnetic_field", "Y_magnetic_field"]);
-    expect(others.map(item => item.key)).toEqual(["lockin_demod0"]);
+  it("能换端口的才有按钮；保存后重新读取装置并关闭对话框", async () => {
+    const reads = await open();
+    fireEvent.click(row("lockin_demod0"));
+    expect(detail().queryByRole("button", { name: "换端口" })).not.toBeInTheDocument();
+    fireEvent.click(row("Y_magnetic_field"));
+    fireEvent.click(detail().getByRole("button", { name: "换端口" }));
+    expect(reads()).toBe(1);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "换端口：Y方向磁场" })).getByRole("button", { name: "完成" }));
+    await waitFor(() => expect(reads()).toBe(2));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("没接的线圈可以用键盘打开，缺的资料写没登记", async () => {
+    await open();
+    fireEvent.keyDown(screen.getByRole("button", { name: "亥姆霍兹线圈 x，没接" }), { key: "Enter" });
+    expect(detail().getByText("没接任何信号。")).toBeInTheDocument();
+    expect(detail().getByText("2 组，每组 5 匝")).toBeInTheDocument();
+    expect(detail().getAllByText("没登记")).toHaveLength(2);
+  });
+
+  it("从线圈跳到驱动它的那一路", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Cosine 线圈 X，接着" }));
+    fireEvent.click(detail().getByRole("button", { name: "X方向磁场" }));
+    expect(detail().getByText("X_magnetic_field")).toBeInTheDocument();
+    expect(row("X_magnetic_field")).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("所选实验", () => {
+  it("不能运行的排在前面；选中后不用的变淡，缺能力的写明改法", async () => {
+    await open();
+    const picker = screen.getByRole("combobox", { name: "看某个实验" });
+    expect(Array.from(picker.querySelectorAll("optgroup"), group => group.label)).toEqual(["现在不能运行（1）", "能运行（1）"]);
+    fireEvent.change(picker, { target: { value: "rf-sensitivity-aw" } });
+    expect(row("Pump_laser_power")).toHaveClass("dim");
+    expect(row("Z_magnetic_field")).not.toHaveClass("dim");
+    expect(within(row("Y_magnetic_field")).getByText("✕ 缺 Burst、任意波")).toBeInTheDocument();
+    const panel = within(screen.getByRole("region", { name: "所选实验" }));
+    expect(panel.getByText("改法：把 Y方向磁场 改接到一台 DG 通道并更新映射")).toBeInTheDocument();
+    expect(panel.getByRole("link", { name: "去实验页" })).toHaveAttribute("href", "/experiments/rf-sensitivity-aw");
+  });
+});
+
+describe("监控记录", () => {
+  it("数值标在对应的一路上，图下列出打开的输出、上报值与变更", async () => {
+    await open({ monitor: MONITOR });
+    expect(await within(row("Z_magnetic_field")).findByText("5 kHz 2.92 Vpp")).toBeInTheDocument();
+    expect(screen.getByText(/正在运行 RF 灵敏度（DirectAW）/)).toBeInTheDocument();
+    expect(screen.getByText("数值是程序的记录，不是仪器现在的读数")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "打开的输出" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(screen.getByRole("region", { name: "实验上报值" })).getByText("52.3")).toBeInTheDocument();
+    expect(screen.getByText("Z方向磁场 · 输出 → 开")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "没有对应物理量的记录" })).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("重启后读回的记录写明是上次存盘", async () => {
+    await open({ monitor: { ...MONITOR, restored: true, final: true, job: { ...MONITOR.job, status: "completed" } } });
+    expect(await screen.findByText(/上次存盘的记录：RF 灵敏度（DirectAW） 已完成/)).toBeInTheDocument();
+    expect(screen.getByText("最后记录为打开的输出")).toBeInTheDocument();
+  });
+
+  it("另一套装置的记录不标在图上", async () => {
+    await open({ monitor: { ...MONITOR, job: { ...MONITOR.job, setup_id: "lhc" } } });
+    expect(await screen.findByText("最近的运行记录来自另一套装置，没有标在图上")).toBeInTheDocument();
+    expect(document.querySelector(".sd-row .record")).toBeNull();
   });
 });
