@@ -9301,7 +9301,7 @@ export interface paths {
         get?: never;
         /**
          * Update Control Lockin Output
-         * @description 锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。
+         * @description 锁相信号输出（线圈驱动）：经驱动层写直流、正弦或关闭输出，限值取映射键与端口键交集，写后回读。
          */
         put: operations["update_control_lockin_output_api_control_targets__mapping_key__lockin_output_put"];
         post?: never;
@@ -11731,13 +11731,17 @@ export interface components {
         };
         /**
          * LockinOutputSettings
-         * @description 锁相信号输出（线圈驱动）只开放直流偏置与输出开关；组合规则由后端控制服务校验。
+         * @description 锁相信号输出（线圈驱动）的直流、正弦或关闭输出；组合规则由后端控制服务校验。
          */
         LockinOutputSettings: {
             /** Offset V */
             offset_v?: number | null;
             /** Output */
             output?: boolean | null;
+            /** Frequency Hz */
+            frequency_hz?: number | null;
+            /** Amplitude Vpp */
+            amplitude_vpp?: number | null;
         };
         /**
          * LockinOutputSnapshot
@@ -11796,6 +11800,10 @@ export interface components {
             safety_keys: string[];
             /** Writable */
             writable: boolean;
+            /** Shared Demods */
+            shared_demods: number[];
+            /** Max Frequency Hz */
+            max_frequency_hz: number;
         };
         /** LockinSelectionBody */
         LockinSelectionBody: {

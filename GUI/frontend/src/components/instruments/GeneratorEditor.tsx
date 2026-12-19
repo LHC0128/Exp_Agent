@@ -13,7 +13,7 @@ import type {
 } from "../../types/api";
 import { Field, SelectField } from "../FormFields";
 import { Status } from "../Status";
-import { formatSi, trim, type Change } from "../units";
+import { errorText, formatSi, trim, type Change } from "../units";
 import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 
 type GeneratorEditorProps = {
@@ -220,7 +220,7 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
       );
       onSaved(saved);
     } catch (reason) {
-      setError(String(reason));
+      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(undefined);
@@ -238,7 +238,7 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
           settings: { voltage_unit: "VPP" },
         }) },
       ));
-    } catch (reason) { setError(String(reason)); onError(reason); } finally { setSaving(undefined); }
+    } catch (reason) { setError(errorText(reason)); onError(reason); } finally { setSaving(undefined); }
   };
 
   // 过滤只影响渲染：索引始终对齐 snapshot.channels，写入、撤销与回读比较仍按原通道定位。

@@ -616,7 +616,7 @@ def update_control_lockin(mapping_key: str, body: ControlLockinBody):
 
 @app.put("/api/control-targets/{mapping_key}/lockin-output", response_model=ControlTargetResponse)
 def update_control_lockin_output(mapping_key: str, body: ControlLockinOutputBody):
-    """锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。"""
+    """锁相信号输出（线圈驱动）：经驱动层写直流、正弦或关闭输出，限值取映射键与端口键交集，写后回读。"""
     return _with_short_hardware_lock(lambda: apply_control_target_lockin_output(
         mapping_key, body.device_library_revision, body.physical_mapping_revision,
         body.settings.model_dump(exclude_unset=True),

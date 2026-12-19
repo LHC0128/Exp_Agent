@@ -15,7 +15,7 @@ import type {
 } from "../../types/api";
 import { Field, SelectField } from "../FormFields";
 import { Status } from "../Status";
-import { formatSi } from "../units";
+import { errorText, formatSi } from "../units";
 import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 
 type CurrentSourceEditorProps = {
@@ -76,7 +76,7 @@ function GS200Editor({
     try {
       onSaved(await updateCurrentSource(route, settings));
     } catch (reason) {
-      setError(String(reason));
+      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(false);
@@ -227,7 +227,7 @@ function Keithley6221Editor({
     try {
       onSaved(await updateCurrentSource(route, settings));
     } catch (reason) {
-      setError(String(reason));
+      setError(errorText(reason));
       onError(reason);
     } finally {
       setSaving(false);
@@ -306,7 +306,7 @@ function Keithley6221Editor({
       setArbitraryFile("");
       setArbitraryFileInfo(null);
       setCalibratedRangeMa(null);
-      setError(String(reason));
+      setError(errorText(reason));
     }
   };
 
@@ -326,7 +326,7 @@ function Keithley6221Editor({
       setCalibration(parsed);
       setCalibrationFile(file.name);
     } catch (reason) {
-      setError(String(reason));
+      setError(errorText(reason));
     }
   };
 
@@ -340,9 +340,9 @@ function Keithley6221Editor({
         try {
           applyConverted(response);
         } catch (reason) {
-          setError(String(reason));
+          setError(errorText(reason));
         }
-      }).catch((reason) => setError(String(reason)));
+      }).catch((reason) => setError(errorText(reason)));
     }
   };
 

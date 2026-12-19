@@ -4,6 +4,7 @@ import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, TecSnapshot } from "../../types/api";
 import { Field } from "../FormFields";
 import { Status } from "../Status";
+import { errorText } from "../units";
 import { PendingChanges } from "./OutputSwitch";
 
 export function TecEditor({ snapshot, route, onSaved, onError }: {
@@ -28,7 +29,7 @@ export function TecEditor({ snapshot, route, onSaved, onError }: {
           settings: { target_temperature_c: target },
         }) },
       ));
-    } catch (reason) { setError(String(reason)); onError(reason); } finally { setSaving(false); }
+    } catch (reason) { setError(errorText(reason)); onError(reason); } finally { setSaving(false); }
   };
 
   return <>

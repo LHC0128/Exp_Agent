@@ -493,6 +493,9 @@ export type LockinOutputSnapshot = Omit<Device, "type" | "channels"> & {
   amplitude_vpp: number;
   frequency_hz: number | null;
   mod_enabled: boolean | null;
+  /** 与输出混频分量选了同一振荡器的其他解调器（从 0 编号）。 */
+  shared_demods: number[];
+  max_frequency_hz: number;
   safety_keys: string[];
   writable: boolean;
 };

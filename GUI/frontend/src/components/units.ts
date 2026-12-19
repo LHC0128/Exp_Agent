@@ -7,6 +7,9 @@ export function formatSi(value: number, unit: string, digits = 4): string {
   return `${trim(value / scale, digits)} ${prefix}${unit}`;
 }
 
+/** 报错只写内容，不带「Error:」前缀。 */
+export const errorText = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
+
 export type Change = { name: string; from: string; to: string };
 
 /** 一项改动写成「频率 5 → 6 kHz」；两边单位不同时各写各的。 */

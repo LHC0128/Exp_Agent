@@ -225,7 +225,7 @@ describe("控制", () => {
     });
     fireEvent.click(detail().getByRole("button", { name: "应用并回读" }));
     expect(await detail().findByText("输出关着")).toBeInTheDocument();
-    expect(detail().getByText("Error: 仪器操作失败: 回读不符")).toBeInTheDocument();
+    expect(detail().getByText("仪器操作失败: 回读不符")).toBeInTheDocument();
     expect(count(REFRESH_Z, "POST")).toBe(2);
   });
 

@@ -9,7 +9,7 @@ from lockin_amplifier import demod
 
 from ..devices import DeviceRecord
 from ..lockin_control import read_outputs
-from ..steps.field_drive import installed_lockin_options
+from ..steps.field_drive import _DEFAULT_MIXER, installed_lockin_options
 
 
 def _read_hf2_state(record: DeviceRecord, instrument, demod_idx: int) -> dict[str, Any]:
@@ -51,7 +51,8 @@ def _read_lockin_output_state(
 ) -> dict[str, Any]:
     """只读回读一路锁相信号输出：开关、偏置、量程、各混频分量的幅度与频率、MF-MOD 状态。
 
-    频率按混频分量所选振荡器读取；只读节点，不写任何解调器。
+    频率按混频分量所选振荡器读取；只读节点，不写任何解调器。``shared_demods`` 是与输出混频分量选了
+    同一振荡器的其他解调器，改输出频率时它们的参考频率一并改变。
     """
     device_id = instrument.device_id
     path = instrument.sig_out_path(output_idx)
@@ -69,6 +70,14 @@ def _read_lockin_output_state(
             "frequency_hz": float(instrument.get_double(f"/{device_id}/oscs/{oscillator}/freq")),
         })
     active = [item for item in mixers if item["enabled"] and item["amplitude_peak_v"] != 0.0]
+    # MFLI 的正弦固定写 _DEFAULT_MIXER 分量；HF2 只读，以正在用的第一个分量为准。
+    carrier = (active[0] if active and not mfli
+               else next(item for item in mixers if item["index"] == _DEFAULT_MIXER))
+    shared_demods = [
+        idx for idx in range(int(instrument.capabilities["demodulators"]))
+        if idx != carrier["index"]
+        and int(instrument.get_int(f"{instrument.demod_path(idx)}/oscselect")) == carrier["oscillator"]
+    ]
     mod_enabled = (
         bool(instrument.get_int(f"/{device_id}/mods/0/enable"))
         if mfli and "MOD" in installed_lockin_options(instrument.capabilities) else None
@@ -89,6 +98,8 @@ def _read_lockin_output_state(
         "amplitude_vpp": 2.0 * sum(item["amplitude_peak_v"] for item in active),
         "frequency_hz": active[0]["frequency_hz"] if active else None,
         "mod_enabled": mod_enabled,
+        "shared_demods": shared_demods,
+        "max_frequency_hz": float(instrument.capabilities["max_frequency_hz"]),
         "safety_keys": list(safety_keys),
         "writable": writable,
     }

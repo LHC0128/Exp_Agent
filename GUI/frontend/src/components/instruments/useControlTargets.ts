@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type ApiError } from "../../api";
 import type { ControlRoute, ControlTarget, ControlTargetBulkResponse, ControlTargetCatalog, ControlTargetResponse, DeviceSnapshot } from "../../types/api";
+import { errorText } from "../units";
 
 /** 控制目标目录和各路的仪器回读；仪器控制页与装置拓扑页共用。 */
 export function useControlTargets() {
@@ -18,7 +19,7 @@ export function useControlTargets() {
   const load = useCallback(async () => {
     try {
       setCatalog(await api<ControlTargetCatalog>("/api/control-targets"));
-    } catch (reason) { setError(String(reason)); }
+    } catch (reason) { setError(errorText(reason)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -40,9 +41,9 @@ export function useControlTargets() {
     const { code } = reason as ApiError;
     if (code === "revision_conflict") {
       clear(); void load();
-      if (written) setTargetErrors({ [written.mapping_key]: String(reason) });
+      if (written) setTargetErrors({ [written.mapping_key]: errorText(reason) });
     } else if (written && code !== "hardware_busy") void read(written);
-    setError(String(reason));
+    setError(errorText(reason));
   };
   const revisions = () => JSON.stringify({
     device_library_revision: catalog?.device_library_revision, physical_mapping_revision: catalog?.physical_mapping_revision,
@@ -58,7 +59,7 @@ export function useControlTargets() {
     } catch (reason) {
       fail(reason);
       setSnapshots(({ [target.mapping_key]: _stale, ...rest }) => rest);
-      setTargetErrors(current => ({ ...current, [target.mapping_key]: String(reason) }));
+      setTargetErrors(current => ({ ...current, [target.mapping_key]: errorText(reason) }));
     } finally { reading.current = false; setBusyKey(""); }
   };
   const readAll = async () => {

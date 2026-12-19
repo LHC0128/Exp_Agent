@@ -29010,7 +29010,7 @@
     "/api/control-targets/{mapping_key}/lockin-output": {
       "put": {
         "summary": "Update Control Lockin Output",
-        "description": "锁相信号输出（线圈驱动）：经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，写后回读。",
+        "description": "锁相信号输出（线圈驱动）：经驱动层写直流、正弦或关闭输出，限值取映射键与端口键交集，写后回读。",
         "operationId": "update_control_lockin_output_api_control_targets__mapping_key__lockin_output_put",
         "parameters": [
           {
@@ -37264,12 +37264,36 @@
               }
             ],
             "title": "Output"
+          },
+          "frequency_hz": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frequency Hz"
+          },
+          "amplitude_vpp": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amplitude Vpp"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "LockinOutputSettings",
-        "description": "锁相信号输出（线圈驱动）只开放直流偏置与输出开关；组合规则由后端控制服务校验。"
+        "description": "锁相信号输出（线圈驱动）的直流、正弦或关闭输出；组合规则由后端控制服务校验。"
       },
       "LockinOutputSnapshot": {
         "properties": {
@@ -37395,6 +37419,17 @@
           "writable": {
             "type": "boolean",
             "title": "Writable"
+          },
+          "shared_demods": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Shared Demods"
+          },
+          "max_frequency_hz": {
+            "type": "number",
+            "title": "Max Frequency Hz"
           }
         },
         "additionalProperties": false,
@@ -37419,6 +37454,8 @@
           "amplitude_vpp",
           "frequency_hz",
           "mod_enabled",
+          "shared_demods",
+          "max_frequency_hz",
           "safety_keys",
           "writable"
         ],
