@@ -1,3 +1,4 @@
+import { formatSi, trim } from "../units";
 import type { MonitorChange, MonitorDevice, MonitorEntry, MonitorResponse } from "./types";
 
 /** 输出开关：信号源与电流源的 output、激光 emission、锁相 sigouts/<n>/on。Burst、调制、解调器的开关不算输出。 */
@@ -15,8 +16,6 @@ export const OUTPUT_STATE: Record<OutputState, { mark: string; text: string; hin
 const SHAPES: [RegExp, string][] = [[/^sin/i, "正弦"], [/^squ/i, "方波"], [/^ramp/i, "斜波"], [/^puls/i, "脉冲"], [/^nois/i, "噪声"],
   [/^harm/i, "谐波"], [/^(user|cust|arb)/i, "任意波"], [/^dc$/i, "直流"]];
 
-const trim = (value: number, digits: number) => Number(value.toPrecision(digits)).toString();
-
 export function formatValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "boolean") return value ? "开" : "关";
@@ -26,13 +25,6 @@ export function formatValue(value: unknown): string {
       .map(([name, item]) => `${name}=${formatValue(item)}`).join(" · ");
   }
   return String(value);
-}
-
-/** 按量级选 m、k、M 前缀；0.1 以上的电压仍写成 V。 */
-export function formatSi(value: number, unit: string, digits = 4): string {
-  const size = Math.abs(value);
-  const [scale, prefix] = size >= 1e6 ? [1e6, "M"] : size >= 1e3 ? [1e3, "k"] : size >= (unit.startsWith("V") ? 0.1 : 1) || size === 0 ? [1, ""] : size >= 1e-3 ? [1e-3, "m"] : [1e-6, "µ"];
-  return `${trim(value / scale, digits)} ${prefix}${unit}`;
 }
 
 /** 信号源幅度，单位随 voltage_unit 设置，没有记录时为 Vpp。 */

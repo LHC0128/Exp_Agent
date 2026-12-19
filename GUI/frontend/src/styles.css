@@ -282,8 +282,15 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
 .generator-footer-actions { display: flex; gap: 6px; }
 .generator-footer-actions button { padding: 7px 12px; font-size: 12px; }
-.generator-pending { color: var(--warn-2); font-size: 12px; font-weight: 650; }
-.generator-synced { color: var(--faint); font-size: 12px; }
+.generator-pending { margin: 0; color: var(--warn); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.generator-synced { margin: 0; color: var(--muted); font-size: 12px; }
+.output-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.output-switch > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.output-switch > span i { font-style: normal; }
+.output-switch.on > span { color: var(--warn); }
+.output-switch button { padding: 7px 14px; font-size: 12px; }
+.output-switch > div { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 11px; border: 1px solid var(--warn-line); border-radius: 7px; background: var(--warn-soft); }
+.output-switch > div p { flex: 1 0 100%; margin: 0; color: var(--warn); font-size: 12px; font-weight: 650; }
 .target-editor .generator-params input { padding: 8px 54px 8px 9px; font-size: 13px; }
 .target-editor .generator-unit { height: 35px; }
 .dev-mode-banner { margin: 8px 0 0; padding: 9px 13px; border: 1px solid var(--warn-2); border-radius: 7px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 700; }

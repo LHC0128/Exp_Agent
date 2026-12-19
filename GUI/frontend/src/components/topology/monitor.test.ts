@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, changeText, changeTone, deviceRows, formatSi, formatValue, headline, monitorSummary, quantityValue, routeRecords } from "./monitor";
+import { formatSi } from "../units";
+import { ago, changeText, changeTone, deviceRows, formatValue, headline, monitorSummary, quantityValue, routeRecords } from "./monitor";
 import { MONITOR, NOW } from "./testData";
 import type { MonitorEntry } from "./types";
 
