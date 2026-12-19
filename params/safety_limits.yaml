@@ -60,7 +60,7 @@ safety_limits:
     output_off_on_error: true
     description: "Probe光功率 DC 电平控制；上限取信号源满量程 20 V，大于约 1 V 后输出饱和不再变化"
 
-  # ---- Probe 激光器 ----
+  # ---- Pump 激光器（DLC pro；键名沿用 probe_laser）----
   probe_laser_current:
     min: 200.0
     max: 390.0
@@ -69,8 +69,8 @@ safety_limits:
     description: "TOPTICA DLC pro Laser 1 电流，单位 mA；另受设备实时 current-clip 限制"
 
   probe_laser_temperature:
-    min: 19.0
-    max: 21.0
+    min: 29.0
+    max: 31.0
     ramp_rate: null
     output_off_on_error: false
     description: "TOPTICA DLC pro Laser 1 温度，单位 °C"
