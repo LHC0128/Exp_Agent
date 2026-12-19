@@ -13,32 +13,13 @@ export type DriveReassignDialogProps = {
   onSaved: () => void;
 };
 
-// 以下类型与 lab_workflows/drive_reassign.py 的同名模型一致；openapi.d.ts 重新生成后换成 components["schemas"] 里的同名类型。
-export type DriveEndpoint = { kind: "channel" | "signal_output"; index: number };
-export type DrivePortOption = {
-  device_id: string; device_label: string; short_text: string; endpoint: DriveEndpoint;
-  capabilities?: string[]; occupied_by?: { key: string; label: string }[]; current?: boolean;
-};
-export type DriveLoopOption = {
-  id: string; label: string; series?: { name: string; ohm?: number | null }[]; series_ohm?: number | null; current?: boolean;
-};
-export type DriveOptions = {
-  key: string; label: string;
-  current: { device_id: string; short_text: string; endpoint: DriveEndpoint; coils?: string[]; loop?: string | null };
-  ports?: DrivePortOption[]; coils?: { id: string; label: string; current?: boolean }[]; loops?: DriveLoopOption[];
-  capability_labels?: Record<string, string>;
-  mapping_revision: string; wiring_revision: string; coils_revision: string;
-};
-export type DriveChange = {
-  device_id: string; endpoint: DriveEndpoint; coil?: string | null; loop?: string | null;
-  new_loop?: { label: string; series?: { name: string; ohm?: number | null }[]; note: string } | null;
-  mapping_revision: string; wiring_revision: string; coils_revision: string;
-};
-export type DriveExperiment = { id: string; title: string };
-export type DriveChangePreview = {
-  errors?: string[]; warnings?: string[]; changes?: string[]; unplug?: string[]; plug?: string[];
-  experiments_gain?: DriveExperiment[]; experiments_lose?: DriveExperiment[];
-};
+type Schemas = components["schemas"];
+type DriveEndpoint = Schemas["DriveEndpoint"];
+type DriveLoopOption = Schemas["DriveLoopOption"];
+export type DriveOptions = Schemas["DriveOptions"];
+export type DriveChange = Schemas["DriveChange"];
+type DriveExperiment = Schemas["DriveExperiment"];
+export type DriveChangePreview = Schemas["DriveChangePreview"];
 
 const NEW_LOOP = "__new__";
 const PREVIEW_DELAY_MS = 250;

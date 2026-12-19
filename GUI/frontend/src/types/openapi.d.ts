@@ -10650,6 +10650,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup-topology/drives/{key}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup Drive Options
+         * @description 换端口的可选端口、线圈、回路与三份记录的修订号；只读。非信号源通道、锁相信号输出的物理量返回 409。
+         */
+        get: operations["setup_drive_options_api_setup_topology_drives__key__options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup-topology/drives/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Setup Drive
+         * @description 校验并列出改动、要拆接的线与影响的实验；不写文件。校验不过写在 errors 里，修订过期返回 409。
+         */
+        post: operations["preview_setup_drive_api_setup_topology_drives__key__preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup-topology/drives/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Setup Drive
+         * @description 更新映射、线圈台账与当前接线，返回与预览相同的内容；只改记录，不连接仪器。
+         *
+         *     与物理映射保存接口相同，检查与写入在硬件锁内完成：有任务在运行或排队时返回 409 hardware_busy。
+         */
+        put: operations["update_setup_drive_api_setup_topology_drives__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12718,7 +12780,7 @@ export interface components {
         };
         /**
          * WiringCurrent
-         * @description 当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。
+         * @description 当前接线：连线与设置。``confirmed_on`` 是早期人工确认流程的日期，只为兼容旧记录保留读取。
          */
         WiringCurrent: {
             /** Links */
@@ -12828,7 +12890,7 @@ export interface components {
         };
         /**
          * WiringResponse
-         * @description 清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。
+         * @description 清单本身加每个目标展开后的完整接线；展开结果供比较与接线清单使用，不写回文件。
          */
         WiringResponse: {
             /**
@@ -13422,6 +13484,183 @@ export interface components {
             /** Trigger */
             trigger?: components["schemas"]["TopologyFeed"][];
             clock?: components["schemas"]["TopologyFeed"] | null;
+        };
+        /**
+         * DriveBinding
+         * @description 当前设置；``coils`` 多于一个表示线圈尚未确认，只有候选。
+         */
+        DriveBinding: {
+            /** Device Id */
+            device_id: string;
+            /** Short Text */
+            short_text: string;
+            endpoint: components["schemas"]["DriveEndpoint"];
+            /** Coils */
+            coils?: string[];
+            /** Loop */
+            loop?: string | null;
+        };
+        /**
+         * DriveChange
+         * @description 换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。
+         */
+        DriveChange: {
+            /** Device Id */
+            device_id: string;
+            endpoint: components["schemas"]["DriveEndpoint"];
+            /** Coil */
+            coil?: string | null;
+            /** Loop */
+            loop?: string | null;
+            new_loop?: components["schemas"]["NewDriveLoop"] | null;
+            /** Mapping Revision */
+            mapping_revision: string;
+            /** Wiring Revision */
+            wiring_revision: string;
+            /** Coils Revision */
+            coils_revision: string;
+        };
+        /**
+         * DriveChangePreview
+         * @description 改动内容。``errors`` 非空时不能保存，其余各项为空；``warnings`` 只提醒，不阻止保存。
+         *
+         *     ``experiments_gain``/``experiments_lose`` 只按本物理量的驱动能力比较：换过去后变为满足或不再满足的实验。
+         */
+        DriveChangePreview: {
+            /** Errors */
+            errors?: string[];
+            /** Warnings */
+            warnings?: string[];
+            /** Changes */
+            changes?: string[];
+            /** Unplug */
+            unplug?: string[];
+            /** Plug */
+            plug?: string[];
+            /** Experiments Gain */
+            experiments_gain?: components["schemas"]["DriveExperiment"][];
+            /** Experiments Lose */
+            experiments_lose?: components["schemas"]["DriveExperiment"][];
+        };
+        /** DriveCoilOption */
+        DriveCoilOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+        };
+        /** DriveEndpoint */
+        DriveEndpoint: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "channel" | "signal_output";
+            /** Index */
+            index: number;
+        };
+        /** DriveExperiment */
+        DriveExperiment: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** DriveLoopOption */
+        DriveLoopOption: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Series */
+            series?: components["schemas"]["TopologySeriesElement"][];
+            /** Series Ohm */
+            series_ohm?: number | null;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+        };
+        /** DriveOccupant */
+        DriveOccupant: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** DriveOptions */
+        DriveOptions: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            current: components["schemas"]["DriveBinding"];
+            /** Ports */
+            ports?: components["schemas"]["DrivePortOption"][];
+            /** Coils */
+            coils?: components["schemas"]["DriveCoilOption"][];
+            /** Loops */
+            loops?: components["schemas"]["DriveLoopOption"][];
+            /** Capability Labels */
+            capability_labels?: {
+                [key: string]: string;
+            };
+            /** Mapping Revision */
+            mapping_revision: string;
+            /** Wiring Revision */
+            wiring_revision: string;
+            /** Coils Revision */
+            coils_revision: string;
+        };
+        /**
+         * DrivePortOption
+         * @description 设备库里的一个输出端口；``occupied_by`` 是映射到它的其他物理量，``capabilities`` 为空表示驱动层不支持。
+         */
+        DrivePortOption: {
+            /** Device Id */
+            device_id: string;
+            /** Device Label */
+            device_label: string;
+            /** Short Text */
+            short_text: string;
+            endpoint: components["schemas"]["DriveEndpoint"];
+            /** Capabilities */
+            capabilities?: string[];
+            /** Occupied By */
+            occupied_by?: components["schemas"]["DriveOccupant"][];
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+        };
+        /**
+         * NewDriveLoop
+         * @description 新回路，按用户口述登记（status=recalled），``note`` 写明来源。
+         */
+        NewDriveLoop: {
+            /** Label */
+            label: string;
+            /** Series */
+            series?: components["schemas"]["NewLoopElement"][];
+            /** Note */
+            note: string;
+        };
+        /**
+         * NewLoopElement
+         * @description 串联元件；``ohm`` 为 None 表示阻值未知。
+         */
+        NewLoopElement: {
+            /** Name */
+            name: string;
+            /** Ohm */
+            ohm?: number | null;
         };
     };
     responses: never;
@@ -34300,6 +34539,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_drive_options_api_setup_topology_drives__key__options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_setup_drive_api_setup_topology_drives__key__preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveChangePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_setup_drive_api_setup_topology_drives__key__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveChangePreview"];
                 };
             };
             /** @description Validation Error */

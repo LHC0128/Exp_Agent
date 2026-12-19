@@ -33825,6 +33825,146 @@
           }
         }
       }
+    },
+    "/api/setup-topology/drives/{key}/options": {
+      "get": {
+        "summary": "Setup Drive Options",
+        "description": "换端口的可选端口、线圈、回路与三份记录的修订号；只读。非信号源通道、锁相信号输出的物理量返回 409。",
+        "operationId": "setup_drive_options_api_setup_topology_drives__key__options_get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveOptions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/setup-topology/drives/{key}/preview": {
+      "post": {
+        "summary": "Preview Setup Drive",
+        "description": "校验并列出改动、要拆接的线与影响的实验；不写文件。校验不过写在 errors 里，修订过期返回 409。",
+        "operationId": "preview_setup_drive_api_setup_topology_drives__key__preview_post",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveChangePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/setup-topology/drives/{key}": {
+      "put": {
+        "summary": "Update Setup Drive",
+        "description": "更新映射、线圈台账与当前接线，返回与预览相同的内容；只改记录，不连接仪器。\n\n与物理映射保存接口相同，检查与写入在硬件锁内完成：有任务在运行或排队时返回 409 hardware_busy。",
+        "operationId": "update_setup_drive_api_setup_topology_drives__key__put",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveChangePreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -40325,7 +40465,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "WiringCurrent",
-        "description": "当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。"
+        "description": "当前接线：连线与设置。``confirmed_on`` 是早期人工确认流程的日期，只为兼容旧记录保留读取。"
       },
       "WiringDiff": {
         "properties": {
@@ -40647,7 +40787,7 @@
           "revision"
         ],
         "title": "WiringResponse",
-        "description": "清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。"
+        "description": "清单本身加每个目标展开后的完整接线；展开结果供比较与接线清单使用，不写回文件。"
       },
       "WiringRevision": {
         "properties": {
@@ -42267,6 +42407,468 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TopologyTiming"
+      },
+      "DriveBinding": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "short_text": {
+            "type": "string",
+            "title": "Short Text"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/DriveEndpoint"
+          },
+          "coils": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Coils"
+          },
+          "loop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loop"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "short_text",
+          "endpoint"
+        ],
+        "title": "DriveBinding",
+        "description": "当前设置；``coils`` 多于一个表示线圈尚未确认，只有候选。"
+      },
+      "DriveChange": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/DriveEndpoint"
+          },
+          "coil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coil"
+          },
+          "loop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loop"
+          },
+          "new_loop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewDriveLoop"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mapping_revision": {
+            "type": "string",
+            "title": "Mapping Revision"
+          },
+          "wiring_revision": {
+            "type": "string",
+            "title": "Wiring Revision"
+          },
+          "coils_revision": {
+            "type": "string",
+            "title": "Coils Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "endpoint",
+          "mapping_revision",
+          "wiring_revision",
+          "coils_revision"
+        ],
+        "title": "DriveChange",
+        "description": "换端口请求。标了线圈的物理量必须给 ``coil``；``loop`` 与 ``new_loop`` 至多给一个，都不给表示不标回路。"
+      },
+      "DriveChangePreview": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "unplug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unplug"
+          },
+          "plug": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Plug"
+          },
+          "experiments_gain": {
+            "items": {
+              "$ref": "#/components/schemas/DriveExperiment"
+            },
+            "type": "array",
+            "title": "Experiments Gain"
+          },
+          "experiments_lose": {
+            "items": {
+              "$ref": "#/components/schemas/DriveExperiment"
+            },
+            "type": "array",
+            "title": "Experiments Lose"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DriveChangePreview",
+        "description": "改动内容。``errors`` 非空时不能保存，其余各项为空；``warnings`` 只提醒，不阻止保存。\n\n``experiments_gain``/``experiments_lose`` 只按本物理量的驱动能力比较：换过去后变为满足或不再满足的实验。"
+      },
+      "DriveCoilOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "DriveCoilOption"
+      },
+      "DriveEndpoint": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "signal_output"
+            ],
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "index"
+        ],
+        "title": "DriveEndpoint"
+      },
+      "DriveExperiment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "DriveExperiment"
+      },
+      "DriveLoopOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/TopologySeriesElement"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "series_ohm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Ohm"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "DriveLoopOption"
+      },
+      "DriveOccupant": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "DriveOccupant"
+      },
+      "DriveOptions": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DriveBinding"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/DrivePortOption"
+            },
+            "type": "array",
+            "title": "Ports"
+          },
+          "coils": {
+            "items": {
+              "$ref": "#/components/schemas/DriveCoilOption"
+            },
+            "type": "array",
+            "title": "Coils"
+          },
+          "loops": {
+            "items": {
+              "$ref": "#/components/schemas/DriveLoopOption"
+            },
+            "type": "array",
+            "title": "Loops"
+          },
+          "capability_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Capability Labels"
+          },
+          "mapping_revision": {
+            "type": "string",
+            "title": "Mapping Revision"
+          },
+          "wiring_revision": {
+            "type": "string",
+            "title": "Wiring Revision"
+          },
+          "coils_revision": {
+            "type": "string",
+            "title": "Coils Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "current",
+          "mapping_revision",
+          "wiring_revision",
+          "coils_revision"
+        ],
+        "title": "DriveOptions"
+      },
+      "DrivePortOption": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "device_label": {
+            "type": "string",
+            "title": "Device Label"
+          },
+          "short_text": {
+            "type": "string",
+            "title": "Short Text"
+          },
+          "endpoint": {
+            "$ref": "#/components/schemas/DriveEndpoint"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Capabilities"
+          },
+          "occupied_by": {
+            "items": {
+              "$ref": "#/components/schemas/DriveOccupant"
+            },
+            "type": "array",
+            "title": "Occupied By"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "device_label",
+          "short_text",
+          "endpoint"
+        ],
+        "title": "DrivePortOption",
+        "description": "设备库里的一个输出端口；``occupied_by`` 是映射到它的其他物理量，``capabilities`` 为空表示驱动层不支持。"
+      },
+      "NewDriveLoop": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/NewLoopElement"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "note"
+        ],
+        "title": "NewDriveLoop",
+        "description": "新回路，按用户口述登记（status=recalled），``note`` 写明来源。"
+      },
+      "NewLoopElement": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ohm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ohm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewLoopElement",
+        "description": "串联元件；``ohm`` 为 None 表示阻值未知。"
       }
     }
   }
