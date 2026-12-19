@@ -8,7 +8,7 @@ import yaml
 
 from . import run_directory
 from ..wiring import read_wiring_revision
-from ..setups import SETUP_ENV_VAR, bound_setup, create_setup, load_setup_registry
+from ..setups import SETUP_ENV_VAR, bound_setup, create_setup, load_setup_registry, update_setup
 
 
 def write_wiring(root, targets):
@@ -30,7 +30,7 @@ def frozen_directory(monkeypatch, tmp_path):
     monkeypatch.setattr(run_directory, "load_safety_limits", lambda root: {})
     monkeypatch.setattr(run_directory, "instrument_config_snapshot", lambda root: dict(
         resolved_mapping={}, device_library_revision="library", physical_mapping_revision="mapping",
-        device_library={}, physical_mappings={}, setup_id="default", setup_label="默认装置",
+        device_library={}, physical_mappings={}, setup_id="default", setup_label="默认装置", beam_geometry=None,
         coils={"connections": {}, "coils": {}, "loops": {}, "error": None},
     ))
     return tmp_path
@@ -44,8 +44,9 @@ def test_run_config_records_effective_setup(tmp_path, monkeypatch, setup_id, set
     (params / "mapping.yaml").write_text("mapping: {}\n", encoding="utf-8")
     (params / "safety_limits.yaml").write_text("limits: {}\n", encoding="utf-8")
     if setup_id != "default":
-        create_setup(setup_label, copy_from="default", setup_id=setup_id,
+        registry = create_setup(setup_label, copy_from="default", setup_id=setup_id,
             base_revision=load_setup_registry(tmp_path).revision, root=tmp_path)
+        update_setup(setup_id, beam_geometry="bell-bloom", base_revision=registry.revision, root=tmp_path)
         with bound_setup(setup_id):
             run = run_directory.create_run_directory("Example", "bound", {}, project_root=tmp_path)
     else:
@@ -53,6 +54,7 @@ def test_run_config_records_effective_setup(tmp_path, monkeypatch, setup_id, set
         assert not (params / "setups.yaml").exists()
     config = yaml.safe_load(run.config_path.read_text(encoding="utf-8"))
     assert (config["setup_id"], config["setup_label"]) == (setup_id, setup_label)
+    assert config["beam_geometry"] == (None if setup_id == "default" else "bell-bloom")
     assert config["mapping_snapshot"] == {}
     assert config["coil_snapshot"] == {"connections": {}, "coils": {}, "loops": {}, "error": None}
     updated = run.update_config(completion_status="completed")

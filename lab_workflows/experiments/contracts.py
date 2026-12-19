@@ -10,6 +10,7 @@ from typing import Any, Callable, Literal, Mapping
 
 from ..common import CancellationToken, ProgressCallback
 from ..hardware_availability import hardware_availability
+from ..setups import BeamGeometry
 from .requirements import (
     ARCHIVED_MAPPING_REQUIREMENTS,
     MAPPING_ENDPOINT_FIELDS,
@@ -201,6 +202,8 @@ class ExperimentDefinition:
     # {映射键: 能力}，能力取 steps.field_drive 的 dc/sine/burst/infinite_burst/arbitrary/am/mfmod；
     # 预检按当前映射核对。声明了的键只看能力，不再限定仪器类型（DG 通道或 MFLI 信号输出均可）。
     drive_requirements: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # 需要的光路：mx（Pump 沿 Z）或 bell-bloom（Pump 与 Probe 同向）。None 表示不挑光路或还没确认，运行前不核对。
+    beam_geometry: BeamGeometry | None = None
     schema_provider: SchemaProvider | None = field(default=None, repr=False)
     defaults_saver: DefaultsSaver | None = field(default=None, repr=False)
     preflight_runner: PreflightRunner | None = field(default=None, repr=False)
@@ -375,26 +378,25 @@ class ExperimentDefinition:
             raise RuntimeError(f"实验 {self.id} 不支持保存默认参数")
         self.defaults_saver(values)
 
-    def wiring_warnings(self, root: Path | None = None) -> list[str]:
-        """接线记录与映射对不上时的运行前提醒；只提醒，核对本身出错也不影响能否运行。
+    def run_warnings(self, root: Path | None = None) -> list[str]:
+        """光路不符、接线记录与映射对不上时的运行前提醒；只提醒，核对本身出错也不影响能否运行。
 
-        没有接线记录，或映射读不出（由映射预检报告）时返回空。
+        映射读不出（由映射预检报告）时返回空；没有接线记录时只核对光路。
         """
         if self.execution_mode != "typed_workflow":
             return []
         from ..common import find_project_root
-        from ..setup_topology import SetupTopologyError, resolve_topology, wiring_reminders
+        from ..setup_topology import SetupTopologyError, beam_reminders, resolve_topology, run_reminders
 
         root = root or find_project_root()
-        if not (root / "params" / "wiring.yaml").is_file():
-            return []
+        reminders = run_reminders if (root / "params" / "wiring.yaml").is_file() else beam_reminders
         try:
-            return wiring_reminders(self, resolve_topology(root, drive_keys=self.effective_drive_requirements()))
+            return reminders(self, resolve_topology(root, drive_keys=self.effective_drive_requirements()))
         except SetupTopologyError:
             return []
         except Exception as exc:  # noqa: BLE001 提醒不是运行条件，任何意外都降级成一条提醒
-            logger.warning("实验 %s 的接线核对失败", self.id, exc_info=True)
-            return [f"未能核对接线：{' '.join(str(exc).split())}"]
+            logger.warning("实验 %s 的光路与接线核对失败", self.id, exc_info=True)
+            return [f"未能核对光路与接线：{' '.join(str(exc).split())}"]
 
     def preflight(self, values: dict[str, Any]) -> list[str]:
         errors = self._mapping_errors()

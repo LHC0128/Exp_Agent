@@ -3,13 +3,18 @@ import { useState, type KeyboardEvent } from "react";
 
 import { coilCard, COIL_STATE, resistorText, shortLabel, timingLines, WIRING_STATUS, type Card, type DiagramModel, type ExperimentView } from "./classify";
 import {
-  BARREL, barrelArcs, cardLeaders, cardRows, CARD_SLOTS, CELL, coilMarks, DETECTOR_X, END_X, HOLE, layoutDiagram, LEAD_GAP, PROBE_X, PUMP_X, REACH, SIDE_X, textLines, WIDTH,
+  BARREL, barrelArcs, cardLeaders, cardRows, cardSlots, CELL, coilMarks, DETECTOR_X, END_X, HOLE, layoutDiagram, LEAD_GAP, PROBE_X, REACH, SIDE_X, textLines, WIDTH,
   type CardId, type Leader, type Mark, type RowExtent, type View,
 } from "./geometry";
 import { ago, OUTPUT_STATE, type RouteRecord } from "./monitor";
-import type { Coil, Quantity, Selection } from "./types";
+import { pumpState } from "./pump";
+import { Beam, NeededPump, PumpPath } from "./PumpPath";
+import type { BeamGeometry, Coil, Quantity, Selection } from "./types";
 
 type DiagramProps = {
+  /** 装置登记的光路与所选实验需要的光路。 */
+  beam?: BeamGeometry | null;
+  needed?: BeamGeometry | null;
   model: DiagramModel;
   quantities: Quantity[];
   records: Map<string, RouteRecord>;
@@ -106,14 +111,17 @@ function Row({ quantity, record, now, timing, gap, dimmed, selected, related, on
   );
 }
 
-export function SetupDiagram({ model, quantities, records, now, timing, experiment, selection, onSelect }: DiagramProps) {
+export function SetupDiagram({ beam, needed, model, quantities, records, now, timing, experiment, selection, onSelect }: DiagramProps) {
   const [hover, setHover] = useState<Selection>();
   const timingOf = (item: Quantity) => timing ? timingLines(item, quantities) : undefined;
+  const slots = cardSlots(beam);
+  const pump = pumpState(records);
+  const together = beam === "bell-bloom";
   const extents = (card: Card) => card.rows.map((item): RowExtent => {
     const gap = experiment?.gaps.get(item.key);
-    return { record: records.has(item.key), timing: timing ? Math.max(1, timingOf(item)!.length) : 0, alert: gap ? textLines(card.id, gapText(gap)) + textLines(card.id, fixText(gap)) : 0 };
+    return { record: records.has(item.key), timing: timing ? Math.max(1, timingOf(item)!.length) : 0, alert: gap ? textLines(slots[card.id], gapText(gap)) + textLines(slots[card.id], fixText(gap)) : 0 };
   });
-  const layout = layoutDiagram(Object.fromEntries(model.cards.map(card => [card.id, extents(card)])) as Record<CardId, RowExtent[]>);
+  const layout = layoutDiagram(Object.fromEntries(model.cards.map(card => [card.id, extents(card)])) as Record<CardId, RowExtent[]>, beam);
   const { cy, cards: boxes } = layout;
   const focus = hover ?? selection;
 
@@ -140,7 +148,12 @@ export function SetupDiagram({ model, quantities, records, now, timing, experime
   const leaders = model.cards.flatMap(card => card.drive ? cardLeaders(card.id, card.coils, layout).map(item => ({ ...item, card, drive: card.drive! })) : []);
   const plain = (id: CardId) => cx("sd-leader", `tone-${id}`, dimCard(model.cards.find(card => card.id === id)!) && "dim");
   const has = (id: CardId) => model.cards.some(card => card.id === id && card.rows.length > 0);
-  const bottomOf = (id: CardId) => boxes[id].y + boxes[id].h;
+  const dimOf = (id: CardId) => has(id) && dimCard(model.cards.find(card => card.id === id)!);
+  const probeY = cy - (together ? 5.5 : 0);
+  /** 垂直纸面、射向读者的光。 */
+  const outward = (tone: "pump" | "probe", x: number, r: number) => <g className={cx("sd-light", `tone-${tone}`, dimOf(tone) && "dim")} aria-hidden="true">
+    <title>{`${tone === "pump" ? "Pump" : "Probe"} 光垂直纸面，射向读者`}</title><circle className="out" cx={x} cy={cy} r={r} /><circle className="out dot" cx={x} cy={cy} r={2} />
+  </g>;
 
   return (
     <svg className="sd-svg" viewBox={`0 0 ${WIDTH} ${layout.height}`} role="group" aria-label="装置剖面图：左边侧视，右边端视">
@@ -150,7 +163,7 @@ export function SetupDiagram({ model, quantities, records, now, timing, experime
       </defs>
 
       <g className="sd-titles">
-        <text x={62} y={cy - 128}>侧视</text>
+        <text x={118} y={cy - 128}>侧视</text>
         <text x={598} y={cy - 140}>端视<tspan className="note" dx={6}>从 +Z 端看</tspan></text>
       </g>
       <Axes x={50} y={cy + 118} right="Z" inward="⊗" />
@@ -174,25 +187,21 @@ export function SetupDiagram({ model, quantities, records, now, timing, experime
         {coils("end")}
       </g>
 
-      {has("pump") && <g className={cx("sd-light tone-pump", dimCard(model.cards.find(card => card.id === "pump")!) && "dim")}>
-        <path className="sd-leader" d={path([[PUMP_X, bottomOf("pump")], [PUMP_X, cy - 11]])} />
-        <rect className="source" x={PUMP_X - 14} y={cy - 11} width={28} height={22} rx={4} />
-        <path className="beam" d={`M${PUMP_X + 14} ${cy}H${SIDE_X - CELL - 1}`} />
-        <path className="ray" d={`M${PUMP_X + 14} ${cy}H${SIDE_X - CELL - 8}`} /><path className="head" d={`M${SIDE_X - CELL - 1} ${cy}l-10 -5v10Z`} />
-        <text x={PUMP_X + 20} y={cy - 9}>Pump 光</text>
-      </g>}
-      <g className={cx("sd-light tone-probe", has("probe") && dimCard(model.cards.find(card => card.id === "probe")!) && "dim")}>
+      {has("pump") && <PumpPath beam={beam} cy={cy} card={boxes.pump} mapped={key => quantities.some(item => item.key === key)} dim={dimOf("pump")}
+        onSelect={key => onSelect({ kind: "quantity", key })} />}
+      {beam && needed && needed !== beam && <NeededPump beam={needed} cy={cy} />}
+      <g className={cx("sd-light tone-probe", dimOf("probe") && "dim")}>
         {has("probe") && <path className="sd-leader" d={path([[PROBE_X, boxes.probe.y], [PROBE_X, cy + 11]])} />}
         <rect className="source" x={PROBE_X - 14} y={cy - 11} width={28} height={22} rx={4} />
-        <path className="beam" d={`M${PROBE_X - 14} ${cy}H${DETECTOR_X + 15}`} />
-        <path className="ray" d={`M${PROBE_X - 14} ${cy}H${DETECTOR_X + 22}`} /><path className="head" d={`M${DETECTOR_X + 15} ${cy}l10 -5v10Z`} />
-        <text x={PROBE_X + 2} y={cy - 18} textAnchor="middle">Probe 光</text>
+        <Beam points={[[PROBE_X - 14, probeY], [DETECTOR_X + 15, probeY]]} />
+        <text x={996} y={cy - 18} textAnchor="end">Probe 光</text>
       </g>
       <g className="sd-cell">
         {[SIDE_X, END_X].map(x => <rect key={x} x={x - CELL} y={cy - CELL} width={2 * CELL} height={2 * CELL} rx={3} />)}
         {[SIDE_X, END_X].map(x => <text key={x} x={x} y={cy - CELL - 6} textAnchor="middle">气室</text>)}
       </g>
-      <g className="sd-light tone-probe" aria-hidden="true"><title>Probe 光垂直纸面，射向读者</title><circle className="out" cx={SIDE_X} cy={cy} r={6} /><circle className="out dot" cx={SIDE_X} cy={cy} r={2} /></g>
+      {together && has("pump") ? <>{outward("probe", SIDE_X - 5, 4.6)}{outward("pump", SIDE_X + 5, 4.6)}</> : outward("probe", SIDE_X, 6)}
+      {beam === "mx" && has("pump") && outward("pump", END_X, 6)}
       <g className={cx("sd-leader tone-readout", quantities.filter(item => DETECTOR_KEYS.has(item.key)).every(dimRow) && Boolean(experiment) && "dim")}>
         {has("readout") && <path className="sd-leader" d={path([[DETECTOR_X, boxes.readout.y], [DETECTOR_X, cy + 14]])} />}
         <rect className="sd-detector" x={DETECTOR_X - 14} y={cy - 14} width={28} height={28} rx={4} />
@@ -225,12 +234,12 @@ export function SetupDiagram({ model, quantities, records, now, timing, experime
 
       {model.cards.map(card => {
         const box = boxes[card.id];
-        const slot = CARD_SLOTS[card.id];
+        const slot = slots[card.id];
         const heights = cardRows(extents(card), slot.columns);
         return (
           <foreignObject key={card.id} x={box.x} y={box.y} width={box.w} height={box.h}>
             <div className={cx("sd-card", `tone-${card.id}`, dimCard(card) && card.rows.length > 0 && "dim", !card.rows.length && "unmapped")} role="group" aria-label={card.title} data-card={card.id}>
-              <div className="head"><strong title={card.title}>{card.title}</strong>{card.rows.length > 0 && card.notes.map(note => <em key={note}>{note}</em>)}</div>
+              <div className="head"><strong title={card.title}>{card.title}</strong>{card.id === "pump" && pump && <span className={cx("state", pump.lit && "lit")} title={pump.hint}>{pump.lit ? "●" : "○"} {pump.text}</span>}{card.rows.length > 0 && card.notes.map(note => <em key={note}>{note}</em>)}</div>
               {card.rows.length === 0 ? <p>{card.notes.join("，")}</p>
                 : <div className="rows" style={{ gridTemplateColumns: `repeat(${slot.columns}, minmax(0, 1fr))`, gridTemplateRows: heights.map(value => `${value}px`).join(" ") }}>
                   {card.rows.map(item => <Row key={item.key} quantity={item} record={records.get(item.key)} now={now} timing={timingOf(item)}

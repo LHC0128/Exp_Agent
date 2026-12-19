@@ -1631,11 +1631,12 @@ def project_topology(
 ) -> dict[str, Any]:
     """装置拓扑的紧凑投影。
 
-    默认：物理量逐条一行，实验只给总数、能跑数与不能跑的实验及原因（接线提醒略去）。
+    默认：物理量逐条一行，实验只给总数、能跑数与不能跑的实验及原因（光路与接线提醒略去）。
     指定实验：只留该实验用到的物理量，附该实验完整的 errors、warnings 与驱动能力差；``full`` 时物理量保留原样。
     """
     head = {
         "setup": payload.get("setup_label") or payload.get("setup_id"),
+        "beam_geometry": payload.get("beam_geometry"),
         "issues": payload.get("issues") or [],
     }
     quantities = payload["quantities"]

@@ -139,8 +139,11 @@ def _wrap(func: Callable[..., Any], kind: str) -> Callable[..., Any]:
         if kind == "read" and not _is_scalar(result):
             return result
         try:
-            bound = signature.bind(self, *args, **kwargs)
-            named = {key: _summarize(value) for key, value in list(bound.arguments.items())[1:]}
+            named = {}
+            for key, value in list(signature.bind(self, *args, **kwargs).arguments.items())[1:]:
+                # ``**kwargs`` 收进来的参数（如 apply_wave 的 freq、amp、offset）逐个记，不记成一个字典。
+                spread = signature.parameters[key].kind is inspect.Parameter.VAR_KEYWORD
+                named.update({name: _summarize(item) for name, item in (value.items() if spread else [(key, value)])})
         except TypeError:
             named = {}
         channel = named.pop("channel", None)

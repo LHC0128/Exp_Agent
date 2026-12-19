@@ -247,6 +247,11 @@ GUI 的设备库 PUT 同时提交 `mapping` 和 `physical_mapping_revision`，�
 - `unwired`：没标线圈的物理量，接线记录里驱动端口没有连线；
 - `unprofiled`：端点对应不到接线端口（无端口档案、端点类型不对应端口或接线清单不可读），无法核对。
 
+光路也在拓扑里核对。装置登记的光路是 `params/setups.yaml` 的 `beam_geometry`（`mx`：Pump 沿 Z，与 Probe 垂直；
+`bell-bloom`：Pump 沿 X，与 Probe 同向），由人在改完光路后更新；实验在 `definition.py` 的 `beam_geometry` 写明需要
+哪一种。两者不同时拓扑页与运行前预检各给一条提醒，不拒绝运行；装置没登记，或实验不挑光路、还没确认时不核对。
+运行配置的 `beam_geometry` 记录建运行目录时登记的光路，没有这个键的是加入登记之前的运行。
+
 某个物理量当前接在哪台仪器、哪个端口，以拓扑为准；实验文档只写物理量与能力要求。人看 GUI「装置拓扑」页
 （`/topology`，用法见 [GUI 说明](../GUI/README.md#装置拓扑)）；AI 代理读 `params/` 里这几份文件，或用
 `python tools/lab_client.py topology`（MCP `lab_topology`，HTTP `GET /api/setup-topology`）。

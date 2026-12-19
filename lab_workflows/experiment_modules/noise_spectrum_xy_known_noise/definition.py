@@ -41,7 +41,7 @@ DEFINITION = ExperimentDefinition(
     title="XY 控制测量已知可控噪声谱",
     category="verification",
     family="noise",
-    variant="known-injection",
+    variant="known-injection", beam_geometry="bell-bloom",
     description=(
         "在 Z 小线圈注入已知周期伪噪声，K_Z 由 A11 手动输入（Hz/V），预览与采集不依赖 Z 标定结果目录。"
         "运行页以采集、分析两列节点编辑参数并按依赖执行；每控制点同一温控窗口配对采集，邻点交替 OFF/ON 顺序。"

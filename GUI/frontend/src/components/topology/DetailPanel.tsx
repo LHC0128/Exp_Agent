@@ -3,11 +3,15 @@ import type { ReactNode } from "react";
 
 import type { ControlTargets } from "../instruments/useControlTargets";
 import { canReassign, capabilityText, COIL_STATE, coilName, loopStatusText, ohmText, turnsText, WIRING_STATUS, type ExperimentView } from "./classify";
+import { BeamBlock } from "./BeamBlock";
 import { ControlBlock } from "./ControlBlock";
 import type { RouteRecord } from "./monitor";
-import type { Coil, Feed, Quantity, Selection } from "./types";
+import { PUMP_KEYS, pumpState } from "./pump";
+import type { Coil, Feed, Quantity, Selection, SetupTopologyReport } from "./types";
 
 type DetailProps = {
+  /** 装置编号与登记的光路。 */
+  setup: Pick<SetupTopologyReport, "setup_id" | "beam_geometry">;
   selection: Selection;
   quantities: Quantity[];
   coils: Coil[];
@@ -57,8 +61,8 @@ function Fold({ title, note, open, children }: { title: string; note?: ReactNode
 
 const endpointText = (item: { device: string; port: string }) => `${item.device} / ${item.port}`;
 
-function QuantityDetail({ quantity, coils, quantities, labels, experiment, onSelect, onReassign, ...control }:
-  { quantity: Quantity; record?: RouteRecord } & Omit<DetailProps, "selection" | "records" | "onClose">) {
+function QuantityDetail({ quantity, coils, quantities, labels, experiment, setup, records, onSelect, onReassign, ...control }:
+  { quantity: Quantity; record?: RouteRecord } & Omit<DetailProps, "selection" | "onClose">) {
   const inventory = (quantity.coils ?? []).map(item => ({ item, coil: coils.find(coil => coil.id === item.id) }));
   const { loop, timing, wiring } = quantity;
   const status = WIRING_STATUS[wiring.status];
@@ -71,6 +75,7 @@ function QuantityDetail({ quantity, coils, quantities, labels, experiment, onSel
     <>
       {gap && <div className="sd-gap" role="note"><b>✕ 所选实验需要：{gap.missing}</b><span>改法：{gap.fix}</span></div>}
       <ControlBlock quantity={quantity} {...control} />
+      {PUMP_KEYS.has(quantity.key) && <BeamBlock setupId={setup.setup_id} beam={setup.beam_geometry} state={pumpState(records)} running={control.running} />}
       <Fold title="接线与换端口" open={wiring.status === "mismatch"} note={(wiring.status === "mismatch" || wiring.status === "unwired") && <span className={`st-pill ${status.tone}`}>{status.label}</span>}>
         <ol className="sd-chain">
           <li><small>仪器端口</small><strong>{quantity.short_text}</strong><span>{quantity.device_label ?? quantity.device_id ?? "设备没登记"}{quantity.model && ` · ${quantity.model}`}</span></li>

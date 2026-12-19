@@ -16,7 +16,7 @@ ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, RfPhaseSensiti
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 脉冲射频相位灵敏度", category="measurement", family="z-chain",
-    variant="rf-phase-sensitivity", data_type=run_format.DATA_TYPE,
+    variant="rf-phase-sensitivity", beam_geometry="mx", data_type=run_format.DATA_TYPE,
     description=("采用 MFLI Signal Output 1（普通正弦或 MF-MOD）产生 Y 向 5 kHz 连续载波与可选偏置，"
                  "与 Z 外触发 ±π 双脉冲配合，整周扫描输出相位初定并经多阶谐波细化工作点后对齐到 sample.y，"
                  "以 MFLI 指令角加密局部斜率标定 K₀ 并据此更新后续 A05/A06 工作点。"

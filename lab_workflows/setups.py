@@ -8,6 +8,8 @@
 2. ``setups.yaml`` 的 ``active``；
 3. 文件不存在时为 ``default``。
 
+装置可登记当前光路 ``beam_geometry``：Pump 与主磁场、Probe 的方向关系，改光路后由人更新。
+
 本模块只管装置登记与映射文件定位，不连接或写入任何仪器。
 """
 
@@ -21,7 +23,7 @@ from pathlib import Path, PurePosixPath
 import os
 import re
 import secrets
-from typing import Any, Iterator, Mapping
+from typing import Any, Iterator, Literal, Mapping
 
 import yaml
 
@@ -32,6 +34,12 @@ DEFAULT_SETUP_LABEL = "默认装置"
 DEFAULT_MAPPING_FILE = "params/mapping.yaml"
 SETUP_ENV_VAR = "EXP_AGENT_SETUP_ID"
 _SCHEMA_VERSION = 1
+BeamGeometry = Literal["mx", "bell-bloom"]
+# 主磁场沿 Z、Probe 沿 X；两种光路只差 Pump 的方向。
+BEAM_GEOMETRY_LABELS: dict[str, str] = {
+    "mx": "Mx 光路（Pump 沿 Z，与 Probe 垂直）",
+    "bell-bloom": "Bell-Bloom 光路（Pump 沿 X，与 Probe 同向）",
+}
 _ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _bound: ContextVar[str | None] = ContextVar("exp_agent_bound_setup", default=None)
 
@@ -46,9 +54,12 @@ class Setup:
     label: str
     mapping_file: str
     archived: bool = False
+    beam_geometry: BeamGeometry | None = None  # None 表示没登记
 
     def as_dict(self) -> dict[str, Any]:
-        return {"label": self.label, "mapping_file": self.mapping_file, "archived": self.archived}
+        result = {"label": self.label, "mapping_file": self.mapping_file, "archived": self.archived}
+        # 没登记时不写这个键，原有登记文件的内容与修订号不变。
+        return {**result, "beam_geometry": self.beam_geometry} if self.beam_geometry else result
 
 
 @dataclass(frozen=True)
@@ -74,7 +85,7 @@ class SetupRegistry:
             "revision": self.revision,
             "active": self.active,
             "stored": self.stored,
-            "setups": [{"id": key, "label": setup.label, "archived": setup.archived}
+            "setups": [{"id": key, "label": setup.label, "archived": setup.archived, "beam_geometry": setup.beam_geometry}
                        for key, setup in self.setups.items()],
         }
 
@@ -112,6 +123,12 @@ def _validate_mapping_file(value: Any, setup_id: str) -> str:
     return path.as_posix()
 
 
+def _validate_beam_geometry(value: Any, setup_id: str) -> BeamGeometry | None:
+    if value is not None and not (isinstance(value, str) and value in BEAM_GEOMETRY_LABELS):
+        raise SetupConfigError(f"装置 {setup_id} 的 beam_geometry 只能是 {'、'.join(BEAM_GEOMETRY_LABELS)}：{value!r}")
+    return value
+
+
 def _parse_registry(payload: Any) -> SetupRegistry:
     if not isinstance(payload, Mapping):
         raise SetupConfigError("setups.yaml 必须是映射")
@@ -136,7 +153,8 @@ def _parse_registry(payload: Any) -> SetupRegistry:
         if not isinstance(archived, bool):
             raise SetupConfigError(f"装置 {setup_id} 的 archived 必须是布尔值")
         files[mapping_file.casefold()] = setup_id
-        setups[setup_id] = Setup(setup_id, label, mapping_file, archived)
+        setups[setup_id] = Setup(setup_id, label, mapping_file, archived,
+                                 _validate_beam_geometry(raw.get("beam_geometry"), setup_id))
     active = _validate_id(payload.get("active"))
     if active not in setups:
         raise SetupConfigError(f"当前装置 {active} 未登记")
@@ -290,8 +308,9 @@ def set_active_setup(setup_id: str, *, base_revision: str, root: Path | None = N
 
 
 def update_setup(setup_id: str, *, base_revision: str, label: str | None = None,
-                 archived: bool | None = None, root: Path | None = None) -> SetupRegistry:
-    """改名或归档；不提供删除，归档装置的映射文件保留。"""
+                 archived: bool | None = None, beam_geometry: BeamGeometry | None = None,
+                 root: Path | None = None) -> SetupRegistry:
+    """改名、归档或更新当前光路，None 表示不改；不提供删除，归档装置的映射文件保留。"""
     with _locked(root, base_revision) as registry:
         setup = registry.setups.get(setup_id)
         if setup is None:
@@ -305,6 +324,7 @@ def update_setup(setup_id: str, *, base_revision: str, label: str | None = None,
         if new_archived and setup_id == registry.active:
             raise SetupConfigError("当前装置不能归档，请先切换到其他装置")
         setups = dict(registry.setups)
-        setups[setup_id] = Setup(setup_id, new_label, setup.mapping_file, new_archived)
+        setups[setup_id] = Setup(setup_id, new_label, setup.mapping_file, new_archived,
+                                 _validate_beam_geometry(beam_geometry, setup_id) or setup.beam_geometry)
         _write_registry(root, SetupRegistry(active=registry.active, setups=setups, stored=True))
         return load_setup_registry(root)

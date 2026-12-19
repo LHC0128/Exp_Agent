@@ -101,6 +101,7 @@ def create_run_directory(
         "mapping_snapshot": instrument_snapshot["resolved_mapping"],
         "setup_id": instrument_snapshot["setup_id"],
         "setup_label": instrument_snapshot["setup_label"],
+        "beam_geometry": instrument_snapshot["beam_geometry"],
         "coil_snapshot": instrument_snapshot["coils"],
         "device_library_revision": instrument_snapshot["device_library_revision"],
         "physical_mapping_revision": instrument_snapshot["physical_mapping_revision"],

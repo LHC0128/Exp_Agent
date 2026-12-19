@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cardLeaders, CARD_SLOTS, coilMarks, cosineWires, layoutDiagram, stackGroups, textLines, type CardId, type Layout, type RowExtent } from "./geometry";
+import { cardLeaders, cardSlots, coilMarks, cosineWires, layoutDiagram, stackGroups, textLines, type CardId, type Layout, type RowExtent } from "./geometry";
 import { coil, COILS } from "./testData";
 
 const plain: RowExtent = { record: false, timing: 0, alert: 0 };
@@ -28,7 +28,7 @@ function allLeaders(hookup: [CardId, string[]][], layout: Layout) {
 describe("标签卡排版", () => {
   it("卡片互不重叠，都在图内，上下两排让出视图", () => {
     const tall: RowExtent = { record: true, timing: 2, alert: 4 };
-    for (const layout of [layoutDiagram(rows()), layoutDiagram(rows({ x: [tall, tall], readout: [tall, tall, tall], heat: [] }))]) {
+    for (const layout of [layoutDiagram(rows()), layoutDiagram(rows({ x: [tall, tall], readout: [tall, tall, tall], heat: [] })), layoutDiagram(rows({ pump: [tall, tall, tall] }), "bell-bloom")]) {
       const boxes = Object.entries(layout.cards);
       for (const [id, box] of boxes) {
         expect(box.x).toBeGreaterThanOrEqual(0);
@@ -37,14 +37,14 @@ describe("标签卡排版", () => {
         for (const [other, b] of boxes) {
           if (id !== other) expect(box.x + box.w <= b.x || b.x + b.w <= box.x || box.y + box.h <= b.y || b.y + b.h <= box.y, `${id} 与 ${other}`).toBe(true);
         }
-        expect(CARD_SLOTS[id as CardId].row === "top" ? box.y + box.h < layout.cy - 143 : box.y > layout.cy + 143).toBe(true);
+        expect(layout.slots[id as CardId].row === "top" ? box.y + box.h < layout.cy - 143 : box.y > layout.cy + 143).toBe(true);
       }
     }
   });
 
   it("长文字按卡片列宽折成多行", () => {
-    expect(textLines("y", "缺 Burst")).toBe(1);
-    expect(textLines("y", "改法：把 Y方向磁场 改接到一台 DG 通道并更新映射")).toBeGreaterThan(1);
+    expect(textLines(cardSlots().y, "缺 Burst")).toBe(1);
+    expect(textLines(cardSlots().y, "改法：把 Y方向磁场 改接到一台 DG 通道并更新映射")).toBeGreaterThan(1);
   });
 });
 
@@ -57,7 +57,7 @@ describe("引线", () => {
       const box = layout.cards[card];
       const [x, y] = leaders[0].leader.points[0];
       expect(x > box.x && x < box.x + box.w).toBe(true);
-      expect(y).toBe(CARD_SLOTS[card].row === "top" ? box.y + box.h : box.y);
+      expect(y).toBe(layout.slots[card].row === "top" ? box.y + box.h : box.y);
       for (const { leader } of leaders) for (const [ax, ay, bx, by] of segments(leader.points)) expect(ax === bx || ay === by).toBe(true);
       for (const other of all.slice(index + 1)) {
         for (const a of leaders.flatMap(item => segments(item.leader.points))) for (const b of other.leaders.flatMap(item => segments(item.leader.points))) {

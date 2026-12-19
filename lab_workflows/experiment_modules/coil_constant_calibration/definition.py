@@ -45,7 +45,7 @@ DEFINITION = ExperimentDefinition(
     title="Z 小线圈线圈常数标定",
     category="calibration",
     family="coil-drive",
-    variant="atomic-field-calibration",
+    variant="atomic-field-calibration", beam_geometry="mx",
     description=DESCRIPTION,
     data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "DG4000", "DHO900", "DG900", "锁相放大器"),

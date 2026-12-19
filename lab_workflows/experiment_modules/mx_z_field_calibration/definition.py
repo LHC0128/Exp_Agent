@@ -20,7 +20,7 @@ DEFINITION = ExperimentDefinition(
     title="Mx 小线圈 Z 场（Z DC）频率标定",
     category="calibration",
     family="z-field-calibration",
-    variant="mx-y-rf",
+    variant="mx-y-rf", beam_geometry="mx",
     description=("在固定主场的 Mx 构型下，逐 Z DC 电压扫描局部 Y RF 共振，离线以平方根洛伦兹幅度模型拟合中心与 Hz/V 线性标定；γ 为幅度 −3 dB 半宽，历史结果不自动改写。"
         "运行页提供可选步骤、节点参数、共享草稿与显式重跑，分步等待保持设备连接和硬件锁。"
         "每频点按配置、关温控、SYSTEM_SETTLE_S、采入内存、恢复温控、保存执行；TEC 只写目标温度。"

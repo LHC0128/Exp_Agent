@@ -4,10 +4,11 @@ import { api, type ApiError } from "../../api";
 import type { components } from "../../types/openapi";
 import "./setups.css";
 
-export type Setup = { id: string; label: string; archived: boolean };
+type BeamGeometry = components["schemas"]["SetupUpdateBody"]["beam_geometry"];
+export type Setup = { id: string; label: string; archived: boolean; beam_geometry?: BeamGeometry };
 // 登记响应在生成的 OpenAPI 中为 unknown，写请求沿用已生成的 schema。
 export type SetupRegistry = { revision: string; active: string; stored: boolean; setups: Setup[] };
-type SetupUpdate = Pick<components["schemas"]["SetupUpdateBody"], "label" | "archived">;
+type SetupUpdate = Pick<components["schemas"]["SetupUpdateBody"], "label" | "archived" | "beam_geometry">;
 type SetupState = {
   registry: SetupRegistry | undefined;
   active: Pick<Setup, "id" | "label"> | undefined;

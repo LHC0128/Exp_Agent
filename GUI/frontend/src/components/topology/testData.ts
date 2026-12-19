@@ -55,6 +55,8 @@ export const QUANTITIES: Quantity[] = [
   }),
   quantity("Y_magnetic_field_AM", "Y方向磁场 AM", "XY方向AM信号 CH2", { wiring: { status: "unwired", reason: "没有连线", port: null, expected: [], path: [], peers: [], coil_sources: [] } }),
   quantity("Pump_laser_power", "Pump光功率", "光功率 CH1"),
+  quantity("Pump_modulation", "Pump调制", "王湾pump CH1"),
+  quantity("Time_sequence", "时序信号", "王湾pump CH2"),
   quantity("Temp_Switch", "温度开关信号", "王湾温控 CH2"),
   quantity("lockin_demod0", "锁相解调器 0（Demod 1，R/X/Y/Theta）", "MFLI 锁相放大器 Demod 1", {
     instrument: "lockin_amplifier", model: "MFLI", endpoint: { kind: "demod", index: 0 },
@@ -76,10 +78,12 @@ export const BLOCKED: Experiment = {
 export const LABELS = { dc: "直流", sine: "普通正弦", burst: "Burst", infinite_burst: "外触发无限 Burst（supports_infinite_burst）", arbitrary: "任意波（supports_arbitrary）", am: "AM 调制" };
 
 export const REPORT: SetupTopologyReport = {
-  setup_id: "default", setup_label: "王湾装置", wiring_revision: "r1", issues: [], quantities: QUANTITIES, coils: COILS, capability_labels: LABELS,
+  setup_id: "default", setup_label: "王湾装置", beam_geometry: "mx", wiring_revision: "r1", issues: [], quantities: QUANTITIES, coils: COILS, capability_labels: LABELS,
   experiments: [
     { id: "lia-scan", title: "锁相扫描", runnable: true, keys: ["lockin_demod0"], errors: [], warnings: [], drives: [] },
     BLOCKED,
+    { id: "t2-calibration", title: "T2 标定", runnable: true, beam_geometry: "bell-bloom", keys: ["Pump_laser_power", "Pump_modulation", "Time_sequence"],
+      errors: [], warnings: ["这个实验要 Bell-Bloom 光路，「王湾装置」登记的是 Mx 光路"], drives: [] },
   ],
 };
 

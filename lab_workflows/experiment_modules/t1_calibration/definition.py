@@ -39,7 +39,7 @@ def _summary_parameters(config, path):
 
 
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/T1_calibration.md", id=run_format.EXPERIMENT_ID, title="T1 标定", category="calibration",
-    family="relaxation", variant="t1", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
+    family="relaxation", variant="t1", beam_geometry="bell-bloom", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("信号发生器", "SDS", "TEC103（可选）"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
     drive_requirements=run_format.DRIVE_REQUIREMENTS, execution_mode="typed_workflow", schema_version=T1CalibrationParams.schema_version,
     acquisition_program="experiments/T1_Calibration.py", analysis_program="experiments/T1_Calibration_plot.py",

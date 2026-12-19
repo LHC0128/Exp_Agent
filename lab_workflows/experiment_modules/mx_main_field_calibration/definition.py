@@ -20,7 +20,7 @@ DEFINITION = ExperimentDefinition(
     title="Mx 主磁场（GS200）频率标定",
     category="calibration",
     family="z-field-calibration",
-    variant="mx-gs200",
+    variant="mx-gs200", beam_geometry="mx",
     description=('在 Mx 构型下扫描 GS200 主场电流，以 Y RF 共振中心标定 Hz/mA 和 nT/mA。'
                  'Y 射频源默认 RF_SOURCE=auto，按 Y_magnetic_field 当前映射使用 MFLI Signal Output 1 普通正弦或 DG4000 通道正弦，'
                  '显式选择与映射不符时预检拒绝；MFLI 模式原子读出用 Demod 1 / Osc 1（基础版，与输出共用 Osc 1）或 Demod 4 / Osc 4（需 MF-MD），运行快照记录实际射频源与线圈驱动。'

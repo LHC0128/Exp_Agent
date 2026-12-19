@@ -5,6 +5,7 @@ setups:
     label: 王湾装置
     mapping_file: params/mapping.yaml
     archived: false
+    beam_geometry: mx
   setup-8eb9fa0c:
     label: LHC 装置
     mapping_file: params/setups/setup-8eb9fa0c/mapping.yaml

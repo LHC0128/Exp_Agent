@@ -1,4 +1,4 @@
-import type { Coil } from "./types";
+import type { BeamGeometry, Coil } from "./types";
 
 /**
  * 剖面图坐标：两个视图共用一个 viewBox，单位接近 1280 宽页面上的像素。线圈坐标相对各自视图中心，y 向下为正。
@@ -128,14 +128,21 @@ export const CARD_SLOTS: Record<CardId, Slot> = {
   probe: { row: "bottom", x: 644, w: 350, columns: 2 },
 };
 
+/** Bell-Bloom 的 Pump 从右侧和 Probe 一起进来，它的卡片跟到右下，与 Probe 各占一半。 */
+const BELL_BLOOM_SLOTS: Record<CardId, Slot> = {
+  ...CARD_SLOTS,
+  pump: { row: "bottom", x: 644, w: 170, columns: 1 },
+  probe: { row: "bottom", x: 824, w: 170, columns: 1 },
+};
+export const cardSlots = (beam?: BeamGeometry | null) => beam === "bell-bloom" ? BELL_BLOOM_SLOTS : CARD_SLOTS;
+
 /** 卡片内各行的高度，与 setupTopology.css 中 .sd-card 的固定行高一致。 */
 const CARD = { padding: 9, header: 20, row: 38, record: 18, timing: 15, alert: 15, alertPadding: 9 };
 /** timing 与 alert 是行数。 */
 export type RowExtent = { record: boolean; timing: number; alert: number };
 
 /** 11 px 文字在标签卡一列里占几行；中文按 11 px、其余按 6.4 px 估宽，每行留一个字的断行余量。 */
-export function textLines(card: CardId, text: string): number {
-  const { w, columns } = CARD_SLOTS[card];
+export function textLines({ w, columns }: Pick<Slot, "w" | "columns">, text: string): number {
   const length = [...text].reduce((sum, char) => sum + (char.charCodeAt(0) > 0x2e80 ? 11 : 6.4), 0);
   return Math.max(1, Math.ceil(length / (w / columns - 18 - 11)));
 }
@@ -155,21 +162,22 @@ export function cardRows(rows: RowExtent[], columns: number): number[] {
 }
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type Layout = { height: number; cy: number; cards: Record<CardId, Box> };
+export type Layout = { height: number; cy: number; cards: Record<CardId, Box>; slots: Record<CardId, Slot> };
 
 /** 由各卡片的行数算出图高、视图中心和卡片位置；上排贴顶，下排贴着最外层线圈留出引线间隙。 */
-export function layoutDiagram(rows: Record<CardId, RowExtent[]>): Layout {
-  const ids = Object.keys(CARD_SLOTS) as CardId[];
+export function layoutDiagram(rows: Record<CardId, RowExtent[]>, beam?: BeamGeometry | null): Layout {
+  const slots = cardSlots(beam);
+  const ids = Object.keys(slots) as CardId[];
   const size = (id: CardId) => CARD.padding + CARD.header
-    + (rows[id].length ? cardRows(rows[id], CARD_SLOTS[id].columns).reduce((sum, value) => sum + value, 0) : CARD.row);
-  const tallest = (row: Slot["row"]) => Math.max(...ids.filter(id => CARD_SLOTS[id].row === row).map(size));
+    + (rows[id].length ? cardRows(rows[id], slots[id].columns).reduce((sum, value) => sum + value, 0) : CARD.row);
+  const tallest = (row: Slot["row"]) => Math.max(...ids.filter(id => slots[id].row === row).map(size));
   const cy = MARGIN + tallest("top") + LEAD_GAP + REACH;
   const bottom = cy + REACH + LEAD_GAP;
   const cards = Object.fromEntries(ids.map(id => {
-    const slot = CARD_SLOTS[id];
+    const slot = slots[id];
     return [id, { x: slot.x, y: slot.row === "top" ? MARGIN : bottom, w: slot.w, h: size(id) }];
   })) as Record<CardId, Box>;
-  return { height: bottom + tallest("bottom") + MARGIN, cy, cards };
+  return { height: bottom + tallest("bottom") + MARGIN, cy, cards, slots };
 }
 
 type Point = [number, number];
@@ -237,7 +245,6 @@ export function cardLeaders(card: CardId, coils: Coil[], layout: Layout): { coil
   });
 }
 
-/** 光路与加热、读出引线上的固定横坐标。 */
-export const PUMP_X = 30;
-export const PROBE_X = 968;
+/** 光路与读出引线上的固定横坐标。 */
+export const PROBE_X = 980;
 export const DETECTOR_X = 612;

@@ -64,7 +64,7 @@ ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, MxSineControlF
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 正弦控制场最优幅度扫描",
-    category="measurement", family="z-chain", variant="mx-standard-sine-control",
+    category="measurement", family="z-chain", variant="mx-standard-sine-control", beam_geometry="mx",
     data_type=run_format.DATA_TYPE,
     description=(
         "Mx 构型下的正弦控制场寻优：GS200 常量主场 + MFLI Signal Output 1 的 连续载波"

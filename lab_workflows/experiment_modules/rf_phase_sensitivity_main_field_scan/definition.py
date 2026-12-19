@@ -16,7 +16,7 @@ ADAPTER = Adapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, RfPhaseSensiti
                   f"{MODULE}.workflow", f"{MODULE}.analysis")
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 脉冲射频相位灵敏度：主磁场扫描", category="optimization",
-    family="z-chain", variant="rf-phase-sensitivity-main-field-scan", data_type=run_format.DATA_TYPE,
+    family="z-chain", variant="rf-phase-sensitivity-main-field-scan", beam_geometry="mx", data_type=run_format.DATA_TYPE,
     description=("在固定射频幅度与 X/Y 偏置下逐点扫描 GS200 主磁场电流，每个电流点都在同一硬件会话内重做"
                  "Mx 脉冲射频相位灵敏度的整周扫描与工作点选择、局部 K₀ 标定、基带频响与无调制噪声，"
                  "点内按 1–1000 Hz、1 Hz 一格、最低 100 格的口径给出相位灵敏度底噪，"

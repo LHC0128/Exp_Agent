@@ -41,7 +41,7 @@ const shortQuantity = (quantity: string) => quantity.replace(/^\/[^/]+\//, "");
 /** 仪器设置项的中文名与单位；幅度的单位随 voltage_unit 变，由调用方另写。 */
 const QUANTITIES: [RegExp, string, string?][] = [
   [OUTPUT_SWITCH, "输出"], [/^frequency$/, "频率", "Hz"], [/^amplitude$/, "幅度"], [/^(sigouts\/\d+\/)?offset$/, "偏置", "V"], [/^dc_voltage$/, "直流电压", "V"],
-  [/^(shape|apply_wave)$/, "波形"], [/^current$/, "电流", "A"], [/^phase(_adjust)?$/, "相位 (°)"], [/^burst_state$/, "Burst"], [/^mod_state$/, "调制"],
+  [/^(shape|apply_wave)$/, "波形"], [/^(pulse|square)_dcycle$/, "占空比 (%)"], [/^pulse_width$/, "脉宽", "s"], [/^current$/, "电流", "A"], [/^phase(_adjust)?$/, "相位 (°)"], [/^burst_state$/, "Burst"], [/^mod_state$/, "调制"],
   [/^output_load$/, "负载"], [/^voltage_unit$/, "幅度单位"], [/^sigouts\/\d+\/amplitudes\/\d+$/, "正弦幅度", "Vpk"], [MIXER_SWITCH, "正弦"], [/^sigouts\/\d+\/range$/, "量程", "V"],
   [/^demods\/\d+\/rate$/, "采样率", "Sa/s"], [/^demods\/\d+\/timeconstant$/, "时间常数", "s"], [/^demods\/\d+\/order$/, "滤波阶数"],
   [/^actual_temperature_c$/, "实际温度 (°C)"], [/^laser_current_ma$/, "激光电流 (mA)"], [/^laser_temperature_c$/, "激光温度 (°C)"],
@@ -92,9 +92,52 @@ function recordItems(entries: MonitorEntry[]): RecordItem[] {
   });
 }
 
+type Stamped = { value: unknown; timestamp: number };
+/** 一次配好波形的 apply_wave 写了好几项，按各项的名字拆开。 */
+const APPLIED = { shape: "shape", freq: "frequency", amp: "amplitude", offset: "offset" };
+
+/** 各项的当前值；同一项写过几次时取最新的一次。 */
+function currentValues(entries: MonitorEntry[]): Map<string, Stamped> {
+  const found = new Map<string, Stamped>();
+  const put = (name: string, item: Stamped) => { if (item.timestamp >= (found.get(name)?.timestamp ?? 0)) found.set(name, item); };
+  for (const entry of entries) {
+    const item = latest(entry);
+    if (!item) continue;
+    const name = shortQuantity(entry.quantity);
+    const { value, timestamp } = item;
+    // DG900 的 setup_dc 只记下电平，不另记波形；写过直流电平就是直流。读回的电平只是偏置，不算。
+    if (name === "dc_voltage" && entry.set) put("shape", { value: "DC", timestamp: entry.set.timestamp });
+    if (name !== "apply_wave" || value === null || typeof value !== "object") put(name, item);
+    else for (const [from, to] of Object.entries(APPLIED)) {
+      // 旧记录里这些值没有展开，记下「不知道」，免得把更早写的频率当成现在的。
+      if (from in value) put(to, { value: (value as Record<string, unknown>)[from], timestamp });
+      else if ("kwargs" in value) put(to, { value: undefined, timestamp });
+    }
+  }
+  return found;
+}
+
+/** 一路波形的几个关键值；offset 是直流电平或偏置 (V)，duty 是占空比 (%)，burst 表示开着 Burst。 */
+export type Wave = { shape?: string; frequency?: number; offset?: number; duty?: number; burst: boolean };
+
+function waveOf(entries: MonitorEntry[]): Wave {
+  const found = currentValues(entries);
+  const pick = (...names: string[]) => names.filter(name => found.has(name)).sort((a, b) => found.get(b)!.timestamp - found.get(a)!.timestamp)[0];
+  const number = (name: string | undefined) => { const value = name && found.get(name)?.value; return typeof value === "number" ? value : undefined; };
+  const shape = shapeName(found.get(pick("shape", "apply_wave") ?? "")?.value);
+  const frequency = number("frequency");
+  let duty: number | undefined;
+  if (shape === "方波") duty = number("square_dcycle");
+  else if (shape === "脉冲") {
+    const name = pick("pulse_dcycle", "pulse_width"), value = number(name);
+    duty = name === "pulse_width" ? value !== undefined && frequency !== undefined ? value * frequency * 100 : undefined : value;
+  }
+  return { shape, frequency, offset: number(pick("offset", "dc_voltage")), duty, burst: Boolean(found.get("burst_state")?.value) };
+}
+
 /** 图上一行写得下的输出值：交流写频率与幅度，直流写电压，电流源写电流。 */
 export function headline(entries: MonitorEntry[]): string {
-  const found = new Map(entries.map(entry => [shortQuantity(entry.quantity), latest(entry)]));
+  const found = currentValues(entries);
   const number = (name: string) => { const value = found.get(name)?.value; return typeof value === "number" ? value : undefined; };
   const newest = (...names: string[]) => names.filter(name => found.get(name))
     .sort((a, b) => found.get(b)!.timestamp - found.get(a)!.timestamp)[0];
@@ -128,9 +171,9 @@ export function headline(entries: MonitorEntry[]): string {
 const updatedAt = (entries: MonitorEntry[]) => Math.max(...entries.map(entry => latest(entry)?.timestamp ?? 0));
 
 /** live 表示来自刚读的仪器，否则来自程序记录。 */
-export type RouteRecord = { state: OutputState; headline: string; items: RecordItem[]; updated: number; live?: boolean };
+export type RouteRecord = { state: OutputState; headline: string; items: RecordItem[]; updated: number; live?: boolean; wave: Wave };
 const toRecord = (entries: MonitorEntry[]): RouteRecord =>
-  ({ state: outputState(entries), headline: headline(entries), items: recordItems(entries), updated: updatedAt(entries) });
+  ({ state: outputState(entries), headline: headline(entries), items: recordItems(entries), updated: updatedAt(entries), wave: waveOf(entries) });
 
 /** 按映射键归到各路；同一端口被多个键共用时每个键都有一份。 */
 export function routeRecords(devices: MonitorDevice[]): Map<string, RouteRecord> {
@@ -145,8 +188,13 @@ export function routeRecords(devices: MonitorDevice[]): Map<string, RouteRecord>
 function snapshotValues(snapshot: DeviceSnapshot): Record<string, unknown> | undefined {
   switch (snapshot.type) {
     case "DG4000": case "DG900": {
-      const [{ output, shape, frequency, amplitude, offset, voltage_unit }] = snapshot.channels;
-      return { output, shape, frequency, amplitude, offset, voltage_unit: voltage_unit?.toUpperCase() };
+      const [{ output, shape, frequency, amplitude, offset, voltage_unit, square_duty, pulse_width, burst }] = snapshot.channels;
+      const name = shapeName(shape);
+      return {
+        output, shape, frequency, amplitude, offset, voltage_unit: voltage_unit?.toUpperCase(),
+        square_dcycle: name === "方波" ? square_duty : null, pulse_width: name === "脉冲" ? pulse_width : null,
+        burst_state: burst?.enabled,
+      };
     }
     case "GS200": case "6221": return { output: snapshot.output, current: snapshot.current_ma === null ? null : snapshot.current_ma / 1000 };
     case "LOCKIN_SIGNAL_OUTPUT": return {

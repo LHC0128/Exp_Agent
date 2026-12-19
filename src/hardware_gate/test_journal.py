@@ -25,6 +25,9 @@ class FakeSource:
     def set_frequency(self, frequency, channel=None):
         self.writes.append(("freq", frequency, channel))
 
+    def set_shape(self, shape, channel=None, **options):
+        self.writes.append(("shape", shape, channel, options))
+
     def set_output(self, state, channel=None):
         if state == "boom":
             raise RuntimeError("驱动写入失败")
@@ -99,6 +102,12 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(len(source.writes), 2)
         source.set_frequency(5.0)
         self.assertEqual([e.method for e in self.entries], ["apply_wave", "set_frequency"])
+
+    def test_keyword_options_are_recorded_one_by_one(self):
+        self.record()
+        FakeSource().set_shape("PULS", channel=2, freq=120e3, offset=2.5, points=[1, 2])
+        self.assertEqual(self.entries[0].args, {"shape": "PULS", "freq": 120e3, "offset": 2.5, "points": "<2 values>"})
+        self.assertEqual(self.entries[0].channel, 2)
 
     def test_reads_keep_scalars_and_skip_bulk_results(self):
         self.record()

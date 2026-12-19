@@ -46,7 +46,7 @@ ADAPTER = BperpNullAdapter(run_format.EXPERIMENT_ID, run_format.DATA_TYPE, Bperp
 DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/bperp_null.md",
     id=run_format.EXPERIMENT_ID, title="横向静态场补平（10 kHz 偶部）", category="calibration",
-    family="z-chain", variant="bperp-null-2f", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
+    family="z-chain", variant="bperp-null-2f", beam_geometry="mx", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("DG4000", "MFLI", "GS200", "TEC103"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
     drive_requirements=run_format.DRIVE_REQUIREMENTS,

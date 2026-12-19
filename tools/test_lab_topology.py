@@ -47,7 +47,7 @@ def cli(client, capsys):
 def test_compact_view_lists_one_line_per_quantity_and_blocked_experiments(cli):
     code, report, _ = cli("topology")
     assert code == EXIT_OK
-    assert set(report) == {"setup", "issues", "quantities", "experiments"}
+    assert set(report) == {"setup", "beam_geometry", "issues", "quantities", "experiments"}
     lines = {item["key"]: item for item in report["quantities"]}
     assert lines["X_magnetic_field"] == {
         "key": "X_magnetic_field", "drive": "DG4000 dg_xy CH1", "port": "王湾xy / ch1 / CH1 Output",

@@ -21,7 +21,7 @@ DEFINITION = ExperimentDefinition(
     title="XY 控制测量已知不可控 Probe AM 噪声谱",
     category="measurement",
     family="noise",
-    variant="probe-am-noise",
+    variant="probe-am-noise", beam_geometry="bell-bloom",
     description=(
         ('以 Probe 光路 AOM 的 DG4000 外部 AM 输入叠加周期伪随机噪声，运行页以采集、分析两列节点编辑参数并按依赖执行；'
         '每个 XY 控制点在同一温控窗口内交替采集 AM 噪声关闭/开启状态；可选在两态采集期间持续向 Z 线圈注入已知可控噪声，'

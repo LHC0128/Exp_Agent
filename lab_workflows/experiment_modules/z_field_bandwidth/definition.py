@@ -41,7 +41,7 @@ def _summary_parameters(config, path):
 
 
 DEFINITION = ExperimentDefinition(documentation="docs/experiments/z_field_bandwidth.md", id=run_format.EXPERIMENT_ID, title="Z 场带宽", category="measurement",
-    family="field-response", variant="standard", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
+    family="field-response", variant="standard", beam_geometry="bell-bloom", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "信号发生器", "HF2", "TEC103"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
     drive_requirements=run_format.DRIVE_REQUIREMENTS, execution_mode="typed_workflow", schema_version=ZFieldBandwidthParams.schema_version,
     acquisition_program="experiments/Z_Field_Bandwidth_Measurement.py", analysis_program="experiments/Z_Field_Bandwidth_Measurement_plot.py",
