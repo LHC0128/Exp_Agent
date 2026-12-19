@@ -46,7 +46,17 @@ from .lockin import _read_hf2_state
 from ..lockin_control import apply_settings as apply_lockin_settings, capture as capture_lockin
 from .read import _read_target_connected
 from .scope import _read_scope_state
-from ..steps.field_drive import BACKEND_MFLI, DC, drive_limit_keys, endpoint_backend, mapping_entry, resolve_drive
+from ..steps.field_drive import (
+    _DEFAULT_MIXER,
+    BACKEND_MFLI,
+    DC,
+    SINE,
+    drive_limit_keys,
+    endpoint_backend,
+    mapping_entry,
+    resolve_drive,
+    sine_levels,
+)
 from .tec import _read_tec_state
 
 if TYPE_CHECKING:
@@ -330,31 +340,70 @@ def capture_control_target_lockin(mapping_key: str, device_library_revision: str
         instrument.disconnect()
 
 
-def _normalize_output_settings(settings: dict[str, Any]) -> tuple[float | None, bool | None]:
-    """锁相信号输出控制只开放直流偏置与输出开关。
+def _finite_setting(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} {value!r} 必须是有限数值")
+    return float(value)
 
-    偏置写入沿用驱动层 ``set_dc``：非零开输出、严格零关输出；只关输出时不带偏置。
+
+def _normalize_output_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    """校验锁相信号输出的设置组合，返回本次要写的量。
+
+    - 只关输出：``{output: False}``，返回 ``{}``；
+    - 直流：``{offset_v[, output: True]}``；沿用驱动层 ``set_dc``，非零开输出、严格零关输出；
+    - 正弦：``{frequency_hz, amplitude_vpp[, offset_v, output]}``，``offset_v`` 缺省 0。
+
+    直流与正弦不给 ``output`` 时返回 ``output: None``，表示保持仪器现在的开关状态。
     """
-    unknown = sorted(set(settings) - {"offset_v", "output"})
+    allowed = ("offset_v", "output", "frequency_hz", "amplitude_vpp")
+    unknown = sorted(set(settings) - set(allowed))
     if unknown:
-        raise ValueError("锁相信号输出只支持 offset_v 与 output: " + ", ".join(unknown))
+        raise ValueError(f"锁相信号输出只支持 {'、'.join(allowed)}: " + ", ".join(unknown))
     offset, output = settings.get("offset_v"), settings.get("output")
+    frequency, amplitude = settings.get("frequency_hz"), settings.get("amplitude_vpp")
     if output is not None and not isinstance(output, bool):
         raise TypeError("output 必须是布尔值")
+    if frequency is not None or amplitude is not None:
+        if frequency is None or amplitude is None:
+            raise ValueError("正弦频率与幅度必须同时给出")
+        result = {
+            "frequency_hz": _finite_setting("正弦频率", frequency),
+            "amplitude_vpp": _finite_setting("正弦幅度", amplitude),
+            "offset_v": 0.0 if offset is None else _finite_setting("直流偏置", offset),
+            "output": output,
+        }
+        if result["frequency_hz"] <= 0 or result["amplitude_vpp"] <= 0:
+            raise ValueError("正弦频率与幅度必须大于 0")
+        return result
     if offset is None:
         if output is None:
             raise ValueError("锁相信号输出设置至少提供 offset_v 或 output")
         if output:
-            raise ValueError("开启输出须同时给出非零直流偏置")
-        return None, False
-    if isinstance(offset, bool) or not isinstance(offset, (int, float)) or not math.isfinite(offset):
-        raise ValueError(f"直流偏置 {offset!r} 必须是有限数值")
-    offset = float(offset)
+            raise ValueError("开启输出须同时给出非零直流偏置，或正弦频率与幅度")
+        return {}
+    offset = _finite_setting("直流偏置", offset)
     if output is False and offset != 0.0:
         raise ValueError("非零直流偏置写入后即开启输出；只关闭输出时不要同时提交偏置")
     if output is True and offset == 0.0:
         raise ValueError("0 V 偏置会关闭输出；开启输出需要非零偏置")
-    return offset, output
+    return {"offset_v": offset, "output": output}
+
+
+def _check_output_request(keys: tuple[str, ...], device: DeviceDefinition, request: dict[str, Any]) -> None:
+    """连接前校验全部电压点与频率上限：连上后才发现超限，会连带关掉正开着的输出。"""
+    limits = load_safety_limits()
+    for value in sine_levels(request.get("amplitude_vpp", 0.0), request["offset_v"]):
+        validate_safety_limits(keys, value, limits)
+    frequency, max_hz = request.get("frequency_hz"), device.capabilities.get("max_frequency_hz")
+    if frequency is not None and max_hz is not None and frequency > float(max_hz):
+        raise ValueError(f"正弦频率 {frequency:g} Hz 超出 {device.model} 上限 {float(max_hz):g} Hz")
+
+
+def _output_oscillator(instrument: Lockin) -> int:
+    """输出混频解调器当前选的振荡器；没有 MF-MD 的 MFLI 只有振荡器 0。"""
+    if int(instrument.capabilities["demodulators"]) == 1:
+        return 0
+    return int(instrument.get_int(f"{instrument.demod_path(_DEFAULT_MIXER)}/oscselect"))
 
 
 def _safe_off_after_failure(drive, mapping_key: str, error: Exception) -> None:
@@ -375,10 +424,11 @@ def apply_control_target_lockin_output(
     mapping_key: str, device_library_revision: str,
     physical_mapping_revision: str, settings: dict[str, Any]
 ) -> dict[str, Any]:
-    """经 ``field_drive.resolve_drive`` 写锁相信号输出（线圈驱动）的直流偏置或关闭输出，写后回读。
+    """经 ``field_drive.resolve_drive`` 写锁相信号输出（线圈驱动）的直流、正弦或关闭输出，写后回读。
 
-    - 限值按映射键与 ``<设备库ID>_signal_output_<n>`` 取交集，连接前先校验；
-    - 只写信号输出、量程与混频使能节点，不写任何解调器；
+    - 限值按映射键与 ``<设备库ID>_signal_output_<n>`` 取交集，连同频率上限在连接前先校验；
+    - 直流与关输出只写信号输出节点；正弦另写混频解调器（Demod 2）及其所选振荡器的频率，
+      与读出共用该振荡器时读出的参考频率一并改变；读出解调器的设置不写；
     - 写入失败时 ``safe_off`` 关输出并归零。
     """
     target, device, endpoint = _resolve_control_target(
@@ -388,21 +438,27 @@ def apply_control_target_lockin_output(
         raise TypeError(f"{mapping_key} 不是锁相信号输出")
     if target["read_only"]:
         raise PermissionError(f"{target['mapping_key']} 映射到 {device.model} 信号输出，驱动层只支持 MFLI，只读")
-    offset, _ = _normalize_output_settings(dict(settings))
+    request = _normalize_output_settings(dict(settings))
     key = target["mapping_key"]
     mapping = resolve_mapping()
-    if offset is not None:
-        limits = load_safety_limits()
-        keys = drive_limit_keys(key, mapping_entry(mapping, key))
-        for value in (0.0, offset):
-            validate_safety_limits(keys, value, limits)
+    if request:
+        _check_output_request(drive_limit_keys(key, mapping_entry(mapping, key)), device, request)
     record = _target_record(target, device, endpoint)
     instrument = cast("Lockin", _connect(record))
     try:
-        drive = resolve_drive(key, mapping=mapping, needs={DC}, devices={"lockin": instrument})
+        drive = resolve_drive(key, mapping=mapping, needs={DC, SINE}, devices={"lockin": instrument})
+        oscillator = _output_oscillator(instrument) if "frequency_hz" in request else None
+        if request and request["output"] is None:
+            # 以仪器现在的状态为准：页面读过之后输出可能已在别处关掉，改数值不能顺带把它打开。
+            request["output"] = bool(instrument.get_int(f"{instrument.sig_out_path(endpoint.index)}/on"))
+            if oscillator is None and request["offset_v"] != 0.0 and not request["output"]:
+                raise ValueError("输出现在关着，写入非零直流会打开它；请用「打开输出」")
         try:
-            if offset is not None:
-                drive.set_dc(offset)
+            if "frequency_hz" in request:
+                drive.start_sine(request["frequency_hz"], request["amplitude_vpp"], offset_v=request["offset_v"],
+                                 output=request["output"], oscillator=oscillator)
+            elif request:
+                drive.set_dc(request["offset_v"])
             else:
                 drive.set_output(False)
         except Exception as exc:

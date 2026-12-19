@@ -27,6 +27,7 @@ vi.mock("../pages/InstrumentsPage", () => {
   routes.loaded.push("instruments");
   throw new Error("模拟页面模块加载失败");
 });
+vi.mock("../pages/SetupTopologyPage", () => ({ SetupTopologyPage: () => <h1>测试装置拓扑</h1> }));
 vi.mock("./JobActivity", () => ({ JobActivityProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./GlobalJobBanner", () => ({ GlobalJobBanner: () => <p>全局任务仍可见</p> }));
 
@@ -107,6 +108,13 @@ describe("路由按需加载", () => {
   it("已移除的历史数据地址重定向到实验中心", async () => {
     renderLayout("/runs");
     expect(await screen.findByRole("heading", { name: "测试实验中心" })).toBeInTheDocument();
+  });
+
+  it.each(["/monitor", "/instruments/wiring", "/instruments/wiring?view=target"])("已下线的 %s 跳到装置拓扑", async path => {
+    renderLayout(path);
+    expect(await screen.findByRole("heading", { name: "测试装置拓扑" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "装置拓扑" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "仪器监控" })).not.toBeInTheDocument();
   });
 
   it("保留旧实验地址的重定向", async () => {

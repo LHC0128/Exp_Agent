@@ -78,8 +78,8 @@ def test_curated_notes_only_and_archived_label(tmp_path, monkeypatch):
     archive = tmp_path / "catalog.yaml"
     archive.write_text("archived_experiments: [coil-constant-calibration]", encoding="utf-8")
     monkeypatch.setattr(catalog, "catalog_path", lambda: archive)
-    card, = knowledge(ROOT, experiment_id="coil-constant-calibration")["items"]
-    assert card["archived_experiments"] == ["coil-constant-calibration"]
+    cards = knowledge(ROOT, experiment_id="coil-constant-calibration")["items"]
+    assert cards and all(card["archived_experiments"] == ["coil-constant-calibration"] for card in cards)
 
 
 def test_current_card_is_returned_with_sources():

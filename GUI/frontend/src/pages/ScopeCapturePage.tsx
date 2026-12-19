@@ -183,7 +183,7 @@ export function ScopeCapturePage() {
     <PageHead eyebrow="MEASUREMENT · SCOPE" title={definition?.title ?? "示波器采集"}
       description={definition?.description ?? "读取参数与运行记录。"} experiment={definition} />
     {error && <div className="alert error" role="alert">{error}</div>}
-    <ExperimentViewTabs experimentId={ID} title={definition?.title} value={tab} onChange={setTab} idPrefix="scope" label="示波器采集视图" />
+    <ExperimentViewTabs experimentId={ID} wiringTarget={definition?.wiring_target} value={tab} onChange={setTab} idPrefix="scope" label="示波器采集视图" />
     <div id="scope-panel-run" role="tabpanel" aria-labelledby="scope-tab-run" hidden={tab !== "run"}>
       <WorkflowPanel enabled={fields.length > 0} fields={fields} layout={layout} setLayout={setLayout}
         setNotice={setNotice} parametersDisabled={parametersBusy || starting || saving} values={values} setValues={setValues}

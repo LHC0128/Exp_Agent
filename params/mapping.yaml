@@ -93,7 +93,7 @@ mapping:
       index: 1
     label: X方向磁场
     description: 输出大小对应着X方向磁场，一般为任意波，范围-10到10 V
-    coil: [hh-x, cos-x]
+    coil: cos-x
     loop: x-dg-20261218
   Y_magnetic_field:
     instrument: lockin_amplifier
@@ -103,7 +103,7 @@ mapping:
       index: 0
     label: Y方向磁场
     description: MFLI Signal Output 1 驱动 Y 线圈（射频与直流偏置 offset）；2026-12-18 起王湾xy CH2 已与 Y 线圈断开。rf_coil 为本条别名
-    coil: [hh-y, cos-y]
+    coil: cos-y
     loop: y-mfli-20261218
   Pump_modulation:
     instrument: signal_generator

@@ -4,7 +4,7 @@
 
     物理量 Y_magnetic_field → 线圈 hh-y / cos-y（params/coils.yaml）
       ← 回路 y-dg-20261218（串联电阻） ← 驱动端点 DG4000 王湾xy CH2（params/mapping.yaml）
-      ⇐ 接线端口「王湾xy / ch2 / CH2 Output」在 current 中的连线（params/wiring.yaml，confirmed_on）
+      ⇐ 接线端口「王湾xy / ch2 / CH2 Output」在 current 中的连线（params/wiring.yaml）
 
 本模块只读这几份记录与端口档案，不连接仪器、不写文件。三份文件照旧各自编辑，这里只做拼接、核对与展示。
 
@@ -22,10 +22,18 @@
   时从它的另一端口继续，到达上面的线圈对象即算接上；内部信号不算连线。
 
 接线核对状态
-- ``confirmed``：current 已确认，且驱动端口能沿接线到达线圈对象（未标线圈的物理量：端口有连线）。
-- ``unconfirmed``：current 未确认（草稿）；草稿是否与映射一致记在 ``matches_current``。
-- ``mismatch``：current 已确认，但驱动端口没有连线或连到别的对象。
+- ``consistent``：接线记录里驱动端口能沿接线到达线圈对象（未标线圈的物理量：端口有连线）。
+- ``mismatch``：标了线圈，但接线记录里驱动端口没有连到该线圈。
+- ``unwired``：未标线圈的物理量，接线记录里驱动端口没有连线。
 - ``unprofiled``：端点无法对应到接线端口（无端口档案、端点类型不对应端口或接线清单不可读）。
+
+``params/wiring.yaml`` 与 ``params/mapping.yaml`` 成对，只记录使用这份映射的装置。当前装置用别的映射文件时不核对接线：
+各物理量记为 ``unprofiled``，``wiring_note`` 说明原因，运行前不提醒。
+
+供装置图使用的补充信息
+- ``coils``：台账里的全部线圈及画法 ``shape``，标出接着（connected）、候选（candidate）或没接（idle），
+  附 research/current.yaml 里挂在该线圈上的标定参数。
+- ``timing``：驱动通道的触发与参考时钟来源，取自接线记录中同一通道的输入口与参考时钟口。
 
 核对结果只作提醒，不影响实验能否运行：能否运行由映射预检（物理量是否映射、驱动能力是否满足）决定。
 """
@@ -40,15 +48,19 @@ from threading import RLock
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+import yaml
 
-from .coil_registry import entry_coil_fields, load_coil_registry
+from .coil_registry import applicability, entry_coil_fields, load_coil_registry, mapping_connections
 from .instrument_config import ENDPOINT_FIELDS, MAPPING_KEY_ALIASES, load_device_definitions, resolve_mapping
 from .wiring import WiringEndpoint, WiringPlan, WiringStorageError, read_wiring, wiring_catalog
 
-WiringStatus = Literal["confirmed", "unconfirmed", "mismatch", "unprofiled"]
+WiringStatus = Literal["consistent", "mismatch", "unwired", "unprofiled"]
+CoilState = Literal["connected", "candidate", "idle"]
 MAIN_COIL_ID = "main"
 MAIN_COIL_OBJECT = "Z 主磁场线圈"
 SMALL_COIL_OBJECTS = ("{axis} 小场线圈", "{axis} 方向线圈")
+# 可在装置拓扑页换端口的仪器类型 → 输出端点类型；TEC 等其他仪器也用 channel 端点，不在此列。
+PORT_KINDS = {"signal_generator": "channel", "lockin_amplifier": "signal_output"}
 # 沿接线穿过串联器件的最多次数，防止在环路里打转。
 _MAX_PASS_THROUGH = 4
 _Port = tuple[str, str]
@@ -99,7 +111,6 @@ class TopologyWiring(_TopologyModel):
     - ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。
     - ``peers``：驱动端口在 current 中的直接对端。
     - ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。
-    - ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。
     """
 
     status: WiringStatus
@@ -109,12 +120,63 @@ class TopologyWiring(_TopologyModel):
     path: list[WiringEndpoint] = Field(default_factory=list)
     peers: list[WiringEndpoint] = Field(default_factory=list)
     coil_sources: list[WiringEndpoint] = Field(default_factory=list)
-    matches_current: bool | None = None
-    confirmed_on: str | None = None
+
+
+class TopologyFeed(_TopologyModel):
+    """送进驱动通道的一路触发或参考时钟；``key`` 是来源端口对应的映射键，没有映射时为 None。"""
+
+    input: str
+    source: WiringEndpoint
+    key: str | None = None
+
+
+class TopologyTiming(_TopologyModel):
+    trigger: list[TopologyFeed] = Field(default_factory=list)
+    clock: TopologyFeed | None = None
+
+
+class CoilParameter(_TopologyModel):
+    """research/current.yaml 里挂在该线圈上的一条参数；回路已改等不适用情形写在 reason。"""
+
+    id: str
+    quantity: str
+    value: float
+    uncertainty: float | None = None
+    unit: str
+    date: str | None = None
+    status: str
+    applicable: bool
+    reason: str | None = None
+
+
+class CoilDesign(_TopologyModel):
+    value: float
+    unit: str
+    note: str | None = None
+
+
+class CoilInventoryItem(_TopologyModel):
+    """台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键，``wires`` 是余弦绕组的导线根数。"""
+
+    id: str
+    label: str
+    axis: str
+    shape: str | None = None
+    turns: int | list[int] | None = None
+    wires: int | None = None
+    resistance_ohm: float | None = None
+    design_K: CoilDesign | None = None
+    description: str
+    state: CoilState
+    driven_by: list[str] = Field(default_factory=list)
+    parameters: list[CoilParameter] = Field(default_factory=list)
 
 
 class TopologyQuantity(_TopologyModel):
-    """一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。"""
+    """一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。
+
+    ``short_text`` 是图上用的短名（如「王湾z CH1」）；``endpoint_text`` 仍是带设备库 ID 的完整写法。
+    """
 
     key: str
     label: str
@@ -125,21 +187,26 @@ class TopologyQuantity(_TopologyModel):
     model: str | None = None
     endpoint: TopologyEndpoint | None = None
     endpoint_text: str
+    short_text: str
     backend: str | None = None
     capabilities: list[str] | None = None
     coils: list[TopologyCoil] = Field(default_factory=list)
     coil_confirmed: bool | None = None
     loop: TopologyLoop | None = None
+    timing: TopologyTiming = Field(default_factory=TopologyTiming)
     wiring: TopologyWiring
 
 
 class SetupTopology(_TopologyModel):
+    """``wiring_note`` 非空表示接线记录写的是别的装置，本装置不核对接线，各物理量记为 unprofiled。"""
+
     setup_id: str | None = None
     setup_label: str | None = None
     wiring_revision: str | None = None
-    wiring_confirmed_on: str | None = None
+    wiring_note: str | None = None
     issues: list[str] = Field(default_factory=list)
     quantities: list[TopologyQuantity] = Field(default_factory=list)
+    coils: list[CoilInventoryItem] = Field(default_factory=list)
 
     def quantity(self, key: str) -> TopologyQuantity | None:
         canonical = MAPPING_KEY_ALIASES.get(key, key)
@@ -365,11 +432,9 @@ def _locate_port(
 
 def _wiring_check(
     port: _Port | None, unprofiled_reason: str, expected: list[str], index: _WiringIndex | None,
-    confirmed_on: str | None,
 ) -> TopologyWiring:
     if port is None or index is None:
-        return TopologyWiring(status="unprofiled", reason=unprofiled_reason, expected=expected,
-                              confirmed_on=confirmed_on)
+        return TopologyWiring(status="unprofiled", reason=unprofiled_reason, expected=expected)
     peers = [_endpoint_model(item) for item in index.peers.get(port, [])]
     targets = set(expected)
     path = index.trace(port, targets) if targets else None
@@ -379,22 +444,101 @@ def _wiring_check(
     if matches:
         found = f"{here} 经 {' → '.join(_port_text(item) for item in path)}" if path else f"{here} 有连线"
     else:
-        found = f"{here} 未连到{'、'.join(expected)}" if targets else f"{here} 没有连线"
+        # expected 含线圈的各种叫法，只写接线记录里有的对象。
+        names = [name for name in expected if name in index.catalog] or expected
+        found = f"{here} 没有接到{'、'.join(names)}" if targets else f"{here} 没有连线"
         elsewhere = [_port_text(item) for item in sources if (item.device, item.port) != port]
         if elsewhere:
             found += f"；接线记录中线圈接在 {'、'.join(elsewhere)}"
-    if confirmed_on is None:
-        status: WiringStatus = "unconfirmed"
-        reason = f"当前接线未确认（草稿）；草稿记录{'与映射一致' if matches else '与映射不一致'}：{found}"
-    elif matches:
-        status, reason = "confirmed", f"{confirmed_on} 确认：{found}"
-    else:
-        status, reason = "mismatch", f"{confirmed_on} 确认的接线与映射不一致：{found}"
     return TopologyWiring(
-        status=status, reason=reason, port=_endpoint_model(port), expected=expected,
+        status="consistent" if matches else "mismatch" if targets else "unwired", reason=found, port=_endpoint_model(port), expected=expected,
         path=[_endpoint_model(item) for item in path or []], peers=peers, coil_sources=sources,
-        matches_current=matches, confirmed_on=confirmed_on,
     )
+
+
+def _short_text(device_name: str | None, entry: Mapping[str, Any], device_label: str | None,
+                endpoint: TopologyEndpoint | None) -> str:
+    """图上的短名：接线记录里的器件名（没有时用设备库标签的括号前部分）加通道。"""
+    name = device_name or (device_label or str(entry.get("model") or entry.get("instrument") or "")).split("（", 1)[0]
+    if endpoint is None:
+        return name
+    suffix = {"channel": f"CH{endpoint.index}", "signal_output": f"输出 {endpoint.index + 1}",
+              "demod": f"Demod {endpoint.index + 1}", "laser_channel": f"Laser {endpoint.index}"}
+    return f"{name} {suffix.get(endpoint.kind, f'{endpoint.kind} {endpoint.index}')}"
+
+
+def _timing(port: _Port | None, index: _WiringIndex | None, key_by_port: Mapping[_Port, str]) -> TopologyTiming:
+    """驱动端口所在通道的触发输入与器件参考时钟输入在接线记录中的来源。"""
+    if port is None or index is None or port[0] not in index.catalog:
+        return TopologyTiming()
+    device = index.catalog[port[0]]
+    group = port[1].split(" / ", 1)[0] if " / " in port[1] else None
+    timing = TopologyTiming()
+    for name in device.ports:
+        if name == port[1]:
+            continue
+        is_clock = name.startswith("参考时钟 / ")
+        same_channel = group is not None and group.startswith("ch") and name.startswith(f"{group} / ")
+        if not (is_clock or same_channel) or device.directions.get(name) == "out" or name.endswith(" Out"):
+            continue
+        for source in index.peers.get((port[0], name), []):
+            feed = TopologyFeed(input=name, source=_endpoint_model(source), key=key_by_port.get(source))
+            if is_clock:
+                timing.clock = timing.clock or feed
+            else:
+                timing.trigger.append(feed)
+    return timing
+
+
+def _coil_parameters(root: Path, connections: Mapping[str, Mapping[str, Any]]) -> dict[str, list[CoilParameter]]:
+    """research/current.yaml 中挂了线圈的参数，按线圈 ID 分组；文件不存在时为空。"""
+    path = root / "research" / "current.yaml"
+    if not path.is_file():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    result: dict[str, list[CoilParameter]] = {}
+    for item in data.get("parameters") or []:
+        fields = entry_coil_fields(item, f"参数 {item.get('id')}")
+        if fields is None:
+            continue
+        ids, loop = fields
+        applicable, reason = applicability(item["coil"], loop, connections)
+        parameter = CoilParameter(
+            id=item["id"], quantity=item["quantity"], value=item["value"], uncertainty=item.get("uncertainty"),
+            unit=item["unit"], date=str(item["date"]) if item.get("date") else None, status=item["status"],
+            applicable=applicable, reason=reason,
+        )
+        for coil_id in ids:
+            result.setdefault(coil_id, []).append(parameter)
+    return result
+
+
+def _coil_inventory(root: Path, registry: Mapping[str, Any] | None, mapping: Mapping[str, Any],
+                    issues: list[str]) -> list[CoilInventoryItem]:
+    if registry is None:
+        return []
+    connections = mapping_connections(mapping)
+    try:
+        parameters = _coil_parameters(root, connections)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError) as exc:
+        parameters = {}
+        issues.append(f"research/current.yaml 读取失败，线圈标定值不显示：{exc}")
+    result = []
+    for coil_id, entry in registry["coils"].items():
+        users = {key: item for key, item in connections.items()
+                 if coil_id in ([item["coil"]] if isinstance(item["coil"], str) else item["coil"])}
+        state: CoilState = "idle" if not users else (
+            "connected" if any(item["confirmed"] for item in users.values()) else "candidate")
+        design = entry.get("design_K")
+        # 台账只写一个象限的导线角度，镜像到四个象限。
+        wires = 4 * len((entry.get("geometry") or {}).get("wire_angles_deg") or [])
+        result.append(CoilInventoryItem(
+            id=coil_id, label=entry["label"], axis=entry["axis"], shape=entry.get("shape"), turns=entry.get("turns"), wires=wires or None,
+            resistance_ohm=entry.get("resistance_ohm"), description=entry["description"], state=state,
+            design_K=CoilDesign(value=design["value"], unit=design["unit"], note=design.get("note")) if design else None,
+            driven_by=list(dict.fromkeys(MAPPING_KEY_ALIASES.get(key, key) for key in users)), parameters=parameters.get(coil_id, []),
+        ))
+    return result
 
 
 def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> SetupTopology:
@@ -410,14 +554,19 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
     try:
         mapping = resolve_mapping(root)
         devices = load_device_definitions(root)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
         raise SetupTopologyError(f"设备映射或设备库无法解析：{exc}") from exc
     topology = SetupTopology()
     try:
-        from .setups import effective_setup
+        from .setups import DEFAULT_MAPPING_FILE, effective_setup, load_setup_registry
 
         setup = effective_setup(root)
         topology.setup_id, topology.setup_label = setup.id, setup.label
+        if setup.mapping_file != DEFAULT_MAPPING_FILE:
+            # params/wiring.yaml 与 params/mapping.yaml 成对，只记录用这份映射的装置。
+            owner = next((item.label for item in load_setup_registry(root).setups.values()
+                          if item.mapping_file == DEFAULT_MAPPING_FILE), "别的装置")
+            topology.wiring_note = f"接线记录写的是「{owner}」，「{setup.label}」没有接线记录，不核对接线"
     except (OSError, ValueError) as exc:
         topology.issues.append(f"装置登记不可用：{exc}")
     try:
@@ -431,20 +580,22 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
     try:
         document = read_wiring(root)
     except WiringStorageError as exc:
-        wiring_error = f"接线清单读取失败：{exc}"
+        wiring_error = f"接线清单读取失败：{' '.join(str(exc).split())}"
         topology.issues.append(wiring_error)
     else:
         catalog, catalog_issues = wiring_catalog(root, document.objects)
         topology.issues.extend(catalog_issues)
-        topology.wiring_revision = document.revision
-        topology.wiring_confirmed_on = document.current.confirmed_on
-        index = _WiringIndex(document.current, catalog)
+        if topology.wiring_note is None:
+            topology.wiring_revision = document.revision
+            index = _WiringIndex(document.current, catalog)
     devices_by_id: dict[str, str] = {}
     for name, device in catalog.items():
         if device.device_id is not None:
             devices_by_id.setdefault(device.device_id, name)
     extra = {MAPPING_KEY_ALIASES.get(key, key) for key in drive_keys}
     coils = (registry or {}).get("coils", {})
+    topology.coils = _coil_inventory(root, registry, mapping, topology.issues)
+    ports: dict[str, _Port | None] = {}
 
     for raw_key in mapping:
         key = MAPPING_KEY_ALIASES.get(raw_key, raw_key)
@@ -459,6 +610,8 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
             port, why = None, wiring_error
         else:
             port, why = _locate_port(entry, endpoint, catalog, devices_by_id, drives_coil=fields is not None)
+            why = topology.wiring_note or why
+        ports[key] = port
         library_id = entry.get("device_library_id")
         device = devices.get(str(library_id)) if library_id else None
         capabilities = None
@@ -471,9 +624,13 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
             instrument=str(entry.get("instrument") or ""), device_id=str(library_id) if library_id else None,
             device_label=device.label if device else None, model=str(entry.get("model") or "") or None,
             endpoint=endpoint, endpoint_text=describe_endpoint(entry), backend=endpoint_backend(entry),
+            short_text=_short_text(devices_by_id.get(str(library_id)), entry, device.label if device else None, endpoint),
             capabilities=capabilities, coils=coil_refs, coil_confirmed=coil_confirmed, loop=loop,
-            wiring=_wiring_check(port, why, expected, index, topology.wiring_confirmed_on),
+            wiring=_wiring_check(port, why, expected, index),
         ))
+    key_by_port = {port: key for key, port in ports.items() if port is not None}
+    for quantity in topology.quantities:
+        quantity.timing = _timing(ports.get(quantity.key), index, key_by_port)
     return topology
 
 
@@ -489,30 +646,33 @@ def _experiment_keys(definition: Any) -> list[str]:
     return keys
 
 
-def wiring_reminders(definition: Any, topology: SetupTopology) -> tuple[list[str], list[str]]:
-    """按拓扑核对实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）的接线，返回（不一致，未核对）两组提醒。
+def wiring_reminders(definition: Any, topology: SetupTopology) -> list[str]:
+    """实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）里，接线记录与映射对不上或无法核对的提醒。
 
-    不一致：current 已确认而接线与映射不同（mismatch），每键一条。未核对：current 未确认时一条汇总，
-    端点无法对应接线端口（unprofiled）时每键一条。未映射的键由映射预检报告，这里跳过。
+    对不上的每键一条，无法核对的按原因合并。未映射的键由映射预检报告，这里跳过；接线记录不属于当前装置时没有提醒。
     """
+    if topology.wiring_note is not None:
+        return []
     drives = set(definition.effective_drive_requirements())
-    mismatches: list[str] = []
-    unchecked: list[str] = []
-    unconfirmed: list[str] = []
+    reminders: list[str] = []
+    unchecked: dict[str, list[str]] = {}
     for key in _experiment_keys(definition):
         quantity = topology.quantity(key)
         if quantity is None or not (quantity.coils or key in drives):
             continue
         status = quantity.wiring.status
-        if status == "mismatch":
-            mismatches.append(f"{key} 接线与映射不一致：{quantity.wiring.reason}；请核对实际接线，再更新映射或 current")
-        elif status == "unconfirmed":
-            unconfirmed.append(key)
+        if status in {"mismatch", "unwired"}:
+            where = ("在装置拓扑页该物理量的「换端口」里更新记录" if status == "mismatch" and reassignable(quantity)
+                     else "在 params/wiring.yaml 的 current 里更新记录")
+            reminders.append(f"{key} 接线记录与映射不一致：{quantity.wiring.reason}；请核对实际接线，{where}")
         elif status == "unprofiled":
-            unchecked.append(f"{key} 未核对接线：{quantity.wiring.reason}")
-    if unconfirmed:
-        unchecked.insert(0, f"当前接线未确认（confirmed_on 为空），{'、'.join(unconfirmed)} 的接线未核对")
-    return mismatches, unchecked
+            unchecked.setdefault(quantity.wiring.reason, []).append(key)
+    return reminders + [f"{'、'.join(keys)} 未核对接线：{reason}" for reason, keys in unchecked.items()]
+
+
+def reassignable(quantity: TopologyQuantity) -> bool:
+    """该物理量能否在「换端口」里改：由信号源通道或锁相信号输出驱动。"""
+    return quantity.endpoint is not None and PORT_KINDS.get(quantity.instrument) == quantity.endpoint.kind
 
 
 _ERRORS_CACHE: dict[tuple[Any, ...], tuple[str, ...]] = {}
@@ -569,7 +729,6 @@ def experiment_runnability(
     result: list[ExperimentRunnability] = []
     for definition in definitions:
         errors = list(mapping_errors(definition))
-        mismatches, unchecked = wiring_reminders(definition, topology)
         drives = []
         for key, needs in definition.effective_drive_requirements().items():
             quantity = topology.quantity(key)
@@ -581,7 +740,7 @@ def experiment_runnability(
             ))
         result.append(ExperimentRunnability(
             id=definition.id, title=definition.title, runnable=not errors, keys=_experiment_keys(definition),
-            errors=errors, warnings=[*mismatches, *unchecked], drives=drives,
+            errors=errors, warnings=wiring_reminders(definition, topology), drives=drives,
         ))
     return result
 

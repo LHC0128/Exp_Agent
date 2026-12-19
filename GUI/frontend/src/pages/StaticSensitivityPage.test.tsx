@@ -105,10 +105,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("从真实路由加载三 Tab，保存节点参数和布局，历史填回不自动运行", async () => {
+it("从真实路由加载双 Tab，保存节点参数和布局，历史填回不自动运行", async () => {
   const view = await renderPage();
   const tablist = screen.getByRole("tablist", { name: "实验视图" });
-  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   expect(within(tablist).queryByRole("tab", { name: "架构" })).not.toBeInTheDocument();
   expect(document.querySelector('iframe[src^="/architecture/"]')).toBeNull();
   edit("A09", "色散扫描点数", "61");

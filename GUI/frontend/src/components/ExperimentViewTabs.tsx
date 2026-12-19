@@ -1,10 +1,10 @@
 import { lazy, Suspense, useState, type KeyboardEvent, type ReactNode } from "react";
 
-const WiringEditor = lazy(() => import("./wiring/WiringEditor").then(module => ({ default: module.WiringEditor })));
+const ExperimentWiringChecklist = lazy(() => import("./wiring/ExperimentWiringChecklist")
+  .then(module => ({ default: module.ExperimentWiringChecklist })));
 
-export type ExperimentView = "run" | "history" | "target";
-const defaultViews: readonly ExperimentView[] = ["run", "history", "target"];
-const labels: Record<ExperimentView, string> = { run: "运行", history: "历史", target: "目标接线图" };
+export type ExperimentView = "run" | "history" | "wiring";
+const labels: Record<ExperimentView, string> = { run: "运行", history: "历史", wiring: "接线清单" };
 
 /** 首次访问才挂载，之后只隐藏；切换实验视图不丢草稿或中断任务监听。 */
 export function ExperimentViewPanel({ active, id, labelledBy, children }: {
@@ -17,11 +17,12 @@ export function ExperimentViewPanel({ active, id, labelledBy, children }: {
   </section>;
 }
 
-/** 各实验共享视图导航；目标编辑固定当前稳定实验 ID，不提供跨实验切换。 */
-export function ExperimentViewTabs({ experimentId, title, value, onChange, idPrefix = experimentId, label = "实验视图", views = defaultViews }: {
-  experimentId: string; title?: string; value: ExperimentView; onChange: (view: ExperimentView) => void;
-  idPrefix?: string; label?: string; views?: readonly ExperimentView[];
+/** 各实验共享视图导航；实验定义声明了目标接线（`wiring_target`）时附「接线清单」。 */
+export function ExperimentViewTabs({ experimentId, wiringTarget, value, onChange, idPrefix = experimentId, label = "实验视图", pages = ["run", "history"] }: {
+  experimentId: string; wiringTarget?: string | null; value: ExperimentView; onChange: (view: ExperimentView) => void;
+  idPrefix?: string; label?: string; pages?: readonly ExperimentView[];
 }) {
+  const views: readonly ExperimentView[] = wiringTarget ? [...pages, "wiring"] : pages;
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const origin = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[role="tab"]') : null;
     const index = origin ? Array.from(event.currentTarget.querySelectorAll('[role="tab"]')).indexOf(origin) : views.indexOf(value);
@@ -41,9 +42,9 @@ export function ExperimentViewTabs({ experimentId, title, value, onChange, idPre
         aria-selected={value === view} aria-controls={`${idPrefix}-panel-${view}`} tabIndex={value === view ? 0 : -1}
         onClick={() => onChange(view)}>{labels[view]}</button>)}
     </div>
-    {views.includes("target") && <ExperimentViewPanel active={value === "target"} id={`${idPrefix}-panel-target`} labelledBy={`${idPrefix}-tab-target`}>
-      <Suspense fallback={<p className="alert" role="status">正在载入目标接线图编辑器…</p>}>
-        <WiringEditor key={experimentId} experimentId={experimentId} experimentTitle={title} active={value === "target"} />
+    {wiringTarget && <ExperimentViewPanel active={value === "wiring"} id={`${idPrefix}-panel-wiring`} labelledBy={`${idPrefix}-tab-wiring`}>
+      <Suspense fallback={<p className="alert" role="status">正在载入接线清单…</p>}>
+        <ExperimentWiringChecklist key={experimentId} experimentId={experimentId} />
       </Suspense>
     </ExperimentViewPanel>}
   </>;

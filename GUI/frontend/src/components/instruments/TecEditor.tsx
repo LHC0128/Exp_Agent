@@ -4,20 +4,21 @@ import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, TecSnapshot } from "../../types/api";
 import { Field } from "../FormFields";
 import { Status } from "../Status";
+import { PendingChanges } from "./OutputSwitch";
 
-export function TecEditor({ snapshot, route, onSaved, onError }: {
+export function TecEditor({ snapshot, route, onStart, onSaved, onError }: {
   snapshot: TecSnapshot;
   route: ControlRoute;
+  onStart?: () => void;
   onSaved: (value: ControlTargetResponse) => void;
   onError: (reason: unknown) => void;
 }) {
   const [target, setTarget] = useState(snapshot.target_temperature_c);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   useEffect(() => setTarget(snapshot.target_temperature_c), [snapshot]);
 
   const save = async () => {
-    setSaving(true); setError("");
+    setSaving(true); onStart?.();
     try {
       onSaved(await api<ControlTargetResponse>(
         `/api/control-targets/${encodeURIComponent(route.mappingKey)}/tec`,
@@ -27,12 +28,11 @@ export function TecEditor({ snapshot, route, onSaved, onError }: {
           settings: { target_temperature_c: target },
         }) },
       ));
-    } catch (reason) { setError(String(reason)); onError(reason); } finally { setSaving(false); }
+    } catch (reason) { onError(reason); } finally { setSaving(false); }
   };
 
   return <>
     <div className="workspace-head"><div><Status>{snapshot.enabled ? "ENABLED" : "DISABLED"}</Status><h2>{snapshot.label}</h2><p>TEC103 CH{snapshot.channel}</p></div></div>
-    {error && <div className="alert error">{error}</div>}
     <section className="panel"><div className="panel-head"><div><small>TEMPERATURE</small><h3>Cell 温度</h3></div></div>
       <div className="form-grid">
         <Field label="目标温度 (°C)" value={target} min={snapshot.min_temperature_c} max={snapshot.max_temperature_c} disabled={saving} onChange={setTarget} />
@@ -41,7 +41,10 @@ export function TecEditor({ snapshot, route, onSaved, onError }: {
         <Field label="传感器电阻 (kΩ，只读)" value={snapshot.resistance_kohm} disabled onChange={() => undefined} />
       </div>
       <div className="alert">允许范围：{snapshot.min_temperature_c}～{snapshot.max_temperature_c} °C。使能、输出模式和 PID 仅展示，不提供写入。</div>
-      <div className="panel-actions"><button disabled={saving} onClick={save}>{saving ? "应用中…" : "应用并回读"}</button></div>
+      <div className="panel-actions">
+        <PendingChanges changes={target === snapshot.target_temperature_c ? [] : [{ name: "目标温度", from: `${snapshot.target_temperature_c} °C`, to: `${target} °C` }]} />
+        <button disabled={saving} onClick={save}>{saving ? "应用中…" : "应用并回读"}</button>
+      </div>
     </section>
   </>;
 }

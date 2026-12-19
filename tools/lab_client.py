@@ -1607,7 +1607,7 @@ def format_results_text(report: dict[str, Any]) -> str:
 
 
 def _topology_line(item: dict[str, Any]) -> dict[str, Any]:
-    """一个物理量一条：驱动端点与接线端口、能力、线圈与回路 ID、核对状态；已确认的不附原因。"""
+    """一个物理量一条：驱动端点与接线端口、能力、线圈与回路 ID、核对状态；一致的不附原因。"""
     wiring = item["wiring"]
     line: dict[str, Any] = {"key": item["key"], "drive": item.get("endpoint_text")}
     port = wiring.get("port")
@@ -1621,7 +1621,7 @@ def _topology_line(item: dict[str, Any]) -> dict[str, Any]:
     if isinstance(item.get("loop"), dict):
         line["loop"] = item["loop"].get("id")
     line["wiring"] = wiring.get("status")
-    if wiring.get("status") != "confirmed":
+    if wiring.get("status") != "consistent":
         line["reason"] = wiring.get("reason")
     return line
 
@@ -1631,12 +1631,11 @@ def project_topology(
 ) -> dict[str, Any]:
     """装置拓扑的紧凑投影。
 
-    默认：物理量逐条一行，实验只给总数、能跑数与不能跑的实验及原因（警告多为接线未确认的重复，略去）。
+    默认：物理量逐条一行，实验只给总数、能跑数与不能跑的实验及原因（接线提醒略去）。
     指定实验：只留该实验用到的物理量，附该实验完整的 errors、warnings 与驱动能力差；``full`` 时物理量保留原样。
     """
     head = {
         "setup": payload.get("setup_label") or payload.get("setup_id"),
-        "wiring_confirmed_on": payload.get("wiring_confirmed_on"),
         "issues": payload.get("issues") or [],
     }
     quantities = payload["quantities"]

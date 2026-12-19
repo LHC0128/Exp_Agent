@@ -20,6 +20,8 @@ from .common import find_project_root
 
 SCHEMA_VERSION = 1
 AXES = ("x", "y", "z")
+# 装置拓扑图上的画法：套在桶外的多组线圈、贴桶内壁的小线圈、亥姆霍兹对、余弦绕组。
+SHAPES = ("stack", "solenoid", "helmholtz", "cosine")
 STATUSES = ("confirmed", "recorded", "recalled")
 _ID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
@@ -30,6 +32,10 @@ def coil_registry_path(root: Path | None = None) -> Path:
 
 def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def _optional_text(value: Any) -> bool:
+    return value is None or isinstance(value, str)
 
 
 def _number(value: Any) -> bool:
@@ -74,6 +80,8 @@ def _validate_coil(coil_id: str, entry: Any) -> dict[str, Any]:
         raise ValueError(f"{where} 必须写 label 与 description")
     if entry.get("axis") not in AXES:
         raise ValueError(f"{where} 的 axis 只能是 {'/'.join(AXES)}")
+    if entry.get("shape") is not None and entry["shape"] not in SHAPES:
+        raise ValueError(f"{where} 的 shape 只能是 {'/'.join(SHAPES)}")
     aliases = entry.get("aliases", [])
     if not isinstance(aliases, list) or not all(_text(item) for item in aliases):
         raise ValueError(f"{where} 的 aliases 必须是文本列表")
@@ -92,6 +100,15 @@ def _validate_coil(coil_id: str, entry: Any) -> dict[str, Any]:
         isinstance(design, Mapping) and _number(design.get("value")) and _text(design.get("unit"))
     ):
         raise ValueError(f"{where} 的 design_K 必须写数值 value 与单位 unit")
+    if design is not None and not _optional_text(design.get("note")):
+        raise ValueError(f"{where} 的 design_K.note 必须是文本；像日期或数字的内容请加引号")
+    geometry = entry.get("geometry")
+    if geometry is not None:
+        if not isinstance(geometry, Mapping):
+            raise ValueError(f"{where} 的 geometry 必须是映射")
+        angles = geometry.get("wire_angles_deg")
+        if angles is not None and not (isinstance(angles, list) and angles and all(_number(item) for item in angles)):
+            raise ValueError(f"{where} 的 geometry.wire_angles_deg 必须是非空的角度列表")
     return dict(entry)
 
 
@@ -110,6 +127,8 @@ def _validate_loop(loop_id: str, entry: Any) -> dict[str, Any]:
         raise ValueError(f"{where} 的 status 只能是 {'/'.join(STATUSES)}")
     if entry["status"] == "recalled" and not _text(entry.get("note")):
         raise ValueError(f"{where} 为 recalled，必须写 note 说明来源")
+    if not _optional_text(entry.get("note")):
+        raise ValueError(f"{where} 的 note 必须是文本；像日期或数字的内容请加引号")
     since = entry.get("since")
     try:
         since = since if isinstance(since, dt.date) else dt.date.fromisoformat(str(since))

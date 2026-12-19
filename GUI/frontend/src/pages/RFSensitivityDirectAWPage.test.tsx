@@ -112,7 +112,7 @@ beforeEach(() => {
   };
   mockApi.mockReset();
   mockApi.mockImplementation(async (url: string, options?: RequestInit): Promise<any> => {
-    if (url === BASE) return { title: "RF 灵敏度（DirectAW）", description: "XYZ 共用时序信号2主输出触发", wiring_notes: [] };
+    if (url === BASE) return { title: "RF 灵敏度（DirectAW）", description: "XYZ 共用时序信号2主输出触发", wiring_notes: [], wiring_target: ID };
     if (url === `${BASE}/workflow`) return flow;
     if (url === `${BASE}/sessions/active`) return activeSession;
     if (url === `${BASE}/sessions` && options?.method === "POST") {
@@ -194,7 +194,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it("从实验路由进入三 Tab，切换保留参数，历史填回不启动采集", async () => {
   await renderPage();
   const tabs = screen.getByRole("tablist", { name: "RF 灵敏度（DirectAW）视图" });
-  expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  // 声明了目标接线的实验才有「接线清单」。
+  await waitFor(() => expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "接线清单"]));
   expect(await within(screen.getByRole("tabpanel", { name: "运行" })).findByAltText("X 响应与 RF 灵敏度")).toHaveAttribute("src", "/plot.png?v=1");
   expect(within(screen.getByRole("tabpanel", { name: "运行" })).getByText(/已作洛伦兹校正/)).toBeVisible();
   fireEvent.change(screen.getByLabelText("运行标签"), { target: { value: "edited" } });

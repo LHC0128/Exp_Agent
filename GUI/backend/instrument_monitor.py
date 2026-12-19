@@ -1,10 +1,14 @@
 """仪器监控看板后端：合并子进程上报的仪器状态，并按设备库/映射解析成可读标签。
 
 只读：接口不取硬件锁、不连接仪器，数据全部来自实验子进程经进度协议上报的驱动调用记录。
+任务结束后由 GUI 进程把该任务的记录存一次盘（``save_snapshot``），重启后没有新上报时用它显示；
+实验子进程不写这份记录。
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import re
 import time
 from collections import deque
@@ -16,11 +20,11 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from lab_workflows.common import find_project_root
+from lab_workflows.common import atomic_write, find_project_root
 from lab_workflows.instrument_config import load_device_definitions, public_physical_mappings
 from lab_workflows.instrument_control.targets import canonical_mapping_items
 from lab_workflows.instrument_monitor import STAGE
-from lab_workflows.setups import bound_setup
+from lab_workflows.setups import DEFAULT_SETUP_ID, bound_setup
 
 if TYPE_CHECKING:
     from .jobs import JobManager
@@ -32,6 +36,7 @@ LOCKIN_NODE_PATHS = (
     (re.compile(r"/sigouts/(\d+)/"), "signal_output"),
 )
 SCALAR = (bool, int, float, str, type(None))
+logger = logging.getLogger(__name__)
 
 
 def _scalar_or_dict(value: Any) -> Any:
@@ -130,6 +135,33 @@ def merge_event(job: Any, data: dict[str, Any]) -> None:
     if job.instrument is None:
         job.instrument = InstrumentSnapshot()
     job.instrument.merge(data.get(STAGE))
+
+
+# ----- 存盘与恢复 -----
+def snapshot_path(directory: Path, setup_id: str | None) -> Path:
+    """每个装置一份，只留最近一次；未绑定装置的任务记在默认装置名下。"""
+    return directory / f"{setup_id or DEFAULT_SETUP_ID}.json"
+
+
+def save_snapshot(directory: Path, job: Any) -> None:
+    """把任务的仪器记录与任务摘要写盘；在任务终态之后由 GUI 进程调用。"""
+    payload = {"job": {name: getattr(job, name) for name in MonitorJob.model_fields}, "snapshot": job.instrument.public()}
+    directory.mkdir(parents=True, exist_ok=True)
+    atomic_write(snapshot_path(directory, job.setup_id), json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+
+def load_snapshot(path: Path) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """读回（任务摘要，仪器记录）；内容按上报增量同样的规则逐项校验，损坏时记日志并按没有记录处理。"""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        job = MonitorJob.model_validate(payload["job"]).model_dump()
+        snapshot = InstrumentSnapshot()
+        snapshot.merge(payload["snapshot"])
+        snapshot.updated_at = float(payload["snapshot"]["updated_at"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("仪器记录 %s 读取失败，按没有记录处理：%s", path, exc)
+        return None
+    return job, snapshot.public()
 
 
 # ----- 标签解析 -----
@@ -299,7 +331,10 @@ class MonitorJob(BaseModel):
 
 
 class InstrumentMonitorResponse(BaseModel):
+    """``restored`` 为真表示数据来自上次存盘的记录（GUI 重启后还没有新任务上报）。"""
+
     job: MonitorJob | None
+    restored: bool = False
     phase: str | None
     final: bool
     updated_at: float | None
@@ -318,6 +353,10 @@ def create_router(jobs: JobManager, root: Callable[[], Path] = find_project_root
     def instrument_monitor():
         # 只读快照：不取硬件锁，实验运行中同样可用。
         job, snapshot = jobs.instrument_source()
-        return build_view(job, snapshot, root())
+        restored = False
+        if snapshot is None:
+            job, snapshot = jobs.restored_instrument_source()
+            restored = snapshot is not None
+        return build_view(job, snapshot, root()) | {"restored": restored}
 
     return router

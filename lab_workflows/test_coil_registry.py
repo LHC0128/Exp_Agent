@@ -1,5 +1,6 @@
 """线圈台账：条目校验、映射标注、运行快照与参数适用性。"""
 
+import datetime as dt
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,13 @@ def test_repository_registry_and_every_setup_mapping_agree():
     ({"loops": {"z-a": {"label": "x", "series": [{"name": "R", "ohm": -1}], "status": "recorded",
                         "since": "2026-12-18"}}}, "ohm"),
     ({"loops": {"z-a": {"label": "x", "series": [], "status": "recorded", "since": "12-18"}}}, "since"),
+    # YAML 会把没加引号的日期、数字读成别的类型。
+    ({"loops": {"z-a": {"label": "x", "series": [], "status": "recorded", "since": "2026-12-18", "note": 72.8}}}, "note"),
+    ({"coils": {"z14": {"label": "x", "axis": "z", "description": "x", "design_K": {
+        "value": 1, "unit": "Hz/mA", "note": dt.date(2026, 12, 19)}}}}, "design_K.note"),
+    ({"coils": {"z14": {"label": "x", "axis": "z", "description": "x", "geometry": [1]}}}, "geometry"),
+    ({"coils": {"z14": {"label": "x", "axis": "z", "description": "x", "geometry": {"wire_angles_deg": 30}}}},
+     "wire_angles_deg"),
 ])
 def test_registry_rejects_malformed_entries(tmp_path, patch, message):
     write_registry(tmp_path, {**REGISTRY, **patch})

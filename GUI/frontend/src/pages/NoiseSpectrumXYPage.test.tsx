@@ -220,9 +220,9 @@ it("质量验收失败时仍在运行和历史中显示二维谱、错误及有�
   expect(within(history).getByText("移动峰不足")).toBeVisible();
 });
 
-it("从真实路由进入三 Tab，切换保留参数并按当前 schema 填回历史参数", async () => {
+it("从真实路由进入双 Tab，切换保留参数并按当前 schema 填回历史参数", async () => {
   renderPage();
-  expect(within(screen.getByRole("tablist", { name: "实验视图" })).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(screen.getByRole("tablist", { name: "实验视图" })).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   expect(await within(screen.getByRole("tabpanel", { name: "运行" })).findByAltText("提取的可控与不可控噪声谱")).toHaveAttribute("src", "/noise.png?v=1");
   await openParameters("A12");
   fireEvent.change(screen.getByLabelText("运行标签"), { target: { value: "edited" } });
@@ -247,10 +247,10 @@ it("旧运行含已废弃的 Welch 每段点数时提示新采集按频率格间
   expect(screen.getByLabelText("运行标签")).toHaveValue("history-tag");
 });
 
-it("三主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
+it("双主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
   renderPage();
   const tablist = await screen.findByRole("tablist", { name: "实验视图" });
-  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   expect(within(tablist).queryByRole("tab", { name: "架构" })).not.toBeInTheDocument();
   expect(document.querySelector('iframe[src^="/architecture/"]')).toBeNull();
   expect(await screen.findByRole("region", { name: "交互实验流程图" })).toBeVisible();

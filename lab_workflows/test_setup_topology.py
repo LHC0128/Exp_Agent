@@ -168,7 +168,7 @@ def test_coil_object_rule_by_axis_main_label_and_alias():
 def test_chains_for_dg_mfli_series_and_current_source(tmp_path):
     topology = resolve_topology(write_root(tmp_path, FULL))
     items = by_key(topology)
-    assert topology.wiring_confirmed_on == "2026-12-18" and topology.issues == []
+    assert topology.issues == []
     assert list(items) == list(FULL)
 
     x = items["X_magnetic_field"]
@@ -177,7 +177,7 @@ def test_chains_for_dg_mfli_series_and_current_source(tmp_path):
     assert x.capabilities == ["dc", "sine", "burst", "infinite_burst", "arbitrary", "am"]
     assert [coil.label for coil in x.coils] == ["亥姆霍兹线圈 x", "Cosine 线圈 X"] and x.coil_confirmed is False
     assert x.loop.label == "X 通道 DG 驱动" and x.loop.series_ohm is None
-    assert x.wiring.status == "confirmed" and x.wiring.confirmed_on == "2026-12-18"
+    assert x.wiring.status == "consistent" and x.short_text == "王湾xy CH1"
     assert endpoint_text(x.wiring.port) == "王湾xy / ch1 / CH1 Output"
     assert [endpoint_text(item) for item in x.wiring.path] == ["X 小场线圈 / 驱动输入"]
 
@@ -186,7 +186,7 @@ def test_chains_for_dg_mfli_series_and_current_source(tmp_path):
     assert y.backend == "mfli_signal_output" and y.capabilities == ["dc", "sine"]
     assert y.aliases == ["rf_coil"] and y.endpoint_text.startswith("MFLI mfli_lab Signal Output 1")
     assert endpoint_text(y.wiring.port) == "MFLI 锁相放大器 / Signal Output / V"
-    assert y.wiring.status == "confirmed"
+    assert y.wiring.status == "consistent" and y.short_text == "MFLI 锁相放大器 输出 1"
 
     # Z 经阻尼电阻穿到「Z 方向线圈」；采样电阻接的示波器输入不算线圈驱动源。
     z = items["Z_magnetic_field"]
@@ -199,33 +199,75 @@ def test_chains_for_dg_mfli_series_and_current_source(tmp_path):
     # GS200 没有端点：取唯一输出端口，接到「Z 主磁场线圈」；能力不在驱动层。
     main = items["main_magnetic_field"]
     assert main.endpoint is None and main.capabilities == [] and main.backend is None
-    assert main.wiring.status == "confirmed"
+    assert main.wiring.status == "consistent" and main.short_text == "GS200 主磁场电流源"
     assert endpoint_text(main.wiring.port) == "GS200 主磁场电流源 / 主场电流输出"
 
     trigger = items["Time_sequence_2"]
-    assert trigger.capabilities is None and trigger.coils == [] and trigger.wiring.status == "confirmed"
+    assert trigger.capabilities is None and trigger.coils == [] and trigger.wiring.status == "consistent"
     assert trigger.wiring.expected == []
 
     demod = items["lockin_demod0"]
     assert demod.wiring.status == "unprofiled" and "demod/0 不对应接线端口" in demod.wiring.reason
 
 
-def test_unconfirmed_current_keeps_draft_comparison(tmp_path):
-    topology = resolve_topology(write_root(tmp_path, {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None))
-    y = by_key(topology)["Y_magnetic_field"]
-    assert y.wiring.status == "unconfirmed" and y.wiring.matches_current is False
-    assert "草稿记录与映射不一致" in y.wiring.reason
-    assert "线圈接在 MFLI 锁相放大器 / Signal Output / V" in y.wiring.reason
-    assert by_key(topology)["X_magnetic_field"].wiring.status == "unconfirmed"
-    assert by_key(topology)["X_magnetic_field"].wiring.matches_current is True
+def test_quantity_without_coil_and_without_link_is_unwired(tmp_path):
+    links = [item for item in CURRENT_LINKS if item["a"] != {"device": "王湾z", "port": "ch2 / CH2 Output"}]
+    trigger = by_key(resolve_topology(write_root(tmp_path, FULL, links=links)))["Time_sequence_2"]
+    assert trigger.wiring.status == "unwired" and trigger.wiring.reason.endswith("没有连线")
 
 
-def test_confirmed_current_that_disagrees_with_mapping_is_mismatch(tmp_path):
+def test_timing_names_trigger_and_clock_sources(tmp_path):
+    links = [*CURRENT_LINKS, link("时钟源", "10 MHz 输出", "MFLI 锁相放大器", "参考时钟 / 10 MHz In")]
+    objects = [*OBJECTS, {"name": "时钟源", "ports": ["10 MHz 输出"]}]
+    items = by_key(resolve_topology(write_root(tmp_path, FULL, links=links, objects=objects)))
+    [feed] = items["X_magnetic_field"].timing.trigger
+    assert (feed.input, endpoint_text(feed.source), feed.key) == (
+        "ch1 / CH1 External", "王湾z / ch2 / CH2 Output", "Time_sequence_2")
+    assert items["X_magnetic_field"].timing.clock is None
+    assert endpoint_text(items["Y_magnetic_field"].timing.clock.source) == "时钟源 / 10 MHz 输出"
+    assert items["Y_magnetic_field"].timing.trigger == []
+
+
+def test_coil_inventory_lists_every_registered_coil_with_state(tmp_path):
+    coils = {**COILS, "coils": {**COILS["coils"], "hh-z": {
+        "label": "亥姆霍兹线圈 z", "axis": "z", "shape": "helmholtz", "turns": [5, 5], "description": "z",
+        "design_K": {"value": 777, "unit": "Hz/mA"}}}}
+    coils["coils"]["cos-x"] = {**COILS["coils"]["cos-x"], "geometry": {"wire_angles_deg": [33.56, 60.02, 78.2]}}
+    root = write_root(tmp_path, {**FULL, "X_magnetic_field": {**X_ON_DG, "coil": "cos-x"}}, coils=coils)
+    (root / "research").mkdir()
+    (root / "research" / "current.yaml").write_text(yaml.safe_dump({"parameters": [
+        {"id": "z_r", "quantity": "回路电阻", "value": 72.8, "unit": "Ω", "status": "recorded", "coil": "z14", "loop": "old"},
+        {"id": "free", "quantity": "与线圈无关", "value": 1, "unit": "Hz", "status": "recorded"},
+    ]}, allow_unicode=True), encoding="utf-8")
+    topology = resolve_topology(root)
+    items = {item.id: item for item in topology.coils}
+    assert list(items) == list(coils["coils"]) and topology.issues == []
+    assert {key: item.state for key, item in items.items()} == {
+        "main": "connected", "z14": "connected", "hh-x": "idle", "cos-x": "connected",
+        "hh-y": "candidate", "cos-y": "candidate", "hh-z": "idle"}
+    # 别名 rf_coil 并入本名，不重复列出。
+    assert items["cos-y"].driven_by == ["Y_magnetic_field"]
+    assert items["hh-z"].shape == "helmholtz" and items["hh-z"].turns == [5, 5] and items["hh-z"].design_K.value == 777
+    assert items["cos-x"].wires == 12 and items["cos-y"].wires is None
+    [parameter] = items["z14"].parameters
+    assert parameter.value == 72.8 and parameter.applicable is False and "回路已改" in parameter.reason
+
+
+def test_broken_research_card_only_hides_calibrations(tmp_path):
+    root = write_root(tmp_path, FULL)
+    (root / "research").mkdir()
+    (root / "research" / "current.yaml").write_text("parameters: [", encoding="utf-8")
+    topology = resolve_topology(root)
+    assert len(topology.coils) == len(COILS["coils"]) and all(item.parameters == [] for item in topology.coils)
+    assert any("research/current.yaml 读取失败" in issue for issue in topology.issues)
+
+
+def test_wiring_that_disagrees_with_mapping_is_mismatch(tmp_path):
     topology = resolve_topology(write_root(tmp_path, {**FULL, "Y_magnetic_field": Y_ON_DG}))
     y = by_key(topology)["Y_magnetic_field"]
     assert y.wiring.status == "mismatch" and y.wiring.peers == []
     assert [endpoint_text(item) for item in y.wiring.coil_sources] == ["MFLI 锁相放大器 / Signal Output / V"]
-    assert "2026-12-18 确认的接线与映射不一致" in y.wiring.reason
+    assert "线圈接在 MFLI 锁相放大器 / Signal Output / V" in y.wiring.reason
 
 
 def test_port_connected_to_other_object_is_mismatch(tmp_path):
@@ -277,24 +319,54 @@ def definition(experiment_id: str, keys: tuple[str, ...], drives: dict | None = 
     )
 
 
-def test_wiring_reminders_separate_mismatch_from_unchecked(tmp_path):
+def test_wiring_reminders_cover_drive_keys_only(tmp_path):
     exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
     mismatch = resolve_topology(write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG}))
-    mismatches, unchecked = wiring_reminders(exp, mismatch)
-    assert len(mismatches) == 1 and mismatches[0].startswith("Y_magnetic_field 接线与映射不一致")
-    assert "核对实际接线" in mismatches[0]
     # 未标线圈、也没声明驱动能力的键（触发、解调器）不在核对范围内。
-    assert unchecked == []
-
-    draft = resolve_topology(write_root(tmp_path / "b", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None))
-    assert wiring_reminders(exp, draft) == (
-        [], ["当前接线未确认（confirmed_on 为空），Y_magnetic_field 的接线未核对"])
+    [reminder] = wiring_reminders(exp, mismatch)
+    assert reminder.startswith("Y_magnetic_field 接线记录与映射不一致") and "「换端口」里更新记录" in reminder
 
     objects = [dict(item) for item in OBJECTS]
     objects[-1].pop("device_id")
-    unprofiled = resolve_topology(write_root(tmp_path / "c", FULL, objects=objects))
-    mismatches, unchecked = wiring_reminders(definition("rf", ("rf_coil",)), unprofiled)
-    assert mismatches == [] and len(unchecked) == 1 and unchecked[0].startswith("Y_magnetic_field 未核对接线")
+    unprofiled = resolve_topology(write_root(tmp_path / "b", FULL, objects=objects))
+    [reminder] = wiring_reminders(definition("rf", ("rf_coil",)), unprofiled)
+    assert reminder.startswith("Y_magnetic_field 未核对接线")
+    assert wiring_reminders(exp, resolve_topology(write_root(tmp_path / "c", FULL))) == []
+
+
+def test_reminder_names_a_place_where_the_record_can_be_changed(tmp_path):
+    """GS200 不能在拓扑页换端口，提醒改 params/wiring.yaml。"""
+    links = [item for item in CURRENT_LINKS if item["a"]["device"] != "GS200 主磁场电流源"]
+    [reminder] = wiring_reminders(
+        definition("main", ("main_magnetic_field",)), resolve_topology(write_root(tmp_path, FULL, links=links)))
+    assert "params/wiring.yaml 的 current" in reminder and "换端口" not in reminder
+
+
+def test_unchecked_keys_share_one_reminder(tmp_path):
+    """接线清单读不出时只提醒一次，YAML 错误压成一行。"""
+    root = write_root(tmp_path, FULL)
+    (root / "params" / "wiring.yaml").write_text("current: [\n  a: {\n", encoding="utf-8")
+    [reminder] = wiring_reminders(
+        definition("xy", ("X_magnetic_field", "Y_magnetic_field")), resolve_topology(root))
+    assert reminder.startswith("X_magnetic_field、Y_magnetic_field 未核对接线：接线清单读取失败") and "\n" not in reminder
+
+
+def test_wiring_record_is_checked_only_for_its_own_setup(tmp_path):
+    """接线记录只写使用 params/mapping.yaml 的装置；别的装置不核对、不提醒，也不列为问题。"""
+    root = write_root(tmp_path, {**FULL, "Y_magnetic_field": Y_ON_DG})
+    other = root / "params" / "setups" / "lhc" / "mapping.yaml"
+    other.parent.mkdir(parents=True)
+    other.write_bytes((root / "params" / "mapping.yaml").read_bytes())
+    setups = {"default": {"label": "王湾装置", "mapping_file": "params/mapping.yaml"},
+              "lhc": {"label": "LHC 装置", "mapping_file": "params/setups/lhc/mapping.yaml"}}
+    (root / "params" / "setups.yaml").write_text(
+        yaml.safe_dump({"schema_version": 1, "active": "lhc", "setups": setups}, allow_unicode=True), encoding="utf-8")
+    topology = resolve_topology(root)
+    assert topology.wiring_note == "接线记录写的是「王湾装置」，「LHC 装置」没有接线记录，不核对接线"
+    assert topology.issues == [] and topology.wiring_revision is None
+    assert {item.wiring.status for item in topology.quantities} == {"unprofiled"}
+    assert by_key(topology)["Y_magnetic_field"].wiring.reason == topology.wiring_note
+    assert wiring_reminders(definition("rf", ("Y_magnetic_field",)), topology) == []
 
 
 def test_runnability_combines_mapping_capabilities_and_wiring(tmp_path, monkeypatch):
@@ -325,21 +397,27 @@ def test_wiring_mismatch_is_a_reminder_and_keeps_experiment_runnable(tmp_path):
         topology, [definition("sine-y", ("Y_magnetic_field",), {"Y_magnetic_field": {"sine"}})],
         mapping_errors=lambda _: [])
     assert item.runnable is True and item.errors == []
-    assert item.warnings[0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert item.warnings[0].startswith("Y_magnetic_field 接线记录与映射不一致")
     assert item.keys == ["Y_magnetic_field"]
 
 
-def test_definition_wiring_warnings_only_for_confirmed_mismatch(tmp_path, monkeypatch):
-    """运行前提醒：current 已确认且接线与映射不一致才提醒，且不进预检错误；未确认或接线读不出时不提醒。"""
+def test_definition_wiring_warnings_do_not_block_preflight(tmp_path, monkeypatch):
+    """运行前提醒：接线记录与映射不一致时提醒，且不进预检错误；记录一致或没有记录时不提醒。"""
     exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
-    confirmed = write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG})
-    warnings = exp.wiring_warnings(confirmed)
-    assert len(warnings) == 1 and warnings[0].startswith("Y_magnetic_field 接线与映射不一致")
-    monkeypatch.chdir(confirmed)  # 预检按工作目录定位项目根
+    moved = write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None)
+    [warning] = exp.wiring_warnings(moved)
+    assert warning.startswith("Y_magnetic_field 接线记录与映射不一致")
+    monkeypatch.chdir(moved)  # 预检按工作目录定位项目根
     assert not any("接线" in error for error in exp.preflight({}))
 
-    draft = write_root(tmp_path / "b", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None)
-    assert exp.wiring_warnings(draft) == []
+    assert exp.wiring_warnings(write_root(tmp_path / "b", FULL)) == []
     assert exp.wiring_warnings(tmp_path / "no_params") == []
-    (draft / "params" / "wiring.yaml").write_text("current: [", encoding="utf-8")
-    assert exp.wiring_warnings(draft) == []
+
+
+def test_unexpected_error_while_checking_wiring_is_only_a_reminder(tmp_path, monkeypatch):
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("意外")
+
+    monkeypatch.setattr("lab_workflows.setup_topology.resolve_topology", boom)
+    exp = definition("demo", ("Y_magnetic_field",))
+    assert exp.wiring_warnings(write_root(tmp_path, FULL)) == ["未能核对接线：意外"]

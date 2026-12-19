@@ -212,14 +212,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .runs-toolbar input { flex: 1; max-width: 340px; }
 .runs-total { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .runs-more { display: flex; justify-content: center; margin-top: 12px; }
-.runs-wiring-note { color: var(--muted); font-size: 11px; margin: 0 0 12px; }
-.run-wiring { padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-.run-wiring p { margin: 0; color: var(--text-3); font-size: 12px; }
-.run-wiring-meta code { color: var(--accent); background: var(--surface-3); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
-.run-wiring-status { font-weight: 600; color: var(--accent) !important; }
-.run-wiring details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
-.run-wiring ul { margin: 6px 0 0; padding-left: 20px; color: var(--text-3); font-size: 12px; line-height: 1.6; }
-.run-wiring-note { color: var(--faint) !important; font-size: 11px !important; }
 @media (max-width: 650px) { .run-summary { flex-direction: column; }.artifacts { justify-content: flex-start; } }
 @media (max-width: 650px) { .runs-toolbar { flex-wrap: wrap; }.runs-toolbar input { flex: 1 1 100%; max-width: none; }.runs-total { flex-basis: 100%; } }
 .mapping-add { margin-bottom: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
@@ -251,7 +243,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .updates-toolchain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .updates-toolchain li { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding: 4px 0; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
-/* 实验页主 Tab（运行 / 历史 / 目标接线图）：下划线样式，选中项用主题色标出。 */
+/* 实验页主 Tab（运行 / 历史 / 接线清单）：下划线样式，选中项用主题色标出。 */
 .tab-strip { display: flex; gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--border); }
 .tab-strip button { margin-bottom: -1px; padding: 10px 18px; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 650; }
 .tab-strip button:hover { background: transparent; color: var(--text-2); transform: none; }
@@ -261,13 +253,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .generator-chip { padding: 3px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text-3); font-size: 11px; font-weight: 650; white-space: nowrap; }
 .generator-chip.mode-active { background: var(--info-soft); color: var(--info); }
-.generator-output { position: relative; flex: none; cursor: pointer; }
-.generator-output input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.generator-output span { display: inline-block; min-width: 78px; padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--bg); color: var(--text-3); font-size: 12px; font-weight: 800; text-align: center; letter-spacing: .03em; transition: .15s; }
-.generator-output.on span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.generator-output input:focus-visible + span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 20%, transparent); }
-.generator-output input:disabled + span { opacity: .55; cursor: not-allowed; }
-.generator-output.dirty span { outline: 2px solid var(--warn-2); outline-offset: 1px; }
 .generator-section-label { margin: 12px 0 5px; color: var(--text-3); font-size: 11px; font-weight: 650; }
 .generator-segment { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-3); }
 .generator-segment.dirty { border-color: var(--warn-2); }
@@ -283,15 +268,25 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-unit { position: absolute; right: 8px; bottom: 0; height: 38px; display: flex; align-items: center; color: var(--faint); font-size: 12px; pointer-events: none; }
 .generator-unit select { pointer-events: auto; border: 0; padding: 2px 0; background: transparent; color: var(--text-3); font-size: 12px; font-weight: 650; cursor: pointer; }
 .generator-param.dirty input { border-color: var(--warn-2); background: var(--warn-soft); }
-.generator-readback { display: block; margin-top: 3px; color: var(--warn); font-size: 10px; }
 .generator-mode-fields { margin-top: 10px; padding: 10px; border-radius: 7px; background: var(--surface-2); }
 .generator-panel .generator-advanced { margin-top: 12px; padding-top: 10px; }
 .generator-panel .generator-advanced > summary { font-size: 12px; }
 .generator-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
-.generator-footer-actions { display: flex; gap: 6px; }
+.write-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.write-error button { flex: none; padding: 4px 10px; font-size: 12px; }
+.panel-actions > .generator-pending { flex: 1; margin-right: 12px; }
+.generator-footer-actions { display: flex; flex: none; gap: 6px; }
+.lockin-output-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .generator-footer-actions button { padding: 7px 12px; font-size: 12px; }
-.generator-pending { color: var(--warn-2); font-size: 12px; font-weight: 650; }
-.generator-synced { color: var(--faint); font-size: 12px; }
+.generator-pending { margin: 0; color: var(--warn); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.generator-synced { margin: 0; color: var(--muted); font-size: 12px; }
+.output-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.output-switch > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.output-switch > span i { font-style: normal; }
+.output-switch.on > span { color: var(--warn); }
+.output-switch button { padding: 7px 14px; font-size: 12px; }
+.output-switch > div { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 11px; border: 1px solid var(--warn-line); border-radius: 7px; background: var(--warn-soft); }
+.output-switch > div p { flex: 1 0 100%; margin: 0; color: var(--warn); font-size: 12px; font-weight: 650; }
 .target-editor .generator-params input { padding: 8px 54px 8px 9px; font-size: 13px; }
 .target-editor .generator-unit { height: 35px; }
 .dev-mode-banner { margin: 8px 0 0; padding: 9px 13px; border: 1px solid var(--warn-2); border-radius: 7px; background: var(--warn-soft); color: var(--warn); font-size: 12px; font-weight: 700; }

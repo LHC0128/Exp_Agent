@@ -296,9 +296,9 @@ it("手动 K_Z 经预检、保存与完整运行提交，并随历史参数填�
   await waitFor(() => expect(restored.getByLabelText("K_Z 手动标定 (Hz/V)")).toHaveValue(6200));
 });
 
-it("从真实路由进入三 Tab，预检失败不启动采集", async () => {
+it("从真实路由进入双 Tab，预检失败不启动采集", async () => {
   renderPage();
-  expect(within(screen.getByRole("tablist")).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(screen.getByRole("tablist")).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   await waitFor(() => expect(screen.getByRole("button", { name: "完整运行" })).toBeEnabled());
   const normal = mockApi.getMockImplementation()!;
   mockApi.mockImplementation(async (url, options) => {
@@ -326,10 +326,10 @@ it("背景不可辨识时显示空值并保留有符号差分统计", async () =
   expect(within(panel).getByText(/带外背景 ON\/OFF 中位比值：1.020/)).toBeVisible();
 });
 
-it("三主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
+it("双主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
   renderPage();
   const tablist = await screen.findByRole("tablist");
-  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   expect(within(tablist).queryByRole("tab", { name: "架构" })).not.toBeInTheDocument();
   expect(document.querySelector('iframe[src^="/architecture/"]')).toBeNull();
   expect(await screen.findByRole("region", { name: "交互实验流程图" })).toBeVisible();

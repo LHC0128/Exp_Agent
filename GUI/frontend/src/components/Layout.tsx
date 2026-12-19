@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, FlaskConical, House, Menu, Moon, Network, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
+import { FlaskConical, House, Menu, Moon, Network, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -14,17 +14,14 @@ import { useTheme } from "../theme";
 const ExperimentPage = lazy(() => import("../pages/ExperimentPage").then((module) => ({ default: module.ExperimentPage })));
 const InstrumentsPage = lazy(() => import("../pages/InstrumentsPage").then((module) => ({ default: module.InstrumentsPage })));
 const DevicePortsPage = lazy(() => import("../pages/DevicePortsPage").then((module) => ({ default: module.DevicePortsPage })));
-const WiringPage = lazy(() => import("../pages/WiringPage").then((module) => ({ default: module.WiringPage })));
 const OverviewPage = lazy(() => import("../pages/OverviewPage").then((module) => ({ default: module.OverviewPage })));
 const UpdatesPage = lazy(() => import("../pages/UpdatesPage").then((module) => ({ default: module.UpdatesPage })));
-const InstrumentMonitorPage = lazy(() => import("../pages/InstrumentMonitorPage").then((module) => ({ default: module.InstrumentMonitorPage })));
 const ToolsPage = lazy(() => import("../pages/ToolsPage").then((module) => ({ default: module.ToolsPage })));
 const SetupTopologyPage = lazy(() => import("../pages/SetupTopologyPage").then((module) => ({ default: module.SetupTopologyPage })));
 
 const nav = [
   ["/", "总览", House],
   ["/instruments", "仪器控制", SlidersHorizontal],
-  ["/monitor", "仪器监控", Activity],
   ["/topology", "装置拓扑", Network],
   ["/tools", "功能模块", Wrench],
   ["/experiments", "实验中心", FlaskConical],
@@ -130,9 +127,9 @@ export function Layout() {
                 <Route path="/" element={<OverviewPage />} />
                 <Route path="/instruments" element={<InstrumentsPage />} />
                 <Route path="/instruments/ports" element={<DevicePortsPage />} />
-                <Route path="/instruments/wiring" element={<WiringPage />} />
-                <Route path="/monitor" element={<InstrumentMonitorPage />} />
                 <Route path="/topology" element={<SetupTopologyPage />} />
+                <Route path="/monitor" element={<Navigate to="/topology" replace />} />
+                <Route path="/instruments/wiring" element={<Navigate to="/topology" replace />} />
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/experiments" element={<ExperimentCatalogPage />} />
                 <Route path="/experiments/:experimentId" element={<ExperimentPage />} />

@@ -4,8 +4,8 @@
 ``params/device_ports.yaml`` 的端口档案；未建档的器件在 ``objects`` 里声明一次。
 片段是可复用的一组连线与设置（一个子系统），实验目标按顺序使用若干片段，再加本实验
 独有的连线与设置；展开后与当前接线比较。v3 文件按无片段读取，保存时写为 v4。
-全部片段合并去重得到「标准接线」，可按仪器列成端口表，供对照背板确认后写入当前接线；
-当前接线的 ``confirmed_on`` 记人工确认日期。
+全部片段合并去重得到「标准接线」，可按仪器列成端口表。当前接线的 ``confirmed_on`` 是早先
+人工确认的日期，只为读写旧清单与历史运行保留，不参与核对。
 本模块不连接仪器，记录也不代表硬件实际状态。
 """
 
@@ -147,7 +147,7 @@ class WiringPlan(_WiringModel):
 
 
 class WiringCurrent(WiringPlan):
-    """当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。"""
+    """当前接线：连线与设置。``confirmed_on`` 是早期人工确认流程的日期，只为兼容旧记录保留读取。"""
 
     confirmed_on: str | None = None
 
@@ -227,7 +227,7 @@ class WiringBody(_WiringModel):
 
 
 class WiringResponse(WiringDocument):
-    """清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。"""
+    """清单本身加每个目标展开后的完整接线；展开结果供比较与接线清单使用，不写回文件。"""
 
     revision: NonEmptyString
     issues: list[str] = Field(default_factory=list)
@@ -646,7 +646,7 @@ def read_wiring_snapshot(root: str | Path) -> WiringSnapshot:
 
 def _write_document(path: Path, document: WiringDocument, expected_revision: str) -> bytes:
     data = document.model_dump(mode="json")
-    # 确认日期总在 current 开头显式写出（未确认为 null），对照背板后直接改这一行。
+    # 确认日期总在 current 开头显式写出，没有时为 null。
     data["current"] = {"confirmed_on": document.current.confirmed_on, **data["current"]}
     content = yaml.safe_dump(data, allow_unicode=True, sort_keys=False).encode("utf-8")
     temporary: Path | None = None

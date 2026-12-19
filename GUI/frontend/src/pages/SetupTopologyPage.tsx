@@ -1,158 +1,51 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Unplug } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
+import { WriteError } from "../components/instruments/ControlTargetEditor";
+import { useControlTargets } from "../components/instruments/useControlTargets";
 import { PageHead } from "../components/PageHead";
-import type { components } from "../types/openapi";
+import { buildDiagram, COIL_STATE, experimentView, triggeredBy } from "../components/topology/classify";
+import { DetailPanel } from "../components/topology/DetailPanel";
+import { DriveReassignDialog } from "../components/topology/DriveReassignDialog";
+import { ExperimentPanel, ExperimentPicker } from "../components/topology/ExperimentPanel";
+import { ago, deviceRows, isActive, monitorSummary, OUTPUT_STATE, routeRecords, snapshotRecord } from "../components/topology/monitor";
+import { SetupDiagram } from "../components/topology/SetupDiagram";
+import type { Quantity, Selection, SetupTopologyReport } from "../components/topology/types";
+import { useInstrumentMonitor } from "../components/topology/useInstrumentMonitor";
 
 import "./setupTopology.css";
 
-export type SetupTopologyReport = components["schemas"]["SetupTopologyReport"];
-type Quantity = components["schemas"]["TopologyQuantity"];
-type Experiment = components["schemas"]["ExperimentRunnability"];
-type Endpoint = components["schemas"]["WiringEndpoint"];
-type WiringStatus = components["schemas"]["TopologyWiring"]["status"];
+const sameSelection = (a: Selection | undefined, b: Selection) => JSON.stringify(a) === JSON.stringify(b);
 
-/** 接线核对状态：tone 对应 CSS 色调，hint 写在徽标的 title 上。 */
-export const WIRING_STATUS: Record<WiringStatus, { label: string; tone: string; hint: string }> = {
-  confirmed: { label: "已确认", tone: "ok", hint: "当前接线已对照背板确认，且与映射一致" },
-  unconfirmed: { label: "未确认", tone: "warn", hint: "当前接线是草稿，尚未对照背板确认" },
-  mismatch: { label: "与映射不一致", tone: "bad", hint: "已确认的当前接线与映射不一致" },
-  unprofiled: { label: "无法核对", tone: "muted", hint: "端点没有对应的接线端口（未建档或不是输出端口）" },
-};
-const STATUS_ORDER: WiringStatus[] = ["mismatch", "unconfirmed", "unprofiled", "confirmed"];
+/** 有输出开关的几类控制目标。 */
+const HAS_OUTPUT = new Set(["generator", "current_source", "laser", "lockin_output", "tec"]);
 
-const endpointText = (item: Endpoint) => `${item.device} / ${item.port}`;
-const ohm = (value: number | null | undefined) => value === null || value === undefined ? "阻值未登记" : `${value} Ω`;
-
-/** 磁场驱动键（标了线圈或被实验声明了驱动能力）排在前面，其余物理量另列。 */
-export function splitQuantities(quantities: Quantity[]): { drives: Quantity[]; others: Quantity[] } {
-  const isDrive = (item: Quantity) => (item.coils ?? []).length > 0 || item.capabilities !== null && item.capabilities !== undefined;
-  return { drives: quantities.filter(isDrive), others: quantities.filter(item => !isDrive(item)) };
-}
-
-function StatusPill({ status }: { status: WiringStatus }) {
-  const meta = WIRING_STATUS[status];
-  return <span className={`st-pill ${meta.tone}`} title={meta.hint}>{meta.label}</span>;
-}
-
-function Capabilities({ item, labels }: { item: Quantity; labels: Record<string, string> }) {
-  if (item.capabilities === null || item.capabilities === undefined) return <span className="muted">—</span>;
-  if (item.capabilities.length === 0) return <span className="muted small">不经驱动层</span>;
-  return <span className="st-caps">{item.capabilities.map(name => <span key={name} className="st-cap" title={name}>{labels[name] ?? name}</span>)}</span>;
-}
-
-function CoilLoop({ item }: { item: Quantity }) {
-  const coils = item.coils ?? [];
-  if (!coils.length && !item.loop) return <span className="muted">—</span>;
-  return (
-    <div className="st-stack">
-      {coils.map(coil => (
-        <span key={coil.id}>
-          {coil.registered ? coil.label : <>{coil.id}<em className="st-flag">台账未登记</em></>}
-          {coil.resistance_ohm !== null && coil.resistance_ohm !== undefined && <small className="muted"> · {coil.resistance_ohm} Ω</small>}
-        </span>
-      ))}
-      {item.coil_confirmed === false && <small className="muted">线圈归属为回忆记录，待复核</small>}
-      {item.loop && (
-        <span className="st-loop">
-          回路 {item.loop.registered ? item.loop.label : <>{item.loop.id}<em className="st-flag">台账未登记</em></>}
-          {item.loop.registered && (
-            <small className="muted">
-              {" · "}{(item.loop.series ?? []).map(part => `${part.name} ${ohm(part.ohm)}`).join(" + ") || "无串联元件"}
-              {item.loop.series_ohm !== null && item.loop.series_ohm !== undefined && `，合计 ${item.loop.series_ohm} Ω`}
-            </small>
-          )}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function WiringCell({ item }: { item: Quantity }) {
-  const { wiring } = item;
-  const path = wiring.path ?? [];
-  return (
-    <div className="st-stack">
-      <span><StatusPill status={wiring.status} />{wiring.confirmed_on && <small className="muted"> {wiring.confirmed_on} 确认</small>}</span>
-      {wiring.port && path.length > 0 && (
-        <span className="st-path mono small" aria-label={`${item.key} 接线通路`}>
-          {[wiring.port, ...path].map(endpointText).join(" → ")}
-        </span>
-      )}
-      {wiring.status !== "confirmed" && <small className="st-reason">{wiring.reason}</small>}
-    </div>
-  );
-}
-
-function QuantityTable({ title, items, labels }: { title: string; items: Quantity[]; labels: Record<string, string> }) {
-  if (!items.length) return null;
-  return (
-    <section className="st-card" aria-label={title}>
-      <div className="st-card-head"><h2>{title}</h2><span>{items.length} 项</span></div>
-      <div className="st-table" role="table" aria-label={`${title}明细`}>
-        <div className="st-row head" role="row">
-          <span role="columnheader">物理量</span><span role="columnheader">驱动仪器与端口</span>
-          <span role="columnheader">线圈与回路</span><span role="columnheader">驱动能力</span><span role="columnheader">接线核对</span>
-        </div>
-        {items.map(item => (
-          <div className="st-row" role="row" key={item.key} data-key={item.key}>
-            <span role="cell" className="st-stack">
-              <strong>{item.label}</strong>
-              <code className="small">{item.key}</code>
-              {(item.aliases ?? []).length > 0 && <small className="muted">别名 {(item.aliases ?? []).join("、")}</small>}
-            </span>
-            <span role="cell" className="st-stack">
-              <span>{item.device_label ?? item.device_id ?? "—"}{item.model && <small className="muted"> · {item.model}</small>}</span>
-              <code className="small">{item.endpoint_text}</code>
-              {item.wiring.port && <small className="muted">接线端口 {endpointText(item.wiring.port)}</small>}
-            </span>
-            <span role="cell"><CoilLoop item={item} /></span>
-            <span role="cell"><Capabilities item={item} labels={labels} /></span>
-            <span role="cell"><WiringCell item={item} /></span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function ExperimentRow({ item, labels }: { item: Experiment; labels: Record<string, string> }) {
-  const warnings = item.warnings ?? [];
-  const drives = item.drives ?? [];
-  return (
-    <div className={`st-exp ${item.runnable ? "ok" : "bad"}`} data-id={item.id}>
-      <div className="st-exp-head">
-        <Link to={`/experiments/${item.id}`}>{item.title}</Link>
-        <code className="small muted">{item.id}</code>
-        <span className={`st-pill ${item.runnable ? "ok" : "bad"}`}>{item.runnable ? "能运行" : "不能运行"}</span>
-      </div>
-      {(item.errors ?? []).length > 0 && <ul className="st-errors">{(item.errors ?? []).map(text => <li key={text}>{text}</li>)}</ul>}
-      {drives.length > 0 && (
-        <div className="st-drives">
-          {drives.map(drive => (
-            <span key={drive.key} className={drive.missing.length ? "missing" : undefined}>
-              <code>{drive.key}</code> 需要 {drive.needs.map(name => labels[name] ?? name).join("、")}
-              {drive.missing.length > 0 && <b> · 缺 {drive.missing.map(name => labels[name] ?? name).join("、")}</b>}
-            </span>
-          ))}
-        </div>
-      )}
-      {warnings.length > 0 && (
-        <details className="st-warnings">
-          <summary>{warnings.length} 条提示</summary>
-          <ul>{warnings.map(text => <li key={text}>{text}</li>)}</ul>
-        </details>
-      )}
-    </div>
-  );
+/** 次要入口的下拉菜单；点到或切到菜单外面就收起。 */
+function MoreMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (event: Event) => { if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false; };
+    document.addEventListener("pointerdown", close); document.addEventListener("focusin", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("focusin", close); };
+  }, []);
+  return <details className="sd-more" ref={menu}><summary>更多</summary><div>{children}</div></details>;
 }
 
 export function SetupTopologyPage() {
   const [data, setData] = useState<SetupTopologyReport>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
-  const [onlyBlocked, setOnlyBlocked] = useState<boolean>();
+  const [experimentId, setExperimentId] = useState("");
+  const [timing, setTiming] = useState(false);
+  const [selection, setSelection] = useState<Selection>();
+  const [reassigning, setReassigning] = useState<Quantity>();
+  const figure = useRef<HTMLDivElement>(null);
+  const monitor = useInstrumentMonitor();
+  const controls = useControlTargets();
+  const { clear: clearReadings, load: loadTargets } = controls;
+
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
@@ -171,56 +64,138 @@ export function SetupTopologyPage() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+  // 控制目录的修订号变了，说明映射在别处改过，装置图跟着重取。
+  const revision = controls.catalog && `${controls.catalog.device_library_revision}/${controls.catalog.physical_mapping_revision}`;
+  const drawn = useRef(revision);
+  useEffect(() => {
+    if (drawn.current && revision && drawn.current !== revision) void load();
+    drawn.current = revision ?? drawn.current;
+  }, [revision, load]);
+
+  // 详情打开后图变窄、可横向滚动，把选中的那一路移到看得见的位置。
+  useEffect(() => {
+    if (!selection) return;
+    const target = figure.current?.querySelector(selection.kind === "quantity" ? `[data-key="${selection.key}"]` : `[data-coil="${selection.id}"]`);
+    target?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [selection]);
 
   const labels = data?.capability_labels ?? {};
   const quantities = useMemo(() => data?.quantities ?? [], [data]);
-  const { drives, others } = useMemo(() => splitQuantities(quantities), [quantities]);
+  const coils = useMemo(() => data?.coils ?? [], [data]);
+  const model = useMemo(() => buildDiagram(quantities, coils), [quantities, coils]);
   const experiments = data?.experiments ?? [];
-  const blocked = experiments.filter(item => !item.runnable);
-  const showBlocked = onlyBlocked ?? blocked.length > 0;
-  const shown = showBlocked ? blocked : experiments;
-  const counts = STATUS_ORDER.map(status => [status, quantities.filter(item => item.wiring.status === status).length] as const)
-    .filter(([, count]) => count > 0);
+  const experiment = experiments.find(item => item.id === experimentId);
+  const view = experiment && experimentView(experiment, quantities, labels);
+  // 另一套装置的记录用同样的物理量名，叠上来会张冠李戴。
+  const foreign = Boolean(monitor.data?.job?.setup_id && data?.setup_id && monitor.data.job.setup_id !== data.setup_id);
+  const devices = useMemo(() => foreign ? [] : monitor.data?.devices ?? [], [monitor.data, foreign]);
+  // 程序记录打底，刚读到的仪器值更新时盖在上面。
+  const records = useMemo(() => {
+    const result = routeRecords(devices);
+    for (const [key, snapshot] of Object.entries(controls.snapshots)) {
+      const reading = snapshotRecord(snapshot, controls.readAt[key]);
+      if (reading && reading.updated >= (result.get(key)?.updated ?? 0)) result.set(key, reading);
+    }
+    return result;
+  }, [devices, controls.snapshots, controls.readAt]);
+  const titleOf = (id: string) => experiments.find(item => item.id === id.replace(/_/g, "-"))?.title;
+  const summary = monitor.data && monitorSummary(monitor.data, monitor.now, titleOf);
+  const active = Boolean(monitor.data && isActive(monitor.data));
+  const running = active ? summary!.name : monitor.data || monitor.error ? "" : undefined;
+  // 实验一开始，先前读到的值就作废；跑完后选中的那一路会重新读。两次轮询之间就跑完的靠任务号变化认出来。
+  const jobId = monitor.data && (monitor.data.job?.id ?? "");
+  const seenJob = useRef(jobId);
+  useEffect(() => {
+    if (active || (seenJob.current !== undefined && jobId !== seenJob.current)) clearReadings();
+    seenJob.current = jobId;
+  }, [active, jobId, clearReadings]);
+  const opened = quantities.filter(item => records.get(item.key)?.state === "on");
+  const openCount = new Set(opened.map(item => item.endpoint_text ?? item.key)).size;
+  const strays = deviceRows(devices).filter(row => row.state === "on" && !quantities.some(item => row.keys.includes(item.key)));
+  const unread = Object.entries(controls.targetErrors);
+  // 有输出开关却没有记录也没读过的几路，不能当成关着。
+  const switched = new Set(controls.catalog?.targets.filter(item => HAS_OUTPUT.has(item.kind)).map(item => item.mapping_key));
+  const unknown = quantities.filter(item => switched.has(item.key) && !controls.targetErrors[item.key] && (records.get(item.key)?.state ?? "none") === "none");
+  const labelOf = (key: string) => quantities.find(item => item.key === key)?.label ?? key;
+  const selectedKey = selection?.kind === "quantity" ? selection.key : undefined;
+  const mismatched = quantities.filter(item => item.wiring.status === "mismatch");
+  const select = (target: Selection) => setSelection(current => sameSelection(current, target) ? undefined : target);
+  const chip = (item: Quantity, note?: string) => {
+    const record = records.get(item.key);
+    return <button type="button" key={item.key} className={`sd-chip ${view && !view.used.has(item.key) ? "dim" : ""}`} data-key={item.key}
+      aria-pressed={selection?.kind === "quantity" && selection.key === item.key} onClick={() => select({ kind: "quantity", key: item.key })}>
+      {note && <small>{note}</small>}<strong>{item.label}</strong><span>{item.short_text}</span>
+      {record && <span>{OUTPUT_STATE[record.state].mark} {OUTPUT_STATE[record.state].text} {record.headline} · {ago(record.updated, monitor.now)}</span>}
+    </button>;
+  };
 
   return (
     <div className="setup-topology">
-      <PageHead eyebrow="SETUP TOPOLOGY" title="装置拓扑"
-        description="每个物理量由哪台仪器哪个端口驱动、经哪条回路接到哪个线圈、接线是否已核对；各实验按当前映射能否运行。只读，修改请到对应页面。"
-        action={<div className="st-links">
-          <Link to="/instruments">物理量映射</Link><Link to="/instruments/wiring">实验接线图</Link><Link to="/instruments/ports">设备端口建档</Link>
-          <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? "读取中…" : "刷新"}</button>
-        </div>} />
+      <PageHead eyebrow="SETUP" title="装置拓扑" description="点一路读它的当前值、改设置、看接线；点线圈看资料。" />
       {error && <div className="alert error" role="alert">装置拓扑读取失败：{error}</div>}
       {!data && !error && <p className="alert" role="status">正在读取装置拓扑…</p>}
       {data && <>
-        <div className="st-summary" role="status" aria-label="装置拓扑概况">
-          <div className={`st-banner ${data.wiring_confirmed_on ? "ok" : "warn"}`}>
-            <i /><strong>{data.setup_label ?? data.setup_id ?? "未选择装置"}</strong>
-            <span>{data.wiring_confirmed_on ? `当前接线 ${data.wiring_confirmed_on} 对照背板确认` : "当前接线未确认（草稿），接线核对只作提示"}</span>
-          </div>
-          <div className="st-counts">
-            {counts.map(([status, count]) => <span key={status} className={WIRING_STATUS[status].tone}>{WIRING_STATUS[status].label} {count}</span>)}
-            <span className={blocked.length ? "bad" : "ok"}>实验能运行 {experiments.length - blocked.length}/{experiments.length}</span>
+        {(data.issues ?? []).length > 0 && <div className="alert error" role="alert"><ul className="st-issues">{(data.issues ?? []).map(text => <li key={text}>{text}</li>)}</ul></div>}
+        {data.wiring_note && <p className="alert" role="note">{data.wiring_note}。</p>}
+        {mismatched.length > 0 && <div className="alert error" role="alert">接线记录和映射对不上：{mismatched.map(item => item.label).join("、")}。点开那一路看原因。</div>}
+
+        <div className="sd-toolbar">
+          <ExperimentPicker experiments={experiments} value={experiment?.id ?? ""} onChange={setExperimentId} />
+          {experiment && <span className={`st-pill ${experiment.runnable ? "ok" : "bad"}`}>{experiment.runnable ? "✓ 能运行" : `✕ 不能运行${view!.gaps.size ? `，缺 ${view!.gaps.size} 路能力` : ""}`}</span>}
+          <div className="sd-actions">
+            <button type="button" className="secondary" disabled={!controls.catalog || Boolean(running) || controls.busy}
+              onClick={() => void controls.readAll()}>{controls.readingAll ? "正在读取…" : "读取全部"}</button>
+            <MoreMenu>
+                <label className="sd-switch"><input type="checkbox" role="switch" checked={timing} onChange={event => setTiming(event.target.checked)} />显示触发和时钟</label>
+                <Link to="/instruments?view=mapping">物理量映射</Link><Link to="/instruments?view=control">仪器控制</Link><Link to="/instruments/ports">设备端口建档</Link>
+                <button type="button" className="sd-link" onClick={() => { void load(); void loadTargets(); }} disabled={loading}>{loading ? "读取中…" : "重新载入配置"}</button>
+            </MoreMenu>
           </div>
         </div>
-        {(data.issues ?? []).length > 0 && (
-          <div className="alert error" role="alert"><ul className="st-issues">{(data.issues ?? []).map(text => <li key={text}>{text}</li>)}</ul></div>
-        )}
-        <QuantityTable title="磁场与驱动" items={drives} labels={labels} />
-        <QuantityTable title="其他物理量" items={others} labels={labels} />
-        <section className="st-card" aria-label="实验可运行性">
-          <div className="st-card-head">
-            <h2>实验可运行性</h2>
-            <div className="st-filter" role="group" aria-label="实验筛选">
-              <button type="button" className={showBlocked ? "" : "secondary"} aria-pressed={showBlocked} onClick={() => setOnlyBlocked(true)}>不能运行 {blocked.length}</button>
-              <button type="button" className={showBlocked ? "secondary" : ""} aria-pressed={!showBlocked} onClick={() => setOnlyBlocked(false)}>全部 {experiments.length}</button>
+
+        <div className={`sd-stage ${selection ? "with-detail" : ""}`}>
+          <section className="st-card sd-figure" aria-label="装置图">
+            <div className={`sd-status ${summary?.tone ?? "idle"}`} role="status">
+              <strong>{data.setup_label ?? data.setup_id ?? "没选装置"}</strong>
+              {records.size > 0 && <b className={openCount ? "on" : undefined} title={opened.map(item => item.label).join("、") || undefined}>{openCount ? `● ${openCount} 路开着` : unknown.length || unread.length ? "○ 已知的都关着" : "○ 都关着"}</b>}
+              {records.size > 0 && unknown.length > 0 && <span title={unknown.map(item => item.label).join("、")}>另有 {unknown.length} 路没有记录</span>}
+              {strays.length > 0 && <b className="on">● 另有 {strays.length} 路不在图上：{strays.map(row => `${row.device} ${row.where}`).join("、")}</b>}
+              {unread.length > 0 && <b className="bad" title={unread.map(([key, text]) => `${labelOf(key)}：${text}`).join("\n")}>✕ {unread.length} 路没读到</b>}
+              <small>{monitor.error ? `程序记录读取失败：${monitor.error}`
+                : foreign ? "最近的运行记录来自另一套装置，没有标在图上"
+                  : summary ? <>{active && <i />}{summary.title}{summary.detail && ` · ${summary.detail}`}</> : "正在读取程序记录…"}</small>
             </div>
-          </div>
-          <p className="st-note muted small">按映射预检（含驱动能力）判断，接线核对只作提醒；不读实验参数、不连接仪器，运行前预检仍以实验页为准。</p>
-          {shown.length ? <div className="st-exps">{shown.map(item => <ExperimentRow key={item.id} item={item} labels={labels} />)}</div>
-            : <p className="st-note">{showBlocked ? "所有在用实验按当前映射都能运行。" : "没有在用实验。"}</p>}
-        </section>
+            {controls.error && !selection && <div className="alert error" role="alert">{controls.error}</div>}
+            {Object.keys(controls.writeErrors).filter(key => key !== selectedKey).map(key => <WriteError key={key} target={key} controls={controls} name={labelOf(key)} />)}
+            <div className="sd-scroll" ref={figure} tabIndex={0} role="region" aria-label="装置剖面图，可左右滚动">
+              <SetupDiagram model={model} quantities={quantities} records={records} now={monitor.now} timing={timing} experiment={view}
+                selection={selection} onSelect={select} />
+            </div>
+            <details className="sd-legend"><summary>图例</summary><div>
+              <span className="coil connected"><i />接着</span><span className="coil candidate"><i />候选，没确认</span><span className="coil idle"><i />没接</span>
+              <span className="resistor"><i />串联电阻</span><span className="resistor unknown"><i />阻值没登记</span>
+              <span><Unplug size={13} aria-hidden="true" />接线记录里没有连线</span>
+              {experiment && <span>变淡的是这个实验不用的</span>}
+              <span>示意，不按比例</span>
+            </div></details>
+            {(model.trigger || model.otherQuantities.length > 0 || model.otherCoils.length > 0) && <div className="sd-outside" role="group" aria-label="不在图上">
+              <h2>不在图上</h2>
+              {model.trigger && chip(model.trigger, "共同外触发")}
+              {model.otherQuantities.map(item => chip(item))}
+              {model.otherCoils.map(({ coil, reason }) => <button type="button" key={coil.id} className="sd-chip" data-coil={coil.id}
+                aria-pressed={selection?.kind === "coil" && selection.id === coil.id} onClick={() => select({ kind: "coil", id: coil.id })}>
+                <small>线圈，{COIL_STATE[coil.state]}</small><strong>{coil.label}</strong><span>{reason}</span></button>)}
+              {timing && model.trigger && <p className="muted">{model.trigger.label}（{model.trigger.short_text}）触发：{triggeredBy(model.trigger.key, quantities).map(item => item.label).join("、") || "接线记录里没有接到任何一路"}</p>}
+            </div>}
+          </section>
+          {selection && <DetailPanel key={JSON.stringify(selection)} selection={selection} quantities={quantities} coils={coils} labels={labels} records={records} now={monitor.now}
+            restored={monitor.data?.restored ?? false} controls={controls} running={running} experiment={view} onSelect={setSelection} onReassign={setReassigning} onClose={() => setSelection(undefined)} />}
+        </div>
+
+        {experiment && <ExperimentPanel item={experiment} quantities={quantities} labels={labels} />}
+        {monitor.data?.mapping_error && <div className="alert" role="alert">程序记录没能对应到物理量，图上没有标：{monitor.data.mapping_error}</div>}
       </>}
+      {reassigning && <DriveReassignDialog quantity={reassigning} onClose={() => setReassigning(undefined)} onSaved={() => { void load(); void loadTargets(); }} />}
     </div>
   );
 }

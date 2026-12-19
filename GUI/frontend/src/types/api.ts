@@ -493,6 +493,9 @@ export type LockinOutputSnapshot = Omit<Device, "type" | "channels"> & {
   amplitude_vpp: number;
   frequency_hz: number | null;
   mod_enabled: boolean | null;
+  /** 与输出混频分量选了同一振荡器的其他解调器（从 0 编号）。 */
+  shared_demods: number[];
+  max_frequency_hz: number;
   safety_keys: string[];
   writable: boolean;
 };
@@ -539,7 +542,7 @@ export type SchemaField = {
   legacy_defaults?: Record<string, number>;
   legacy_default?: ParameterValue;
   options?: SchemaOption[];
-  /** 参数写入的物理用途键（params/mapping.yaml）；目标接线图据此按器件展示。 */
+  /** 参数写入的物理用途键（params/mapping.yaml）。 */
   roles?: string[];
   /** 参数对应的仪器用途键与设置项，用于回读对比。 */
   settings?: ParameterSetting[];
@@ -569,6 +572,8 @@ export type ExperimentDefinition = {
   acquisition_program: string;
   analysis_program: string | null;
   wiring_notes: string[];
+  /** 目标接线 ID（params/wiring.yaml 的 targets）；没有时实验页不显示「接线清单」。 */
+  wiring_target?: string | null;
   safety_notes: string[];
   supports_cancel: boolean;
   can_analyze: boolean;

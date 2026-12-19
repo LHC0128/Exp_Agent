@@ -16,6 +16,12 @@ objects:
   ports:
   - 驱动输入
   settings: []
+- name: Pump RF 开关
+  ports:
+  - RF 输入
+  - RF 输出
+  - 控制端
+  settings: []
 - name: Pump AOM 与驱动器
   ports:
   - 载波输入
@@ -66,7 +72,6 @@ objects:
   - 差分输出
   settings: []
 - name: MFLI 锁相放大器
-  device_id: mfli_dev30661
   ports:
   - 参考时钟 / 10 MHz In
   - 参考时钟 / 10 MHz Out
@@ -86,6 +91,7 @@ objects:
   - AuxOut2 内部值
   - RF 解调器输入（索引 1）
   settings: []
+  device_id: mfli_dev30661
 - name: 阻尼电阻
   ports:
   - A（驱动侧）
@@ -124,7 +130,7 @@ fragments:
         device: 独立 10 MHz 时钟源
         port: 10 MHz 输出
       b:
-        device: Pump 调制信号源
+        device: 王湾pump
         port: 参考时钟 / 10 MHz
       kind: cable
       label: 10 MHz
@@ -156,7 +162,7 @@ fragments:
     - device: 王湾xy
       item: 参考时钟 / 10 MHz
       value: 外部参考时钟
-    - device: Pump 调制信号源
+    - device: 王湾pump
       item: 参考时钟 / 10 MHz
       value: 外部参考时钟
     - device: 光功率
@@ -203,13 +209,14 @@ fragments:
       kind: cable
       label: 共同外触发
     - a:
-        device: Pump 调制信号源
+        device: 王湾pump
         port: ch2 / CH2 Output
       b:
-        device: Pump 调制信号源
-        port: ch1 / CH1 External
+        device: Pump RF 开关
+        port: 控制端
       kind: cable
-      label: Time_sequence → CH1 门控输入
+      label: Pump 门控（Time_sequence）
+      note: 按映射说明与 2026-12-19 面板（CH2 直流 5 V）记录，RF 开关到 AOM 的接法未逐根核对
     settings: []
   小场线圈:
     links:
@@ -234,8 +241,17 @@ fragments:
   光功率:
     links:
     - a:
-        device: Pump 调制信号源
+        device: 王湾pump
         port: ch1 / CH1 Output
+      b:
+        device: Pump RF 开关
+        port: RF 输入
+      kind: cable
+      label: Pump 载波
+      note: 按映射说明与 2026-12-19 面板（CH2 直流 5 V）记录，RF 开关到 AOM 的接法未逐根核对
+    - a:
+        device: Pump RF 开关
+        port: RF 输出
       b:
         device: Pump AOM 与驱动器
         port: 载波输入
@@ -401,7 +417,7 @@ current:
       device: 独立 10 MHz 时钟源
       port: 10 MHz 输出
     b:
-      device: Pump 调制信号源
+      device: 王湾pump
       port: 参考时钟 / 10 MHz
     kind: cable
     label: 10 MHz
@@ -462,13 +478,14 @@ current:
     kind: cable
     label: 共同外触发
   - a:
-      device: Pump 调制信号源
+      device: 王湾pump
       port: ch2 / CH2 Output
     b:
-      device: Pump 调制信号源
-      port: ch1 / CH1 External
+      device: Pump RF 开关
+      port: 控制端
     kind: cable
-    label: Time_sequence → CH1 门控输入
+    label: Pump 门控（Time_sequence）
+    note: 按映射说明与 2026-12-19 面板（CH2 直流 5 V）记录，RF 开关到 AOM 的接法未逐根核对
   - a:
       device: 王湾xy
       port: ch1 / CH1 Output
@@ -487,8 +504,17 @@ current:
     label: Y 磁场 / RF 驱动（经串联电阻）
     note: 串联电阻阻值未知；Y 直流偏置也由此输出的 offset 提供
   - a:
-      device: Pump 调制信号源
+      device: 王湾pump
       port: ch1 / CH1 Output
+    b:
+      device: Pump RF 开关
+      port: RF 输入
+    kind: cable
+    label: Pump 载波
+    note: 按映射说明与 2026-12-19 面板（CH2 直流 5 V）记录，RF 开关到 AOM 的接法未逐根核对
+  - a:
+      device: Pump RF 开关
+      port: RF 输出
     b:
       device: Pump AOM 与驱动器
       port: 载波输入
@@ -613,7 +639,7 @@ current:
   - device: 王湾xy
     item: 参考时钟 / 10 MHz
     value: 外部参考时钟
-  - device: Pump 调制信号源
+  - device: 王湾pump
     item: 参考时钟 / 10 MHz
     value: 外部参考时钟
   - device: 光功率

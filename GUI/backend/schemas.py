@@ -395,6 +395,8 @@ class LockinOutputSnapshot(DeviceBase):
     amplitude_vpp: float
     frequency_hz: float | None
     mod_enabled: bool | None
+    shared_demods: list[int]
+    max_frequency_hz: float
     safety_keys: list[str]
     writable: bool
 
@@ -697,15 +699,17 @@ class ControlLockinBody(ControlRevisionBody):
 
 
 class LockinOutputSettings(StrictModel):
-    """锁相信号输出（线圈驱动）只开放直流偏置与输出开关；组合规则由后端控制服务校验。"""
+    """锁相信号输出（线圈驱动）的直流、正弦或关闭输出；组合规则由后端控制服务校验。"""
 
     offset_v: float | None = Field(default=None, allow_inf_nan=False)
     output: bool | None = None
+    frequency_hz: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    amplitude_vpp: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def require_one_setting(self):
-        if self.offset_v is None and self.output is None:
-            raise ValueError("至少提供 offset_v 或 output")
+        if not self.model_dump(exclude_none=True):
+            raise ValueError("至少提供 offset_v、output 或 frequency_hz 与 amplitude_vpp")
         return self
 
 
