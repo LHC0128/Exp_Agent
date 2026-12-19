@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+from time import monotonic, sleep
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from lab_workflows.common import ProgressEvent
@@ -10,8 +14,11 @@ from lab_workflows.instrument_config import MAPPING_KEY_ALIASES, load_device_def
 from lab_workflows.instrument_monitor import STAGE
 from lab_workflows.test_lockin_output_control import DEMOD0, X_ON_DG, Y_ON_MFLI, write_root
 
-from . import main
-from .instrument_monitor import InstrumentSnapshot, build_view
+from test_support import scaled_timeout
+
+from . import jobs as jobs_module, main
+from .instrument_monitor import InstrumentSnapshot, build_view, create_router
+from .job_ledger import JobLedger
 from .jobs import Job, JobManager
 
 
@@ -145,3 +152,138 @@ def test_signal_output_nodes_label_y_and_alias_is_merged(tmp_path):
     assert labels == {"/dev32501/sigouts/0/on": ["Y_magnetic_field"],
                       "/dev32501/sigouts/0/offset": ["Y_magnetic_field"],
                       "/dev32501/demods/0/rate": ["lockin_demod0"]}
+
+
+# ---------------------------------------------------------------- 最近值存盘
+
+
+class Gui:
+    """一次 GUI 进程：同一台账目录、可切换的当前装置。"""
+
+    def __init__(self, root, setup="setup-a"):
+        self.root, self.setup = root, setup
+        self.jobs = JobManager(ledger=JobLedger(root / "tmp" / "gui_jobs" / "jobs.sqlite3"), setup_resolver=lambda: self.setup)
+        app = FastAPI()
+        app.include_router(create_router(self.jobs, lambda: root))
+        self.client = TestClient(app)
+
+    @property
+    def directory(self):
+        return self.root / "tmp" / "gui_jobs" / "instrument_snapshots"
+
+    def run(self, runner, *, kind="experiment:fake", hardware=True):
+        job = self.jobs.create(kind, runner, hardware_required=hardware)
+        deadline = monotonic() + scaled_timeout(10.0)
+        while monotonic() < deadline:
+            # 工作线程退出后存盘才算完成，终态早于存盘。
+            with self.jobs.jobs_lock:
+                self.jobs._prune_workers_locked()
+                if not self.jobs._workers:
+                    return job
+            sleep(0.01)
+        raise AssertionError("任务未在限定时间内结束")
+
+    def report(self, value, **kwargs):
+        return self.run(lambda job: self.jobs.event(job, state_event(
+            [entry("USB0::A", "amplitude", value, channel=1)], final=True)), **kwargs)
+
+    def view(self):
+        return self.client.get("/api/instrument-monitor").json()
+
+
+def shown(view):
+    return [item["set"]["value"] for device in view["devices"] for item in device["entries"]]
+
+
+def test_snapshot_is_restored_after_restart_until_new_report(tmp_path):
+    gui = Gui(tmp_path)
+    job = gui.report(0.2)
+    live = gui.view()
+    assert live["restored"] is False and shown(live) == [0.2]
+    assert [path.name for path in gui.directory.iterdir()] == ["setup-a.json"]
+
+    restarted = Gui(tmp_path)
+    view = restarted.view()
+    assert view["restored"] is True and shown(view) == [0.2]
+    assert view["job"] == live["job"] and view["job"]["id"] == job.id and view["job"]["status"] == "completed"
+    assert view["updated_at"] == live["updated_at"] and view["final"] is True
+
+    # 没有仪器上报的任务（离线分析）不覆盖存盘记录。
+    restarted.run(lambda job: None, kind="analysis", hardware=False)
+    assert restarted.view()["restored"] is True
+    restarted.report(0.5)
+    view = restarted.view()
+    assert view["restored"] is False and shown(view) == [0.5]
+    assert shown(Gui(tmp_path).view()) == [0.5]
+
+
+def test_failed_job_is_saved_after_terminal_state_and_hardware_release(tmp_path, monkeypatch):
+    gui = Gui(tmp_path)
+    seen = []
+    original = jobs_module.save_snapshot
+
+    def record(directory, job):
+        seen.append((job.status, gui.jobs.hardware_lock.locked()))
+        original(directory, job)
+
+    monkeypatch.setattr(jobs_module, "save_snapshot", record)
+
+    def runner(job):
+        gui.jobs.event(job, state_event([entry("USB0::A", "output", True, channel=1)]))
+        assert not gui.directory.exists()  # 运行中不写盘
+        raise RuntimeError("采集失败")
+
+    gui.run(runner)
+    assert seen == [("failed", False)]
+    view = Gui(tmp_path).view()
+    assert view["job"]["status"] == "failed" and shown(view) == [True]
+
+
+def test_snapshots_are_kept_per_setup(tmp_path):
+    gui = Gui(tmp_path)
+    gui.report(0.1)
+    gui.setup = "setup-b"
+    gui.report(0.9)
+    assert sorted(path.name for path in gui.directory.iterdir()) == ["setup-a.json", "setup-b.json"]
+    assert shown(Gui(tmp_path, "setup-a").view()) == [0.1]
+    assert shown(Gui(tmp_path, "setup-b").view()) == [0.9]
+    empty = Gui(tmp_path, "setup-c").view()
+    assert empty["restored"] is False and empty["job"] is None and empty["devices"] == []
+
+
+@pytest.mark.parametrize("content", [
+    b"", b"{", b"\xff\xfe", b"[]", b"null", b'{"job": {}, "snapshot": {}}', b'{"job": null, "snapshot": null}',
+    b'{"job": {"id": "a", "kind": "k", "status": "completed", "stage": "", "setup_id": null, "started_at": null,'
+    b' "finished_at": null}, "snapshot": {"entries": [], "updated_at": "x"}}',
+])
+def test_damaged_snapshot_counts_as_no_record_and_logs_once(tmp_path, caplog, content):
+    gui = Gui(tmp_path)
+    gui.directory.mkdir(parents=True)
+    (gui.directory / "setup-a.json").write_bytes(content)
+    with caplog.at_level(logging.WARNING):
+        views = [gui.view() for _ in range(3)]
+    assert all(view["restored"] is False and view["job"] is None and view["devices"] == [] for view in views)
+    assert len([record for record in caplog.records if "按没有记录处理" in record.message]) == 1
+    gui.report(0.3)
+    assert shown(Gui(tmp_path).view()) == [0.3]
+
+
+def test_save_failure_is_logged_and_keeps_terminal_state(tmp_path, monkeypatch, caplog):
+    def fail(*_args):
+        raise OSError("磁盘已满")
+
+    monkeypatch.setattr(jobs_module, "save_snapshot", fail)
+    gui = Gui(tmp_path)
+    with caplog.at_level(logging.WARNING):
+        job = gui.report(0.2)
+    assert job.status == "completed" and any("存盘失败" in record.message for record in caplog.records)
+    assert gui.view()["restored"] is False
+
+
+def test_manager_without_ledger_neither_saves_nor_restores(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    manager = JobManager()
+    job = Job(id="j", kind="k", status="completed")
+    manager.event(job, state_event([entry("A", "q", 1)]))
+    manager._save_instrument_snapshot(job)
+    assert manager.restored_instrument_source() == (None, None) and list(tmp_path.iterdir()) == []
