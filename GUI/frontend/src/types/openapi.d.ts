@@ -13416,7 +13416,7 @@ export interface components {
         };
         /**
          * CoilInventoryItem
-         * @description 台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键。
+         * @description 台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键，``wires`` 是余弦绕组的导线根数。
          */
         CoilInventoryItem: {
             /** Id */
@@ -13443,6 +13443,8 @@ export interface components {
             driven_by?: string[];
             /** Parameters */
             parameters?: components["schemas"]["CoilParameter"][];
+            /** Wires */
+            wires?: number | null;
         };
         /**
          * CoilParameter

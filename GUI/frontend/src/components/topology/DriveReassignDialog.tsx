@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { api, type ApiError } from "../../api";
 import type { components } from "../../types/openapi";
+import { capabilityText } from "./classify";
 
 import "./driveReassign.css";
 
@@ -178,7 +179,7 @@ function DriveFields({ options, form, update }: FieldsProps & { options: DriveOp
           ))}
         </select>
         <small>{capabilities.length
-          ? `可输出：${capabilities.map(name => options.capability_labels?.[name] ?? name).join("、")}`
+          ? `可输出：${capabilities.map(name => capabilityText(name, options.capability_labels ?? {})).join("、")}`
           : "驱动层不支持用该端口驱动物理量，需要它的实验不能运行。"}</small>
       </label>
       {coils.length > 0 && <>

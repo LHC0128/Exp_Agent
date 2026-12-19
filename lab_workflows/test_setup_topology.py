@@ -232,6 +232,7 @@ def test_coil_inventory_lists_every_registered_coil_with_state(tmp_path):
     coils = {**COILS, "coils": {**COILS["coils"], "hh-z": {
         "label": "亥姆霍兹线圈 z", "axis": "z", "shape": "helmholtz", "turns": [5, 5], "description": "z",
         "design_K": {"value": 777, "unit": "Hz/mA"}}}}
+    coils["coils"]["cos-x"] = {**COILS["coils"]["cos-x"], "geometry": {"wire_angles_deg": [33.56, 60.02, 78.2]}}
     root = write_root(tmp_path, {**FULL, "X_magnetic_field": {**X_ON_DG, "coil": "cos-x"}}, coils=coils)
     (root / "research").mkdir()
     (root / "research" / "current.yaml").write_text(yaml.safe_dump({"parameters": [
@@ -247,6 +248,7 @@ def test_coil_inventory_lists_every_registered_coil_with_state(tmp_path):
     # 别名 rf_coil 并入本名，不重复列出。
     assert items["cos-y"].driven_by == ["Y_magnetic_field"]
     assert items["hh-z"].shape == "helmholtz" and items["hh-z"].turns == [5, 5] and items["hh-z"].design_K.value == 777
+    assert items["cos-x"].wires == 12 and items["cos-y"].wires is None
     [parameter] = items["z14"].parameters
     assert parameter.value == 72.8 and parameter.applicable is False and "回路已改" in parameter.reason
 

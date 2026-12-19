@@ -47,9 +47,9 @@ describe("文字", () => {
     expect(resistorText(byKey("main_magnetic_field"))).toBeUndefined();
   });
 
-  it("匝数：单值、各组相同、各组不同、没登记", () => {
-    expect(["z14", "hh-x", "main", "cos-x"].map(id => turnsText(COILS.find(item => item.id === id)!)))
-      .toEqual(["14 匝", "2 组，每组 5 匝", "8 组，依次 94 / 44 / 24 / 42 / 42 / 24 / 44 / 94 匝", "没登记"]);
+  it("匝数：单值、各组相同、各组不同、导线根数、没登记", () => {
+    expect(["z14", "hh-x", "main", "cos-y", "cos-x"].map(id => turnsText(COILS.find(item => item.id === id)!)))
+      .toEqual(["14 匝", "2 组，每组 5 匝", "8 组，依次 94 / 44 / 24 / 42 / 42 / 24 / 44 / 94 匝", "12 根", "没登记"]);
   });
 
   it("触发写来源的短名，时钟写器件名，没有记录时为空", () => {

@@ -151,13 +151,14 @@ class CoilDesign(_TopologyModel):
 
 
 class CoilInventoryItem(_TopologyModel):
-    """台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键。"""
+    """台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键，``wires`` 是余弦绕组的导线根数。"""
 
     id: str
     label: str
     axis: str
     shape: str | None = None
     turns: int | list[int] | None = None
+    wires: int | None = None
     resistance_ohm: float | None = None
     design_K: CoilDesign | None = None
     description: str
@@ -519,8 +520,10 @@ def _coil_inventory(root: Path, registry: Mapping[str, Any] | None, mapping: Map
         state: CoilState = "idle" if not users else (
             "connected" if any(item["confirmed"] for item in users.values()) else "candidate")
         design = entry.get("design_K")
+        # 台账只写一个象限的导线角度，镜像到四个象限。
+        wires = 4 * len((entry.get("geometry") or {}).get("wire_angles_deg") or [])
         result.append(CoilInventoryItem(
-            id=coil_id, label=entry["label"], axis=entry["axis"], shape=entry.get("shape"), turns=entry.get("turns"),
+            id=coil_id, label=entry["label"], axis=entry["axis"], shape=entry.get("shape"), turns=entry.get("turns"), wires=wires or None,
             resistance_ohm=entry.get("resistance_ohm"), description=entry["description"], state=state,
             design_K=CoilDesign(value=design["value"], unit=design["unit"], note=design.get("note")) if design else None,
             driven_by=list(dict.fromkeys(MAPPING_KEY_ALIASES.get(key, key) for key in users)), parameters=parameters.get(coil_id, []),

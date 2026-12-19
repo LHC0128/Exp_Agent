@@ -30,7 +30,7 @@ export const COILS: Coil[] = [
   coil("hh-y", "helmholtz", "y", { label: "亥姆霍兹线圈 y", turns: [5, 5] }),
   coil("hh-z", "helmholtz", "z", { label: "亥姆霍兹线圈 z", turns: [5, 5] }),
   coil("cos-x", "cosine", "x", { label: "Cosine 线圈 X", state: "connected", driven_by: ["X_magnetic_field"] }),
-  coil("cos-y", "cosine", "y", { label: "Cosine 线圈 Y", state: "connected", driven_by: ["Y_magnetic_field"] }),
+  coil("cos-y", "cosine", "y", { wires: 12, label: "Cosine 线圈 Y", state: "connected", driven_by: ["Y_magnetic_field"] }),
 ];
 
 export const QUANTITIES: Quantity[] = [

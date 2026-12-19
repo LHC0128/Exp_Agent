@@ -30,7 +30,7 @@ function CoilFacts({ coil }: { coil: Coil }) {
   return (
     <>
       <dl className="sd-facts">
-        <dt>匝数</dt><dd>{turnsText(coil)}</dd>
+        <dt>{coil.wires ? "导线" : "匝数"}</dt><dd>{turnsText(coil)}</dd>
         <dt>阻值</dt><dd>{typeof coil.resistance_ohm === "number" ? ohmText(coil.resistance_ohm) : "没登记"}</dd>
         <dt>设计系数 K</dt><dd>{coil.design_K ? <span title={coil.design_K.note ?? undefined}>{coil.design_K.value} {coil.design_K.unit}</span> : "没登记"}</dd>
       </dl>

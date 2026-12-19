@@ -112,6 +112,7 @@ export function loopStatusText(loop: Loop): string | undefined {
 
 export function turnsText(coil: Coil): string {
   const { turns } = coil;
+  if (coil.wires) return `${coil.wires} 根`;
   if (turns === null || turns === undefined) return "没登记";
   if (typeof turns === "number") return `${turns} 匝`;
   if (turns.length > 1 && turns.every(count => count === turns[0])) return `${turns.length} 组，每组 ${turns[0]} 匝`;
