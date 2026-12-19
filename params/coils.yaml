@@ -40,7 +40,7 @@ coils:
     axis: x
     shape: helmholtz
     turns: [5, 5]
-    description: 三轴正交亥姆霍兹骨架中 x 轴的一对环：环外径 Φ90、内径 Φ75、轴向厚 8 mm，绕线槽 5 × 5 mm（槽底 R40），对环中心距 40 mm。5 匝（用户 2026-12-19 说明，按每环 5 匝记）；线径、电阻未登记。
+    description: 三轴正交亥姆霍兹骨架中 x 轴的一对环：环外径 Φ90、内径 Φ75、轴向厚 8 mm，绕线槽 5 × 5 mm（槽底 R40），对环中心距 40 mm。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。
     design_K:
       value: 777
       unit: Hz/mA
@@ -50,7 +50,7 @@ coils:
     axis: y
     shape: helmholtz
     turns: [5, 5]
-    description: 三轴正交亥姆霍兹骨架中 y 轴的一对环，尺寸同 hh-x。5 匝（用户 2026-12-19 说明，按每环 5 匝记）；线径、电阻未登记。
+    description: 三轴正交亥姆霍兹骨架中 y 轴的一对环，尺寸同 hh-x。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。
     design_K:
       value: 777
       unit: Hz/mA
@@ -60,7 +60,7 @@ coils:
     axis: z
     shape: helmholtz
     turns: [5, 5]
-    description: 三轴正交亥姆霍兹骨架中 z 轴的一对环，尺寸同 hh-x。5 匝（用户 2026-12-19 说明，按每环 5 匝记）；线径、电阻未登记。估算 K 约 777 Hz/mA，z14 的设计值为 610 Hz/mA，差 27%，实测 K 可以区分两者。
+    description: 三轴正交亥姆霍兹骨架中 z 轴的一对环，尺寸同 hh-x。每环 5 匝（用户 2026-12-19 确认）；线径、电阻未登记。估算 K 约 777 Hz/mA，z14 的设计值为 610 Hz/mA，差 27%，实测 K 可以区分两者。
     design_K:
       value: 777
       unit: Hz/mA
