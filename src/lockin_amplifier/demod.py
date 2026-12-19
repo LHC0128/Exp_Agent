@@ -516,7 +516,8 @@ def set_output_amplitude(instr, output_idx: int, amplitude_peak_v: float,
     """设置单个混频分量的峰值电压；HF2 内部换算为实际量程比例。"""
     if not math.isfinite(amplitude_peak_v) or amplitude_peak_v < 0:
         raise ValueError("输出峰值幅度必须是非负有限电压")
-    instr.demod_path(amplitude_idx)
+    if amplitude_idx not in instr.output_mixers:
+        raise ValueError(f"{instr.model} 的信号输出没有 {amplitude_idx} 号混频分量，可用 {list(instr.output_mixers)}")
     path = instr.sig_out_path(output_idx)
     factor = _output_voltage_factor(instr, output_idx)
     instr.set_double(f"{path}/amplitudes/{amplitude_idx}", amplitude_peak_v / factor)

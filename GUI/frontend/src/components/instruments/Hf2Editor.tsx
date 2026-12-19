@@ -83,12 +83,12 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
     </section>
     <section className="panel"><h3>Signal Output</h3>
       {outputs.map((output, index) => {
-        const mixer = snapshot.demod_idx;
+        const mixer = output.amplitude_index;
         const update = (patch: Partial<typeof output>) => setOutputs(outputs.map((item, position) => position === index ? { ...item, ...patch } : item));
         return <div key={output.index} className="lockin-output">
           <h4>输出 {output.index + 1} · {output.load} · {output.differential ? "差分电压" : "单端电压"}</h4>
           <div className="form-grid">
-            <Field label={`Demod ${mixer} 峰值幅度 (Vpeak)`} value={output.amplitudes_peak_v[mixer]} min={0} disabled={disabled || !output.writable} onChange={value => update({ amplitudes_peak_v: output.amplitudes_peak_v.map((amplitude, position) => position === mixer ? value : amplitude) })} />
+            <Field label={`${mixer} 号混频分量峰值幅度 (Vpeak)`} value={output.amplitudes_peak_v[mixer]} min={0} disabled={disabled || !output.writable} onChange={value => update({ amplitudes_peak_v: output.amplitudes_peak_v.map((amplitude, position) => position === mixer ? value : amplitude) })} />
             <Field label="直流偏置 (V)" value={output.offset_v} disabled={disabled || !output.writable} onChange={offset_v => update({ offset_v })} />
             <label><span>启用当前混频分量</span><input type="checkbox" disabled={disabled || !output.writable} checked={output.mixer_enabled[mixer]} onChange={event => update({ mixer_enabled: output.mixer_enabled.map((enabled, position) => position === mixer ? event.target.checked : enabled) })} /></label>
             <label><span>开启输出</span><input type="checkbox" disabled={disabled || !output.writable} checked={output.enabled} onChange={event => update({ enabled: event.target.checked })} /></label>

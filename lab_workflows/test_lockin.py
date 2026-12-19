@@ -11,7 +11,7 @@ import yaml
 from lockin_amplifier import (HF2Instrument, MFLIInstrument, LockinInstrument, DemodulatorConfig,
                              AuxOutConfig, DAQConfig, ScopeConfig, demod, auxout, daq,
                              acquire_scope, lockin_capabilities)
-from lockin_amplifier import instrument as core
+from lockin_amplifier import base as lockin_base, instrument as core
 from .common import WorkflowCancelled
 from .devices import create_lockin
 from . import instrument_config, instrument_control, lockin_control
@@ -136,6 +136,25 @@ class CoreTests(unittest.TestCase):
         self.assertFalse(instr.connected)
         server.disconnectDevice.assert_called_once_with("dev30661")
         server.disconnect.assert_called_once()
+
+    def test_connect_waits_for_device_released_by_previous_session(self):
+        """断开后约 2 s 内设备还报 In use：等它放开；一直被别人占用则到时限后报原错误。"""
+        busy = RuntimeError("Device 'DEV30661' is already in use with status: In use.")
+        instr, server = MFLIInstrument(device_id="dev30661"), Mock()
+        server.connectDevice.side_effect = [busy, busy, None]
+        server.getString.side_effect = ["MFLI", ""]
+        with patch.object(core._zi, "ziDAQServer", return_value=server), patch.object(lockin_base.time, "sleep") as sleep:
+            instr.connect()
+        self.assertTrue(instr.connected)
+        self.assertEqual(sleep.call_count, 2)
+
+        instr, server = MFLIInstrument(device_id="dev30661"), Mock()
+        server.connectDevice.side_effect = busy
+        with patch.object(core._zi, "ziDAQServer", return_value=server), patch.object(lockin_base, "RELEASE_TIMEOUT_S", 0.0):
+            with self.assertRaisesRegex(RuntimeError, "In use"):
+                instr.connect()
+        self.assertFalse(instr.connected)
+        server.connectDevice.assert_called_once()
 
     def test_options_are_read_back_from_device(self):
         instr = MFLIInstrument(device_id="dev30661")

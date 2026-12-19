@@ -3,12 +3,17 @@
 import logging
 import math
 import re
+import time
 from typing import TYPE_CHECKING, Literal, Optional, cast
 
 from hardware_gate import require_hardware_access
 from hardware_gate.journal import journaled
 
 logger = logging.getLogger(__name__)
+
+#: 断开后设备过约 2 s 才放开（2026-12-19 在 MFLI dev32501 上实测），这期间再连报「In use」，等它放开。
+RELEASE_TIMEOUT_S = 6.0
+RELEASE_POLL_S = 0.3
 
 if TYPE_CHECKING:
     from zhinst.core import ziDAQServer
@@ -89,6 +94,18 @@ class LockinInstrument:
     # 连接管理
     # ------------------------------------------------------------------
 
+    def _connect_device(self, server: "ziDAQServer") -> None:
+        """让数据服务器连接设备；设备刚断开、还没放开时短暂重试，一直被占用则抛出原错误。"""
+        deadline = time.monotonic() + RELEASE_TIMEOUT_S
+        while True:
+            try:
+                server.connectDevice(self.device_id, cast("Literal['USB', 'PCIe', '1GbE']", self.interface))
+                return
+            except RuntimeError as exc:
+                if "in use" not in str(exc).lower() or time.monotonic() >= deadline:
+                    raise
+            time.sleep(RELEASE_POLL_S)
+
     def connect(self) -> None:
         """连接到 LabOne 数据服务器并连接设备."""
         if _zi is None:
@@ -105,7 +122,7 @@ class LockinInstrument:
         # API Level 与接口名来自设备库，取值由 LabOne 在连接时校验。
         server = _zi.ziDAQServer(self.host, self.port, cast("Literal[0, 1, 4, 5, 6]", self.api_level))
         try:
-            server.connectDevice(self.device_id, cast("Literal['USB', 'PCIe', '1GbE']", self.interface))
+            self._connect_device(server)
             actual_model = server.getString(f"/{self.device_id}/features/devtype").upper()
             if not actual_model.startswith(self.model):
                 raise ValueError(f"配置型号 {self.model} 与实际设备 {actual_model} 不一致")
@@ -176,6 +193,11 @@ class LockinInstrument:
             if args[1] is None:
                 raise
             logger.exception("异常退出后的锁相连接清理失败")
+
+    @property
+    def output_mixers(self) -> tuple[int, ...]:
+        """信号输出的混频分量编号，即 ``sigouts/<n>/amplitudes/<编号>`` 存在的那些。"""
+        return tuple(range(int(self.capabilities["demodulators"])))
 
     # ------------------------------------------------------------------
     # 节点路径辅助

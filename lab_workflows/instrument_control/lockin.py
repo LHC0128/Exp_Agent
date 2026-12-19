@@ -37,14 +37,6 @@ def _read_hf2_state(record: DeviceRecord, instrument, demod_idx: int) -> dict[st
     }
 
 
-def _output_mixers(instrument) -> tuple[int, ...]:
-    """信号输出的混频分量编号；无 MF-MD 的 MFLI 用 1 号分量（与 ``MfliOutputDrive`` 一致）。"""
-    demods = int(instrument.capabilities["demodulators"])
-    if instrument.model == "MFLI" and demods == 1:
-        return (1,)
-    return tuple(range(demods))
-
-
 def _read_lockin_output_state(
     record: DeviceRecord, instrument, output_idx: int, *,
     mapping_key: str, safety_keys: list[str], writable: bool,
@@ -60,7 +52,7 @@ def _read_lockin_output_state(
     factor = demod._output_voltage_factor(instrument, output_idx, output_range)
     mfli = instrument.model == "MFLI"
     mixers = []
-    for mixer in _output_mixers(instrument):
+    for mixer in instrument.output_mixers:
         oscillator = int(instrument.get_int(f"/{device_id}/demods/{mixer}/oscselect"))
         mixers.append({
             "index": mixer,

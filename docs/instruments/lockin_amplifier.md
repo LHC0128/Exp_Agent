@@ -19,6 +19,7 @@
 `host:port` 是 Python 访问数据服务器的地址，`interface` 是数据服务器访问仪器测量单元的接口。访问 MFLI 内置服务器时，即使电脑使用 USB 或网线，接口仍为内部 `PCIe`；使用电脑本地服务器时，本机 USB RNDIS 链路报告为 `1GbE`。接口以服务器实际报告为准，扫描读取 `/zi/devices`，连接后可读取 `/dev30661/system/activeinterface`；不能仅凭接口名判断外部接线。设备库标签用于说明当前物理连接，不会固定服务器的链路。此区别见 [MFLI 官方连接说明](https://docs.zhinst.com/mfli_user_manual_cn/getting_started/labone_software_startup.html#available-devices)。
 USB 使用 Windows RNDIS 驱动，虚拟网卡名称可能显示为“以太网”。当前实机已核对：电脑 `192.168.150.245` 经 Zurich Instruments MF Instrument RNDIS 网卡连接仪器 `192.168.150.246:8010`，API 的服务器地址为 `127.0.0.1:8004`。USB 地址变化时更新下述服务器启动参数，而本地服务器地址保持不变。仪器原网口地址为 `192.168.124.109`。连接失败不自动回退。详见 [官方 USB 连接说明](https://docs.zhinst.com/mfli_user_manual_cn/getting_started/device_connectivity_instrument.html)。
 MFLI 的离线声明包含 MF-F5M、MF-MD、MF-DIG、MF-PID；连接后实际选件以设备回读为准。
+断开后设备约 2 s 才放开（2026-12-19 在 dev32501 上实测），这期间再连会报 In use；`connect()` 最多等 6 s，一直被占用才报错。
 
 HF2 与 MFLI 使用独立的电脑服务器：HF2 为 `ziServer.exe`（`127.0.0.1:8005`），
 MFLI 为 `ziDataServer.exe`（`127.0.0.1:8004`）。使用两种设备时应分别启用服务器，
@@ -197,6 +198,8 @@ NPZ 包含 `values_N`、`time_N`、`record_slices_N`；配置记录实际型号�
 已登记的上下限以该文件为准（如 `mfli_dev30661_signal_output_0` 为 ±10 V）；缺少上下限的输出 GUI 写入保持禁用，只允许关闭主输出。映射为线圈驱动的 Signal Output（`signal_output` 端点，如 `Y_magnetic_field`）在设备控制页单独成卡，经驱动层写直流偏置或关闭输出，限值取映射键与端口键交集，见 [物理量映射](../instrument_mapping.md#线圈驱动与能力声明)。
 
 配置限值后，主输出检查所有启用混频分量和偏置的总电压，并拒绝未经核对的外部信号叠加；写入失败会尽力关闭受影响通道。
+信号输出的混频分量编号由 `LockinInstrument.output_mixers` 给出：HF2 与装有 MF-MD 的 MFLI 按解调器编号，
+没有 MF-MD 的 MFLI 只有 1 号分量，解调器 0 的面板显示和操作的就是它。
 MFLI Aux 写入时设置硬件上下限、清除 Preoffset，并拒绝可能覆盖限幅的 Tip Protect。HF2 Aux 用主输入量程保守估算电压边界，不能提供 MFLI 的同等硬件限幅保证。
 
 ## 不等价实验与实机验收
