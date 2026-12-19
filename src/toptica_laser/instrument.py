@@ -17,10 +17,11 @@ class DLCProInstrument:
     驱动仅开放实验需要的写操作；扫描频率、电流限值和维修参数保持只读。
     """
 
+    # 与 params/safety_limits.yaml 的 probe_laser_* 一致，两处要一起改。
     CURRENT_MIN_MA = 200.0
     CURRENT_MAX_MA = 390.0
-    TEMPERATURE_MIN_C = 19.0
-    TEMPERATURE_MAX_C = 21.0
+    TEMPERATURE_MIN_C = 29.0
+    TEMPERATURE_MAX_C = 31.0
     PZT_MIN_V = 0.0
     PZT_MAX_V = 140.0
     SCAN_AMPLITUDE_MIN_VPP = 0.0

@@ -24,7 +24,7 @@ Probe 光功率由 `Probe_laser_power`（DG900 CH2）控制，与这台激光器
 | 控制量 | DLC pro 参数 | 安全范围 |
 |---|---|---|
 | 激光电流设定值 | `laser1:dl:cc:current-set` | 200～390 mA，且不超过实时 `current-clip` |
-| 激光温度设定值 | `laser1:dl:tc:temp-set` | 19～21 °C |
+| 激光温度设定值 | `laser1:dl:tc:temp-set` | 29～31 °C |
 | PZT 电压 | `laser1:scan:offset` | 0～140 V |
 | 扫描幅度 | `laser1:scan:amplitude` | 0～50 Vpp |
 | 扫描启停 | `laser1:scan:enabled` | 布尔值 |
@@ -60,7 +60,7 @@ with DLCProInstrument("192.168.124.68") as laser:
 
     # 写入前会执行驱动层安全校验并强制回读。
     laser.set_laser_current_ma(202.0)
-    laser.set_laser_temperature_c(20.3)
+    laser.set_laser_temperature_c(29.9)
     laser.set_pzt_voltage_v(80.0)
     laser.set_scan_amplitude_vpp(20.0)
     laser.set_scan_enabled(False)
@@ -104,6 +104,9 @@ Emission、Laser Enabled、电流、温度、PZT 和扫描状态。
 - PZT Scan Offset 约 `80.296 V`，实际电压约 `79.950 V`。
 - 扫描为 OFF，幅度 `34 Vpp`，频率约 `11 Hz`。
 - 当时 Emission 为 ON；因此本次实现和验证没有执行同值写入或任何远程关光操作。
+
+2026-12-19 只读回读：温度 `29.9 °C`，电流约 `229.3 mA`，PZT Scan Offset 约 `69.1 V`，扫描 OFF。
+工作点与 7 月不同，温度限值随之由 19～21 °C 改为 29～31 °C（用户确认）；限值文件与驱动各有一份，要一起改。
 
 后续现场验收必须在操作员监护下按顺序进行：
 
