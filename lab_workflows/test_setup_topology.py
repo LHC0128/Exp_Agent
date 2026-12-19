@@ -1,15 +1,18 @@
 """装置拓扑的无硬件回归：映射、线圈台账、端口档案与当前接线拼链，核对状态、预检钩子与实验可运行性。"""
 from __future__ import annotations
 
+import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
+from lab_workflows.experiments import list_experiments
 from lab_workflows.experiments.contracts import ExperimentDefinition
 from lab_workflows.setup_topology import (
-    SetupTopologyError, TopologyEndpoint, coil_object_names, endpoint_port_names, experiment_runnability,
-    resolve_topology, setup_topology_report, wiring_reminders,
+    SetupTopologyError, TopologyEndpoint, cached_mapping_errors, coil_object_names, endpoint_port_names, experiment_runnability,
+    resolve_topology, run_reminders, setup_topology_report, wiring_reminders,
 )
 
 DEVICES = {
@@ -312,10 +315,12 @@ def test_broken_mapping_raises(tmp_path):
 # ---------------------------------------------------------------- 预检钩子与实验可运行性
 
 
-def definition(experiment_id: str, keys: tuple[str, ...], drives: dict | None = None) -> ExperimentDefinition:
+def definition(experiment_id: str, keys: tuple[str, ...], drives: dict | None = None,
+               beam_geometry: str | None = None) -> ExperimentDefinition:
     return ExperimentDefinition(
         id=experiment_id, title=experiment_id, category="测试", family="测试", variant="测试", description="",
         data_type="Demo", required_devices=(), required_mapping_keys=keys, drive_requirements=drives or {},
+        beam_geometry=beam_geometry,
     )
 
 
@@ -401,17 +406,69 @@ def test_wiring_mismatch_is_a_reminder_and_keeps_experiment_runnable(tmp_path):
     assert item.keys == ["Y_magnetic_field"]
 
 
+def register_beam(root: Path, geometry: str | None) -> Path:
+    setup = {"label": "王湾装置", "mapping_file": "params/mapping.yaml", **({"beam_geometry": geometry} if geometry else {})}
+    (root / "params" / "setups.yaml").write_text(
+        yaml.safe_dump({"schema_version": 1, "active": "default", "setups": {"default": setup}}, allow_unicode=True), encoding="utf-8")
+    return root
+
+
+def test_beam_geometry_mismatch_is_only_a_reminder(tmp_path):
+    """光路不符写明要哪种、现在是哪种、在哪里改登记；任一边没登记时不提醒。"""
+    root = register_beam(write_root(tmp_path, FULL), "mx")
+    topology = resolve_topology(root)
+    assert topology.beam_geometry == "mx"
+    bell_bloom = definition("bb", ("lockin_demod0",), beam_geometry="bell-bloom")
+    [item] = experiment_runnability(topology, [bell_bloom], mapping_errors=lambda _: [])
+    assert item.runnable is True and item.errors == [] and item.beam_geometry == "bell-bloom"
+    [warning] = item.warnings
+    assert warning == bell_bloom.run_warnings(root)[0]
+    assert warning.startswith("这个实验要 Bell-Bloom 光路") and "「王湾装置」登记的是 Mx 光路" in warning and "装置拓扑页" in warning
+    assert run_reminders(definition("mx", ("lockin_demod0",), beam_geometry="mx"), topology) == []
+    assert run_reminders(definition("any", ("lockin_demod0",)), topology) == []
+    # 没有接线记录时仍核对光路；装置没登记光路时不提醒。
+    (root / "params" / "wiring.yaml").unlink()
+    assert bell_bloom.run_warnings(root) == [warning]
+    assert bell_bloom.run_warnings(register_beam(root, None)) == []
+
+
+def test_registering_beam_geometry_keeps_cached_mapping_errors(tmp_path):
+    """改光路登记不重算各实验能否运行；改映射、登记坏了再修好时重算。"""
+    root = register_beam(write_root(tmp_path, FULL), "mx")
+    calls = []
+    exp = SimpleNamespace(id="demo", _mapping_errors=lambda: calls.append(1) or [])
+    cached_mapping_errors(root)(exp)
+    cached_mapping_errors(register_beam(root, "bell-bloom"))(exp)
+    assert len(calls) == 1
+    (root / "params" / "setups.yaml").write_text("[", encoding="utf-8")
+    cached_mapping_errors(root)(exp)
+    cached_mapping_errors(register_beam(root, "mx"))(exp)
+    assert len(calls) == 2
+    os.utime(root / "params" / "mapping.yaml", ns=(1, 1))
+    cached_mapping_errors(root)(exp)
+    assert len(calls) == 3
+
+
+def test_pump_gated_experiments_declare_their_beam_geometry():
+    """用到 Pump 载波与门控的实验都要写明光路；投影噪声还没确认，确认后从名单里去掉。"""
+    unconfirmed = {"projection-noise"}
+    experiments = {item.id: item for item in list_experiments()}
+    gated = {key for key, item in experiments.items() if {"Pump_modulation", "Time_sequence"} <= set(item.required_mapping_keys)}
+    assert {key for key in gated if experiments[key].beam_geometry is None} == unconfirmed
+    assert {item.beam_geometry for key, item in experiments.items() if key.startswith("mx-")} == {"mx"}
+
+
 def test_definition_wiring_warnings_do_not_block_preflight(tmp_path, monkeypatch):
     """运行前提醒：接线记录与映射不一致时提醒，且不进预检错误；记录一致或没有记录时不提醒。"""
     exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
     moved = write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None)
-    [warning] = exp.wiring_warnings(moved)
+    [warning] = exp.run_warnings(moved)
     assert warning.startswith("Y_magnetic_field 接线记录与映射不一致")
     monkeypatch.chdir(moved)  # 预检按工作目录定位项目根
     assert not any("接线" in error for error in exp.preflight({}))
 
-    assert exp.wiring_warnings(write_root(tmp_path / "b", FULL)) == []
-    assert exp.wiring_warnings(tmp_path / "no_params") == []
+    assert exp.run_warnings(write_root(tmp_path / "b", FULL)) == []
+    assert exp.run_warnings(tmp_path / "no_params") == []
 
 
 def test_unexpected_error_while_checking_wiring_is_only_a_reminder(tmp_path, monkeypatch):
@@ -420,4 +477,4 @@ def test_unexpected_error_while_checking_wiring_is_only_a_reminder(tmp_path, mon
 
     monkeypatch.setattr("lab_workflows.setup_topology.resolve_topology", boom)
     exp = definition("demo", ("Y_magnetic_field",))
-    assert exp.wiring_warnings(write_root(tmp_path, FULL)) == ["未能核对接线：意外"]
+    assert exp.run_warnings(write_root(tmp_path, FULL)) == ["未能核对光路与接线：意外"]

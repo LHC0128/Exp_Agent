@@ -107,7 +107,15 @@
 
 .sd-light .beam { stroke: var(--tone); stroke-width: 9; opacity: .2; }
 .sd-light .ray { stroke: var(--tone); stroke-width: 1.6; }
+.sd-light path.beam, .sd-light path.ray { fill: none; stroke-linejoin: round; }
 .sd-light .head, .sd-light .source { fill: var(--tone); }
+.sd-light .dashed .ray { stroke-dasharray: 5 4; }
+.sd-light .dashed .beam { opacity: .1; }
+.sd-light .link, .sd-light .combiner { fill: none; stroke: var(--tone); stroke-width: 1.6; }
+.sd-light .source, .sd-part { cursor: pointer; }
+.sd-part rect { fill: var(--surface); stroke: var(--tone); stroke-width: 1.5; }
+.sd-part:hover rect { fill: color-mix(in srgb, var(--tone) 14%, var(--surface)); }
+.sd-svg .sd-part text { font-size: 11px; }
 .sd-svg .sd-light text { fill: var(--tone); font-weight: 650; }
 .sd-light .out { fill: var(--surface); stroke: var(--tone); stroke-width: 1.8; }
 .sd-light .out.dot { fill: var(--tone); stroke: none; }
@@ -119,6 +127,8 @@ path.sd-detector { fill: color-mix(in srgb, var(--series-3) 25%, var(--surface))
 .sd-card .head { display: flex; align-items: center; gap: 8px; height: 22px; padding: 2px 9px 0; }
 .sd-card .head strong { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tone); font-size: 12px; }
 .sd-card .head em { flex: none; color: var(--warn); font-size: 11px; font-style: normal; }
+.sd-card .head .state { flex: none; color: var(--muted); font-size: 11px; font-weight: 650; }
+.sd-card .head .state.lit { color: var(--warn); }
 .sd-card.unmapped { border-style: dashed; border-top-width: 1px; }
 .sd-card.unmapped p { margin: 0; padding: 2px 9px; color: var(--muted); font-size: 12px; }
 .sd-card.dim { border-top-color: color-mix(in srgb, var(--tone) 35%, var(--surface)); }
@@ -240,6 +250,7 @@ path.sd-detector { fill: color-mix(in srgb, var(--series-3) 25%, var(--surface))
 .sd-detail .sd-fold { margin: 0; padding: 11px 14px; border-bottom: 1px solid var(--border); }
 .sd-detail .sd-fold:last-child { border-bottom: 0; }
 .sd-detail .sd-fold > summary { color: var(--text-2); font-size: 13px; font-weight: 650; }
+.sd-detail .sd-beam { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .sd-detail .sd-fold > summary .st-pill { margin-left: 10px; font-size: 11px; }
 .sd-detail .sd-fold[open] > summary { margin-bottom: 10px; }
 .sd-detail .sd-fold > button { margin-top: 10px; padding: 7px 16px; font-size: 13px; }

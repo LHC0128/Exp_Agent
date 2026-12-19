@@ -37,7 +37,7 @@ DEFINITION = ExperimentDefinition(
     title="Mx Y RF Probe 光功率与失谐灵敏度优化",
     category="optimization",
     family="rf-sensitivity",
-    variant="mx-y-probe-power-pzt-grid",
+    variant="mx-y-probe-power-pzt-grid", beam_geometry="mx",
     description=(
         "固定 Pump，按 PZT 外层、Probe 功率内层蛇形扫描；支持固定 Probe 单点。"
         "运行页提供可勾选的采集／独立分析流程，节点编辑参数，顶部保存、预检和完整运行；"

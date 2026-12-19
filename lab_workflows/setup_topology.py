@@ -30,12 +30,16 @@
 ``params/wiring.yaml`` 与 ``params/mapping.yaml`` 成对，只记录使用这份映射的装置。当前装置用别的映射文件时不核对接线：
 各物理量记为 ``unprofiled``，``wiring_note`` 说明原因，运行前不提醒。
 
+光路
+- ``beam_geometry``：装置登记里的当前光路，没登记时为 None。实验在 definition.py 里用同名字段声明需要的光路，
+  两边都有且不同时，运行前提醒。
+
 供装置图使用的补充信息
 - ``coils``：台账里的全部线圈及画法 ``shape``，标出接着（connected）、候选（candidate）或没接（idle），
   附 research/current.yaml 里挂在该线圈上的标定参数。
 - ``timing``：驱动通道的触发与参考时钟来源，取自接线记录中同一通道的输入口与参考时钟口。
 
-核对结果只作提醒，不影响实验能否运行：能否运行由映射预检（物理量是否映射、驱动能力是否满足）决定。
+接线与光路的核对结果只作提醒，不影响实验能否运行：能否运行由映射预检（物理量是否映射、驱动能力是否满足）决定。
 """
 
 from __future__ import annotations
@@ -52,6 +56,7 @@ import yaml
 
 from .coil_registry import applicability, entry_coil_fields, load_coil_registry, mapping_connections
 from .instrument_config import ENDPOINT_FIELDS, MAPPING_KEY_ALIASES, load_device_definitions, resolve_mapping
+from .setups import BEAM_GEOMETRY_LABELS, BeamGeometry, DEFAULT_MAPPING_FILE, effective_setup, load_setup_registry
 from .wiring import WiringEndpoint, WiringPlan, WiringStorageError, read_wiring, wiring_catalog
 
 WiringStatus = Literal["consistent", "mismatch", "unwired", "unprofiled"]
@@ -202,6 +207,7 @@ class SetupTopology(_TopologyModel):
 
     setup_id: str | None = None
     setup_label: str | None = None
+    beam_geometry: BeamGeometry | None = None
     wiring_revision: str | None = None
     wiring_note: str | None = None
     issues: list[str] = Field(default_factory=list)
@@ -223,7 +229,10 @@ class DriveGap(_TopologyModel):
 
 
 class ExperimentRunnability(_TopologyModel):
-    """按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为接线提醒。"""
+    """按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为光路与接线提醒。
+
+    ``beam_geometry`` 是实验需要的光路，None 表示不挑光路或还没确认。
+    """
 
     id: str
     title: str
@@ -232,6 +241,7 @@ class ExperimentRunnability(_TopologyModel):
     errors: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     drives: list[DriveGap] = Field(default_factory=list)
+    beam_geometry: BeamGeometry | None = None
 
 
 class SetupTopologyReport(SetupTopology):
@@ -558,10 +568,8 @@ def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> Set
         raise SetupTopologyError(f"设备映射或设备库无法解析：{exc}") from exc
     topology = SetupTopology()
     try:
-        from .setups import DEFAULT_MAPPING_FILE, effective_setup, load_setup_registry
-
         setup = effective_setup(root)
-        topology.setup_id, topology.setup_label = setup.id, setup.label
+        topology.setup_id, topology.setup_label, topology.beam_geometry = setup.id, setup.label, setup.beam_geometry
         if setup.mapping_file != DEFAULT_MAPPING_FILE:
             # params/wiring.yaml 与 params/mapping.yaml 成对，只记录用这份映射的装置。
             owner = next((item.label for item in load_setup_registry(root).setups.values()
@@ -670,6 +678,20 @@ def wiring_reminders(definition: Any, topology: SetupTopology) -> list[str]:
     return reminders + [f"{'、'.join(keys)} 未核对接线：{reason}" for reason, keys in unchecked.items()]
 
 
+def beam_reminders(definition: Any, topology: SetupTopology) -> list[str]:
+    """实验需要的光路与装置登记的当前光路不同时的提醒；任一边没有登记时不提醒。"""
+    needed, current = definition.beam_geometry, topology.beam_geometry
+    if needed is None or current is None or needed == current:
+        return []
+    return [f"这个实验要 {BEAM_GEOMETRY_LABELS[needed]}，「{topology.setup_label}」登记的是 {BEAM_GEOMETRY_LABELS[current]}；"
+            "请先改光路，改完在装置拓扑页 Pump 光的详情里更新登记"]
+
+
+def run_reminders(definition: Any, topology: SetupTopology) -> list[str]:
+    """运行前的全部提醒：光路在前，接线在后。"""
+    return beam_reminders(definition, topology) + wiring_reminders(definition, topology)
+
+
 def reassignable(quantity: TopologyQuantity) -> bool:
     """该物理量能否在「换端口」里改：由信号源通道或锁相信号输出驱动。"""
     return quantity.endpoint is not None and PORT_KINDS.get(quantity.instrument) == quantity.endpoint.kind
@@ -692,10 +714,12 @@ def _mapping_files_key(root: Path) -> tuple[Any, ...]:
         from .setups import effective_mapping_path
 
         effective = effective_mapping_path(root)
+        active: Any = os.path.normcase(str(effective))
     except (OSError, ValueError):
-        effective = params / "mapping.yaml"
-    return (os.path.normcase(str(root.resolve())), *(
-        _mtime(path) for path in (params / "devices.yaml", params / "mapping.yaml", effective, params / "setups.yaml")))
+        effective, active = params / "mapping.yaml", _mtime(params / "setups.yaml")
+    # 装置登记只经「用哪份映射」影响结果；改名称、光路不让缓存作废。
+    return (os.path.normcase(str(root.resolve())), active, *(
+        _mtime(path) for path in (params / "devices.yaml", params / "mapping.yaml", effective)))
 
 
 def cached_mapping_errors(root: str | Path) -> Callable[[Any], list[str]]:
@@ -723,7 +747,7 @@ def cached_mapping_errors(root: str | Path) -> Callable[[Any], list[str]]:
 def experiment_runnability(
     topology: SetupTopology, definitions: Iterable[Any], *, mapping_errors: Callable[[Any], list[str]],
 ) -> list[ExperimentRunnability]:
-    """各实验按当前映射能否运行（映射预检，含驱动能力核对），附接线提醒；不读实验参数、不连接仪器。"""
+    """各实验按当前映射能否运行（映射预检，含驱动能力核对），附光路与接线提醒；不读实验参数、不连接仪器。"""
     from .steps.field_drive import CAPABILITY_ORDER
 
     result: list[ExperimentRunnability] = []
@@ -740,7 +764,8 @@ def experiment_runnability(
             ))
         result.append(ExperimentRunnability(
             id=definition.id, title=definition.title, runnable=not errors, keys=_experiment_keys(definition),
-            errors=errors, warnings=wiring_reminders(definition, topology), drives=drives,
+            errors=errors, warnings=run_reminders(definition, topology), drives=drives,
+            beam_geometry=definition.beam_geometry,
         ))
     return result
 

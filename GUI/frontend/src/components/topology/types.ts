@@ -8,6 +8,7 @@ export type Coil = Schemas["CoilInventoryItem"];
 export type Loop = Schemas["TopologyLoop"];
 export type Feed = Schemas["TopologyFeed"];
 export type Experiment = Schemas["ExperimentRunnability"];
+export type BeamGeometry = NonNullable<SetupTopologyReport["beam_geometry"]>;
 export type WiringStatus = Schemas["TopologyWiring"]["status"];
 export type MonitorResponse = Schemas["InstrumentMonitorResponse"];
 export type MonitorDevice = Schemas["MonitorDevice"];

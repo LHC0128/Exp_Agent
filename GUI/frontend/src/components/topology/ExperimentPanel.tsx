@@ -1,12 +1,16 @@
 import { Link } from "react-router-dom";
 
 import { capabilityText, plainText } from "./classify";
-import type { Experiment, Quantity } from "./types";
+import type { BeamGeometry, Experiment, Quantity } from "./types";
 
-/** 选实验的下拉框：不能运行的排在前面。 */
-export function ExperimentPicker({ experiments, value, onChange }: { experiments: Experiment[]; value: string; onChange: (id: string) => void }) {
+/** 实验需要的光路和现在登记的不同；任一边没有登记时不算。 */
+export const wrongBeam = (item: Experiment, beam?: BeamGeometry | null) => Boolean(beam && item.beam_geometry && item.beam_geometry !== beam);
+
+/** 选实验的下拉框：不能运行的排在前面，其次是光路不对的。 */
+export function ExperimentPicker({ experiments, beam, value, onChange }: { experiments: Experiment[]; beam?: BeamGeometry | null; value: string; onChange: (id: string) => void }) {
   const blocked = experiments.filter(item => !item.runnable);
-  const ready = experiments.filter(item => item.runnable);
+  const astray = experiments.filter(item => item.runnable && wrongBeam(item, beam));
+  const ready = experiments.filter(item => item.runnable && !wrongBeam(item, beam));
   const group = (label: string, items: Experiment[]) => items.length > 0 && <optgroup label={`${label}（${items.length}）`}>
     {items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
   </optgroup>;
@@ -14,7 +18,7 @@ export function ExperimentPicker({ experiments, value, onChange }: { experiments
     <label className="sd-picker"><span>看某个实验</span>
       <select value={value} onChange={event => onChange(event.target.value)}>
         <option value="">全部信号（{blocked.length ? `${blocked.length} 个实验现在不能运行` : "实验都能运行"}）</option>
-        {group("现在不能运行", blocked)}{group("能运行", ready)}
+        {group("现在不能运行", blocked)}{group("要先改光路", astray)}{group("能运行", ready)}
       </select>
     </label>
   );

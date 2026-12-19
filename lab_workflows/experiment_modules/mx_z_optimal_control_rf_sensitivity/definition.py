@@ -42,7 +42,7 @@ DEFINITION = ExperimentDefinition(
     title="Mx Z 最优控制 RF 灵敏度",
     category="measurement",
     family="rf-sensitivity",
-    variant="mx-z-optimal-control",
+    variant="mx-z-optimal-control", beam_geometry="mx",
     description=(
         "Y RF 幅度与偏置校验拒绝 NaN/Infinity。"
         '按配置启停 GS200 主场，叠加冻结的 Z 周期最优控制，以 X DC 和 Y RF 偏置补偿 XY 剩磁场。'

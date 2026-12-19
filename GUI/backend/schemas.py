@@ -26,6 +26,7 @@ from lab_workflows.wiring import (
     WiringResponse,
     WiringRevision,
 )
+from lab_workflows.setups import BeamGeometry
 
 
 class StrictModel(BaseModel):
@@ -59,11 +60,12 @@ class SetupUpdateBody(StrictModel):
     base_revision: str
     label: str | None = None
     archived: StrictBool | None = None
+    beam_geometry: BeamGeometry | None = None
 
     @model_validator(mode="after")
     def require_update(self):
-        if self.label is None and self.archived is None:
-            raise ValueError("至少提供装置名称或归档状态")
+        if self.label is None and self.archived is None and self.beam_geometry is None:
+            raise ValueError("至少提供装置名称、归档状态或光路")
         return self
 
 

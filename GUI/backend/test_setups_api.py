@@ -54,7 +54,7 @@ class SetupsAPITests(unittest.TestCase):
         registry = self.registry()
         self.assertEqual(registry["active"], "default")
         self.assertFalse(registry["stored"])
-        self.assertEqual(registry["setups"], [{"id": "default", "label": "默认装置", "archived": False}])
+        self.assertEqual(registry["setups"], [{"id": "default", "label": "默认装置", "archived": False, "beam_geometry": None}])
         self.assertEqual(len(registry["revision"]), 64)
         self.assertEqual(self.registry(), registry)
         self.assertEqual(set(self.root.rglob("*")), before)
@@ -64,7 +64,7 @@ class SetupsAPITests(unittest.TestCase):
         registry, setup_id = self.create_setup()
         self.assertEqual(registry["active"], "default")
         self.assertTrue(registry["stored"])
-        self.assertIn({"id": setup_id, "label": "磁力仪 B", "archived": False}, registry["setups"])
+        self.assertIn({"id": setup_id, "label": "磁力仪 B", "archived": False, "beam_geometry": None}, registry["setups"])
         self.assertEqual(self.registry(), registry)
         self.assertEqual((self.root / "params" / "mapping.yaml").read_bytes(), before_mapping)
         self.assertEqual((self.root / "params" / "setups" / setup_id / "mapping.yaml").read_bytes(), before_mapping)
@@ -109,14 +109,33 @@ class SetupsAPITests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["active"], "default")
-        self.assertIn({"id": setup_id, "label": "备用装置", "archived": True}, response.json()["setups"])
+        self.assertIn({"id": setup_id, "label": "备用装置", "archived": True, "beam_geometry": None}, response.json()["setups"])
         self.assertEqual(self.registry(), response.json())
         restored = self.client.patch(f"/api/setups/{setup_id}", json={
             "base_revision": response.json()["revision"], "archived": False,
         })
         self.assertEqual(restored.status_code, 200, restored.text)
-        self.assertIn({"id": setup_id, "label": "备用装置", "archived": False}, restored.json()["setups"])
+        self.assertIn({"id": setup_id, "label": "备用装置", "archived": False, "beam_geometry": None}, restored.json()["setups"])
         self.assertEqual(self.registry(), restored.json())
+
+    def test_patch_records_beam_geometry_and_rejects_unknown(self):
+        registry, setup_id = self.create_setup()
+        response = self.client.patch(f"/api/setups/{setup_id}", json={
+            "base_revision": registry["revision"], "beam_geometry": "bell-bloom",
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual({item["id"]: item["beam_geometry"] for item in response.json()["setups"]},
+                         {"default": None, setup_id: "bell-bloom"})
+        # 改名不动光路。
+        renamed = self.client.patch(f"/api/setups/{setup_id}", json={
+            "base_revision": response.json()["revision"], "label": "备用装置",
+        })
+        self.assertIn({"id": setup_id, "label": "备用装置", "archived": False, "beam_geometry": "bell-bloom"}, renamed.json()["setups"])
+        refused = self.client.patch(f"/api/setups/{setup_id}", json={
+            "base_revision": renamed.json()["revision"], "beam_geometry": "mz",
+        })
+        self.assertEqual(refused.status_code, 422, refused.text)
+        self.assertEqual(self.registry(), renamed.json())
 
     def test_patch_requires_label_or_archived(self):
         registry, setup_id = self.create_setup()

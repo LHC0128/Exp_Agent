@@ -219,6 +219,8 @@ class SetupRegistryTests(unittest.TestCase):
             yaml.safe_dump({"schema_version": 1, "active": "a", "setups": {
                 "a": {"label": "A", "mapping_file": "params/mapping.yaml"},
                 "b": {"label": "B", "mapping_file": "params/MAPPING.yaml"}}}).encode(),
+            *(yaml.safe_dump({"schema_version": 1, "active": "a", "setups": {
+                "a": {"label": "A", "mapping_file": "params/mapping.yaml", "beam_geometry": value}}}).encode() for value in ("MX", ["mx"])),
         ]
         for raw in cases:
             with self.subTest(raw=raw[:60]):

@@ -52,7 +52,7 @@ READOUT = AgentReadout(
 
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 正弦控制射频相位灵敏度",
-    category="measurement", family="z-chain", variant="mx-sine-control",
+    category="measurement", family="z-chain", variant="mx-sine-control", beam_geometry="mx",
     data_type=run_format.DATA_TYPE,
     description=(
         "Mx 正弦控制构型：GS200 常量主场 + MFLI Signal Output 1 的连续射频载波"

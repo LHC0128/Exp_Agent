@@ -54,7 +54,7 @@ READOUT = AgentReadout(
 
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 标准射频相位灵敏度测量",
-    category="measurement", family="z-chain", variant="mx-standard-no-pulse",
+    category="measurement", family="z-chain", variant="mx-standard-no-pulse", beam_geometry="mx",
     data_type=run_format.DATA_TYPE,
     description=(
         "标准 Mx（不打脉冲）构型：GS200 常量主场 + MFLI Signal Output 1 的连续射频载波"

@@ -234,8 +234,17 @@ python -m tools.delivery_check --task dev-tools-audit --candidate tools/delivery
 | 轴 | 物理量 | 说明 |
 |----|--------|------|
 | **Z** | 主磁场 $B$ | GS200 控制（Keithley 6221 已于 2026-12-18 退出，只保留驱动），对应 Larmor 频率主轴 |
-| **X** | 光传播方向 | Pump / Probe 光沿 X 传播 |
+| **X** | 探测方向 | Probe 光沿 X 传播 |
 | **Y** | RF / 横向控制方向 | 用于横向自旋激发、补偿场和调制控制 |
+
+Pump 光的方向由光路决定，每套装置在 `params/setups.yaml` 的 `beam_geometry` 登记现在是哪一种：
+
+| 光路 | `beam_geometry` | Pump 方向 | 泵浦方式 |
+|------|------|------|------|
+| Mx | `mx` | 沿 Z，与 Probe 垂直 | 连续泵浦，横向射频场驱动进动 |
+| Bell-Bloom | `bell-bloom` | 沿 X，与 Probe 同向 | 按拉莫尔频率周期泵浦 |
+
+Pump 光经 AOM 移频 100 MHz 后进气室：载波 `Pump_modulation` 经 RF 开关送到 AOM，`Time_sequence` 控制开关，直流高电平是连续泵浦，脉冲是周期泵浦。
 
 ## 仓库结构
 
@@ -679,7 +688,7 @@ mapping:
 不同 resource 的配对物理量由通道路由代理分别转发。X/Y/Z 线圈按物理量经
 `lab_workflows.steps.field_drive.resolve_drive()` 驱动，端点可为 DG 通道或 MFLI Signal Output
 （`endpoint: {kind: signal_output, index: 0}`），`rf_coil` 是 `Y_magnetic_field` 的历史别名；各实验在
-`drive_requirements` 声明所需能力，预检按当前映射核对。当前接法看 GUI「装置拓扑」页（`/topology`）。详细规则见
+`drive_requirements` 声明所需能力，预检按当前映射核对；`beam_geometry` 写明需要的光路，与装置登记的不同时运行前提醒。当前接法看 GUI「装置拓扑」页（`/topology`）。详细规则见
 `docs/instrument_mapping.md`。
 
 新模式连接后调用 `synchronize_connected_clocks()` 的约定见 [AGENTS.md](AGENTS.md)「硬件安全红线」；它按 `params/devices.yaml`

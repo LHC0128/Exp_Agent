@@ -11130,7 +11130,9 @@ export interface components {
         };
         /**
          * ExperimentRunnability
-         * @description 按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为接线提醒。
+         * @description 按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为光路与接线提醒。
+         *
+         *     ``beam_geometry`` 是实验需要的光路，None 表示不挑光路或还没确认。
          */
         ExperimentRunnability: {
             /** Id */
@@ -11147,6 +11149,8 @@ export interface components {
             warnings?: string[];
             /** Drives */
             drives?: components["schemas"]["DriveGap"][];
+            /** Beam Geometry */
+            beam_geometry?: ("mx" | "bell-bloom") | null;
         };
         /**
          * ExperimentWiringDiff
@@ -12481,6 +12485,8 @@ export interface components {
             coils?: components["schemas"]["CoilInventoryItem"][];
             /** Wiring Note */
             wiring_note?: string | null;
+            /** Beam Geometry */
+            beam_geometry?: ("mx" | "bell-bloom") | null;
         };
         /** SetupUpdateBody */
         SetupUpdateBody: {
@@ -12490,6 +12496,8 @@ export interface components {
             label?: string | null;
             /** Archived */
             archived?: boolean | null;
+            /** Beam Geometry */
+            beam_geometry?: ("mx" | "bell-bloom") | null;
         };
         /** StampedValue */
         StampedValue: {

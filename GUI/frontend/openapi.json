@@ -35404,6 +35404,21 @@
             },
             "type": "array",
             "title": "Drives"
+          },
+          "beam_geometry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mx",
+                  "bell-bloom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beam Geometry"
           }
         },
         "additionalProperties": false,
@@ -35414,7 +35429,7 @@
           "runnable"
         ],
         "title": "ExperimentRunnability",
-        "description": "按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为接线提醒。"
+        "description": "按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为光路与接线提醒。\n\n``beam_geometry`` 是实验需要的光路，None 表示不挑光路或还没确认。"
       },
       "ExperimentWiringDiff": {
         "properties": {
@@ -39608,6 +39623,21 @@
               }
             ],
             "title": "Wiring Note"
+          },
+          "beam_geometry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mx",
+                  "bell-bloom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beam Geometry"
           }
         },
         "additionalProperties": false,
@@ -39642,6 +39672,21 @@
               }
             ],
             "title": "Archived"
+          },
+          "beam_geometry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mx",
+                  "bell-bloom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beam Geometry"
           }
         },
         "additionalProperties": false,

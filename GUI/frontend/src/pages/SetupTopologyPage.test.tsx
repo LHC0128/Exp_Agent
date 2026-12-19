@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { coil, COILS, MONITOR, NOW, QUANTITIES, REPORT } from "../components/topology/testData";
+import { SetupProvider } from "../components/setups/SetupContext";
 import { SetupTopologyPage } from "./SetupTopologyPage";
 
 vi.mock("../components/topology/DriveReassignDialog", () => ({
@@ -28,6 +29,8 @@ let monitorReply: unknown;
 let refuse: { body: unknown; status: number } | undefined;
 /** 物理量映射的修订号；请求带的不是它就按修订过期拒绝。 */
 let mapping = "m";
+/** 装置登记里改过的光路。 */
+let beam: string | undefined;
 /** 让写入请求等到测试放行，再按给定内容失败或照常成功。 */
 let held: { promise: Promise<void>; fail?: string } | undefined;
 function holdWrite(fail?: string) {
@@ -42,7 +45,11 @@ async function open({ report = REPORT as unknown, monitor = IDLE as unknown, sta
   vi.stubGlobal("fetch", vi.fn(async (input: string, options: RequestInit = {}) => {
     const url = String(input), method = options.method ?? "GET", body = options.body ? JSON.parse(String(options.body)) : undefined;
     calls.push({ method, url, body });
-    if (url === "/api/setup-topology") return json(report, status);
+    if (url === "/api/setup-topology") return json({ ...report as object, ...beam && { beam_geometry: beam } }, status);
+    if (url.startsWith("/api/setups")) {
+      if (method === "PATCH") beam = body.beam_geometry;
+      return json({ revision: `s-${beam}`, active: "default", stored: true, setups: [{ id: "default", label: "王湾装置", archived: false, beam_geometry: beam ?? "mx" }] });
+    }
     if (url === "/api/control-targets") return json({ device_library_revision: "d", physical_mapping_revision: mapping, targets: TARGETS });
     if (url.startsWith("/api/control-targets/")) {
       const write = method === "PUT" ? held : undefined;
@@ -61,7 +68,7 @@ async function open({ report = REPORT as unknown, monitor = IDLE as unknown, sta
     }
     return json(monitorReply);
   }));
-  render(<MemoryRouter><SetupTopologyPage /></MemoryRouter>);
+  render(<MemoryRouter><SetupProvider><SetupTopologyPage /></SetupProvider></MemoryRouter>);
   if (status === 200) await screen.findByRole("group", { name: /装置剖面图/ });
 }
 const count = (url: string, method = "GET") => calls.filter(item => item.url === url && item.method === method).length;
@@ -71,7 +78,7 @@ const row = (key: string) => document.querySelector<HTMLElement>(`.sd-row[data-k
 const leaders = () => Array.from(document.querySelectorAll("[data-leader]"), item => item.getAttribute("data-leader"));
 const detail = () => within(screen.getByRole("complementary", { name: "详情" }));
 
-beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(NOW * 1000); channel = {}; refuse = undefined; held = undefined; mapping = "m"; calls.length = 0; });
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(NOW * 1000); channel = {}; refuse = undefined; held = undefined; beam = undefined; mapping = "m"; calls.length = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("装置图", () => {
@@ -155,7 +162,7 @@ describe("所选实验", () => {
   it("不能运行的排在前面；选中后不用的变淡，缺能力的写明改法", async () => {
     await open();
     const picker = screen.getByRole("combobox", { name: "看某个实验" });
-    expect(Array.from(picker.querySelectorAll("optgroup"), group => group.label)).toEqual(["现在不能运行（1）", "能运行（1）"]);
+    expect(Array.from(picker.querySelectorAll("optgroup"), group => group.label)).toEqual(["现在不能运行（1）", "要先改光路（1）", "能运行（1）"]);
     fireEvent.change(picker, { target: { value: "rf-sensitivity-aw" } });
     expect(row("Pump_laser_power")).toHaveClass("dim");
     expect(row("Z_magnetic_field")).not.toHaveClass("dim");
@@ -163,6 +170,55 @@ describe("所选实验", () => {
     const panel = within(screen.getByRole("region", { name: "所选实验" }));
     expect(panel.getByText("改法：把 Y方向磁场 改接到一台 DG 通道并更新映射")).toBeInTheDocument();
     expect(panel.getByRole("link", { name: "去实验页" })).toHaveAttribute("href", "/experiments/rf-sensitivity-aw");
+  });
+});
+
+describe("光路", () => {
+  const drawn = () => document.querySelector("[data-beam]")?.getAttribute("data-beam");
+  const needed = () => document.querySelector("[data-needed]")?.getAttribute("data-needed");
+
+  it("Mx 光路画出 AOM 与 RF 开关，点器件打开对应的一路", async () => {
+    await open();
+    expect(drawn()).toBe("mx");
+    fireEvent.click(screen.getByText("AOM"));
+    expect(detail().getByRole("heading", { name: "Pump调制" })).toBeInTheDocument();
+    expect(needed()).toBeUndefined();
+  });
+
+  it("所选实验要另一种光路时提醒，并标出 Pump 要改到哪里", async () => {
+    await open();
+    fireEvent.change(screen.getByRole("combobox", { name: "看某个实验" }), { target: { value: "t2-calibration" } });
+    expect(screen.getByText("光路不对，要 Bell-Bloom 光路")).toBeInTheDocument();
+    expect(screen.queryByText("✓ 能运行")).toBeNull();
+    expect([drawn(), needed()]).toEqual(["mx", "bell-bloom"]);
+  });
+
+  it("在 Pump 详情里改登记，装置图跟着换", async () => {
+    await open();
+    fireEvent.change(screen.getByRole("combobox", { name: "看某个实验" }), { target: { value: "t2-calibration" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mx 光路" }));
+    const button = detail().getByRole("button", { name: "登记为 Bell-Bloom 光路" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(drawn()).toBe("bell-bloom"));
+    expect(calls.find(item => item.method === "PATCH")).toMatchObject({ url: "/api/setups/default", body: { beam_geometry: "bell-bloom", base_revision: "s-undefined" } });
+    expect(needed()).toBeUndefined();
+    expect(screen.getByText("✓ 能运行")).toBeInTheDocument();
+  });
+
+  it("实验运行时不能改登记", async () => {
+    await open({ monitor: MONITOR });
+    fireEvent.click(screen.getByRole("button", { name: "Mx 光路" }));
+    await screen.findAllByText(/正在运行/);
+    expect(detail().getByRole("button", { name: "登记为 Bell-Bloom 光路" })).toBeDisabled();
+  });
+
+  it("没登记光路时写明，选实验也不判断对不对", async () => {
+    await open({ report: { ...REPORT, beam_geometry: null } });
+    expect(drawn()).toBe("unknown");
+    expect(screen.getByRole("button", { name: "光路没登记" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "看某个实验" }), { target: { value: "t2-calibration" } });
+    expect(needed()).toBeUndefined();
   });
 });
 

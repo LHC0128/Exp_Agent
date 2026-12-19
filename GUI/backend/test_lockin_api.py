@@ -14,7 +14,7 @@ from lab_workflows.common import CancellationToken
 
 class LockinApiTests(unittest.TestCase):
     def test_preflight_shows_scope_rate_without_connecting(self):
-        definition = SimpleNamespace(preflight=lambda values: [], wiring_warnings=lambda: [])
+        definition = SimpleNamespace(preflight=lambda values: [], run_warnings=lambda: [])
         values = {"HF2_DAQ_RATE": 200000, "HF2_DAQ_DURATION": 0.1, "HF2_DEMOD_IDX": 0}
         mapping = {"lockin_demod0": {"model": "MFLI", "acquisition_mode": "auto", "capabilities": {"options": ["DIG"]}}}
         with patch.object(main, "_experiment_or_404", return_value=definition), patch.object(main, "load_mapping", return_value=mapping):
@@ -24,7 +24,7 @@ class LockinApiTests(unittest.TestCase):
         self.assertEqual(result["acquisition"][0]["estimated_rate_Sa_s"], 234375)
 
     def test_partial_preflight_shows_all_default_stages(self):
-        definition = SimpleNamespace(preflight=lambda values: [], wiring_warnings=lambda: [])
+        definition = SimpleNamespace(preflight=lambda values: [], run_warnings=lambda: [])
         mapping = {"lockin_demod0": {"model": "MFLI", "capabilities": {"options": ["DIG", "MD"]}}}
         with patch.object(main, "_experiment_or_404", return_value=definition), patch.object(main, "load_mapping", return_value=mapping):
             result = main.experiment_preflight("rf-sensitivity-aw", main.ExperimentBody(parameters={"NOISE_RATE": 200000}))

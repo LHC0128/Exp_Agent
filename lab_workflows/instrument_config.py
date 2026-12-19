@@ -640,6 +640,7 @@ def instrument_config_snapshot(root: Path | None = None) -> dict[str, Any]:
         "resolved_mapping": _resolve_mapping_documents(devices, mappings),
         "setup_id": setup.id,
         "setup_label": setup.label,
+        "beam_geometry": setup.beam_geometry,
         "coils": coil_snapshot(mappings["mapping"], root),
     }
 

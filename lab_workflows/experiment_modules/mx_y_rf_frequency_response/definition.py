@@ -39,7 +39,7 @@ DEFINITION = ExperimentDefinition(
     title="Mx Y 向 RF 频率响应",
     category="measurement",
     family="rf-sensitivity",
-    variant="mx-y-frequency",
+    variant="mx-y-frequency", beam_geometry="mx",
     description=(
         "在 Mx 工作点嵌套扫描 Y RF 幅度和频率，采集 R(f)，用统一布洛赫稳态线形拟合弱驱动单峰与 Rabi 劈裂双峰。"
         "运行页按节点编辑参数、预检、完整运行或勾选分步执行；应用草稿后显式重跑，等待期间保持设备会话和硬件锁。"

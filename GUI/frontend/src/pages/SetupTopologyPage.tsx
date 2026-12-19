@@ -9,8 +9,10 @@ import { PageHead } from "../components/PageHead";
 import { buildDiagram, COIL_STATE, experimentView, triggeredBy } from "../components/topology/classify";
 import { DetailPanel } from "../components/topology/DetailPanel";
 import { DriveReassignDialog } from "../components/topology/DriveReassignDialog";
-import { ExperimentPanel, ExperimentPicker } from "../components/topology/ExperimentPanel";
+import { ExperimentPanel, ExperimentPicker, wrongBeam } from "../components/topology/ExperimentPanel";
 import { ago, deviceRows, isActive, monitorSummary, OUTPUT_STATE, routeRecords, snapshotRecord } from "../components/topology/monitor";
+import { useSetups } from "../components/setups/SetupContext";
+import { BEAM, PUMP_POWER } from "../components/topology/pump";
 import { SetupDiagram } from "../components/topology/SetupDiagram";
 import type { Quantity, Selection, SetupTopologyReport } from "../components/topology/types";
 import { useInstrumentMonitor } from "../components/topology/useInstrumentMonitor";
@@ -71,6 +73,13 @@ export function SetupTopologyPage() {
     if (drawn.current && revision && drawn.current !== revision) void load();
     drawn.current = revision ?? drawn.current;
   }, [revision, load]);
+  // 切换装置或改了光路登记后，装置图与控制目录一起重取。
+  const { registry } = useSetups();
+  const registered = useRef(registry?.revision);
+  useEffect(() => {
+    if (registered.current && registry && registered.current !== registry.revision) { void load(); void loadTargets(); }
+    registered.current = registry?.revision ?? registered.current;
+  }, [registry, load, loadTargets]);
 
   // 详情打开后图变窄、可横向滚动，把选中的那一路移到看得见的位置。
   useEffect(() => {
@@ -119,6 +128,9 @@ export function SetupTopologyPage() {
   const labelOf = (key: string) => quantities.find(item => item.key === key)?.label ?? key;
   const selectedKey = selection?.kind === "quantity" ? selection.key : undefined;
   const mismatched = quantities.filter(item => item.wiring.status === "mismatch");
+  const beam = data?.beam_geometry;
+  const astray = Boolean(experiment && wrongBeam(experiment, beam));
+  const beamText = beam ? BEAM[beam].name : "光路没登记";
   const select = (target: Selection) => setSelection(current => sameSelection(current, target) ? undefined : target);
   const chip = (item: Quantity, note?: string) => {
     const record = records.get(item.key);
@@ -140,8 +152,9 @@ export function SetupTopologyPage() {
         {mismatched.length > 0 && <div className="alert error" role="alert">接线记录和映射对不上：{mismatched.map(item => item.label).join("、")}。点开那一路看原因。</div>}
 
         <div className="sd-toolbar">
-          <ExperimentPicker experiments={experiments} value={experiment?.id ?? ""} onChange={setExperimentId} />
-          {experiment && <span className={`st-pill ${experiment.runnable ? "ok" : "bad"}`}>{experiment.runnable ? "✓ 能运行" : `✕ 不能运行${view!.gaps.size ? `，缺 ${view!.gaps.size} 路能力` : ""}`}</span>}
+          <ExperimentPicker experiments={experiments} beam={beam} value={experiment?.id ?? ""} onChange={setExperimentId} />
+          {experiment && !(experiment.runnable && astray) && <span className={`st-pill ${experiment.runnable ? "ok" : "bad"}`}>{experiment.runnable ? "✓ 能运行" : `✕ 不能运行${view!.gaps.size ? `，缺 ${view!.gaps.size} 路能力` : ""}`}</span>}
+          {experiment && astray && <span className="st-pill warn">光路不对，要 {BEAM[experiment.beam_geometry!].name}</span>}
           <div className="sd-actions">
             <button type="button" className="secondary" disabled={!controls.catalog || Boolean(running) || controls.busy}
               onClick={() => void controls.readAll()}>{controls.readingAll ? "正在读取…" : "读取全部"}</button>
@@ -157,6 +170,8 @@ export function SetupTopologyPage() {
           <section className="st-card sd-figure" aria-label="装置图">
             <div className={`sd-status ${summary?.tone ?? "idle"}`} role="status">
               <strong>{data.setup_label ?? data.setup_id ?? "没选装置"}</strong>
+              {quantities.some(item => item.key === PUMP_POWER) && <button type="button" className="sd-link" title={beam ? `${BEAM[beam].hint}；点开可改登记` : "点开登记"}
+                onClick={() => setSelection({ kind: "quantity", key: PUMP_POWER })}>{beamText}</button>}
               {records.size > 0 && <b className={openCount ? "on" : undefined} title={opened.map(item => item.label).join("、") || undefined}>{openCount ? `● ${openCount} 路开着` : unknown.length || unread.length ? "○ 已知的都关着" : "○ 都关着"}</b>}
               {records.size > 0 && unknown.length > 0 && <span title={unknown.map(item => item.label).join("、")}>另有 {unknown.length} 路没有记录</span>}
               {strays.length > 0 && <b className="on">● 另有 {strays.length} 路不在图上：{strays.map(row => `${row.device} ${row.where}`).join("、")}</b>}
@@ -168,7 +183,7 @@ export function SetupTopologyPage() {
             {controls.error && !selection && <div className="alert error" role="alert">{controls.error}</div>}
             {Object.keys(controls.writeErrors).filter(key => key !== selectedKey).map(key => <WriteError key={key} target={key} controls={controls} name={labelOf(key)} />)}
             <div className="sd-scroll" ref={figure} tabIndex={0} role="region" aria-label="装置剖面图，可左右滚动">
-              <SetupDiagram model={model} quantities={quantities} records={records} now={monitor.now} timing={timing} experiment={view}
+              <SetupDiagram beam={beam} needed={experiment?.beam_geometry} model={model} quantities={quantities} records={records} now={monitor.now} timing={timing} experiment={view}
                 selection={selection} onSelect={select} />
             </div>
             <details className="sd-legend"><summary>图例</summary><div>
@@ -188,7 +203,7 @@ export function SetupTopologyPage() {
               {timing && model.trigger && <p className="muted">{model.trigger.label}（{model.trigger.short_text}）触发：{triggeredBy(model.trigger.key, quantities).map(item => item.label).join("、") || "接线记录里没有接到任何一路"}</p>}
             </div>}
           </section>
-          {selection && <DetailPanel key={JSON.stringify(selection)} selection={selection} quantities={quantities} coils={coils} labels={labels} records={records} now={monitor.now}
+          {selection && <DetailPanel key={JSON.stringify(selection)} setup={data} selection={selection} quantities={quantities} coils={coils} labels={labels} records={records} now={monitor.now}
             restored={monitor.data?.restored ?? false} controls={controls} running={running} experiment={view} onSelect={setSelection} onReassign={setReassigning} onClose={() => setSelection(undefined)} />}
         </div>
 

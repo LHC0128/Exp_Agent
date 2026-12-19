@@ -33,7 +33,7 @@ class _ShutdownManager(Protocol):
 class Server(uvicorn.Server):
     """注入任务管理器；重复退出信号和异步取消都不绕过真实收尾。
 
-    已按 Uvicorn 0.51.0 核对：serve 在 capture_signals 内调用 _serve，
+    已按 Uvicorn 0.54.0 核对：serve 在 capture_signals 内调用 _serve，
     shutdown 先等待连接/请求，最后才关闭 lifespan。升级时须保留对应回归。
     """
 
@@ -61,6 +61,13 @@ class Server(uvicorn.Server):
             await super().shutdown(sockets=sockets)
         finally:
             await self._wait_for_shutdown()
+
+    async def _wait_tasks_to_complete(self) -> None:
+        # 父类等连接与请求清空后，还会逐个等监听器的 wait_closed()。Windows 上客户端先半关再重置时，
+        # asyncio 关闭套接字抛 ConnectionResetError，漏减该监听器的连接计数，wait_closed() 便永远不返回
+        # （2026-12-19 发布时停 GUI 卡死）。此时监听器已关闭，连接由 server_state 核对，不再等它。
+        self.servers = []
+        await super()._wait_tasks_to_complete()
 
     def _start_shutdown(self) -> asyncio.Future[None]:
         if self._shutdown_waiter is None:

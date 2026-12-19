@@ -90,7 +90,7 @@ READOUT = AgentReadout(
 
 DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, title="Mx 射频幅度与相位灵敏度扫描",
-    category="measurement", family="z-chain", variant="mx-rf-amplitude",
+    category="measurement", family="z-chain", variant="mx-rf-amplitude", beam_geometry="mx",
     data_type=run_format.DATA_TYPE,
     description=(
         "标准 Mx、正弦控制可单独扫描，也可在每个 Y 射频幅度依次测两种构型后再换档。"

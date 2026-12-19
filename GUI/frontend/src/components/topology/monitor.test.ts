@@ -50,6 +50,13 @@ describe("一行写得下的输出值", () => {
   ])("%s", (_, entries, text) => expect(headline(entries)).toBe(text));
 
   it("没有设置时为空", () => expect(headline([])).toBe(""));
+
+  it("一次配好的波形按各项的名字拆开，之后单独改的那一项算数", () => {
+    const applied = entry("apply_wave", { shape: "PULSe", freq: 120e3, amp: 5, offset: 2.5 }, NOW - 5);
+    expect(headline([applied, entry("frequency", 100e3)])).toBe("脉冲 100 kHz 5 Vpp 偏置 2.5 V");
+    // 早先的记录没有把 freq、amp 展开：不拿更早写的频率充数。
+    expect(headline([entry("frequency", 100e3, NOW - 9), entry("apply_wave", { shape: "PULSe", kwargs: "<dict>" })])).toBe("脉冲");
+  });
 });
 
 describe("数值与时间", () => {

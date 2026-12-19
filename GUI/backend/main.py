@@ -707,7 +707,8 @@ def add_setup(body: SetupCreateBody):
 @app.patch("/api/setups/{setup_id}")
 def patch_setup(setup_id: str, body: SetupUpdateBody):
     registry = _with_configuration_lock(lambda: update_setup(
-        setup_id, base_revision=body.base_revision, label=body.label, archived=body.archived, root=ROOT,
+        setup_id, base_revision=body.base_revision, label=body.label, archived=body.archived,
+        beam_geometry=body.beam_geometry, root=ROOT,
     ))
     return registry.public()
 
@@ -1184,7 +1185,7 @@ def experiment_preflight(experiment_id: str, body: ExperimentBody):
                 acquisition = acquisition_preflight(mapping.get("lockin_demod0") or mapping["lockin_demod1"], requests)
             except (KeyError, TypeError, ValueError) as exc:
                 errors.append(str(exc))
-    return {"ok": not errors, "errors": errors, "warnings": definition.wiring_warnings(), "acquisition": acquisition}
+    return {"ok": not errors, "errors": errors, "warnings": definition.run_warnings(), "acquisition": acquisition}
 
 
 @app.post("/api/experiments/{experiment_id}/derive")
