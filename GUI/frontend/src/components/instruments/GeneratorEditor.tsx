@@ -370,11 +370,11 @@ export function GeneratorEditor({ snapshot, route, onSaved, onError, limitText, 
           <section className="panel generator-panel" key={channel.number} aria-label={`CH${channel.number} ${channel.label}`}>
             <div className="generator-head">
               <div className="generator-chips">
-                <span className="generator-chip">CH{channel.number}</span>
+                {!compact && <span className="generator-chip">CH{channel.number}</span>}
                 {limitText && <span className="generator-chip">安全范围 {limitText}</span>}
                 <span className="generator-chip">负载 {loadText(channel.load)}</span>
                 {compact && <span className="generator-chip">{SHAPE_NAMES[key] ?? key}</span>}
-                <span className={`generator-chip${runMode !== "continuous" ? " mode-active" : ""}`}>{modeText(channel)}</span>
+                {(!compact || runMode !== "continuous") && <span className={`generator-chip${runMode !== "continuous" ? " mode-active" : ""}`}>{modeText(channel)}</span>}
               </div>
             </div>
             <OutputSwitch on={original.output} busy={saving !== undefined} offDisabled={channel.read_only} onDisabled={disabled} openWith={outputText(channel)}

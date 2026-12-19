@@ -53,7 +53,7 @@
 @keyframes sd-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--warn-2) 18%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .sd-status i { animation: none; } }
 .sd-scroll { overflow-x: auto; padding: 6px 6px 0; }
-.sd-svg { display: block; width: 100%; min-width: 940px; max-width: 1280px; margin: 0 auto; }
+.sd-svg { display: block; width: 100%; min-width: 820px; max-width: 1280px; margin: 0 auto; }
 
 /* 每路一种颜色，卡片、引线、线圈共用 */
 .tone-main { --tone: var(--series-1); }
@@ -248,4 +248,5 @@ path.sd-detector { fill: color-mix(in srgb, var(--series-3) 25%, var(--surface))
 .st-caps { display: flex; flex-wrap: wrap; gap: 4px; }
 .st-cap { padding: 1px 7px; border-radius: 5px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
 
+@media (max-width: 1700px) { .sd-stage.with-detail { grid-template-columns: minmax(0, 1fr) 330px; } }
 @media (max-width: 1000px) { .sd-stage.with-detail { grid-template-columns: minmax(0, 1fr); }.sd-detail { position: static; max-height: none; } }

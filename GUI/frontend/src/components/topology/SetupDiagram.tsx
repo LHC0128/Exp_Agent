@@ -89,7 +89,7 @@ function Row({ quantity, record, now, timing, gap, dimmed, selected, related, on
     <button type="button" className={cx("sd-row", dimmed && "dim", gap && "bad", selected && "selected", related && "related")}
       data-key={quantity.key} aria-pressed={selected} aria-label={spoken} onClick={onSelect}
       onMouseEnter={() => onHover(true)} onMouseLeave={() => onHover(false)} onFocus={() => onHover(true)} onBlur={() => onHover(false)}>
-      <span className="name"><strong title={quantity.label}>{shortLabel(quantity)}</strong>{record && <time>{ago(record.updated, now)}</time>}</span>
+      <span className="name"><strong title={quantity.label}>{shortLabel(quantity)}</strong>{record && !(now - (record.updated ?? 0) < 60) && <time>{ago(record.updated, now)}</time>}</span>
       <span className="port" title={quantity.endpoint_text}>
         <span>{quantity.short_text}</span>
         {status === "mismatch" && <em className="bad" title={wiring.hint}><TriangleAlert size={12} aria-hidden="true" />对不上</em>}

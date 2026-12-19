@@ -118,7 +118,7 @@ export function SetupTopologyPage() {
               <div>
                 <label className="sd-switch"><input type="checkbox" role="switch" checked={timing} onChange={event => setTiming(event.target.checked)} />显示触发和时钟</label>
                 <Link to="/instruments?view=mapping">物理量映射</Link><Link to="/instruments?view=control">仪器控制</Link><Link to="/instruments/ports">设备端口建档</Link>
-                <button type="button" className="sd-link" onClick={() => { void load(); void loadTargets(); }} disabled={loading}>{loading ? "读取中…" : "重新读取装置"}</button>
+                <button type="button" className="sd-link" onClick={() => { void load(); void loadTargets(); }} disabled={loading}>{loading ? "读取中…" : "重新载入配置"}</button>
               </div>
             </details>
           </div>
