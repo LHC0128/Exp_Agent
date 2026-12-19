@@ -205,7 +205,7 @@ describe("DriveReassignDialog", () => {
   });
 
   it("不支持的端点只说明原因；读取失败可重试", async () => {
-    replies["GET /options"] = () => ({ status: 409, code: "drive_not_reassignable", body: { detail: "请到「仪器控制 → 物理量映射」修改" } });
+    replies["GET /options"] = () => ({ status: 409, code: "drive_not_reassignable", body: { detail: "请到「设备配置 → 物理量映射」修改" } });
     const { onClose } = open();
     expect(await screen.findByRole("alert")).toHaveTextContent("物理量映射");
     expect(screen.queryByRole("button", { name: "保存记录" })).not.toBeInTheDocument();

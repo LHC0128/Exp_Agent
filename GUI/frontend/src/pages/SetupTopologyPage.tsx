@@ -1,12 +1,14 @@
 import { Unplug } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { api } from "../api";
+import { CONFIG_PAGES } from "../components/instruments/ConfigTabs";
 import { WriteError } from "../components/instruments/ControlTargetEditor";
 import { useControlTargets } from "../components/instruments/useControlTargets";
 import { PageHead } from "../components/PageHead";
 import { buildDiagram, COIL_STATE, experimentView, triggeredBy } from "../components/topology/classify";
+import { ROOMY } from "../components/topology/ControlBlock";
 import { DetailPanel } from "../components/topology/DetailPanel";
 import { DriveReassignDialog } from "../components/topology/DriveReassignDialog";
 import { ExperimentPanel, ExperimentPicker, wrongBeam } from "../components/topology/ExperimentPanel";
@@ -41,7 +43,9 @@ export function SetupTopologyPage() {
   const [loading, setLoading] = useState(true);
   const [experimentId, setExperimentId] = useState("");
   const [timing, setTiming] = useState(false);
-  const [selection, setSelection] = useState<Selection>();
+  // 旧的设备控制页地址会带着 target 跳过来，直接选中那一路。
+  const [params] = useSearchParams();
+  const [chosen, setSelection] = useState<Selection | undefined>(() => params.get("target") ? { kind: "quantity", key: params.get("target")! } : undefined);
   const [reassigning, setReassigning] = useState<Quantity>();
   const figure = useRef<HTMLDivElement>(null);
   const monitor = useInstrumentMonitor();
@@ -81,16 +85,18 @@ export function SetupTopologyPage() {
     registered.current = registry?.revision ?? registered.current;
   }, [registry, load, loadTargets]);
 
+  const labels = data?.capability_labels ?? {};
+  const quantities = useMemo(() => data?.quantities ?? [], [data]);
+  const coils = useMemo(() => data?.coils ?? [], [data]);
+  // 地址里的名字不一定是这套装置里有的。
+  const exists = chosen && (chosen.kind === "quantity" ? quantities.some(item => item.key === chosen.key) : coils.some(item => item.id === chosen.id));
+  const selection = exists ? chosen : undefined;
   // 详情打开后图变窄、可横向滚动，把选中的那一路移到看得见的位置。
   useEffect(() => {
     if (!selection) return;
     const target = figure.current?.querySelector(selection.kind === "quantity" ? `[data-key="${selection.key}"]` : `[data-coil="${selection.id}"]`);
     target?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [selection]);
-
-  const labels = data?.capability_labels ?? {};
-  const quantities = useMemo(() => data?.quantities ?? [], [data]);
-  const coils = useMemo(() => data?.coils ?? [], [data]);
   const model = useMemo(() => buildDiagram(quantities, coils), [quantities, coils]);
   const experiments = data?.experiments ?? [];
   const experiment = experiments.find(item => item.id === experimentId);
@@ -127,6 +133,7 @@ export function SetupTopologyPage() {
   const unknown = quantities.filter(item => switched.has(item.key) && !controls.targetErrors[item.key] && (records.get(item.key)?.state ?? "none") === "none");
   const labelOf = (key: string) => quantities.find(item => item.key === key)?.label ?? key;
   const selectedKey = selection?.kind === "quantity" ? selection.key : undefined;
+  const roomy = ROOMY.has(controls.catalog?.targets.find(item => item.mapping_key === selectedKey)?.kind ?? "");
   const mismatched = quantities.filter(item => item.wiring.status === "mismatch");
   const beam = data?.beam_geometry;
   const astray = Boolean(experiment && wrongBeam(experiment, beam));
@@ -160,13 +167,13 @@ export function SetupTopologyPage() {
               onClick={() => void controls.readAll()}>{controls.readingAll ? "正在读取…" : "读取全部"}</button>
             <MoreMenu>
                 <label className="sd-switch"><input type="checkbox" role="switch" checked={timing} onChange={event => setTiming(event.target.checked)} />显示触发和时钟</label>
-                <Link to="/instruments?view=mapping">物理量映射</Link><Link to="/instruments?view=control">仪器控制</Link><Link to="/instruments/ports">设备端口建档</Link>
+                <nav aria-label="设备配置"><small>设备配置</small>{CONFIG_PAGES.map(([id, label, to]) => <Link key={id} to={to}>{label}</Link>)}</nav>
                 <button type="button" className="sd-link" onClick={() => { void load(); void loadTargets(); }} disabled={loading}>{loading ? "读取中…" : "重新载入配置"}</button>
             </MoreMenu>
           </div>
         </div>
 
-        <div className={`sd-stage ${selection ? "with-detail" : ""}`}>
+        <div className={`sd-stage ${selection ? "with-detail" : ""} ${roomy ? "roomy" : ""}`}>
           <section className="st-card sd-figure" aria-label="装置图">
             <div className={`sd-status ${summary?.tone ?? "idle"}`} role="status">
               <strong>{data.setup_label ?? data.setup_id ?? "没选装置"}</strong>

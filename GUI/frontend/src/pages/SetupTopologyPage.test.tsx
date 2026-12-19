@@ -40,7 +40,7 @@ function holdWrite(fail?: string) {
 }
 const calls: { method: string; url: string; body?: { settings?: unknown } }[] = [];
 
-async function open({ report = REPORT as unknown, monitor = IDLE as unknown, status = 200 } = {}) {
+async function open({ report = REPORT as unknown, monitor = IDLE as unknown, status = 200, path = "/topology" } = {}) {
   monitorReply = monitor;
   vi.stubGlobal("fetch", vi.fn(async (input: string, options: RequestInit = {}) => {
     const url = String(input), method = options.method ?? "GET", body = options.body ? JSON.parse(String(options.body)) : undefined;
@@ -68,7 +68,7 @@ async function open({ report = REPORT as unknown, monitor = IDLE as unknown, sta
     }
     return json(monitorReply);
   }));
-  render(<MemoryRouter><SetupProvider><SetupTopologyPage /></SetupProvider></MemoryRouter>);
+  render(<MemoryRouter initialEntries={[path]}><SetupProvider><SetupTopologyPage /></SetupProvider></MemoryRouter>);
   if (status === 200) await screen.findByRole("group", { name: /装置剖面图/ });
 }
 const count = (url: string, method = "GET") => calls.filter(item => item.url === url && item.method === method).length;
@@ -308,13 +308,29 @@ describe("控制", () => {
     expect(screen.getByText("✕ 1 路没读到")).toHaveAttribute("title", "X方向磁场：连接超时");
   });
 
-  it("锁相解调和没有控制目标的一路不读仪器", async () => {
+  it("没有控制目标的一路不读仪器", async () => {
     await open();
-    fireEvent.click(row("lockin_demod0"));
-    expect(await detail().findByRole("link", { name: "仪器控制页" })).toHaveAttribute("href", "/instruments?view=control&target=lockin_demod0");
     fireEvent.click(row("Pump_laser_power"));
     expect(detail().getByText("这一路不能在界面上控制。")).toBeInTheDocument();
     expect(calls.filter(item => item.method === "POST")).toEqual([]);
+  });
+});
+
+describe("从旧的设备控制页地址跳来", () => {
+  it("直接选中地址里的那一路并读一次；设置项多的一路详情加宽", async () => {
+    await open({ path: "/topology?target=lockin_demod0" });
+    expect(detail().getByRole("heading", { level: 2 })).toHaveTextContent("锁相解调器 0");
+    await waitFor(() => expect(count("/api/control-targets/lockin_demod0/refresh", "POST")).toBe(1));
+    const stage = screen.getByRole("complementary", { name: "详情" }).parentElement!;
+    expect(stage).toHaveClass("with-detail", "roomy");
+    fireEvent.click(row("Z_magnetic_field"));
+    expect(stage).not.toHaveClass("roomy");
+  });
+
+  it("地址里的名字这套装置没有时照常打开，不留空栏", async () => {
+    await open({ path: "/topology?target=nope" });
+    expect(screen.queryByRole("complementary", { name: "详情" })).not.toBeInTheDocument();
+    expect(document.querySelector(".sd-stage")).not.toHaveClass("with-detail");
   });
 });
 
@@ -438,7 +454,9 @@ describe("页面上只留需要的", () => {
     for (const text of ["实验上报值", "设置变更记录", /明细表/, /记录为打开的输出/]) expect(screen.queryByText(text)).not.toBeInTheDocument();
     const more = screen.getByText("更多").closest("details")!;
     expect(more).not.toHaveAttribute("open");
-    for (const name of ["物理量映射", "设备端口建档"]) expect(within(more).getByRole("link", { name, hidden: true })).toBeInTheDocument();
+    const config = within(within(more).getByRole("navigation", { name: "设备配置", hidden: true }));
+    expect(config.getAllByRole("link", { hidden: true }).map(item => [item.textContent, item.getAttribute("href")])).toEqual([
+      ["设备库", "/instruments?view=library"], ["物理量映射", "/instruments?view=mapping"], ["装置", "/instruments?view=setups"], ["设备端口建档", "/instruments/ports"]]);
     expect(within(more).getByRole("switch", { name: "显示触发和时钟", hidden: true })).toBeInTheDocument();
   });
 });

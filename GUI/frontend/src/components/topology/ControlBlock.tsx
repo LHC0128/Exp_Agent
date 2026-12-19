@@ -6,9 +6,8 @@ import type { ControlTargets } from "../instruments/useControlTargets";
 import { ago, OUTPUT_STATE, type RouteRecord } from "./monitor";
 import type { Quantity } from "./types";
 
-/** 能直接在详情栏里改的几类；其余的留在仪器控制页。 */
-const EDITABLE = new Set(["generator", "current_source", "lockin_output", "tec"]);
-const ELSEWHERE: Record<string, string> = { laser: "激光电流、温度和出光", scope: "示波器设置", hf2: "锁相解调设置" };
+/** 设置项多、详情栏要加宽的几类，各段的小标题和开关也都露出来。 */
+export const ROOMY = new Set(["laser", "scope", "hf2"]);
 
 /** 程序写入和读回时留下的记录，没有读仪器时用它。 */
 function RecordFacts({ record, restored, now }: { record?: RouteRecord; restored: boolean; now: number }) {
@@ -33,8 +32,7 @@ export function ControlBlock({ quantity, controls, running, record, restored, no
   const target = controls.catalog?.targets.find(item => item.mapping_key === quantity.key);
   const snapshot = controls.snapshots[quantity.key];
   const failure = controls.targetErrors[quantity.key];
-  const editable = Boolean(target && EDITABLE.has(target.kind));
-  const due = editable && running === "" && !snapshot && !failure && !controls.busy;
+  const due = Boolean(target) && running === "" && !snapshot && !failure && !controls.busy;
   const { read } = controls;
   // 只在「该读而还没读」时触发；read 和 target 每次渲染都是新对象，不作依赖。
   useEffect(() => { if (due && target) void read(target); }, [due, quantity.key]);
@@ -48,19 +46,14 @@ export function ControlBlock({ quantity, controls, running, record, restored, no
       {record && facts}
     </section>;
   }
-  if (!editable) {
-    return <section aria-label="控制"><p>{ELSEWHERE[target.kind]}在<Link to={`/instruments?view=control&target=${encodeURIComponent(quantity.key)}`}>仪器控制页</Link>操作。</p>{record && facts}</section>;
-  }
   return <section aria-label="控制">
     {unwritten}
     <div className="sd-read">
       <span>{snapshot ? `仪器读数，${new Date(controls.readAt[quantity.key]).toLocaleTimeString("zh-CN", { hour12: false })}` : failure ? "没读到仪器" : "正在读取仪器…"}</span>
       <button type="button" className="secondary" disabled={controls.busy} onClick={() => void read(target)}>重新读取</button>
     </div>
-    {snapshot ? <div className="target-editor"><ControlTargetEditor key={quantity.key} target={target} snapshot={snapshot} controls={controls} compact /></div> : <>
-      {failure && <p className="alert error" role="alert">{failure}</p>}
-      {facts}
-    </>}
+    {failure && <p className="alert error" role="alert">{failure}</p>}
+    {snapshot ? <div className={`target-editor ${ROOMY.has(target.kind) ? "roomy" : ""}`}><ControlTargetEditor key={quantity.key} target={target} snapshot={snapshot} controls={controls} /></div> : facts}
     {quantity.key === "Z_magnetic_field" && <Link className="sd-elsewhere" to="/tools#z-arbitrary-control">Z 任意波控制：预览、加载与触发 →</Link>}
   </section>;
 }

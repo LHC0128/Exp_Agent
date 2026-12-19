@@ -1,5 +1,5 @@
 import { CELL, END_X, LEAD_GAP, REACH, SIDE_X, type Box } from "./geometry";
-import { BEAM, PUMP_CARRIER, PUMP_GATE, PUMP_POWER } from "./pump";
+import { BEAM, PUMP_CARRIER, PUMP_GATE, PUMP_LASER, PUMP_POWER } from "./pump";
 import type { BeamGeometry } from "./types";
 
 type Point = [number, number];
@@ -64,7 +64,7 @@ export function PumpPath({ beam, cy, card, mapped, dim, onSelect }: PumpPathProp
     {hasGate && <path className="sd-leader" d={mx ? `M${gx} ${gy + 10}V${ay - 10}` : `M${gx + 24} ${gy}H${ax - 17}`} />}
     <Beam points={toCell(shown, exit, cy, 5.5)} dashed={!beam} />
     {!mx && <path className="combiner" d={`M${ax - 7} ${cy - 1.5}l14 14`}><title>Pump 与 Probe 在这里合成一束</title></path>}
-    <rect className="source" x={lx - 14} y={ly - 11} width={28} height={22} rx={4} onClick={() => onSelect(PUMP_POWER)} />
+    <rect className="source" x={lx - 14} y={ly - 11} width={28} height={22} rx={4} onClick={() => onSelect(mapped(PUMP_LASER) ? PUMP_LASER : PUMP_POWER)}><title>Pump 激光器</title></rect>
     {hasAom && box(PUMP_CARRIER, "AOM", "声光调制器：Pump 光移频后进气室，移频量就是载波频率；没有载波就没有光", [ax, ay], 34)}
     {hasGate && box(PUMP_GATE, "RF 开关", "时序信号控制 AOM 载波的通断：一直通是连续泵浦，按拉莫尔频率开关是周期泵浦", [gx, gy], 48)}
     <text x={tx} y={ty} textAnchor={mx ? "start" : "end"}>Pump 光</text>

@@ -114,7 +114,7 @@ describe("路由按需加载", () => {
     renderLayout(path);
     expect(await screen.findByRole("heading", { name: "测试装置拓扑" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "装置拓扑" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("link", { name: "仪器监控" })).not.toBeInTheDocument();
+    for (const name of ["仪器监控", "仪器控制"]) expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
   });
 
   it("保留旧实验地址的重定向", async () => {

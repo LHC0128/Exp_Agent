@@ -31,6 +31,13 @@ describe("泵浦状态", () => {
     ]);
   });
 
+  it("激光器没出光时，后面几路都开着也没有 Pump 光", () => {
+    const laser = (laser_emission: boolean) => snapshotRecord({ type: "DLC_PRO", laser_emission, current_actual_ma: 250 } as unknown as DeviceSnapshot, new Date(NOW * 1000).toISOString())!;
+    const lit = (on: boolean) => pumpState(new Map([["probe_laser", laser(on)], ["Pump_modulation", CARRIER], ["Time_sequence", read({})]]));
+    expect(lit(false)).toMatchObject({ lit: false, hint: "激光器没有出光，没有 Pump 光" });
+    expect(lit(true)?.text).toBe("连续泵浦");
+  });
+
   it("记录不够、电平说不准或波形认不出时不下结论", () => {
     expect([state(undefined), state(read({ offset: 1.4 })), state(read({ shape: "USER" }))]).toEqual([undefined, undefined, undefined]);
   });

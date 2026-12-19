@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { FlaskConical, House, Menu, Moon, Network, PanelLeftClose, RefreshCw, SlidersHorizontal, Sun, Wrench, X } from "lucide-react";
+import { FlaskConical, House, Menu, Moon, Network, PanelLeftClose, RefreshCw, Sun, Wrench, X } from "lucide-react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { ExperimentCatalogPage } from "../pages/ExperimentCatalogPage";
@@ -21,7 +21,6 @@ const SetupTopologyPage = lazy(() => import("../pages/SetupTopologyPage").then((
 
 const nav = [
   ["/", "总览", House],
-  ["/instruments", "仪器控制", SlidersHorizontal],
   ["/topology", "装置拓扑", Network],
   ["/tools", "功能模块", Wrench],
   ["/experiments", "实验中心", FlaskConical],

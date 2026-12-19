@@ -23,17 +23,17 @@ export function WriteError({ target, controls, name }: { target: string; control
     <button type="button" className="secondary" onClick={() => controls.dismiss(target)}>知道了</button></div>;
 }
 
-/** 按回读到的仪器类型选编辑器。compact 用在窄栏：信号源只露出频率、幅度和偏置，其余折叠。 */
-export function ControlTargetEditor({ target, snapshot, controls, compact }: { target: ControlTarget; snapshot: DeviceSnapshot; controls: ControlTargets; compact?: boolean }) {
+/** 按回读到的仪器类型选编辑器。 */
+export function ControlTargetEditor({ target, snapshot, controls }: { target: ControlTarget; snapshot: DeviceSnapshot; controls: ControlTargets }) {
   const common = controls.editorProps(target);
   switch (snapshot.type) {
     case "SDS": return <ScopeEditor snapshot={snapshot} {...common} />;
     case "GS200": case "6221": return <CurrentSourceEditor snapshot={snapshot} {...common} />;
     case "DLC_PRO": return <LaserEditor snapshot={snapshot} {...common} />;
     case "TEC103": return <TecEditor snapshot={snapshot} {...common} />;
-    case "HF2": case "MFLI": return <Hf2Editor snapshot={snapshot} {...common} />;
+    case "HF2": case "MFLI": return <Hf2Editor snapshot={snapshot} job={controls.captures[target.mapping_key]} onCapture={controls.setCapture} {...common} />;
     case "LOCKIN_SIGNAL_OUTPUT": return <LockinOutputEditor snapshot={snapshot} limitText={limitText(target)} {...common} />;
-    case "DG4000": case "DG900": return <GeneratorEditor snapshot={snapshot} limitText={limitText(target)} compact={compact} {...common} />;
+    case "DG4000": case "DG900": return <GeneratorEditor snapshot={snapshot} limitText={limitText(target)} {...common} />;
     default: return null;
   }
 }

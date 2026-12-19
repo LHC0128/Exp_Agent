@@ -26,6 +26,13 @@ describe("物理量与线圈在图上的位置", () => {
     expect(coilCard(model, COILS.find(item => item.id === "hh-y")!)).toBeUndefined();
   });
 
+  it("激光器归在 Pump 光，Probe 光写明激光器不能程控", () => {
+    const model = buildDiagram(QUANTITIES, COILS);
+    expect(card(model, "pump").rows.map(item => item.key)).toEqual(["Pump_laser_power", "Pump_modulation", "Time_sequence", "probe_laser"]);
+    expect(card(model, "probe")).toMatchObject({ note: "激光器不能程控", notes: [] });
+    expect(card(model, "probe").rows.map(item => item.key)).toEqual(["Probe_laser_power"]);
+  });
+
   it("缺映射、没标线圈、线圈没确认都写出来", () => {
     const quantities = [byKey("Y_magnetic_field_AM"), { ...byKey("X_magnetic_field"), coils: [], coil_confirmed: null }, { ...byKey("Z_magnetic_field"), coil_confirmed: false }];
     const model = buildDiagram(quantities, COILS);
@@ -73,6 +80,6 @@ describe("所选实验与换端口", () => {
   });
 
   it("只有信号源通道和锁相信号输出能换端口", () => {
-    expect(QUANTITIES.filter(item => !canReassign(item)).map(item => item.key)).toEqual(["main_magnetic_field", "lockin_demod0"]);
+    expect(QUANTITIES.filter(item => !canReassign(item)).map(item => item.key)).toEqual(["main_magnetic_field", "lockin_demod0", "probe_laser"]);
   });
 });

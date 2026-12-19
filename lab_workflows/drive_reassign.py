@@ -54,7 +54,7 @@ from .wiring import (
 
 _Port = tuple[str, str]
 EDIT_WIRING = "请编辑 params/wiring.yaml 的 current，再用 python tools/wiring_show.py 检查"
-MAPPING_PAGE = "「仪器控制 → 物理量映射」"
+MAPPING_PAGE = "「设备配置 → 物理量映射」"
 
 
 class DriveReassignError(RuntimeError):

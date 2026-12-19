@@ -125,24 +125,21 @@ export function LaserEditor({ snapshot, route, onStart, onSaved, onError }: Lase
     && !snapshot.interlock_open;
   return (
     <>
-      <div className="workspace-head">
-        <div>
-          <Status tone={snapshot.emission ? "bad" : healthy ? "ok" : "work"}>
-            {snapshot.emission ? "EMISSION ON" : "EMISSION OFF"}
-          </Status>
-          <h2>{snapshot.label}</h2>
-          <p>
-            {snapshot.system_type} · {snapshot.controller_serial}
-            {" · "}Laser {snapshot.laser_head_serial}
-            {" · "}FW {snapshot.firmware_version}
-          </p>
-        </div>
+      <div className="laser-state">
+        <Status tone={snapshot.emission ? "bad" : healthy ? "ok" : "work"}>
+          {snapshot.emission ? "EMISSION ON" : "EMISSION OFF"}
+        </Status>
+        <small>
+          {snapshot.system_type} · {snapshot.controller_serial}
+          {" · "}Laser {snapshot.laser_head_serial}
+          {" · "}FW {snapshot.firmware_version}
+        </small>
       </div>
       {error && <div className="alert error">{error}</div>}
 
       <section className="panel laser-panel">
         <div className="panel-head">
-          <div><small>LASER 1 · PROBE</small><h3>激光与 PZT 参数</h3></div>
+          <div><small>LASER 1</small><h3>激光与 PZT 参数</h3></div>
           <div className="scan-control">
             <small>{scanEnabled ? "SCAN ON" : "SCAN OFF"}</small>
             <label className="switch" title="扫描启停">

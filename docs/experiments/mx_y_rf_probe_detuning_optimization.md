@@ -46,6 +46,8 @@ defaults_file: params/experiments/mx-y-rf-probe-detuning-optimization.yaml
 
 # Mx Y RF Probe 光功率与失谐灵敏度优化
 
+> **失谐轴的归属有误**：本实验扫描 PZT 的 DLC pro（`probe_laser`，激光头 24105）出的是 Pump 光（用户 2026-12-19 确认），所以 PZT 轴改变的是 Pump 光的波长；Probe 光的激光器不能程控。名称和下文的「Probe 失谐」是原来的写法，Probe 光功率轴不受影响。2026-07-27 的三次历史运行用的是同一个激光头，当时它接的是哪一路光没有记录，引用结果前要先核实。
+
 ## 离线模块与运行目录
 
 分析模块可在仓库外、未设置运行上下文时导入，不创建运行目录或产物；原公开导出保留。以 `python -m lab_workflows.experiment_modules.mx_y_rf_probe_detuning_optimization.analysis` 执行时，必须通过 `LAB_RUN_DIR` 指定具体目录；缺失或不存在时明确拒绝，不回退最新目录。薄脚本仍沿用各自的 CLI 参数规范。
@@ -69,7 +71,7 @@ defaults_file: params/experiments/mx-y-rf-probe-detuning-optimization.yaml
 
 ## 锁相设备与启动检查
 
-本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「仪器控制 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，保留原解调器索引。启动前检查频率与通道能力；MFLI 连接后回读实际选件，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
+本实验使用设备库中全系统选择的 HF2 或 MFLI；切换入口为「设备配置 → 设备库 → 锁相放大器」。主探测信号接所选设备的主电压输入，保留原解调器索引。启动前检查频率与通道能力；MFLI 连接后回读实际选件，EXT 时钟须核对 10 MHz 接线和锁定。历史 `HF2_*` 参数与 `hf2_configuration` 键继续兼容，代表本次实际选择的设备。具体差异、数据速率和安全范围见 [锁相接口说明](../instruments/lockin_amplifier.md)。
 
 ## 实验目标
 

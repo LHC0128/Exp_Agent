@@ -1,9 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api";
-import { InstrumentsPage } from "../../pages/InstrumentsPage";
 import type { ControlTarget, LockinOutputSnapshot } from "../../types/api";
 import { LockinOutputEditor } from "./LockinOutputEditor";
 
@@ -213,32 +211,5 @@ describe("锁相信号输出面板：只读与回读刷新", () => {
     expect(mode("直流")).toBeChecked();
     expect(screen.getByLabelText("电平")).toHaveValue("0.3");
     expect(screen.getByText("与仪器一致")).toBeInTheDocument();
-  });
-
-  it("在设备控制页里读取后写正弦，走 lockin-output 接口并刷新卡片", async () => {
-    mockApi.mockImplementation(async (url, options) => {
-      if (url === "/api/control-targets") {
-        return { device_library_revision: "lib", physical_mapping_revision: "map", targets: [target] } as never;
-      }
-      if (url === "/api/control-targets/Y_magnetic_field/refresh") {
-        return { target, snapshot: snapshot(), read_at: "2026-12-18T00:00:00Z" } as never;
-      }
-      if (url === "/api/control-targets/Y_magnetic_field/lockin-output" && options?.method === "PUT") {
-        return { target, snapshot: snapshot({ enabled: true }), read_at: "2026-12-18T00:00:01Z" } as never;
-      }
-      throw new Error(`未预期的接口: ${url}`);
-    });
-    render(<MemoryRouter initialEntries={["/instruments?view=control"]}><InstrumentsPage /></MemoryRouter>);
-    expect(await screen.findByText("MFLI · Signal Output 1")).toBeInTheDocument();
-    expect(screen.getByText("-1 ～ 1 V")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "读取" }));
-    fireEvent.click(await screen.findByRole("button", { name: "打开输出" }));
-    fireEvent.click(button("确认打开"));
-    expect(await screen.findByText("输出开着")).toBeInTheDocument();
-    const [, options] = mockApi.mock.calls.find(([url]) => String(url).endsWith("/lockin-output"))!;
-    expect(JSON.parse(String(options?.body))).toEqual({
-      device_library_revision: "lib", physical_mapping_revision: "map",
-      settings: { frequency_hz: 1234.5, amplitude_vpp: 0.5, offset_v: 0, output: true },
-    });
   });
 });

@@ -206,7 +206,7 @@ describe("1200B 独立设备登记", () => {
     expect(within(panel).getByLabelText("Resource")).toHaveValue("COM3");
     expect(within(panel).getByLabelText("序列号")).toHaveValue("0001");
     expect(within(panel).getByText(/1200B 无状态查询或成功应答/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "设备库" })).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "设备库" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "保存设备库" }));
     await waitFor(() => expect(mockApi.mock.calls.some(([, options]) => options?.method === "PUT")).toBe(true));
     const [, options] = mockApi.mock.calls.find(([, value]) => value?.method === "PUT")!;
@@ -261,7 +261,7 @@ describe("DHO900 独立示波器登记", () => {
     mockScopes(true);
     const view = renderLibraryRoute();
     const panel = (await screen.findByRole("heading", { name: pendingScope.label })).closest("section")!;
-    expect(screen.getByRole("button", { name: "设备库" })).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "设备库" })).toHaveAttribute("aria-current", "page");
     expect(within(panel).getByLabelText("设备类型")).toHaveValue("oscilloscope");
     expect(within(panel).getByRole("option", { name: "示波器（统一接口）" })).toHaveValue("oscilloscope");
     expect(within(panel).getByRole("option", { name: "Siglent SDS 示波器" })).toHaveValue("sds_acquisition");

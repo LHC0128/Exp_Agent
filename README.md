@@ -260,7 +260,7 @@ src/
   sensitivity_analysis/   # 灵敏度拟合、汇总与分析
   signal_generator/       # DG4000 / DG900 控制
   tec_controller/         # TEC103 控制
-  toptica_laser/          # TOPTICA DLC pro Probe 激光控制
+  toptica_laser/          # TOPTICA DLC pro Pump 激光控制
 
 experiments/
   *.ipynb                 # 交互式实验 Notebook
@@ -344,7 +344,7 @@ XY 与 Detection Chain 原会话入口保留默认参数和命令行启动，各
 | `gs200` | Yokogawa GS200 | 主磁场电流源控制 |
 | `keithley_6221` | Keithley 6221 | 精密直流、内部波形与易失性任意波控制 |
 | `tec_controller` | TEC103 | 温控器串口控制 |
-| `toptica_laser` | TOPTICA DLC pro | Probe 激光电流、温度、PZT 与扫描控制 |
+| `toptica_laser` | TOPTICA DLC pro | Pump 激光电流、温度、PZT 与扫描控制 |
 | `sensitivity_analysis` | 分析工具 | 拟合、灵敏度计算、结果汇总 |
 
 常规正式实验将 TEC103 视为可选控制设备：若设备库映射串口已被 TEC 桌面软件占用，
@@ -369,7 +369,7 @@ TEC103 升级期间温控为外部：设备库与映射不登记 TEC，实验不
 ## GUI 基础使用
 
 GUI 是运行在实验电脑本机的 Web 控制台，可用于读取和设置 GS200、Keithley 6221 电流源、
-TOPTICA DLC pro Probe 激光、DG4000、DG900 Pro、HF2 / MFLI、SDS 示波器等仪器，并运行仓库中
+TOPTICA DLC pro Pump 激光、DG4000、DG900 Pro、HF2 / MFLI、SDS 示波器等仪器，并运行仓库中
 已接入的实验流程。示波器采集位于“实验中心 → 示波器采集”，详见
 [示波器采集](docs/experiments/scope_capture.md)。
 
@@ -419,7 +419,7 @@ TOPTICA DLC pro Probe 激光、DG4000、DG900 Pro、HF2 / MFLI、SDS 示波器�
 
 ### 基本操作
 
-仪器选择与日常操作（物理量映射、设备库维护、设备控制读写与安全限值检查、Z 任意波
+仪器选择与日常操作（物理量映射、设备库维护、装置拓扑里的读写与安全限值检查、Z 任意波
 控制的加载与停止顺序）的完整步骤见 [GUI 使用说明](GUI/README.md#基本操作)。要点：
 
 - 设备选择在“物理量映射”与“设备库”中统一完成：均为草稿，点击保存后整批生效；
