@@ -58,7 +58,7 @@ devices:
   dlc_pro_53043:
     instrument: toptica_dlc_pro
     model: DLC_PRO
-    label: Probe 激光
+    label: Pump 激光
     resource: 192.168.124.68
     reference_clock: null
     connection:

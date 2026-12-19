@@ -1,4 +1,5 @@
 import { coilSlot, type CardId } from "./geometry";
+import { PUMP_CARRIER, PUMP_GATE, PUMP_LASER, PUMP_POWER } from "./pump";
 import type { Coil, Experiment, Feed, Loop, Quantity, WiringStatus } from "./types";
 
 /** 接线记录与映射的核对结果；图上用图标加文字，明细表用徽标。 */
@@ -14,17 +15,17 @@ export const COIL_STATE: Record<Coil["state"], string> = { connected: "接着", 
 /** 共同外触发：不驱动线圈，列在图外的说明里。 */
 export const TRIGGER_KEY = "Time_sequence_2";
 
-type CardDef = { id: CardId; title: string; keys: string[]; drive?: boolean };
+type CardDef = { id: CardId; title: string; keys: string[]; drive?: boolean; note?: string };
 /** 物理量在图上的位置。drive 卡片的第一个键驱动线圈，其余是附在它上面的调制。 */
 const CARDS: CardDef[] = [
-  { id: "pump", title: "Pump 光", keys: ["Pump_laser_power", "Pump_modulation", "Time_sequence"] },
+  { id: "pump", title: "Pump 光", keys: [PUMP_POWER, PUMP_CARRIER, PUMP_GATE, PUMP_LASER] },
   { id: "main", title: "主磁场", keys: ["main_magnetic_field"], drive: true },
   { id: "x", title: "X 方向", keys: ["X_magnetic_field", "X_magnetic_field_AM"], drive: true },
   { id: "y", title: "Y 方向", keys: ["Y_magnetic_field", "Y_magnetic_field_AM"], drive: true },
   { id: "z", title: "Z 方向", keys: ["Z_magnetic_field"], drive: true },
   { id: "heat", title: "加热", keys: ["Temp_Switch", "Heat_Control"] },
   { id: "readout", title: "读出", keys: ["lockin_demod0", "scope_waveform", "coil_current_scope"] },
-  { id: "probe", title: "Probe 光", keys: ["Probe_laser_power", "probe_laser", "Probe_AOM_Carrier", "Probe_AOM_AM"] },
+  { id: "probe", title: "Probe 光", keys: ["Probe_laser_power", "Probe_AOM_Carrier", "Probe_AOM_AM"], note: "激光器不能程控" },
 ];
 
 export type Card = {
@@ -35,6 +36,8 @@ export type Card = {
   drive?: Quantity;
   /** 图上画引线的线圈。 */
   coils: Coil[];
+  /** 写在标题旁的固定事实，不是缺项。 */
+  note?: string;
   /** 需要说明的缺项，如没有映射、没标线圈。 */
   notes: string[];
 };
@@ -69,7 +72,7 @@ export function buildDiagram(quantities: Quantity[], coils: Coil[]): DiagramMode
     else bySlot.set(slot, coil);
   }
   const drawn = coils.filter(coil => bySlot.get(coilSlot(coil) ?? "") === coil);
-  const cards = CARDS.map(({ id, title, keys, drive: drives }): Card => {
+  const cards = CARDS.map(({ id, title, keys, drive: drives, note }): Card => {
     const rows = keys.flatMap(key => byKey.get(key) ?? []);
     const drive = drives ? byKey.get(keys[0]) : undefined;
     const wanted = new Set((drive?.coils ?? []).map(coil => coil.id));
@@ -77,7 +80,7 @@ export function buildDiagram(quantities: Quantity[], coils: Coil[]): DiagramMode
     if (drives && !drive || !rows.length) notes.push("这套装置没有映射");
     else if (drive && !wanted.size) notes.push("没标接哪个线圈");
     else if (drive && drive.coil_confirmed === false) notes.push("没确认");
-    return { id, title: drive && wanted.size ? coilName(drive) : title, rows, drive, coils: drawn.filter(coil => wanted.has(coil.id)), notes };
+    return { id, title: drive && wanted.size ? coilName(drive) : title, rows, drive, coils: drawn.filter(coil => wanted.has(coil.id)), notes, note };
   });
   const placed = new Set([...CARDS.flatMap(card => card.keys), TRIGGER_KEY]);
   return {

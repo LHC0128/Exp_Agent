@@ -47,12 +47,12 @@ mapping:
     endpoint:
       kind: laser_channel
       index: 1
-    label: Probe 激光
+    label: Pump 激光
     current_safety_key: probe_laser_current
     temperature_safety_key: probe_laser_temperature
     pzt_safety_key: probe_laser_pzt_voltage
     scan_amplitude_safety_key: probe_laser_scan_amplitude
-    description: TOPTICA DLC pro Probe 激光；PZT 电压映射为 Laser 1 Scan Offset，扫描频率只读
+    description: TOPTICA DLC pro Pump 激光（键名 probe_laser 是登记时写错留下的）；PZT 电压映射为 Laser 1 Scan Offset，扫描频率只读
   X_magnetic_field_AM:
     instrument: signal_generator
     device_id: dg4e231500376

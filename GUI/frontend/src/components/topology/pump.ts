@@ -8,11 +8,12 @@ export const BEAM: Record<BeamGeometry, { name: string; hint: string }> = {
   "bell-bloom": { name: "Bell-Bloom 光路", hint: "Pump 沿 X，与 Probe 同向" },
 };
 
-/** Pump 链路上的三路信号：光功率、AOM 载波、RF 开关的门控。 */
+/** Pump 链路上的几路：激光器、光功率、AOM 载波、RF 开关的门控。激光器的键名是登记时写错留下的，为了读历史数据不改。 */
+export const PUMP_LASER = "probe_laser";
 export const PUMP_POWER = "Pump_laser_power";
 export const PUMP_CARRIER = "Pump_modulation";
 export const PUMP_GATE = "Time_sequence";
-export const PUMP_KEYS = new Set([PUMP_POWER, PUMP_CARRIER, PUMP_GATE]);
+export const PUMP_KEYS = new Set([PUMP_LASER, PUMP_POWER, PUMP_CARRIER, PUMP_GATE]);
 
 export type PumpState = { lit: boolean; text: string; hint: string };
 
@@ -21,9 +22,10 @@ const GATE_HIGH_V = 2, GATE_LOW_V = 0.8;
 
 /** 由载波与门控的记录推断 Pump 是连续还是周期；记录不够时为 undefined。 */
 export function pumpState(records: Map<string, RouteRecord>): PumpState | undefined {
-  const [power, carrier, gate] = [PUMP_POWER, PUMP_CARRIER, PUMP_GATE].map(key => records.get(key));
+  const [laser, power, carrier, gate] = [PUMP_LASER, PUMP_POWER, PUMP_CARRIER, PUMP_GATE].map(key => records.get(key));
   const closed = (record?: RouteRecord) => record?.state === "off" || record?.state === "shut";
   const dark = (why: string): PumpState => ({ lit: false, text: "没有光", hint: `${why}，没有 Pump 光` });
+  if (closed(laser)) return dark("激光器没有出光");
   if (closed(carrier)) return dark("AOM 载波关着");
   if (closed(gate)) return dark("门控关着");
   if (closed(power)) return dark("光功率设定关着");

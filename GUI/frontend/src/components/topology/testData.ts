@@ -63,6 +63,7 @@ export const QUANTITIES: Quantity[] = [
     wiring: { status: "unprofiled", reason: "端点 demod/0 不对应接线端口", port: null, expected: [], path: [], peers: [], coil_sources: [] },
   }),
   quantity("Probe_laser_power", "Probe光功率", "光功率 CH2"),
+  quantity("probe_laser", "Pump 激光", "Pump 激光 Laser 1", { instrument: "toptica_dlc_pro", model: "DLC_PRO", endpoint: { kind: "laser_channel", index: 1 } }),
 ];
 
 export const BLOCKED: Experiment = {

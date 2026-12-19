@@ -239,7 +239,7 @@ export function SetupDiagram({ beam, needed, model, quantities, records, now, ti
         return (
           <foreignObject key={card.id} x={box.x} y={box.y} width={box.w} height={box.h}>
             <div className={cx("sd-card", `tone-${card.id}`, dimCard(card) && card.rows.length > 0 && "dim", !card.rows.length && "unmapped")} role="group" aria-label={card.title} data-card={card.id}>
-              <div className="head"><strong title={card.title}>{card.title}</strong>{card.id === "pump" && pump && <span className={cx("state", pump.lit && "lit")} title={pump.hint}>{pump.lit ? "●" : "○"} {pump.text}</span>}{card.rows.length > 0 && card.notes.map(note => <em key={note}>{note}</em>)}</div>
+              <div className="head"><strong title={card.title}>{card.title}</strong>{card.id === "pump" && pump && <span className={cx("state", pump.lit && "lit")} title={pump.hint}>{pump.lit ? "●" : "○"} {pump.text}</span>}{card.rows.length > 0 && card.note && <span className="state">{card.note}</span>}{card.rows.length > 0 && card.notes.map(note => <em key={note}>{note}</em>)}</div>
               {card.rows.length === 0 ? <p>{card.notes.join("，")}</p>
                 : <div className="rows" style={{ gridTemplateColumns: `repeat(${slot.columns}, minmax(0, 1fr))`, gridTemplateRows: heights.map(value => `${value}px`).join(" ") }}>
                   {card.rows.map(item => <Row key={item.key} quantity={item} record={records.get(item.key)} now={now} timing={timingOf(item)}
