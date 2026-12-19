@@ -31,7 +31,7 @@
 - 筛要重算的运行：`results EXP` 每个运行带已记录的 `analysis_status` 与 `analysis_version`（不核对原始数据，秒回），顶层 `analysis_version_current` 是当前版本；版本不同或未分析的运行按 `results EXP RUN` 的 `reason` 补救。
 - 冷读耗时：GUI 重启后首次读大运行要逐字节核对原始数据，单运行实测 103–230 s，`compare` 两个大运行首调 234 s，之后约 1–10 s。宿主工具超时留 ≥ 300 s；命令被转后台或超时就再调一次，服务端已缓存。
 - 实验列表每条的 `hw` 是当前设备映射与已保存默认参数的离线硬件预检短字段：`ok` 可运行，`blocked: 原因` 当前硬件不能运行（如缺锁相选件），`unknown: 原因` 表示预检异常，`n/a` 表示归档/legacy 未评估；完整结果见实验详情的 `hardware_availability`（`available` 与 `reasons`），无需等到 `run` 预检才发现。
-- 装置拓扑：`topology [--experiment EXP] [--full]`（HTTP `GET /api/setup-topology`，MCP `lab_topology`）逐个物理量列出驱动仪器与端口、驱动能力 `caps`、线圈与回路、接线核对状态（`confirmed` 已确认一致、`unconfirmed` 接线未确认、`mismatch` 已确认但与映射不一致、`unprofiled` 端口未建档无法核对），并给出不能运行的实验及缺什么、怎么改；只读，不占硬件锁。接线核对只作提醒，不决定能否运行；已确认的接线与映射不一致时，`run` 报告的 `preflight_warnings`（`--dry-run` 为 `preflight.warnings`）会写明，先向用户核实线圈实际接在哪个端口。`run` 预检遇到线圈驱动能力不满足（如需要外触发无限 Burst 的 Y 接在 MFLI Signal Output 上）同样以退出码 2 拒绝，stderr 每项写明「需要 / 当前 / 改法」，按改法改映射或接线，不换实验参数绕过。
+- 装置拓扑：`topology [--experiment EXP] [--full]`（HTTP `GET /api/setup-topology`，MCP `lab_topology`）逐个物理量列出驱动仪器与端口、驱动能力 `caps`、线圈与回路、接线核对状态（`consistent` 接线记录与映射一致、`mismatch` 驱动端口没接到映射写的线圈、`unwired` 未标线圈且端口没有连线、`unprofiled` 端口未建档无法核对），并给出不能运行的实验及缺什么、怎么改；只读，不占硬件锁。原始记录在 `params/mapping.yaml`、`params/wiring.yaml`、`params/coils.yaml`，GUI 的装置拓扑页只给人看。接线核对只作提醒，不决定能否运行；接线记录与映射对不上时，`run` 报告的 `preflight_warnings`（`--dry-run` 为 `preflight.warnings`）会写明，先向用户核实线圈实际接在哪个端口。`run` 预检遇到线圈驱动能力不满足（如需要外触发无限 Burst 的 Y 接在 MFLI Signal Output 上）同样以退出码 2 拒绝，stderr 每项写明「需要 / 当前 / 改法」，按改法改映射或接线，不换实验参数绕过。
 
 ## 退出码
 

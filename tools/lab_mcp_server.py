@@ -410,7 +410,7 @@ def create_server(client: Any | None = None) -> Any:
 
     @server.tool(annotations=read_only)
     def lab_topology(experiment_id: str | None = None, full: bool = False) -> CallToolResult:
-        """只读装置拓扑：每个物理量（映射键）由哪台仪器哪个端口驱动、驱动能力 caps、线圈 coils 与回路 loop、接线核对状态 wiring（confirmed 已确认一致 / unconfirmed 接线未确认 / mismatch 已确认但与映射不一致 / unprofiled 端口未建档无法核对，非 confirmed 附 reason），以及各实验能否运行（blocked 列出缺什么与改法）。experiment_id 只看该实验用到的物理量并附完整 errors/warnings/drives；full=True 返回接口原样。"""
+        """只读装置拓扑：每个物理量（映射键）由哪台仪器哪个端口驱动、驱动能力 caps、线圈 coils 与回路 loop、接线核对状态 wiring（consistent 接线记录与映射一致 / mismatch 驱动端口没接到映射写的线圈 / unwired 未标线圈且端口没有连线 / unprofiled 端口未建档无法核对，非 consistent 附 reason），以及各实验能否运行（blocked 列出缺什么与改法）。experiment_id 只看该实验用到的物理量并附完整 errors/warnings/drives；full=True 返回接口原样。"""
         return result(call_topology(active, experiment_id=experiment_id, full=full))
 
     @server.tool(annotations=read_only)

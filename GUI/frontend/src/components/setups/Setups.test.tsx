@@ -60,7 +60,7 @@ describe("顶栏装置切换器", () => {
     expect(within(list).getByRole("button", { name: /默认装置/ })).toHaveAttribute("aria-current", "true");
     expect(within(list).getByRole("link", { name: "管理装置…" })).toHaveAttribute("href", "/instruments?view=setups");
     fireEvent.click(within(list).getByRole("button", { name: "备用装置" }));
-    expect(window.confirm).toHaveBeenCalledWith("切换装置会重新载入物理量映射与现场接线图；尚未保存的映射或接线草稿请先保存。继续切换到“备用装置”？");
+    expect(window.confirm).toHaveBeenCalledWith("切换装置会重新载入物理量映射；尚未保存的映射草稿请先保存。继续切换到“备用装置”？");
     expect(await screen.findByRole("button", { name: /当前装置：备用装置/ })).toBeInTheDocument();
     expect(screen.getByText("已切换到 备用装置")).toHaveAttribute("role", "status");
     expect(screen.getByLabelText("装置重载代数")).toHaveTextContent("1");
@@ -148,7 +148,7 @@ describe("装置管理", () => {
     expect(within(cell.closest("tr")!).getByRole("button", { name: "归档" })).toBeDisabled();
     expect(screen.getByText("当前装置不可归档，请先切换到其他装置")).toBeInTheDocument();
     expect(screen.getByText("目前只有默认装置；新建第二个装置后才会生成 params/setups.yaml")).toBeInTheDocument();
-    expect(screen.getByText("新建会复制来源装置的物理量映射与现场接线图，不改变当前装置")).toBeInTheDocument();
+    expect(screen.getByText("新建会复制来源装置的物理量映射，不改变当前装置")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "删除" })).not.toBeInTheDocument();
   });
   it("行内设为当前沿用确认及成功提示", async () => {

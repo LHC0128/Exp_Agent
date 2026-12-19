@@ -1,0 +1,21 @@
+/* 实验页「接线清单」：按要拆 / 要接 / 要设置分段的操作清单。 */
+.wiring-checklist { display: grid; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.wiring-checklist h2, .wiring-checklist h3, .wiring-checklist p { margin: 0; }
+.wiring-checklist-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wiring-checklist-head h2 { font-size: 1.08rem; }
+.wiring-checklist-head p { margin-top: 4px; color: var(--muted); font-size: .84rem; }
+.wiring-checklist-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.wiring-checklist-actions a { color: var(--accent); }
+.wiring-checklist-summary { font-size: .88rem; }
+.wiring-checklist-section { min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+.wiring-checklist-section.remove { border-left-color: var(--danger); }
+.wiring-checklist-section.add { border-left-color: var(--accent); }
+.wiring-checklist-section.set { border-left-color: var(--info); }
+.wiring-checklist-section h3 { margin-bottom: 8px; font-size: .95rem; }
+.wiring-checklist-section h3 small { color: var(--muted); font-weight: 400; font-size: .8rem; }
+.wiring-checklist-section ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: .88rem; line-height: 1.55; }
+.wiring-checklist-section label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.wiring-checklist-section input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; }
+.wiring-checklist-section label:has(input:checked) span { color: var(--muted); text-decoration: line-through; }
+.wiring-checklist-apply { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wiring-checklist-apply span { color: var(--muted); font-size: .8rem; }
