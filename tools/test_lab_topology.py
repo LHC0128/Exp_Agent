@@ -47,15 +47,14 @@ def cli(client, capsys):
 def test_compact_view_lists_one_line_per_quantity_and_blocked_experiments(cli):
     code, report, _ = cli("topology")
     assert code == EXIT_OK
-    assert set(report) == {"setup", "wiring_confirmed_on", "issues", "quantities", "experiments"}
-    assert report["wiring_confirmed_on"] == "2026-12-18"
+    assert set(report) == {"setup", "issues", "quantities", "experiments"}
     lines = {item["key"]: item for item in report["quantities"]}
     assert lines["X_magnetic_field"] == {
         "key": "X_magnetic_field", "drive": "DG4000 dg_xy CH1", "port": "王湾xy / ch1 / CH1 Output",
         "caps": ["dc", "sine", "burst", "infinite_burst", "arbitrary", "am"], "coils": ["hh-x", "cos-x"],
-        "loop": "x-dg", "wiring": "confirmed",
+        "loop": "x-dg", "wiring": "consistent",
     }
-    assert lines["Y_magnetic_field"]["wiring"] == "mismatch" and "不一致" in lines["Y_magnetic_field"]["reason"]
+    assert lines["Y_magnetic_field"]["wiring"] == "mismatch" and "线圈接在 MFLI" in lines["Y_magnetic_field"]["reason"]
     assert "caps" not in lines["Time_sequence_2"] and "coils" not in lines["Time_sequence_2"]
     assert lines["lockin_demod0"]["wiring"] == "unprofiled" and "port" not in lines["lockin_demod0"]
     assert report["experiments"]["total"] == 3 and report["experiments"]["runnable"] == 2
@@ -68,7 +67,7 @@ def test_experiment_filter_keeps_used_quantities_and_full_reasons(cli):
     assert code == EXIT_OK
     assert [item["key"] for item in report["quantities"]] == ["Y_magnetic_field", "lockin_demod0"]
     assert report["experiment"]["runnable"] is True
-    assert report["experiment"]["warnings"][0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert report["experiment"]["warnings"][0].startswith("Y_magnetic_field 接线记录与映射不一致")
     assert report["experiment"]["drives"] == [
         {"key": "Y_magnetic_field", "needs": ["sine"], "have": ["dc", "sine", "burst", "infinite_burst", "arbitrary", "am"],
          "missing": []}]

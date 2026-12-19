@@ -40,7 +40,7 @@ def test_report_lists_chains_and_experiment_runnability(tmp_path, client_for):
     response = client.get("/api/setup-topology")
     assert response.status_code == 200, response.text
     body = response.json()
-    assert {"setup_id", "wiring_revision", "wiring_confirmed_on", "issues", "quantities", "experiments",
+    assert {"setup_id", "wiring_revision", "issues", "quantities", "coils", "experiments",
             "capability_labels"} <= set(body)
     y = next(item for item in body["quantities"] if item["key"] == "Y_magnetic_field")
     assert y["wiring"]["status"] == "mismatch"
@@ -49,7 +49,7 @@ def test_report_lists_chains_and_experiment_runnability(tmp_path, client_for):
     result = {item["id"]: item for item in body["experiments"]}
     assert result["x-burst"]["runnable"] is True and result["x-burst"]["drives"][0]["missing"] == []
     assert result["y-sine"]["runnable"] is True and result["y-sine"]["errors"] == []
-    assert result["y-sine"]["warnings"][0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert result["y-sine"]["warnings"][0].startswith("Y_magnetic_field 接线记录与映射不一致")
 
 
 def test_broken_mapping_returns_500(tmp_path, client_for):

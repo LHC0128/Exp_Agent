@@ -33769,43 +33769,6 @@
         }
       }
     },
-    "/{path}": {
-      "get": {
-        "summary": "Frontend",
-        "operationId": "frontend__path__get",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/experiments/{experiment_id}/doc": {
       "get": {
         "summary": "Experiment Doc Sections",
@@ -36126,6 +36089,11 @@
               }
             ],
             "title": "Mapping Error"
+          },
+          "restored": {
+            "type": "boolean",
+            "title": "Restored",
+            "default": false
           }
         },
         "type": "object",
@@ -36141,7 +36109,8 @@
           "journal_dropped",
           "mapping_error"
         ],
-        "title": "InstrumentMonitorResponse"
+        "title": "InstrumentMonitorResponse",
+        "description": "``restored`` 为真表示数据来自上次存盘的记录（GUI 重启后还没有新任务上报）。"
       },
       "JsonValue": {},
       "Keithley6221DeviceSnapshot": {
@@ -39417,17 +39386,6 @@
             ],
             "title": "Wiring Revision"
           },
-          "wiring_confirmed_on": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wiring Confirmed On"
-          },
           "issues": {
             "items": {
               "type": "string"
@@ -39455,6 +39413,13 @@
             },
             "type": "array",
             "title": "Experiments"
+          },
+          "coils": {
+            "items": {
+              "$ref": "#/components/schemas/CoilInventoryItem"
+            },
+            "type": "array",
+            "title": "Coils"
           }
         },
         "additionalProperties": false,
@@ -39989,6 +39954,13 @@
           },
           "wiring": {
             "$ref": "#/components/schemas/TopologyWiring"
+          },
+          "short_text": {
+            "type": "string",
+            "title": "Short Text"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/TopologyTiming"
           }
         },
         "additionalProperties": false,
@@ -39998,10 +39970,11 @@
           "label",
           "instrument",
           "endpoint_text",
+          "short_text",
           "wiring"
         ],
         "title": "TopologyQuantity",
-        "description": "一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。"
+        "description": "一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。\n\n``short_text`` 是图上用的短名（如「王湾z CH1」）；``endpoint_text`` 仍是带设备库 ID 的完整写法。"
       },
       "TopologySeriesElement": {
         "properties": {
@@ -40033,9 +40006,9 @@
           "status": {
             "type": "string",
             "enum": [
-              "confirmed",
-              "unconfirmed",
+              "consistent",
               "mismatch",
+              "unwired",
               "unprofiled"
             ],
             "title": "Status"
@@ -40081,28 +40054,6 @@
             },
             "type": "array",
             "title": "Coil Sources"
-          },
-          "matches_current": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Matches Current"
-          },
-          "confirmed_on": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed On"
           }
         },
         "additionalProperties": false,
@@ -40112,7 +40063,7 @@
           "reason"
         ],
         "title": "TopologyWiring",
-        "description": "驱动端口在当前接线中的核对结果。\n\n- ``port``：端点对应的接线端口；``unprofiled`` 时为 None。\n- ``expected``：期望到达的接线对象（线圈对象名）；未标线圈的物理量为空。\n- ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。\n- ``peers``：驱动端口在 current 中的直接对端。\n- ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。\n- ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。"
+        "description": "驱动端口在当前接线中的核对结果。\n\n- ``port``：端点对应的接线端口；``unprofiled`` 时为 None。\n- ``expected``：期望到达的接线对象（线圈对象名）；未标线圈的物理量为空。\n- ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。\n- ``peers``：驱动端口在 current 中的直接对端。\n- ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。"
       },
       "UpdateBody": {
         "properties": {
@@ -42056,6 +42007,266 @@
           "last_applied"
         ],
         "title": "ZArbitraryStatus"
+      },
+      "CoilDesign": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "title": "CoilDesign"
+      },
+      "CoilInventoryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "axis": {
+            "type": "string",
+            "title": "Axis"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          },
+          "resistance_ohm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resistance Ohm"
+          },
+          "design_K": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoilDesign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "candidate",
+              "idle"
+            ],
+            "title": "State"
+          },
+          "driven_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Driven By"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/CoilParameter"
+            },
+            "type": "array",
+            "title": "Parameters"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "axis",
+          "description",
+          "state"
+        ],
+        "title": "CoilInventoryItem",
+        "description": "台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键。"
+      },
+      "CoilParameter": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "uncertainty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uncertainty"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "applicable": {
+            "type": "boolean",
+            "title": "Applicable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "quantity",
+          "value",
+          "unit",
+          "status",
+          "applicable"
+        ],
+        "title": "CoilParameter",
+        "description": "research/current.yaml 里挂在该线圈上的一条参数；回路已改等不适用情形写在 reason。"
+      },
+      "TopologyFeed": {
+        "properties": {
+          "input": {
+            "type": "string",
+            "title": "Input"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WiringEndpoint"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "input",
+          "source"
+        ],
+        "title": "TopologyFeed",
+        "description": "送进驱动通道的一路触发或参考时钟；``key`` 是来源端口对应的映射键，没有映射时为 None。"
+      },
+      "TopologyTiming": {
+        "properties": {
+          "trigger": {
+            "items": {
+              "$ref": "#/components/schemas/TopologyFeed"
+            },
+            "type": "array",
+            "title": "Trigger"
+          },
+          "clock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopologyFeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TopologyTiming"
       }
     }
   }

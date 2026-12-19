@@ -374,29 +374,20 @@ class ExperimentDefinition:
         self.defaults_saver(values)
 
     def wiring_warnings(self, root: Path | None = None) -> list[str]:
-        """接线 current 已人工确认、且与映射不一致时的运行前提醒；不影响能否运行。
-
-        current 未确认或接线记录读不出时返回空（拓扑页与 ``lab_client topology`` 另有提示）。
-        """
+        """接线记录与映射对不上时的运行前提醒；不影响能否运行。没有接线记录或读不出时返回空。"""
         if self.execution_mode != "typed_workflow":
             return []
-        from yaml import YAMLError
-
-        from ..common import find_project_root, load_yaml
+        from ..common import find_project_root
         from ..setup_topology import SetupTopologyError, resolve_topology, wiring_reminders
 
         root = root or find_project_root()
-        wiring_path = root / "params" / "wiring.yaml"
-        if not wiring_path.is_file():
+        if not (root / "params" / "wiring.yaml").is_file():
             return []
         try:
-            current = load_yaml(wiring_path).get("current") or {}
-            if not current.get("confirmed_on"):
-                return []
             topology = resolve_topology(root, drive_keys=self.effective_drive_requirements())
-        except (SetupTopologyError, YAMLError, OSError, AttributeError):
+        except SetupTopologyError:
             return []
-        return wiring_reminders(self, topology)[0]
+        return wiring_reminders(self, topology)
 
     def preflight(self, values: dict[str, Any]) -> list[str]:
         errors = self._mapping_errors()

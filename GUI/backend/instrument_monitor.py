@@ -299,7 +299,10 @@ class MonitorJob(BaseModel):
 
 
 class InstrumentMonitorResponse(BaseModel):
+    """``restored`` 为真表示数据来自上次存盘的记录（GUI 重启后还没有新任务上报）。"""
+
     job: MonitorJob | None
+    restored: bool = False
     phase: str | None
     final: bool
     updated_at: float | None

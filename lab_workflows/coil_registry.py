@@ -20,6 +20,8 @@ from .common import find_project_root
 
 SCHEMA_VERSION = 1
 AXES = ("x", "y", "z")
+# 装置拓扑图上的画法：套在桶外的多组线圈、贴桶内壁的小线圈、亥姆霍兹对、余弦绕组。
+SHAPES = ("stack", "solenoid", "helmholtz", "cosine")
 STATUSES = ("confirmed", "recorded", "recalled")
 _ID_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
@@ -74,6 +76,8 @@ def _validate_coil(coil_id: str, entry: Any) -> dict[str, Any]:
         raise ValueError(f"{where} 必须写 label 与 description")
     if entry.get("axis") not in AXES:
         raise ValueError(f"{where} 的 axis 只能是 {'/'.join(AXES)}")
+    if entry.get("shape") is not None and entry["shape"] not in SHAPES:
+        raise ValueError(f"{where} 的 shape 只能是 {'/'.join(SHAPES)}")
     aliases = entry.get("aliases", [])
     if not isinstance(aliases, list) or not all(_text(item) for item in aliases):
         raise ValueError(f"{where} 的 aliases 必须是文本列表")

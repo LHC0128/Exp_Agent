@@ -10630,23 +10630,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/{path}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Frontend */
-        get: operations["frontend__path__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/experiments/{experiment_id}/doc": {
         parameters: {
             query?: never;
@@ -11310,7 +11293,10 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             }[];
         };
-        /** InstrumentMonitorResponse */
+        /**
+         * InstrumentMonitorResponse
+         * @description ``restored`` 为真表示数据来自上次存盘的记录（GUI 重启后还没有新任务上报）。
+         */
         InstrumentMonitorResponse: {
             job: components["schemas"]["MonitorJob"] | null;
             /** Phase */
@@ -11331,6 +11317,11 @@ export interface components {
             journal_dropped: number;
             /** Mapping Error */
             mapping_error: string | null;
+            /**
+             * Restored
+             * @default false
+             */
+            restored: boolean;
         };
         JsonValue: unknown;
         /** Keithley6221DeviceSnapshot */
@@ -12406,8 +12397,6 @@ export interface components {
             setup_label?: string | null;
             /** Wiring Revision */
             wiring_revision?: string | null;
-            /** Wiring Confirmed On */
-            wiring_confirmed_on?: string | null;
             /** Issues */
             issues?: string[];
             /** Quantities */
@@ -12418,6 +12407,8 @@ export interface components {
             };
             /** Experiments */
             experiments?: components["schemas"]["ExperimentRunnability"][];
+            /** Coils */
+            coils?: components["schemas"]["CoilInventoryItem"][];
         };
         /** SetupUpdateBody */
         SetupUpdateBody: {
@@ -12568,6 +12559,8 @@ export interface components {
         /**
          * TopologyQuantity
          * @description 一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。
+         *
+         *     ``short_text`` 是图上用的短名（如「王湾z CH1」）；``endpoint_text`` 仍是带设备库 ID 的完整写法。
          */
         TopologyQuantity: {
             /** Key */
@@ -12597,6 +12590,9 @@ export interface components {
             coil_confirmed?: boolean | null;
             loop?: components["schemas"]["TopologyLoop"] | null;
             wiring: components["schemas"]["TopologyWiring"];
+            /** Short Text */
+            short_text: string;
+            timing?: components["schemas"]["TopologyTiming"];
         };
         /** TopologySeriesElement */
         TopologySeriesElement: {
@@ -12614,14 +12610,13 @@ export interface components {
          *     - ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。
          *     - ``peers``：驱动端口在 current 中的直接对端。
          *     - ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。
-         *     - ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。
          */
         TopologyWiring: {
             /**
              * Status
              * @enum {string}
              */
-            status: "confirmed" | "unconfirmed" | "mismatch" | "unprofiled";
+            status: "consistent" | "mismatch" | "unwired" | "unprofiled";
             /** Reason */
             reason: string;
             port?: components["schemas"]["WiringEndpoint"] | null;
@@ -12633,10 +12628,6 @@ export interface components {
             peers?: components["schemas"]["WiringEndpoint"][];
             /** Coil Sources */
             coil_sources?: components["schemas"]["WiringEndpoint"][];
-            /** Matches Current */
-            matches_current?: boolean | null;
-            /** Confirmed On */
-            confirmed_on?: string | null;
         };
         /** UpdateBody */
         UpdateBody: {
@@ -13351,6 +13342,86 @@ export interface components {
             /** Source Known */
             source_known: boolean;
             last_applied: components["schemas"]["ZArbitraryApplied"] | null;
+        };
+        /** CoilDesign */
+        CoilDesign: {
+            /** Value */
+            value: number;
+            /** Unit */
+            unit: string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * CoilInventoryItem
+         * @description 台账里的一个线圈；``driven_by`` 是把它标为当前或候选线圈的映射键。
+         */
+        CoilInventoryItem: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Axis */
+            axis: string;
+            /** Shape */
+            shape?: string | null;
+            /** Turns */
+            turns?: number | number[] | null;
+            /** Resistance Ohm */
+            resistance_ohm?: number | null;
+            design_K?: components["schemas"]["CoilDesign"] | null;
+            /** Description */
+            description: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "connected" | "candidate" | "idle";
+            /** Driven By */
+            driven_by?: string[];
+            /** Parameters */
+            parameters?: components["schemas"]["CoilParameter"][];
+        };
+        /**
+         * CoilParameter
+         * @description research/current.yaml 里挂在该线圈上的一条参数；回路已改等不适用情形写在 reason。
+         */
+        CoilParameter: {
+            /** Id */
+            id: string;
+            /** Quantity */
+            quantity: string;
+            /** Value */
+            value: number;
+            /** Uncertainty */
+            uncertainty?: number | null;
+            /** Unit */
+            unit: string;
+            /** Date */
+            date?: string | null;
+            /** Status */
+            status: string;
+            /** Applicable */
+            applicable: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * TopologyFeed
+         * @description 送进驱动通道的一路触发或参考时钟；``key`` 是来源端口对应的映射键，没有映射时为 None。
+         */
+        TopologyFeed: {
+            /** Input */
+            input: string;
+            source: components["schemas"]["WiringEndpoint"];
+            /** Key */
+            key?: string | null;
+        };
+        /** TopologyTiming */
+        TopologyTiming: {
+            /** Trigger */
+            trigger?: components["schemas"]["TopologyFeed"][];
+            clock?: components["schemas"]["TopologyFeed"] | null;
         };
     };
     responses: never;
@@ -34185,37 +34256,6 @@ export interface operations {
             };
             header?: never;
             path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    frontend__path__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                path: string;
-            };
             cookie?: never;
         };
         requestBody?: never;
