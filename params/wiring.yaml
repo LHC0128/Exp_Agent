@@ -66,6 +66,7 @@ objects:
   - 差分输出
   settings: []
 - name: MFLI 锁相放大器
+  device_id: mfli_dev30661
   ports:
   - 参考时钟 / 10 MHz In
   - 参考时钟 / 10 MHz Out

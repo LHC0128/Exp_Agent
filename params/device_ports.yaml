@@ -925,7 +925,7 @@ devices:
     direction: out
     modes: []
     selected_mode: null
-  device_library_id: gs200_90z631552
+  device_library_id: gs200_192_168_124_41
 - id: coil-scope
   name: DHO900 线圈电流示波器
   model: DHO900
