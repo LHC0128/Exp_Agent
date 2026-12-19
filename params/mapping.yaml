@@ -96,25 +96,15 @@ mapping:
     coil: [hh-x, cos-x]
     loop: x-dg-20261218
   Y_magnetic_field:
-    instrument: signal_generator
-    device_id: dg4e261300664
+    instrument: lockin_amplifier
+    device_id: mfli_dev30661
     endpoint:
-      kind: channel
-      index: 2
+      kind: signal_output
+      index: 0
     label: Y方向磁场
-    description: 输出大小对应着Y方向磁场，一般为任意波，范围-10到10 V
+    description: MFLI Signal Output 1 驱动 Y 线圈（射频与直流偏置 offset）；2026-12-18 起王湾xy CH2 已与 Y 线圈断开。rf_coil 为本条别名
     coil: [hh-y, cos-y]
-    loop: y-dg-20261218
-  rf_coil:
-    instrument: signal_generator
-    device_id: dg4e261300664
-    endpoint:
-      kind: channel
-      index: 2
-    label: RF 线圈 (Y方向)
-    description: RF 线圈驱动（MORS 扫频 / T2 FID 脉冲），与 Y_magnetic_field 共用同一物理通道
-    coil: [hh-y, cos-y]
-    loop: y-dg-20261218
+    loop: y-mfli-20261218
   Pump_modulation:
     instrument: signal_generator
     device_id: dg9q275000733
@@ -166,10 +156,7 @@ mapping:
     label: 线圈电流示波器
     description: DHO900 测线圈回路 10 Ω 采样电阻电压，并以信号源同步输出触发
 constraints:
-  shared_channel_groups:
-    y_field_rf:
-    - Y_magnetic_field
-    - rf_coil
+  shared_channel_groups: {}
   colocation_groups:
     z_sequence:
     - Z_magnetic_field
@@ -177,10 +164,6 @@ constraints:
     laser_power:
     - Pump_laser_power
     - Probe_laser_power
-    xy_field:
-    - X_magnetic_field
-    - Y_magnetic_field
-    - rf_coil
     xy_am:
     - X_magnetic_field_AM
     - Y_magnetic_field_AM

@@ -9,11 +9,15 @@ import yaml
 
 import numpy as np
 import pytest
+from lockin_amplifier import MFLIInstrument
 
-from . import workflow
+from . import preparation, workflow
 from .models import T2CalibrationParams
-from ...common import WorkflowCancelled
+from ...common import WorkflowCancelled, load_mapping
+from ...steps import field_drive
 from ...steps.run_directory import RunDirectory
+from ...steps.session import DeviceSession
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 
 
 ACQUISITION_CASES = {
@@ -39,6 +43,7 @@ def rig(tmp_path, monkeypatch):
     (tmp_path / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")  # 本模块 DG 用例的基准拓扑：Y 在 X 所在 DG 的 CH2
     events = []
     state = {"enabled": True, "reads": 0, "fault": None, "original": OSError("原始采集错误")}
     time = np.arange(-20, 1980, dtype=float) / 1e6
@@ -82,9 +87,20 @@ def rig(tmp_path, monkeypatch):
             state["last_result"] = result
             return result
 
-    devices = {"laser": Generator(), "scope": Scope(), "acquirer": Acquirer(),
-               "temp_switch": object(), "x_field": Generator(), "y_field": Generator(), "z_field": Generator()}
-    channels = {"probe": 2, "temp_switch": 2, "x_field": 1, "y_field": 2, "z_field": 1}
+    class Drive:
+        def __init__(self, key):
+            self.key, self.device, self.mode = key, Generator(), "unknown"
+
+        def safe_off(self):
+            events.append(("field_off", self.key))
+            self.mode = "off"
+
+        def snapshot(self):
+            return {"key": self.key, "backend": "dg_channel", "commanded": {"mode": self.mode}}
+
+    devices = {"laser": Generator(), "scope": Scope(), "acquirer": Acquirer(), "temp_switch": object()}
+    channels = {"probe": 2, "temp_switch": 2}
+    drives = {key: Drive(key) for key in preparation.FIELD_NAMES.values()}
     config = SimpleNamespace(acquire_delay=0.002, timebase_scale=0.0002, horizontal_divisions=10,
                              channels=[SimpleNamespace(scale=0.1) for _ in range(4)])
 
@@ -94,7 +110,7 @@ def rig(tmp_path, monkeypatch):
             raise OSError("温控恢复错误")
         state["enabled"] = enabled
 
-    def shutdown(*args):
+    def shutdown(devices, channels, params, drives):
         events.append("shutdown")
         state["enabled"] = True
         return SimpleNamespace(errors=[], disconnect_errors=[], to_dict=lambda: {"errors": []})
@@ -110,6 +126,7 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(workflow, "find_project_root", lambda: tmp_path)
     monkeypatch.setattr(workflow, "require_lockin_compatibility", lambda *args, **kwargs: None)
     monkeypatch.setattr(workflow, "_connect_devices", lambda *args: (devices, channels))
+    monkeypatch.setattr(workflow, "_resolve_field_drives", lambda *args: drives)
     monkeypatch.setattr(workflow, "synchronize_connected_clocks", lambda *args: {})
     monkeypatch.setattr(workflow, "_device_snapshot", lambda *args: {})
     monkeypatch.setattr(workflow, "_configure_outputs", lambda *args: {"hf2": {"actual_rate_readback_Sa_s": 10000}})
@@ -121,7 +138,7 @@ def rig(tmp_path, monkeypatch):
     params = T2CalibrationParams(do_power_scan=False, acq_repeats=2, scope_duration=0.002,
                                  system_settle_s=0.7, run_tag="fake_t2")
     return SimpleNamespace(root=tmp_path, events=events, state=state, params=params, time=time,
-                           signal=signal, devices=devices, channels=channels, config=config)
+                           signal=signal, devices=devices, channels=channels, drives=drives, config=config)
 
 
 def test_restore_failure_rescues_already_read_frame(rig):
@@ -197,6 +214,10 @@ def test_run_order_slow_disk_and_unchanged_fid(rig, monkeypatch, power_scan):
     config = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
     assert config["completion_status"] == "completed"
     assert config["recovery_directory"] == "raw/recovery"
+    # X/Y/Z 在开始采集前经驱动归零关闭，快照写入运行配置。
+    assert [event for event in rig.events if event[0] == "field_off"] == [("field_off", key) for key in rig.drives]
+    assert rig.events.index(("field_off", "Z_magnetic_field")) < rig.events.index("off")
+    assert {key: value["commanded"]["mode"] for key, value in config["drives"].items()} == dict.fromkeys(rig.drives, "off")
     assert all("recovery" not in name for name in config["data_files"])
     assert rig.events.count("shutdown") == 1
 
@@ -386,6 +407,7 @@ def test_basic_mfli_preflight_checks_demod_index_and_frequency(tmp_path):
     (tmp_path / "params").mkdir()
     for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
         shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")
     # 显式构造无选件的基础版 MFLI，不依赖实验室当前选择的锁相型号。
     devices_path, mapping_path = tmp_path / "params/devices.yaml", tmp_path / "params/mapping.yaml"
     devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
@@ -402,3 +424,82 @@ def test_basic_mfli_preflight_checks_demod_index_and_frequency(tmp_path):
     with pytest.raises(ValueError, match="HF2_OSC_FREQ"):
         workflow.preflight(T2CalibrationParams.from_external(
             {"HF2_DEMOD_IDX": 0, "RF_GATE_FREQ": 600000.0, "SCOPE_SAMPLE_RATE": 2.0e6}), tmp_path)
+
+
+class FakeMfliOutput(MFLIInstrument):
+    """Y 接 MFLI Signal Output 1：节点读写存字典，供驱动层写后回读。"""
+
+    def __init__(self):
+        super().__init__(device_id="dev32501", host="192.168.124.163")
+        self.nodes = {}
+
+    def connect(self): pass
+    def disconnect(self): pass
+    def sync(self): pass
+    def set_int(self, path, value): self.nodes[path] = int(value)
+    def set_double(self, path, value): self.nodes[path] = float(value)
+    def get_int(self, path): return int(self.nodes.get(path, 0))
+    def get_double(self, path): return float(self.nodes.get(path, 0.0))
+
+
+class RecordingDG:
+    def __init__(self, resource):
+        self.resource_string, self.calls = resource, []
+
+    def connect(self): pass
+    def disconnect(self): pass
+
+    def __getattr__(self, name):
+        if name.startswith(("_", "iter_")):
+            raise AttributeError(name)
+        return lambda *args, channel=None, **kwargs: self.calls.append((name, *args, channel))
+
+
+def use_y_on_mfli(root):
+    """临时映射改为 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                                       endpoint={"kind": "signal_output", "index": 0})
+    mapping["Y_magnetic_field"].pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    xy = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(xy) >= 2:
+        constraints["colocation_groups"]["xy_field"] = xy
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+@pytest.mark.parametrize("y_endpoint", ["dg", "mfli"])
+def test_field_drives_follow_mapping_and_shutdown_zeroes(tmp_path, monkeypatch, y_endpoint):
+    """X/Y/Z 按映射解析驱动：Y 在 DG 或 MFLI Signal Output 1 上都经同一收尾归零关闭。"""
+    root = Path(__file__).resolve().parents[3]
+    (tmp_path / "params").mkdir()
+    for name in ("devices.yaml", "mapping.yaml", "safety_limits.yaml"):
+        shutil.copyfile(root / "params" / name, tmp_path / "params" / name)
+    y_on_dg_file(tmp_path / "params")
+    y_dg = load_mapping(tmp_path)["Y_magnetic_field"]
+    if y_endpoint == "mfli":
+        use_y_on_mfli(tmp_path)
+    generators, mfli = {}, FakeMfliOutput()
+    monkeypatch.setattr(field_drive, "create_signal_generator",
+                        lambda cfg: generators.setdefault(cfg["resource"], RecordingDG(cfg["resource"])))
+    monkeypatch.setattr(field_drive, "create_lockin", lambda cfg: mfli)
+    monkeypatch.setattr(workflow, "require_lockin_compatibility", lambda *args, **kwargs: None)
+    params, mapping = workflow.preflight(T2CalibrationParams(), tmp_path)
+    drives = preparation.resolve_field_drives(mapping, DeviceSession(), tmp_path)
+    report = preparation.safe_shutdown({}, {}, params, drives)
+    assert not report.errors
+    backend = drives["Y_magnetic_field"].snapshot()["backend"]
+    assert backend == ("mfli_signal_output" if y_endpoint == "mfli" else "dg_channel")
+    for key in ("X_magnetic_field", "Z_magnetic_field"):
+        channel = int(mapping[key]["channel"])
+        calls = [call for call in generators[mapping[key]["resource"]].calls if call[-1] == channel]
+        assert ("setup_dc", 0.0, channel) in calls and calls[-1] == ("set_output", False, channel)
+    y_calls = [call for call in generators.get(y_dg["resource"], RecordingDG("")).calls if call[-1] == int(y_dg["channel"])]
+    if y_endpoint == "mfli":
+        assert not y_calls
+        assert mfli.nodes["/dev32501/sigouts/0/on"] == 0 and mfli.nodes["/dev32501/sigouts/0/offset"] == 0
+    else:
+        assert y_calls[-1] == ("set_output", False, int(y_dg["channel"]))

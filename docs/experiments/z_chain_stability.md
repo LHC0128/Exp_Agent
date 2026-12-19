@@ -38,7 +38,7 @@ learned_notes:
 
 | 映射键 | 设备 | 用途 |
 |---|---|---|
-| `Z_magnetic_field` | DG4000 通道 | 高阻档直驱线圈回路（无功放）；同步输出接示波器 |
+| `Z_magnetic_field` | DG4000 通道 | 高阻档直驱线圈回路（无功放）；同步输出接示波器。驱动能力 `dc`、`arbitrary`，经 `resolve_drive` 解析，快照写 `drives.Z_magnetic_field` |
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），`SCOPE_SYNC_CHANNEL` 接同步输出并作触发 |
 
 回路：DG 主输出 → 阻尼电阻 → 14 匝线圈 → 采样电阻 → DG 返回地；示波器地夹接返回地。射频开关不进入本链路，也不串在线圈回路里。2026-12-18 前后 Aigtek 1200B 永久拆除，此前的运行经 1200B 驱动。

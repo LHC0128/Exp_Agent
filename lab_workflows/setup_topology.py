@@ -1,0 +1,608 @@
+"""装置拓扑：把物理量映射、线圈台账与当前接线拼成每个物理量的一条链，并核对三份记录是否一致。
+
+链路（以 Y 为例）::
+
+    物理量 Y_magnetic_field → 线圈 hh-y / cos-y（params/coils.yaml）
+      ← 回路 y-dg-20261218（串联电阻） ← 驱动端点 DG4000 王湾xy CH2（params/mapping.yaml）
+      ⇐ 接线端口「王湾xy / ch2 / CH2 Output」在 current 中的连线（params/wiring.yaml，confirmed_on）
+
+本模块只读这几份记录与端口档案，不连接仪器、不写文件。三份文件照旧各自编辑，这里只做拼接、核对与展示。
+
+对应规则
+- **端点 → 接线端口**：先按设备库 ID 找器件，端口档案的 ``device_library_id`` 优先，其次是接线对象的
+  可选字段 ``device_id``；再按端点类型取端口：DG 通道 ``channel/N`` 取「chN / CHN Output」；锁相信号输出
+  ``signal_output/i`` 取 HF2 的「signal_output_{i+1} / Output」或 MFLI 的「Signal Output / V」（仅 i=0）；
+  标了线圈但没有端点的条目（如 GS200 电流源）取该器件唯一的输出端口（端口档案方向为 out；接线对象只有
+  一个端口时取它）。
+  解调器、激光通道等端点不对应接线端口。找不到器件或端口记为 ``unprofiled``。
+- **线圈 → 接线对象**：映射 ``coil`` 的每个线圈 ID 对应若干接线对象名：台账里的 label 与 aliases；主磁场
+  线圈（ID ``main``）对应「Z 主磁场线圈」；其余线圈按 axis 对应「X/Y/Z 小场线圈」与「X/Y/Z 方向线圈」
+  （台账说明这两个是对该轴通道上所接线圈的统称）。候选列表取并集。
+- **沿接线找线圈**：从驱动端口沿 current 的线缆走，途经只有两个端口的未建档器件（阻尼电阻、采样电阻等）
+  时从它的另一端口继续，到达上面的线圈对象即算接上；内部信号不算连线。
+
+接线核对状态
+- ``confirmed``：current 已确认，且驱动端口能沿接线到达线圈对象（未标线圈的物理量：端口有连线）。
+- ``unconfirmed``：current 未确认（草稿）；草稿是否与映射一致记在 ``matches_current``。
+- ``mismatch``：current 已确认，但驱动端口没有连线或连到别的对象。
+- ``unprofiled``：端点无法对应到接线端口（无端口档案、端点类型不对应端口或接线清单不可读）。
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping
+import os
+from pathlib import Path
+from threading import RLock
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .coil_registry import entry_coil_fields, load_coil_registry
+from .instrument_config import ENDPOINT_FIELDS, MAPPING_KEY_ALIASES, load_device_definitions, resolve_mapping
+from .wiring import WiringEndpoint, WiringPlan, WiringStorageError, read_wiring, wiring_catalog
+
+WiringStatus = Literal["confirmed", "unconfirmed", "mismatch", "unprofiled"]
+MAIN_COIL_ID = "main"
+MAIN_COIL_OBJECT = "Z 主磁场线圈"
+SMALL_COIL_OBJECTS = ("{axis} 小场线圈", "{axis} 方向线圈")
+# 沿接线穿过串联器件的最多次数，防止在环路里打转。
+_MAX_PASS_THROUGH = 4
+_Port = tuple[str, str]
+
+
+class _TopologyModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TopologyEndpoint(_TopologyModel):
+    kind: str
+    index: int
+
+
+class TopologyCoil(_TopologyModel):
+    """映射 coil 引用的一个线圈；台账里没有该 ID 时只给 id，registered 为 False。"""
+
+    id: str
+    registered: bool
+    label: str | None = None
+    axis: str | None = None
+    resistance_ohm: float | None = None
+
+
+class TopologySeriesElement(_TopologyModel):
+    name: str
+    ohm: float | None = None
+
+
+class TopologyLoop(_TopologyModel):
+    """驱动回路；series_ohm 只在全部串联元件阻值都已登记时给出。"""
+
+    id: str
+    registered: bool
+    label: str | None = None
+    status: str | None = None
+    since: str | None = None
+    note: str | None = None
+    series: list[TopologySeriesElement] = Field(default_factory=list)
+    series_ohm: float | None = None
+
+
+class TopologyWiring(_TopologyModel):
+    """驱动端口在当前接线中的核对结果。
+
+    - ``port``：端点对应的接线端口；``unprofiled`` 时为 None。
+    - ``expected``：期望到达的接线对象（线圈对象名）；未标线圈的物理量为空。
+    - ``path``：current 中从驱动端口到线圈对象的通路（不含起点）。
+    - ``peers``：驱动端口在 current 中的直接对端。
+    - ``coil_sources``：current 中驱动期望线圈对象的端口（排除档案方向为输入的端口），用于提示「线圈接在别处」。
+    - ``matches_current``：不论是否确认，current 的记录是否与映射一致；端口未对应时为 None。
+    """
+
+    status: WiringStatus
+    reason: str
+    port: WiringEndpoint | None = None
+    expected: list[str] = Field(default_factory=list)
+    path: list[WiringEndpoint] = Field(default_factory=list)
+    peers: list[WiringEndpoint] = Field(default_factory=list)
+    coil_sources: list[WiringEndpoint] = Field(default_factory=list)
+    matches_current: bool | None = None
+    confirmed_on: str | None = None
+
+
+class TopologyQuantity(_TopologyModel):
+    """一个物理量（映射键本名）的链；capabilities 只对磁场驱动键给出（按 CAPABILITY_ORDER 排列）。"""
+
+    key: str
+    label: str
+    aliases: list[str] = Field(default_factory=list)
+    instrument: str
+    device_id: str | None = None
+    device_label: str | None = None
+    model: str | None = None
+    endpoint: TopologyEndpoint | None = None
+    endpoint_text: str
+    backend: str | None = None
+    capabilities: list[str] | None = None
+    coils: list[TopologyCoil] = Field(default_factory=list)
+    coil_confirmed: bool | None = None
+    loop: TopologyLoop | None = None
+    wiring: TopologyWiring
+
+
+class SetupTopology(_TopologyModel):
+    setup_id: str | None = None
+    setup_label: str | None = None
+    wiring_revision: str | None = None
+    wiring_confirmed_on: str | None = None
+    issues: list[str] = Field(default_factory=list)
+    quantities: list[TopologyQuantity] = Field(default_factory=list)
+
+    def quantity(self, key: str) -> TopologyQuantity | None:
+        canonical = MAPPING_KEY_ALIASES.get(key, key)
+        return next((item for item in self.quantities if item.key == canonical), None)
+
+
+class DriveGap(_TopologyModel):
+    """实验对一个驱动键声明的能力与当前端点能力的差。"""
+
+    key: str
+    needs: list[str]
+    have: list[str]
+    missing: list[str]
+
+
+class ExperimentRunnability(_TopologyModel):
+    """按当前映射与接线，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法。"""
+
+    id: str
+    title: str
+    runnable: bool
+    keys: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    drives: list[DriveGap] = Field(default_factory=list)
+
+
+class SetupTopologyReport(SetupTopology):
+    """拓扑加各在用实验的可运行性，供 GUI、lab_client 与 MCP 一次取全。"""
+
+    capability_labels: dict[str, str] = Field(default_factory=dict)
+    experiments: list[ExperimentRunnability] = Field(default_factory=list)
+
+
+class SetupTopologyError(RuntimeError):
+    """映射或设备库无法解析，拼不出拓扑。"""
+
+
+# ---------------------------------------------------------------- 端点、线圈与接线对应
+
+
+def _endpoint(entry: Mapping[str, Any]) -> TopologyEndpoint | None:
+    for kind, field_name in ENDPOINT_FIELDS.items():
+        if entry.get(field_name) is not None:
+            return TopologyEndpoint(kind=kind, index=int(entry[field_name]))
+    return None
+
+
+def endpoint_port_names(endpoint: TopologyEndpoint | None) -> tuple[str, ...]:
+    """端点在端口档案里的候选端口写法；空元组表示该端点类型不对应接线端口（无端点另行处理）。"""
+    if endpoint is None:
+        return ()
+    if endpoint.kind == "channel":
+        return (f"ch{endpoint.index} / CH{endpoint.index} Output",)
+    if endpoint.kind == "signal_output":
+        names = [f"signal_output_{endpoint.index + 1} / Output"]
+        if endpoint.index == 0:
+            names.append("Signal Output / V")
+        return tuple(names)
+    return ()
+
+
+def coil_object_names(ids: Iterable[str], coils: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """线圈 ID 对应的接线对象名（规则见模块说明）；台账没有的 ID 不贡献名字。"""
+    names: list[str] = []
+    for coil_id in ids:
+        entry = coils.get(coil_id)
+        if entry is None:
+            continue
+        candidates = [str(entry.get("label") or ""), *(str(item) for item in entry.get("aliases") or [])]
+        if coil_id == MAIN_COIL_ID:
+            candidates.append(MAIN_COIL_OBJECT)
+        elif entry.get("axis"):
+            axis = str(entry["axis"]).upper()
+            candidates.extend(template.format(axis=axis) for template in SMALL_COIL_OBJECTS)
+        for name in candidates:
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
+def _sole_output_port(device: Any) -> str | None:
+    if device.instrument:
+        outputs = [port for port in device.ports if device.directions.get(port) == "out"]
+    else:
+        outputs = list(device.ports)
+    return outputs[0] if len(outputs) == 1 else None
+
+
+class _WiringIndex:
+    """当前接线的端口图：线缆连线加「两端口未建档器件」的穿通边。"""
+
+    def __init__(self, current: WiringPlan, catalog: Mapping[str, Any]) -> None:
+        self.catalog = catalog
+        self.peers: dict[_Port, list[_Port]] = {}
+        for link in current.links:
+            if link.kind != "cable":
+                continue
+            a, b = (link.a.device, link.a.port), (link.b.device, link.b.port)
+            self.peers.setdefault(a, []).append(b)
+            self.peers.setdefault(b, []).append(a)
+
+    def _through(self, port: _Port) -> _Port | None:
+        device = self.catalog.get(port[0])
+        if device is None or device.instrument or len(device.ports) != 2:
+            return None
+        return (port[0], next(other for other in device.ports if other != port[1]))
+
+    def trace(self, start: _Port, targets: set[str]) -> list[_Port] | None:
+        """从 start 沿接线到达 targets 中任一器件的最短通路（不含起点）；到不了返回 None。"""
+        queue: deque[tuple[_Port, list[_Port], int]] = deque([(start, [], 0)])
+        seen = {start}
+        while queue:
+            port, path, hops = queue.popleft()
+            for peer in self.peers.get(port, []):
+                if peer in seen:
+                    continue
+                seen.add(peer)
+                if peer[0] in targets:
+                    return [*path, peer]
+                through = self._through(peer)
+                if through is not None and through not in seen and hops < _MAX_PASS_THROUGH:
+                    seen.add(through)
+                    queue.append((through, [*path, peer, through], hops + 1))
+                    # 串联器件的入口端口也可能另接别处（如采样点接示波器），一并展开。
+                    queue.append((peer, [*path, peer], hops + 1))
+        return None
+
+    def sources(self, targets: set[str]) -> list[_Port]:
+        """驱动 targets 器件的端口：从线圈对象各端口反向走到的非穿通端口，去掉档案方向为输入的端口。"""
+        starts = [(name, port) for name in targets if name in self.catalog for port in self.catalog[name].ports]
+        found: list[_Port] = []
+        seen = set(starts)
+        queue = deque((port, 0) for port in starts)
+        while queue:
+            port, hops = queue.popleft()
+            for peer in self.peers.get(port, []):
+                if peer in seen or peer[0] in targets:
+                    continue
+                seen.add(peer)
+                through = self._through(peer)
+                if through is not None:
+                    if hops < _MAX_PASS_THROUGH:
+                        queue.append((peer, hops + 1))
+                        if through not in seen:
+                            seen.add(through)
+                            queue.append((through, hops + 1))
+                    continue
+                device = self.catalog.get(peer[0])
+                if device is not None and device.directions.get(peer[1]) == "in":
+                    continue
+                found.append(peer)
+        return found
+
+
+def _endpoint_model(port: _Port) -> WiringEndpoint:
+    return WiringEndpoint(device=port[0], port=port[1])
+
+
+def _port_text(port: _Port | WiringEndpoint) -> str:
+    device, name = (port.device, port.port) if isinstance(port, WiringEndpoint) else port
+    return f"{device} / {name}"
+
+
+# ---------------------------------------------------------------- 拼链
+
+
+def _coils(fields: tuple[tuple[str, ...], str | None] | None, registry: Mapping[str, Any] | None,
+           ) -> tuple[list[TopologyCoil], bool | None, TopologyLoop | None]:
+    if fields is None:
+        return [], None, None
+    ids, loop_id = fields
+    coils = (registry or {}).get("coils", {})
+    loops = (registry or {}).get("loops", {})
+    result = []
+    for coil_id in ids:
+        entry = coils.get(coil_id)
+        result.append(TopologyCoil(id=coil_id, registered=False) if entry is None else TopologyCoil(
+            id=coil_id, registered=True, label=entry.get("label"), axis=entry.get("axis"),
+            resistance_ohm=entry.get("resistance_ohm"),
+        ))
+    loop = None
+    if loop_id is not None:
+        entry = loops.get(loop_id)
+        if entry is None:
+            loop = TopologyLoop(id=loop_id, registered=False)
+        else:
+            series = [TopologySeriesElement(name=item["name"], ohm=item.get("ohm")) for item in entry.get("series", [])]
+            known = [item.ohm for item in series]
+            loop = TopologyLoop(
+                id=loop_id, registered=True, label=entry.get("label"), status=entry.get("status"),
+                since=entry.get("since"), note=entry.get("note"), series=series,
+                series_ohm=float(sum(known)) if series and all(value is not None for value in known) else None,
+            )
+    return result, len(ids) == 1, loop
+
+
+def _locate_port(
+    entry: Mapping[str, Any], endpoint: TopologyEndpoint | None, catalog: Mapping[str, Any],
+    devices_by_id: Mapping[str, str], *, drives_coil: bool,
+) -> tuple[_Port | None, str]:
+    """端点对应的接线端口；找不到时返回 None 与原因。"""
+    library_id = str(entry.get("device_library_id") or "")
+    if endpoint is not None and not endpoint_port_names(endpoint):
+        return None, f"端点 {endpoint.kind}/{endpoint.index} 不对应接线端口"
+    if endpoint is None and not drives_coil:
+        return None, "条目没有端点，不对应接线端口"
+    name = devices_by_id.get(library_id)
+    if name is None:
+        return None, f"设备库 ID {library_id or '（未填）'} 没有端口档案，接线对象也未标注该 device_id"
+    device = catalog[name]
+    if endpoint is None:
+        port = _sole_output_port(device)
+        if port is None:
+            return None, f"「{name}」没有唯一的输出端口，无法确定无端点条目的接线端口"
+        return (name, port), ""
+    for candidate in endpoint_port_names(endpoint):
+        port = device.lookup.get(candidate)
+        if port is not None:
+            return (name, port), ""
+    return None, f"「{name}」没有端点 {endpoint.kind}/{endpoint.index} 对应的端口（{'、'.join(endpoint_port_names(endpoint))}）"
+
+
+def _wiring_check(
+    port: _Port | None, unprofiled_reason: str, expected: list[str], index: _WiringIndex | None,
+    confirmed_on: str | None,
+) -> TopologyWiring:
+    if port is None or index is None:
+        return TopologyWiring(status="unprofiled", reason=unprofiled_reason, expected=expected,
+                              confirmed_on=confirmed_on)
+    peers = [_endpoint_model(item) for item in index.peers.get(port, [])]
+    targets = set(expected)
+    path = index.trace(port, targets) if targets else None
+    sources = [_endpoint_model(item) for item in index.sources(targets)] if targets else []
+    matches = path is not None if targets else bool(peers)
+    here = _port_text(port)
+    if matches:
+        found = f"{here} 经 {' → '.join(_port_text(item) for item in path)}" if path else f"{here} 有连线"
+    else:
+        found = f"{here} 未连到{'、'.join(expected)}" if targets else f"{here} 没有连线"
+        elsewhere = [_port_text(item) for item in sources if (item.device, item.port) != port]
+        if elsewhere:
+            found += f"；接线记录中线圈接在 {'、'.join(elsewhere)}"
+    if confirmed_on is None:
+        status: WiringStatus = "unconfirmed"
+        reason = f"当前接线未确认（草稿）；草稿记录{'与映射一致' if matches else '与映射不一致'}：{found}"
+    elif matches:
+        status, reason = "confirmed", f"{confirmed_on} 确认：{found}"
+    else:
+        status, reason = "mismatch", f"{confirmed_on} 确认的接线与映射不一致：{found}"
+    return TopologyWiring(
+        status=status, reason=reason, port=_endpoint_model(port), expected=expected,
+        path=[_endpoint_model(item) for item in path or []], peers=peers, coil_sources=sources,
+        matches_current=matches, confirmed_on=confirmed_on,
+    )
+
+
+def resolve_topology(root: str | Path, *, drive_keys: Iterable[str] = ()) -> SetupTopology:
+    """把映射、线圈台账与当前接线拼成每个物理量（映射键本名，别名不单列）的链。
+
+    ``drive_keys`` 额外列出要给出能力的映射键（实验声明了驱动能力的键）；标了线圈的键总给出能力。
+    映射或设备库无法解析时抛 :class:`SetupTopologyError`；台账、接线或端口档案读取失败只记进 ``issues``，
+    相应部分降级（线圈未登记、接线记为 unprofiled）。
+    """
+    from .steps.field_drive import CAPABILITY_ORDER, describe_endpoint, endpoint_backend, endpoint_capabilities
+
+    root = Path(root)
+    try:
+        mapping = resolve_mapping(root)
+        devices = load_device_definitions(root)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise SetupTopologyError(f"设备映射或设备库无法解析：{exc}") from exc
+    topology = SetupTopology()
+    try:
+        from .setups import effective_setup
+
+        setup = effective_setup(root)
+        topology.setup_id, topology.setup_label = setup.id, setup.label
+    except (OSError, ValueError) as exc:
+        topology.issues.append(f"装置登记不可用：{exc}")
+    try:
+        registry = load_coil_registry(root)
+    except (OSError, ValueError) as exc:
+        registry = None
+        topology.issues.append(f"线圈台账不可用，线圈与回路按未登记显示：{exc}")
+    index: _WiringIndex | None = None
+    catalog: Mapping[str, Any] = {}
+    wiring_error = ""
+    try:
+        document = read_wiring(root)
+    except WiringStorageError as exc:
+        wiring_error = f"接线清单读取失败：{exc}"
+        topology.issues.append(wiring_error)
+    else:
+        catalog, catalog_issues = wiring_catalog(root, document.objects)
+        topology.issues.extend(catalog_issues)
+        topology.wiring_revision = document.revision
+        topology.wiring_confirmed_on = document.current.confirmed_on
+        index = _WiringIndex(document.current, catalog)
+    devices_by_id: dict[str, str] = {}
+    for name, device in catalog.items():
+        if device.device_id is not None:
+            devices_by_id.setdefault(device.device_id, name)
+    extra = {MAPPING_KEY_ALIASES.get(key, key) for key in drive_keys}
+    coils = (registry or {}).get("coils", {})
+
+    for raw_key in mapping:
+        key = MAPPING_KEY_ALIASES.get(raw_key, raw_key)
+        if raw_key != key and key in mapping:
+            continue
+        entry = mapping[raw_key]
+        endpoint = _endpoint(entry)
+        fields = entry_coil_fields(entry, f"映射 {key}")
+        coil_refs, coil_confirmed, loop = _coils(fields, registry)
+        expected = coil_object_names(fields[0], coils) if fields else []
+        if wiring_error:
+            port, why = None, wiring_error
+        else:
+            port, why = _locate_port(entry, endpoint, catalog, devices_by_id, drives_coil=fields is not None)
+        library_id = entry.get("device_library_id")
+        device = devices.get(str(library_id)) if library_id else None
+        capabilities = None
+        if fields is not None or key in extra:
+            available = endpoint_capabilities(entry)
+            capabilities = [name for name in CAPABILITY_ORDER if name in available]
+        topology.quantities.append(TopologyQuantity(
+            key=key, label=str(entry.get("label") or key),
+            aliases=[alias for alias, canonical in MAPPING_KEY_ALIASES.items() if canonical == key],
+            instrument=str(entry.get("instrument") or ""), device_id=str(library_id) if library_id else None,
+            device_label=device.label if device else None, model=str(entry.get("model") or "") or None,
+            endpoint=endpoint, endpoint_text=describe_endpoint(entry), backend=endpoint_backend(entry),
+            capabilities=capabilities, coils=coil_refs, coil_confirmed=coil_confirmed, loop=loop,
+            wiring=_wiring_check(port, why, expected, index, topology.wiring_confirmed_on),
+        ))
+    return topology
+
+
+# ---------------------------------------------------------------- 预检钩子与实验可运行性
+
+
+def _experiment_keys(definition: Any) -> list[str]:
+    keys: list[str] = []
+    for key in (*definition.required_mapping_keys, *definition.effective_drive_requirements()):
+        canonical = MAPPING_KEY_ALIASES.get(key, key)
+        if canonical not in keys:
+            keys.append(canonical)
+    return keys
+
+
+def topology_preflight_errors(definition: Any, topology: SetupTopology) -> tuple[list[str], list[str]]:
+    """按拓扑核对实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）的接线。
+
+    current 已确认而接线不一致（mismatch）→ error；current 未确认 → 一条汇总 warning；端点无法对应
+    接线端口（unprofiled）→ 每键一条 warning。未映射的键由映射预检报告，这里跳过。
+    """
+    drives = set(definition.effective_drive_requirements())
+    errors: list[str] = []
+    warnings: list[str] = []
+    unconfirmed: list[str] = []
+    for key in _experiment_keys(definition):
+        quantity = topology.quantity(key)
+        if quantity is None or not (quantity.coils or key in drives):
+            continue
+        status = quantity.wiring.status
+        if status == "mismatch":
+            errors.append(f"{key} 接线与映射不一致：{quantity.wiring.reason}；改法：按映射改接线后更新 current，"
+                          f"或按实际接线更新映射")
+        elif status == "unconfirmed":
+            unconfirmed.append(key)
+        elif status == "unprofiled":
+            warnings.append(f"{key} 未核对接线：{quantity.wiring.reason}")
+    if unconfirmed:
+        warnings.insert(0, f"当前接线未确认（confirmed_on 为空），{'、'.join(unconfirmed)} 的接线未核对")
+    return errors, warnings
+
+
+_ERRORS_CACHE: dict[tuple[Any, ...], tuple[str, ...]] = {}
+_ERRORS_LOCK = RLock()
+
+
+def _mtime(path: Path) -> int | None:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def _mapping_files_key(root: Path) -> tuple[Any, ...]:
+    params = root / "params"
+    try:
+        from .setups import effective_mapping_path
+
+        effective = effective_mapping_path(root)
+    except (OSError, ValueError):
+        effective = params / "mapping.yaml"
+    return (os.path.normcase(str(root.resolve())), *(
+        _mtime(path) for path in (params / "devices.yaml", params / "mapping.yaml", effective, params / "setups.yaml")))
+
+
+def cached_mapping_errors(root: str | Path) -> Callable[[Any], list[str]]:
+    """``ExperimentDefinition._mapping_errors()`` 按映射文件 mtime 缓存；每个实验首次约 70 ms。
+
+    该预检按当前工作目录定位项目根，GUI 与 CLI 都在仓库根运行，与 ``root`` 一致。
+    """
+    files = _mapping_files_key(Path(root))
+
+    def errors(definition: Any) -> list[str]:
+        key = (*files, definition.id)
+        with _ERRORS_LOCK:
+            cached = _ERRORS_CACHE.get(key)
+        if cached is None:
+            cached = tuple(definition._mapping_errors())
+            with _ERRORS_LOCK:
+                if len(_ERRORS_CACHE) > 2000:
+                    _ERRORS_CACHE.clear()
+                _ERRORS_CACHE[key] = cached
+        return list(cached)
+
+    return errors
+
+
+def experiment_runnability(
+    topology: SetupTopology, definitions: Iterable[Any], *, mapping_errors: Callable[[Any], list[str]],
+) -> list[ExperimentRunnability]:
+    """各实验按当前映射与接线能否运行：映射预检（含驱动能力核对）加拓扑核对，不读实验参数、不连接仪器。"""
+    from .steps.field_drive import CAPABILITY_ORDER
+
+    result: list[ExperimentRunnability] = []
+    for definition in definitions:
+        errors = list(mapping_errors(definition))
+        topology_errors, warnings = topology_preflight_errors(definition, topology)
+        errors.extend(topology_errors)
+        drives = []
+        for key, needs in definition.effective_drive_requirements().items():
+            quantity = topology.quantity(key)
+            have = set(quantity.capabilities or []) if quantity is not None else set()
+            drives.append(DriveGap(
+                key=key, needs=[name for name in CAPABILITY_ORDER if name in needs],
+                have=[name for name in CAPABILITY_ORDER if name in have],
+                missing=[name for name in CAPABILITY_ORDER if name in needs - have],
+            ))
+        result.append(ExperimentRunnability(
+            id=definition.id, title=definition.title, runnable=not errors, keys=_experiment_keys(definition),
+            errors=errors, warnings=warnings, drives=drives,
+        ))
+    return result
+
+
+def setup_topology_report(
+    root: str | Path, definitions: Iterable[Any] | None = None, *,
+    mapping_errors: Callable[[Any], list[str]] | None = None,
+) -> SetupTopologyReport:
+    """拓扑加各在用实验（默认注册表 ``list_experiments()``）的可运行性。"""
+    from .steps.field_drive import CAPABILITY_LABELS, CAPABILITY_ORDER
+
+    if definitions is None:
+        from .experiments import list_experiments
+
+        definitions = list_experiments()
+    definitions = list(definitions)
+    drive_keys = {key for definition in definitions for key in definition.effective_drive_requirements()}
+    topology = resolve_topology(root, drive_keys=drive_keys)
+    experiments = experiment_runnability(
+        topology, definitions, mapping_errors=mapping_errors or cached_mapping_errors(Path(root)))
+    return SetupTopologyReport(
+        **topology.model_dump(), experiments=experiments,
+        capability_labels={name: CAPABILITY_LABELS[name] for name in CAPABILITY_ORDER},
+    )

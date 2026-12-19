@@ -9,6 +9,7 @@ import tempfile
 from time import monotonic as real_monotonic, sleep as real_sleep
 import unittest
 from unittest.mock import patch
+import pytest
 import yaml
 
 from test_support import scaled_timeout
@@ -174,6 +175,24 @@ def fake_session_main():
             ctx.shutdown_outputs = blocked_shutdown
         serve(ctx, sys.stdin, stages=stages.ACQUISITION,
               validate=stages.validate_selection, finish_id=stages.FINISH_ID)
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(tmp_path):
+    """X/Y 依赖 DG 外触发 Burst、Z 依赖 DG 任意波：Y 改接 MFLI 输出时预检拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import assert_y_capability_rejection, use_y_on_mfli
+    from .definition import DEFINITION
+    from .preparation import DRIVE_REQUIREMENTS
+
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    params = NoiseSpectrumXYKnownNoiseParams.from_external(sine_params().to_external())
+    with patch("lab_workflows.experiment_modules.noise_spectrum_xy.preparation.connect_instruments") as connect, \
+            pytest.raises(ValueError) as caught:
+        workflow.Workflow(params, project_root=tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    connect.assert_not_called()
+    assert DEFINITION.effective_drive_requirements() == DRIVE_REQUIREMENTS
+    assert DRIVE_REQUIREMENTS["Z_magnetic_field"] == {"arbitrary"}
 
 
 if __name__ == "__main__":

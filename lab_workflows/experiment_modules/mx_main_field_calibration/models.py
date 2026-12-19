@@ -9,16 +9,25 @@ from dataclasses import dataclass
 from ...common import validate_safety_limit
 from ...experiment_params import ExperimentParams, parameter
 
+RF_SOURCE_AUTO = "auto"
 RF_SOURCE_MFLI = "MFLI"
 RF_SOURCE_DG4000 = "DG4000"
 RF_SOURCE_OPTIONS = (
-    (RF_SOURCE_MFLI, "MFLI Signal Output 1（MF-MOD）"),
-    (RF_SOURCE_DG4000, "DG4000 rf_coil"),
+    (RF_SOURCE_AUTO, "按映射自动（Y_magnetic_field 端点）"),
+    (RF_SOURCE_MFLI, "MFLI Signal Output 1"),
+    (RF_SOURCE_DG4000, "DG4000 Y_magnetic_field"),
 )
-# Demod n 对应 Osc n：MF-MOD 载波由 Demod 1 / Osc 1 产生，原子读出固定 Demod 4 / Osc 4。
+# Demod n 对应 Osc n：Y 在 MFLI 上时普通正弦由 Osc 1 经输出混频 Demod 2 产生。原子读出两种排法：
+# 基础版 MFLI（无 MF-MD）用 Demod 1 / Osc 1，与输出共用 Osc 1，读出与驱动逐频点同频；
+# 带 MF-MD 时可用独立的 Demod 4 / Osc 4。
 MFLI_CARRIER_OSC_IDX = 0
+MFLI_OUTPUT_MIXER_IDX = 1
 MFLI_READOUT_DEMOD_IDX = 3
 MFLI_READOUT_OSC_IDX = 3
+MFLI_SHARED_READOUT_IDX = 0
+MFLI_READOUT_CHOICES = (MFLI_SHARED_READOUT_IDX, MFLI_READOUT_DEMOD_IDX)
+MFLI_READOUT_RULE = ("MFLI 射频源下原子读出用 Demod 1 / Osc 1（DEMOD_IDX=DEMOD_OSC_IDX=0，基础版，与输出共用 Osc 1）"
+                     "或 Demod 4 / Osc 4（DEMOD_IDX=DEMOD_OSC_IDX=3，需 MF-MD）")
 MFLI_SIGNAL_OUTPUT_IDX = 0
 
 
@@ -38,13 +47,14 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         group="basic",
     )
     rf_source: str = parameter(
-        default=RF_SOURCE_MFLI,
+        default=RF_SOURCE_AUTO,
         external_name="RF_SOURCE",
         label="Y 射频源",
         group="basic",
         options=RF_SOURCE_OPTIONS,
-        description="MFLI 走 Signal Output 1 的 MF-MOD 载波（Demod 1 / Osc 1 产生），"
-                    "DG4000 走 rf_coil 映射通道；两种模式的原子读出均固定 Demod 4 / Osc 4。",
+        description="auto 按 Y_magnetic_field 当前映射选择后端；显式 MFLI/DG4000 须与映射一致，否则预检拒绝。"
+                    "MFLI 为 Signal Output 1 普通正弦（Osc 1 经 Demod 2 输出混频），原子读出固定 Demod 4 / Osc 4；"
+                    "DG4000 为 Y_magnetic_field 映射通道正弦。",
     )
     main_field_start_ma: float = parameter(
         default=7.0,
@@ -118,9 +128,9 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
-        description="DG4000 模式为写入 rf_coil 的峰峰值；MFLI 模式按峰值 Vpk = Vpp / 2 写入 "
-                    "Signal Output 1 的 MF-MOD 载波。",
+        safety_key="Y_magnetic_field",
+        description="DG4000 模式为写入 Y_magnetic_field 通道的峰峰值；MFLI 模式按峰值 Vpk = Vpp / 2 写入 "
+                    "Signal Output 1 的输出混频幅度。",
     )
     gyromagnetic_ratio_hz_per_nt: float = parameter(
         default=7.0,
@@ -169,7 +179,8 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         label="锁相放大器 Demod 索引",
         group="advanced",
         minimum=0,
-        description="按 Demod n ↔ Osc n 使用；MF-MOD 占用 Demod 1–3，MFLI 射频模式固定 Demod 4（索引 3）。",
+        description="按 Demod n ↔ Osc n 使用；MFLI 射频模式 Y 输出混频占用 Demod 2，原子读出用 Demod 1（索引 0，"
+                    "基础版，与输出共用 Osc 1）或 Demod 4（索引 3，需 MF-MD）。",
     )
     demod_osc_idx: int = parameter(
         default=MFLI_READOUT_OSC_IDX,
@@ -177,7 +188,7 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         label="锁相放大器 振荡器索引",
         group="advanced",
         minimum=0,
-        description="与 Demod 编号一致；MFLI 射频模式读出参考固定 Osc 4（索引 3）。",
+        description="与 Demod 编号一致；MFLI 射频模式读出参考 Osc 1（索引 0，与输出共用）或 Osc 4（索引 3，需 MF-MD）。",
     )
     hf2_signal_range_v: float = parameter(default=2.0, external_name="HF2_SIGNAL_RANGE_V", label="锁相放大器 Input1 量程", unit="V", group="advanced", minimum=0.001)
     response_rate_sa_s: float = parameter(default=1000.0, external_name="RESPONSE_RATE_SA_S", label="响应请求采样率", unit="Sa/s", group="advanced", minimum=1.0)
@@ -207,22 +218,22 @@ class MxMainFieldCalibrationParams(ExperimentParams):
 
     @property
     def rf_is_mfli(self) -> bool:
+        """显式选择 MFLI；auto 的实际后端由映射决定（见 rf_source.resolve_rf_kind）。"""
         return self.rf_source == RF_SOURCE_MFLI
 
     @property
     def y_rf_amplitude_vpk(self) -> float:
-        """MFLI MF-MOD 载波峰值；DG4000 模式不使用。"""
+        """MFLI 输出混频峰值；DG4000 模式不使用。"""
         return self.y_rf_amplitude_vpp / 2.0
 
     def validate_model(self) -> list[str]:
         errors: list[str] = []
-        if self.rf_source not in {RF_SOURCE_MFLI, RF_SOURCE_DG4000}:
-            errors.append("RF_SOURCE 必须是 MFLI 或 DG4000")
+        if self.rf_source not in {RF_SOURCE_AUTO, RF_SOURCE_MFLI, RF_SOURCE_DG4000}:
+            errors.append("RF_SOURCE 必须是 auto、MFLI 或 DG4000")
         if self.demod_idx != self.demod_osc_idx:
             errors.append("解调器与参考振荡器编号必须一致（Demod n ↔ Osc n）")
-        if self.rf_is_mfli and (self.demod_idx != MFLI_READOUT_DEMOD_IDX
-                                or self.demod_osc_idx != MFLI_READOUT_OSC_IDX):
-            errors.append("MFLI 射频源下原子读出固定 Demod 4 / Osc 4（索引 3/3）")
+        if self.rf_is_mfli and self.demod_idx not in MFLI_READOUT_CHOICES:
+            errors.append(MFLI_READOUT_RULE)
         if not math.isfinite(self.y_rf_amplitude_vpp) or self.y_rf_amplitude_vpp <= 0:
             errors.append("Y_RF_AMPLITUDE_VPP 必须为有限正值")
         if not self.run_tag.strip():

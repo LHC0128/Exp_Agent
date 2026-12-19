@@ -50,6 +50,7 @@ DEFINITION = ExperimentDefinition(
     data_type=run_format.DATA_TYPE,
     required_devices=("GS200", "DG4000", "DHO900", "DG900", "锁相放大器"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     acquisition_exception=False,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Coil_Constant_Calibration.py",

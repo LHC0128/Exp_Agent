@@ -98,14 +98,6 @@ mapping:
       index: 2
     label: Y方向磁场
     description: 输出大小对应着Y方向磁场，一般为任意波，范围-10到10 V
-  rf_coil:
-    instrument: signal_generator
-    device_id: dg4e234902522
-    endpoint:
-      kind: channel
-      index: 2
-    label: RF 线圈 (Y方向)
-    description: RF 线圈驱动（MORS 扫频 / T2 FID 脉冲），与 Y_magnetic_field 共用同一物理通道
   Pump_modulation:
     instrument: signal_generator
     device_id: dg4e222800868
@@ -152,10 +144,7 @@ mapping:
     label: 示波器波形
     description: SDS 示波器波形采集
 constraints:
-  shared_channel_groups:
-    y_field_rf:
-    - Y_magnetic_field
-    - rf_coil
+  shared_channel_groups: {}
   colocation_groups:
     z_sequence:
     - Z_magnetic_field
@@ -166,7 +155,6 @@ constraints:
     xy_field:
     - X_magnetic_field
     - Y_magnetic_field
-    - rf_coil
     xy_am:
     - X_magnetic_field_AM
     - Y_magnetic_field_AM

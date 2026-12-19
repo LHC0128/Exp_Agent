@@ -39,6 +39,8 @@ class DirectAwDevices(TypedDict):
     hf2: Lockin
     tec: TECInstrument | None
     optional_connection_errors: dict[str, str]
+    # X/Y/Z 线圈驱动（field_drive），signals 中 x/y/z 路由即各驱动 require() 取得的 DG 句柄。
+    drives: dict[str, Any]
 
 
 def aw_devices(ctx) -> DirectAwDevices:
@@ -50,7 +52,7 @@ def aw_devices(ctx) -> DirectAwDevices:
     return ctx.devices
 
 # 新目录沿用仍有效的前置状态；分析键不在此列，避免把旧结论带进新轮次。
-_INHERITED_STATE_KEYS = ("calibration", "actual_rates", "clock_sync", "temperature_control", "optional_connection_errors",
+_INHERITED_STATE_KEYS = ("calibration", "actual_rates", "clock_sync", "temperature_control", "optional_connection_errors", "drives",
     "xy_aw_output", "hf2_response_snapshot", "response_output_snapshot", "response_acquisition",
     "stage_frequencies", "hf2_calibration_snapshot", "calibration_output_snapshot",
     "hf2_noise_snapshot", "noise_output_snapshot", "noise_acquisition",

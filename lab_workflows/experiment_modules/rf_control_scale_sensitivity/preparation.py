@@ -23,7 +23,8 @@ def scaled_envelope(params, envelope, scale):
 
 
 def preflight(params, root):
-    params, mapping, first = shared.preflight(params, root, experiment_id=run_format.EXPERIMENT_ID)
+    params, mapping, first = shared.preflight(params, root, experiment_id=run_format.EXPERIMENT_ID,
+                                              drive_requirements=run_format.DRIVE_REQUIREMENTS)
     base = resolve_control_results_root("oc_sens")
     for relative in params.control_waveform_files:
         path = (base / relative).resolve()
@@ -33,7 +34,8 @@ def preflight(params, root):
         if not np.isclose(source.theory_rf_frequency_hz, params.z_rf_freq, rtol=1e-6, atol=1e-6):
             raise ValueError(f"{path.parent.parent.name} 的设计 RF 频率与 Z_RF_FREQ 不一致，不自动缩放时间")
         child = replace(params, arb_waveform_file=relative, control_waveform_files=[relative])
-        _, _, envelope = shared.preflight(child, root, experiment_id=run_format.EXPERIMENT_ID)
+        _, _, envelope = shared.preflight(child, root, experiment_id=run_format.EXPERIMENT_ID,
+                                          drive_requirements=run_format.DRIVE_REQUIREMENTS)
         for scale in params.control_scales:
             synthesize_xy(child, scaled_envelope(child, envelope, scale), child.xy_ctrl_phase)
     if params.resume_run_id:

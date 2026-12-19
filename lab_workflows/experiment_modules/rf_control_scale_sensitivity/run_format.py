@@ -1,6 +1,6 @@
 """区分历史标称相位（v1）与逐点校相／RF 相位设置（v2），不改写历史数据。"""
 import math
-from ..rf_sensitivity_direct_aw.run_format import manual_rf_phase
+from ..rf_sensitivity_direct_aw.run_format import DRIVE_REQUIREMENTS as _DIRECT_AW_DRIVES, manual_rf_phase
 
 EXPERIMENT_ID = "rf-control-scale-sensitivity"
 DATA_TYPE = "RF_Control_Scale_Sensitivity"
@@ -9,6 +9,8 @@ RESPONSE_COMPONENT = "X"
 RAW_FORMAT_VERSION = 2
 PHASE_CALIBRATION_SCOPE = "per_control_scale"
 POINT_CALIBRATION_STAGES = ("A08", "A09", "A10", "A11", "A12")
+# 线圈输出与 DirectAW 父实验相同：X/Y 直接任意波、Z RF 正弦，均经外触发无限 Burst。
+DRIVE_REQUIREMENTS = dict(_DIRECT_AW_DRIVES)
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
 

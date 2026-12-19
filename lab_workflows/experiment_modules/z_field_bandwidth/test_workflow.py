@@ -14,12 +14,14 @@ import pytest
 import yaml
 
 from test_support import scaled_timeout
+from lockin_amplifier import MFLIInstrument
 from lockin_amplifier.hf2 import HF2Instrument
 from ...common import load_mapping, WorkflowCancelled
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from .models import ZFieldBandwidthParams
-from . import acquisition, excitation, preparation, workflow, stages
+from . import acquisition, excitation, preparation, run_format, workflow, stages
 
 ROOT = Path(__file__).resolve().parents[3]
 ACQUISITION_CASES = {"z-field-bandwidth": {"mode": "single", "cases": {
@@ -54,6 +56,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -94,7 +97,7 @@ class FakeDG:
                 rig.restore_attempted = True
                 raise OSError("温控恢复失败")
             rig.enabled = value == 5
-        if self.resource == z["resource"] and channel == z["channel"]:
+        if self.resource == z.get("resource") and channel == z.get("channel"):
             rig.events.append("configure")
             rig.frequency = 0
         self.dc[channel], self.output[channel] = value, True
@@ -102,7 +105,7 @@ class FakeDG:
     def setup_sine(self, freq, amplitude, *, channel, phase=0, offset=0):
         self.freq[channel], self.phase[channel], self.output[channel] = freq, phase, True
         z = self.rig.mapping["Z_magnetic_field"]
-        if self.resource == z["resource"] and channel == z["channel"]:
+        if self.resource == z.get("resource") and channel == z.get("channel"):
             self.rig.frequency = freq
             self.rig.events.append("configure")
 
@@ -110,7 +113,7 @@ class FakeDG:
     def set_dc_voltage(self, value, *, channel):
         self.dc[channel] = value
         z = self.rig.mapping["Z_magnetic_field"]
-        if self.resource == z["resource"] and channel == z["channel"]:
+        if self.resource == z.get("resource") and channel == z.get("channel"):
             self.rig.events.append("configure"); self.rig.frequency = 0
 
     def setup_pulse(self, freq, amplitude, *, channel, **kwargs): self.output[channel] = True
@@ -152,14 +155,15 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
     rig = SimpleNamespace(root=root, params=params or small_params(), mapping=load_mapping(root), events=[],
         enabled=True, restore_attempted=False, restore_error=False, frequency=0, y_reads=0, r_reads=0,
         r_error_at=-1, clock_error=False, phase_error=False, cancel=False, cancel_after_y=False, generators={})
-    for key in preparation.SIGNALS:
-        resource = rig.mapping[key]["resource"]
-        rig.generators.setdefault(resource, FakeDG(rig, resource))
+    for key in (*preparation.SIGNALS, *run_format.FIELD_KEYS):
+        if resource := rig.mapping[key].get("resource"):
+            rig.generators.setdefault(resource, FakeDG(rig, resource))
     rig.gs, rig.tec, rig.hfi = Mock(), Mock(), FakeLockin(rig)
     monkeypatch.setattr(preparation, "GS200Instrument", lambda *a: rig.gs)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "create_lockin", lambda cfg, **kw: rig.hfi)
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
     original_check = workflow.check_cancelled
     def check():
         original_check()
@@ -180,9 +184,11 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
         rig.events.append("y"); rig.y_reads += 1
         for key in ("X_magnetic_field", "Y_magnetic_field"):
             cfg = rig.mapping[key]
-            assert not rig.generators[cfg["resource"]].output[cfg["channel"]], "本实验 XY 必须保持 OFF"
+            if cfg.get("resource"):
+                assert not rig.generators[cfg["resource"]].output[cfg["channel"]], "本实验 XY 必须保持 OFF"
         z = rig.mapping["Z_magnetic_field"]
-        assert not rig.generators[z["resource"]].burst.get(z["channel"], False), "Z 扫频应为连续正弦"
+        if z.get("resource"):
+            assert not rig.generators[z["resource"]].burst.get(z["channel"], False), "Z 扫频应为连续正弦"
         rate = kwargs["actual_rate"]
         t = np.arange(config.grid_cols)/rate
         values = 0.01*np.sin(2*np.pi*rig.frequency*t)+np.random.default_rng(rig.y_reads).normal(0,1e-6,len(t))
@@ -244,6 +250,74 @@ def test_six_step_order_slow_disk_baseline_and_shutdown(rig, monkeypatch):
     ctx.finish()
     rig.tec.set_enable.assert_not_called(); rig.tec.get_temperature.assert_not_called()
     assert ctx.state["temperature_control"]["actual_temperature_c"] is None
+
+
+class FakeMfliOutput(MFLIInstrument):
+    """场接 MFLI Signal Output 1（无 MF-MD）：节点读写存字典，供驱动层写后回读；Z 频率同步给假信号。"""
+
+    def __init__(self, rig):
+        super().__init__(device_id="dev32501", host="192.168.124.163")
+        self.rig, self.nodes = rig, {}
+
+    def connect(self): pass
+    def disconnect(self): pass
+    def sync(self): pass
+    def set_int(self, path, value): self.nodes[path] = int(value)
+    def get_int(self, path): return int(self.nodes.get(path, 0))
+    def get_double(self, path): return float(self.nodes.get(path, 0.0))
+
+    def set_double(self, path, value):
+        self.nodes[path] = float(value)
+        if path == "/dev32501/oscs/0/freq":
+            self.rig.frequency = float(value)
+
+
+def move_field_to_mfli(root, key):
+    """临时映射改为该场由 MFLI Signal Output 1 驱动：移出同机组，Y 另删 rf_coil 别名与共享组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    moved = {key, "rf_coil"} if key == "Y_magnetic_field" else {key}
+    if key == "Y_magnetic_field":
+        mapping.pop("rf_coil", None)
+        constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    mapping[key].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                        endpoint={"kind": "signal_output", "index": 0})
+    mapping[key].pop("loop", None)
+    groups = constraints["colocation_groups"]
+    for name, members in list(groups.items()):
+        kept = [member for member in members if member not in moved]
+        if len(kept) >= 2:
+            groups[name] = kept
+        else:
+            groups.pop(name)
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+@pytest.mark.parametrize("key", ["Y_magnetic_field", "Z_magnetic_field"])
+def test_field_on_mfli_signal_output_runs_and_zeroes(tmp_path, monkeypatch, key):
+    """Y（直流归零）或 Z（逐点连续正弦）改由 MFLI Signal Output 1 驱动：同一份代码跑完全程，收尾回读为关、偏置 0。"""
+    copy_config(tmp_path)
+    old = load_mapping(tmp_path)[key]
+    move_field_to_mfli(tmp_path, key)
+    rig = install_rig(tmp_path, monkeypatch)
+    mfli = FakeMfliOutput(rig)
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: mfli)
+    ctx = prepared(rig)
+    ctx.execute(["A09"]); ctx.finish()
+    assert ctx.state["completion_status"] == "completed" and ctx.state["safety_shutdown"]["completed"]
+    assert rig.y_reads == 3
+    drive = ctx.state["drives"][key]
+    assert drive["backend"] == "mfli_signal_output" and drive["safety_keys"] == [key, "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    assert mfli.nodes["/dev32501/sigouts/0/on"] == 0 and mfli.nodes["/dev32501/sigouts/0/offset"] == 0
+    assert key in ctx.state["clock_sources"]
+    assert old["channel"] not in rig.generators[old["resource"]].output
+    if key == "Z_magnetic_field":
+        # 正弦经振荡器 0 与 Demod 2 混频输出，最后一个频率点写入振荡器。
+        assert mfli.nodes["/dev32501/oscs/0/freq"] == rig.params.frequency_axis()[-1]
+        assert mfli.nodes["/dev32501/demods/1/oscselect"] == 0
+        assert mfli.nodes["/dev32501/sigouts/0/amplitudes/1"] == 0
 
 
 def test_cancel_after_y_saves_point_before_stopping(rig):
@@ -422,6 +496,7 @@ def test_mfli_rejected_without_fallback_or_connection(rig):
     path = rig.root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     with pytest.raises(ValueError,match="MFLI"): workflow.Workflow(rig.params,project_root=rig.root)
     assert not rig.events

@@ -88,6 +88,11 @@ XY 电压标定使用 `DEMOD0_RATE_Sa_s` 请求率、`POINT_DURATION_s` 时长�
 `XY_DC_Voltage_Calibration.py`（现已归档于 `old/experiments/experiments/`）：既有脚本通过 `dg_am → dg_comp AM EXT` 施加控制，
 本实验由 `dg_comp` 直接输出 X/Y 正交任意波。
 
+X/Y/Z 线圈经驱动层（`lab_workflows/steps/field_drive.py`）按映射解析，能力在 `run_format.DRIVE_REQUIREMENTS` 声明：
+X/Y 需要任意波与外触发无限 Burst（`dg_comp` 句柄由驱动 `require("arbitrary")` 取得），Z 只需正弦
+（经驱动 `start_sine` / `set_phase` / `set_output` 写入）。X/Y 映射到 MFLI Signal Output 时预检按「需要 / 当前 / 改法」拒绝；
+运行配置的 `drives` 记录各驱动快照。
+
 本实验已迁移到强类型新模式。参数模型、采集工作流和离线分析器分别位于
 `lab_workflows/experiment_modules/xy_direct_aw_dc_calibration/` 的 `models.py`、
 `workflow.py` 和 `analysis.py`；`experiments/` 中两个同名脚本仅为命令行薄入口。
@@ -150,6 +155,6 @@ DAQ 已完成而后续硬件样本失败时也保留已有时域数据；恢复�
 ## 统一安全收尾
 
 正常完成、异常、取消和 Ctrl+C 均调用共享 `run_safety_shutdown()`：归零并关闭
-Z 场、X/Y DirectAW 和非时序触发通道，恢复温度开关；`Time_sequence`、`Time_sequence_2`
+X/Y DirectAW 和非时序触发通道，Z 场经驱动 `safe_off()` 归零关闭，恢复温度开关；`Time_sequence`、`Time_sequence_2`
 保持当前状态，只断开 TEC；主磁场、Pump/Probe 光功率、Pump 调制和全部 HF2 设置保持不变。
 连接阶段失败则释放已建立的全部连接。

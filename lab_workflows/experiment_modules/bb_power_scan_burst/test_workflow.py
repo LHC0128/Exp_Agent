@@ -15,7 +15,9 @@ import yaml
 
 from test_support import scaled_timeout
 from ...common import load_mapping, WorkflowCancelled
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
+from ...steps.test_field_drive import FakeMFLI
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from . import workflow, preparation, acquisition, stages
 from .models import BBPowerScanBurstParams
 
@@ -44,6 +46,7 @@ def copy_config(root):
     (root/"params").mkdir(parents=True, exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT/"params"/name, root/"params"/name)
+    y_on_dg_file(root/"params")  # 基准拓扑：Y 在 X 所在 DG 的 CH2
     use_dg4000_gate(root)
 
 
@@ -167,14 +170,18 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
         cancel=False, cancel_after_read=False, restore_error=False, restore_attempted=False, clock_error=False,
         reads=0, fail_at=-1, acquire_error=RuntimeError("模拟采集失败"), generators={})
     for key in (*preparation.SIGNALS, *preparation.safe_signals(rig.mapping)):
-        resource = rig.mapping[key]["resource"]
-        rig.generators.setdefault(resource, FakeDG(rig, resource))
-    rig.gs, rig.tec, rig.scope = Mock(), Mock(), FakeScope(rig)
+        if rig.mapping[key].get("instrument") == "signal_generator":
+            resource = rig.mapping[key]["resource"]
+            rig.generators.setdefault(resource, FakeDG(rig, resource))
+    rig.gs, rig.tec, rig.scope, rig.mfli = Mock(), Mock(), FakeScope(rig), FakeMFLI()
     monkeypatch.setattr(preparation, "GS200Instrument", lambda *a: rig.gs)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "SDSInstrument", lambda *a: rig.scope)
     monkeypatch.setattr(preparation, "SDSAcquisition", FakeAcquirer)
-    monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    # 线圈驱动经 resolve_drive 首次连接时走 field_drive 的工厂：DG 按 resource 复用假仪器，锁相输出用假 MFLI。
+    for module in (routed_signal_generator, field_drive):
+        monkeypatch.setattr(module, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(field_drive, "create_lockin", lambda cfg: rig.mfli)
     original_check, sync = workflow.check_cancelled, preparation.synchronize_connected_clocks
     def check():
         original_check()
@@ -213,7 +220,15 @@ def assert_preserved(rig):
     assert rig.generators[pump["resource"]].dc[pump["channel"]] >= rig.params.pump_power[0]
     for key in preparation.safe_signals(rig.mapping):
         cfg = rig.mapping[key]
-        assert not rig.generators[cfg["resource"]].output[cfg["channel"]]
+        if cfg.get("instrument") == "lockin_amplifier":
+            # 线圈接 MFLI 信号输出：驱动收尾关输出并把偏置归零。
+            out = f'/{rig.mfli.device_id}/sigouts/{cfg["signal_output_idx"]}/'
+            assert rig.mfli.nodes[out + "on"] == 0 and rig.mfli.nodes[out + "offset"] == 0
+            assert (out + "on", 0) in rig.mfli.writes and (out + "offset", 0.0) in rig.mfli.writes
+        else:
+            assert not rig.generators[cfg["resource"]].output[cfg["channel"]]
+            if key in preparation.COIL_KEYS:
+                assert rig.generators[cfg["resource"]].dc[cfg["channel"]] == 0
 
 
 def test_six_step_slow_disk_average_and_preserved_outputs(rig, monkeypatch):
@@ -319,6 +334,28 @@ def test_full_stepwise_rerun_parameters_and_snapshot(rig):
     ctx.update_parameters({"PUMP_POWER":[.02,.04]})
     ctx.finish()
     assert rig.generators[pump["resource"]].dc[pump["channel"]] == previous
+    assert_preserved(rig)
+
+
+def test_y_on_mfli_runs_and_is_only_turned_off_through_drive(tmp_path, monkeypatch):
+    """本实验只需 Y 关断：Y 接 MFLI Signal Output 1 时预检放行，初始化与收尾经驱动关闭 MFLI 输出。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli
+    from .definition import DEFINITION
+
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    rig = install_rig(tmp_path, monkeypatch)
+    assert DEFINITION.effective_drive_requirements() == preparation.run_format.DRIVE_REQUIREMENTS
+    ctx = workflow.Workflow(rig.params, project_root=rig.root)
+    ctx.execute([f"A{i:02d}" for i in range(1, 8)])
+    ctx.finish()
+    assert ctx.drives["Y_magnetic_field"].backend == "mfli_signal_output"
+    assert ctx.drives["X_magnetic_field"].backend == ctx.drives["Z_magnetic_field"].backend == "dg_channel"
+    assert "Y_magnetic_field" not in ctx.channels
+    assert rig.mfli.connects == 1
+    drives = yaml.safe_load((ctx.directory.root / "experiment_config.yaml").read_text(encoding="utf-8"))["drives"]
+    assert drives["Y_magnetic_field"]["backend"] == "mfli_signal_output"
+    assert drives["Y_magnetic_field"]["commanded"]["mode"] == "off"
     assert_preserved(rig)
 
 

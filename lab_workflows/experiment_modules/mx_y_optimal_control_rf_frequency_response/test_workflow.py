@@ -15,6 +15,7 @@ from test_support import scaled_timeout
 from ...steps import routed_signal_generator
 from ..mx_z_field_calibration import preparation as connections
 from ..mx_y_rf_sensitivity import workflow as point_workflow, acquisition as r_acquisition, acquisition_steps as point_steps
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import workflow, preparation, acquisition, models
 from .models import MxYOptimalControlRFFrequencyResponseParams
@@ -44,6 +45,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     frozen = root / "data/Z_AW_Closed_Loop_Waveform_Correction/frozen/results/corrected_control_waveform.npz"
     frozen.parent.mkdir(parents=True, exist_ok=True)
@@ -164,7 +166,7 @@ def install_rig(root, monkeypatch, params=None):
         if index == rig.fault_index:
             raise rig.acquire_error or WorkflowCancelled("模拟取消")
         kwargs["cancellation_check"]()
-        source = rig.mapping["rf_coil"]
+        source = rig.mapping["Y_magnetic_field"]
         rf = rig.generators[source["resource"]]
         channel = source["channel"]
         mean = rf.frequency[channel] / 1000. + float(rf.phase.get(channel, 0)) / 360.
@@ -190,7 +192,7 @@ def through(last):
 
 def assert_safe(rig):
     assert rig.enabled
-    for key in ("rf_coil", "X_magnetic_field"):
+    for key in ("Y_magnetic_field", "X_magnetic_field"):
         source = rig.mapping[key]
         assert rig.generators[source["resource"]].output[source["channel"]] is False
     z = rig.mapping["Z_magnetic_field"]
@@ -335,6 +337,33 @@ def test_hidden_compatibility_keys_have_no_effect_and_visible_fields_owned(rig):
     params = MxYOptimalControlRFFrequencyResponseParams.from_external(rig.params.to_external() | {"Z_AW_OUTPUT_VPP": 7., "Z_AW_OUTPUT_OFFSET": 1.})
     workflow.run(params)
     assert all(settings == (.2, 0.) for settings in rig.aw_settings)
+
+
+def test_drive_snapshots_recorded_and_definition_matches_run_format(rig):
+    """Y 在 DG 上照常运行：X/Y/Z 经驱动层解析，state["drives"] 记录 DG 后端与收尾后的关闭状态。"""
+    from .definition import DEFINITION
+    from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
+
+    assert DEFINITION.required_mapping_keys == REQUIRED_MAPPING_KEYS and "rf_coil" not in REQUIRED_MAPPING_KEYS
+    assert DEFINITION.effective_drive_requirements() == DRIVE_REQUIREMENTS
+    directory = workflow.run(rig.params)
+    assert_safe(rig)
+    drives = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))["drives"]
+    assert set(drives) == set(DRIVE_REQUIREMENTS)
+    assert {item["backend"] for item in drives.values()} == {"dg_channel"}
+    for key in ("X_magnetic_field", "Y_magnetic_field"):
+        assert drives[key]["commanded"]["mode"] == "off" and drives[key]["commanded"]["output"] is False
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """Y 需要 DG 外触发无限 Burst：Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+
+    use_y_on_mfli(rig.root)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params)
+    assert_y_capability_rejection(str(caught.value))
+    assert not rig.events
 
 
 def test_frozen_envelope_and_common_trigger_reject_before_connection(rig):

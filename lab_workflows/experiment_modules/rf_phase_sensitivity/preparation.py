@@ -42,12 +42,8 @@ from ..z_chain_common.keys import (
     X_KEY,
 )
 from ..z_chain_common.params import DG_HIGH_Z_MAX_VPP
-from ..z_chain_common.rf_phase import (
-    _MFLI_OUTPUT_RANGES_V,
-    mfli_output_levels,
-    mfli_sigout_safety_key,
-    select_mfli_output_range,
-)
+from ..z_chain_common.drives import y_needs, y_preflight, y_shutdown
+from ..z_chain_common.rf_phase import select_mfli_output_range
 from . import run_format
 from .models import (MFLI_MAX_SIGOUT_V, MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS,
                      READOUT_DEMOD_IDX)
@@ -118,15 +114,15 @@ def preflight(params, root):
         raise ValueError("本实验需要 MFLI DAQ 的同步 X/Y 和真实仪器时间戳")
 
     limits = load_safety_limits(root)
-    sigout_key = mfli_sigout_safety_key(mapping)
-    for key in (*_DG_ROLES, sigout_key, MAIN_FIELD_KEY, CURRENT_LIMIT_KEY, *((TEC_KEY,) if params.set_tec_target else ())):
+    for key in (*_DG_ROLES, MAIN_FIELD_KEY, CURRENT_LIMIT_KEY, *((TEC_KEY,) if params.set_tec_target else ())):
         _require_finite_limit_bounds(limits, key)
+    # Y 按当前映射端点核对能力（普通正弦 sine、MF-MOD 载波 mfmod）与全部限值键。
+    y_preflight(mapping, limits, params, params.demod0_idx)
     select_mfli_output_range(params)
     levels = prep.plan(params)
     for key, values in (
         (SOURCE_KEY, (0., levels["pulse_min_v"], levels["pulse_max_v"])),
         (X_KEY, (0., params.x_bias_v)),
-        (sigout_key, mfli_output_levels(params)),
         (TRIGGER_KEY, (0., prep.TRIGGER_OFFSET_V - prep.TRIGGER_VPP / 2, prep.TRIGGER_OFFSET_V + prep.TRIGGER_VPP / 2)),
         (TEMP_SWITCH_KEY, (0., prep.TEMP_SWITCH_ON_V)),
         (MAIN_FIELD_KEY, (params.main_field_current_ma,)),
@@ -162,7 +158,8 @@ def _connect_devices(ctx):
     rf_phase_prep.connect_devices(
         ctx, experiment_id=run_format.EXPERIMENT_ID, route_specs=_SIGNAL_ROUTE_SPECS,
         require_capabilities=lambda caps: _require_mfli_capabilities(
-            caps, require_mod_option=True, demod_idx=ctx.params.demod0_idx))
+            caps, require_mod_option=True, demod_idx=ctx.params.demod0_idx),
+        drive_requirements=run_format.DRIVE_REQUIREMENTS, y_needs=y_needs(ctx.params.demod0_idx))
 
 
 def apply_oscillator_layout(ctx):
@@ -402,74 +399,6 @@ def prepare_measurement(ctx, *, main_field_current_ma=None):
     return carrier
 
 
-def _stop_mfli_rf(ctx):
-    """按所选路径关闭并清零 MFLI Signal Output 1，逐项回读验证。"""
-    if ctx.params.demod0_idx == 0:
-        return basic_carrier.shutdown(ctx)
-    lockin = _rf_devices(ctx)["hf2"]
-    dev = lockin.device_id
-    sigout_key = mfli_sigout_safety_key(ctx.mapping)
-    record: dict[str, Any] = {"channel": 0}
-    ctx.state.setdefault("shutdown_readbacks", {})[sigout_key] = record
-    errors = []
-
-    try:
-        lockin.set_int(f"/{dev}/sigouts/0/on", 0)
-        lockin.sync()
-        if int(lockin.get_int(f"/{dev}/sigouts/0/on")) != 0:
-            raise SafetyAbort("MFLI Out1 未回读为 OFF，禁止归零")
-        lockin.set_int(f"/{dev}/mods/0/sidebands/0/enable", 0)
-        lockin.set_int(f"/{dev}/mods/0/sidebands/1/enable", 0)
-        lockin.set_double(f"/{dev}/mods/0/carrier/amplitude", 0.0)
-        lockin.set_int(f"/{dev}/mods/0/output", 0)
-        lockin.set_int(f"/{dev}/mods/0/enable", 0)
-        validate_safety_limit(sigout_key, 0.0, load_safety_limits(ctx.root))
-        lockin.set_double(f"/{dev}/sigouts/0/offset", 0.0)
-        record["offset_commanded_v"] = 0.0
-    except Exception as exc:
-        errors.append(f"Y 射频收尾命令: {exc}")
-    finally:
-        for path, val in ((f"/{dev}/sigouts/0/on", 0), (f"/{dev}/mods/0/enable", 0)):
-            try:
-                lockin.set_int(path, val)
-            except Exception as exc:
-                errors.append(f"最终关闭 {path}: {exc}")
-        try:
-            lockin.sync()
-        except Exception as exc:
-            errors.append(f"MFLI sync 异常: {exc}")
-
-    checks = {
-        "output": (lambda: int(lockin.get_int(f"/{dev}/sigouts/0/on")) == 1, lambda v: v is False),
-        "mod_enable": (lambda: int(lockin.get_int(f"/{dev}/mods/0/enable")), lambda v: v == 0),
-        "mod_output": (lambda: int(lockin.get_int(f"/{dev}/mods/0/output")), lambda v: v == 0),
-        "sideband0_enable": (lambda: int(lockin.get_int(f"/{dev}/mods/0/sidebands/0/enable")), lambda v: v == 0),
-        "sideband1_enable": (lambda: int(lockin.get_int(f"/{dev}/mods/0/sidebands/1/enable")), lambda v: v == 0),
-        "offset_v": (lambda: float(lockin.get_double(f"/{dev}/sigouts/0/offset")), lambda v: math.isclose(v, 0.0, abs_tol=1e-4)),
-        "carrier_amplitude_vpk": (
-            lambda: float(lockin.get_double(f"/{dev}/mods/0/carrier/amplitude")),
-            lambda v: math.isclose(v, 0.0, abs_tol=1e-5),
-        ),
-    }
-    for field, (query, expected) in checks.items():
-        try:
-            value = record[field] = query()
-            if not expected(value):
-                errors.append(f"{field} 回读不符: {value!r}")
-        except Exception as exc:
-            errors.append(f"{field} 回读异常: {exc}")
-
-    if errors:
-        record["errors"] = errors
-        output = record.get("output")
-        ctx.outputs["Y 射频"] = (
-            "OFF（已回读），其余收尾未确认" if output is False else
-            "回读为 ON，需现场检查" if output is True else "输出状态未知，需现场检查"
-        )
-        raise SafetyAbort(f"{sigout_key} 收尾未通过: {'；'.join(errors)}")
-    ctx.outputs["Y 射频"] = "OFF，MFLI Out1 偏置与载波幅值已归零"
-
-
 def restore_main_field(ctx):
     """把 GS200 恢复到运行前快照，并逐项核对电流、量程、限流与输出状态回读。"""
     source, before = _rf_devices(ctx)["gs200"], ctx.main_field_state
@@ -506,7 +435,7 @@ def park(ctx, *, hold_main_field_ma=None):
     ctx.outputs["Z 驱动"] = "DG 直驱（无放大器）"
     actions = [
         ShutdownAction("Z_magnetic_field 关闭并归零", lambda: _off_and_zero(ctx, "z", SOURCE_KEY)),
-        ShutdownAction("MFLI Y 射频关闭并归零", lambda: _stop_mfli_rf(ctx)),
+        ShutdownAction("MFLI Y 射频关闭并归零", lambda: y_shutdown(ctx, mfmod=ctx.params.demod0_idx != 0)),
         ShutdownAction("X_magnetic_field 关闭并归零", lambda: _off_and_zero(ctx, "x", X_KEY)),
     ]
 

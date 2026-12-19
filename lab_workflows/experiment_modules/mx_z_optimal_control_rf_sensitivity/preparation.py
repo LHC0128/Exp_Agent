@@ -4,17 +4,19 @@ from typing import Any
 import numpy as np
 from ...common import load_mapping, validate_safety_limit
 from ...experiment_runtime import check_cancelled
-from ...steps import (DeviceSession, configure_fixed_dc_field, configure_mx_z_optimal_control_workpoint,
+from ...steps import (DeviceSession, configure_mx_z_optimal_control_workpoint,
     DGChannelShutdown, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS, SafetyShutdownReport,
     ShutdownAction, TemperatureSwitchRestore, run_safety_shutdown, validate_z_trigger_mapping,
     wait_for_temperature_stable, OPTIMAL_CONTROL_BURST_TRIGGER_SLOPE)
+from ...steps.field_drive import ARBITRARY, INFINITE_BURST, drive_requirement_errors
+from ...experiments import mx_preparation
 from .models import MxZOptimalControlRFParams
 from ...instrument_config import validate_mapping_usage
-from ...experiments.requirements import OPTIMAL_CONTROL
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 from ...lockin_compatibility import require_lockin_compatibility
 from ...control_sources import applied_control_from_corrected
 from ...current_feedback import load_corrected_control_waveform
-from ..mx_z_field_calibration.workflow import _connect_devices, _configure_reference_clocks, _initial_state_snapshot
+from ..mx_z_field_calibration.workflow import _connect_devices, _configure_reference_clocks
 from ..mx_y_rf_sensitivity.workflow import _set_pump_gate_on
 from .excitation import _configure_y_rf_output
 class _RuntimeCancellation:
@@ -27,10 +29,26 @@ def _connect_control_devices(
     mapping: dict[str, dict[str, Any]],
     session: DeviceSession,
 ) -> tuple[dict[str, Any], dict[str, int]]:
-    """连接 Mx 控制实验设备，并声明 Z 源同机触发通道。"""
-    devices, channels = _connect_devices(mapping, session)
+    """连接 Mx 控制实验设备：X/Y/Z 经驱动层解析，Z 任意波与 Y Burst 取 DG 句柄，声明 Z 源同机触发通道。
+
+    - ``devices["drives"]``：X/Y/Z 驱动；X 只经驱动写 DC 与收尾。
+    - ``devices["z_field"]`` / ``channels["z_field"]``：Z 任意波句柄的设备与实际通道；
+    - ``devices["y_field"]`` / ``channels["y_rf"]``：Y 外触发 Burst 句柄的设备与实际通道。
+    """
+    devices, channels = _connect_devices(mapping, session, drives=DRIVE_REQUIREMENTS)
+    drives = mx_preparation.field_drives(devices)
+    z_route = drives["Z_magnetic_field"].require(ARBITRARY)
+    y_route = drives["Y_magnetic_field"].require(INFINITE_BURST)
+    devices["z_field"], channels["z_field"] = z_route.device, z_route.actual_channel
+    devices["y_field"], channels["y_rf"] = y_route.device, y_route.actual_channel
     channels["trigger"] = validate_z_trigger_mapping(mapping)
     return devices, channels
+
+
+def _initial_state_snapshot(devices: dict[str, Any], channels: dict[str, int]) -> dict[str, Any]:
+    """连接后初态：X/Y/Z 按驱动端点回读（记在 x_field/y_rf/z_field 下），其余通道按 DG 路由回读。"""
+    routed = {name: channel for name, channel in channels.items() if name not in ("z_field", "y_rf")}
+    return mx_preparation.initial_state_snapshot(devices, routed)
 
 
 def _configure_common_outputs(
@@ -47,14 +65,9 @@ def _configure_common_outputs(
     闭环冻结波形，仍支持理论来源的实验传入 ``TheoryControlSource``。
     """
     def configure_xy_outputs() -> None:
-        xy_field = devices["xy_field"]
-        configure_fixed_dc_field(
-            xy_field,
-            channels["x_field"],
-            "X_magnetic_field",
-            params.x_dc_field_v,
-        )
-        _configure_y_rf_output(params, xy_field, channels["y_rf"])
+        # X 固定 DC 经驱动写入（非零开输出、零关输出）；Y 带偏置的外触发 Burst 经 DG 句柄写入。
+        mx_preparation.field_drive(devices, "X_magnetic_field").set_dc(params.x_dc_field_v)
+        _configure_y_rf_output(params, devices["y_field"], channels["y_rf"])
 
     return configure_mx_z_optimal_control_workpoint(
         params,
@@ -78,7 +91,7 @@ def safe_shutdown(
     params: MxZOptimalControlRFParams,
     *, disconnect_tec: bool = True,
 ) -> SafetyShutdownReport:
-    """保持 Z 控制和共同触发，关闭归零横向场。"""
+    """保持 Z 控制和共同触发，X/Y 横向场经驱动 ``safe_off()`` 关闭归零。"""
     dg_channels: list[DGChannelShutdown] = []
     if devices.get("z_field") is not None and "trigger" in channels:
         dg_channels.append(
@@ -89,22 +102,12 @@ def safe_shutdown(
                 "共同触发",
             )
         )
-    if devices.get("xy_field") is not None:
-        for channel_name, safety_key, label in (
-            ("x_field", "X_magnetic_field", "X 磁场"),
-            ("y_rf", "rf_coil", "Y RF 场"),
-        ):
-            if channel_name in channels:
-                dg_channels.append(
-                    DGChannelShutdown(
-                        devices["xy_field"],
-                        channels[channel_name],
-                        safety_key,
-                        label,
-                    )
-                )
-
-    extra_actions: list[ShutdownAction] = []
+    drives = mx_preparation.field_drives(devices)
+    extra_actions: list[ShutdownAction] = [
+        ShutdownAction(f"{label}归零关闭失败", drives[key].safe_off)
+        for key, label in (("X_magnetic_field", "X 磁场"), ("Y_magnetic_field", "Y RF 场"))
+        if key in drives
+    ]
     pump_rf = devices.get("pump_rf")
     if pump_rf is not None and "pump_gate" in channels:
         extra_actions.append(
@@ -159,10 +162,13 @@ def safe_shutdown(
 
 
 def preflight(params, root):
-    validate_mapping_usage(OPTIMAL_CONTROL, root)
+    mapping = load_mapping(root)
+    # Z 任意波、Y 外触发 Burst 只有 DG 能做：端点不满足时报「需要 / 当前 / 改法」，不连接仪器。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(REQUIRED_MAPPING_KEYS, root)
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
-    mapping = load_mapping(root)
     validate_z_trigger_mapping(mapping)
     require_lockin_compatibility("mx-z-optimal-control-rf-sensitivity", params.to_external(), mapping=mapping)
     return params, mapping
@@ -208,7 +214,7 @@ def initial_config(params, control, applied) -> dict[str, Any]:
         residual_field_compensation={
             "x_source": "X_magnetic_field DC",
             "x_voltage_v": params.x_dc_field_v,
-            "y_source": "rf_coil waveform DC offset",
+            "y_source": "Y_magnetic_field waveform DC offset",
             "y_voltage_v": params.y_rf_offset_v,
             "y_rf_zero_behavior": "pure DC at Y compensation voltage",
         },

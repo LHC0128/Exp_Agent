@@ -43,6 +43,7 @@ defaults_file: params/experiments/mx-y-rf-sensitivity-drift.yaml
 > **已归档：GUI 仅保留目录卡片，不再提供运行/历史页面。** 专属代码与正式测试保存于
 > [`old/experiments/`](../../old/experiments/README.md)，默认参数与历史数据原位保留。
 > 下文说明归档前的方案与安全约定，仅供维护和历史复现；重新接入需先恢复代码及注册入口并完成无硬件回归。
+> 历史文档，接法以当时为准；当前各物理量由哪台仪器、哪个端口驱动，见 GUI「装置拓扑」页（`/topology`）。
 
 ## 离线模块与运行目录
 

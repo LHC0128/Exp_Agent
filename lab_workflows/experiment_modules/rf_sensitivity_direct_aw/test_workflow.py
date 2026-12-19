@@ -12,15 +12,16 @@ import pytest
 import yaml
 
 from lockin_amplifier import HF2Instrument, DAQResult
-from lab_workflows import control_sources
+from lab_workflows import control_sources, instrument_config
 from lab_workflows.common import WorkflowCancelled, find_project_root, load_mapping
 from lab_workflows.experiments import get_experiment
 from lab_workflows.steps import create_run_directory
 from lab_workflows.steps import direct_aw_control as engine
-from lab_workflows.steps import routed_signal_generator
+from lab_workflows.steps import field_drive, routed_signal_generator
 from test_support import scaled_timeout
+from ..z_chain_common.drive_fixtures import y_on_dg, y_on_lockin_file
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
-from . import workflow, preparation, excitation, phase, acquisition, _helpers
+from . import workflow, preparation, excitation, phase, acquisition, _helpers, models
 from .models import RFSensitivityDirectAWParams
 from .stages import ACQUISITION
 from .waveform import load_envelope, synthesize_xy
@@ -135,6 +136,7 @@ def rig(tmp_path, monkeypatch, control_source):
     mapping_file = tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(mapping_file.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     mapping_file.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
     mapping = load_mapping(tmp_path)
     instance = SimpleNamespace(mapping=mapping, events=[], generators={}, xy_angle=0.0, xy_r=1.0, in_daq=False, in_shutdown=False, daq_error=None, shutdown_error=False, restore_error=False, cancel=False, z_phi0=37.0, z_scan_baseline=0.5, z_scan_amplitude=5.0, z_scan_phases=[], bw_gamma=300.0)
@@ -142,12 +144,17 @@ def rig(tmp_path, monkeypatch, control_source):
     for resource in {config.get("resource") for config in mapping.values() if config["instrument"] == "signal_generator"}:
         instance.generators[resource] = FakeSignal(resource, instance)
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda config: instance.generators[config["resource"]])
+    # X/Y/Z 线圈经驱动层先连接：驱动层的工厂同样返回按 resource 区分的假信号源。
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda config: instance.generators[config["resource"]])
     monkeypatch.setattr(preparation, "GS200Instrument", lambda resource: Mock())
     monkeypatch.setattr(preparation, "create_lockin", lambda config: FakeHF2(instance, device_id=config["device_id"]))
     monkeypatch.setattr(preparation, "TECInstrument", lambda resource: Mock())
     monkeypatch.setattr(preparation, "configure_temperature_control", lambda *args, **kwargs: SimpleNamespace(to_dict=lambda: {"control_source": "tec103"}))
     monkeypatch.setattr(engine, "create_run_directory", lambda data_type, tag, parameters, **kwargs: create_run_directory(data_type, tag, parameters, schema_version=kwargs["schema_version"], project_root=tmp_path))
     monkeypatch.setattr(engine, "find_project_root", lambda: tmp_path)
+    # 不带根目录的参数校验（GUI 子进程 load_runtime_params）与定义级预检（load_mapping()）读临时映射，不读开发目录 params/。
+    monkeypatch.setattr(models, "find_project_root", lambda: tmp_path)
+    monkeypatch.setattr(instrument_config, "find_project_root", lambda: tmp_path)
 
     runtime_check = _helpers.check_cancelled
     def check():
@@ -380,7 +387,7 @@ def test_manual_rf_phase_skips_scan_and_preserves_signed_phase(rig, manual_phase
     assert_shutdown(rig)
 
 
-def test_manual_rf_phase_parameter_roundtrip_and_validation(control_source, tmp_path):
+def test_manual_rf_phase_parameter_roundtrip_and_validation(control_source, rig, tmp_path):
     params = replace(control_source, scan_rf_phase=False, z_burst_phase_init=181.5,
                      z_phase_scan_start_deg=340, z_phase_scan_stop_deg=0)
     assert not params.validate()
@@ -741,8 +748,34 @@ def test_cancel_in_rf_phase_scan_keeps_completed_points(rig, monkeypatch):
     assert_shutdown(rig)
 
 
-def test_mapping_rejects_missing_or_incapable_devices(monkeypatch):
-    mapping = load_mapping()
+def test_drive_snapshots_and_declared_capabilities(rig):
+    """X/Y/Z 经驱动层解析：definition 声明与运行格式一致，state["drives"] 记录 DG 后端、端点与所需能力。"""
+    from .run_format import DRIVE_REQUIREMENTS
+
+    assert get_experiment("rf-sensitivity-aw").effective_drive_requirements() == DRIVE_REQUIREMENTS
+    workflow.run(rig.params)
+    config, _ = saved_config(rig)
+    assert set(config["drives"]) == set(DRIVE_REQUIREMENTS)
+    for key, item in config["drives"].items():
+        assert item["backend"] == "dg_channel" and set(item["needs"]) == DRIVE_REQUIREMENTS[key]
+        assert item["endpoint"] == {"kind": "channel", "index": rig.mapping[key]["channel"]}
+    assert_shutdown(rig)
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """X/Y 直接任意波依赖 DG 外触发 Burst：Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+
+    use_y_on_mfli(rig.tmp_path)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params, project_root=rig.tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    assert not rig.events
+
+
+def test_mapping_rejects_missing_or_incapable_devices(rig, monkeypatch):
+    # 基于 Y 在 DG 的临时映射：supports_infinite_burst 只能来自被改坏的 Z，不被 Y 的接线混入。
+    mapping = load_mapping(rig.tmp_path)
     definition = get_experiment("rf-sensitivity-aw")
     mapping.pop("Time_sequence_2")
     mapping["Z_magnetic_field"]["capabilities"]["supports_infinite_burst"] = False
@@ -752,6 +785,15 @@ def test_mapping_rejects_missing_or_incapable_devices(monkeypatch):
     assert "Time_sequence_2" in errors
     assert "supports_infinite_burst" in errors
     assert "supports_arbitrary" in errors
+
+
+def test_validate_reports_drive_capability_when_y_is_on_lockin_output(control_source, rig):
+    """Y 接锁相信号输出时参数校验直接给出能力报错，不落到「不是信号源映射」的驱动表查询。"""
+    assert not control_source.validate(rig.tmp_path)
+    y_on_lockin_file(rig.tmp_path / "params")
+    errors = "；".join(control_source.validate(rig.tmp_path))
+    assert "需要 Y_magnetic_field 提供任意波" in errors and "改法" in errors
+    assert "not a signal_generator" not in errors
 
 
 def test_wait_observes_cancel_file(tmp_path, monkeypatch):

@@ -222,6 +222,33 @@ def test_wrong_frequency_rejected_without_hardware(known_rig):
     assert not known_rig.events
 
 
+def test_z_without_arbitrary_rejected_before_hardware(known_rig, monkeypatch):
+    """Z 上传噪声与 RF 求和的任意波：Z 端点缺任意波能力时按本实验声明在预检拒绝，不连接仪器。"""
+    from lab_workflows.common import load_mapping
+    from ..rf_sensitivity_direct_aw import preparation as shared
+    from .definition import DEFINITION
+    from .run_format import DRIVE_REQUIREMENTS
+
+    assert DEFINITION.effective_drive_requirements() == DRIVE_REQUIREMENTS
+    mapping = load_mapping(known_rig.tmp_path)
+    mapping["Z_magnetic_field"]["capabilities"]["supports_arbitrary"] = False
+    monkeypatch.setattr(shared, "load_mapping", lambda root: mapping)
+    with pytest.raises(ValueError, match="需要 Z_magnetic_field 提供任意波"):
+        preflight(known_rig.params, known_rig.tmp_path)
+    assert not known_rig.events
+
+
+def test_y_on_mfli_rejected_before_hardware(known_rig):
+    """Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+
+    use_y_on_mfli(known_rig.tmp_path)
+    with pytest.raises(ValueError) as caught:
+        preflight(known_rig.params, known_rig.tmp_path)
+    assert_y_capability_rejection(str(caught.value))
+    assert not known_rig.events
+
+
 def test_output_readback_mismatch_stops_before_acquisition(known_rig):
     z = known_rig.mapping["Z_magnetic_field"]
     known_rig.generators[z["resource"]].get_amplitude = lambda channel=1: 0.5

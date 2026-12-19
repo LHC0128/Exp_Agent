@@ -14,6 +14,13 @@ COMPARISON_JOB_KIND = f"comparison:{EXPERIMENT_ID}"
 # 每张结果图成对写 PNG/PDF；交互数据为 <stem>.chart.json（chart_id=<stem>，历史页只读 results/ 顶层）。
 CHART_SUFFIX = ".chart.json"
 COMPARISON_FILES = ("full_analysis_comparison.png", "full_analysis_comparison.pdf")
+# 线圈驱动能力：X/Y 直接任意波经共同触发外触发无限 Burst；Z RF 正弦外触发无限 Burst、调幅用 Burst 相位表示正负。
+# 三者都只有 DG 通道提供，映射到 MFLI 输出时预检拒绝。
+DRIVE_REQUIREMENTS = {
+    "X_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Y_magnetic_field": frozenset({"arbitrary", "burst", "infinite_burst"}),
+    "Z_magnetic_field": frozenset({"sine", "burst", "infinite_burst"}),
+}
 
 
 def _is_real(value: object) -> TypeGuard[int | float]:

@@ -7,7 +7,7 @@ mapping_keys:
     role: fixed
   Z_magnetic_field:
     role: scan
-  rf_coil:
+  Y_magnetic_field:
     role: detection_drive
   X_magnetic_field:
     role: fixed_off
@@ -72,7 +72,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 f_0(V_Z)=K_Z V_Z+f_{0V}.
 \]
 
-主场与 Pump 光沿 Z，Probe 光沿 X；`rf_coil` 沿 Y，锁相放大器使用 `DEMOD_IDX` 所选解调器，只采集 R。主场、零偏预测中心和初始斜率均读取参数文件。`Z_INITIAL_HZ_PER_V` 只用于确定每个 Z 电压的局部扫频窗口，不作为最终标定结论。
+主场与 Pump 光沿 Z，Probe 光沿 X；`Y_magnetic_field` 沿 Y，锁相放大器使用 `DEMOD_IDX` 所选解调器，只采集 R。Z/X/Y 线圈经驱动层按当前映射解析：Z 需直流、X 保持 0 V、Y 只需普通正弦，Y 可在 DG 通道或 MFLI Signal Output 上；Y 在读出 MFLI 上时载波与读出共用 `DEMOD_OSC_IDX` 振荡器，输出混频固定用 Demod 2，预检拒绝 `DEMOD_IDX=1`。预检按映射键与端口限值核对 Z 偏置两端和 Y 扫频幅度，`experiment_config.yaml` 的 `drives` 记录各线圈驱动快照。**驱动能力**（`drive_requirements`）：`Z_magnetic_field`、`X_magnetic_field` 需 {dc}，`Y_magnetic_field` 需 {sine}，均可由 DG 通道或 MFLI Signal Output 提供；不满足时预检以退出码 2 拒绝，当前接法见 GUI「装置拓扑」页。主场、零偏预测中心和初始斜率均读取参数文件。`Z_INITIAL_HZ_PER_V` 只用于确定每个 Z 电压的局部扫频窗口，不作为最终标定结论。
 
 `FIXED_PARAMS.main_magnetic_field` 与 `ZERO_BIAS_CENTER_FREQUENCY_HZ` 均允许设置为 `0`。当零偏预测中心为 `0 Hz` 时，采集前使用首个 Z 扫描点的预测中心初始化 Y RF 与 锁相放大器；所有实际扫频点仍必须大于 `0 Hz`，否则预检会拒绝运行。
 
@@ -86,7 +86,7 @@ GUI 必须明确选择正 Z 电压使预测中心升高或降低。每个 Z 点�
 f_\mathrm{pred}=f_\mathrm{GUI}+sK_\mathrm{initial}V_Z,
 \]
 
-其中 \(s=\pm1\)。每个 Z 点按配置的局部频率窗口和步进扫描。设置新的 Z DC 偏置时，DG4000 使用专用 `VOLTage:OFFSet` 命令；工作流只验证波形仍为 DC 且输出开关状态正确。DG4162 的内部电压查询不能作为物理输出回读，因此原始数据记录的是命令值 `z_bias_commanded_v`；实际链路是否响应应以示波器等外部测量为准。设置后不执行专用稳定等待。
+其中 \(s=\pm1\)。每个 Z 点按配置的局部频率窗口和步进扫描。设置新的 Z DC 偏置时，DG4000 使用专用 `VOLTage:OFFSet` 命令；工作流只验证波形仍为 DC 且输出开关状态正确（Z 在 MFLI 上时由驱动写后回读输出、量程与偏置）；0 V 扫描点同样保持 Output ON。DG4162 的内部电压查询不能作为物理输出回读，因此原始数据记录的是命令值 `z_bias_commanded_v`；实际链路是否响应应以示波器等外部测量为准。设置后不执行专用稳定等待。
 
 每个 Y RF 频点依次执行：
 

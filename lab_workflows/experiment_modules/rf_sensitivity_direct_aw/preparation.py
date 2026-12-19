@@ -13,14 +13,19 @@ from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...lockin_control import _bounded_rule
 from ...experiments.requirements import RF_SENSITIVITY_DIRECT_AW
-from ...steps import (DeviceSession, connect_signal_generator_routes, configure_temperature_control,
+from ...steps import (DeviceSession, RoutedSignalGenerator, connect_signal_generator_routes, configure_temperature_control,
     set_temperature_switch, DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget,
     STANDARD_PRESERVED_OUTPUTS, run_safety_shutdown)
+from ...steps.field_drive import ARBITRARY, BURST, INFINITE_BURST, drive_requirement_errors, resolve_drive
 from ...steps.temperature import tec_channel, tec_mapping
 from ._helpers import wait
 from .waveform import load_envelope
 from .run_format import EXPERIMENT_ID
 from ...steps.direct_aw_control import aw_devices
+
+# X/Y/Z 线圈经驱动层解析；并入 signals 路由的句柄按声明里的 DG 专有能力取（任意波 > 外触发无限 Burst > Burst）。
+COILS = (("x", "X_magnetic_field"), ("y", "Y_magnetic_field"), ("z", "Z_magnetic_field"))
+_ROUTE_CAPABILITIES = (ARBITRARY, INFINITE_BURST, BURST)
 
 
 def check_rf_aux_voltage(params, root, device_id, input_range):
@@ -32,9 +37,14 @@ def check_rf_aux_voltage(params, root, device_id, input_range):
         validate_safety_limit(key, level, {key: rule})
 
 
-def preflight(params, root, *, experiment_id=EXPERIMENT_ID):
-    validate_mapping_usage(RF_SENSITIVITY_DIRECT_AW, root)
+def preflight(params, root, *, experiment_id=EXPERIMENT_ID, drive_requirements=None):
+    """``drive_requirements`` 缺省为本实验声明；派生实验传自己的 ``run_format.DRIVE_REQUIREMENTS``。"""
     mapping = load_mapping(root)
+    # 线圈端点能力先于通道冲突检查：报错写明需要什么、当前接在哪、怎么改。
+    needs = run_format.DRIVE_REQUIREMENTS if drive_requirements is None else drive_requirements
+    if errors := drive_requirement_errors(needs, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(RF_SENSITIVITY_DIRECT_AW, root)
     require_lockin_compatibility(experiment_id, params.to_external(), mapping=mapping)
     errors = params.validate(root)
     if errors:
@@ -47,18 +57,48 @@ def preflight(params, root, *, experiment_id=EXPERIMENT_ID):
         for key in ("X_magnetic_field", "Y_magnetic_field")))
     return params, mapping, envelope
 
-def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, connect_tec=True) -> dict:
+def _coil_first_routes(coil_routes, router, channels):
+    """驱动句柄排在其余输出之前组成 signals 路由。
+
+    顺序与逻辑通道编号同 ``connect_signal_generator_routes``（实际通道号空闲即沿用，否则取 1000 起的合成号，
+    同一端点共用一个逻辑通道），与迁移前 X/Y/Z 在前的编号一致，时钟同步记录的键名不变。
+    """
+    ordered = [*coil_routes.items(), *((name, router.routes[logical]) for name, logical in channels.items())]
+    routes, logical_of, endpoints, synthetic = {}, {}, {}, 1000
+    for name, route in ordered:
+        endpoint = (id(route.device), route.actual_channel)
+        if endpoint not in endpoints:
+            logical = route.actual_channel
+            if logical in routes:
+                while synthetic in routes:
+                    synthetic += 1
+                logical, synthetic = synthetic, synthetic + 1
+            endpoints[endpoint], routes[logical] = logical, route
+        logical_of[name] = endpoints[endpoint]
+    # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+    return RoutedSignalGenerator(routes), logical_of  # pyright: ignore[reportAbstractUsage]
+
+
+def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, connect_tec=True,
+                    drive_requirements=None, root=None) -> dict:
+    """``drive_requirements`` 缺省为本实验声明；``root`` 决定驱动写入时读取的安全限值文件。"""
+    needs = run_format.DRIVE_REQUIREMENTS if drive_requirements is None else drive_requirements
     session = DeviceSession()
     try:
+        drives = {key: resolve_drive(key, mapping=mapping, needs=needs[key], session=session, root=root)
+                  for _, key in COILS}
         signals, channels = connect_signal_generator_routes(session, "signals", {
             name: (key, mapping[key]) for name, key in (
-                ("x", "X_magnetic_field"), ("y", "Y_magnetic_field"),
-                ("z", "Z_magnetic_field"), ("trigger", "Time_sequence_2"),
+                ("trigger", "Time_sequence_2"),
                 ("pump_power", "Pump_laser_power"), ("probe_power", "Probe_laser_power"),
                 ("pump_rf", "Pump_modulation"), ("pump_gate", "Time_sequence"),
                 ("temp", "Temp_Switch"),
             )
         })
+        signals, channels = _coil_first_routes({
+            name: drives[key].require(next(cap for cap in _ROUTE_CAPABILITIES if cap in needs[key]))
+            for name, key in COILS}, signals, channels)
+        session.bind("signals", signals)
         gs_config, hf_config = (mapping[key] for key in ("main_magnetic_field", "lockin_demod0"))
         # 没有 temperature 映射（温控为外部）时不连接 TEC。
         tec_config = tec_mapping(mapping) if connect_tec else None
@@ -72,7 +112,8 @@ def connect_devices(mapping: dict, *, params, experiment_id=EXPERIMENT_ID, conne
         initialize_lockin_inputs(hf2)
         tec = None if tec_config is None else session.connect_optional(
             "tec", tec_config["resource"], lambda: TECInstrument(tec_config["resource"]), device_label="TEC")
-        return {"signals": signals, "channels": channels, "gs200": gs, "hf2": hf2, "tec": tec, "optional_connection_errors": session.optional_connection_errors()}
+        return {"signals": signals, "channels": channels, "gs200": gs, "hf2": hf2, "tec": tec,
+                "optional_connection_errors": session.optional_connection_errors(), "drives": drives}
     except BaseException:
         session.cleanup_connection_failure()
         raise

@@ -6,7 +6,7 @@ from ...experiments.typed import TypedWorkflowAdapter
 from ...experiments.preflight import WorkflowPreflightMixin
 from .models import NoiseSpectrumXYKnownNoiseParams
 from .calibration_source import source_choices
-from .preparation import preflight
+from .preparation import DRIVE_REQUIREMENTS, preflight
 import json
 
 
@@ -56,13 +56,14 @@ DEFINITION = ExperimentDefinition(
     data_type="Noise_Spectrum_XY_Ctrl_Known_Noise",
     required_devices=("GS200", "DG900", "DG4000", "锁相放大器"),
     required_mapping_keys=NOISE_SPECTRUM_XY,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     schema_version=ADAPTER.params_type.schema_version,
     acquisition_program="experiments/Noise_Spectrum_XY_Ctrl_Known_Noise.py",
     analysis_program="experiments/Noise_Spectrum_XY_Ctrl_Known_Noise_plot.py",
     wiring_notes=(
         "运行前人工确认 Z 链路的电压定义与 K_Z 标定一致。",
-        "Time_sequence_2 CH2 经三通连接 dg_comp CH1/CH2 Ext Trig；Z 噪声由 Z_magnetic_field CH1 连续播放，不参与 Burst。",
+        "Time_sequence_2 经三通连接 X/Y 所在 DG 通道的 Ext Trig；Z 噪声由 Z_magnetic_field 映射的 DG 通道（需任意波）连续播放，不参与 Burst；当前接法见「装置拓扑」页。",
     ),
     safety_notes=(
         "噪声波形输出极值和 X/Y 包络全部先过 validate_safety_limit 再下发，并检查任意波实际回读。",

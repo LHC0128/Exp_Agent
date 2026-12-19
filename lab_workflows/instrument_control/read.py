@@ -16,7 +16,7 @@ from ..devices import DeviceRecord, find_device
 from .generator import _read_generator_channel
 from ..instrument_config import Endpoint
 from .laser import _raise_laser_state_unknown, _read_dlc_pro_state
-from .lockin import _read_hf2_state
+from .lockin import _read_hf2_state, _read_lockin_output_state
 from .scope import _read_scope_state
 from .tec import _read_tec_state
 
@@ -132,4 +132,13 @@ def _read_target_connected(
         if endpoint is None or endpoint.kind != "demod":
             raise TypeError(f"{target['mapping_key']} 缺少 HF2 Demod 端点")
         return _read_hf2_state(record, instrument, endpoint.index)
+    if target["kind"] == "lockin_output":
+        if endpoint is None or endpoint.kind != "signal_output":
+            raise TypeError(f"{target['mapping_key']} 缺少锁相 Signal Output 端点")
+        # 限值键同驱动层：映射键与 <设备库ID>_signal_output_<n>；record.id 即设备库 ID。
+        return _read_lockin_output_state(
+            record, instrument, endpoint.index, mapping_key=target["mapping_key"],
+            safety_keys=[target["mapping_key"], f"{record.id}_signal_output_{endpoint.index}"],
+            writable=not target["read_only"] and target["safety"].get("min") is not None,
+        )
     raise TypeError(f"不支持的控制目标类型: {target['kind']}")

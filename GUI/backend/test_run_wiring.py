@@ -114,6 +114,18 @@ def test_recorded_snapshot_is_returned_and_matches_live_wiring(root, client):
     assert files(run) == before
 
 
+def test_recorded_confirmation_date_is_returned(root, client):
+    write_wiring(root)
+    snapshot = read_wiring_snapshot(root)
+    payload = snapshot_payload(snapshot)
+    payload["current"]["confirmed_on"] = "2026-12-18"
+    run = create_run(root, "1001_120000_confirmed", recorded_config(root, snapshot.revision, payload))
+
+    body = client.get(f"/api/runs/{EXPERIMENT_ID}/{run.name}/wiring").json()
+    assert body["available"] is True
+    assert body["current"] == {"confirmed_on": "2026-12-18", "links": [], "settings": []}
+
+
 def test_changed_live_wiring_reports_mismatch_and_keeps_recorded_snapshot(root, client):
     write_wiring(root, targets=(EXPERIMENT_ID,))
     snapshot = read_wiring_snapshot(root)

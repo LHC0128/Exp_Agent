@@ -107,7 +107,7 @@ class MxZFieldCalibrationParams(ExperimentParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
     )
     frequency_duration_s: float = parameter(
         default=0.1,

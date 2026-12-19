@@ -12,13 +12,13 @@ scan_mode: point_by_point
 mapping_keys:
   X_magnetic_field:
     role: sine_x
-    description: "按 X_magnetic_field 当前映射输出 X 控制正弦，型号和物理通道以设备库及运行快照为准"
+    description: "按 X_magnetic_field 当前映射输出 X 控制正弦（外触发无限 Burst，只能接 DG 通道；设备与通道经 resolve_drive 取自映射），型号和物理通道以设备库及运行快照为准"
   Y_magnetic_field:
     role: sine_y
-    description: "按 Y_magnetic_field 当前映射输出 Y 控制正弦，与 X 的相位差使用当轮 XY_CTRL_QUAD"
+    description: "按 Y_magnetic_field 当前映射输出 Y 控制正弦（外触发无限 Burst，只能接 DG 通道；Y 接 MFLI 输出时预检拒绝），与 X 的相位差使用当轮 XY_CTRL_QUAD"
   Z_magnetic_field:
     role: "off"
-    description: "按 Z_magnetic_field 当前映射初始化为 DC 0 V 并关闭，本实验不使用"
+    description: "按 Z_magnetic_field 当前映射经驱动 safe_off 归零关闭（DG 通道或 MFLI 输出均可），本实验不使用"
   Time_sequence_2:
     role: trigger
     description: "按当前映射输出方波，分路触发 X/Y 控制的 Ext Trig；使用当轮触发参数"
@@ -64,9 +64,9 @@ learned_notes:
   - 离线分析从 PSD 脊线重新标定 K/B，不使用采集配置中的预设 K/B
   - 脊线由二维背景归一化后的移动峰共识定位，再用鲁棒直线拟合；显著性、覆盖、残差和分段斜率须同时验收
   - dg_comp 两路只初始化一次正弦 Burst，每点关闭两路输出后用 set_amplitude() 调幅，再按已校准相位重新开启等待共用外触发
-  - Time_sequence_2 CH2 在正弦校相前打开并初始化，之后保持连续输出
+  - Time_sequence_2 在正弦校相前打开并初始化，之后保持连续输出
   - 相位更新采用 Output OFF →更新 Burst phase → Output ON，两路等待同一外触发沿
-  - 外部触发同步：Time_sequence_2 CH2 方波经三通 → dg_comp CH1/CH2 Ext Trig
+  - 外部触发同步：Time_sequence_2 方波经三通 → X/Y 所在 DG 通道（路由 dg_comp）的 Ext Trig
   - Demod0 与 X/Y 正弦校相使用 lab_workflows.steps 中的共享算法，避免各实验的更新方向和终止条件漂移
   - X/Y 校相拒绝低于绝对下限或历史最佳 R 的 10% 的样本，不用弱信号 theta 更新相位
   - 共享全控制轴拟合限制正值和线宽边界，独立验收峰与背景；峰失败不连带否定稳定的远端背景
@@ -208,7 +208,7 @@ $$S_{S_1}(\omega) = N_{S_1}(\omega) + 4G^2 S_2^2 L(\omega, \Omega_\text{Ctrl}) S
 
 ### X/Y 交流控制信号
 
-X/Y 两路使用 DG4000 的普通正弦模式，直流偏置固定为 0 V：
+X/Y 两路使用各自映射 DG 通道的普通正弦模式（外触发无限 Burst 只有 DG 通道具备），直流偏置固定为 0 V：
 
 ```
 X 通道: V_peak · sin(2π · f_ctrl · t + θ)
@@ -219,7 +219,7 @@ Y 通道: V_peak · sin(2π · f_ctrl · t + θ + φ_quad)
 
 仅改变幅度不能保证实际响应相位保持不变：仪器对照发现往返调幅后响应状态累积变化，而按原相位重新触发可恢复。逐点重新触发用于抑制这一调幅历史依赖，不等于每点重新执行相位反馈校准，也不是把触发源反复关闭再启动。
 
-`Time_sequence_2 CH2` 先打开并初始化，之后在校相和扫描期间保持连续输出；其 BNC 输出经三通同时连接 `dg_comp CH1/CH2 Ext Trig`。θ 在相位校准中迭代确定。
+`Time_sequence_2` 先打开并初始化，之后在校相和扫描期间保持连续输出；其 BNC 输出经三通同时连接 X/Y 所在 DG 通道（路由 `dg_comp`）的 Ext Trig。θ 在相位校准中迭代确定。
 
 ### 相位校准流程
 
@@ -320,7 +320,7 @@ background_method = data["background_method"]  # 模型底座、边界模型或�
 3. 复用 `set_xy_sine_phase()`，写入校准后的 `XY_CTRL_PHASE` 和 `XY_CTRL_PHASE + XY_CTRL_QUAD`，再开启两路输出等待共用外触发。
 4. 将温控设为 0 V DC、Output ON，等待 `SYSTEM_SETTLE_S`，采集至内存；恢复温控并完成恢复等待后，统一保存本点波形和采集元数据，再处理下一点。
 
-零幅值点保持两路 OFF，不发送零 Vpp 或重新开启。Pump 载波、Pump 门控和 `Time_sequence_2 CH2` 共用触发源在扫描期间始终保持运行。软件仍按现有等待时间采集，并未增加触发到达回读检测；须确保外触发接线正常。
+零幅值点保持两路 OFF，不发送零 Vpp 或重新开启。Pump 载波、Pump 门控和 `Time_sequence_2` 共用触发源在扫描期间始终保持运行。软件仍按现有等待时间采集，并未增加触发到达回读检测；须确保外触发接线正常。
 新运行的 `experiment_config.yaml` 中 `xy_ctrl.trigger_policy` 记录逐点调幅重触发策略，历史运行配置与数据不改写。GUI 无新增参数，相位仍沿用扫描前的校准结果。
 
 校相和采集关闭温控时把温度开关通道设置为 **0 V DC、Output ON**，不关闭物理输出。测量后通过
@@ -334,16 +334,17 @@ background_method = data["background_method"]  # 模型底座、边界模型或�
 ### 外部触发同步
 
 ```
-dg_mod (DG4E222800868):
-  CH1: 100MHz 正弦波 → RF 开关 IN
-  CH2: 脉冲门控（频率与占空比见单次运行参数）→ RF 开关 CTRL
+dg_mod（Pump_modulation / Time_sequence 映射信号源）:
+  Pump_modulation: 100MHz 正弦波 → RF 开关 IN
+  Time_sequence: 脉冲门控（频率与占空比见单次运行参数）→ RF 开关 CTRL
 
-dg_sweep（当前 Z / Time_sequence_2 映射设备）:
-  CH1: Z 场保持关闭
-  CH2 / Time_sequence_2: XY_TRIGGER_FREQ 方波 → 三通 → dg_comp CH1/CH2 Ext Trig
+dg_sweep（Time_sequence_2 映射信号源）:
+  Time_sequence_2: XY_TRIGGER_FREQ 方波 → 三通 → X/Y 所在 DG 通道 Ext Trig
 
-dg_comp（当前 X/Y 映射设备）:
-  CH1/CH2: 正弦模式，Ext Trig 触发两路 Burst 同步启动
+dg_comp（X_magnetic_field / Y_magnetic_field 映射 DG 通道）:
+  X/Y: 正弦模式，Ext Trig 触发两路 Burst 同步启动
+
+Z_magnetic_field（按映射，DG 通道或 MFLI Signal Output）: 驱动 safe_off 保持关闭
 ```
 
 参考时钟目标以 `params/devices.yaml` 中当前绑定设备的 `reference_clock` 为准。
@@ -354,16 +355,19 @@ dg_comp（当前 X/Y 映射设备）:
 
 | 信号 | 仪器 | 通道 | 说明 |
 |------|------|------|------|
-| X 控制 | 当前 X/Y 映射信号源 | CH1 | 正弦模式，频率与 Pump 调制相同，扫描幅度为 `2·V_peak Vpp` |
-| Y 控制 | 当前 X/Y 映射信号源 | CH2 | 正弦模式，与 X 正交 90° |
-| Pump 调制 | DG4000 (DG4E222800868) | CH1+CH2 | RF 开关：100MHz 正弦 + 脉冲门控 |
-| X/Y 外触发 | 当前 Z / 触发映射信号源 | CH2 / Time_sequence_2 → 三通 → dg_comp CH1/CH2 Ext Trig | 校相前打开并初始化，之后持续输出 |
+| X 控制 | 当前 X 映射 DG 通道 | 路由逻辑 CH1 | 正弦模式，频率与 Pump 调制相同，扫描幅度为 `2·V_peak Vpp` |
+| Y 控制 | 当前 Y 映射 DG 通道 | 路由逻辑 CH2 | 正弦模式，与 X 正交 90° |
+| Pump 调制 | 当前 Pump_modulation / Time_sequence 映射信号源 | 按映射 | RF 开关：100MHz 正弦 + 脉冲门控 |
+| X/Y 外触发 | 当前 Time_sequence_2 映射信号源 | 按映射；方波 → 三通 → X/Y 所在 DG 通道 Ext Trig | 校相前打开并初始化，之后持续输出 |
+| Z 场 | 当前 Z_magnetic_field 映射端点（DG 通道或 MFLI Signal Output） | 按映射 | 本实验不用，驱动 `safe_off()` 归零关闭 |
 | 主磁场 | GS200 | - | 恒流模式，电流见当轮参数快照 |
-| Pump 光功率 | 当前光功率映射信号源 | CH1 DC | Pump 激光功率控制 |
-| Probe 光功率 | 当前光功率映射信号源 | CH2 DC | Probe 激光功率控制 |
+| Pump 光功率 | 当前光功率映射信号源 | 按映射，DC | Pump 激光功率控制 |
+| Probe 光功率 | 当前光功率映射信号源 | 按映射，DC | Probe 激光功率控制 |
 | 温度控制 | TEC103 | - | 气室温度控制 |
-| 温度开关 | 当前温度开关映射信号源 | CH2 | 测量时 0 V DC、Output ON；测量后恢复开启电平与 Output ON |
+| 温度开关 | 当前温度开关映射信号源 | 按映射 | 测量时 0 V DC、Output ON；测量后恢复开启电平与 Output ON |
 | 噪声采集 + 相位校准 | 锁相放大器 | 信号输入 0 | 解调器 + DAQ 模块 |
+
+**驱动能力**（`drive_requirements`，预检按当前映射核对）：`X_magnetic_field`、`Y_magnetic_field` 各需 {sine, burst, infinite_burst}，外触发无限 Burst 只有 DG 通道具备，X 或 Y 改接 MFLI Signal Output 时预检以退出码 2 拒绝，提示写明「需要 / 当前 / 改法」；`Z_magnetic_field` 需 {dc}，DG 通道与 MFLI Signal Output 均可。各物理量当前接在哪台仪器、哪个端口，见 GUI「装置拓扑」页。
 
 ## 实验流程
 

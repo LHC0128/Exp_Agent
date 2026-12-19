@@ -8,6 +8,7 @@ from lockin_amplifier import MFLIInstrument
 
 from ...common import load_mapping, WorkflowCancelled
 from ...lockin_compatibility import lockin_preflight
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import declare_lockin, set_existing_lockin_demod_device_id
 from . import acquisition, preparation, workflow
 from .models import RFSensitivityDirectAWParams
@@ -30,6 +31,7 @@ def select_model(instance, monkeypatch, model):
     path = instance.tmp_path / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661" if model == "MFLI" else "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     if model == "MFLI":
         devices_path = instance.tmp_path / "params/devices.yaml"

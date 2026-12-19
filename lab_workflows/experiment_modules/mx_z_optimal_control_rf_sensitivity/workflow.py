@@ -29,6 +29,7 @@ from .excitation import (_configure_y_rf_output, _validate_y_rf_envelope, _resto
 from .acquisition import _save_rxy_point, _rxy_summary_arrays, _reacquire_phase_outliers_once
 from .stages import ACQUISITION, FINISH_ID, invalidate, invalidated_stages, validate_selection
 from ...steps.run_directory import require_run_directory
+from ...experiments import mx_preparation
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
 
@@ -199,7 +200,7 @@ class Workflow:
         affected = {stage.id for item in selected if item != "A01" for stage in invalidated_stages(self.stages, item)}
         if previous:
             self.state["source_run_id"] = previous.root.name
-            for key in ("actual_rates", "clock_sources", "hf2_configuration", "temperature_control", "device_snapshot", "phase_calibration", "residual_control_phase_scan", "selected_y_rf_phase_deg", "selected_control_phase_deg", "noise_rf"):
+            for key in ("actual_rates", "clock_sources", "hf2_configuration", "temperature_control", "device_snapshot", "drives", "phase_calibration", "residual_control_phase_scan", "selected_y_rf_phase_deg", "selected_control_phase_deg", "noise_rf"):
                 if key in inherited:
                     self.state[key] = inherited[key]
             for path in previous.raw.glob("*"):
@@ -290,6 +291,7 @@ class Workflow:
                 self.main_field_state = snapshot_main_field_state(self.devices["gs200"])
                 self.state["device_snapshot"] = preparation._initial_state_snapshot(self.devices, self.channels)
                 self.state["device_snapshot"]["main_field_before_configuration"] = asdict(self.main_field_state)
+                self.record_drives()
             corrected = self.corrected
             if corrected is None:
                 raise RuntimeError("闭环控制源尚未加载，请先执行 A01")
@@ -337,6 +339,11 @@ class Workflow:
             invalidate(self.stages, self.states, "A03")
         self.save()
 
+    def record_drives(self):
+        """X/Y/Z 驱动快照（后端、端点、限值键、指令状态）写入 state["drives"]。"""
+        if drives := mx_preparation.drive_snapshots(self.devices):
+            self.state["drives"] = drives
+
     def _shutdown(self, *, disconnect_tec=True):
         errors = []
         if self.devices:
@@ -359,6 +366,7 @@ class Workflow:
                 errors.extend(report.errors)
             except Exception as exc:
                 errors.append(str(exc))
+            self.record_drives()
             main_errors = []
             if self.main_field_state is not None:
                 try:

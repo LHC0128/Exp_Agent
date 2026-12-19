@@ -11,12 +11,13 @@ import pytest
 import yaml
 
 from oscilloscope import AcquisitionResult
-from lockin_amplifier import HF2Instrument
+from lockin_amplifier import HF2Instrument, MFLIInstrument
 
 from ...common import WorkflowCancelled, find_project_root, load_mapping
 from ...experiment_params import ExperimentParams
 from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from . import acquisition, analysis, preparation, stages, workflow
 from .models import CoilConstantCalibrationParams
@@ -60,6 +61,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -79,6 +81,7 @@ def small_params(**changes):
 class FakeSignal:
     def __init__(self, resource, rig):
         self.resource, self.rig = resource, rig
+        self.resource_string = resource  # 与 DG 驱动同名属性：驱动解析层按它认出已连接的 DG
         self.output, self.amplitude, self.phase, self.frequency, self.dc = {}, {}, {}, {}, {}
         self.clock = "INT"
 
@@ -226,7 +229,7 @@ class FakeTEC:
         self.targets.append(value)
 
 
-class FakeHF2(HF2Instrument):
+class FakeLockinNodes:
     """只需模拟锁相配置与 R 采集所需的节点读写。"""
 
     def __init__(self, **kwargs):
@@ -261,8 +264,55 @@ class FakeHF2(HF2Instrument):
         pass
 
 
+class FakeHF2(FakeLockinNodes, HF2Instrument):
+    pass
+
+
+class FakeMFLI(FakeLockinNodes, MFLIInstrument):
+    """Y 接在 MFLI Signal Output 1 时，载波与读出共用 Osc 0，假共振按该振荡器频率响应。"""
+
+    def __init__(self, rig, **kwargs):
+        super().__init__(**kwargs)
+        self.rig = rig
+        self.writes = []
+
+    def set_int(self, path, value):
+        super().set_int(path, value)
+        self.writes.append((path, value))
+
+    def set_double(self, path, value):
+        super().set_double(path, value)
+        self.writes.append((path, value))
+        if path == f"/{self.device_id}/oscs/0/freq":
+            self.rig.last_rf_hz = float(value)
+
+    def get_extclk(self):
+        return True
+
+    def set_extclk(self, enabled):
+        pass
+
+
+def use_y_on_mfli(root):
+    """把临时映射改成 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与其共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    y = mapping["Y_magnetic_field"]
+    y.update(instrument="lockin_amplifier", device_id="mfli_dev30661", endpoint={"kind": "signal_output", "index": 0})
+    y.pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    members = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(members) >= 2:
+        constraints["colocation_groups"]["xy_field"] = members
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
 class Rig:
-    def __init__(self, *, true_k_a_per_v=PREDICTED_K_A_PER_V, offset_a=0.0, r_std=1e-4, polarity=1.0):
+    def __init__(self, root, *, true_k_a_per_v=PREDICTED_K_A_PER_V, offset_a=0.0, r_std=1e-4, polarity=1.0):
+        """``root`` 是 ``copy_config`` 写好的临时根：假仪器按其中 Y 在 DG 的基准映射建立。"""
         self.events, self.temp_events = [], []
         self.true_k_a_per_v, self.offset_a, self.r_std, self.polarity = true_k_a_per_v, offset_a, r_std, polarity
         self.reads, self.cancel_at, self.last_rf_hz = 0, None, ZERO_FIELD_HZ
@@ -270,7 +320,7 @@ class Rig:
         self.acquirer = None
         self.expected_depth_cap = CoilConstantCalibrationParams().max_memory_depth
         self.generators, self.gs200, self.tec, self.hf2 = {}, FakeGS200(), FakeTEC(), FakeHF2(device_id="dev18246")
-        self.mapping = load_mapping(ROOT)
+        self.mapping = load_mapping(root)
         self.sense_resistor_ohm = 10.0
         self.z_resource = str(self.mapping["Z_magnetic_field"]["resource"])
         self.z_channel = int(self.mapping["Z_magnetic_field"]["channel"])
@@ -330,7 +380,7 @@ def _fake_r(rig, *, device_id, demod_idx, actual_rate_sa_s, duration_s, requeste
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig()
+    value = Rig(tmp_path)
     install(monkeypatch, value)
     return value
 
@@ -359,6 +409,9 @@ def test_full_run_then_analysis_recovers_constant(tmp_path, rig):
     directory = run(tmp_path, small_params())
     config = read_config(directory)
     assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "dg_channel" and drive["endpoint"] == {"kind": "channel", "index": rig.rf_channel}
+    assert drive["commanded"]["mode"] == "off"
     assert config["main_field"] == {"enabled": True, "current_ma": 15.555, "center_hz": ZERO_FIELD_HZ}
     assert config["dc_check"]["ratio"] == pytest.approx(1.0, rel=0.02)
     assert config["current_scan"]["anchor_center_hz"] == pytest.approx(ZERO_FIELD_HZ)
@@ -380,6 +433,55 @@ def test_full_run_then_analysis_recovers_constant(tmp_path, rig):
     assert (directory / "results" / "coil_constant_calibration.png").is_file()
     assert (directory / "results" / "frequency_response_fits.png").is_file()
     assert_shutdown_order(rig.events)
+
+
+def test_y_rf_on_mfli_signal_output_runs_and_shuts_down(tmp_path, monkeypatch):
+    """Y 改由 MFLI Signal Output 1 驱动：同一份实验代码跑完全程，复用读出锁相连接，DG 原 Y 通道不再被写。"""
+    copy_config(tmp_path)
+    value = Rig(tmp_path)  # 假 DG 按切换前的基准映射建立，用来核对原 Y 通道不再被写
+    use_y_on_mfli(tmp_path)
+    value.hf2 = FakeMFLI(value, device_id="dev32501")
+    install(monkeypatch, value)
+    params = small_params()
+    directory = run(tmp_path, params)
+    config = read_config(directory)
+    assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drive = config["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "mfli_signal_output" and drive["endpoint"] == {"kind": "signal_output", "index": 0}
+    assert drive["safety_keys"] == ["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    out = "/dev32501/sigouts/0/"
+    writes = value.hf2.writes
+    assert (out + "amplitudes/1", pytest.approx(params.y_rf_amplitude_vpp / 2)) in writes
+    assert (out + "on", 1) in writes
+    assert value.hf2.nodes[out + "on"] == 0 and value.hf2.nodes[out + "amplitudes/1"] == 0
+    assert value.hf2.nodes[out + "offset"] == 0
+    xy = value.generators[str(value.mapping["rf_coil"]["resource"])]
+    assert value.rf_channel not in xy.frequency and value.rf_channel not in xy.amplitude
+    assert value.rf_channel not in xy.output
+    summary = analysis.analyze(directory)
+    assert summary["status"] == "completed"
+    payload = json.loads((directory / "results" / "calibration_evaluation.json").read_text(encoding="utf-8"))
+    assert payload["K_Hz_per_mA"] == pytest.approx(TRUE_K_HZ_PER_MA, rel=0.02)
+    assert_shutdown_order(value.events)
+
+
+def test_preflight_rejects_y_on_mfli_without_port_limit(tmp_path):
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    path = tmp_path / "params/safety_limits.yaml"
+    limits = yaml.safe_load(path.read_text(encoding="utf-8"))
+    limits["safety_limits"].pop("mfli_dev30661_signal_output_0")
+    path.write_text(yaml.safe_dump(limits, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="mfli_dev30661_signal_output_0 未在"):
+        preparation.preflight(small_params(), tmp_path)
+
+
+def test_preflight_rejects_readout_demod_shared_with_y_output_mixer(tmp_path):
+    copy_config(tmp_path)
+    use_y_on_mfli(tmp_path)
+    with pytest.raises(ValueError, match="DEMOD_IDX 不能为 1"):
+        preparation.preflight(small_params(demod_idx=1), tmp_path)
 
 
 def test_main_field_disabled_only_turns_output_off(tmp_path, rig):
@@ -432,7 +534,7 @@ def test_zero_baseline_uses_dg_output_off_then_on(tmp_path, rig):
 
 def test_gain_mismatch_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(true_k_a_per_v=0.8 * PREDICTED_K_A_PER_V)  # 实测 I/V 只有预测的 80%
+    value = Rig(tmp_path, true_k_a_per_v=0.8 * PREDICTED_K_A_PER_V)  # 实测 I/V 只有预测的 80%
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -445,7 +547,7 @@ def test_gain_mismatch_is_recorded_without_abort(tmp_path, monkeypatch):
 
 def test_measured_offset_is_recorded_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(offset_a=0.03)  # 0 V 下实测 30 mA 零偏：只记录，A08 按实测 k 与偏置换算电平
+    value = Rig(tmp_path, offset_a=0.03)  # 0 V 下实测 30 mA 零偏：只记录，A08 按实测 k 与偏置换算电平
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -456,7 +558,7 @@ def test_measured_offset_is_recorded_without_abort(tmp_path, monkeypatch):
 def test_measured_k_beyond_dg_high_z_stops_before_write(tmp_path, monkeypatch):
     """实测 I/V 只有预测的一半时 100 mA 需 14 V：A08 写入前按高阻档 ±10 V 拒绝，收尾照常。"""
     copy_config(tmp_path)
-    value = Rig(true_k_a_per_v=0.5 * PREDICTED_K_A_PER_V)
+    value = Rig(tmp_path, true_k_a_per_v=0.5 * PREDICTED_K_A_PER_V)
     install(monkeypatch, value)
     ctx = workflow.Workflow(small_params(), project_root=tmp_path)
     with pytest.raises(ValueError, match="高阻档") as failure:
@@ -469,7 +571,7 @@ def test_measured_k_beyond_dg_high_z_stops_before_write(tmp_path, monkeypatch):
 
 def test_wrong_polarity_leaves_points_unaccepted_without_abort(tmp_path, monkeypatch):
     copy_config(tmp_path)
-    value = Rig(polarity=-1.0)  # 实际正电流降频，但参数仍是 positive_increases
+    value = Rig(tmp_path, polarity=-1.0)  # 实际正电流降频，但参数仍是 positive_increases
     install(monkeypatch, value)
     directory = run(tmp_path, small_params())
     config = read_config(directory)
@@ -505,6 +607,32 @@ def test_stepwise_rerun_inherits_dc_check(tmp_path, rig):
     assert config["dc_check"]["k_a_per_v"] == pytest.approx(PREDICTED_K_A_PER_V, rel=0.02)
     assert (second / "raw" / "dc_check_00.npz").is_file()
     assert (second / "raw" / "current_scan_index.npz").is_file()
+    ctx.finish()
+
+
+def test_connect_failure_after_xy_still_zeroes_x_and_y(tmp_path, rig, monkeypatch):
+    """读出锁相连接失败（XY 信号源已连上、Y 驱动尚未解析）：收尾仍把 X 与 Y 通道归零关输出。"""
+    def broken_lockin(config):
+        raise RuntimeError("模拟锁相连接失败")
+
+    monkeypatch.setattr(preparation, "create_lockin", broken_lockin)
+    with pytest.raises(Exception, match="模拟锁相连接失败"):
+        run(tmp_path, small_params())
+    xy = rig.generators[str(rig.mapping["X_magnetic_field"]["resource"])]
+    x_channel = int(rig.mapping["X_magnetic_field"]["channel"])
+    for channel in (x_channel, rig.rf_channel):
+        assert xy.dc.get(channel) == 0.0 and xy.output.get(channel) is False
+
+
+def test_rerun_scan_after_round_shutdown_restarts_y_sine(tmp_path, rig):
+    """A09 收尾把 Y 驱动置为 off；之后重跑 A08 先重新起正弦，再逐点换频。"""
+    ctx = workflow.Workflow(small_params(), project_root=tmp_path)
+    ctx.execute([stage.id for stage in stages.ACQUISITION if stage.id != stages.FINISH_ID])
+    assert ctx.drives["Y_magnetic_field"].commanded()["mode"] == "off"
+    ctx.update_parameters({"CURRENT_STEP_MA": 50.0})
+    ctx.execute(["A08"])
+    assert ctx.states["A08"]["status"] == "completed"
+    assert (ctx.directory.root / "raw" / "current_scan_index.npz").is_file()
     ctx.finish()
 
 
@@ -559,7 +687,7 @@ def fake_main():
     params = CoilConstantCalibrationParams.from_external(payload)
     with pytest.MonkeyPatch.context() as mp:
         copy_config(root)
-        rig = Rig()
+        rig = Rig(root)
         install(mp, rig)
         if os.environ.get("COIL_CONSTANT_TEST_FULL") == "1":
             workflow.run(params, project_root=root)

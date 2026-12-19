@@ -43,7 +43,7 @@ class MxYRFParams(ExperimentParams):
     frequency_start_hz: float = parameter(default=8000.0, external_name="FREQUENCY_START_HZ", label="模式1扫频起点", unit="Hz", group="basic", minimum=0.001)
     frequency_stop_hz: float = parameter(default=12000.0, external_name="FREQUENCY_STOP_HZ", label="模式1扫频终点", unit="Hz", group="basic", minimum=0.001)
     frequency_points: int = parameter(default=201, external_name="FREQUENCY_POINTS", label="模式1扫频点数", group="basic", minimum=5)
-    frequency_rf_amplitude_vpp: float = parameter(default=0.01, external_name="FREQUENCY_RF_AMPLITUDE_VPP", label="模式1扫频 RF 幅度", unit="Vpp", group="basic", minimum=0, safety_key="rf_coil")
+    frequency_rf_amplitude_vpp: float = parameter(default=0.01, external_name="FREQUENCY_RF_AMPLITUDE_VPP", label="模式1扫频 RF 幅度", unit="Vpp", group="basic", minimum=0, safety_key="Y_magnetic_field")
     frequency_duration_s: float = parameter(default=0.1, external_name="FREQUENCY_DURATION_S", label="模式1频点采样时间", unit="s", group="advanced", minimum=0.001)
 
     noise_n_avg: int = parameter(default=10, external_name="NOISE_N_AVG", label="噪声平均次数", group="basic", minimum=1)
@@ -109,7 +109,7 @@ class MxYRFParams(ExperimentParams):
             ("Y_RF_AMP_STOP_VPP", abs(self.y_rf_amp_stop_vpp)),
         ):
             try:
-                validate_safety_limit("rf_coil", value)
+                validate_safety_limit("Y_magnetic_field", value)
             except ValueError as exc:
                 errors.append(f"{name}: {exc}")
         if self.frequency_start_hz >= self.frequency_stop_hz:

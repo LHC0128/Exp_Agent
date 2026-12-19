@@ -38,6 +38,8 @@ class Workflow:
         self.states = initial_states(ACQUISITION)
         self.device_session = DeviceSession()
         self.devices, self.channels = {}, {}
+        # X/Y/Z 线圈驱动按映射键存放，由 steps.field_drive.resolve_drive 解析。
+        self.drives = {}
         self.directory = self.run_parameters = None
         self.state = preparation.initial_state()
         self.current_step = None
@@ -120,7 +122,7 @@ class Workflow:
         self.run_parameters = self.params.to_external()
         self.state = preparation.initial_state()
         for key in ("phase_calibration", "hf2_configuration", "hf2_noise_configuration", "dispersion_acquisition", "actual_rates",
-                    "temperature_control", "clock_sources", "optional_connection_errors"):
+                    "temperature_control", "clock_sources", "optional_connection_errors", "drives"):
             if key in inherited:
                 self.state[key] = inherited[key]
         affected = {stage.id for item in selected if item != "A01"
@@ -193,11 +195,14 @@ class Workflow:
         elif item == "A02":
             if not self.devices:
                 try:
-                    self.devices, self.channels = preparation.connect_devices(self.device_session, self.mapping)
+                    devices, channels = preparation.connect_devices(self.device_session, self.mapping)
+                    drives = preparation.resolve_field_drives(self.device_session, self.mapping, self.root)
                     self.state["optional_connection_errors"] = self.device_session.optional_connection_errors()
                 except BaseException:
                     self.device_session.cleanup_connection_failure()
                     raise
+                self.devices, self.channels, self.drives = devices, channels, drives
+                preparation.record_drives(self)
         elif item == "A03":
             try:
                 preparation.synchronize_clocks(self)
@@ -218,9 +223,10 @@ class Workflow:
             phase.calibrate(self)
         elif item == "A09":
             phase.require_mode(self, "dispersion")
-            acquisition.acquire_dispersion(self.params, self.devices["dg_sweep"], self.channels["Z_magnetic_field"],
+            acquisition.acquire_dispersion(self.params, self.drives["Z_magnetic_field"], None,
                 self.devices["dg_temp"], self.channels["Temp_Switch"], self.devices["hf2"],
                 require_run_directory(self.directory).raw / "dispersion_scan.npz")
+            preparation.record_drives(self)
             self.outputs.update(Z="OFF", 温控="ON")
         elif item == "A10":
             acquisition.prepare_noise(self)
@@ -231,7 +237,8 @@ class Workflow:
             self.outputs["温控"] = "ON"
         elif item == "A12":
             report = preparation.safe_shutdown(self.dispersion_params, self.devices, self.channels,
-                self.calibrated_phase, disconnect_tec=False)
+                self.calibrated_phase, drives=self.drives, disconnect_tec=False)
+            preparation.record_drives(self)
             self.state["safety_shutdown"] = report.to_dict()
             if report.errors:
                 raise RuntimeError("安全结束失败：" + "；".join(report.errors))
@@ -248,14 +255,18 @@ class Workflow:
         if self.devices:
             try:
                 restore_phase = self.calibrated_phase if self.calibrated_phase is not None else 0.0 if self.dispersion_params else None
-                report = preparation.safe_shutdown(self.dispersion_params or self.params, self.devices, self.channels, restore_phase)
+                report = preparation.safe_shutdown(self.dispersion_params or self.params, self.devices, self.channels,
+                                                   restore_phase, drives=self.drives)
+                preparation.record_drives(self)
                 self.state["safety_shutdown"] = report.to_dict()
                 errors.extend(report.errors)
                 if not errors:
                     self.demod_mode = "dispersion" if restore_phase is not None else self.demod_mode
                     self.outputs.update(Z="OFF", 温控="ON")
                 if self.clock_failed:
-                    errors.extend(disconnect_device_mapping(self.devices))
+                    # 场驱动所在设备不在 devices 里，时钟失败时一并断开。
+                    errors.extend(disconnect_device_mapping(
+                        self.devices | {f"drive:{key}": drive.device for key, drive in self.drives.items()}))
             except Exception as exc:
                 errors.append(str(exc))
                 self.state["safety_shutdown"] = dict(completed=False, errors=list(errors))

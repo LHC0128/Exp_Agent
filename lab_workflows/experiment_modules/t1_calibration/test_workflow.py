@@ -11,12 +11,15 @@ import sys
 import time
 import numpy as np
 import pytest
+import yaml
+from lockin_amplifier import MFLIInstrument
 
 from test_support import scaled_timeout
 from ...common import load_mapping, WorkflowCancelled
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
 from . import workflow, preparation, acquisition, stages, storage
 from .models import T1CalibrationParams
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 
 ROOT = Path(__file__).resolve().parents[3]
 ACQUISITION_CASES = {"t1-calibration": {"mode": "single", "cases": {
@@ -38,9 +41,11 @@ REGRESSION_CASES = {"t1-calibration": {"parameters": {
 
 
 def copy_config(root):
+    """复制真实配置并把 Y 固定在 X 所在 DG 的 CH2（本模块 DG 用例的基准拓扑）。"""
     (root/"params").mkdir(parents=True, exist_ok=True)
     for name in ("mapping.yaml", "devices.yaml", "safety_limits.yaml"):
         shutil.copyfile(ROOT/"params"/name, root/"params"/name)
+    y_on_dg_file(root/"params")
 
 
 def small_params():
@@ -126,14 +131,15 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
     rig = SimpleNamespace(root=root, params=params or small_params(), mapping=load_mapping(root), events=[], enabled=True,
         cancel=False, cancel_after_read=False, restore_error=False, restore_attempted=False, clock_error=False,
         axis_drift=False, reads=0, fail_at=-1, acquire_error=RuntimeError("模拟采集失败"), generators={})
-    for key in preparation.SIGNALS:
-        resource = rig.mapping[key]["resource"]
-        rig.generators.setdefault(resource, FakeDG(rig, resource))
+    for key in (*preparation.SIGNALS, *preparation.FIELD_KEYS):
+        if resource := rig.mapping[key].get("resource"):
+            rig.generators.setdefault(resource, FakeDG(rig, resource))
     rig.tec, rig.scope = Mock(), FakeScope(rig)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "SDSInstrument", lambda *a: rig.scope)
     monkeypatch.setattr(preparation, "SDSAcquisition", FakeAcquirer)
     monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
     original_check, sync = workflow.check_cancelled, preparation.synchronize_connected_clocks
     def check():
         original_check()
@@ -199,8 +205,64 @@ def test_order_slow_disk_average_and_shutdown(rig, monkeypatch):
         assert int(data["n_acquired"]) == 2
     assert rig.enabled and all(g.connections == 1 for g in rig.generators.values())
     assert_safe(rig)
+    assert {value["backend"] for value in ctx.state["drives"].values()} == {"dg_channel"}
     rig.tec.set_enable.assert_not_called(); rig.tec.get_temperature.assert_not_called()
     assert ctx.state["temperature_control"]["actual_temperature_c"] is None
+
+
+class FakeMfliOutput(MFLIInstrument):
+    """Y 接 MFLI Signal Output 1：节点读写存字典，供驱动层写后回读。"""
+
+    def __init__(self):
+        super().__init__(device_id="dev32501", host="192.168.124.163")
+        self.nodes = {}
+
+    def connect(self): pass
+    def disconnect(self): pass
+    def sync(self): pass
+    def set_int(self, path, value): self.nodes[path] = int(value)
+    def set_double(self, path, value): self.nodes[path] = float(value)
+    def get_int(self, path): return int(self.nodes.get(path, 0))
+    def get_double(self, path): return float(self.nodes.get(path, 0.0))
+
+
+def use_y_on_mfli(root):
+    """临时映射改为 Y 由 MFLI Signal Output 1 驱动：删 rf_coil 条目与共享组，Y 移出 XY 同机组。"""
+    path = root / "params/mapping.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    mapping, constraints = config["mapping"], config["constraints"]
+    mapping.pop("rf_coil", None)
+    mapping["Y_magnetic_field"].update(instrument="lockin_amplifier", device_id="mfli_dev30661",
+                                       endpoint={"kind": "signal_output", "index": 0})
+    mapping["Y_magnetic_field"].pop("loop", None)
+    constraints.get("shared_channel_groups", {}).pop("y_field_rf", None)
+    xy = [key for key in constraints["colocation_groups"].pop("xy_field", ()) if key not in ("Y_magnetic_field", "rf_coil")]
+    if len(xy) >= 2:
+        constraints["colocation_groups"]["xy_field"] = xy
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+
+
+def test_y_on_mfli_signal_output_runs_and_zeroes(tmp_path, monkeypatch):
+    """Y 改由 MFLI Signal Output 1 驱动：同一份代码跑完全程，Y 只经 MFLI 归零关闭，DG 原 Y 通道不再被写。"""
+    copy_config(tmp_path)
+    y_dg = load_mapping(tmp_path)["Y_magnetic_field"]
+    use_y_on_mfli(tmp_path)
+    rig = install_rig(tmp_path, monkeypatch)
+    mfli = FakeMfliOutput()
+    monkeypatch.setattr(field_drive, "create_lockin", lambda config: mfli)
+    ctx = prepared(rig)
+    ctx.execute(["A07"]); ctx.finish()
+    assert ctx.state["completion_status"] == "completed" and ctx.state["safety_shutdown"]["completed"]
+    drive = ctx.state["drives"]["Y_magnetic_field"]
+    assert drive["backend"] == "mfli_signal_output" and drive["endpoint"] == {"kind": "signal_output", "index": 0}
+    assert drive["safety_keys"] == ["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+    assert drive["commanded"]["mode"] == "off" and drive["last_readback"]["output"] is False
+    assert mfli.nodes["/dev32501/sigouts/0/on"] == 0 and mfli.nodes["/dev32501/sigouts/0/offset"] == 0
+    assert "Y_magnetic_field" in ctx.state["clock_sources"]
+    assert y_dg["channel"] not in rig.generators[y_dg["resource"]].output
+    for key in ("X_magnetic_field", "Z_magnetic_field"):
+        cfg = rig.mapping[key]; dg = rig.generators[cfg["resource"]]
+        assert not dg.output[cfg["channel"]] and dg.dc[cfg["channel"]] == 0
 
 
 def test_cancel_after_read_saves_frame(rig):

@@ -122,8 +122,11 @@ export function DeviceLibraryView() {
 
   if (!document) return <div className="empty"><p>正在读取设备库…</p></div>;
   const lockins = Object.entries(document.devices).filter(([, device]) => device.instrument === "lockin_amplifier");
+  // 读出锁相全系统一台；signal_output 端点是线圈驱动的实际接线，单独成卡，切换读出锁相不搬动它（同后端）。
+  const isSignalOutput = (binding: PhysicalMappingsDocument["mapping"][string]) =>
+    binding.instrument === "lockin_amplifier" && binding.endpoint?.kind === "signal_output";
   const lockinKeys = Object.entries(mappings?.mapping || {}).filter(([, binding]) =>
-    binding.instrument === "lockin_amplifier").map(([key]) => key);
+    binding.instrument === "lockin_amplifier" && !isSignalOutput(binding)).map(([key]) => key);
   const selectedLockin = mappings?.mapping[lockinKeys[0]]?.device_id || "";
   const displayedLockin = selectedLockin || lockins[0]?.[0];
   const networkDirty = networkText !== (document.network_resources || []).join("\n");
@@ -135,7 +138,8 @@ export function DeviceLibraryView() {
   const cards: { key: string; id: string; title: string; mappingKeys: string[] }[] = [];
   const groupedKeys = new Set<string>();
   for (const [key, binding] of Object.entries(mappings?.mapping || {})) {
-    if (!["signal_generator", "gs200"].includes(binding.instrument) || groupedKeys.has(key) || !mappings) continue;
+    if ((!["signal_generator", "gs200"].includes(binding.instrument) && !isSignalOutput(binding))
+      || groupedKeys.has(key) || !mappings) continue;
     const keys = linkedMappingKeys(mappings, key);
     keys.forEach(member => groupedKeys.add(member));
     cards.push({ key: `mapping:${key}`, id: binding.device_id,
@@ -195,7 +199,7 @@ export function DeviceLibraryView() {
                 return `${key}${binding?.endpoint ? ` · ${endpointLabel(binding.endpoint.kind, binding.endpoint.index)}` : ""}`;
               }).join("；")}。保存后整组切换实际设备。</p>
             </div>}
-            {device.instrument === "lockin_amplifier" && <div className="device-config-wide lockin-selection">
+            {device.instrument === "lockin_amplifier" && id === displayedLockin && <div className="device-config-wide lockin-selection">
               <label>当前锁相放大器（全系统）<select value={selectedLockin} disabled={busy || !mappings || !lockinKeys.length} onChange={event => selectDevice(lockinKeys, event.target.value)}>
                 {!selectedLockin && <option value="">尚未选择</option>}
                 {lockins.map(([deviceId, entry]) => <option key={deviceId} value={deviceId}>{entry.model} · {String(entry.connection.device_id || deviceId)}</option>)}

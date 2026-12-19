@@ -20,7 +20,7 @@ import yaml
 from .models import MxSineControlFieldOptimizationParams
 
 from ..z_chain_common.keys import (
-    LOCKIN_KEY, MAIN_FIELD_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
+    LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY,
 )
 
 EXPERIMENT_ID = "mx-sine-control-field-optimization"
@@ -62,8 +62,15 @@ AMPLITUDE_COLUMNS: tuple[tuple[str, str | None], ...] = (
 # 本次实验用到的物理量键；Temp_Switch / Time_sequence_2 / Z_magnetic_field 只读或参与正弦写入，
 # 但都必须有映射。
 REQUIRED_MAPPING_KEYS: tuple[str, ...] = (
-    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY,
+    SOURCE_KEY, X_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, LOCKIN_KEY, MAIN_FIELD_KEY, RF_KEY,
 )
+# Z 写连续正弦控制场；X 写 DC 偏置；Y 静态声明为两种载波路径的共同下限 sine，
+# DEMOD_IDX=3 的 MF-MOD 载波另需 mfmod，由模块预检按参数核对。
+DRIVE_REQUIREMENTS = {
+    SOURCE_KEY: frozenset({"dc", "sine"}),
+    X_KEY: frozenset({"dc"}),
+    RF_KEY: frozenset({"sine"}),
+}
 
 _ARRAYS = {"xy": ("time_s", "x_v", "y_v")}
 _MAX_POINTS = 5_000_000

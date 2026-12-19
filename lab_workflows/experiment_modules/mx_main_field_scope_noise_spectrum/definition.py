@@ -4,7 +4,7 @@ from ...experiments.contracts import ExperimentDefinition, WorkflowApi
 from ...experiments.typed import TypedWorkflowAdapter
 from .models import MxMainFieldScopeNoiseSpectrumParams
 from .preparation import preflight as validate_preflight
-from .run_format import REQUIRED_MAPPING_KEYS
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 
 
 ADAPTER = TypedWorkflowAdapter(
@@ -39,6 +39,7 @@ DEFINITION = ExperimentDefinition(
     data_type="Mx_Main_Field_Scope_Noise_Spectrum",
     required_devices=("GS200", "DG900", "DG4000", "SDS"),
     required_mapping_keys=REQUIRED_MAPPING_KEYS,
+    drive_requirements=DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow",
     acquisition_program="experiments/Mx_Main_Field_Scope_Noise_Spectrum.py",
     analysis_program="experiments/Mx_Main_Field_Scope_Noise_Spectrum_plot.py",
@@ -48,7 +49,7 @@ DEFINITION = ExperimentDefinition(
     ),
     safety_notes=(
         "主场标定允许外推，但每个 GS200 电流点仍须通过当前 safety_limits.yaml 的主场安全校验。",
-        "X/Y DC 补偿为 0 V 时关闭对应输出，非零时在扫描期间保持开启；所有写入均按当前全局安全限值校验。",
+        "X/Y DC 补偿为 0 V 时关闭对应输出，非零时在扫描期间保持开启；X/Y/Z 经驱动层按映射端点（DG 通道或 MFLI 信号输出）写入，所有写入均按当前全局安全限值（MFLI 另含端口限值）校验。",
         "正常、异常和取消均恢复 GS200 完整运行前状态，停止 SDS、将 PD 通道恢复为 DC 耦合、归零关闭 Z/X/Y 场并恢复温控 5 V ON。",
     ),
     workflow_api=WorkflowApi(history="history_router", gate="run_format", format_always=True,

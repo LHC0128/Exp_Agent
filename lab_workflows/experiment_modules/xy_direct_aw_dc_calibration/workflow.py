@@ -12,14 +12,15 @@ from ...experiment_runtime import check_cancelled, load_runtime_params, report_r
 from ...workflow_execution import execute_selected, run_acquisition
 from ...instrument_config import instrument_config_snapshot, validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
-from ...experiments.requirements import DIRECT_AW as REQUIRED_MAPPING_KEYS
+from ...steps.field_drive import drive_requirement_errors
 from ...steps import (DeviceSession, create_run_directory, set_temperature_switch, run_safety_shutdown,
-    DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS,
+    DGChannelShutdown, ShutdownAction, TemperatureSwitchRestore, DisconnectTarget, STANDARD_PRESERVED_OUTPUTS,
     disconnect_device_mapping)
 from lab_workflows.workflow_state import write_state
 from ...steps.temperature import TemperatureControlStatus
 from .models import XYDirectAWDCCalibrationParams
 from . import preparation, excitation, phase, acquisition
+from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
 from .stages import ACQUISITION, RUN_STEP_ID, FINISH_ID, invalidate, validate_selection
 from lab_workflows.workflow_stages import initial_states
 from lab_workflows.common import data_root
@@ -31,6 +32,9 @@ def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
     mapping = load_mapping(root)
+    # 线圈端点能力先于通道冲突检查：报错写明需要什么、当前接在哪、怎么改。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
     validate_mapping_usage(REQUIRED_MAPPING_KEYS, root)
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
     limits = load_safety_limits(root)
@@ -77,6 +81,8 @@ class Workflow:
         self.session_id, self.revision = session_id or uuid4().hex, 0
         self.states = initial_states(self.stages)
         self.devices, self.session = {}, DeviceSession()
+        # X/Y/Z 线圈驱动（field_drive）；z_drive 为 Z 驱动，连接后写入。
+        self.drives, self.z_drive = {}, None
         self.directory = self.current_step = self.run_parameters = None
         self.closed = self.acquired = self.connection_failed = False
         self.config = {}
@@ -175,8 +181,9 @@ class Workflow:
                 try:
                     clocks = preparation.synchronize_connected_clocks(self.devices, self.MAPPING, {
                         "dg_comp": "X_magnetic_field", "dg_trigger": "X_magnetic_field_AM",
-                        "dg_sweep": "Z_magnetic_field", "dg_mod": "Pump_modulation",
-                        "dg_laser": "Pump_laser_power", "dg_temp": "Temp_Switch", "hf2": "lockin_demod0"})
+                        "dg_sweep": "Time_sequence_2", "dg_mod": "Pump_modulation",
+                        "dg_laser": "Pump_laser_power", "dg_temp": "Temp_Switch", "hf2": "lockin_demod0",
+                        "z_field": "Z_magnetic_field"})
                     self.clock_sources = self.clock_verification = clocks
                 except BaseException:
                     self.connection_failed = True
@@ -214,10 +221,12 @@ class Workflow:
         try:
             report = self._shutdown()
             self.config["safety_shutdown"] = report.to_dict()
+            if self.drives:
+                self.config["drives"] = preparation.drive_snapshots(self)
             if report.errors:
                 cleanup_failure = RuntimeError("安全关闭失败："+"；".join(report.errors))
             for key, name, value in (("温控", "dg_temp", "5 V DC + ON"),
-                    ("X/Y DirectAW", "dg_comp", "0 V + OFF"), ("Z RF", "dg_sweep", "0 V + OFF"),
+                    ("X/Y DirectAW", "dg_comp", "0 V + OFF"), ("Z RF", "z_field", "0 V + OFF"),
                     ("外触发", "dg_trigger", "0 V + OFF")):
                 if self.devices.get(name, getattr(self, name, None)) is not None:
                     self.outputs[key] = "未知" if report.errors else value
@@ -248,11 +257,13 @@ class Workflow:
 
     def _shutdown(self):
         channels = []
-        for name, channel, key in [["dg_sweep",1,"Z_magnetic_field"],["dg_sweep",2,"Time_sequence_2"],["dg_comp",1,"X_magnetic_field"],["dg_comp",2,"Y_magnetic_field"],["dg_trigger",1,"X_magnetic_field_AM"],["dg_trigger",2,"Y_magnetic_field_AM"],["dg_mod",2,"Time_sequence"]]:
+        for name, channel, key in [["dg_sweep",2,"Time_sequence_2"],["dg_comp",1,"X_magnetic_field"],["dg_comp",2,"Y_magnetic_field"],["dg_trigger",1,"X_magnetic_field_AM"],["dg_trigger",2,"Y_magnetic_field_AM"],["dg_mod",2,"Time_sequence"]]:
             if (device := self.devices.get(name, getattr(self, name, None))) is not None:
                 channels.append(DGChannelShutdown(device, channel, key, key))
         temperature = self.devices.get("dg_temp", getattr(self, "dg_temp", None))
-        return run_safety_shutdown(dg_channels=channels,
+        # Z 经驱动收尾：关输出、关 Burst/调制、DC 0 V、再关输出。
+        actions = [ShutdownAction("Z RF 归零关闭失败", self.z_drive.safe_off)] if self.z_drive is not None else []
+        return run_safety_shutdown(dg_channels=channels, extra_actions=actions,
             temperature_switch=TemperatureSwitchRestore(temperature, 2) if temperature is not None else None,
             disconnect_targets=(DisconnectTarget("TEC", self.devices.get("tec")),),
             preserved_outputs=STANDARD_PRESERVED_OUTPUTS)

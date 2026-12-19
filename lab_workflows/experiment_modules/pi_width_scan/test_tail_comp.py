@@ -15,6 +15,7 @@ import numpy as np
 
 from ... import common
 from ..bperp_null import z_waveform
+from ..z_chain_common.drive_fixtures import y_on_dg_file
 from ..z_chain_stability import processing
 from . import acquisition, preparation
 from .models import ARB_POINTS
@@ -83,6 +84,7 @@ class TailPreflightTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")  # 本模块基准拓扑：Y 在 X 所在 DG 的 CH2
 
     def test_power_check_uses_waveform_mean_square(self):
         # 130 mA、额定 0.3 W：矩形占空比与真实波形都在限内（约 0.02 W），mean(v²) = 1 时 0.169 W 超过一半额定。
@@ -112,6 +114,7 @@ class TailScanTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")
 
     def test_scan_uploads_compensated_wave_per_width(self):
         params = fast_params(z_tail_comp_enabled=True)
@@ -151,6 +154,7 @@ class YBiasTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         shutil.copytree(Path(common.__file__).resolve().parents[1] / "params", self.root / "params")
+        y_on_dg_file(self.root / "params")
 
     def ctx(self, params):
         signals = MagicMock()

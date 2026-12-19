@@ -13,7 +13,7 @@ mapping_keys:
     role: sense_resistor
   X_magnetic_field:
     role: fixed_off
-  rf_coil:
+  Y_magnetic_field:
     role: detection_drive
   Pump_laser_power:
     role: fixed
@@ -62,9 +62,11 @@ learned_notes:
 | `Z_magnetic_field` | DG4000 通道 | 高阻档直驱 Z 线圈回路；DC 0 V 起步，逐电流点写电平 |
 | `coil_current_scope` | DHO900 | `SCOPE_CURRENT_CHANNEL` 测采样电阻电压（I = V/R_sense），只开这一路、AUTO 触发 |
 | `main_magnetic_field` | GS200 | 主场：设已知电流（同时手填对应拉莫尔频率）或只关输出 |
-| `rf_coil` | DG4000 通道 | Y RF 正弦，逐频点换频 |
+| `Y_magnetic_field`（旧名 `rf_coil`） | DG4000 通道或 MFLI Signal Output 1 | Y RF 正弦，逐频点换频；经 `resolve_drive` 按映射选后端，MFLI 时载波与解调共用 `DEMOD_OSC_IDX` 振荡器 |
 | `lockin_demod0` | HF2 / MFLI | Demod R 解调，全部频点只采 R |
 | `Pump_laser_power`、`Probe_laser_power`、`Pump_modulation`、`Time_sequence`、`Temp_Switch`、`X_magnetic_field` | 按映射 | 固定光功率、Pump 连续载波与常开门控、温控门控、X 场关闭 |
+
+**驱动能力**（`drive_requirements`）：`Y_magnetic_field` 声明 {sine}，DG 通道与 MFLI Signal Output 都能提供；`Z_magnetic_field`、`X_magnetic_field` 未声明，按默认要求映射到信号源通道（DG），Z 回路电阻与源阻抗按 DG 50 Ω 计算。不满足时预检以退出码 2 拒绝；当前接法见 GUI「装置拓扑」页。
 
 Z 通道主输出 → 阻尼电阻 → Z 线圈 → 采样电阻 → 信号源地；DHO900 地夹接返回地，直流测量不需要接同步通道。回路电阻 = 采样 + 阻尼 + 线圈 + DG 源阻抗（50 Ω），预测 `I/V = 1/R_loop`。
 

@@ -41,7 +41,7 @@ def _acquire_amplitude_scan(
     hardware: list[dict[str, Any]] = []
     attempts: list[int] = []
     files: list[str] = []
-    rf = devices["xy_field"]
+    rf = devices["y_field"]
     waveform_state = {"mode": "burst_sine"}
     for index, signed_amplitude in enumerate(axis):
         check_cancelled()
@@ -151,7 +151,7 @@ def _acquire_control_noise(
 
     def set_noise_rf() -> None:
         _rearm_y_rf(
-            devices["xy_field"],
+            devices["y_field"],
             channels["y_rf"],
             amplitude_vpp=amplitude_vpp,
             phase_deg=phase_deg,

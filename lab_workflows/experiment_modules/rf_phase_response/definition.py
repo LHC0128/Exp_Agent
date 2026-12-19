@@ -22,11 +22,11 @@ DESCRIPTION = (
 )
 
 WIRING_NOTES = (
-    "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈（MF-MOD：Osc 2 载波、Osc 3 边带调制，"
-    "本实验只输出无调制载波）；不再使用 DG4000 Y 通道。",
+    "Y_magnetic_field 须映射到带 MF-MOD 的 MFLI Signal Output，经串联大电阻接 Y 方向射频线圈"
+    "（MF-MOD：Osc 2 载波、Osc 3 边带调制，本实验只输出无调制载波）；DG 通道无 MF-MOD，预检拒绝。",
     "MFLI Signal Input 1 接探测器输出，Demod 4（索引 3）参考 Osc 2 读出同步 X/Y；Demod 1–3 由 MF-MOD 占用。",
     "Z_magnetic_field 直连 Z 线圈（1200B 已永久拆除），DG 负载配成高阻：写入幅度即开路电动势，"
-    "回路电阻计入 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG4000 源阻抗 50 Ω）+ 阻尼 + 线圈 + 采样；"
+    "回路电阻计入 Z_DRIVE_SOURCE_IMPEDANCE_OHM（DG 源阻抗 50 Ω）+ 阻尼 + 线圈 + 采样；"
     "X_magnetic_field 只给静态 DC 偏置。",
     "Time_sequence_2 主输出（5 kHz 方波）接 Z 通道的外触发输入；Z 通道用无限 burst，"
     "载波相位由 MF-MOD 指令角决定，二者共用 Z 与 MFLI 的 10 MHz 外部参考。",
@@ -68,6 +68,7 @@ DEFINITION = ExperimentDefinition(
     family="z-chain", variant="rf-phase-response", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("DG4000", "DG900/DG4000（温控开关）", "MFLI", "GS200", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=RfPhaseResponseParams.schema_version,
     acquisition_program="experiments/RfPhaseResponse.py",
     analysis_program="experiments/RfPhaseResponse_plot.py",

@@ -22,12 +22,19 @@ from ...steps.dispersion import acquire_dispersion_point
 import pytest
 
 from test_support import scaled_timeout
-from ...steps import dispersion
+from ...steps import dispersion, field_drive
 from ...steps.test_dispersion import FakeHF2
 from . import acquisition, analysis, analysis_steps, workflow, preparation, excitation, phase
 from .definition import ADAPTER
 from .models import StaticSensitivityParams
 from .test_support import fake_rig
+
+
+def z_drive(generator, channel=1):
+    """把假信号源包成 Z 的 DG 通道驱动（色散扫描按驱动接口写 Z）。"""
+    entry = {"instrument": "signal_generator", "model": "DG4000", "channel": channel}
+    return field_drive.DgChannelDrive("Z_magnetic_field", entry, generator, capabilities=frozenset({"dc", "sine"}),
+                                      needs=frozenset({"dc"}), root=None)
 
 
 class FakeGenerator:
@@ -138,7 +145,7 @@ class DCScanTests(unittest.TestCase):
                 path = Path(tmp) / "dispersion.npz"
                 hf2 = FakeHF2()
                 with patch.object(acquisition, "wait_for_settle") as wait:
-                    acquisition.acquire_dispersion(params, z, 1, temp, 2, hf2, path)
+                    acquisition.acquire_dispersion(params, z_drive(z), None, temp, 2, hf2, path)
                 with np.load(path, allow_pickle=False) as data:
                     np.testing.assert_allclose(data["offsets_v"], np.linspace(-0.1, 0.2, 11))
                     np.testing.assert_equal(data["y_median"], 2)
@@ -171,7 +178,7 @@ class DCScanTests(unittest.TestCase):
                 hf2 = FakeHF2(raw_factory=raw_factory, fault=fault, fault_at=1)
                 with patch.object(acquisition, "wait_for_settle"):
                     with self.assertRaises((WorkflowCancelled, ValueError)):
-                        acquisition.acquire_dispersion(params, z, 1, temp, 2, hf2, path)
+                        acquisition.acquire_dispersion(params, z_drive(z), None, temp, 2, hf2, path)
                 with np.load(path) as data:
                     self.assertEqual(data["completed_mask"].sum(), 1)
                     self.assertTrue(np.isnan(data["y_median"][1:]).all())
@@ -214,7 +221,7 @@ class DCScanTests(unittest.TestCase):
                 path = Path(tmp) / "scan.npz"
                 with patch.object(acquisition, "wait_for_settle", side_effect=lambda seconds: events.append(("wait", seconds))), \
                      patch.object(dispersion, "save_scan", side_effect=save), patch.object(acquisition, "save_scan", side_effect=save):
-                    acquisition.acquire_dispersion(params, z, 1, temp, 2, FakeHF2(raw_factory=raw_factory), path)
+                    acquisition.acquire_dispersion(params, z_drive(z), None, temp, 2, FakeHF2(raw_factory=raw_factory), path)
                 starts = [index for index, event in enumerate(events) if event == ("gate", 0)]
                 ends = [index for index, event in enumerate(events) if event == ("gate", 5)]
                 self.assertEqual(len(starts), 3)
@@ -249,7 +256,7 @@ class DCScanTests(unittest.TestCase):
             params = StaticSensitivityParams(dispersion_steps=7, dispersion_temp_switch_interval_points=3, hf2_demod_rate=30)
             with patch.object(acquisition, "wait_for_settle"), patch.object(dispersion, "save_scan", side_effect=save), \
                  patch.object(acquisition, "save_scan", side_effect=save), self.assertRaisesRegex(OSError, "本组磁盘失败"):
-                acquisition.acquire_dispersion(params, z, 1, temp, 2, FakeHF2(raw_factory=raw_factory), path)
+                acquisition.acquire_dispersion(params, z_drive(z), None, temp, 2, FakeHF2(raw_factory=raw_factory), path)
             self.assertEqual(reads, [0, 1, 2])
             self.assertTrue((path.parent / "dispersion_steps/point_0000.npz").is_file())
             self.assertTrue((path.parent / "dispersion_steps/point_0002.npz").is_file())
@@ -276,7 +283,7 @@ class DCScanTests(unittest.TestCase):
             with patch.object(acquisition, "wait_for_settle"), patch.object(dispersion, "save_scan", side_effect=save), \
                  patch.object(acquisition, "save_scan", side_effect=save), self.assertRaisesRegex(ValueError, "原始读数故障"):
                 acquisition.acquire_dispersion(StaticSensitivityParams(dispersion_steps=7, hf2_demod_rate=30),
-                    z, 1, temp, 2, FakeHF2(fault=ValueError("原始读数故障"), fault_at=1), path)
+                    z_drive(z), None, temp, 2, FakeHF2(fault=ValueError("原始读数故障"), fault_at=1), path)
             self.assertFalse(z.output)
             with np.load(path) as scan:
                 self.assertEqual(scan["completed_mask"].sum(), 1)
@@ -296,7 +303,7 @@ class DCScanTests(unittest.TestCase):
                     raise RuntimeError("分组恢复失败")
             with patch.object(acquisition, "wait_for_settle"), patch.object(acquisition, "set_temp_switch", side_effect=fail_recovery):
                 with self.assertRaisesRegex(RuntimeError, "分组恢复失败"):
-                    acquisition.acquire_dispersion(StaticSensitivityParams(), z, 1, temp, 2, FakeHF2(), Path(tmp) / "scan.npz")
+                    acquisition.acquire_dispersion(StaticSensitivityParams(), z_drive(z), None, temp, 2, FakeHF2(), Path(tmp) / "scan.npz")
             self.assertFalse(z.output)
             self.assertTrue(temp.output)
             with np.load(Path(tmp) / "scan.npz") as data:

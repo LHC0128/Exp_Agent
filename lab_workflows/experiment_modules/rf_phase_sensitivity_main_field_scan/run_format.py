@@ -19,6 +19,7 @@ EXPERIMENT_ID = "rf-phase-sensitivity-main-field-scan"
 DATA_TYPE = "rf_phase_sensitivity_main_field_scan"
 RAW_FORMAT_VERSION = 1
 REQUIRED_MAPPING_KEYS = point_format.REQUIRED_MAPPING_KEYS
+DRIVE_REQUIREMENTS = point_format.DRIVE_REQUIREMENTS
 # 继承自单点实验的跳过基带频响键是后加的：旧快照没有这两个键时按模型默认值补齐后仍可读。
 _LEGACY_ADDED_KEYS = frozenset({"SKIP_FREQUENCY_RESPONSE", "DEFAULT_RESPONSE_FC_HZ"})
 

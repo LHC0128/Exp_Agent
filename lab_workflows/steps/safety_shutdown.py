@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .. import instrument_monitor
-from ..common import validate_safety_limit
+from ..common import validate_safety_limit, validate_zero_write
 from .temperature import set_temperature_switch
 
 
@@ -97,7 +97,11 @@ def _shutdown_dg_channel(errors: list[str], spec: DGChannelShutdown) -> None:
     """逐项执行，单个命令失败时仍继续尝试后续安全动作。"""
 
     def checked(action: Callable[[], None]) -> None:
-        validate_safety_limit(spec.safety_key, spec.dc_value)
+        # 归零不因缺限值而中断关断；保持非零电平仍按写输出门控严格校验。
+        if spec.dc_value == 0.0:
+            validate_zero_write(spec.safety_key)
+        else:
+            validate_safety_limit(spec.safety_key, spec.dc_value)
         action()
 
     if spec.disable_burst:

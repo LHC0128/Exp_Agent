@@ -18,6 +18,7 @@ import yaml
 from test_support import scaled_timeout, terminate_process_tree
 from ..common import WorkflowCancelled
 from ..experiment_runtime import check_cancelled
+from .z_chain_common.drive_fixtures import y_on_dg
 from .test_mapping_fixtures import ensure_lockin_demod1, set_existing_lockin_demod_device_id
 
 MODULES = ("rf_sensitivity_direct_aw_frequency", "xy_direct_aw_dc_calibration")
@@ -59,6 +60,7 @@ def copy_configuration(root):
     # 迁移测试模拟双解调 HF2，临时配置独立于实验室当前使用的通道数。
     ensure_lockin_demod1(mapping)
     set_existing_lockin_demod_device_id(mapping, "hf2_dev18246")
+    y_on_dg(mapping)
     mapping_path.write_text(yaml.safe_dump(mapping, allow_unicode=True), encoding="utf-8")
     (root / "experiments").mkdir(exist_ok=True)
     t = np.arange(2000) / 1e6
@@ -150,8 +152,12 @@ def install_fake(module, root, monkeypatch):
                 if state["fault"] == "cancel": cancel.touch()
             return {"x": np.array([.1]), "y": np.array([0.0]), "timestamp": np.array([1])}
 
+    from ..steps import field_drive
     from ..steps import routed_signal_generator as routes
     monkeypatch.setattr(routes, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
+    # 线圈驱动层自行新连 DG/MFLI，同样换成替身，避免子进程走到硬件门控。
+    monkeypatch.setattr(field_drive, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
+    monkeypatch.setattr(field_drive, "create_lockin", lambda *args: Lockin())
     if hasattr(prep, "create_signal_generator"):
         monkeypatch.setattr(prep, "create_signal_generator", lambda config: Generator(config["mapping_key"]))
     monkeypatch.setattr(prep, "GS200Instrument", lambda *args: Generator("GS200"))

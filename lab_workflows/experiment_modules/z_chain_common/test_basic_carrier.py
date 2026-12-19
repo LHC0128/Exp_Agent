@@ -1,9 +1,13 @@
-"""基础 MFLI 独立输出相位与故障关断（假节点）。"""
+"""基础正弦载波：MFLI 独立输出相位与故障关断、DG 通道后端（假节点）。"""
 from types import SimpleNamespace
 
 import pytest
 
+from ...steps import field_drive
+from ...steps.field_drive import DgChannelDrive, MfliOutputDrive
 from . import basic_carrier as bc
+
+Y_KEY = "Y_magnetic_field"
 
 KEY = "fake_signal_output_0"
 OUT = "/fake/sigouts/0/"
@@ -49,10 +53,15 @@ def case(monkeypatch):
     params = SimpleNamespace(y_bias_v=0.1, y_carrier_vpk=0.25, y_rf_vpp=0.5, y_rf_freq_hz=5000,
                              demod_idx=0, skip_frequency_response=True,
                              y_output_envelope=lambda **kw: (-0.15, 0.35))
-    ctx = SimpleNamespace(params=params, root=None, devices={"hf2": device}, carrier=None, outputs={},
-                          state={}, mapping={"lockin_demod0": {"device_library_id": "fake"}})
-    limits = {KEY: {"min": -1, "max": 1}}
+    entry = {"instrument": "lockin_amplifier", "model": "MFLI", "device_id": "fake", "device_library_id": "fake",
+             "signal_output_idx": 0}
+    drive = MfliOutputDrive(Y_KEY, entry, device, capabilities=frozenset({"dc", "sine"}),
+                            needs=frozenset({"sine"}), root=None)
+    ctx = SimpleNamespace(params=params, root=None, devices={"hf2": device, "drives": {Y_KEY: drive}},
+                          carrier=None, outputs={}, state={}, mapping={"lockin_demod0": {"device_library_id": "fake"}})
+    limits = {KEY: {"min": -1, "max": 1}, Y_KEY: {"min": -20, "max": 20}}
     monkeypatch.setattr(bc, "load_safety_limits", lambda root: limits)
+    monkeypatch.setattr(field_drive, "load_safety_limits", lambda root=None: limits)
     return bc.BasicCarrier(ctx), device, limits
 
 
@@ -196,5 +205,99 @@ def test_unconfirmed_off(case):
     with pytest.raises(bc.SafetyAbort, match="收尾未通过"):
         c.shutdown()
     assert d.values[OUT + "enables/1"] == 0
-    assert d.values[OUT + "offset"] == 0.1
+    # 驱动层收尾：关输出未确认时照常把混频幅度与偏置写 0（归零是安全态）。
+    assert d.values[OUT + "offset"] == 0
     assert c.ctx.state["shutdown_readbacks"][KEY]["errors"]
+
+
+class FakeDG:
+    """DG 通道假对象：按通道记录正弦设定与输出开关，读回即写入值。"""
+
+    def __init__(self):
+        self.channel = 2
+        self.state = dict(shape="SIN", frequency=0.0, amplitude=0.0, offset=0.0, phase=0.0, output=False,
+                          burst=False, mod=False)
+        self.calls = []
+
+    def set_burst_state(self, value, channel=None):
+        self.state["burst"] = bool(value)
+
+    def set_mod_state(self, value, channel=None):
+        self.state["mod"] = bool(value)
+
+    def setup_sine(self, freq, amplitude, offset=0.0, phase=0.0, channel=None):
+        self.calls.append(("sine", channel, freq, amplitude, offset, phase))
+        self.state.update(shape="SIN", frequency=freq, amplitude=amplitude, offset=offset, phase=phase)
+
+    def setup_dc(self, volts, channel=None):
+        self.calls.append(("dc", channel, volts))
+        self.state.update(shape="DC", offset=volts, amplitude=0.0)
+
+    def set_output(self, value, channel=None):
+        self.calls.append(("output", channel, bool(value)))
+        self.state["output"] = bool(value)
+
+    def set_frequency(self, value, channel=None):
+        self.state["frequency"] = value
+
+    def set_phase_adjust(self, value, channel=None):
+        self.calls.append(("phase", channel, value))
+        self.state["phase"] = value
+
+    def get_output(self, channel=None):
+        return self.state["output"]
+
+    def get_shape(self, channel=None):
+        return self.state["shape"]
+
+    def get_burst_state(self, channel=None):
+        return self.state["burst"]
+
+    def get_mod_state(self, channel=None):
+        return self.state["mod"]
+
+    def get_offset(self, channel=None):
+        return self.state["offset"]
+
+    def get_amplitude(self, channel=None):
+        return self.state["amplitude"]
+
+    def get_frequency(self, channel=None):
+        return self.state["frequency"]
+
+    def get_phase_adjust(self, channel=None):
+        return self.state["phase"]
+
+
+def test_dg_backend_follows_readout_oscillator(case):
+    """Y 接 DG 通道：同一份基础载波代码输出正弦，读出 Osc 0 跟随载波频率，MFLI 信号输出不被写。"""
+    c, d, limits = case
+    dg = FakeDG()
+    entry = {"instrument": "signal_generator", "model": "DG4000", "resource": "dg", "channel": 2}
+    c.ctx.devices["drives"][Y_KEY] = DgChannelDrive(Y_KEY, entry, dg, capabilities=frozenset({"dc", "sine"}),
+                                                    needs=frozenset({"sine"}), root=None)
+    carrier = bc.BasicCarrier(c.ctx)
+    session = carrier.begin(phase_deg=30)
+    assert session["command_deg"] == 30 and dg.state["output"] is True
+    assert dg.state["frequency"] == 5000 and dg.state["amplitude"] == 0.5 and dg.state["offset"] == 0.1
+    assert d.values["/fake/oscs/0/freq"] == 5000
+    assert not any(path.startswith(OUT) for path, _ in d.writes)
+    assert c.ctx.state["carrier"]["backend"] == "dg_channel"
+    carrier.set_rf_frequency(6000)
+    assert dg.state["frequency"] == 6000 and d.values["/fake/oscs/0/freq"] == 6000
+    assert carrier.set_phase(400) == 40 and dg.state["phase"] == 40
+    bc.shutdown(c.ctx)
+    assert dg.state["output"] is False and dg.calls[-2] == ("dc", 2, 0.0)
+    assert c.ctx.state["shutdown_readbacks"][Y_KEY]["output"] is False
+
+
+def test_dg_backend_readback_mismatch_shuts_down(case):
+    c, d, _ = case
+    dg = FakeDG()
+    entry = {"instrument": "signal_generator", "model": "DG4000", "resource": "dg", "channel": 2}
+    c.ctx.devices["drives"][Y_KEY] = DgChannelDrive(Y_KEY, entry, dg, capabilities=frozenset({"dc", "sine"}),
+                                                    needs=frozenset({"sine"}), root=None)
+    dg.get_frequency = lambda channel=None: 4999.0
+    with pytest.raises(bc.SafetyAbort, match="回读不符"):
+        bc.BasicCarrier(c.ctx).begin()
+    assert dg.state["output"] is False and dg.state["shape"] == "DC"

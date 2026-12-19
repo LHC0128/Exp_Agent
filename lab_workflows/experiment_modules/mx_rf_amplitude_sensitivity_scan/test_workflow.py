@@ -40,6 +40,19 @@ def test_single(tmp_path, monkeypatch, mode):
     assert record["metrics"]["slope_v_per_rad"] == pytest.approx(.05 if mode == "standard" else .1, rel=.01)
 
 
+def test_single_with_y_on_dg(tmp_path, monkeypatch):
+    """普通射频实验在 Y 接 DG 时同样可跑：载波由 DG 通道输出，MFLI 只做读出，收尾 DG 关断。"""
+    p = params("sine")
+    rig = install_rig(tmp_path, monkeypatch, p, y_on_mfli=False)
+    run = workflow.run(p, project_root=tmp_path)
+    restored(rig, run)
+    record, = config(run)["points"]
+    assert record["status"] == "completed"
+    assert config(run)["drives"]["Y_magnetic_field"]["backend"] == "dg_channel"
+    assert not any("/sigouts/" in path or "/mods/" in path for path, _ in rig.lockin.writes)
+    assert rig.x.channels[2]["output"] is False
+
+
 def interrupted(tmp_path):
     run, = (tmp_path / "data" / run_format.DATA_TYPE).iterdir()
     return run

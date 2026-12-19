@@ -27,7 +27,7 @@ STATIC_PLOTS = ("frequency_response_fits", "response_spectrum_examples")
 INTERACTIVE_PLOTS = tuple(name for name in PLOTS if name not in STATIC_PLOTS)
 ACQUISITION = (
     Stage("A01", "参数、映射与安全预检", "准备", (), quality_gates=("无硬件预检；双主电压回环仅允许 HF2，拒绝 MFLI",)),
-    Stage("A02", "连接设备与输入初始化", "准备", ("A01",), quality_gates=("按资源复用；不占用 rf_coil 别名；TEC 串口失败告警跳过",)),
+    Stage("A02", "连接设备与输入初始化", "准备", ("A01",), quality_gates=("按资源复用；X/Y/Z 线圈经驱动解析；TEC 串口失败告警跳过",)),
     Stage("A03", "参考时钟同步与严格回读", "准备", ("A02",), quality_gates=("已连接时钟按设备库同步，失败不启动输出",)),
     Stage("A04", "主场、光功率与 TEC 目标温度", "初始条件", ("A03",),
         ("FIXED_PARAMS.main_magnetic_field", "FIXED_PARAMS.Pump_laser_power", "FIXED_PARAMS.Probe_laser_power", "FIXED_PARAMS.temperature"),

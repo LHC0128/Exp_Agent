@@ -28,7 +28,10 @@ from ...steps.coil_drive_chain import SafetyAbort, current_limit, require_dg_hig
 from ...steps.temperature import external_temperature_record, tec_mapping
 from . import z_waveform
 from .models import ARB_POINTS, BperpNullParams
-from .run_format import (CURRENT_LIMIT_KEY, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
+from ...steps.field_drive import (BACKEND_DG, drive_limit_keys, drive_requirement_errors, endpoint_backend,
+                                  resolve_drive)
+from ..z_chain_common.drives import bind_route_drives, record_drives
+from .run_format import (CURRENT_LIMIT_KEY, DRIVE_REQUIREMENTS, EXPERIMENT_ID, LOCKIN_KEY, MAIN_FIELD_KEY,
                          REQUIRED_MAPPING_KEYS, SOURCE_KEY, TEMP_SWITCH_KEY, TRIGGER_KEY, X_KEY, Y_KEY)
 
 if TYPE_CHECKING:
@@ -45,6 +48,27 @@ class BperpNullDevices(TypedDict):
     gs200: GS200Instrument
     tec: TECInstrument | None
     optional_connection_errors: dict[str, str]
+    drives: dict[str, Any]
+
+
+_AXIS_KEYS = {"x": X_KEY, "y": Y_KEY}
+
+
+def drive_needs(p: BperpNullParams) -> dict[str, frozenset[str]]:
+    """本轮各线圈的驱动能力：静态声明，加上启用补偿波形的轴所需的任意波与无限 burst。"""
+    needs = dict(DRIVE_REQUIREMENTS)
+    for axis in p.xy_tail_amplitudes_v():
+        needs[_AXIS_KEYS[axis]] = needs[_AXIS_KEYS[axis]] | {"arbitrary", "infinite_burst"}
+    return needs
+
+
+def write_dc_bias(ctx, axis: str, value_v: float) -> float:
+    """给 X/Y 写直流偏置：DG 通道沿用 ``configure_fixed_dc_field``，其余端点（MFLI offset）经驱动层写入。"""
+    devices, key = bn_devices(ctx), _AXIS_KEYS[axis]
+    if axis in devices["channels"]:
+        return configure_fixed_dc_field(devices["signals"], devices["channels"][axis], key, value_v)
+    devices["drives"][key].set_dc(float(value_v))
+    return float(value_v)
 
 
 def bn_devices(ctx) -> BperpNullDevices:
@@ -183,9 +207,12 @@ def preflight(params: BperpNullParams, root):
         if key not in mapping:
             raise ValueError(f"缺少设备映射：{key}")
     validate_mapping_usage(REQUIRED_MAPPING_KEYS, root)
+    # X/Y 只需直流（DG 或 MFLI offset），启用补偿波形的轴另需任意波 + 无限 burst（只有 DG 具备）。
+    if errors := drive_requirement_errors(drive_needs(params), mapping):
+        raise ValueError("；".join(errors))
+    xy_limit_keys = {key: drive_limit_keys(key, mapping[key]) for key in (X_KEY, Y_KEY)}
     expected = {
-        SOURCE_KEY: ("signal_generator", None), X_KEY: ("signal_generator", None),
-        Y_KEY: ("signal_generator", None), TRIGGER_KEY: ("signal_generator", None),
+        SOURCE_KEY: ("signal_generator", None), TRIGGER_KEY: ("signal_generator", None),
         TEMP_SWITCH_KEY: ("signal_generator", None),
         LOCKIN_KEY: ("lockin_amplifier", {"MFLI"}),
         MAIN_FIELD_KEY: ("gs200", None),
@@ -197,7 +224,8 @@ def preflight(params: BperpNullParams, root):
     tec_mapping(mapping)  # TEC 可选：有映射时须为 tec_controller
     limits = load_safety_limits(root)
     current_limit(limits)
-    for key in (SOURCE_KEY, X_KEY, Y_KEY, TRIGGER_KEY, TEMP_SWITCH_KEY, MAIN_FIELD_KEY):
+    for key in (SOURCE_KEY, *xy_limit_keys[X_KEY], *xy_limit_keys[Y_KEY], TRIGGER_KEY, TEMP_SWITCH_KEY,
+                MAIN_FIELD_KEY):
         rule = limits.get(key) or {}
         if rule.get("min") is None or rule.get("max") is None:
             raise ValueError(f"{key} 缺少明确安全上下限")
@@ -209,13 +237,14 @@ def preflight(params: BperpNullParams, root):
     for value in (0.0, levels["pulse_max_v"], levels["pulse_min_v"]):
         validate_safety_limit(SOURCE_KEY, value, limits)
     require_dg_high_z((levels["pulse_max_v"], levels["pulse_min_v"]), "Z 脉冲峰谷电平")
-    for key in (X_KEY, Y_KEY):
+    for key in (*xy_limit_keys[X_KEY], *xy_limit_keys[Y_KEY]):
         validate_safety_limit(key, 0.0, limits)
     amps = params.xy_tail_amplitudes_v()
     for _x_mv, _y_mv, x_v, y_v in params.scan_voltages():
         for key, axis, value in ((X_KEY, "x", x_v), (Y_KEY, "y", y_v)):
             for extreme in xy_extremes(value, amps.get(axis, 0.0)):
-                validate_safety_limit(key, extreme, limits)
+                for limit_key in xy_limit_keys[key]:
+                    validate_safety_limit(limit_key, extreme, limits)
     for value in (0.0, TRIGGER_OFFSET_V - TRIGGER_VPP / 2.0, TRIGGER_OFFSET_V + TRIGGER_VPP / 2.0):
         validate_safety_limit(TRIGGER_KEY, value, limits)
     validate_safety_limit(TEMP_SWITCH_KEY, TEMP_SWITCH_ON_V, limits)
@@ -244,9 +273,6 @@ def preflight(params: BperpNullParams, root):
     for axis, key in (("x", X_KEY), ("y", Y_KEY)):
         if axis not in amps:
             continue
-        caps = mapping[key].get("capabilities") or {}
-        if not caps.get("supports_arbitrary", False) or not caps.get("supports_infinite_burst", False):
-            raise ValueError(f"{key} 当前设备缺少任意波或无限 burst 能力，不能叠加横向补偿波形")
         if signal_generator_max_arb_points(mapping[key]) < ARB_POINTS:
             raise ValueError(f"{key} 的任意波点数上限小于 {ARB_POINTS} 点")
     if amps:
@@ -267,11 +293,12 @@ def connect(ctx):
     mapping, devices, session = ctx.mapping, bn_devices(ctx), ctx.device_session
     try:
         try:
+            # X/Y 接在 DG 通道时进信号源路由（补偿波形与逐点 offset 用路由写）；接 MFLI 时经驱动层写 offset。
             signals, channels = connect_signal_generator_routes(session, "signals", {
                 name: (key, mapping[key]) for name, key in (
                     ("z", SOURCE_KEY), ("x", X_KEY), ("y", Y_KEY), ("trigger", TRIGGER_KEY),
                     ("temp", TEMP_SWITCH_KEY),
-                )
+                ) if name not in _AXIS_KEYS or endpoint_backend(mapping[key]) == BACKEND_DG
             })
         except BaseException as exc:
             raise RuntimeError(f"信号源路由连接失败：{exc}") from exc
@@ -300,6 +327,15 @@ def connect(ctx):
             except BaseException as exc:
                 raise RuntimeError(f"TEC 连接失败（{tec_config['resource']}）：{exc}") from exc
         ctx.state["temperature"] = external_temperature_record(readback=devices["tec"] is not None)
+        needs = drive_needs(ctx.params)
+        routed = {role: key for role, key in (("z", SOURCE_KEY), *_AXIS_KEYS.items()) if role in channels}
+        drives = bind_route_drives(ctx, signals, channels, routed, needs)
+        for key in (X_KEY, Y_KEY):
+            if key not in drives:
+                drives[key] = resolve_drive(key, mapping=mapping, needs=needs[key], session=session,
+                                            devices=devices, root=ctx.root)
+        devices["drives"] = drives
+        record_drives(ctx, drives)
         devices["optional_connection_errors"] = session.optional_connection_errors()
     except BaseException:
         session.cleanup_connection_failure()
@@ -307,10 +343,14 @@ def connect(ctx):
 
 
 def clocks(ctx):
-    """DG 与 MFLI 的参考时钟严格回读。"""
-    return synchronize_connected_clocks(
-        {"signals": bn_devices(ctx)["signals"], "hf2": bn_devices(ctx)["hf2"]}, ctx.mapping,
-        {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}, settle_wait=sleep)
+    """DG 与 MFLI 的参考时钟严格回读；不在路由里的 X/Y 驱动设备一并同步（按实例去重）。"""
+    devices = {"signals": bn_devices(ctx)["signals"], "hf2": bn_devices(ctx)["hf2"]}
+    assignments = {"signals": SOURCE_KEY, "hf2": LOCKIN_KEY}
+    for axis, key in _AXIS_KEYS.items():
+        drive = (bn_devices(ctx).get("drives") or {}).get(key)
+        if drive is not None and axis not in bn_devices(ctx)["channels"]:
+            devices[f"{axis}_drive"], assignments[f"{axis}_drive"] = drive.device, key
+    return synchronize_connected_clocks(devices, ctx.mapping, assignments, settle_wait=sleep)
 
 
 def configure_chain(ctx):
@@ -394,9 +434,8 @@ def configure_z_idle(ctx):
 def configure_bias(ctx):
     """按 X_BIAS_MV / Y_BIAS_MV（mV）换算成 V，给 X、Y 线圈加直流偏置；Y 通道不配射频。"""
     p = ctx.params
-    signals, channels = bn_devices(ctx)["signals"], bn_devices(ctx)["channels"]
-    vx = configure_fixed_dc_field(signals, channels["x"], X_KEY, p.x_bias_v)
-    vy = configure_fixed_dc_field(signals, channels["y"], Y_KEY, p.y_bias_v)
+    vx = write_dc_bias(ctx, "x", p.x_bias_v)
+    vy = write_dc_bias(ctx, "y", p.y_bias_v)
     ctx.state["x_bias_v"], ctx.state["y_bias_v"] = vx, vy
     ctx.outputs["X 偏置"] = f"DC {vx:+.6f} V（{'ON' if vx else 'OFF'}）"
     ctx.outputs["Y 偏置"] = f"DC {vy:+.6f} V（{'ON' if vy else 'OFF'}）"
@@ -523,6 +562,11 @@ def shutdown(ctx):
         dg_channels.append(DGChannelShutdown(signals, channels["x"], X_KEY, "X 静态偏置"))
     if signals is not None and "y" in channels:
         dg_channels.append(DGChannelShutdown(signals, channels["y"], Y_KEY, "Y 静态偏置"))
+    for axis, key in _AXIS_KEYS.items():
+        drive = (devices.get("drives") or {}).get(key)
+        if drive is not None and axis not in channels:
+            # 不在信号源路由里的 X/Y（MFLI offset）：驱动层关输出并归零，逐项回读。
+            actions.insert(0, ShutdownAction(f"{key} 关闭并归零", drive.safe_off))
     disconnect_targets = [
         DisconnectTarget("MFLI", devices.get("hf2")),
         DisconnectTarget("GS200", devices.get("gs200")), DisconnectTarget("TEC", devices.get("tec")),

@@ -56,7 +56,7 @@ TEC 可连接时只下发界面的目标温度，不启停控制器、不等待�
 
 ## 接线与逐点归一化
 
-Z 噪声和 RF 共用 `Z_magnetic_field` 的同一物理输出与 Z 线圈，不添加占用同一端口的第二物理量。其余接线沿用 DirectAW：`Time_sequence_2` 主输出分路连接 XY 和 Z 的 Ext Trig，RF 回采选择物理辅助通道或 MFLI 内部 AuxOut。
+Z 噪声和 RF 共用 `Z_magnetic_field` 的同一物理输出与 Z 线圈，不添加占用同一端口的第二物理量。线圈能力声明（`run_format.DRIVE_REQUIREMENTS`）与 DirectAW 相比，Z 改为需要任意波与外触发无限 Burst；Z 端点缺任意波能力或任一线圈映射到 MFLI 输出时预检拒绝。其余接线沿用 DirectAW：`Time_sequence_2` 主输出分路连接 XY 和 Z 的 Ext Trig，RF 回采选择物理辅助通道或 MFLI 内部 AuxOut。
 
 每点先在物理电压单位求和：`u(t) = n(t) + A_RF/2 × sin(2π f_RF t + φ_RF)`。取 `M = max|u|`，上传 `u/M` 并设置 `Vpp = 2M、offset = 0`；不能只改变整个任意波的 Vpp，否则噪声也会改变。负 RF 幅度仅改变正弦分量的符号。校相相位也仅作用于正弦分量，总波形 Burst 相位固定为零。继承的 `z_burst_phase_deg` 与正负场相位数据键在本实验表示 RF 分量等效相位，不能将它们作为整体任意波的 Burst 相位写入。
 

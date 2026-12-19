@@ -44,18 +44,19 @@ def execute_shared_nodes(ctx, item):
         ctx.recheck()
     elif item == "A02":
         if not ctx.devices:
-            ctx.devices, ctx.connection = preparation.connect_instruments(ctx.mapping)
+            ctx.devices, ctx.connection = preparation.connect_instruments(
+                ctx.mapping, drives=ctx.drives, root=ctx.root)
     elif item == "A03":
         ctx.clock_failed = False
         try:
-            ctx.clock_sources = preparation.synchronize_devices(ctx.devices, ctx.mapping)
+            ctx.clock_sources = preparation.synchronize_devices(ctx.devices, ctx.mapping, ctx.drives)
         except BaseException:
             ctx.clock_failed = True
             raise
     elif item == "A04":
         acquisition.initialize_run_directory(ctx, ctx.data_type)
         ctx.outputs_started = True
-        configure_initial_outputs(ctx.devices, ctx.params, ctx.mapping, ctx.limits)
+        configure_initial_outputs(ctx.devices, ctx.params, ctx.mapping, ctx.limits, ctx.drives)
         ctx.outputs.update(Z="OFF", 温控="ON", 共用触发="OFF")
     elif item == "A05":
         preparation.configure_temperature(ctx.devices, ctx.params)
@@ -134,7 +135,7 @@ class Workflow(NoiseXYScan):
         return validate_selection(stages, states, selected)
 
     def shutdown_outputs(self):
-        return safe_scan_outputs_off(self.devices)
+        return safe_scan_outputs_off(self.devices, self.drives)
 
     def restore_demod(self, params):
         acquisition.restore_demod(self.devices, params, self.calibrated_phase)

@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +18,8 @@ import numpy as np
 import yaml
 
 from ... import common
+from ...steps.field_drive import MfliOutputDrive
+from ..z_chain_common.drive_fixtures import y_on_lockin_file
 from . import acquisition, analysis_steps, models, preparation, run_format, stages
 
 ACQUISITION_CASES = {
@@ -329,6 +332,82 @@ class _RecordingSignals:
 
     def iter_physical_routes(self):
         return []
+
+
+class _NodeLockin:
+    """按节点路径读写的基础版 MFLI 替身（无 MF-MD/MF-MOD，单解调器），未写节点读回 0。"""
+
+    model, device_id = "MFLI", "dev32501"
+    capabilities = {"model": "MFLI", "options": [], "demodulators": 1, "oscillators": 1}
+
+    def __init__(self):
+        self.values = {}
+
+    def set_int(self, path, value):
+        self.values[path] = int(value)
+
+    def set_double(self, path, value):
+        self.values[path] = float(value)
+
+    def get_int(self, path):
+        return int(self.values.get(path, 0))
+
+    def get_double(self, path):
+        return float(self.values.get(path, 0.0))
+
+    def sync(self):
+        pass
+
+
+class YOnLockinTest(unittest.TestCase):
+    """Y 接 MFLI Signal Output 1：直流偏置经驱动层写 offset，收尾关输出归零；补偿波形仍要求 DG。"""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        shutil.copytree(common.find_project_root() / "params", self.root / "params")
+        # 本实验要两路解调器同时 DAQ：临时设备库把读出 MFLI 声明为带 MF-MD 的四解调器版本。
+        mapping = yaml.safe_load((self.root / "params/mapping.yaml").read_text(encoding="utf-8"))
+        library_id = mapping["mapping"]["lockin_demod0"]["device_id"]
+        devices_path = self.root / "params/devices.yaml"
+        devices = yaml.safe_load(devices_path.read_text(encoding="utf-8"))
+        devices["devices"][library_id]["capabilities"].update(channels=[0, 1, 2, 3], options=["MF-MD"])
+        devices_path.write_text(yaml.safe_dump(devices, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        y_on_lockin_file(self.root / "params")
+
+    def test_preflight_accepts_dc_only_and_rejects_tail_on_y(self):
+        _params, mapping = preparation.preflight(models.BperpNullParams(), self.root)
+        self.assertEqual(mapping[run_format.Y_KEY]["signal_output_idx"], 0)
+        with self.assertRaisesRegex(ValueError, "Y_magnetic_field"):
+            preparation.preflight(models.BperpNullParams(xy_tail_comp_enabled=True, xy_tail_y_mv=1.0),
+                                  self.root)
+
+    def test_dc_bias_and_shutdown_through_drive(self):
+        lockin = _NodeLockin()
+        entry = {"instrument": "lockin_amplifier", "model": "MFLI", "device_id": lockin.device_id,
+                 "device_library_id": "mfli_dev30661", "signal_output_idx": 0}
+        drive = MfliOutputDrive(run_format.Y_KEY, entry, lockin, capabilities=frozenset({"dc", "sine"}),
+                                needs=frozenset({"dc"}), root=None)
+        signals = _RecordingSignals()
+        params = models.BperpNullParams(y_scan_start_mv=-20, y_scan_stop_mv=20, y_scan_step_mv=20)
+        channels = {"z": 1, "x": 2, "temp": 4, "trigger": 5}
+        ctx = SimpleNamespace(params=params, state={}, outputs={}, main_field_state=None, root=None,
+                              devices={"signals": signals, "channels": channels,
+                                       "drives": {run_format.Y_KEY: drive}})
+        with patch.object(preparation, "configure_fixed_dc_field", lambda dev, ch, key, v: v):
+            preparation.configure_bias(ctx)
+        out = f"/{lockin.device_id}/sigouts/0/"
+        self.assertAlmostEqual(lockin.values[out + "offset"], params.y_bias_v)
+        self.assertEqual(lockin.values.get(out + "on", 0), int(params.y_bias_v != 0.0))
+        self.assertEqual(preparation.write_dc_bias(ctx, "y", 0.004), 0.004)
+        self.assertAlmostEqual(lockin.values[out + "offset"], 0.004)
+        self.assertEqual(lockin.values[out + "on"], 1)
+        self.assertFalse(any(channel == 3 for _name, _args, channel in signals.events))
+        action_errors, disconnect_errors = preparation.shutdown(ctx)
+        self.assertEqual((list(action_errors), list(disconnect_errors)), ([], []))
+        self.assertEqual(lockin.values[out + "on"], 0)
+        self.assertEqual(lockin.values[out + "offset"], 0.0)
 
 
 class DirectDriveChainTest(unittest.TestCase):

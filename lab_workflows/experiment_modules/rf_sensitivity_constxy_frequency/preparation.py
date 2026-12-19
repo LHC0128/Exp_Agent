@@ -9,9 +9,10 @@ from ...devices import create_lockin, require_signal_generator_model
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
 from ...lockin_control import apply_settings
-from ...steps import (connect_signal_generator_routes, initialize_lockin_inputs,
+from ...steps import (RoutedSignalGenerator, connect_signal_generator_routes, initialize_lockin_inputs,
     synchronize_connected_clocks, configure_temperature_control, set_temperature_switch,
     DGChannelShutdown, TemperatureSwitchRestore, DisconnectTarget, run_safety_shutdown)
+from ...steps.field_drive import AM, INFINITE_BURST, drive_requirement_errors, resolve_drive
 from ...steps.temperature import tec_channel, tec_mapping
 from . import run_format
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -39,6 +40,8 @@ def constxy_devices(ctx) -> ConstXyDevices:
 SIGNALS = ("Z_magnetic_field", "Time_sequence_2", "X_magnetic_field", "Y_magnetic_field",
            "X_magnetic_field_AM", "Y_magnetic_field_AM", "Pump_laser_power", "Probe_laser_power",
            "Pump_modulation", "Time_sequence", "Temp_Switch")
+# 线圈经驱动解析后以 DG 句柄并入 sg 路由：X/Y 取 AM 句柄，Z 取外触发无限 Burst 句柄。
+COIL_ROUTE_CAPABILITY = {"Z_magnetic_field": INFINITE_BURST, "X_magnetic_field": AM, "Y_magnetic_field": AM}
 
 
 def checked(ctx, key, *values):
@@ -54,8 +57,11 @@ CARRIER_DG4000_METHODS = ("set_mod_am_source",)
 def preflight(params, root):
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
-    validate_mapping_usage(run_format.REQUIRED_MAPPING_KEYS, root)
     mapping = load_mapping(root)
+    # 线圈端点能力先于通道冲突与型号检查：报错写明需要什么、当前接在哪、怎么改。
+    if errors := drive_requirement_errors(run_format.DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(run_format.REQUIRED_MAPPING_KEYS, root)
     require_signal_generator_model(mapping, ("X_magnetic_field", "Y_magnetic_field"), "DG4000",
                                    methods=CARRIER_DG4000_METHODS)
     require_lockin_compatibility(run_format.EXPERIMENT_ID, params.to_external(), mapping=mapping)
@@ -88,12 +94,38 @@ def preflight(params, root):
     return params, mapping
 
 
+def _merge_routes(router, channels, extra):
+    """把驱动句柄并入同一路由：逻辑通道沿用实际通道号，已被占用时取 1000 起的合成号。"""
+    routes = router.routes
+    for key, route in extra.items():
+        logical = route.actual_channel
+        if logical in routes:
+            logical = max(999, *routes) + 1
+        routes[logical] = route
+        channels[key] = logical
+    # 协议成员运行时由 __getattr__ 转发提供，类型检查按未实现的抽象成员处理。
+    return RoutedSignalGenerator(routes), channels  # pyright: ignore[reportAbstractUsage]
+
+
+def record_drives(ctx) -> None:
+    """线圈驱动快照（后端、端点、线圈/回路、限值键、最后命令状态）写入运行状态。"""
+    ctx.state["drives"] = {key: drive.snapshot() for key, drive in ctx.drives.items()}
+
+
 def connect(ctx):
     cfg, session = ctx.mapping, ctx.device_session
     gs = cfg["main_magnetic_field"]
     constxy_devices(ctx)["gs"] = session.connect("gs", gs["resource"], lambda: GS200Instrument(gs["resource"]))
-    constxy_devices(ctx)["sg"], ctx.channels = connect_signal_generator_routes(session, "constxy",
-        {key: (key, cfg[key]) for key in SIGNALS})
+    # X/Y/Z 线圈按映射经 resolve_drive 解析；设备与实际通道取自驱动句柄。
+    for key in COIL_ROUTE_CAPABILITY:
+        ctx.drives[key] = resolve_drive(key, mapping=cfg, needs=run_format.DRIVE_REQUIREMENTS[key],
+                                        session=session, root=ctx.root)
+    router, ctx.channels = connect_signal_generator_routes(session, "constxy",
+        {key: (key, cfg[key]) for key in SIGNALS if key not in COIL_ROUTE_CAPABILITY})
+    constxy_devices(ctx)["sg"], ctx.channels = _merge_routes(router, ctx.channels, {
+        key: ctx.drives[key].require(capability) for key, capability in COIL_ROUTE_CAPABILITY.items()})
+    session.bind("constxy", constxy_devices(ctx)["sg"])
+    record_drives(ctx)
     tec = tec_mapping(cfg)
     constxy_devices(ctx)["tec"] = None if tec is None else session.connect_optional("tec", tec["resource"], lambda: TECInstrument(port=tec["resource"]), device_label="TEC103")
     lockin = cfg["lockin_demod0"]
@@ -105,6 +137,10 @@ def clocks(ctx):
     physical: dict[str, Any] = {route.mapping_key: route.device
                                 for route in constxy_devices(ctx)["sg"].iter_physical_routes()}
     physical["lockin_demod0"] = constxy_devices(ctx)["lockin"]
+    # 线圈驱动所在设备一并同步；与路由同台时按物理设备去重，不重复写入。
+    for key, drive in ctx.drives.items():
+        if all(device is not drive.device for device in physical.values()):
+            physical[key] = drive.device
     return synchronize_connected_clocks(physical, ctx.mapping, {key: key for key in physical})
 
 

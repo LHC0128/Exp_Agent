@@ -4,13 +4,13 @@ from ...control_sources import applied_control_from_corrected
 from ...current_feedback import load_corrected_control_waveform
 from ...instrument_config import validate_mapping_usage
 from ...lockin_compatibility import require_lockin_compatibility
-from ...experiments.requirements import OPTIMAL_CONTROL
 from ...steps import save_corrected_control_source_snapshot, validate_z_trigger_mapping
+from ...steps.field_drive import drive_requirement_errors
 from ..mx_z_optimal_control_rf_sensitivity.workflow import (
     _connect_control_devices, _configure_common_outputs, safe_shutdown as _safe_shutdown,
 )
 from .comparison import build_constant_control_plan
-from .run_format import EXPERIMENT_ID
+from .run_format import DRIVE_REQUIREMENTS, EXPERIMENT_ID, REQUIRED_MAPPING_KEYS
 
 
 def load_sources(params, root):
@@ -23,10 +23,13 @@ def load_sources(params, root):
 
 
 def preflight(params, root):
-    validate_mapping_usage(OPTIMAL_CONTROL, root)
+    mapping = load_mapping(root)
+    # Z 任意波、Y 外触发 Burst 只有 DG 能做：端点不满足时报「需要 / 当前 / 改法」，不连接仪器。
+    if errors := drive_requirement_errors(DRIVE_REQUIREMENTS, mapping):
+        raise ValueError("；".join(errors))
+    validate_mapping_usage(REQUIRED_MAPPING_KEYS, root)
     if errors := params.validate(root):
         raise ValueError("；".join(errors))
-    mapping = load_mapping(root)
     validate_z_trigger_mapping(mapping)
     require_lockin_compatibility(EXPERIMENT_ID, params.to_external(), mapping=mapping)
     load_sources(params, root)

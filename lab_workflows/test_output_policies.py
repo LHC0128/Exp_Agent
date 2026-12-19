@@ -100,6 +100,14 @@ class OutputPolicyTests(unittest.TestCase):
         self.assertNotIn("Time_sequence_2", report.preserved_outputs)
         self.assertIn("Time_sequence", report.preserved_outputs)
 
+    def test_unregistered_key_does_not_block_zeroing_shutdown(self) -> None:
+        zeroed = _FakeGenerator()
+        report = run_safety_shutdown(
+            dg_channels=(DGChannelShutdown(zeroed, 1, "retired_output", "未登记通道"),)
+        )
+        self.assertEqual(zeroed.calls, [("burst", 1), ("mod", 1), ("dc", 1), ("output", 1)])
+        self.assertEqual(report.errors, ())
+
     def test_role_policy_keeps_other_nonoverlapping_carrier_channel_load(self) -> None:
         resource = "TCPIP0::192.0.2.33::INSTR"
         mapping = {key: {"instrument": "signal_generator", "resource": resource, "channel": channel}

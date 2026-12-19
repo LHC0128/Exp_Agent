@@ -65,10 +65,10 @@ learned_notes:
   写后回读幅度、频率与输出状态，不符即停止。1200B 功放已从实验系统拆除，不建立功放会话。
   共享能力在 `lab_workflows/experiment_modules/z_chain_common/sine_control.py`（配置、只改幅度、回读判据、关闭），
   实验包不复制这套判据。
-- **MFLI Signal Output 1 → 串联大电阻 → Y 方向射频线圈**：载波峰值为 `Y_RF_VPP / 2`，直流偏置为 `Y_BIAS_V`。
-  Signal Input 1 接探测器，使用窄带静态解调，回读量程、时间常数、传输率与相位。按 `DEMOD_IDX` 选择路径，设备能力不符时停止：
-  - `0`（基础版）：普通正弦输出和 Demod 1 共用 Osc 1；换频时同步改变载波和读出参考并回读。扫描输出混频器（索引 1）的相位，保持解调参考相位不变，不需要第二路采集或 PM 节点。
-  - `3`（增强版）：需要 `MF-MD` 和 `MF-MOD`，由 MF-MOD 产生载波，用 Demod 4 / Osc 4 读出；PM 上下边带全程关闭。
+- **`Y_magnetic_field` → Y 方向射频线圈**（端口按当前映射，由驱动层 `resolve_drive` 解析；Y 接 MFLI 时经串联大电阻进线圈，当前接法见 GUI「装置拓扑」页）：载波峰值为 `Y_RF_VPP / 2`，直流偏置为 `Y_BIAS_V`。
+  MFLI Signal Input 1 接探测器，使用窄带静态解调，回读量程、时间常数、传输率与相位。按 `DEMOD_IDX` 选择路径，设备能力不符时停止：
+  - `0`（基础版，Y 声明 `sine`）：Y 在 MFLI Signal Output 上时普通正弦输出和 Demod 1 共用 Osc 1；换频时同步改变载波和读出参考并回读。扫描输出混频器（索引 1）的相位，保持解调参考相位不变，不需要第二路采集或 PM 节点。Y 接 DG 通道时由 DG 写正弦与相位，读出 Osc 1 写成同一频率并回读。
+  - `3`（增强版，Y 声明 `mfmod`）：Y 须映射到带 `MF-MOD` 的 MFLI Signal Output，并需要 `MF-MD`，由 MF-MOD 产生载波，用 Demod 4 / Osc 4 读出；PM 上下边带全程关闭。基础版 MFLI 或 DG 通道上 A01 拒绝。
 - **GS200（`main_magnetic_field`，电流模式）提供主场**：各频点按所选模式设置并回读电流，
   运行前状态快照，结束阶段恢复。
 - **`Time_sequence_2` 提供与当前频点载波同频的方波共同触发**（5 Vpp、2.5 V 偏置、50% 占空比，打开 SYNC；
@@ -92,7 +92,7 @@ learned_notes:
 | `EST_INTERCEPT_VPP` | 预估截距 b | `0.0` | Vpp，−5–5 |
 | `AMP_STEP_VPP` | 幅度网格步长 | `0.01` | Vpp，0.001–1.0 |
 | `AMP_STEPS_EACH_SIDE` | 幅度网格单侧步数 N（共 2N+1 点） | `5` | 0–20 |
-| `Y_RF_VPP` | Y 射频载波幅度（写入峰值为其一半） | `0.5` | Vpp，叠加偏置后须落在 Signal Output 1 ±10 V |
+| `Y_RF_VPP` | Y 射频载波幅度（写入峰值为其一半） | `0.5` | Vpp，叠加偏置后须落在 Y 驱动全部限值键内（`Y_magnetic_field`；MFLI 另加 `<设备库ID>_signal_output_0`，±10 V） |
 | `X_BIAS_V` | X 通道静态偏置 | `0.0` | V，写后回读 |
 | `Y_BIAS_V` | 载波直流偏置 | `0.0` | V，同上 |
 | `MAIN_FIELD_MODE` | 主场模式 | `fixed` | 固定电流或 `calibrated` 标定反算 |
@@ -148,6 +148,7 @@ learned_notes:
 - **A01 参数、映射与安全预检**（`hardware_free`，不连硬件）：校验参数字段与映射设备类型；
   逐频点校验主场目标电流、正弦控制场峰值（`Z_magnetic_field` 的 ±20 V 限值，即 ±Vpp/2）、
   载波包络（MFLI ±10 V）、共同触发电平、温控电平与 载波及解调器配置。
+  驱动能力：`Z_magnetic_field` {dc, sine}、`X_magnetic_field` {dc}、`Y_magnetic_field` {sine}（`DEMOD_IDX=3` 另需 `mfmod`，即带 `MF-MOD` 的 MFLI Signal Output），Y 的限值按驱动的全部限值键（映射键，MFLI 另加端口键）校验；基础版载波在 Y 接 DG 通道或 MFLI 信号输出时都可运行。
 - **A02 连接、时钟、温控、X 偏置、共同触发与首频点初始条件**：连接信号源、MFLI、GS200、可选 TEC；
   同步 10 MHz 并回读；温控 ON 并回读；写 X 偏置并回读；配置共同触发方波与 SYNC 并回读；
   按首频点建立主场电流、载波频率与读出参考、Z 正弦控制场
@@ -271,7 +272,7 @@ data/mx_sine_control_field_optimization/<MMDD_HHMMSS_tag>/
 
 - 输出量写入前经 `validate_safety_limit()` 按 `params/safety_limits.yaml` 校验：
   Z 正弦控制场按 `Z_magnetic_field`（±20 V）校验 ±Vpp/2，`main_magnetic_field`、
-  `lockin_demod0` 的 Signal Output 1、`X_magnetic_field`、`Time_sequence_2`、
+  Y 驱动的全部限值键（`Y_magnetic_field`，MFLI 另加 `<设备库ID>_signal_output_0`）、`X_magnetic_field`、`Time_sequence_2`、
   `Temp_Switch` 与可选 `temperature` 同标准 Mx。限值缺失即报错，不写入。
 - 正弦控制场只用 `sine_control.adjust_amplitude()` 改幅度；`setup_sine()` 会重绘波形、退出 Burst 并造成相位跳变，
   只在 A02/A03 每频点首次建立时使用，扫幅过程不调用。

@@ -166,8 +166,10 @@ def test_strict_requests_identity_and_unsupported_format(client):
 @pytest.mark.slow
 def test_main_registration_full_auto_and_shared_analysis_lock(client,monkeypatch):
     from . import main
-    from lab_workflows import common
+    from lab_workflows import common, instrument_config
     monkeypatch.setattr(common,"find_project_root",lambda:client.root)
+    # 定义级预检的 load_mapping() 经 instrument_config 定位根目录，同样指向临时根（Y 固定在 DG），不读开发目录映射。
+    monkeypatch.setattr(instrument_config,"find_project_root",lambda:client.root)
     monkeypatch.setattr(main,"ROOT",client.root); monkeypatch.setattr(main,"manager",client.manager)
     monkeypatch.setitem(main.workflow_services,ID,client.service)
     http=TestClient(main.app)

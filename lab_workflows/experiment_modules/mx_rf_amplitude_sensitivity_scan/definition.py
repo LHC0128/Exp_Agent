@@ -100,11 +100,13 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_rf_amplitude_sensitivity_scan.md",
     required_devices=("MFLI", "GS200", "DG4000/DG900"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=MxRfAmplitudeSensitivityScanParams.schema_version,
     acquisition_program="experiments/MxRfAmplitudeSensitivityScan.py", analysis_program="experiments/MxRfAmplitudeSensitivityScan_plot.py",
     wiring_notes=(
-        "MFLI Out1 驱动 Y 射频，In1 接探测器，Demod 1 与载波共用 Osc 1，扫描输出相位而非解调参考。",
-        "GS200 接主场，DG4000/DG900 直驱 Z，X 通道供直流偏置；共同触发保持。"),
+        "Y_magnetic_field 按映射驱动 Y 射频（MFLI Signal Output 或 DG 通道，声明 sine），MFLI In1 接探测器，"
+        "Demod 1 与载波共用 Osc 1，扫描输出相位而非解调参考；当前接法见「装置拓扑」页。",
+        "GS200 接主场，Z_magnetic_field 映射的 DG 通道直驱 Z，X_magnetic_field 供直流偏置；共同触发保持。"),
     safety_notes=(
         "执行前校验整个计划的主场和输出包络；同一时刻只施加一种构型，切换前核对关断。",
         "温控恢复后写盘；取消或异常时关控制场及射频，恢复温控与主场并检查断开结果。"),

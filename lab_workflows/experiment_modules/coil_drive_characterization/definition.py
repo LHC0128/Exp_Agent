@@ -44,6 +44,7 @@ DEFINITION = ExperimentDefinition(
     id=run_format.EXPERIMENT_ID, wiring_target=run_format.EXPERIMENT_ID, title="线圈驱动链路电学特性", category="calibration",
     family="coil-drive", variant="dg-direct", description=DESCRIPTION, data_type=run_format.DATA_TYPE,
     required_devices=("信号发生器", "DHO900"), required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     acquisition_exception=True,
     execution_mode="typed_workflow", schema_version=CoilDriveCharacterizationParams.schema_version,
     acquisition_program="experiments/Coil_Drive_Characterization.py",

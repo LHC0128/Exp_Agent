@@ -16,7 +16,8 @@ import yaml
 from test_support import scaled_timeout
 from lockin_amplifier.hf2 import HF2Instrument
 from ...common import load_mapping, WorkflowCancelled
-from ...steps import routed_signal_generator
+from ...steps import field_drive, routed_signal_generator
+from ..z_chain_common.drive_fixtures import y_on_dg
 from ..test_mapping_fixtures import set_existing_lockin_demod_device_id
 from .models import RFConstXYFrequencyParams
 from . import acquisition, excitation, preparation, workflow, stages
@@ -55,6 +56,7 @@ def copy_config(root):
     path = root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "hf2_dev18246")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
 
 
@@ -153,7 +155,9 @@ def install_rig(root, monkeypatch, params=None, *, progress=False):
     monkeypatch.setattr(preparation, "GS200Instrument", lambda *a: rig.gs)
     monkeypatch.setattr(preparation, "TECInstrument", lambda **kw: rig.tec)
     monkeypatch.setattr(preparation, "create_lockin", lambda cfg, **kw: rig.hfi)
-    monkeypatch.setattr(routed_signal_generator, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
+    # 线圈驱动经 resolve_drive 首次连接 DG 时走 field_drive 的工厂；同一 resource 在会话内复用。
+    for module in (routed_signal_generator, field_drive):
+        monkeypatch.setattr(module, "create_signal_generator", lambda cfg: rig.generators[cfg["resource"]])
     original_check = workflow.check_cancelled
     def check():
         original_check()
@@ -395,6 +399,7 @@ def test_mfli_rejected_without_fallback_or_connection(rig):
     path = rig.root / "params/mapping.yaml"
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
     set_existing_lockin_demod_device_id(config, "mfli_dev30661")
+    y_on_dg(config)
     path.write_text(yaml.safe_dump(config),encoding="utf-8")
     with pytest.raises(ValueError,match="MFLI"): workflow.Workflow(rig.params,project_root=rig.root)
     assert not rig.events
@@ -437,6 +442,40 @@ def test_real_full_subprocess(tmp_path):
     assert len(files) == 1 and len(json.loads(files[0].read_text(encoding="utf-8"))) == 3
     config = yaml.safe_load((files[0].parents[1] / "experiment_config.yaml").read_text(encoding="utf-8"))
     assert config["completion_status"] == "completed" and config["safety_shutdown"]["completed"]
+    drives = config["drives"]
+    assert set(drives) == {"X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"}
+    assert {item["backend"] for item in drives.values()} == {"dg_channel"}
+    assert drives["X_magnetic_field"]["needs"] == ["sine", "am"]
+
+
+def test_coil_routes_come_from_drive_handles(rig):
+    """X/Y/Z 路由项的设备与实际通道取自驱动句柄，与映射一致；其余信号照旧按映射路由。"""
+    ctx = workflow.Workflow(rig.params, project_root=rig.root)
+    ctx.execute(through("A02"))
+    routes = ctx.devices["sg"].routes
+    for key in ("X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"):
+        route, drive = routes[ctx.channels[key]], ctx.drives[key]
+        assert route.mapping_key == key and route.device is drive.device
+        assert route.actual_channel == drive.channel == rig.mapping[key]["channel"]
+        assert drive.device is rig.generators[rig.mapping[key]["resource"]]
+    assert len({ctx.channels[key] for key in preparation.SIGNALS}) == len(preparation.SIGNALS)
+    assert set(ctx.state["drives"]) == {"X_magnetic_field", "Y_magnetic_field", "Z_magnetic_field"}
+    ctx.finish()
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """X/Y 载波依赖 DG 外部 AM：Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli
+    from .definition import DEFINITION
+
+    use_y_on_mfli(rig.root)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params, project_root=rig.root)
+    message = str(caught.value)
+    assert "需要 Y_magnetic_field 提供AM 调制" in message, message
+    assert "当前 Y_magnetic_field → MFLI" in message and "改法：" in message, message
+    assert not rig.events and not rig.gs.mock_calls
+    assert DEFINITION.effective_drive_requirements() == preparation.run_format.DRIVE_REQUIREMENTS
 
 
 def fake_session_main():

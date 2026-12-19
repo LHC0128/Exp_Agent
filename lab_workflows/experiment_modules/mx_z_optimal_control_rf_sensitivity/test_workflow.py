@@ -69,7 +69,7 @@ def install_rig(root, monkeypatch, params=None):
         if index == rig.fault_index:
             raise rig.acquire_error or WorkflowCancelled("模拟取消")
         kwargs["cancellation_check"]()
-        source = rig.mapping["rf_coil"]
+        source = rig.mapping["Y_magnetic_field"]
         rf = rig.generators[source["resource"]]
         channel = source["channel"]
         phase = float(rf.phase.get(channel, 0.))
@@ -281,6 +281,33 @@ def test_residual_restore_error_preserves_acquisition_error_and_safety_failure(r
     assert config["safety_shutdown"]["completed"] is False
     assert "相位" in str(config["safety_shutdown"]["errors"])
     assert (directory / "raw/phase_0000_attempt_00.npz").is_file()
+
+
+def test_drive_snapshots_recorded_and_definition_matches_run_format(rig):
+    """Y 在 DG 上照常运行：X/Y/Z 经驱动层解析，state["drives"] 记录 DG 后端与收尾后的关闭状态。"""
+    from .definition import DEFINITION
+    from .run_format import DRIVE_REQUIREMENTS, REQUIRED_MAPPING_KEYS
+
+    assert DEFINITION.required_mapping_keys == REQUIRED_MAPPING_KEYS and "rf_coil" not in REQUIRED_MAPPING_KEYS
+    assert DEFINITION.effective_drive_requirements() == DRIVE_REQUIREMENTS
+    directory = workflow.run(rig.params)
+    assert_safe(rig)
+    drives = yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))["drives"]
+    assert set(drives) == set(DRIVE_REQUIREMENTS)
+    assert {item["backend"] for item in drives.values()} == {"dg_channel"}
+    for key in ("X_magnetic_field", "Y_magnetic_field"):
+        assert drives[key]["commanded"]["mode"] == "off" and drives[key]["commanded"]["output"] is False
+
+
+def test_y_on_mfli_rejected_at_preflight_before_connecting(rig):
+    """Y 需要 DG 外触发无限 Burst：Y 改接 MFLI 输出时预检按「需要 / 当前 / 改法」拒绝，不连接任何仪器。"""
+    from ..noise_spectrum_xy.test_sine_mode import use_y_on_mfli, assert_y_capability_rejection
+
+    use_y_on_mfli(rig.root)
+    with pytest.raises(ValueError) as caught:
+        workflow.Workflow(rig.params)
+    assert_y_capability_rejection(str(caught.value))
+    assert not rig.events
 
 
 def test_frozen_content_change_rejected_before_more_hardware(rig):

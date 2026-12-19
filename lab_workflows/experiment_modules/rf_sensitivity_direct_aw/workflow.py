@@ -38,6 +38,15 @@ RUN_ID = "A15"
 
 
 # %% 共享节点与安全收尾
+def drive_requirements(identity):
+    """运行格式声明的线圈驱动能力。
+
+    归档的 rf-sensitivity-aw-r（代码在 old/，经显式导入仍复用本编排）的运行格式没有声明，
+    其线圈输出与本实验相同，按本实验声明核对。
+    """
+    return getattr(identity, "DRIVE_REQUIREMENTS", run_format.DRIVE_REQUIREMENTS)
+
+
 def execute_shared_nodes(ctx, item) -> None:
     """父实验与两个子实验共用的节点动作；ctx 为任何满足该协议的执行器实例。
 
@@ -46,7 +55,10 @@ def execute_shared_nodes(ctx, item) -> None:
     """
     if item == "A02":
         if not ctx.devices:
-            ctx.devices = preparation.connect_devices(ctx.mapping, params=ctx.params, experiment_id=ctx.identity.EXPERIMENT_ID)
+            ctx.devices = preparation.connect_devices(ctx.mapping, params=ctx.params, experiment_id=ctx.identity.EXPERIMENT_ID,
+                drive_requirements=drive_requirements(ctx.identity), root=ctx.root)
+        # X/Y/Z 驱动快照（后端、端点、能力、限值键）随运行配置保存。
+        ctx.state["drives"] = {key: drive.snapshot() for key, drive in aw_devices(ctx)["drives"].items()}
     elif item == "A03":
         try:
             ctx.state["clock_sync"] = synchronize_connected_clocks(ctx.devices, ctx.mapping,
@@ -196,7 +208,8 @@ class SingleControlWorkflow(DirectAWControlRun):
         preparation.restore_temperature(self)
 
     def preflight(self, params):
-        return preparation.preflight(params, self.root, experiment_id=self.identity.EXPERIMENT_ID)
+        return preparation.preflight(params, self.root, experiment_id=self.identity.EXPERIMENT_ID,
+                                     drive_requirements=drive_requirements(self.identity))
 
     def progress(self, stage, completed):
         total = self.params.rf_amp_points + self.params.noise_n_avg
@@ -244,7 +257,7 @@ class Workflow(SingleControlWorkflow):
         self.directory = None
         super()._new_directory(selected)
         self.state.update(raw_format_version=2, control_layout="controls", controls_sealed=False)
-        for key in ("calibration", "clock_sync", "temperature_control", "optional_connection_errors", "actual_rates"):
+        for key in ("calibration", "clock_sync", "temperature_control", "optional_connection_errors", "actual_rates", "drives"):
             if key in inherited:
                 self.state[key] = inherited[key]
         affected = {stage.id for item in selected if item != "A01"

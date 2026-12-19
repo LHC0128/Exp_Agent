@@ -24,6 +24,8 @@ from ...experiment_runtime import PROGRESS_PREFIX, PROGRESS_PROTOCOL_ENV
 from ...steps import RoutedSignalGenerator, SignalGeneratorRoute
 from ...steps.coil_drive_chain import SafetyAbort
 from ..z_chain_common import welch_psd
+from ..z_chain_common.drive_fixtures import tag_resources, y_on_dg_file, y_on_lockin_file
+from ..z_chain_common.keys import LOCKIN_KEY, RF_KEY, SOURCE_KEY, TEMP_SWITCH_KEY, X_KEY
 from . import acquisition, analysis, analysis_steps, preparation, run_format, workflow
 from .definition import ADAPTER
 from .models import (MOD_CARRIER_OSC_IDX, MOD_SIDEBAND_OSC_IDXS, READOUT_DEMOD_IDX, READOUT_OSC_IDX,
@@ -128,10 +130,18 @@ class FakeGenerator:
         self.channels[channel].update(shape="SQUare", frequency=float(freq), amplitude=float(amplitude),
                                       offset=float(offset), square_dcycle=float(dcycle))
 
-    def setup_sine(self, *, freq, amplitude, offset, phase, channel):
+    def setup_sine(self, freq, amplitude, *, offset, phase, channel):
         """正弦写入：真机 setup_sine 一键配波形并打开输出，这里按同一约定回读。"""
         self.channels[channel].update(shape="SINusoid", frequency=float(freq), amplitude=float(amplitude),
-                                      offset=float(offset), sine_phase=float(phase), output=True)
+                                      offset=float(offset), sine_phase=float(phase), phase_adjust=float(phase),
+                                      output=True)
+
+    def set_phase_adjust(self, value, *, channel):
+        self.events.append((self.name, channel, "set_phase_adjust", float(value)))
+        self.channels[channel]["phase_adjust"] = float(value)
+
+    def get_phase_adjust(self, *, channel):
+        return self.channels[channel].get("phase_adjust", 0.0)
 
     def get_frequency(self, *, channel):
         return self.channels[channel]["frequency"]
@@ -309,7 +319,9 @@ class FakeLockin:
     device_id = "dev30661"
     acquisition_mode = "daq"
 
-    def __init__(self, events):
+    def __init__(self, events, device_id=None):
+        if device_id is not None:  # 与映射里读出锁相的 LabOne ID 一致，驱动层按型号 + ID 复用
+            self.device_id = device_id
         self.events = events
         self.connected = True
         # 写入流水：用于断言哪些节点被写过（例如跳过频响时不得写 mods/0/carrier/*）。
@@ -432,7 +444,15 @@ def fast_params(**overrides):
     return replace(base, **overrides)
 
 
-def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
+def _prepare_drive_mapping(root: Path, y_on_mfli: bool) -> dict:
+    """临时映射：先把 Y 固定在 X 所在 DG 的 CH2；``y_on_mfli`` 为真时再改接读出 MFLI 的 Signal Output 1（现场接线）。"""
+    y_on_dg_file(root / "params")
+    if y_on_mfli:
+        y_on_lockin_file(root / "params")
+    return load_mapping(root)
+
+
+def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None, y_on_mfli=True):
     """在无硬件环境下装配假仪器并替换硬件边界；返回可断言的 rig。
 
     ``lockin_options`` 非空时同时改写临时设备库与假锁相的选件声明：A01 预检按设备库
@@ -446,7 +466,9 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
     monkeypatch.setenv("LAB_DATA_ROOT", str(root / "data"))
     events = []
     zgen, xgen, tempgen = (FakeGenerator(events, name) for name in ("z", "x", "temp"))
-    lockin = FakeLockin(events)
+    mapping = _prepare_drive_mapping(root, y_on_mfli)
+    lockin = FakeLockin(events, device_id=mapping[LOCKIN_KEY]["device_id"])
+    tag_resources(mapping, ((SOURCE_KEY, zgen), (X_KEY, xgen), (TEMP_SWITCH_KEY, tempgen)))
     if lockin_options is None:
         lockin_options = DEFAULT_OPTIONS
     if not lockin_options:
@@ -476,6 +498,14 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
 
     rnd = np.random.default_rng(20261127)
     dev = lockin.device_id
+    y_entry = mapping[RF_KEY]
+
+    def carrier_deg():
+        """当前 Y 端口的载波指令相位：MFLI 读载波节点，DG 读该通道的相位调整。"""
+        if y_entry["instrument"] == "signal_generator":
+            return float(xgen.channels[int(y_entry["channel"])].get("phase_adjust", 0.0))
+        return float(lockin.command_deg)
+
     rig = SimpleNamespace(root=root, params=params, events=events, z=zgen, x=xgen, temp=tempgen,
                           lockin=lockin, gs=gs200, tec=tec, reads=0, tone_v=0.0, tone_hz=TONE_HZ,
                           acquisitions=[],
@@ -494,7 +524,7 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
         rig.acquisitions.append(dict(rate_sa_s=float(rate), time_constant_s=float(tc_now),
                                      sidebands_on=bool(lockin.values[f"/{dev}/mods/0/sidebands/0/enable"]
                                                        and lockin.values[f"/{dev}/mods/0/sidebands/1/enable"]),
-                                     carrier_deg=float(lockin.command_deg),
+                                     carrier_deg=carrier_deg(),
                                      pm_hz=float(lockin.values[f"/{dev}/oscs/{MOD_SIDEBAND_OSC_IDXS[0]}/freq"]),
                                      output_on=int(lockin.values[f"/{dev}/sigouts/0/on"]),
                                      mod_enable=int(lockin.values[f"/{dev}/mods/0/enable"]),
@@ -515,7 +545,7 @@ def install_rig(root: Path, monkeypatch, params=None, *, lockin_options=None):
             raise rig.daq_error
         cols = 8 if rig.short_frame else config.grid_cols
         t = np.arange(cols) / rate
-        theta = np.deg2rad(lockin.command_deg + PHASE_OFFSET_DEG)
+        theta = np.deg2rad(carrier_deg() + PHASE_OFFSET_DEG)
         # A05 边带开启时，把 2° 峰值调相按基带一阶滚降叠加到载波相位上。
         sidebands_on = (lockin.values[f"/{dev}/mods/0/sidebands/0/enable"]
                         and lockin.values[f"/{dev}/mods/0/sidebands/1/enable"])
@@ -1240,6 +1270,38 @@ def test_basic_fixed_single_demod(tmp_path, monkeypatch):
     for node in ("on", "enables/1", "amplitudes/1", "offset"):
         assert rig.lockin.values[f"/{dev}/sigouts/0/{node}"] == 0
     assert not rig.lockin.connected
+
+
+def test_basic_carrier_with_y_on_dg(tmp_path, monkeypatch):
+    """Y 接 DG 通道时基础版载波由 DG 输出：相位扫描写 DG 相位，MFLI 不写 sigouts，收尾 DG 关断。"""
+    params = fast_params(demod_idx=0, skip_frequency_response=True)
+    rig = install_rig(tmp_path, monkeypatch, params, lockin_options=[], y_on_mfli=False)
+    run_dir = Workflow.run(params, project_root=rig.root)
+    config = run_config(run_dir)
+    dev = rig.lockin.device_id
+    assert config["carrier"]["backend"] == "dg_channel"
+    assert config["drives"][RF_KEY]["backend"] == "dg_channel"
+    assert config["shutdown_readbacks"][RF_KEY]["output"] is False
+    assert len({row["carrier_deg"] for row in rig.acquisitions}) >= 8
+    assert rig.lockin.values[f"/{dev}/oscs/0/freq"] == pytest.approx(params.y_rf_freq_hz)
+    assert not any("/sigouts/" in node or "/mods/" in node for node, _ in rig.lockin.writes)
+    ych = rig.x.channels[2]
+    assert ych["output"] is False and ych["shape"] == "DC"
+    assert not rig.lockin.connected
+
+
+def test_mod_carrier_rejected_on_basic_mfli(tmp_path, monkeypatch):
+    """现场基础版 MFLI（无选件、单解调器）：Y 接其 Signal Output 1 时 MF-MOD 载波在预检拒绝。"""
+    rig = install_rig(tmp_path, monkeypatch, fast_params(), lockin_options=[])
+    with pytest.raises(ValueError, match="MF-M"):
+        preparation.preflight(rig.params, rig.root)
+
+
+def test_mod_carrier_rejected_with_y_on_dg(tmp_path, monkeypatch):
+    """MF-MOD 载波需要 mfmod：Y 接 DG 时预检拒绝，并提示改接 MFLI 信号输出。"""
+    rig = install_rig(tmp_path, monkeypatch, fast_params(), y_on_mfli=False)
+    with pytest.raises(ValueError, match="Y_magnetic_field 提供MF-MOD"):
+        preparation.preflight(rig.params, rig.root)
 
 
 def test_mf_mod_required_even_when_frequency_response_skipped(tmp_path, monkeypatch):

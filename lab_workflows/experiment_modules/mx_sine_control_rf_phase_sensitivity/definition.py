@@ -81,11 +81,13 @@ DEFINITION = ExperimentDefinition(
     documentation="docs/experiments/mx_sine_control_rf_phase_sensitivity.md",
     required_devices=("MFLI", "GS200", "DG4000/DG900", "TEC103（可选设温）"),
     required_mapping_keys=run_format.REQUIRED_MAPPING_KEYS,
+    drive_requirements=run_format.DRIVE_REQUIREMENTS,
     execution_mode="typed_workflow", schema_version=MxSineControlRfPhaseSensitivityParams.schema_version,
     acquisition_program="experiments/MxSineControlRfPhaseSensitivity.py",
     analysis_program="experiments/MxSineControlRfPhaseSensitivity_plot.py",
     wiring_notes=(
-        "MFLI Signal Output 1 经串联大电阻接 Y 方向射频线圈，输出普通正弦或 MF-MOD 载波；上下边带只在 A05 "
+        "Y_magnetic_field 按映射：接 MFLI Signal Output 时经串联大电阻进 Y 方向射频线圈；"
+        "索引 0 声明 sine，DG 通道或 MFLI 均可（DG 写普通正弦），索引 3 声明 mfmod，只有带 MF-MOD 的 MFLI 可用；上下边带只在 A05 "
         "频响扫频期间按 2° 峰值开启，A06 前关闭并回读。"
         "MFLI Signal Input 1 接探测器，索引 0 用 Demod 1 与输出共用 Osc 1，索引 3 用 Demod 4 / Osc 4 读出。"
         "整周扫描只改变输出相位，保持解调相位不变。",

@@ -33,6 +33,8 @@ learned_notes:
 
 # Z 任意波实际电流闭环波形校正
 
+> 历史文档，接法以当时为准；当前各物理量由哪台仪器、哪个端口驱动，见 GUI「装置拓扑」页（`/topology`）。
+
 稳定实验 ID 为 `z-aw-closed-loop-waveform-correction`。基础参数中的
 `CONTROL_SOURCE_SET` 可选择 `oc_sens` 或 `oc_broadband_v2`，程序固定从
 `D:\Code\theory_agent\simulate\results\<CONTROL_SOURCE_SET>\<CONTROL_VERSION>\`

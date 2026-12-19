@@ -42,7 +42,7 @@ class CommonMxZControlParams(MxYRFParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
         description="开启噪声 RF 时使用的峰峰值；设为 0 时仅保留 Y DC 补偿。",
     )
 
@@ -158,7 +158,7 @@ class CommonMxZControlParams(MxYRFParams):
         group="basic",
         safety_key="Y_magnetic_field",
         description=(
-            "作为 rf_coil 正弦/Burst 的 DC offset 叠加；"
+            "作为 Y_magnetic_field 正弦/Burst 的 DC offset 叠加；"
             "Y RF 幅度为 0 时仍保持该 DC 补偿场。"
         ),
     )
@@ -194,7 +194,7 @@ class CommonMxZControlParams(MxYRFParams):
         external_name="FREQUENCY_RF_AMPLITUDE_VPP",
         label="未使用频扫幅度",
         visible=False,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
     )
     frequency_duration_s: float = parameter(
         default=0.1,
@@ -219,7 +219,7 @@ class CommonMxZControlParams(MxYRFParams):
         unit="Vpp",
         group="basic",
         minimum=0.0,
-        safety_key="rf_coil",
+        safety_key="Y_magnetic_field",
         description=(
             "大于 0 时扫描 Y RF Burst 相位并继续 RF 灵敏度测量；"
             "等于 0 时关闭 RFY 交流分量并保持 Y DC 补偿，"

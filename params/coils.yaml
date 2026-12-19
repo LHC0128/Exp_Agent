@@ -79,4 +79,12 @@ loops:
       ohm: null
     status: recalled
     since: 2026-12-18
-    note: 同 x-dg-20261218，当前阻值未登记。
+    note: 同 x-dg-20261218，当前阻值未登记。用户 2026-12-18 说明王湾xy CH2 已与 Y 线圈断开，本回路停用，Y 改走 y-mfli-20261218。
+  y-mfli-20261218:
+    label: Y 通道 MFLI 驱动（Signal Output 1，兼直流偏置）
+    series:
+    - name: 串联电阻
+      ohm: null
+    status: recalled
+    since: 2026-12-18
+    note: 用户 2026-12-18 说明 Y 线圈（含直流偏置）由 MFLI Signal Output 1 驱动；MFLI 到 Y 线圈的串联电阻用户不知道，未登记。同一 Vpp 产生的场与 DG 回路不同（B ∝ V/R），换源时按回路电阻重定幅度。

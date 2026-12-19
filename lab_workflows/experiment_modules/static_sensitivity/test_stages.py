@@ -145,13 +145,33 @@ def test_mapping_changes_allow_safe_finish_and_clock_failure_closes_outputs(rig)
     assert fresh.closed
 
 
+def test_y_on_readout_mfli_signal_output_runs_and_keeps_compensation(tmp_path):
+    """Y 改由读出 MFLI 的 Signal Output 1 驱动：驱动复用读出连接，Y 补偿经 MFLI 偏置写入并在收尾保持；DG 原 Y 通道不再被写。"""
+    params=StaticSensitivityParams(dispersion_steps=7, noise_n_avg=1, x_magnetic_field=0.1, y_magnetic_field=-0.2)
+    with fake_rig(tmp_path, params, y_on_mfli=True) as rig:
+        y_dg=rig.dg_y
+        directory=workflow.run(params)
+        config=yaml.safe_load((directory / "experiment_config.yaml").read_text(encoding="utf-8"))
+        assert config["completion_status"]=="completed" and config["safety_shutdown"]["completed"]
+        drives=config["drives"]
+        assert drives["Y_magnetic_field"]["backend"]=="mfli_signal_output"
+        assert drives["Y_magnetic_field"]["safety_keys"]==["Y_magnetic_field", "mfli_dev30661_signal_output_0"]
+        assert drives["Z_magnetic_field"]["backend"]=="dg_channel" and drives["X_magnetic_field"]["backend"]=="dg_channel"
+        assert rig.hf2.nodes["/dev32501/sigouts/0/offset"]==-0.2 and rig.hf2.nodes["/dev32501/sigouts/0/on"]==1
+        assert not any(resource==y_dg["resource"] and channel==y_dg["channel"] for resource, _, channel, _ in rig.events)
+        x=rig.mapping["X_magnetic_field"]
+        assert rig.generators[x["resource"]].dc[x["channel"]]==0.1
+        z=rig.mapping["Z_magnetic_field"]
+        assert rig.generators[z["resource"]].dc[z["channel"]]==0 and not rig.generators[z["resource"]].output[z["channel"]]
+
+
 def test_last_divisible_point_has_no_extra_temperature_wait(tmp_path):
-    from .test_dc_scan import FakeGenerator
+    from .test_dc_scan import FakeGenerator, z_drive
     from ...steps.test_dispersion import FakeHF2
     params=StaticSensitivityParams(dispersion_steps=10, dispersion_temp_switch_interval_points=5,
                                   hf2_demod_rate=30.)
     with patch.object(acquisition,"wait_for_settle") as wait:
-        acquisition.acquire_dispersion(params,FakeGenerator(),1,FakeGenerator(),2,FakeHF2(),tmp_path / "scan.npz")
+        acquisition.acquire_dispersion(params,z_drive(FakeGenerator()),None,FakeGenerator(),2,FakeHF2(),tmp_path / "scan.npz")
     assert sum(call.args==(params.dispersion_temp_switch_on_settle_s,) for call in wait.call_args_list)==1
 
 
