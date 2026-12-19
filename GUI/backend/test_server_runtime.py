@@ -1,9 +1,12 @@
-"""Uvicorn 0.51.0 退出时序回归；只用假监听器、ASGI 和信号注册表。"""
+"""Uvicorn 0.54.0 退出时序回归；用假监听器、ASGI 和信号注册表，漏计连接一例用本机回环套接字。"""
 
 from __future__ import annotations
 
 import asyncio
 import signal
+import socket
+import struct
+import time
 import unittest
 from contextlib import contextmanager
 from threading import Event, Lock
@@ -85,7 +88,8 @@ class FakeListener:
         self.events.append("listener.close")
 
     async def wait_closed(self) -> None:
-        self.events.append("listener.closed")
+        # asyncio 漏计连接时 wait_closed() 永远不返回；退出不能依赖它。
+        await asyncio.Event().wait()
 
 
 class FakeSocket:
@@ -176,7 +180,6 @@ class ServerRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(events.index("manager.begin"), events.index("listener.close"))
         self.assertLess(events.index("manager.begin"), events.index("connection.shutdown"))
         self.assertLess(events.index("stream.finished"), events.index("lifespan.shutdown"))
-        self.assertIn("listener.closed", events)
         self.assertIn("socket.close", events)
         self.assertTrue(manager.finished.is_set())
         self.assertEqual(events.count("manager.begin"), 1)
@@ -284,6 +287,39 @@ class ServerRuntimeTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.TimeoutError):
                 await timed
         await server.lifespan.shutdown()
+        self.assertTrue(manager.finished.is_set())
+
+    async def test_connection_reset_after_half_close_does_not_block_exit(self):
+        manager = FakeManager([])
+        manager.release.set()
+
+        async def app(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"2")]})
+            await send({"type": "http.response.body", "body": b"ok"})
+
+        def request(port):
+            client = socket.create_connection(("127.0.0.1", port), timeout=5)
+            client.sendall(b"GET / HTTP/1.1\r\nHost: test\r\n\r\n")
+            client.recv(200)
+            return client
+
+        asyncio.get_running_loop().set_exception_handler(lambda loop, context: None)
+        server = Server(uvicorn.Config(app, host="127.0.0.1", port=0, lifespan="off", log_config=None), manager)
+        with fake_signals():
+            serving = asyncio.create_task(server.serve())
+            while not server.started:
+                await asyncio.sleep(0.01)
+            client = await asyncio.to_thread(request, server.servers[0].sockets[0].getsockname()[1])
+            await asyncio.sleep(0.05)
+            # 占住事件循环，让半关（FIN）和重置（RST）都先到：服务端读到 EOF 后关闭套接字时才撞上重置。
+            client.shutdown(socket.SHUT_WR)
+            time.sleep(0.02)
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 0))
+            client.close()
+            time.sleep(0.02)
+            await asyncio.sleep(0.1)
+            server.should_exit = True
+            await asyncio.wait_for(serving, scaled_timeout(5))
         self.assertTrue(manager.finished.is_set())
 
     async def test_startup_failure_still_runs_real_cleanup(self):
