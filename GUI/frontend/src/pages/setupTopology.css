@@ -28,6 +28,8 @@
 .sd-more > summary::-webkit-details-marker { display: none; }
 .sd-more > summary:hover { background: var(--surface-3); }
 .sd-more > div { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; display: grid; gap: 12px; width: max-content; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 14%, transparent); }
+.sd-more nav { display: grid; gap: 9px; padding: 11px 0; border-block: 1px solid var(--border); }
+.sd-more nav small { color: var(--muted); font-size: 11px; }
 .sd-more a, .sd-more .sd-link { color: var(--accent); font-size: 13px; font-weight: 650; text-decoration: none; }
 .sd-more a:hover, .sd-more .sd-link:hover { text-decoration: underline; }
 .sd-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-3); cursor: pointer; }
@@ -240,6 +242,16 @@ path.sd-detector { fill: color-mix(in srgb, var(--series-3) 25%, var(--surface))
 .sd-detail .target-editor { margin-top: 0; padding-top: 0; border-top: 0; }
 .sd-detail .target-editor .panel { padding: 0; }
 .sd-detail .target-editor .panel-head { display: none; }
+/* 激光、示波器、锁相解调：各段有小标题，段内的开关留在标题右边 */
+.sd-detail .target-editor.roomy .panel-head { display: flex; margin-bottom: 8px; padding-bottom: 0; border-bottom: 0; }
+.sd-detail .target-editor.roomy .panel-head h3 { margin: 0; color: var(--text-2); }
+.sd-detail .target-editor.roomy :is(section, details) + :is(section, details) { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sd-detail .target-editor.roomy section { border-bottom: 0; }
+.sd-detail .target-editor.roomy .panel > summary { color: var(--text-2); font-size: 13px; font-weight: 650; }
+.sd-detail .scope-channels { padding: 0; }
+.sd-detail .scope-channels .panel { display: grid; gap: 8px; align-content: start; }
+.sd-detail .scope-channels .panel:nth-child(n + 3) { margin-top: 10px; }
+.sd-detail .scope-channels select { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); color: var(--text-2); }
 .sd-detail .generator-head { margin-bottom: 10px; }
 .sd-detail .generator-footer { flex-wrap: wrap; }
 .sd-detail .generator-footer > p { flex: 1 0 100%; }
@@ -259,5 +271,6 @@ path.sd-detector { fill: color-mix(in srgb, var(--series-3) 25%, var(--surface))
 .st-caps { display: flex; flex-wrap: wrap; gap: 4px; }
 .st-cap { padding: 1px 7px; border-radius: 5px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
 
-@media (max-width: 1700px) { .sd-stage.with-detail { grid-template-columns: minmax(0, 1fr) 330px; } }
-@media (max-width: 1000px) { .sd-stage.with-detail { grid-template-columns: minmax(0, 1fr); }.sd-detail { position: static; max-height: none; } }
+.sd-stage.with-detail.roomy { grid-template-columns: minmax(0, 1fr) 460px; }
+@media (max-width: 1700px) { .sd-stage.with-detail { grid-template-columns: minmax(0, 1fr) 330px; }.sd-stage.with-detail.roomy { grid-template-columns: minmax(0, 1fr) 420px; } }
+@media (max-width: 1000px) { .sd-stage.with-detail, .sd-stage.with-detail.roomy { grid-template-columns: minmax(0, 1fr); }.sd-detail { position: static; max-height: none; } }

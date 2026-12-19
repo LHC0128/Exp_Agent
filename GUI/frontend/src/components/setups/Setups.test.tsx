@@ -170,7 +170,7 @@ describe("装置管理", () => {
     renderSetups(<InstrumentsPage />, "/instruments?view=setups");
     expect(await screen.findByRole("region", { name: "装置管理" })).toBeInTheDocument();
     await screen.findByText("默认装置", { selector: "td" });
-    expect(screen.getByRole("button", { name: "装置" })).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "装置" })).toHaveAttribute("aria-current", "page");
     expect(requests.some(item => item.path === "/api/control-targets")).toBe(false);
   });
 });

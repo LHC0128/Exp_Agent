@@ -1,4 +1,4 @@
-# TOPTICA DLC pro Probe 激光
+# TOPTICA DLC pro Pump 激光
 
 ## 设备与连接
 
@@ -11,8 +11,9 @@
 | 激光头 | DLpro S/N `24105` |
 | Python SDK | `toptica-lasersdk==3.3.0` |
 
-连接配置位于 `params/mapping.yaml` 的 `probe_laser`。该映射不会替换
-`Probe_laser_power`；后者继续由 DG900 CH2 控制外部 Probe 光功率。
+这台激光器出的是 Pump 光（用户 2026-12-19 确认）。连接配置位于 `params/mapping.yaml` 的 `probe_laser`，限值键也以
+`probe_laser_` 开头：键名是登记时写错留下的，为了继续读历史运行不改。Probe 光的激光器不能程控，
+Probe 光功率由 `Probe_laser_power`（DG900 CH2）控制，与这台激光器无关。
 
 驱动位于 `src/toptica_laser/`，使用官方 SDK 的低层
 `Client` 和 `NetworkConnection`。驱动不提供通用 raw setter，只提供
@@ -70,7 +71,7 @@ with DLCProInstrument("192.168.124.68") as laser:
 
 ## GUI 与 API
 
-设备类型为 `DLC_PRO`。仪器控制页显示控制器、激光头、固件、健康、联锁、
+设备类型为 `DLC_PRO`。装置拓扑里点开激光那一路，显示控制器、激光头、固件、健康、联锁、
 Emission、Laser Enabled、电流、温度、PZT 和扫描状态。
 
 - `PUT /api/devices/{id}/laser`：接收 `current_set_ma`、

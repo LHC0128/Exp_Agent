@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type SetStateAction } from "react";
 import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, Hf2Snapshot, Job } from "../../types/api";
 import { Field, SelectField } from "../FormFields";
 import { useJobActivity } from "../JobActivity";
 import { JobView } from "../JobView";
 import { ScopePlot } from "../ScopePlot";
-import { Status } from "../Status";
 import { errorText } from "../units";
 
 type Props = {
   snapshot: Hf2Snapshot; route: ControlRoute;
+  /** 这一路最近一次采集；由外面保存，编辑器卸载后不丢。 */
+  job?: Job; onCapture: (key: string, update: SetStateAction<Job | undefined>) => void;
   onStart?: () => void; onSaved: (value: ControlTargetResponse) => void; onError: (reason: unknown) => void;
 };
 const demodValues = (snapshot: Hf2Snapshot) => ({
@@ -18,7 +19,7 @@ const demodValues = (snapshot: Hf2Snapshot) => ({
   order: snapshot.order, harmonic: snapshot.harmonic, enabled: snapshot.enabled,
 });
 
-export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props) {
+export function Hf2Editor({ snapshot, route, job, onCapture, onStart, onSaved, onError }: Props) {
   const [values, setValues] = useState(demodValues(snapshot));
   const [outputs, setOutputs] = useState(snapshot.signal_outputs);
   const [auxiliary, setAuxiliary] = useState(snapshot.aux_outputs);
@@ -31,7 +32,7 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
   const [divider, setDivider] = useState(4);
   const [length, setLength] = useState(2048);
   const [records, setRecords] = useState(1);
-  const [job, setJob] = useState<Job>();
+  const setJob = useCallback((update: SetStateAction<Job | undefined>) => onCapture(route.mappingKey, update), [onCapture, route.mappingKey]);
   const [captureError, setCaptureError] = useState("");
   const { hardwareBusy } = useJobActivity();
   const active = Boolean(job && ["queued", "running"].includes(job.status));
@@ -64,8 +65,8 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
   const result = job?.result as { run_dir?: string; traces?: Array<{ id: string; x: number[]; y: number[] }> } | undefined;
   const sources = snapshot.type === "HF2" ? ["voltage0", "voltage1"] : ["voltage0", "aux_input0", "aux_input1"];
   const sourceLabels: Record<string, string> = { voltage0: "主电压输入 1", voltage1: "主电压输入 2", aux_input0: "Aux Input 1", aux_input1: "Aux Input 2" };
+  const outputsOn = snapshot.signal_outputs.filter(output => output.enabled).length;
   return <div className="lockin-editor">
-    <div className="workspace-head"><div><Status>{snapshot.enabled ? "ENABLED" : "DISABLED"}</Status><h2>{snapshot.label}</h2><p>{snapshot.type} · Demod {snapshot.demod_idx} · {snapshot.capabilities.max_frequency_hz / 1e6} MHz</p></div></div>
     <section className="panel">
       <h3>解调设置</h3>
       <p>振荡器 {snapshot.oscillator} 由 Demod {snapshot.shared_demodulators.join("、")} 共用；改频也影响这些解调器和关联输出。</p>
@@ -81,7 +82,7 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
       <button disabled={disabled || !Object.keys(changed).length} onClick={() => void apply({ demod: changed })}>应用并回读</button>
       <p>X = {snapshot.x.toPrecision(5)} · Y = {snapshot.y.toPrecision(5)} · R = {snapshot.r.toPrecision(5)} · 相位 {snapshot.phase.toPrecision(5)}° · ADC 来源 {snapshot.input_select}</p>
     </section>
-    <section className="panel"><h3>Signal Output</h3>
+    <details className="panel"><summary>Signal Output{outputsOn > 0 && `（${outputsOn} 路开着）`}</summary>
       {outputs.map((output, index) => {
         const mixer = output.amplitude_index;
         const update = (patch: Partial<typeof output>) => setOutputs(outputs.map((item, position) => position === index ? { ...item, ...patch } : item));
@@ -98,8 +99,8 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
           {!output.writable && <p>安全范围未确认，设置已禁用：{output.safety_key}</p>}
         </div>;
       })}
-    </section>
-    <section className="panel"><h3>Aux Output</h3>
+    </details>
+    <details className="panel"><summary>Aux Output</summary>
       {auxiliary.map((output, index) => {
         const update = (patch: Partial<typeof output>) => setAuxiliary(auxiliary.map((item, position) => position === index ? { ...item, ...patch } : item));
         return <div key={output.index} className="lockin-output"><h4>Aux {output.index + 1} · {output.value_v.toPrecision(5)} V</h4><div className="form-grid">
@@ -111,7 +112,7 @@ export function Hf2Editor({ snapshot, route, onStart, onSaved, onError }: Props)
           <p>{!output.writable ? `安全范围未确认，设置已禁用：${output.safety_key}` : output.hardware_limits ? "应用时按安全范围设置硬件电压限幅。" : "HF2 无相同的硬件限幅节点，应用时按输入量程检查输出电压边界。"}</p>
         </div>;
       })}
-    </section>
+    </details>
     <section className="panel"><h3>采集</h3>{captureError && <div className="alert error" role="alert">{captureError}</div>}<div className="form-grid">
       <SelectField label="数据类型" value={mode} disabled={disabled} onChange={setMode}><option value="demod">解调 X / Y / R 时序</option><option value="scope">内置 Scope 原始电压波形</option></SelectField>
       {mode === "demod" ? <>

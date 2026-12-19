@@ -26,8 +26,6 @@ type GeneratorEditorProps = {
   limitText?: string;
   /** 只渲染这些通道号；不传时渲染全部通道。 */
   channelNumbers?: number[];
-  /** 窄栏：只露出频率、幅度和偏置，波形、相位与运行模式并进折叠区。 */
-  compact?: boolean;
 };
 
 type NestedSettings = { mod: ModulationSnapshot; burst: BurstSnapshot };
@@ -127,7 +125,7 @@ function ParamCell({ dirty, unit, children }: { dirty: boolean; unit: ReactNode;
   </div>;
 }
 
-export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, limitText, channelNumbers, compact = false }: GeneratorEditorProps) {
+export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, limitText, channelNumbers }: GeneratorEditorProps) {
   const [channels, setChannels] = useState<GeneratorChannelSnapshot[]>(snapshot.channels);
   const [saving, setSaving] = useState<number>();
 
@@ -368,11 +366,10 @@ export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, li
           <section className="panel generator-panel" key={channel.number} aria-label={`CH${channel.number} ${channel.label}`}>
             <div className="generator-head">
               <div className="generator-chips">
-                {!compact && <span className="generator-chip">CH{channel.number}</span>}
                 {limitText && <span className="generator-chip">安全范围 {limitText}</span>}
                 <span className="generator-chip">负载 {loadText(channel.load)}</span>
-                {compact && <span className="generator-chip">{SHAPE_NAMES[key] ?? key}</span>}
-                {(!compact || runMode !== "continuous") && <span className={`generator-chip${runMode !== "continuous" ? " mode-active" : ""}`}>{modeText(channel)}</span>}
+                <span className="generator-chip">{SHAPE_NAMES[key] ?? key}</span>
+                {runMode !== "continuous" && <span className="generator-chip mode-active">{modeText(channel)}</span>}
               </div>
             </div>
             <OutputSwitch on={original.output} busy={saving !== undefined} offDisabled={channel.read_only} onDisabled={disabled} openWith={outputText(channel)}
@@ -385,8 +382,6 @@ export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, li
                 部分参数不可用：{channel.readback_errors.map((item) => item.field).join("、")}
               </div>
             )}
-
-            {!compact && waveform}
 
             <div className="generator-params">
               {isDc ? (
@@ -409,15 +404,12 @@ export function GeneratorEditor({ snapshot, route, onStart, onSaved, onError, li
                 <ParamCell dirty={dirty("offset")} unit="V">
                   <Field label="偏置" value={channel.offset} disabled={disabled} onChange={(value) => update(index, "offset", value)} />
                 </ParamCell>
-                {!compact && phase}
               </>}
             </div>
 
-            {!compact && runModes}
-
             <details className="generator-advanced">
-              <summary>{compact ? "波形、相位、运行模式与负载" : "更多：负载与波形细节"}</summary>
-              {compact && <>{waveform}{!isDc && <div className="generator-params">{phase}</div>}{runModes}</>}
+              <summary>波形、相位、运行模式与负载</summary>
+              {waveform}{!isDc && <div className="generator-params">{phase}</div>}{runModes}
               {extras}
             </details>
 

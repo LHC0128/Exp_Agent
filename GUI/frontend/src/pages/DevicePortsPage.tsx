@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type ApiError } from "../api";
 import { useUnsavedChanges } from "../components/NavigationGuard";
+import { ConfigTabs } from "../components/instruments/ConfigTabs";
 import { PageHead } from "../components/PageHead";
 import type { DeviceLibraryDocument } from "../types/api";
 import type { components } from "../types/openapi";
@@ -197,7 +198,8 @@ export function DevicePortsPage() {
 
   return <div className="device-ports-page">
     <PageHead eyebrow="DEVICE PORTS" title="设备端口建档" description="整理设备与物理端口，仅维护档案，不连接或控制硬件。"
-      action={<div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}><Link to="/topology">装置拓扑</Link><Link to="/instruments">返回仪器控制</Link></div>} />
+      action={<Link to="/topology">返回装置拓扑</Link>} />
+    <ConfigTabs current="ports" />
     <div className="ports-safety-note" role="note"><strong>档案记录，非硬件实际状态。</strong>端口单次使用仅输入或输出；复用端口按功能模式记录单向定义，历史双向记录保留但待确认。方向和当前记录模式均由用户确认；选模式只更新档案，不读取设备、不下发设置。此处不记录连线：当前接线看装置拓扑页，换驱动端口也在那里。</div>
     <div className="ports-toolbar">
       <div><strong>{saved === null ? "档案尚未载入" : dirty ? "有未保存修改" : "全部档案已保存"}</strong><span>保存 / 放弃草稿作用于全部设备{saved ? ` · 修订 ${saved.revision}` : " · 尚未读取档案"}</span></div>

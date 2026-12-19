@@ -1,16 +1,17 @@
 """控制目标接口对锁相 signal_output 端点的响应校验：目录不再 500，写入走 lockin-output 路由，请求严格校验。"""
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from lab_workflows.instrument_control import targets
 from lab_workflows.test_lockin_output_control import DEMOD0, X_ON_DG, Y_ON_MFLI, write_root
 
 from . import main
-from .schemas import LockinOutputSettings
+from .schemas import LockinOutputSettings, ScopeSettings
 
 SNAPSHOT = {
     "type": "LOCKIN_SIGNAL_OUTPUT", "id": "mfli_lab", "label": "MFLI", "resource": "", "short_resource": "dev32501",
@@ -85,3 +86,19 @@ def test_lockin_output_route_rejects_incomplete_sine_before_connecting(client):
 def test_lockin_output_settings_are_strict(settings):
     with pytest.raises(ValidationError):
         LockinOutputSettings.model_validate(settings)
+
+
+def test_scope_writes_only_the_settings_it_was_given():
+    """界面只发送改过的项，没写明的采样率、存储深度和通道设置保持原样；通道名不能写回。"""
+    settings = ScopeSettings.model_validate(
+        {"timebase_scale": 0.002, "channels": [{"number": 2, "scale": 0.5}], "trigger": {"level": 0.1}}
+    ).model_dump(exclude_unset=True)
+    scope = MagicMock()
+    with patch.object(targets, "_resolve_control_target", return_value=({"kind": "scope"}, None, None)), \
+         patch.object(targets, "_target_record"), patch.object(targets, "_connect", return_value=scope), \
+         patch.object(targets, "_read_scope_state"), patch.object(targets, "_control_response"):
+        targets.apply_control_target_scope("scope_waveform", "lib", "map", settings)
+    assert scope.mock_calls == [call.set_timebase_scale(0.002), call.set_channel_scale(2, 0.5),
+                                call.set_trigger_level(0.1), call.disconnect()]
+    with pytest.raises(ValidationError):
+        ScopeSettings.model_validate({"channels": [{"number": 1, "label": "CH1"}]})

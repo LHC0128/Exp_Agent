@@ -247,7 +247,8 @@ export type ScopeSnapshot = Omit<Device, "type" | "channels"> & {
   trigger: ScopeTriggerSnapshot;
 };
 
-export type ScopeSettings = Pick<
+/** 只带要改的项；通道名由后端给出，不能写回。 */
+export type ScopeSettings = Partial<Pick<
   ScopeSnapshot,
   | "sampling_rate"
   | "memory_depth"
@@ -255,9 +256,10 @@ export type ScopeSettings = Pick<
   | "acquire_type_param"
   | "timebase_scale"
   | "timebase_delay"
-  | "channels"
-  | "trigger"
->;
+>> & {
+  channels?: (Pick<ScopeChannelSnapshot, "number"> & Partial<Omit<ScopeChannelSnapshot, "number" | "label">>)[];
+  trigger?: Partial<ScopeTriggerSnapshot>;
+};
 
 export type GS200Snapshot = Omit<Device, "type" | "channels"> & {
   type: "GS200";

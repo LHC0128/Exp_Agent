@@ -21,7 +21,7 @@ const CHANNEL: GeneratorChannelSnapshot = {
   readback_errors: [],
 };
 
-function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: GeneratorSnapshot["type"] = "DG900", mappingKey = "Pump_laser_power", compact = false) {
+function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: GeneratorSnapshot["type"] = "DG900", mappingKey = "Pump_laser_power") {
   const snapshot: GeneratorSnapshot = {
     id: "source", type, label: "信号源", resource: "fake", short_resource: "fake",
     idn: "RIGOL,fake", reference_clock: "EXT", options: {},
@@ -30,7 +30,7 @@ function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: Ge
   const onSaved = vi.fn();
   const view = render(<GeneratorEditor snapshot={snapshot}
     route={{ mappingKey, deviceLibraryRevision: "devices-v1", physicalMappingRevision: "mapping-v1" }}
-    onSaved={onSaved} onError={vi.fn()} compact={compact} />);
+    onSaved={onSaved} onError={vi.fn()} />);
   return { ...view, onSaved };
 }
 
@@ -174,8 +174,8 @@ it("Z 任意波只能关闭输出", () => {
   expect(screen.getByRole("button", { name: "打开输出" })).toBeDisabled();
 });
 
-it("窄栏只露出频率、幅度和偏置，其余并进折叠区", () => {
-  const { container } = renderChannel({ shape: "SINusoid", load: 50 }, "DG4000", "Pump_laser_power", true);
+it("只露出频率、幅度和偏置，其余并进折叠区", () => {
+  const { container } = renderChannel({ shape: "SINusoid", load: 50 }, "DG4000", "Pump_laser_power");
   const open = (element: Element) => !element.closest("details");
   expect(Array.from(container.querySelectorAll(".generator-params label > span")).filter(open).map(label => label.textContent)).toEqual(["频率", "幅度", "偏置"]);
   expect(open(screen.getByRole("radiogroup", { name: "波形", hidden: true }))).toBe(false);

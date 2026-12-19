@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, ScopeChannelSnapshot, ScopeSettings, ScopeSnapshot, ScopeTriggerSnapshot } from "../../types/api";
 import { Field } from "../FormFields";
-import { Status } from "../Status";
 
 type ScopeEditorProps = {
   snapshot: ScopeSnapshot;
@@ -13,9 +12,14 @@ type ScopeEditorProps = {
   onError: (reason: unknown) => void;
 };
 
+/** 和回读不同的项。 */
+const changes = <T extends object>(now: T, read: T) =>
+  Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== read[key as keyof T])) as Partial<T>;
+
 export function ScopeEditor({ snapshot, route, onStart, onSaved, onError }: ScopeEditorProps) {
   const [state, setState] = useState<ScopeSnapshot>(snapshot);
   const [saving, setSaving] = useState(false);
+  useEffect(() => setState(snapshot), [snapshot]);
   const set = <Key extends keyof ScopeSnapshot>(key: Key, value: ScopeSnapshot[Key]) => {
     setState((old) => ({ ...old, [key]: value }));
   };
@@ -32,17 +36,12 @@ export function ScopeEditor({ snapshot, route, onStart, onSaved, onError }: Scop
       channels: old.channels.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
     }));
   };
+  const { channels: channelsNow, trigger: triggerNow, ...plain } = state;
+  const { channels: channelsRead, trigger: triggerRead, ...plainRead } = snapshot;
+  const channels = channelsNow.map((item, index) => ({ number: item.number, ...changes(item, channelsRead[index]) })).filter(item => Object.keys(item).length > 1);
+  const trigger = changes(triggerNow, triggerRead);
+  const settings: ScopeSettings = { ...changes(plain, plainRead), ...channels.length && { channels }, ...Object.keys(trigger).length && { trigger } };
   const save = async () => {
-    const settings: ScopeSettings = {
-      sampling_rate: state.sampling_rate,
-      memory_depth: state.memory_depth,
-      acquire_type: state.acquire_type,
-      acquire_type_param: state.acquire_type_param,
-      timebase_scale: state.timebase_scale,
-      timebase_delay: state.timebase_delay,
-      channels: state.channels,
-      trigger: state.trigger,
-    };
     setSaving(true);
     onStart?.();
     try {
@@ -60,10 +59,6 @@ export function ScopeEditor({ snapshot, route, onStart, onSaved, onError }: Scop
 
   return (
     <>
-      <div className="workspace-head">
-        <div><Status>CONNECTED</Status><h2>{snapshot.label}</h2><p>{snapshot.idn}</p></div>
-        <button disabled={saving} onClick={() => void save()}>{saving ? "应用中…" : "应用并回读"}</button>
-      </div>
       <section className="panel">
         <div className="panel-head"><h3>采集与时基</h3></div>
         <div className="form-grid">
@@ -98,6 +93,7 @@ export function ScopeEditor({ snapshot, route, onStart, onSaved, onError }: Scop
           </div>
         ))}
       </section>
+      <div className="panel-actions"><button disabled={saving || !Object.keys(settings).length} onClick={() => void save()}>{saving ? "应用中…" : "应用并回读"}</button></div>
     </>
   );
 }

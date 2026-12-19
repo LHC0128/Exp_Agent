@@ -84,7 +84,7 @@ RF 相位/响应/带宽使用 `DEMOD3_RATE` 请求率、`SCAN_POINT_DURATION_S` 
 
 ## 锁相设备与启动检查
 
-锁相设备在「仪器控制 → 设备库 → 锁相放大器」中全系统统一选择。HF2 支持所选 AuxOut 经 BNC 接所选 Aux Input 或原 Signal Input2；MFLI 支持所选 AuxOut 经 BNC 接所选 Aux Input，也支持直接读取所选 AuxOut 的内部线路。MFLI 需要 MF-MD 选件，连接后在启动实验输出前再次检查真实选件。预检拒绝不支持的组合，不自动改接线、降频或换设备；两款设备及不同线路的增益、带宽和相位响应仍待实机验证。接口差异见 [锁相接口说明](../instruments/lockin_amplifier.md)。
+锁相设备在「设备配置 → 设备库 → 锁相放大器」中全系统统一选择。HF2 支持所选 AuxOut 经 BNC 接所选 Aux Input 或原 Signal Input2；MFLI 支持所选 AuxOut 经 BNC 接所选 Aux Input，也支持直接读取所选 AuxOut 的内部线路。MFLI 需要 MF-MD 选件，连接后在启动实验输出前再次检查真实选件。预检拒绝不支持的组合，不自动改接线、降频或换设备；两款设备及不同线路的增益、带宽和相位响应仍待实机验证。接口差异见 [锁相接口说明](../instruments/lockin_amplifier.md)。
 
 ## 入口与参数来源
 

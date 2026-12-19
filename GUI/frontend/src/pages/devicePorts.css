@@ -1,6 +1,4 @@
 .device-ports-page { container: device-ports / inline-size; color: var(--text-2); }
-.device-ports-page .page-head a { color: var(--accent); font-size: 13px; font-weight: 650; text-decoration: none; }
-.device-ports-page .page-head a:hover { text-decoration: underline; }
 .device-ports-page .ports-safety-note { padding: 14px 17px; border: 1px solid var(--border-strong); border-left: 4px solid var(--accent); border-radius: 9px; background: var(--surface-3); color: var(--text-3); line-height: 1.8; font-size: 12px; }
 .device-ports-page .ports-safety-note strong { color: var(--accent); margin-right: 5px; }
 .device-ports-page .ports-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin: 18px 0; }

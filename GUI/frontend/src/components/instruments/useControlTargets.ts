@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 
 import { api, type ApiError } from "../../api";
-import type { ControlTarget, ControlTargetBulkResponse, ControlTargetCatalog, ControlTargetResponse, DeviceSnapshot } from "../../types/api";
+import type { ControlTarget, ControlTargetBulkResponse, ControlTargetCatalog, ControlTargetResponse, DeviceSnapshot, Job } from "../../types/api";
 import { errorText } from "../units";
 
 type Texts = Record<string, string>;
@@ -11,7 +11,7 @@ const without = <T,>(values: Record<string, T>, key: string) => Object.fromEntri
 /** 读到的和原来一样时沿用原对象，编辑器里还没应用的改动不会被冲掉。 */
 const keepSame = (old: DeviceSnapshot | undefined, next: DeviceSnapshot) => old && JSON.stringify(old) === JSON.stringify(next) ? old : next;
 
-/** 控制目标目录、各路的仪器回读和读写状态；仪器控制页与装置拓扑页共用。 */
+/** 控制目标目录、各路的仪器回读和读写状态。 */
 export function useControlTargets() {
   const [catalog, setCatalog] = useState<ControlTargetCatalog>();
   const [snapshots, setSnapshots] = useState<Record<string, DeviceSnapshot>>({});
@@ -26,6 +26,8 @@ export function useControlTargets() {
   const [readingAll, setReadingAll] = useState(false);
   const [loading, setLoading] = useState(false);
   const [writing, setWriting] = useState(0);
+  /** 各路最近一次锁相采集；存在这里，切到别的一路再回来，进度和曲线还在。 */
+  const [captures, setCaptures] = useState<Record<string, Job | undefined>>({});
   const reading = useRef(false);
   const writes = useRef(0);
   const revisions = useRef<Revisions>(undefined);
@@ -62,7 +64,8 @@ export function useControlTargets() {
     setTargetErrors(current => without(current, key));
     setError("");
   };
-  const read = async (target: ControlTarget) => {
+  /** stale 表示先前的读数已经不可信（刚写入失败过）。 */
+  const read = async (target: ControlTarget, stale = false) => {
     if (!revisions.current || reading.current || writes.current) return;
     const key = target.mapping_key, since = epoch.current;
     reading.current = true;
@@ -72,8 +75,13 @@ export function useControlTargets() {
         `/api/control-targets/${encodeURIComponent(key)}/refresh`, { method: "POST", body: JSON.stringify(revisions.current) },
       ), since, true);
     } catch (reason) {
-      if (since === epoch.current) { forget(key); setTargetErrors(current => ({ ...current, [key]: errorText(reason) })); }
-      if ((reason as ApiError).code === "revision_conflict") void load(errorText(reason));
+      const { code } = reason as ApiError;
+      if (since === epoch.current) {
+        // 被别的硬件任务挡住时没有碰仪器，先前的读数照样有效，编辑器和采集结果留着。
+        if (stale || code !== "hardware_busy") forget(key);
+        setTargetErrors(current => ({ ...current, [key]: errorText(reason) }));
+      }
+      if (code === "revision_conflict") void load(errorText(reason));
     } finally { reading.current = false; setBusyKey(""); }
   };
   const readAll = async () => {
@@ -95,6 +103,8 @@ export function useControlTargets() {
   };
 
   const dismiss = (key: string) => setWriteErrors(current => without(current, key));
+  const setCapture = useCallback((key: string, update: SetStateAction<Job | undefined>) =>
+    setCaptures(current => ({ ...current, [key]: typeof update === "function" ? update(current[key]) : update })), []);
   const countWrites = (step: 1 | -1) => { writes.current += step; setWriting(writes.current); };
   /** 编辑器的写入回调：每次写入先 onStart，再以 onSaved 或 onError 结束。 */
   const editorProps = (target: ControlTarget) => {
@@ -110,13 +120,13 @@ export function useControlTargets() {
         if (code === "revision_conflict") { clear(); void load(); return; }
         if (code === "hardware_busy") return;
         // 后端写入失败时可能已把输出关掉，按仪器现在的状态显示。
-        if (reading.current) forget(key); else void read(target);
+        if (reading.current) forget(key); else void read(target, true);
       },
     };
   };
 
   return { catalog, snapshots, readAt, targetErrors, writeErrors, error, busyKey, readingAll, busy: Boolean(busyKey) || readingAll || loading || writing > 0,
-    load, clear, read, readAll, dismiss, editorProps };
+    captures, setCapture, load, clear, read, readAll, dismiss, editorProps };
 }
 
 export type ControlTargets = ReturnType<typeof useControlTargets>;

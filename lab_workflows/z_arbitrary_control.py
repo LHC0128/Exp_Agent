@@ -318,7 +318,7 @@ class ZArbitraryControlService:
             if waveform is not None:
                 for _, _, endpoint in contexts:
                     if str(instrument.get_voltage_unit(endpoint.index)).upper() != "VPP":
-                        raise ValueError("当前单位不是 Vpp，请先在仪器控制中切换为 Vpp 并重新读取")
+                        raise ValueError("当前单位不是 Vpp，请先在装置拓扑里把这一路切换为 Vpp 并重新读取")
             cancellation.raise_if_cancelled()
             mutated = True
             stop_outputs(instrument, z_channel, trigger_channel)

@@ -61,7 +61,7 @@ beforeEach(() => {
     if (path === "/api/jobs" && method === "GET") return response([
       { id: "passive-job", kind: "clock-sync", status: "running", message: "全局任务横幅保留", percent: 20 },
     ]);
-    if (path === "/api/control-targets" && method === "GET") return response({ device_library_revision: "library-r1", physical_mapping_revision: "mapping-r1", targets: [] });
+    if (path === "/api/physical-mappings" && method === "GET") return response({ revision: "mapping-r1", mapping: {}, devices: {} });
     if (path === "/api/device-library" && method === "GET") return libraryFailure ? response({ detail: "设备库暂不可用" }, 503) : response(library);
     if (path === "/api/device-ports" && method === "GET") return readFailure ? response({ detail: "档案读取失败" }, 500) : response(stored);
     if (path === "/api/device-ports" && method === "PUT") {
@@ -86,7 +86,7 @@ async function openPage(path = "/instruments/ports") {
   const router = createMemoryRouter([{ path: "*", element: <NavigationGuard><App /></NavigationGuard> }], { initialEntries: [path] });
   render(<RouterProvider router={router} />);
   if (path === "/instruments/ports") await screen.findByRole("heading", { name: "设备端口建档", level: 1 }, { timeout: 15000 });
-  else await screen.findByRole("heading", { name: "仪器控制", level: 1 }, { timeout: 15000 });
+  else await screen.findByRole("heading", { name: "设备配置", level: 1 }, { timeout: 15000 });
   return router;
 }
 async function ready() {
@@ -104,14 +104,14 @@ function preview(label: "输入端口" | "输出端口" | "待确认端口") {
 }
 const puts = () => requests.filter(item => item.method === "PUT");
 
-it("真实仪器页入口和直接路由均加载端口建档，并保留全局横幅和返回入口", async () => {
-  const router = await openPage("/instruments");
+it("设备配置的标签和直接路由均加载端口建档，并保留全局横幅和返回入口", async () => {
+  const router = await openPage("/instruments?view=library");
   fireEvent.click(screen.getByRole("link", { name: "设备端口建档" }));
   expect(await screen.findByRole("heading", { name: "设备端口建档", level: 1 })).toBeInTheDocument();
   expect(await screen.findByText("全局任务横幅保留")).toBeVisible();
   expect(screen.getByText(/非硬件实际状态/)).toBeVisible();
-  fireEvent.click(screen.getByRole("link", { name: "返回仪器控制" }));
-  expect(await screen.findByRole("heading", { name: "仪器控制", level: 1 })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "设备库" }));
+  expect(await screen.findByRole("heading", { name: "设备配置", level: 1 })).toBeInTheDocument();
   await act(async () => router.navigate("/instruments/ports"));
   expect(await screen.findByRole("heading", { name: "设备端口建档", level: 1 })).toBeVisible();
   await waitFor(() => expect(screen.getByRole("button", { name: "新建独立设备" })).toBeEnabled());
@@ -382,7 +382,7 @@ it("全档案dirty保护离开和同页切换、新建及删除，确认切换�
   stored.devices = [device("a", "设备甲"), device("b", "设备乙")];
   await openPage(); await ready();
   fireEvent.change(screen.getByLabelText("设备名称"), { target: { value: "设备甲草稿" } });
-  fireEvent.click(screen.getByRole("link", { name: "返回仪器控制" }));
+  fireEvent.click(screen.getByRole("link", { name: "设备库" }));
   await waitFor(() => expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("设备端口档案")));
   expect(screen.getByLabelText("设备名称")).toHaveValue("设备甲草稿");
   const unload = new Event("beforeunload", { cancelable: true });
@@ -413,8 +413,8 @@ it("全档案dirty保护离开和同页切换、新建及删除，确认切换�
   const cleanUnload = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(cleanUnload); expect(cleanUnload.defaultPrevented).toBe(false);
   vi.mocked(window.confirm).mockClear();
-  fireEvent.click(screen.getByRole("link", { name: "返回仪器控制" }));
-  expect(await screen.findByRole("heading", { name: "仪器控制", level: 1 })).toBeVisible();
+  fireEvent.click(screen.getByRole("link", { name: "设备库" }));
+  expect(await screen.findByRole("heading", { name: "设备配置", level: 1 })).toBeVisible();
   expect(window.confirm).not.toHaveBeenCalled();
 });
 
@@ -465,8 +465,8 @@ it("JSON草稿回到基线立即变clean，名称空值阻止保存，确认离�
   expect(screen.getByText("全部档案已保存")).toBeInTheDocument();
   fireEvent.change(editPort().getByLabelText("端口用途"), { target: { value: "未保存用途" } });
   vi.mocked(window.confirm).mockReturnValue(true);
-  fireEvent.click(screen.getByRole("link", { name: "返回仪器控制" }));
-  expect(await screen.findByRole("heading", { name: "仪器控制", level: 1 })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "设备库" }));
+  expect(await screen.findByRole("heading", { name: "设备配置", level: 1 })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("link", { name: "设备端口建档" })); await ready();
   expect(editPort().getByLabelText("端口用途")).toHaveValue("");
   expect(puts()).toHaveLength(0);
