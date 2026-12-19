@@ -9,7 +9,7 @@ import yaml
 from lab_workflows.experiments.contracts import ExperimentDefinition
 from lab_workflows.setup_topology import (
     SetupTopologyError, TopologyEndpoint, coil_object_names, endpoint_port_names, experiment_runnability,
-    resolve_topology, setup_topology_report, topology_preflight_errors,
+    resolve_topology, setup_topology_report, wiring_reminders,
 )
 
 DEVICES = {
@@ -277,23 +277,24 @@ def definition(experiment_id: str, keys: tuple[str, ...], drives: dict | None = 
     )
 
 
-def test_preflight_hook_errors_on_confirmed_mismatch_and_warns_otherwise(tmp_path):
+def test_wiring_reminders_separate_mismatch_from_unchecked(tmp_path):
     exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
     mismatch = resolve_topology(write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG}))
-    errors, warnings = topology_preflight_errors(exp, mismatch)
-    assert len(errors) == 1 and errors[0].startswith("Y_magnetic_field 接线与映射不一致") and "改法" in errors[0]
+    mismatches, unchecked = wiring_reminders(exp, mismatch)
+    assert len(mismatches) == 1 and mismatches[0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert "核对实际接线" in mismatches[0]
     # 未标线圈、也没声明驱动能力的键（触发、解调器）不在核对范围内。
-    assert warnings == []
+    assert unchecked == []
 
     draft = resolve_topology(write_root(tmp_path / "b", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None))
-    assert topology_preflight_errors(exp, draft) == (
+    assert wiring_reminders(exp, draft) == (
         [], ["当前接线未确认（confirmed_on 为空），Y_magnetic_field 的接线未核对"])
 
     objects = [dict(item) for item in OBJECTS]
     objects[-1].pop("device_id")
     unprofiled = resolve_topology(write_root(tmp_path / "c", FULL, objects=objects))
-    errors, warnings = topology_preflight_errors(definition("rf", ("rf_coil",)), unprofiled)
-    assert errors == [] and len(warnings) == 1 and warnings[0].startswith("Y_magnetic_field 未核对接线")
+    mismatches, unchecked = wiring_reminders(definition("rf", ("rf_coil",)), unprofiled)
+    assert mismatches == [] and len(unchecked) == 1 and unchecked[0].startswith("Y_magnetic_field 未核对接线")
 
 
 def test_runnability_combines_mapping_capabilities_and_wiring(tmp_path, monkeypatch):
@@ -318,22 +319,27 @@ def test_runnability_combines_mapping_capabilities_and_wiring(tmp_path, monkeypa
     assert by_key(report)["Y_magnetic_field"].capabilities == ["dc", "sine"]
 
 
-def test_runnability_reports_wiring_mismatch_as_blocker(tmp_path):
+def test_wiring_mismatch_is_a_reminder_and_keeps_experiment_runnable(tmp_path):
     topology = resolve_topology(write_root(tmp_path, {**FULL, "Y_magnetic_field": Y_ON_DG}))
     [item] = experiment_runnability(
         topology, [definition("sine-y", ("Y_magnetic_field",), {"Y_magnetic_field": {"sine"}})],
         mapping_errors=lambda _: [])
-    assert item.runnable is False and item.errors[0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert item.runnable is True and item.errors == []
+    assert item.warnings[0].startswith("Y_magnetic_field 接线与映射不一致")
     assert item.keys == ["Y_magnetic_field"]
 
 
-def test_definition_preflight_rejects_confirmed_mismatch_and_skips_unconfirmed(tmp_path):
-    """接入预检：current 已确认且接线与映射不一致即拒绝；未确认时预检不核对拓扑。"""
+def test_definition_wiring_warnings_only_for_confirmed_mismatch(tmp_path, monkeypatch):
+    """运行前提醒：current 已确认且接线与映射不一致才提醒，且不进预检错误；未确认或接线读不出时不提醒。"""
     exp = definition("demo", ("Y_magnetic_field", "Time_sequence_2", "lockin_demod0"), {"Y_magnetic_field": {"sine"}})
     confirmed = write_root(tmp_path / "a", {**FULL, "Y_magnetic_field": Y_ON_DG})
-    errors = exp._topology_errors(confirmed)
-    assert len(errors) == 1 and errors[0].startswith("Y_magnetic_field 接线与映射不一致")
+    warnings = exp.wiring_warnings(confirmed)
+    assert len(warnings) == 1 and warnings[0].startswith("Y_magnetic_field 接线与映射不一致")
+    monkeypatch.chdir(confirmed)  # 预检按工作目录定位项目根
+    assert not any("接线" in error for error in exp.preflight({}))
 
     draft = write_root(tmp_path / "b", {**FULL, "Y_magnetic_field": Y_ON_DG}, confirmed_on=None)
-    assert exp._topology_errors(draft) == []
-    assert exp._topology_errors(tmp_path / "no_params") == []
+    assert exp.wiring_warnings(draft) == []
+    assert exp.wiring_warnings(tmp_path / "no_params") == []
+    (draft / "params" / "wiring.yaml").write_text("current: [", encoding="utf-8")
+    assert exp.wiring_warnings(draft) == []

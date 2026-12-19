@@ -19,6 +19,7 @@ export function sameParameterLayout(left: ParameterLayout, right: ParameterLayou
 export type PreflightResult = {
   ok: boolean;
   errors: string[];
+  warnings?: string[];
   acquisition?: { stage: string; acquisition_module: string; requested_rate_Sa_s: number; estimated_rate_Sa_s: number }[];
 };
 
@@ -26,7 +27,8 @@ export function preflightMessage(result: PreflightResult, success: string): stri
   if (!result.ok) return result.errors.join("；");
   const stages = (result.acquisition ?? []).map(stage =>
     `${stage.stage}：${stage.acquisition_module.toUpperCase()}，请求 ${stage.requested_rate_Sa_s / 1000} kSa/s，预计 ${stage.estimated_rate_Sa_s / 1000} kSa/s`);
-  return [success, ...stages].join("；");
+  const warnings = (result.warnings ?? []).map(text => `提醒：${text}`);
+  return [success, ...stages, ...warnings].join("；");
 }
 /** 任务是否已结束（完成/失败/取消）；运行中与排队不算结束。 */
 export function jobTerminal(job?: { status?: string } | null): boolean {

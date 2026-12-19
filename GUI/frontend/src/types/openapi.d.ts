@@ -66,7 +66,7 @@ export interface paths {
          * Setup Topology
          * @description 只读映射、设备库、线圈台账、端口档案与接线清单；不接触硬件、不取硬件锁、不写文件。
          *
-         *     实验可运行性只做映射预检（含驱动能力核对）与接线核对，不读实验参数、不连接仪器；
+         *     实验可运行性只看映射预检（含驱动能力核对），接线核对只作提醒；不读实验参数、不连接仪器；
          *     映射预检结果按映射文件修改时间缓存，首次约 3 s。
          */
         get: operations["setup_topology_api_setup_topology_get"];
@@ -11085,7 +11085,7 @@ export interface components {
         };
         /**
          * ExperimentRunnability
-         * @description 按当前映射与接线，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法。
+         * @description 按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为接线提醒。
          */
         ExperimentRunnability: {
             /** Id */

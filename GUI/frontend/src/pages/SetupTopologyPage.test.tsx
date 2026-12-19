@@ -43,7 +43,7 @@ const report: SetupTopologyReport = {
   ],
   experiments: [
     { id: "coil-constant-calibration", title: "线圈常数标定", runnable: false, keys: ["Y_magnetic_field"],
-      errors: ["Y_magnetic_field 接线与映射不一致：线圈接在 MFLI 锁相放大器；改法：按映射改接线后更新 current"],
+      errors: ["Y_magnetic_field 需要任意波；当前接在 MFLI；改法：改接 DG4000"],
       warnings: [], drives: [{ key: "Y_magnetic_field", needs: ["sine"], have: DG_CAPS, missing: [] }] },
     { id: "rf-sensitivity-aw", title: "RF 灵敏度", runnable: true, keys: ["X_magnetic_field"], errors: [],
       warnings: ["当前接线未确认"], drives: [] },
@@ -99,7 +99,7 @@ describe("装置拓扑页", () => {
     renderPage();
     const section = await screen.findByRole("region", { name: "实验可运行性" });
     expect(within(section).getByRole("link", { name: "线圈常数标定" })).toHaveAttribute("href", "/experiments/coil-constant-calibration");
-    expect(within(section).getByText(/改法：按映射改接线/)).toBeInTheDocument();
+    expect(within(section).getByText(/改法：改接 DG4000/)).toBeInTheDocument();
     expect(within(section).queryByText("RF 灵敏度")).not.toBeInTheDocument();
     expect(screen.getByText("实验能运行 1/2")).toBeInTheDocument();
     fireEvent.click(within(section).getByRole("button", { name: "全部 2" }));

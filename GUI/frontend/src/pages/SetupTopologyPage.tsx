@@ -185,7 +185,7 @@ export function SetupTopologyPage() {
   return (
     <div className="setup-topology">
       <PageHead eyebrow="SETUP TOPOLOGY" title="装置拓扑"
-        description="每个物理量由哪台仪器哪个端口驱动、经哪条回路接到哪个线圈、接线是否已核对；各实验按当前映射与接线能否运行。只读，修改请到对应页面。"
+        description="每个物理量由哪台仪器哪个端口驱动、经哪条回路接到哪个线圈、接线是否已核对；各实验按当前映射能否运行。只读，修改请到对应页面。"
         action={<div className="st-links">
           <Link to="/instruments">物理量映射</Link><Link to="/instruments/wiring">实验接线图</Link><Link to="/instruments/ports">设备端口建档</Link>
           <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>{loading ? "读取中…" : "刷新"}</button>
@@ -216,9 +216,9 @@ export function SetupTopologyPage() {
               <button type="button" className={showBlocked ? "secondary" : ""} aria-pressed={!showBlocked} onClick={() => setOnlyBlocked(false)}>全部 {experiments.length}</button>
             </div>
           </div>
-          <p className="st-note muted small">按映射预检（含驱动能力）与接线核对判断，不读实验参数、不连接仪器；运行前预检仍以实验页为准。</p>
+          <p className="st-note muted small">按映射预检（含驱动能力）判断，接线核对只作提醒；不读实验参数、不连接仪器，运行前预检仍以实验页为准。</p>
           {shown.length ? <div className="st-exps">{shown.map(item => <ExperimentRow key={item.id} item={item} labels={labels} />)}</div>
-            : <p className="st-note">{showBlocked ? "所有在用实验按当前映射与接线都能运行。" : "没有在用实验。"}</p>}
+            : <p className="st-note">{showBlocked ? "所有在用实验按当前映射都能运行。" : "没有在用实验。"}</p>}
         </section>
       </>}
     </div>

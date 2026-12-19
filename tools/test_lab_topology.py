@@ -16,6 +16,7 @@ from tools.lab_client import EXIT_OK, EXIT_REFUSED, LabClient, LabClientError
 EXPERIMENTS = [
     definition("y-sine", ("Y_magnetic_field", "lockin_demod0"), {"Y_magnetic_field": {"sine"}}),
     definition("x-burst", ("X_magnetic_field",), {"X_magnetic_field": {"infinite_burst"}}),
+    definition("missing", ("Probe_AOM_AM",)),
 ]
 
 
@@ -57,16 +58,17 @@ def test_compact_view_lists_one_line_per_quantity_and_blocked_experiments(cli):
     assert lines["Y_magnetic_field"]["wiring"] == "mismatch" and "不一致" in lines["Y_magnetic_field"]["reason"]
     assert "caps" not in lines["Time_sequence_2"] and "coils" not in lines["Time_sequence_2"]
     assert lines["lockin_demod0"]["wiring"] == "unprofiled" and "port" not in lines["lockin_demod0"]
-    assert report["experiments"]["total"] == 2 and report["experiments"]["runnable"] == 1
+    assert report["experiments"]["total"] == 3 and report["experiments"]["runnable"] == 2
     [blocked] = report["experiments"]["blocked"]
-    assert blocked["id"] == "y-sine" and blocked["errors"][0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert blocked == {"id": "missing", "errors": ["实验缺少物理量映射: Probe_AOM_AM"]}
 
 
 def test_experiment_filter_keeps_used_quantities_and_full_reasons(cli):
     code, report, _ = cli("topology", "--experiment", "y-sine")
     assert code == EXIT_OK
     assert [item["key"] for item in report["quantities"]] == ["Y_magnetic_field", "lockin_demod0"]
-    assert report["experiment"]["runnable"] is False
+    assert report["experiment"]["runnable"] is True
+    assert report["experiment"]["warnings"][0].startswith("Y_magnetic_field 接线与映射不一致")
     assert report["experiment"]["drives"] == [
         {"key": "Y_magnetic_field", "needs": ["sine"], "have": ["dc", "sine", "burst", "infinite_burst", "arbitrary", "am"],
          "missing": []}]

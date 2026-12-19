@@ -16,6 +16,7 @@ it("预检显示模块及请求/预计速率，并兼容旧接口", () => {
     .toContain("噪声：SCOPE，请求 200 kSa/s，预计 234.375 kSa/s");
   expect(preflightMessage({ ok: true, errors: [] }, "预检通过")).toBe("预检通过");
   expect(preflightMessage({ ok: false, errors: ["缺少 MF-DIG"] }, "预检通过")).toBe("缺少 MF-DIG");
+  expect(preflightMessage({ ok: true, errors: [], warnings: ["Y 接线与映射不一致"] }, "预检通过")).toBe("预检通过；提醒：Y 接线与映射不一致");
 });
 
 function field(name: string, group: string): SchemaField {

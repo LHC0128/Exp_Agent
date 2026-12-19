@@ -26,6 +26,8 @@
 - ``unconfirmed``：current 未确认（草稿）；草稿是否与映射一致记在 ``matches_current``。
 - ``mismatch``：current 已确认，但驱动端口没有连线或连到别的对象。
 - ``unprofiled``：端点无法对应到接线端口（无端口档案、端点类型不对应端口或接线清单不可读）。
+
+核对结果只作提醒，不影响实验能否运行：能否运行由映射预检（物理量是否映射、驱动能力是否满足）决定。
 """
 
 from __future__ import annotations
@@ -154,7 +156,7 @@ class DriveGap(_TopologyModel):
 
 
 class ExperimentRunnability(_TopologyModel):
-    """按当前映射与接线，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法。"""
+    """按当前映射，实验能否运行；errors 非空即不能跑，每条写明缺什么与改法；warnings 为接线提醒。"""
 
     id: str
     title: str
@@ -487,15 +489,15 @@ def _experiment_keys(definition: Any) -> list[str]:
     return keys
 
 
-def topology_preflight_errors(definition: Any, topology: SetupTopology) -> tuple[list[str], list[str]]:
-    """按拓扑核对实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）的接线。
+def wiring_reminders(definition: Any, topology: SetupTopology) -> tuple[list[str], list[str]]:
+    """按拓扑核对实验用到的磁场驱动键（标了线圈或声明了驱动能力的键）的接线，返回（不一致，未核对）两组提醒。
 
-    current 已确认而接线不一致（mismatch）→ error；current 未确认 → 一条汇总 warning；端点无法对应
-    接线端口（unprofiled）→ 每键一条 warning。未映射的键由映射预检报告，这里跳过。
+    不一致：current 已确认而接线与映射不同（mismatch），每键一条。未核对：current 未确认时一条汇总，
+    端点无法对应接线端口（unprofiled）时每键一条。未映射的键由映射预检报告，这里跳过。
     """
     drives = set(definition.effective_drive_requirements())
-    errors: list[str] = []
-    warnings: list[str] = []
+    mismatches: list[str] = []
+    unchecked: list[str] = []
     unconfirmed: list[str] = []
     for key in _experiment_keys(definition):
         quantity = topology.quantity(key)
@@ -503,15 +505,14 @@ def topology_preflight_errors(definition: Any, topology: SetupTopology) -> tuple
             continue
         status = quantity.wiring.status
         if status == "mismatch":
-            errors.append(f"{key} 接线与映射不一致：{quantity.wiring.reason}；改法：按映射改接线后更新 current，"
-                          f"或按实际接线更新映射")
+            mismatches.append(f"{key} 接线与映射不一致：{quantity.wiring.reason}；请核对实际接线，再更新映射或 current")
         elif status == "unconfirmed":
             unconfirmed.append(key)
         elif status == "unprofiled":
-            warnings.append(f"{key} 未核对接线：{quantity.wiring.reason}")
+            unchecked.append(f"{key} 未核对接线：{quantity.wiring.reason}")
     if unconfirmed:
-        warnings.insert(0, f"当前接线未确认（confirmed_on 为空），{'、'.join(unconfirmed)} 的接线未核对")
-    return errors, warnings
+        unchecked.insert(0, f"当前接线未确认（confirmed_on 为空），{'、'.join(unconfirmed)} 的接线未核对")
+    return mismatches, unchecked
 
 
 _ERRORS_CACHE: dict[tuple[Any, ...], tuple[str, ...]] = {}
@@ -562,14 +563,13 @@ def cached_mapping_errors(root: str | Path) -> Callable[[Any], list[str]]:
 def experiment_runnability(
     topology: SetupTopology, definitions: Iterable[Any], *, mapping_errors: Callable[[Any], list[str]],
 ) -> list[ExperimentRunnability]:
-    """各实验按当前映射与接线能否运行：映射预检（含驱动能力核对）加拓扑核对，不读实验参数、不连接仪器。"""
+    """各实验按当前映射能否运行（映射预检，含驱动能力核对），附接线提醒；不读实验参数、不连接仪器。"""
     from .steps.field_drive import CAPABILITY_ORDER
 
     result: list[ExperimentRunnability] = []
     for definition in definitions:
         errors = list(mapping_errors(definition))
-        topology_errors, warnings = topology_preflight_errors(definition, topology)
-        errors.extend(topology_errors)
+        mismatches, unchecked = wiring_reminders(definition, topology)
         drives = []
         for key, needs in definition.effective_drive_requirements().items():
             quantity = topology.quantity(key)
@@ -581,7 +581,7 @@ def experiment_runnability(
             ))
         result.append(ExperimentRunnability(
             id=definition.id, title=definition.title, runnable=not errors, keys=_experiment_keys(definition),
-            errors=errors, warnings=warnings, drives=drives,
+            errors=errors, warnings=[*mismatches, *unchecked], drives=drives,
         ))
     return result
 

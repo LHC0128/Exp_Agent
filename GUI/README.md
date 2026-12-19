@@ -202,7 +202,7 @@ npm run dev
 
 ## 装置拓扑
 
-导航「装置拓扑」（`/topology`）只读展示每个物理量的一条链：物理量 → 线圈与回路（`params/coils.yaml`）→ 驱动端点（`params/mapping.yaml`，DG 通道或锁相 `signal_output`）→ 接线端口（`params/wiring.yaml` 的当前接线），并标出接线核对状态（`confirmed` / `unconfirmed` / `mismatch` / `unprofiled`）与各在用实验按当前映射能否运行、缺哪项驱动能力。页面不连接仪器、不写文件；三份记录仍在各自页面编辑。接口为 `GET /api/setup-topology`，命令行 `python tools/lab_client.py topology`。能力名与判据见[仪器配置说明](../docs/instrument_mapping.md#线圈驱动与能力声明)。
+导航「装置拓扑」（`/topology`）只读展示每个物理量的一条链：物理量 → 线圈与回路（`params/coils.yaml`）→ 驱动端点（`params/mapping.yaml`，DG 通道或锁相 `signal_output`）→ 接线端口（`params/wiring.yaml` 的当前接线），并标出接线核对状态（`confirmed` / `unconfirmed` / `mismatch` / `unprofiled`）与各在用实验按当前映射能否运行、缺哪项驱动能力；接线核对只作提醒，不影响能否运行。页面不连接仪器、不写文件；三份记录仍在各自页面编辑。接口为 `GET /api/setup-topology`，命令行 `python tools/lab_client.py topology`。能力名与判据见[仪器配置说明](../docs/instrument_mapping.md#线圈驱动与能力声明)。
 
 ## 分步流程契约与兼容
 

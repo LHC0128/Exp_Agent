@@ -1184,7 +1184,7 @@ def experiment_preflight(experiment_id: str, body: ExperimentBody):
                 acquisition = acquisition_preflight(mapping.get("lockin_demod0") or mapping["lockin_demod1"], requests)
             except (KeyError, TypeError, ValueError) as exc:
                 errors.append(str(exc))
-    return {"ok": not errors, "errors": errors, "acquisition": acquisition}
+    return {"ok": not errors, "errors": errors, "warnings": definition.wiring_warnings(), "acquisition": acquisition}
 
 
 @app.post("/api/experiments/{experiment_id}/derive")

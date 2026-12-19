@@ -373,33 +373,33 @@ class ExperimentDefinition:
             raise RuntimeError(f"实验 {self.id} 不支持保存默认参数")
         self.defaults_saver(values)
 
-    def _topology_errors(self, root: Path | None = None) -> list[str]:
-        """接线 current 已人工确认时，按装置拓扑核对本实验驱动键的接线；不一致即拒绝。
+    def wiring_warnings(self, root: Path | None = None) -> list[str]:
+        """接线 current 已人工确认、且与映射不一致时的运行前提醒；不影响能否运行。
 
-        current 未确认时不核对（拓扑页与 ``lab_client topology`` 给出提示），预检不读拓扑。
-        映射本身无法解析由 ``_mapping_errors`` 报告，这里不重复。
+        current 未确认或接线记录读不出时返回空（拓扑页与 ``lab_client topology`` 另有提示）。
         """
         if self.execution_mode != "typed_workflow":
             return []
+        from yaml import YAMLError
+
         from ..common import find_project_root, load_yaml
-        from ..setup_topology import SetupTopologyError, resolve_topology, topology_preflight_errors
+        from ..setup_topology import SetupTopologyError, resolve_topology, wiring_reminders
 
         root = root or find_project_root()
         wiring_path = root / "params" / "wiring.yaml"
         if not wiring_path.is_file():
             return []
-        current = load_yaml(wiring_path).get("current") or {}
-        if not current.get("confirmed_on"):
-            return []
         try:
+            current = load_yaml(wiring_path).get("current") or {}
+            if not current.get("confirmed_on"):
+                return []
             topology = resolve_topology(root, drive_keys=self.effective_drive_requirements())
-        except SetupTopologyError:
+        except (SetupTopologyError, YAMLError, OSError, AttributeError):
             return []
-        return topology_preflight_errors(self, topology)[0]
+        return wiring_reminders(self, topology)[0]
 
     def preflight(self, values: dict[str, Any]) -> list[str]:
         errors = self._mapping_errors()
-        errors.extend(self._topology_errors())
         if self.preflight_runner:
             errors.extend(self.preflight_runner(values))
         return errors

@@ -48,8 +48,8 @@ def test_report_lists_chains_and_experiment_runnability(tmp_path, client_for):
     assert y["loop"]["id"] == "y-dg" and y["aliases"] == ["rf_coil"]
     result = {item["id"]: item for item in body["experiments"]}
     assert result["x-burst"]["runnable"] is True and result["x-burst"]["drives"][0]["missing"] == []
-    assert result["y-sine"]["runnable"] is False
-    assert result["y-sine"]["errors"][0].startswith("Y_magnetic_field 接线与映射不一致")
+    assert result["y-sine"]["runnable"] is True and result["y-sine"]["errors"] == []
+    assert result["y-sine"]["warnings"][0].startswith("Y_magnetic_field 接线与映射不一致")
 
 
 def test_broken_mapping_returns_500(tmp_path, client_for):
