@@ -97,7 +97,7 @@ it("从双构型射频幅扫 路由勾选并执行分步会话，结束会话不
   page();
   expect(await screen.findByRole("heading", { level: 1, name: TITLE })).toBeVisible();
   expect(screen.getByRole("tab", { name: "运行" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: "目标接线图" })).toBeVisible();
+  expect(screen.queryByRole("tab", { name: "接线清单" })).not.toBeInTheDocument();
   const workflow = within(await screen.findByRole("region", { name: "交互实验流程图" }));
   expect(await workflow.findByRole("link", { name: "下载可编辑流程图" })).toHaveAttribute("href", BASE + "/workflow/diagram");
   fireEvent.click(workflow.getByRole("button", { name: "创建分步会话" }));

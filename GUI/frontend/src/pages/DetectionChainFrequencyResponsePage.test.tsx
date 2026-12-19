@@ -127,10 +127,10 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); mockApi.mockReset(); });
 
-it("按真实路由显示三 Tab，节点内编辑保留并从历史填回，预检失败不启动", async () => {
+it("按真实路由显示双 Tab，节点内编辑保留并从历史填回，预检失败不启动", async () => {
   renderPage();
   const tabs = screen.getByRole("tablist", { name: "实验视图" });
-  expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   const parameters = await openParameters("A07");
   fireEvent.change(parameters.getByLabelText("运行标签"), { target: { value: "edited" } });
   fireEvent.click(screen.getByRole("tab", { name: "历史" }));
@@ -181,10 +181,10 @@ it("分阶段分析绑定历史目录，独立于等待中的硬件会话", asyn
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ revision: 0, step_ids: ["B01", "B02", "B03"], analysis_parameters: {} });
 });
 
-it("三主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
+it("双主 Tab 保留交互流程图，运行与历史支持双向键盘切换", async () => {
   renderPage();
   const tablist = await screen.findByRole("tablist", { name: "实验视图" });
-  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史", "目标接线图"]);
+  expect(within(tablist).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["运行", "历史"]);
   expect(within(tablist).queryByRole("tab", { name: "架构" })).not.toBeInTheDocument();
   expect(document.querySelector('iframe[src^="/architecture/"]')).toBeNull();
   expect(await screen.findByRole("region", { name: "交互实验流程图" })).toBeVisible();

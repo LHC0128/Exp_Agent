@@ -212,14 +212,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .runs-toolbar input { flex: 1; max-width: 340px; }
 .runs-total { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .runs-more { display: flex; justify-content: center; margin-top: 12px; }
-.runs-wiring-note { color: var(--muted); font-size: 11px; margin: 0 0 12px; }
-.run-wiring { padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
-.run-wiring p { margin: 0; color: var(--text-3); font-size: 12px; }
-.run-wiring-meta code { color: var(--accent); background: var(--surface-3); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
-.run-wiring-status { font-weight: 600; color: var(--accent) !important; }
-.run-wiring details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
-.run-wiring ul { margin: 6px 0 0; padding-left: 20px; color: var(--text-3); font-size: 12px; line-height: 1.6; }
-.run-wiring-note { color: var(--faint) !important; font-size: 11px !important; }
 @media (max-width: 650px) { .run-summary { flex-direction: column; }.artifacts { justify-content: flex-start; } }
 @media (max-width: 650px) { .runs-toolbar { flex-wrap: wrap; }.runs-toolbar input { flex: 1 1 100%; max-width: none; }.runs-total { flex-basis: 100%; } }
 .mapping-add { margin-bottom: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
@@ -251,7 +243,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .updates-toolchain { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .updates-toolchain li { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding: 4px 0; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
-/* 实验页主 Tab（运行 / 历史 / 目标接线图）：下划线样式，选中项用主题色标出。 */
+/* 实验页主 Tab（运行 / 历史 / 接线清单）：下划线样式，选中项用主题色标出。 */
 .tab-strip { display: flex; gap: 4px; margin: 0 0 18px; border-bottom: 1px solid var(--border); }
 .tab-strip button { margin-bottom: -1px; padding: 10px 18px; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 650; }
 .tab-strip button:hover { background: transparent; color: var(--text-2); transform: none; }

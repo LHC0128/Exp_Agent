@@ -33,7 +33,7 @@ export function SetupsView() {
     finally { setPending(false); }
   };
   return <section className="setups-view" aria-label="装置管理">
-    <div className="config-toolbar"><div><h2>装置</h2><p>管理物理量映射与现场接线图的装置归属。</p></div><button className="secondary" disabled={pending || switching} onClick={() => void refresh().catch(() => {})}>刷新装置</button></div>
+    <div className="config-toolbar"><div><h2>装置</h2><p>管理各装置的物理量映射；接线记录由全部装置共用。</p></div><button className="secondary" disabled={pending || switching} onClick={() => void refresh().catch(() => {})}>刷新装置</button></div>
     {error && <p className="alert error" role="alert">{error}</p>}
     {(notice || switchNotice) && !error && <p className="alert success" role="status">{notice || switchNotice}</p>}
     {hardwareBusy && <p className="alert" role="status">硬件任务运行中，结束后再切换；新建、改名与归档也暂不可用。</p>}
@@ -43,7 +43,7 @@ export function SetupsView() {
       <label><span>装置名称</span><input required value={label} onChange={event => setLabel(event.target.value)} /></label>
       <label><span>复制来源</span><select value={copyFrom} onChange={event => setSource(event.target.value)}>{registry?.setups.map(setup => <option key={setup.id} value={setup.id}>{setup.label}{setup.archived ? "（已归档）" : ""}</option>)}</select></label>
       <button disabled={!registry || disabled || !label.trim() || !copyFrom}>创建装置</button>
-      <p className="setup-help">新建会复制来源装置的物理量映射与现场接线图，不改变当前装置</p>
+      <p className="setup-help">新建会复制来源装置的物理量映射，不改变当前装置</p>
     </form>
     {!registry ? <p role="status">正在读取装置…</p> : <div className="setup-table-scroll"><table className="setup-table">
       <thead><tr><th scope="col">装置名称</th><th scope="col">ID</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>

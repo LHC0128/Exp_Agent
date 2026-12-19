@@ -4,7 +4,7 @@
 
     物理量 Y_magnetic_field → 线圈 hh-y / cos-y（params/coils.yaml）
       ← 回路 y-dg-20261218（串联电阻） ← 驱动端点 DG4000 王湾xy CH2（params/mapping.yaml）
-      ⇐ 接线端口「王湾xy / ch2 / CH2 Output」在 current 中的连线（params/wiring.yaml，confirmed_on）
+      ⇐ 接线端口「王湾xy / ch2 / CH2 Output」在 current 中的连线（params/wiring.yaml）
 
 本模块只读这几份记录与端口档案，不连接仪器、不写文件。三份文件照旧各自编辑，这里只做拼接、核对与展示。
 

@@ -226,15 +226,12 @@ export function GenericExperimentPage({ initialDefinition }: { initialDefinition
     }
   };
 
-  if (definition?.archived) return <>
-    <section className="experiment-card">
-      <h1>{definition.title}</h1>
-      <p>此实验已归档，GUI 仅保留目录卡片，不提供运行或历史页面。</p>
-      {definition.archive_path && <p>代码归档：<code>{definition.archive_path}</code></p>}
-      <p>参数和历史数据仍保留。</p><Link to="/experiments">返回实验中心</Link>
-    </section>
-    <ExperimentViewTabs experimentId={experimentId} title={definition.title} value="target" onChange={setTab} views={["target"]} />
-  </>;
+  if (definition?.archived) return <section className="experiment-card">
+    <h1>{definition.title}</h1>
+    <p>此实验已归档，GUI 仅保留目录卡片，不提供运行或历史页面。</p>
+    {definition.archive_path && <p>代码归档：<code>{definition.archive_path}</code></p>}
+    <p>参数和历史数据仍保留。</p><Link to="/experiments">返回实验中心</Link>
+  </section>;
 
   return (
     <>
@@ -244,7 +241,7 @@ export function GenericExperimentPage({ initialDefinition }: { initialDefinition
         description={definition?.description || "读取实验定义与默认参数。"}
         experiment={definition}
       />
-      <ExperimentViewTabs experimentId={experimentId} title={definition?.title} value={tab} onChange={setTab} views={["run", "target"]} />
+      <ExperimentViewTabs experimentId={experimentId} wiringTarget={definition?.wiring_target} value={tab} onChange={setTab} pages={["run"]} />
       <div id={`${experimentId}-panel-run`} role="tabpanel" aria-labelledby={`${experimentId}-tab-run`} hidden={tab !== "run"}>
       <section className="experiment-card">
         {definition && (
