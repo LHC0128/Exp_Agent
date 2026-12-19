@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { formatSi } from "../units";
-import { ago, changeText, changeTone, deviceRows, formatValue, headline, monitorSummary, quantityValue, routeRecords } from "./monitor";
+import type { DeviceSnapshot } from "../../types/api";
+import { ago, deviceRows, formatValue, headline, monitorSummary, quantityValue, routeRecords, snapshotRecord } from "./monitor";
 import { MONITOR, NOW } from "./testData";
 import type { MonitorEntry } from "./types";
 
@@ -23,7 +24,7 @@ describe("按物理量归类", () => {
   it("按通道或节点分行；收尾关闭单独标记，解调器 enable 不算输出", () => {
     const rows = deviceRows(MONITOR.devices);
     expect(rows.map(row => [row.where, row.state, row.keys])).toEqual([
-      ["CH1", "on", ["Z_magnetic_field"]], ["CH2", "shut", []], ["sigouts 0", "on", ["Y_magnetic_field"]], ["demods 0", "none", []],
+      ["CH1", "on", ["Z_magnetic_field"]], ["CH2", "shut", []], ["信号输出 1", "on", ["Y_magnetic_field"]], ["demods 0", "none", []],
     ]);
   });
 
@@ -64,12 +65,21 @@ describe("数值与时间", () => {
   it("时间：秒、分，没有时间时写明", () => {
     expect([ago(NOW - 5, NOW), ago(NOW - 180, NOW), ago(null, NOW)]).toEqual(["5 s 前", "3 分前", "时间不明"]);
   });
+});
 
-  it("变更写物理量名，打开输出用提醒色，收尾用灰色", () => {
-    const [change] = MONITOR.changes;
-    expect(changeText(change)).toBe("Z方向磁场 · 输出 → 开");
-    expect(changeText({ ...change, mappings: [], quantity: "frequency", value: 5000 })).toBe("王湾z CH1 · 频率 → 5 kHz");
-    expect([changeTone(change), changeTone({ ...change, phase: "shutdown" }), changeTone({ ...change, value: false })]).toEqual(["warn", "muted", "accent"]);
+describe("仪器回读写成图上的一行", () => {
+  const at = new Date(NOW * 1000).toISOString();
+  it.each<[string, object, string | undefined, string | undefined]>([
+    ["信号源正弦", { type: "DG4000", channels: [{ output: true, shape: "SINusoid", frequency: 5000, amplitude: 2.92, offset: 0, voltage_unit: "Vpp" }] }, "on", "5 kHz 2.92 Vpp"],
+    ["信号源直流", { type: "DG900", channels: [{ output: false, shape: "DC", frequency: 1000, amplitude: 1, offset: 0.5, voltage_unit: "VPP" }] }, "off", "0.5 V"],
+    ["电流源", { type: "GS200", output: true, current_ma: 190 }, "on", "190 mA"],
+    ["锁相输出正弦", { type: "LOCKIN_SIGNAL_OUTPUT", enabled: true, offset_v: 0, amplitude_vpp: 0.2, frequency_hz: 5000 }, "on", "5 kHz 0.2 Vpp"],
+    ["锁相输出没有正弦", { type: "LOCKIN_SIGNAL_OUTPUT", enabled: false, offset_v: 0, amplitude_vpp: 0, frequency_hz: 5000 }, "off", "0 V"],
+    ["温控", { type: "TEC103", enabled: true, actual_temperature_c: 99.8 }, "on", "实际温度 (°C) 99.8"],
+    ["示波器不标", { type: "SDS" }, undefined, undefined],
+  ])("%s", (_, snapshot, state, text) => {
+    const record = snapshotRecord(snapshot as unknown as DeviceSnapshot, at);
+    expect([record?.state, record?.headline, record?.updated]).toEqual([state, text, record && NOW]);
   });
 });
 
@@ -78,7 +88,7 @@ describe("监控状态一句话", () => {
   const summary = (extra: object) => monitorSummary({ ...MONITOR, ...extra }, NOW, titleOf);
 
   it("运行中、安全收尾、没有任务", () => {
-    expect(summary({})).toEqual({ tone: "work", title: "正在运行 RF 灵敏度", detail: "阶段 scan · 1 s 前上报" });
+    expect(summary({})).toEqual({ tone: "work", name: "RF 灵敏度", title: "正在运行 RF 灵敏度", detail: "阶段 scan · 1 s 前上报" });
     expect(summary({ phase: "shutdown" }).detail).toBe("正在安全收尾 · 1 s 前");
     expect(summary({ job: null }).title).toBe("还没有运行记录");
   });

@@ -253,13 +253,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .generator-chip { padding: 3px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text-3); font-size: 11px; font-weight: 650; white-space: nowrap; }
 .generator-chip.mode-active { background: var(--info-soft); color: var(--info); }
-.generator-output { position: relative; flex: none; cursor: pointer; }
-.generator-output input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.generator-output span { display: inline-block; min-width: 78px; padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--bg); color: var(--text-3); font-size: 12px; font-weight: 800; text-align: center; letter-spacing: .03em; transition: .15s; }
-.generator-output.on span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.generator-output input:focus-visible + span { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-2) 20%, transparent); }
-.generator-output input:disabled + span { opacity: .55; cursor: not-allowed; }
-.generator-output.dirty span { outline: 2px solid var(--warn-2); outline-offset: 1px; }
 .generator-section-label { margin: 12px 0 5px; color: var(--text-3); font-size: 11px; font-weight: 650; }
 .generator-segment { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-3); }
 .generator-segment.dirty { border-color: var(--warn-2); }
@@ -275,7 +268,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px soli
 .generator-unit { position: absolute; right: 8px; bottom: 0; height: 38px; display: flex; align-items: center; color: var(--faint); font-size: 12px; pointer-events: none; }
 .generator-unit select { pointer-events: auto; border: 0; padding: 2px 0; background: transparent; color: var(--text-3); font-size: 12px; font-weight: 650; cursor: pointer; }
 .generator-param.dirty input { border-color: var(--warn-2); background: var(--warn-soft); }
-.generator-readback { display: block; margin-top: 3px; color: var(--warn); font-size: 10px; }
 .generator-mode-fields { margin-top: 10px; padding: 10px; border-radius: 7px; background: var(--surface-2); }
 .generator-panel .generator-advanced { margin-top: 12px; padding-top: 10px; }
 .generator-panel .generator-advanced > summary { font-size: 12px; }

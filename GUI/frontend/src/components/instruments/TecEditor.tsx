@@ -4,6 +4,7 @@ import { api } from "../../api";
 import type { ControlRoute, ControlTargetResponse, TecSnapshot } from "../../types/api";
 import { Field } from "../FormFields";
 import { Status } from "../Status";
+import { PendingChanges } from "./OutputSwitch";
 
 export function TecEditor({ snapshot, route, onSaved, onError }: {
   snapshot: TecSnapshot;
@@ -41,7 +42,10 @@ export function TecEditor({ snapshot, route, onSaved, onError }: {
         <Field label="传感器电阻 (kΩ，只读)" value={snapshot.resistance_kohm} disabled onChange={() => undefined} />
       </div>
       <div className="alert">允许范围：{snapshot.min_temperature_c}～{snapshot.max_temperature_c} °C。使能、输出模式和 PID 仅展示，不提供写入。</div>
-      <div className="panel-actions"><button disabled={saving} onClick={save}>{saving ? "应用中…" : "应用并回读"}</button></div>
+      <div className="panel-actions">
+        <PendingChanges changes={target === snapshot.target_temperature_c ? [] : [{ name: "目标温度", from: `${snapshot.target_temperature_c} °C`, to: `${target} °C` }]} />
+        <button disabled={saving} onClick={save}>{saving ? "应用中…" : "应用并回读"}</button>
+      </div>
     </section>
   </>;
 }

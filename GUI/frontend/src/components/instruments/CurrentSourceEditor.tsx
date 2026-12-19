@@ -15,6 +15,8 @@ import type {
 } from "../../types/api";
 import { Field, SelectField } from "../FormFields";
 import { Status } from "../Status";
+import { formatSi } from "../units";
+import { OutputSwitch, PendingChanges } from "./OutputSwitch";
 
 type CurrentSourceEditorProps = {
   snapshot: CurrentSourceSnapshot;
@@ -63,32 +65,13 @@ function GS200Editor({
   onError,
 }: EditorCallbacks & { snapshot: GS200Snapshot }) {
   const [currentMa, setCurrentMa] = useState<number | null>(snapshot.current_ma);
-  const [output, setOutput] = useState(snapshot.output);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    setCurrentMa(snapshot.current_ma);
-    setOutput(snapshot.output);
-  }, [snapshot]);
+  useEffect(() => setCurrentMa(snapshot.current_ma), [snapshot]);
 
-  const save = async () => {
+  const save = async (settings: CurrentSourceSettings) => {
     setError("");
-    const enablingOutput = !snapshot.output && output;
-    if (output && currentMa === null) {
-      setError("开启输出前必须输入有效的电流设定值。");
-      return;
-    }
-    if (enablingOutput && !window.confirm(
-      `确认开启主磁场输出？\n即将输出 ${currentMa} mA。`,
-    )) return;
-
-    const settings: CurrentSourceSettings = {
-      output,
-      confirm_output_enable: enablingOutput,
-    };
-    if (currentMa !== null) settings.current_ma = currentMa;
-
     setSaving(true);
     try {
       onSaved(await updateCurrentSource(route, settings));
@@ -101,6 +84,8 @@ function GS200Editor({
   };
 
   const currentMode = snapshot.source_function.toUpperCase().startsWith("CURR");
+  const text = (value: number | null) => value === null ? "未知" : formatSi(value / 1000, "A", 9);
+  const changes = currentMa === snapshot.current_ma ? [] : [{ name: "电流", from: text(snapshot.current_ma), to: text(currentMa) }];
   return (
     <>
       <div className="workspace-head">
@@ -119,16 +104,9 @@ function GS200Editor({
       <section className="panel current-source-panel">
         <div className="panel-head">
           <div><small>MAIN MAGNETIC FIELD</small><h3>主磁场电流输出</h3></div>
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={output}
-              disabled={saving}
-              onChange={(event) => setOutput(event.target.checked)}
-            />
-            <span />
-          </label>
         </div>
+        <OutputSwitch on={snapshot.output} busy={saving} openWith={currentMa === null ? undefined : text(currentMa)}
+          onSet={(output) => void save(output ? { current_ma: currentMa!, output, confirm_output_enable: true } : { output })} />
         <div className="form-grid">
           <Field
             label="电流设定值 (mA)"
@@ -139,16 +117,19 @@ function GS200Editor({
             disabled={saving}
             onChange={setCurrentMa}
           />
-          <label><span>源模式（只读）</span><input value={snapshot.source_function} disabled readOnly /></label>
-          <Field label="电流量程 (mA，只读)" value={snapshot.current_range_ma} disabled onChange={() => undefined} />
-          <Field label="限压 (V，只读)" value={snapshot.voltage_limit_v} disabled onChange={() => undefined} />
-          <Field label="限流 (mA，只读)" value={snapshot.current_limit_ma} disabled onChange={() => undefined} />
         </div>
+        <details className="generator-advanced"><summary>量程与限值（只读）</summary><div className="form-grid">
+          <label><span>源模式</span><input value={snapshot.source_function} disabled readOnly /></label>
+          <Field label="电流量程 (mA)" value={snapshot.current_range_ma} disabled onChange={() => undefined} />
+          <Field label="限压 (V)" value={snapshot.voltage_limit_v} disabled onChange={() => undefined} />
+          <Field label="限流 (mA)" value={snapshot.current_limit_ma} disabled onChange={() => undefined} />
+        </div></details>
         <div className="alert">
           允许范围：{snapshot.min_current_ma}～{snapshot.max_current_ma} mA。界面显示的是设备设定值，不是独立测量值。
         </div>
         <div className="panel-actions">
-          <button disabled={saving} onClick={() => void save()}>
+          <PendingChanges changes={changes} />
+          <button disabled={saving || currentMa === null} onClick={() => void save({ current_ma: currentMa! })}>
             {saving ? "应用中…" : "应用并回读"}
           </button>
         </div>
@@ -182,7 +163,6 @@ function Keithley6221Editor({
 }: EditorCallbacks & { snapshot: Keithley6221Snapshot }) {
   const [view, setView] = useState<SourceView>("dc");
   const [currentMa, setCurrentMa] = useState(snapshot.current_ma);
-  const [output, setOutput] = useState(snapshot.output);
   const [autorange, setAutorange] = useState(snapshot.autorange);
   const [currentRangeMa, setCurrentRangeMa] = useState(snapshot.current_range_ma);
   const [complianceV, setComplianceV] = useState(snapshot.compliance_v);
@@ -217,7 +197,6 @@ function Keithley6221Editor({
 
   useEffect(() => {
     setCurrentMa(snapshot.current_ma);
-    setOutput(snapshot.output);
     setAutorange(snapshot.autorange);
     setCurrentRangeMa(snapshot.current_range_ma);
     setComplianceV(snapshot.compliance_v);
@@ -255,14 +234,15 @@ function Keithley6221Editor({
     }
   };
 
-  const saveDc = async () => {
+  const saveDc = async (output = snapshot.output) => {
     const rangeChanged = !autorange && currentRangeMa !== snapshot.current_range_ma;
     const disruptive = autorange !== snapshot.autorange
       || rangeChanged
       || outputResponse !== snapshot.output_response;
     const requiresConfirmation = output && (!snapshot.output || disruptive);
-    if (requiresConfirmation && !window.confirm(
-      `确认开启 Keithley 6221 直流输出？\n即将输出 ${numberLabel(currentMa)} mA。`,
+    // 打开输出已在 OutputSwitch 里确认过；输出开着时改量程或响应会中断输出，另外确认。
+    if (requiresConfirmation && snapshot.output && !window.confirm(
+      `改量程或输出响应会中断 Keithley 6221 输出，然后以 ${numberLabel(currentMa)} mA 重新打开。继续？`,
     )) return;
 
     const settings: CurrentSourceSettings = {
@@ -431,11 +411,9 @@ function Keithley6221Editor({
         <section className="panel current-source-panel">
           <div className="panel-head">
             <div><small>DIRECT CURRENT</small><h3>直流输出</h3></div>
-            <label className="switch" title="输出">
-              <input type="checkbox" checked={output} disabled={saving} onChange={(event) => setOutput(event.target.checked)} />
-              <span />
-            </label>
           </div>
+          <OutputSwitch on={snapshot.output} busy={saving} openWith={`${numberLabel(currentMa)} mA`}
+            onSet={(output) => void (output ? saveDc(true) : send({ output: false }))} />
           <div className="form-grid">
             <Field label="电流 (mA)" value={currentMa} min={snapshot.min_current_ma} max={snapshot.max_current_ma} step="any" disabled={saving} onChange={setCurrentMa} />
             <div className="binary-field"><span>自动量程</span><label className="switch"><input type="checkbox" checked={autorange} disabled={saving} onChange={(event) => setAutorange(event.target.checked)} /><span /></label></div>

@@ -1,9 +1,10 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { canReassign, capabilityText, COIL_STATE, loopStatusText, ohmText, turnsText, type ExperimentView } from "./classify";
-import { ago, OUTPUT_STATE, type RouteRecord } from "./monitor";
-import { WiringPath, WiringPill } from "./QuantityTable";
+import type { ControlTargets } from "../instruments/useControlTargets";
+import { canReassign, capabilityText, COIL_STATE, coilName, loopStatusText, ohmText, turnsText, WIRING_STATUS, type ExperimentView } from "./classify";
+import { ControlBlock } from "./ControlBlock";
+import type { RouteRecord } from "./monitor";
 import type { Coil, Feed, Quantity, Selection } from "./types";
 
 type DetailProps = {
@@ -14,6 +15,8 @@ type DetailProps = {
   records: Map<string, RouteRecord>;
   now: number;
   restored: boolean;
+  controls: ControlTargets;
+  running?: string;
   experiment?: ExperimentView;
   onSelect: (selection: Selection) => void;
   onReassign: (quantity: Quantity) => void;
@@ -47,10 +50,18 @@ function CoilFacts({ coil }: { coil: Coil }) {
   );
 }
 
-function QuantityDetail({ quantity, coils, quantities, labels, record, now, restored, experiment, onSelect, onReassign }:
+/** 默认折叠的一节；note 写在标题旁，提醒里面有需要看的内容。 */
+function Fold({ title, note, open, children }: { title: string; note?: ReactNode; open?: boolean; children: ReactNode }) {
+  return <details className="sd-fold" open={open}><summary>{title}{note}</summary>{children}</details>;
+}
+
+const endpointText = (item: { device: string; port: string }) => `${item.device} / ${item.port}`;
+
+function QuantityDetail({ quantity, coils, quantities, labels, experiment, onSelect, onReassign, ...control }:
   { quantity: Quantity; record?: RouteRecord } & Omit<DetailProps, "selection" | "records" | "onClose">) {
   const inventory = (quantity.coils ?? []).map(item => ({ item, coil: coils.find(coil => coil.id === item.id) }));
-  const { loop, timing } = quantity;
+  const { loop, timing, wiring } = quantity;
+  const status = WIRING_STATUS[wiring.status];
   const gap = experiment?.gaps.get(quantity.key);
   const feed = (item: Feed) => {
     const source = quantities.find(other => other.key === item.key);
@@ -59,7 +70,8 @@ function QuantityDetail({ quantity, coils, quantities, labels, record, now, rest
   return (
     <>
       {gap && <div className="sd-gap" role="note"><b>✕ 所选实验需要：{gap.missing}</b><span>改法：{gap.fix}</span></div>}
-      <Block title="从端口到线圈">
+      <ControlBlock quantity={quantity} {...control} />
+      <Fold title="接线与换端口" open={wiring.status === "mismatch"} note={(wiring.status === "mismatch" || wiring.status === "unwired") && <span className={`st-pill ${status.tone}`}>{status.label}</span>}>
         <ol className="sd-chain">
           <li><small>仪器端口</small><strong>{quantity.short_text}</strong><span>{quantity.device_label ?? quantity.device_id ?? "设备没登记"}{quantity.model && ` · ${quantity.model}`}</span></li>
           {loop?.registered ? (loop.series ?? []).map((part, index) => <li key={index} className="part"><small>串联</small><span>{part.name}</span><strong className={part.ohm === null || part.ohm === undefined ? "missing" : undefined}>{ohmText(part.ohm)}</strong></li>)
@@ -70,30 +82,23 @@ function QuantityDetail({ quantity, coils, quantities, labels, record, now, rest
         </ol>
         {loop?.registered && <p className="muted">{loop.label}{loopStatusText(loop) && `（${loopStatusText(loop)}）`}{typeof loop.series_ohm === "number" && `，串联合计 ${loop.series_ohm} Ω`}</p>}
         {loop?.note && <details><summary>回路备注</summary><p>{loop.note}</p></details>}
-        {canReassign(quantity) && <button type="button" onClick={() => onReassign(quantity)}>换端口</button>}
-      </Block>
-      <Block title="程序记录的设置">
-        {record ? <>
-          <p><b className={`sd-state ${record.state}`}>{OUTPUT_STATE[record.state].mark} {OUTPUT_STATE[record.state].text}</b> {restored ? "上次存盘的记录，" : ""}{ago(record.updated, now)}</p>
-          <dl className="sd-facts">{record.items.map((item, index) => [<dt key={`t${index}`}>{item.name}</dt>, <dd key={`d${index}`} className="mono">{item.value}{item.read !== undefined && <small>（读回 {item.read}）</small>}</dd>])}</dl>
-          <p className="muted">这是程序写入和读回时留下的记录，不是仪器现在的读数。</p>
-        </> : <p className="muted">没有记录。</p>}
-      </Block>
-      {inventory.map(({ coil }) => coil && <Block key={coil.id} title={coil.label}><CoilFacts coil={coil} /></Block>)}
-      {quantity.capabilities && quantity.capabilities.length > 0 && <Block title="这个端口能输出">
-        <span className="st-caps">{quantity.capabilities.map(name => <span key={name} className="st-cap" title={labels[name] ?? name}>{capabilityText(name, labels)}</span>)}</span>
-      </Block>}
-      <Block title="接线记录">
-        <p><WiringPill quantity={quantity} /></p><WiringPath quantity={quantity} />
-        {quantity.wiring.status !== "consistent" && <p className="muted">{quantity.wiring.reason}</p>}
-      </Block>
-      <Block title="触发与时钟">
-        <dl className="sd-facts">
-          <dt>触发</dt><dd>{timing?.trigger?.length ? timing.trigger.map((item, index) => <div key={index}>{feed(item)}</div>) : "没有接线记录"}</dd>
-          <dt>时钟</dt><dd>{timing?.clock ? feed(timing.clock) : "没有接线记录"}</dd>
-        </dl>
-      </Block>
-      <Block title="配置键"><p><code>{quantity.key}</code>{(quantity.aliases ?? []).length > 0 && <span className="muted">，别名 {(quantity.aliases ?? []).join("、")}</span>}</p></Block>
+        <p title={status.hint}>{status.label}{wiring.status !== "consistent" && `：${wiring.reason}`}</p>
+        {wiring.port && (wiring.path ?? []).length > 0 && <p className="st-path mono" aria-label={`${quantity.label} 接线通路`}>{[wiring.port, ...wiring.path!].map(endpointText).join(" → ")}</p>}
+        {canReassign(quantity) && <button type="button" className="secondary" onClick={() => onReassign(quantity)}>换端口</button>}
+      </Fold>
+      <Fold title="线圈、触发等资料">
+        {inventory.map(({ coil }) => coil && <Block key={coil.id} title={coil.label}><CoilFacts coil={coil} /></Block>)}
+        {quantity.capabilities && quantity.capabilities.length > 0 && <Block title="这个端口能输出">
+          <span className="st-caps">{quantity.capabilities.map(name => <span key={name} className="st-cap" title={labels[name] ?? name}>{capabilityText(name, labels)}</span>)}</span>
+        </Block>}
+        <Block title="触发与时钟">
+          <dl className="sd-facts">
+            <dt>触发</dt><dd>{timing?.trigger?.length ? timing.trigger.map((item, index) => <div key={index}>{feed(item)}</div>) : "没有接线记录"}</dd>
+            <dt>时钟</dt><dd>{timing?.clock ? feed(timing.clock) : "没有接线记录"}</dd>
+          </dl>
+        </Block>
+        <Block title="配置键"><p><code>{quantity.key}</code>{(quantity.aliases ?? []).length > 0 && <span className="muted">，别名 {(quantity.aliases ?? []).join("、")}</span>}</p></Block>
+      </Fold>
     </>
   );
 }
@@ -113,7 +118,7 @@ function CoilDetail({ coil, quantities, onSelect }: { coil: Coil; quantities: Qu
   );
 }
 
-/** 图右侧的详情：一路信号的完整链，或一个线圈的资料。 */
+/** 图右侧的详情：一路信号的控制与接线，或一个线圈的资料。 */
 export function DetailPanel(props: DetailProps) {
   const { selection, quantities, coils, onClose } = props;
   const quantity = selection.kind === "quantity" ? quantities.find(item => item.key === selection.key) : undefined;
@@ -122,7 +127,7 @@ export function DetailPanel(props: DetailProps) {
   return (
     <aside className="sd-detail" aria-label="详情" onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
       <header>
-        <div><h2>{quantity?.label ?? coil!.label}</h2>{coil && <span className={`sd-coil-state ${coil.state}`}>{COIL_STATE[coil.state]}</span>}</div>
+        <div><h2>{quantity?.label ?? coil!.label}</h2>{quantity && <p className="muted">{quantity.short_text}{quantity.coils?.length ? ` → ${coilName(quantity)}` : ""}</p>}{coil && <span className={`sd-coil-state ${coil.state}`}>{COIL_STATE[coil.state]}</span>}</div>
         <button type="button" className="secondary" aria-label="关闭详情" onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </header>
       {quantity ? <QuantityDetail {...props} quantity={quantity} record={props.records.get(quantity.key)} />

@@ -28,7 +28,7 @@ export function ExperimentPanel({ item, quantities, labels }: { item: Experiment
   return (
     <section className="st-card sd-experiment" aria-label="所选实验">
       <div className="st-card-head">
-        <h2>{item.title}<span className={`st-pill ${item.runnable ? "ok" : "bad"}`}>{item.runnable ? "✓ 能运行" : "✕ 不能运行"}</span></h2>
+        <h2>{item.title}</h2>
         <Link to={`/experiments/${item.id}`}>去实验页</Link>
       </div>
       {errors.length > 0 && <ul className="st-errors">{errors.map(text => {

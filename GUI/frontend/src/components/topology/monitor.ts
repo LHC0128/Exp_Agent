@@ -1,5 +1,6 @@
+import type { DeviceSnapshot } from "../../types/api";
 import { formatSi, trim } from "../units";
-import type { MonitorChange, MonitorDevice, MonitorEntry, MonitorResponse } from "./types";
+import type { MonitorDevice, MonitorEntry, MonitorResponse } from "./types";
 
 /** 输出开关：信号源与电流源的 output、激光 emission、锁相 sigouts/<n>/on。Burst、调制、解调器的开关不算输出。 */
 const OUTPUT_SWITCH = /^(output|emission|laser_emission|sigouts\/\d+\/on)$/;
@@ -43,7 +44,7 @@ const QUANTITIES: [RegExp, string, string?][] = [
   [/^(shape|apply_wave)$/, "波形"], [/^current$/, "电流", "A"], [/^phase(_adjust)?$/, "相位 (°)"], [/^burst_state$/, "Burst"], [/^mod_state$/, "调制"],
   [/^output_load$/, "负载"], [/^voltage_unit$/, "幅度单位"], [/^sigouts\/\d+\/amplitudes\/\d+$/, "正弦幅度", "Vpk"], [MIXER_SWITCH, "正弦"], [/^sigouts\/\d+\/range$/, "量程", "V"],
   [/^demods\/\d+\/rate$/, "采样率", "Sa/s"], [/^demods\/\d+\/timeconstant$/, "时间常数", "s"], [/^demods\/\d+\/order$/, "滤波阶数"],
-  [/^laser_current_ma$/, "激光电流 (mA)"], [/^laser_temperature_c$/, "激光温度 (°C)"],
+  [/^actual_temperature_c$/, "实际温度 (°C)"], [/^laser_current_ma$/, "激光电流 (mA)"], [/^laser_temperature_c$/, "激光温度 (°C)"],
 ];
 const describe = (quantity: string) => QUANTITIES.find(([pattern]) => pattern.test(shortQuantity(quantity)));
 export const quantityName = (quantity: string) => describe(quantity)?.[1] ?? shortQuantity(quantity);
@@ -139,15 +140,41 @@ export function routeRecords(devices: MonitorDevice[]): Map<string, RouteRecord>
   return new Map(Array.from(groups, ([key, entries]) => [key, toRecord(entries)]));
 }
 
+/** 读到的仪器当前值里能标在图上的几项；示波器和锁相解调没有输出，不标。 */
+function snapshotValues(snapshot: DeviceSnapshot): Record<string, unknown> | undefined {
+  switch (snapshot.type) {
+    case "DG4000": case "DG900": {
+      const [{ output, shape, frequency, amplitude, offset, voltage_unit }] = snapshot.channels;
+      return { output, shape, frequency, amplitude, offset, voltage_unit: voltage_unit?.toUpperCase() };
+    }
+    case "GS200": case "6221": return { output: snapshot.output, current: snapshot.current_ma === null ? null : snapshot.current_ma / 1000 };
+    case "LOCKIN_SIGNAL_OUTPUT": return {
+      output: snapshot.enabled, offset: snapshot.offset_v, ...(snapshot.amplitude_vpp ? { amplitude: snapshot.amplitude_vpp, frequency: snapshot.frequency_hz } : {}),
+    };
+    case "TEC103": return { output: snapshot.enabled, actual_temperature_c: snapshot.actual_temperature_c };
+    case "DLC_PRO": return { emission: snapshot.laser_emission, laser_current_ma: snapshot.current_actual_ma };
+    default: return undefined;
+  }
+}
+
+/** 把一次仪器回读写成和程序记录同样的形式，标在图上。 */
+export function snapshotRecord(snapshot: DeviceSnapshot, readAt: string): RouteRecord | undefined {
+  const values = snapshotValues(snapshot);
+  const timestamp = Date.parse(readAt) / 1000;
+  return values && toRecord(Object.entries(values).filter(([, value]) => value !== null && value !== undefined)
+    .map(([quantity, value]) => ({ channel: null, quantity, set: null, read: { value, method: "", timestamp, phase: null }, mappings: [] })));
+}
+
 export type DeviceRow = RouteRecord & { id: string; keys: string[]; label: string; where: string; device: string };
 
 function rowKey(entry: MonitorEntry): string {
   if (entry.channel !== null) return `CH${entry.channel}`;
   const node = shortQuantity(entry.quantity).match(/^(\w+)\/(\d+)\//);
-  return node ? `${node[1]} ${node[2]}` : "整机";
+  if (!node) return "整机";
+  return node[1] === "sigouts" ? `信号输出 ${Number(node[2]) + 1}` : `${node[1]} ${node[2]}`;
 }
 
-/** 按设备和通道分行，供「打开的输出」和「没有对应物理量的记录」使用。 */
+/** 按设备和通道分行，用来找图上没有的输出。 */
 export function deviceRows(devices: MonitorDevice[]): DeviceRow[] {
   return devices.flatMap(device => {
     const groups = new Map<string, MonitorEntry[]>();
@@ -173,34 +200,22 @@ export function ago(timestamp: number | null | undefined, now: number): string {
   return date.toDateString() === today.toDateString() ? time : `${date.getMonth() + 1}-${date.getDate()} ${time}`;
 }
 
-export const clock = (timestamp: number) => new Date(timestamp * 1000).toLocaleTimeString("zh-CN", { hour12: false });
-
-export function changeText(change: MonitorChange): string {
-  const target = change.mappings.map(item => item.label).join(" / ") || `${change.device_label}${change.channel !== null ? ` CH${change.channel}` : ""}`;
-  return `${target} · ${quantityName(change.quantity)} → ${quantityValue(change.quantity, change.value)}`;
-}
-
-export function changeTone(change: MonitorChange): string {
-  if (change.phase === "shutdown") return "muted";
-  return OUTPUT_SWITCH.test(shortQuantity(change.quantity)) && isOn(change.value) ? "warn" : "accent";
-}
-
 export const isActive = (data: MonitorResponse) => data.job?.status === "queued" || data.job?.status === "running";
 
 /** 监控状态一句话；tone 决定颜色，文字本身说明状态。 */
-export function monitorSummary(data: MonitorResponse, now: number, titleOf: (id: string) => string | undefined): { tone: "idle" | "work" | "ok" | "bad"; title: string; detail: string } {
+export function monitorSummary(data: MonitorResponse, now: number, titleOf: (id: string) => string | undefined): { tone: "idle" | "work" | "ok" | "bad"; name: string; title: string; detail: string } {
   const { job } = data;
-  if (!job) return { tone: "idle", title: "还没有运行记录", detail: "从 GUI 运行实验后，图上会显示程序设置的值" };
+  if (!job) return { tone: "idle", name: "", title: "还没有运行记录", detail: "" };
   const id = job.kind.replace(/^experiment:/, "");
   const name = titleOf(id) ?? id.replace(/^script:/, "脚本 ");
   if (isActive(data)) {
     const detail = data.phase === "shutdown" ? `正在安全收尾 · ${ago(data.updated_at, now)}` : `阶段 ${job.stage} · ${data.updated_at ? `${ago(data.updated_at, now)}上报` : "还没有上报"}`;
-    return { tone: "work", title: `正在运行 ${name}`, detail };
+    return { tone: "work", name, title: `正在运行 ${name}`, detail };
   }
   const verdict = job.status === "completed" ? "已完成" : job.status === "cancelled" ? "已取消" : "失败";
   const saved = data.restored ? "上次存盘的记录" : "最近一次运行";
   return {
-    tone: job.status === "completed" ? "ok" : "bad", title: `${saved}：${name} ${verdict}`,
+    tone: job.status === "completed" ? "ok" : "bad", name, title: `${saved}：${name} ${verdict}`,
     detail: `${data.updated_at ? `记录于 ${ago(data.updated_at, now)}` : "没有上报仪器状态"}${data.updated_at && !data.final ? "，没收到最终状态，可能不完整" : ""}`,
   };
 }

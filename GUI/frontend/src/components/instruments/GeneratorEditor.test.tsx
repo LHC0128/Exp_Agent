@@ -21,7 +21,7 @@ const CHANNEL: GeneratorChannelSnapshot = {
   readback_errors: [],
 };
 
-function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: GeneratorSnapshot["type"] = "DG900", mappingKey = "Pump_laser_power") {
+function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: GeneratorSnapshot["type"] = "DG900", mappingKey = "Pump_laser_power", compact = false) {
   const snapshot: GeneratorSnapshot = {
     id: "source", type, label: "信号源", resource: "fake", short_resource: "fake",
     idn: "RIGOL,fake", reference_clock: "EXT", options: {},
@@ -30,7 +30,7 @@ function renderChannel(channel: Partial<GeneratorChannelSnapshot> = {}, type: Ge
   const onSaved = vi.fn();
   const view = render(<GeneratorEditor snapshot={snapshot}
     route={{ mappingKey, deviceLibraryRevision: "devices-v1", physicalMappingRevision: "mapping-v1" }}
-    onSaved={onSaved} onError={vi.fn()} />);
+    onSaved={onSaved} onError={vi.fn()} compact={compact} />);
   return { ...view, onSaved };
 }
 
@@ -127,25 +127,60 @@ it("切换到 DC 后只剩电平，提交 DC 与 Vpp", async () => {
   expect(JSON.parse(String(mockApi.mock.calls[0][1]?.body)).settings).toMatchObject({ shape: "DC", voltage_unit: "VPP" });
 });
 
-it("改动后计数、高亮并显示仪器回读，撤销恢复回读值", () => {
+it("改动后高亮并列出原值到新值，撤销恢复回读值", () => {
   renderChannel({ shape: "SINusoid", amplitude: 0.037, load: 50 });
   expect(screen.getByRole("status")).toHaveTextContent("与仪器一致");
   expect(screen.getByRole("button", { name: "撤销" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("幅度"), { target: { value: "0.05" } });
-  expect(screen.getByRole("status")).toHaveTextContent("1 项未应用");
-  const cell = screen.getByLabelText("幅度").closest(".generator-param")!;
-  expect(cell).toHaveClass("dirty");
-  expect(cell).toHaveTextContent("仪器 0.037 Vpp");
+  fireEvent.change(screen.getByLabelText("频率"), { target: { value: "6000" } });
+  expect(screen.getByRole("status")).toHaveTextContent("未应用：频率 1 → 6 kHz；幅度 37 → 50 mVpp");
+  expect(screen.getByLabelText("幅度").closest(".generator-param")).toHaveClass("dirty");
   fireEvent.click(screen.getByRole("button", { name: "撤销" }));
   expect(screen.getByRole("status")).toHaveTextContent("与仪器一致");
   expect(screen.getByLabelText("幅度")).toHaveValue(0.037);
 });
 
-it("输出按钮显示 ON/OFF 文字", () => {
-  renderChannel({ shape: "SINusoid", output: false, load: 50 });
-  expect(screen.getByText("输出 OFF")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("checkbox", { name: "输出" }));
-  expect(screen.getByText("输出 ON")).toBeInTheDocument();
+const sent = (index = 0) => JSON.parse(String(mockApi.mock.calls[index][1]?.body)).settings;
+
+it("打开输出要确认，写明表单里的数值，确认后连同数值一起写入", async () => {
+  const { onSaved } = renderChannel({ shape: "SINusoid", output: false, load: 50 });
+  expect(screen.getByText("输出关着")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("频率"), { target: { value: "5000" } });
+  fireEvent.click(screen.getByRole("button", { name: "打开输出" }));
+  expect(screen.getByRole("group", { name: "确认打开输出" })).toHaveTextContent("将以 正弦 · 5 kHz · 0.1 Vpp · 偏置 0.3 V 打开输出");
+  expect(mockApi).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "确认打开" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  expect(sent()).toMatchObject({ output: true, frequency: 5000, amplitude: 0.1, offset: 0.3 });
+});
+
+it("关闭输出点一下就写入，不带其他参数；应用参数不带输出开关", async () => {
+  const { onSaved } = renderChannel({ shape: "SINusoid", load: 50 });
+  fireEvent.change(screen.getByLabelText("频率"), { target: { value: "5000" } });
+  fireEvent.click(screen.getByRole("button", { name: "应用并回读" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+  expect(sent()).not.toHaveProperty("output");
+  fireEvent.click(screen.getByRole("button", { name: "关闭输出" }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+  expect(sent(1)).toEqual({ output: false });
+});
+
+it("Z 任意波只能关闭输出", () => {
+  renderChannel({ shape: "USER", load: 50 }, "DG4000", "Z_magnetic_field");
+  expect(screen.getByRole("button", { name: "关闭输出" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "应用并回读" })).toBeDisabled();
+  cleanup();
+  renderChannel({ shape: "USER", load: 50, output: false }, "DG4000", "Z_magnetic_field");
+  expect(screen.getByRole("button", { name: "打开输出" })).toBeDisabled();
+});
+
+it("窄栏只露出频率、幅度和偏置，其余并进折叠区", () => {
+  const { container } = renderChannel({ shape: "SINusoid", load: 50 }, "DG4000", "Pump_laser_power", true);
+  const open = (element: Element) => !element.closest("details");
+  expect(Array.from(container.querySelectorAll(".generator-params label > span")).filter(open).map(label => label.textContent)).toEqual(["频率", "幅度", "偏置"]);
+  expect(open(screen.getByRole("radiogroup", { name: "波形", hidden: true }))).toBe(false);
+  expect(open(screen.getByLabelText("相位"))).toBe(false);
+  expect(screen.getByText("正弦")).toHaveClass("generator-chip");
 });
 
 it("运行模式三选一：Burst 展开参数并提交起始相位，连续关闭调制与 Burst", async () => {
@@ -168,10 +203,10 @@ it("运行模式三选一：Burst 展开参数并提交起始相位，连续关�
 it("未知单位仍允许独立关闭输出，不重写其它参数", async () => {
   const { onSaved } = renderChannel({ shape: "SINusoid", voltage_unit: null });
   expect(screen.getByLabelText("幅度")).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox", { name: "输出" }));
-  fireEvent.click(screen.getByRole("button", { name: "应用并回读" }));
+  expect(screen.getByRole("button", { name: "应用并回读" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "关闭输出" }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-  expect(JSON.parse(String(mockApi.mock.calls[0][1]?.body)).settings).toEqual({ output: false });
+  expect(sent()).toEqual({ output: false });
 });
 
 it("只读通道不能修改单位", () => {
@@ -203,7 +238,7 @@ it("channelNumbers 只渲染指定通道，写入与撤销仍按原通道定位"
   const item = screen.getByRole("region", { name: "CH2 时序信号2" });
   expect(within(item).getByLabelText("幅度")).toHaveValue(5);
   fireEvent.change(within(item).getByLabelText("幅度"), { target: { value: "4" } });
-  expect(within(item).getByRole("status")).toHaveTextContent("1 项未应用");
+  expect(within(item).getByRole("status")).toHaveTextContent("未应用：幅度 5 → 4 Vpp");
   fireEvent.click(within(item).getByRole("button", { name: "撤销" }));
   expect(within(item).getByLabelText("幅度")).toHaveValue(5);
   fireEvent.change(within(item).getByLabelText("幅度"), { target: { value: "4" } });
