@@ -147,7 +147,7 @@ class WiringPlan(_WiringModel):
 
 
 class WiringCurrent(WiringPlan):
-    """当前接线：连线与设置，加对照背板确认的日期（YYYY-MM-DD）；None 表示草稿或尚未确认。"""
+    """当前接线：连线与设置。``confirmed_on`` 是早期人工确认流程的日期，只为兼容旧记录保留读取。"""
 
     confirmed_on: str | None = None
 
@@ -227,7 +227,7 @@ class WiringBody(_WiringModel):
 
 
 class WiringResponse(WiringDocument):
-    """清单本身加每个目标展开后的完整接线；展开结果供比较与画布显示，不写回文件。"""
+    """清单本身加每个目标展开后的完整接线；展开结果供比较与接线清单使用，不写回文件。"""
 
     revision: NonEmptyString
     issues: list[str] = Field(default_factory=list)
