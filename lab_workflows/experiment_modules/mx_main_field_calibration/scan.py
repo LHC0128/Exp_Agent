@@ -8,28 +8,15 @@ from .models import MxMainFieldCalibrationParams
 
 
 def build_main_field_axis(params: MxMainFieldCalibrationParams) -> np.ndarray:
-    count = int(
-        round(
-            (params.main_field_stop_ma - params.main_field_start_ma)
-            / params.main_field_step_ma
-        )
-    )
-    return np.linspace(
-        params.main_field_start_ma,
-        params.main_field_stop_ma,
-        count + 1,
-        dtype=float,
-    )
+    """实际扫描的电流点；跨零扫描时不含过零附近扫频下限不大于 0 Hz 的点。"""
+    return np.asarray(params.scan_currents_ma(), dtype=float)
 
 
 def predicted_center_hz(
     params: MxMainFieldCalibrationParams, current_ma: float
 ) -> float:
-    return float(
-        params.main_field_reference_frequency_hz
-        + params.main_field_initial_hz_per_ma
-        * (float(current_ma) - params.main_field_reference_current_ma)
-    )
+    """预测共振频率，恒为正；场的符号见 ``params.signed_center_hz``。"""
+    return abs(params.signed_center_hz(current_ma))
 
 
 def build_frequency_axis(

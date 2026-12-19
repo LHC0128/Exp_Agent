@@ -13,7 +13,7 @@ from ...steps import routed_signal_generator
 from ..mx_y_rf_sensitivity import acquisition as r_acquisition
 from ..test_mapping_fixtures import declare_lockin, set_existing_lockin_demod_device_id
 from ..z_chain_common.drive_fixtures import y_on_dg_file, y_on_lockin_file
-from . import workflow, preparation, excitation, acquisition, _helpers
+from . import analysis, workflow, preparation, excitation, acquisition, _helpers
 from .models import MxMainFieldCalibrationParams
 from .stages import ACQUISITION, FINISH_ID, definition
 
@@ -194,6 +194,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2",
         enabled=True, cancel=False, fault_index=None, acquire_error=None, restore_error=False,
         clock_error=False, bad_quality=False, gs200=FakeGS200(), tec=FakeTEC(), lockin=None)
     rig.params = params or small_params()
+    rig.center_hz = lambda current_ma: 90000 + 1000 * (current_ma - 7)
     for config in mapping.values():
         if config["instrument"] == "signal_generator":
             rig.generators.setdefault(config["resource"], FakeSignal(config["resource"], rig))
@@ -253,7 +254,7 @@ def install_rig(root, monkeypatch, params=None, *, progress=False, lockin="HF2",
         if rig.fault_index == index:
             raise rig.acquire_error or WorkflowCancelled("模拟取消")
         kwargs["cancellation_check"]()
-        center = 90000 + 1000 * (rig.gs200.current * 1000 - 7)
+        center = rig.center_hz(rig.gs200.current * 1000)
         mean = 0.1 + 0.5 / np.sqrt(1 + ((frequency - center) / 300)**2)
         values = np.full(max(8, config.grid_cols), mean)
         if rig.bad_quality:
@@ -547,6 +548,34 @@ def test_full_stepwise_and_rerun_keep_immutable_runs(rig):
     assert (second / "raw/main_field_scan_index.npz").exists()
     ctx.finish()
     assert_safe(rig)
+
+
+def bipolar_params(**changes):
+    return replace(small_params(), **{**dict(main_field_start_ma=-8, main_field_stop_ma=8, main_field_step_ma=4,
+        main_field_reference_current_ma=0, main_field_reference_frequency_hz=280,
+        main_field_initial_hz_per_ma=1000, frequency_half_width_hz=1500), **changes})
+
+
+def test_bipolar_scan_skips_zero_and_recovers_signed_intercept(rig):
+    rig.params = bipolar_params()
+    rig.center_hz = lambda current_ma: abs(1010 * current_ma + 250)
+    directory = workflow.run(rig.params)
+    assert sorted({round(item["current_ma"], 6) for item in rig.captures}) == [-8, -4, 4, 8]
+    assert min(item["frequency_hz"] for item in rig.captures) > 0
+    assert_safe(rig)
+    assert rig.gs200.current == 0.008
+    result = analysis.analyze(directory)
+    assert result["success"] and result["K_f_Hz_per_mA"] == pytest.approx(1010, abs=0.5)
+    assert result["f_0mA_Hz"] == pytest.approx(250, abs=2)
+    assert [curve["field_sign"] for curve in result["curves"]] == [-1, -1, 1, 1]
+
+
+def test_field_axis_validation_covers_both_polarities():
+    assert bipolar_params().validate_model() == []
+    negative = bipolar_params(main_field_stop_ma=-4)
+    assert negative.validate_model() == [] and len(negative.scan_currents_ma()) == 2
+    assert any("两端" in item for item in bipolar_params(main_field_stop_ma=0).validate_model())
+    assert any("下限" in item for item in bipolar_params(main_field_start_ma=0).validate_model())
 
 
 def test_dependencies_impacts_quality_and_preflight(rig):

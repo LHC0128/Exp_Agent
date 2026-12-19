@@ -6,6 +6,8 @@ from typing import Any, ClassVar
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 from ...common import validate_safety_limit
 from ...experiment_params import ExperimentParams, parameter
 
@@ -226,6 +228,18 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         """MFLI 输出混频峰值；DG4000 模式不使用。"""
         return self.y_rf_amplitude_vpp / 2.0
 
+    def signed_center_hz(self, current_ma: float) -> float:
+        """带符号的预测中心：总场沿正主场方向为正，跨零后为负；实测共振频率是其绝对值。"""
+        return float(self.main_field_reference_frequency_hz + self.main_field_initial_hz_per_ma
+                     * (float(current_ma) - self.main_field_reference_current_ma))
+
+    def scan_currents_ma(self) -> list[float]:
+        """设定轴上扫频下限大于 0 Hz 的电流点；跨零扫描时过零附近的点不扫。"""
+        count = round((self.main_field_stop_ma - self.main_field_start_ma) / self.main_field_step_ma)
+        axis = np.linspace(self.main_field_start_ma, self.main_field_stop_ma, count + 1)
+        return [float(value) for value in axis
+                if abs(self.signed_center_hz(value)) > self.frequency_half_width_hz]
+
     def validate_model(self) -> list[str]:
         errors: list[str] = []
         if self.rf_source not in {RF_SOURCE_AUTO, RF_SOURCE_MFLI, RF_SOURCE_DG4000}:
@@ -247,13 +261,11 @@ class MxMainFieldCalibrationParams(ExperimentParams):
         freq_count = 2.0 * self.frequency_half_width_hz / self.frequency_step_hz
         if not math.isclose(freq_count, round(freq_count), rel_tol=0.0, abs_tol=1e-9):
             errors.append("局部扫频宽度必须包含整数个频率步进")
-        predictions = [
-            self.main_field_reference_frequency_hz
-            + self.main_field_initial_hz_per_ma
-            * (value - self.main_field_reference_current_ma)
-            for value in (self.main_field_start_ma, self.main_field_stop_ma)
-        ]
-        if min(predictions) - self.frequency_half_width_hz <= 0:
+        low, high = (self.signed_center_hz(value) for value in (self.main_field_start_ma, self.main_field_stop_ma))
+        if low < 0 < high:
+            if -low <= self.frequency_half_width_hz or high <= self.frequency_half_width_hz:
+                errors.append("跨零扫描时两端的预测中心都必须大于局部扫频半宽")
+        elif min(abs(low), abs(high)) <= self.frequency_half_width_hz:
             errors.append("预测扫频下限必须大于 0 Hz")
         if self.response_rate_sa_s * self.frequency_duration_s < 8:
             errors.append("频率点预计采样数不足 8")

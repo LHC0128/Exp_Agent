@@ -115,6 +115,8 @@ def _analyze_curve(
     accepted = fit.success and not reasons
     return {
         **entry,
+        # 共振频率只给出 |K·I + f0|；总场方向按扫描参数的预测中心判定。
+        "field_sign": -1 if params.signed_center_hz(entry["main_field_current_ma"]) < 0 else 1,
         "frequency_hz": frequency_hz,
         "r_mean_v": r_mean_v,
         "r_std_v": r_std_v,
@@ -195,6 +197,11 @@ def _weighted_linear_fit(
     }
 
 
+def signed_centers(curves: list[dict[str, Any]]) -> np.ndarray:
+    """带场方向符号的拟合中心；旧产物没有 field_sign，按单支（正）处理。"""
+    return np.asarray([curve.get("field_sign", 1) * curve["fit"]["parameters"][2] for curve in curves], dtype=float)
+
+
 def load_inputs(run_dir, config, params):
     from .run_format import analysis_block_reason
     if reason := analysis_block_reason(config):
@@ -225,9 +232,7 @@ def evaluate(run_dir, params, config):
     current_values = np.asarray(
         [curve["main_field_current_ma"] for curve in curves], dtype=float
     )
-    centers = np.asarray(
-        [curve["fit"]["parameters"][2] for curve in curves], dtype=float
-    )
+    centers = signed_centers(curves)
     center_uncertainties = np.asarray(
         [curve["fit"]["center_uncertainty_hz"] for curve in curves], dtype=float
     )
@@ -254,6 +259,7 @@ def evaluate(run_dir, params, config):
         {
             "main_field_current_ma": curve["main_field_current_ma"],
             "predicted_center_hz": curve["predicted_center_hz"],
+            "field_sign": curve.get("field_sign", 1),
             "summary_file": curve["summary_file"],
             "discrete_peak_frequency_hz": curve["discrete_peak_frequency_hz"],
             "fit": curve["fit"],
@@ -316,7 +322,8 @@ def report(run_dir, params, config):
             [curve["predicted_center_hz"] for curve in curves], dtype=float
         ),
         fitted_center_hz=centers,
-        fitted_field_nt=centers / gamma,
+        fitted_field_nt=signed_centers(curves) / gamma,
+        field_sign=np.asarray([curve.get("field_sign", 1) for curve in curves], dtype=int),
         center_uncertainty_hz=center_uncertainties,
         field_uncertainty_nt=center_uncertainties / gamma,
         hwhm_hz=np.asarray(

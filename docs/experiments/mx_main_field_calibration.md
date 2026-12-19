@@ -34,7 +34,7 @@ required_devices:
 learned_notes:
   - TEC103 为可选控制设备；串口连接失败时告警跳过设温，本实验不执行温度判稳。
   - Y 射频源默认 RF_SOURCE=auto，按 Y_magnetic_field 映射端点选择 MFLI Signal Output 1 普通正弦（Osc 1 经 Demod 2 输出混频）或 DG4000 通道正弦；显式 MFLI/DG4000 与映射不符时预检拒绝。MFLI 模式原子读出用 Demod 1 / Osc 1（基础版，与输出共用 Osc 1）或 Demod 4 / Osc 4（需 MF-MD）。
-  - 扫描范围应不跨越总场零点，使用普通线性模型。
+  - 扫描范围可以只在总场零点一侧，也可以跨零取正负两支；跨零时过零附近的点自动跳过，拟合用带符号的共振中心。
   - 设置主场电流后不单独等待；首个频点的温控关闭统一等待同时覆盖主场稳定。
   - 频率到磁场使用可配置的 GYROMAGNETIC_RATIO_HZ_PER_NT，取值见参数文件。
 experiment_id: mx-main-field-calibration
@@ -90,6 +90,8 @@ GS200 电流轴由 `MAIN_FIELD_START_MA`、`MAIN_FIELD_STOP_MA` 与 `MAIN_FIELD_
 f_\mathrm{pred}(I)=f_\mathrm{ref}+K_\mathrm{initial}(I-I_\mathrm{ref}).
 \]
 
+`MAIN_FIELD_INITIAL_HZ_PER_MA` 与参考点给出带符号的预测中心，扫频窗口取其绝对值。扫描跨过总场零点时（如 −10 到 10 mA），预测中心绝对值不大于 `FREQUENCY_HALF_WIDTH_HZ` 的电流点不扫，两端的预测中心都必须大于该半宽；只扫一侧时全部电流点的扫频下限必须大于 0 Hz。跨零扫描取参考电流 0 mA、参考频率为已知截距最方便。
+
 局部频率窗口与步进分别读取参数文件的 `FREQUENCY_HALF_WIDTH_HZ` 和 `FREQUENCY_STEP_HZ`。`MAIN_FIELD_INITIAL_HZ_PER_MA` 只用于定位局部扫频窗口，不作为最终标定结果。
 
 每个 Y RF 频点依次执行：
@@ -106,6 +108,8 @@ f_\mathrm{pred}(I)=f_\mathrm{ref}+K_\mathrm{initial}(I-I_\mathrm{ref}).
 ## 离线分析
 
 分析器从 `raw/main_field_scan_index.npz` 和各 `raw/current_*/frequency_scan.npz` 重建频率响应。每条曲线拟合带基线平方根洛伦兹幅度模型 `R(f)=C+A·γ/√((f−f0)²+γ²)`，再对有效中心执行标准不确定度加权线性拟合。γ 为扣除基线后幅度 −3 dB 半宽／功率 HWHM，幅度半高半宽为 `√3γ`；保留旧数值键并在新结果中记录模型及宽度定义。单曲线中心需位于扫描窗口内且距边缘不少于一个 γ，最终线性 R² 需满足配置的质量阈值。历史数据及已有结果不自动重算或改写；详见[频率响应拟合清单](../frequency_response_fitting.md)。
+
+共振频率只反映总场大小 `|K_f·I + f_0|`。分析按每个电流点预测中心的符号（`field_sign`）给拟合中心加符号，再做同一个线性拟合，因此负支的中心在标定图中为负。`f_0` 为正表示零电流时的等效 Z 向场与正主场电流的场同向。正负两支都有数据时，斜率误差对截距的影响基本抵消，截距比单侧外推准得多。`field_sign` 写入 `analysis.*` 的 `curves` 和 `calibration_results.npz`；`fitted_center_hz`、`fitted_field_nt` 带符号。旧产物没有 `field_sign`，按正支处理。
 
 频率换算磁场时使用 `GYROMAGNETIC_RATIO_HZ_PER_NT`；其值读取参数配置，并作为配置常数处理，不额外传播其系统不确定度。
 

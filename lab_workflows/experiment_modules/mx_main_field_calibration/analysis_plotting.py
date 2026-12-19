@@ -79,7 +79,7 @@ def _plot_calibration(
         [curve["main_field_current_ma"] for curve in curves], dtype=float
     )
     center_all = np.asarray(
-        [curve["fit"]["parameters"][2] for curve in curves], dtype=float
+        [curve.get("field_sign", 1) * curve["fit"]["parameters"][2] for curve in curves], dtype=float
     )
     sigma_all = np.asarray(
         [curve["fit"]["center_uncertainty_hz"] for curve in curves], dtype=float
@@ -118,7 +118,7 @@ def _plot_calibration(
     format_axis(
         axis,
         xlabel="GS200 current (mA)",
-        ylabel="Resonance center (kHz)",
+        ylabel="Signed resonance center (kHz)" if np.any(center_all < 0) else "Resonance center (kHz)",
     )
     style_legend(axis, loc="upper left")
     secondary = axis.secondary_yaxis(
