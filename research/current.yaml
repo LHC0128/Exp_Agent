@@ -65,6 +65,17 @@ parameters:
     coil: main
     status: recorded
     note: 折合 B0 = f0/γ ≈ 38 nT（γ 取 7.0 Hz/nT），方向与正主场电流的场相同，过零电流 I0 = −f0/K ≈ −24 µA。主场 −10~10 mA 双向扫描（步进 2 mA，Y RF 0.1 Vpp，峰顶无饱和凹陷），按场方向给共振频率加符号，取 −6~10 mA 八点做直线拟合（scripts/Mx_Main_Field_Calibration/saturated_lineshape_f0.py --single-peak --min-current -6），统计误差 ±1 Hz。±15 Hz 取自重复性：同日主场在 −26 µA 停留约 3 小时后直接测（1219_191144_main_field_lowrf_trial），2、4 mA 比这条直线高约 15、10 Hz。−8、−10 mA 偏离直线约 +30、+79 Hz，单独重复两遍（1219_193353_main_field_lowrf_neg_r1、1219_193656_main_field_lowrf_neg_r2）都重现，+8、+10 mA 单独开扫（1219_193024_main_field_lowrf_start8）没有偏离；原因待查，大负电流点不用于定 f0。同日 0.5 Vpp 双向扫描（1219_155720_main_field_bipolar）含全部十点，得 284 ± 8 Hz，偏高与这两点有关。独立核对：11-30 在 5 kHz 共振附近扫主场电流（mx_standard_rf_phase_sensitivity/1130_143041_det_m111 等 7 轮），|X| 关于 0.4257 mA 对称，f0 = 280 ± 10 Hz。主要来源可能是磁屏蔽筒沿 Z 的剩磁（用户 2026-12-19 判断），未单独验证；Pump 沿 Z，其光频移和电流源零点偏差也计入截距，各占多少待查。剩磁会变：2026-11-16 主场关闭时 Z 小线圈标定（线圈归属未确认）的 I0 = −2.03 mA 折合约 1.3 kHz（约 190 nT），与本值不符，原因待查；动过屏蔽筒或消磁后重测。
+  - id: z14_K_f
+    quantity: Z 向小线圈 z14（14 匝）频率常数，Δf = K·ΔI
+    value: 650
+    uncertainty: 7
+    unit: Hz/mA
+    source_run: [Coil_Constant_Calibration/1219_204025_z14_coil_const_r2, Coil_Constant_Calibration/1219_201542_z14_coil_const, Coil_Constant_Calibration/1219_200736_z14_trial]
+    date: 2026-12-19
+    setup: default
+    coil: z14
+    status: recorded
+    note: 约 93 nT/mA（γ 取 7.0 Hz/nT）。GS200 输出关、Y RF 0.1 Vpp、Pump 0.5 V、Probe 0.3 V，电流 ±20 到 ±100 mA；同一 |I| 正负两点相减消去电流零点误差（scripts/Coil_Constant_Calibration/paired_coil_constant.py），九对得 650.3，标准差 1.1 Hz/mA。±7 取采样电阻标称 10 Ω 的 1% 容差，采样电阻与示波器增益未单独核对。正式分析对 1219_204025 的整体拟合为 651.4 Hz/mA。比设计值 610 高约 6.6%。零场偏置 −263 ± 12 Hz（以 z14 正电流的场为正），大小与 main_field_f0 相符，由此推断 z14 正电流的场与主场正电流的场方向相反。直驱的 Hz/V 在驱动电压约 ±1.5 V 时为 8641，±2.9 V 及以上为 8911–8920，差 3% 来自信号源低电平档输出偏低（电流读数同步变小），换算驱动电压时按所在档位取值。
   - id: mx_response_fc
     quantity: Mx 相位响应带宽 fc
     value: 130
@@ -148,7 +159,7 @@ parameters:
     coil: z14
     loop: z-dg-20261218
     status: recorded
-    note: A04 直流 I/V 三点（目标 −50/0/+50 mA，驱动 ±3.6 V）测得 k = 13.73 mA/V，R² = 0.99993，是额定 1/72 A/V 的 0.988；电流按采样电阻标称 10 Ω 换算，不确定度取其 1% 容差。比元件额定值之和 70.5 Ω（z14 铜阻 0.47 Ω）高约 2 Ω，归接线与器件容差。实测排除了「回路约 93–99 Ω」的推断，β 仍不闭合：K = 650 Hz/mA 时 K·k/(2·5 kHz) = 0.89/Vpp，而 sine_control_beta_per_vpp_5khz 是 0.655，差 27%；按 β 反推 K ≈ 477 Hz/mA。矛盾落在 K（z14 的 K 尚未在直驱下测到）或 β 本身，待查。同一运行的原子部分没有信号（R 背景 33 µV，比 2026-11-16 同实验低约 500 倍），K 未测成。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。高阻档 ±10 V 约 ±137 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
+    note: A04 直流 I/V 三点（目标 −50/0/+50 mA，驱动 ±3.6 V）测得 k = 13.73 mA/V，R² = 0.99993，是额定 1/72 A/V 的 0.988；电流按采样电阻标称 10 Ω 换算，不确定度取其 1% 容差。比元件额定值之和 70.5 Ω（z14 铜阻 0.47 Ω）高约 2 Ω，归接线与器件容差。实测排除了「回路约 93–99 Ω」的推断，β 仍不闭合：K = 650 Hz/mA 时 K·k/(2·5 kHz) = 0.89/Vpp，而 sine_control_beta_per_vpp_5khz 是 0.655，差 27%；按 β 反推 K ≈ 477 Hz/mA。2026-12-19 直驱下测得 K = 650 Hz/mA（z14_K_f），直流 K 已排除，矛盾落在 β 的标定或交流响应，待查。同一运行的原子部分没有信号（R 背景 33 µV，比 2026-11-16 同实验低约 500 倍），K 未测成，原因是 Pump、Probe 都只设了 0.01 V。Aigtek 1200B 永久拆除，拆除时间为 2026-12-18 前后，以用户口径为准；Z 线圈改由 Z 通道信号源高阻档直驱，驱动代码保留在 src/aigtek_1200b。高阻档 ±10 V 约 ±137 mA（短路上限 200 mA 是 z_pulse_coil_current ±0.2 A 的依据）。1200B 时代的 I/V、190 mA 工作点与约 220 mA 压缩只属于原链路。
 
 anchors:
   - name: gyromagnetic_ratio
@@ -164,8 +175,8 @@ anchors:
   - name: z_coil
     value: 650
     unit: Hz/mA
-    basis: historical
-    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。历史标定 650 与 653.79 Hz/mA 合并（差 0.6%，属实验误差），所属线圈未知；z14 设计值 610 Hz/mA，比它低 6%，hh-z（每环 5 匝）设计值 777 Hz/mA，比它高 20%，更像 z14，见 params/coils.yaml。
+    basis: measured
+    use: 约 90 nT/mA。π 脉冲等效时间 τ ≈ 1/(2·K·I)，DG 直驱 I = 130 mA 时约 6 µs（1200B 时代 190 mA 约 4 µs），加上沿宽才是实测脉宽。来源见参数 z14_K_f；历史标定 650 与 653.79 Hz/mA 与它一致，当时所接线圈应是 z14。设计值：z14 为 610 Hz/mA，hh-z（每环 5 匝）为 777 Hz/mA，见 params/coils.yaml。
   - name: transverse_relaxation_T2
     value: 2
     unit: ms
