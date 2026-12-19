@@ -1,0 +1,19 @@
+{
+  "label": "2026-12-19",
+  "note": "旧温控，气室周围塞有锡箔纸团；光功率约 0.1/0.1 V（信号发生器故障期间）",
+  "k_dc_hz_per_ma": 650.3,
+  "beta_runs": [
+    "1219_215213_mx_sine_beta_1k5",
+    "1219_212616_mx_sine_beta_2k5",
+    "1218_135204_mx_sine_beta_j1zero",
+    "1218_141427_mx_sine_beta_j1zero_r2",
+    "1219_213832_mx_sine_beta_7k5",
+    "1219_220418_mx_sine_beta_10k"
+  ],
+  "iv_runs": [
+    "1219_221912_z_ac_iv_10ma",
+    "1219_224253_z_ac_iv_17p6ma",
+    "1219_222708_z_ac_iv_40ma",
+    "1219_223503_z_ac_iv_90ma"
+  ]
+}
